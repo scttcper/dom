@@ -299,7 +299,9 @@ export function setAttribute(el: NodeImpl, qualifiedName: string, value: string)
 
 /** https://dom.spec.whatwg.org/#concept-element-attributes-change */
 export function changeAttribute(el: NodeImpl, a: AttrRecord, value: string): void {
-  if ((el.flags & F_STYLE_DIRTY) !== 0 && a.localName === "style" && a.rare === null) syncStyleAttribute(el);
+  // `a` may have been reached without a lookup (an Attr node's value setter): its old value is
+  // read here. Not `a.rare === null`: the style record has a `rare` once it has an Attr node.
+  if ((el.flags & F_STYLE_DIRTY) !== 0 && a.localName === "style") syncStyleAttribute(el);
   const oldValue = a.value;
   a.value = value;
   handleAttributeChanges(el, a, oldValue, value);
@@ -356,7 +358,9 @@ export function appendAttribute(el: NodeImpl, a: AttrRecord): void {
  * element whose last attribute goes returns to `attrs === null`, the state it was created in.
  */
 export function removeAttributeRecord(el: NodeImpl, a: AttrRecord): void {
-  if ((el.flags & F_STYLE_DIRTY) !== 0 && a.localName === "style" && a.rare === null) syncStyleAttribute(el);
+  // As in changeAttribute: removeAttributeNode(attr) gets here without a lookup, and the detached
+  // Attr keeps the record's value.
+  if ((el.flags & F_STYLE_DIRTY) !== 0 && a.localName === "style") syncStyleAttribute(el);
   const attrs = el.attrs!;
   const n = attrs.length;
   const flag = prefixFlag(a.localName);

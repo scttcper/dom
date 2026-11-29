@@ -49,7 +49,7 @@ import {
   setCustomElementCloneHooks,
   setCustomElementCreate,
 } from "../nodes/create.ts";
-import { attr } from "../nodes/attributes.ts";
+import { attr, syncStyleAttribute } from "../nodes/attributes.ts";
 import { setShadowHostCustomStateCheck } from "../nodes/ShadowRoot.ts";
 import { nextInTree } from "../nodes/traverse.ts";
 import { currentWindow } from "../window/current.ts";
@@ -555,6 +555,9 @@ export function initNewCustomElement(el: Element, def: CustomElementDefinition, 
 function markCustom(el: Element, def: CustomElementDefinition): void {
   const impl = el[$impl];
   definitions.set(el, def);
+  // A custom element's style writes are never deferred (CSSStyleDeclaration._changed): flush what
+  // was written before it became one, so the next attributeChangedCallback gets the real old value.
+  syncStyleAttribute(impl);
   impl.flags |= F_CE_CUSTOM | F_CONNECT_HOOK;
   // Form-associated custom elements join the forms categories (html/forms/form-associated.ts).
   if (def.formAssociated) impl.flags |= F_FACE | F_ATTR_HOOK;
@@ -754,6 +757,8 @@ function upgrade(el: Element, def: CustomElementDefinition): void {
   if (queue === undefined) reactionQueues.set(el, (queue = []));
   const attrs = impl.attrs;
   if (attrs !== null && def.attributeChangedCallback !== null) {
+    // The values are read off the records: a deferred `style` serialization has to land first.
+    syncStyleAttribute(impl);
     for (let i = 0; i < attrs.length; i++) {
       const a = attrs[i];
       if (def.observedAttributes.has(a.localName)) {

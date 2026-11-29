@@ -1073,11 +1073,15 @@ const SPECIAL: Record<string, Special> = {
   "-webkit-mask-image": normalizeImageLoose,
 };
 
+/** One property's normalizeLonghand memo, with the grammar facts fastLonghand asks for on every miss. */
 interface PropNormCache {
   values: Map<string, string | null>;
+  /** grammarFor(name).types and .keywords. */
   types: number;
   keywords: Set<string>;
+  /** The property has a SPECIAL normalizer. */
   special: boolean;
+  /** The property is one of OPACITY_PROPERTIES. */
   opacity: boolean;
 }
 
@@ -1127,10 +1131,22 @@ export function normalizeLonghand(name: string, value: string): string | null {
   return result;
 }
 
+/**
+ * normalizeLonghand's memo misses for the values React and floating-ui write most: one canonical
+ * number, percentage or dimension (`12px`, `0.5`, `-50%`) or one lowercase ASCII keyword
+ * (`absolute`, `inline-block`), checked against the property's grammar the way
+ * normalizeComponent does, without tokenizing the value. A canonical number is one formatNumber
+ * prints back unchanged: no `+`, no leading or trailing zeros, at most 15 digits, not below 1e-6
+ * and not -0. Undefined means "take the full path"; the value is otherwise the result (or "0px"
+ * for a bare 0 where only lengths are allowed). Base UI's interaction tests spent 61 ms in
+ * normalizing values the memo had not seen, which each worker starts without, and a positioned
+ * element's changing left/top miss it on every write.
+ */
 export function fastLonghand(name: string, value: string): string | undefined {
   return fastLonghandWithEntry(name, value, propNormCache(name));
 }
 
+/** fastLonghand with the property's grammar facts already looked up (PropNormCache). */
 function fastLonghandWithEntry(name: string, value: string, entry: PropNormCache): string | undefined {
   const n = value.length;
   if (n === 0) return undefined;

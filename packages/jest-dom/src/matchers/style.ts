@@ -200,6 +200,12 @@ function expectedDiff(
   return diffOutput.replace(`${picoRed("+ Received")}\n`, "");
 }
 
+/**
+ * The property a CSSStyleDeclaration attribute stands for
+ * (https://drafts.csswg.org/cssom/#idl-attribute-to-css-property): `marginTop` → `margin-top`,
+ * `WebkitTransform` and the webkit-cased `webkitTransform` (lowercase first) → `-webkit-transform`,
+ * `cssFloat` → `float`. Dashed names and custom properties are returned as they are.
+ */
 function idlToCssProp(prop: string): string {
   if (prop === "cssFloat") return "float";
   if (prop.startsWith("--") || prop.indexOf("-") !== -1) return prop;
@@ -214,7 +220,9 @@ function idlToCssProp(prop: string): string {
       out += prop[i];
     }
   }
-  return changed ? out : prop;
+  if (!changed) return prop;
+  // https://drafts.csswg.org/cssom/#dom-cssstyledeclaration-webkit-cased-attribute
+  return out.startsWith("webkit-") ? "-" + out : out;
 }
 
 function isSubsetImpl(styles: Record<string, string>, impl: NodeImpl): boolean {

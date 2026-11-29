@@ -461,5 +461,36 @@ describe("roles + printing", () => {
       run: (l, c) => l.prettyDOM(c.firstChild.content.firstChild),
     },
     { name: "prettyDOM invalid", html: "", run: (l) => l.prettyDOM({} as any) },
+    // Inline styles written through `element.style`, as React writes a `style` prop: @ctrl/dom
+    // serializes them into the attribute only when it is read, and the printer reads the
+    // attribute records directly.
+    {
+      name: "prettyDOM inline style written through element.style",
+      html: `<p id="styled" class="a">x</p>`,
+      run: (l, c) => {
+        const p = c.firstChild;
+        p.style.color = "red";
+        p.style.marginTop = "4px";
+        const first = l.prettyDOM(c, undefined, { highlight: false });
+        p.style.color = "blue";
+        return [first, l.prettyDOM(c, undefined, { highlight: false })];
+      },
+    },
+    {
+      name: "getBy error prints an inline style written through element.style",
+      html: `<p>x</p>`,
+      run: (l, c) => {
+        c.firstChild.style.setProperty("display", "none");
+        return l.getByText(c, "missing");
+      },
+    },
+    {
+      name: "logRoles prints an inline style written through element.style",
+      html: `<button>x</button>`,
+      run: (l, c) => {
+        c.firstChild.style.opacity = "0.5";
+        return l.logRoles(c);
+      },
+    },
   ]);
 });

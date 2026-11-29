@@ -38,6 +38,7 @@ export {
   asciiLowercase,
   splitOnAsciiWhitespace,
   isAsciiWhitespace,
+  syncStyleAttribute,
 } from "./nodes/attributes.ts";
 export { matches, closest, querySelector, querySelectorAll, indexedDescendantById } from "./selectors/index.ts";
 export { serializeIdentifier } from "./selectors/serialize.ts";

@@ -43,6 +43,12 @@ export function dispatchEvent(
       )
 
   if (behaviorImplementation) {
+    // On @ctrl/dom the event carries a flag that makes dispatch skip the DOM's own activation
+    // behavior, which upstream gets by canceling the event up front and faking
+    // `defaultPrevented`/`preventDefault` with two own properties per event (below, still used for
+    // another DOM's events). The canceled flag is then the listeners' own, and dispatchEvent's
+    // result says whether one of them set it (docs/deviations.md lists where that differs from
+    // upstream's count of `preventDefault()` calls; test/event/default-prevented.test.ts).
     if (suppressActivation(event)) {
       const notPrevented = wrapEvent(() => target.dispatchEvent(event), target)
       if (notPrevented) {

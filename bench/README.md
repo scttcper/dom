@@ -391,6 +391,19 @@ percentage or keyword (`dom/inline-style-positions` 1.30 → 0.91 ms); checked b
 check cost more than the hits it replaced. In the `interactions` preset's profiles (153 files),
 React's style writes took 685 ms after the append change and 406 ms after the shorthand one.
 
+Since 2026-11-29 a style write does not serialize at all unless something could observe the
+attribute changing (an active MutationObserver, a custom element): it marks the element
+(`F_STYLE_DIRTY`) and the block is serialized when the `style` attribute's value is next read
+(`syncStyleAttribute` in nodes/attributes.ts). This was looked at and dropped on 2026-10-26
+because attribute records are read directly in ~20 files; the lookups in nodes/attributes.ts
+now land the serialization themselves, the readers that walk `NodeImpl.attrs` for values
+(serializers, clone and isEqualNode, selectors' attribute matchers, `inspect`, custom element
+upgrades, Testing Library's `prettyDOM`) call it first, and
+packages/dom/test/css/lazy-style-attribute.test.ts reads the attribute every way after a
+write: a new reader of record values has to be added to both. `react/styled-form-rerender`
+3.64 → 2.53 ms and 2.86 → 1.57 MB allocated per iteration, `dom/inline-style-mount` 0.76 → 0.58 ms,
+`dom/inline-style-shorthand-mount` 0.82 → 0.67 ms.
+
 The UA rule index (`uaRuleIndex` in css/cascade.ts) is built on the first full cascade in each
 worker, so once per test file. Parsing the UA sheet through the CSS parser made that ~2 ms per
 file (315 ms over the `interactions` preset's 153 files), mostly compiling the tokenizer, parser
@@ -412,8 +425,7 @@ against 24–27 ns for `hrtime` or `Date.now()`) and `armHost`'s host timer re-a
 
 Looked at and dropped (2026-10-26): caching `CSS.supports` (Base UI calls it once per file, at
 module load: the 68 ms is a cold first call), caching parsed selectors (already cached by string;
-what shows is the first parse in each fresh worker), serializing the style attribute lazily
-(attribute records are read directly in ~20 files), and hiding `console.createTask` (React 19's
+what shows is the first parse in each fresh worker) and hiding `console.createTask` (React 19's
 development build creates a task per element: renders are 19% faster without it in plain Node,
 but Vitest's and Jest's consoles are `new Console()` instances, which lack it, so test runs
 already skip it; only `node:test` and Bun through `@ctrl/dom/register` see Node's global console).

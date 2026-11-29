@@ -2053,7 +2053,11 @@ function pseudoKind(pseudo: string | null | undefined): number {
   return -1;
 }
 
-/** Computed value of an already-canonical lowercase property name (CSSComputedStyleDeclaration getters). */
+/**
+ * computedValue for a name that is already canonical: lowercase, a legacy alias resolved
+ * (canonicalPropertyName), or a custom property as written. The computed declaration's named
+ * getters (CSSStyleDeclaration.ts installAccessors) resolve their property once, when installed.
+ */
 export function computedValueCanonical(el: NodeImpl, prop: string, pseudo?: string | null): string {
   const kind = pseudoKind(pseudo);
   if (kind === -1) return "";

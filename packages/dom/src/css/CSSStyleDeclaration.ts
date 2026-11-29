@@ -16,7 +16,12 @@ import { F_CE_CUSTOM, F_STYLE_DIRTY } from "../nodes/constants.ts";
 import { attr, findAttributeByLocalNameRaw, markStyleDirty, setAttributeValue } from "../nodes/attributes.ts";
 import { activeObservers } from "../observers/queue.ts";
 import { DeclBlock } from "./declarations.ts";
-import { allPropertyNames, cssPropertyToIDLAttribute, isCustomPropertyName } from "./properties.ts";
+import {
+  allPropertyNames,
+  canonicalPropertyName,
+  cssPropertyToIDLAttribute,
+  isCustomPropertyName,
+} from "./properties.ts";
 import { $block, $impl, $indexed, $owner, $parentRule, $readonly, $updating } from "../keys.ts";
 
 /** Parent rule interface needed here (avoids importing cssom.ts). */
@@ -74,7 +79,11 @@ export class CSSStyleDeclaration {
     if (a !== null) a.value = this[$block].serialize();
   }
 
-  /** Flush a pending lazy style serialization before a mutation when a MutationObserver is active (preserves oldValue). */
+  /**
+   * Lands a deferred serialization before the block changes while a MutationObserver is active:
+   * the record this change queues needs the attribute's value from before it as its `oldValue`.
+   * (Custom elements, the other observer of old values, are never left dirty: custom-elements.ts markCustom.)
+   */
   _syncBeforeObservedMutation(): void {
     if (activeObservers !== 0) {
       const owner = this[$owner];
@@ -85,9 +94,18 @@ export class CSSStyleDeclaration {
   /**
    * https://drafts.csswg.org/cssom/#update-style-attribute-for
    *
-   * Lazy when no MutationObserver is active and the element is not a custom element: marks
-   * `F_STYLE_DIRTY` and bumps `Document._version` without serializing the declaration block until
-   * a caller actually reads the `style` attribute (attributes.ts `syncStyleAttribute`).
+   * Lazy, as in Blink, when no MutationObserver is active and the element is not a custom
+   * element (nothing can observe the attribute changing): marks `F_STYLE_DIRTY` and bumps the
+   * document version without serializing the block, and whoever reads the `style` attribute's
+   * value lands the serialization first (attributes.ts `syncStyleAttribute`: every lookup in
+   * attributes.ts does, and so must code that reads values off `NodeImpl.attrs` itself; see
+   * AttrRecord). React writes a `style` prop one property at a time and almost nothing reads the
+   * attribute back: `react/styled-form-rerender` 3.6 → 2.5 ms, `dom/inline-style-mount` 0.76 →
+   * 0.58 ms (bench/README.md "Where real suites spend their time").
+   *
+   * Otherwise eager: appended declarations, as in React's one-property-at-a-time mount, are
+   * serialized onto the previous text (DeclBlock.serialize()), and a value changed in place is
+   * spliced into it unless shorthand grouping could change (DeclBlock.put()).
    */
   _changed(): void {
     this._syncIndices();
@@ -218,9 +236,15 @@ export class CSSStyleDeclaration {
     this._setNamed("float", value);
   }
 
-  /** Internal fast getter for already-canonical lowercase property names (named prototype accessors). */
-  _getCanonical(property: string): string {
-    return this[$block].getPropertyValue(property);
+  /**
+   * Getter steps of the camel-cased / dashed attributes
+   * (https://drafts.csswg.org/cssom/#dom-cssstyledeclaration-camel-cased-attribute), which are
+   * getPropertyValue's without its conversions: `name` is the attribute's property, already a
+   * lowercase string, and `canonical` the property it names once a legacy alias is resolved
+   * (`-webkit-transform` → `transform`), which is what a computed declaration looks up.
+   */
+  _getNamed(name: string, _canonical: string): string {
+    return this[$block].getPropertyValue(name);
   }
 
   /** Setter steps of the camel-cased / dashed attributes (https://drafts.csswg.org/cssom/#dom-cssstyledeclaration-camel-cased-attribute). */
@@ -275,10 +299,11 @@ function installAccessors(): void {
   const names = allPropertyNames();
   for (let i = 0; i < names.length; i++) {
     const name = names[i];
+    const canonical = canonicalPropertyName(name);
     // One getter/setter pair per property, shared by its dashed, camel-cased and webkit-cased names.
     const descriptor: PropertyDescriptor = {
       get(this: CSSStyleDeclaration): string {
-        return this._getCanonical(name);
+        return this._getNamed(name, canonical);
       },
       set(this: CSSStyleDeclaration, value: unknown) {
         this._setNamed(name, value);

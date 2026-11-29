@@ -95,5 +95,8 @@ export const F_RANGE_MARKS = F_RANGE | F_RANGE_BELOW;
 export const F_PAST_NAMES = 1 << 23;
 /** A parser form pointer is registered for this control or form. */
 export const F_PARSER_FORM = 1 << 24;
-/** Element's `style` attribute value lags behind its `CSSStyleDeclaration` block (lazy sync). */
+/**
+ * The `style` AttrRecord's value lags behind the element's `CSSStyleDeclaration` block
+ * (CSSStyleDeclaration._changed defers the serialization; attributes.ts syncStyleAttribute lands it).
+ */
 export const F_STYLE_DIRTY = 1 << 25;

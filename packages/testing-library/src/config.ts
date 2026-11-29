@@ -76,48 +76,22 @@ let config: InternalConfig = {
  */
 let lazyElementErrors = false;
 
-const $lazyMessage = Symbol("lazyMessage");
-const $lazyContainer = Symbol("lazyContainer");
-const $lazyIgnore = Symbol("lazyIgnore");
-
-interface LazyError extends Error {
-  [$lazyMessage]: string | null;
-  [$lazyContainer]: any;
-  [$lazyIgnore]: string;
-}
-
-function getLazyMessage(this: LazyError): string {
-  const container = this[$lazyContainer];
-  const value = [this[$lazyMessage], `Ignored nodes: comments, ${this[$lazyIgnore]}\n${prettyDOM(container)}`]
-    .filter(Boolean)
-    .join("\n\n");
-  this[$lazyMessage] = null;
-  this[$lazyContainer] = null;
-  Object.defineProperty(this, "message", { value, writable: true, enumerable: false, configurable: true });
-  return value;
-}
-
-function setLazyMessage(this: LazyError, value: string): void {
-  this[$lazyMessage] = null;
-  this[$lazyContainer] = null;
-  Object.defineProperty(this, "message", { value, writable: true, enumerable: false, configurable: true });
-}
-
-const LAZY_MESSAGE_DESCRIPTOR: PropertyDescriptor = {
-  get: getLazyMessage,
-  set: setLazyMessage,
-  enumerable: false,
-  configurable: true,
-};
-
 /** A TestingLibraryElementError whose message (and so its stack header) is built on first read. */
 function lazyElementError(message: string | null, container: any, ignore: string): Error {
-  const error = new Error() as LazyError;
+  const error = new Error();
   error.name = "TestingLibraryElementError";
-  error[$lazyMessage] = message;
-  error[$lazyContainer] = container;
-  error[$lazyIgnore] = ignore;
-  Object.defineProperty(error, "message", LAZY_MESSAGE_DESCRIPTOR);
+  const settle = (value: string): string => {
+    // The data property `new Error(message)` would have created.
+    Object.defineProperty(error, "message", { value, writable: true, enumerable: false, configurable: true });
+    return value;
+  };
+  Object.defineProperty(error, "message", {
+    get: () =>
+      settle([message, `Ignored nodes: comments, ${ignore}\n${prettyDOM(container)}`].filter(Boolean).join("\n\n")),
+    set: settle,
+    enumerable: false,
+    configurable: true,
+  });
   return error;
 }
 
