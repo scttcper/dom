@@ -96,19 +96,33 @@ function queryAllByRole(
   if (valueText !== undefined) assertSupported(role, "aria-valuetext");
   if (expanded !== undefined) assertSupported(role, "aria-expanded");
 
-  const state: StateFilter = {
-    selected,
-    busy,
-    checked,
-    pressed,
-    current,
-    level,
-    expanded,
-    valueNow,
-    valueMin,
-    valueMax,
-    valueText,
-  };
+  const hasState =
+    selected !== undefined ||
+    busy !== undefined ||
+    checked !== undefined ||
+    pressed !== undefined ||
+    current !== undefined ||
+    level !== undefined ||
+    expanded !== undefined ||
+    valueNow !== undefined ||
+    valueMin !== undefined ||
+    valueMax !== undefined ||
+    valueText !== undefined;
+  const state: StateFilter | null = hasState
+    ? {
+        selected,
+        busy,
+        checked,
+        pressed,
+        current,
+        level,
+        expanded,
+        valueNow,
+        valueMin,
+        valueMax,
+        valueText,
+      }
+    : null;
   const pseudo = getConfig().computedStyleSupportsPseudoElements;
   const root = implOf(container);
   const out: any[] = [];
@@ -121,7 +135,7 @@ function queryAllByRole(
   for (let el = root.first; el !== null; el = nextInTree(el, root)) {
     if (el.type !== ELEMENT_NODE) continue;
     if (!matchesRole(el)) continue;
-    if (!matchesState(el, state)) continue;
+    if (state !== null && !matchesState(el, state)) continue;
     if (hidden === false && (gcs === null ? isInaccessibleImpl(el) : aria.isInaccessibleWithStyle(el, gcs, memo)))
       continue;
     if (name !== undefined && !matches(aria.computeAccessibleName(el, pseudo, gcs), el.node, name as Matcher, identity))

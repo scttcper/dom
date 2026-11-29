@@ -43,6 +43,7 @@ export { matches, closest, querySelector, querySelectorAll, indexedDescendantByI
 export { serializeIdentifier } from "./selectors/serialize.ts";
 export { serializeChildren, serializeNode } from "./serializer/index.ts";
 export { parseFragment } from "./parser/index.ts";
+export { suppressActivation } from "./events/Event.ts";
 
 // --- window area ---
 export { windowHooks, type WindowHooks, type MediaFeatureEnvironment } from "./window/hooks.ts";

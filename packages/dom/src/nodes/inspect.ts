@@ -13,9 +13,11 @@ import {
   DOCUMENT_TYPE_NODE,
   ELEMENT_NODE,
   F_SHADOW_ROOT,
+  F_STYLE_DIRTY,
   PROCESSING_INSTRUCTION_NODE,
   TEXT_NODE,
 } from "./constants.ts";
+import { syncStyleAttribute } from "./attributes.ts";
 import type { NodeImpl } from "./NodeImpl.ts";
 
 const MAX_TEXT = 60;
@@ -38,6 +40,7 @@ export function inspectNode(impl: NodeImpl, _depth?: number, _options?: unknown,
       let s = ctorName(impl) + " <" + qname;
       const attrs = impl.attrs;
       if (attrs !== null) {
+        if ((impl.flags & F_STYLE_DIRTY) !== 0) syncStyleAttribute(impl);
         for (let i = 0; i < attrs.length; i++) s += " " + attrs[i].name + "=" + quote(attrs[i].value, MAX_ATTR);
       }
       return s + (impl.first === null ? " />" : ">");

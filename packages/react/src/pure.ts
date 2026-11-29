@@ -294,11 +294,7 @@ configureDTL({
     }
     inEventWrapper = true;
     try {
-      let result: unknown;
-      actReleasingSuspendedWork(() => {
-        result = cb();
-      });
-      return result;
+      return actReleasingSuspendedWork(cb);
     } finally {
       inEventWrapper = false;
     }
@@ -414,6 +410,10 @@ function wrapRoot(root: ReactDOMClient.Root, hydrate: boolean): RootHandle {
  * one by one (~4 µs), then fills in the six fields.
  */
 const resultTemplates = new WeakMap<object, Record<string, unknown>>();
+const customResultTemplates = new WeakMap<
+  object,
+  WeakMap<object, { keys: number; template: Record<string, unknown> }>
+>();
 
 function resultTemplateFor(baseElement: any): Record<string, unknown> {
   let template = resultTemplates.get(baseElement);
@@ -429,6 +429,28 @@ function resultTemplateFor(baseElement: any): Record<string, unknown> {
     };
     resultTemplates.set(baseElement, template);
   }
+  return template;
+}
+
+function customResultTemplateFor(baseElement: any, queries: Queries): Record<string, unknown> {
+  let byQueries = customResultTemplates.get(baseElement);
+  if (byQueries === undefined) {
+    byQueries = new WeakMap();
+    customResultTemplates.set(baseElement, byQueries);
+  }
+  const keyCount = Object.keys(queries).length;
+  const cached = byQueries.get(queries);
+  if (cached !== undefined && cached.keys === keyCount) return cached.template;
+  const template: Record<string, unknown> = {
+    container: undefined,
+    baseElement: undefined,
+    debug: undefined,
+    unmount: undefined,
+    rerender: undefined,
+    asFragment: undefined,
+    ...(getQueriesForElement(baseElement, queries as any) as Record<string, unknown>),
+  };
+  byQueries.set(queries, { keys: keyCount, template });
   return template;
 }
 
@@ -493,18 +515,9 @@ function renderRoot(
     template.innerHTML = container.innerHTML;
     return template.content;
   };
-  if (queries !== undefined) {
-    return {
-      container,
-      baseElement,
-      debug,
-      unmount,
-      rerender,
-      asFragment,
-      ...getQueriesForElement(baseElement, queries as any),
-    } as RenderResult<any, any, any>;
-  }
-  const result = { ...resultTemplateFor(baseElement) };
+  const result = {
+    ...(queries !== undefined ? customResultTemplateFor(baseElement, queries) : resultTemplateFor(baseElement)),
+  };
   result.container = container;
   result.baseElement = baseElement;
   result.debug = debug;

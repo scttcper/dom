@@ -38,6 +38,8 @@ export const EF_CANCELABLE = 1 << 9;
 export const EF_MOUSE_EVENT = 1 << 10;
 /** Set on TouchEvent so dispatch computes touch target lists. */
 export const EF_TOUCH_EVENT = 1 << 11;
+/** Skip native activation behavior during dispatch without marking the event canceled (user-event). */
+export const EF_SKIP_ACTIVATION = 1 << 12;
 
 /** Internal, monomorphic per-event state. Never exposed. */
 export class EventState {
@@ -126,6 +128,17 @@ export function setInternalConstruct(value: boolean): boolean {
 }
 export function isInternalConstruct(): boolean {
   return constructing;
+}
+
+/**
+ * Suppress native activation behavior on an @ctrl/dom Event without marking it `defaultPrevented`
+ * or monkey-patching it with `Object.defineProperty` (used by @ctrl/dom/user-event). Returns true
+ * for @ctrl/dom events, false for foreign DOM events.
+ */
+export function suppressActivation(event: unknown): boolean {
+  if (!(event instanceof Event)) return false;
+  event._s.flags |= EF_SKIP_ACTIVATION;
+  return true;
 }
 
 export class Event {

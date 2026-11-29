@@ -31,11 +31,7 @@ export class DeclBlock {
   declare important: boolean[] | null;
   /** Set by put()/removeOne() when they change the block (setProperty's "updated" flag). */
   declare dirty: boolean;
-  /**
-   * How many leading names are unchanged since the CSSStyleDeclaration last synced its indexed
-   * properties (it sets this after syncing): appends keep the prefix, so only new indices are
-   * written, and most style writes update a value in place and sync nothing.
-   */
+  /** How many leading names are synced onto CSSStyleDeclaration's own indexed properties. */
   declare namesSynced: number;
   /**
    * The last serialization and how many leading declarations it covers, or -1 once a declaration

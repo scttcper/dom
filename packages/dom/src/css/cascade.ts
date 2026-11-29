@@ -51,6 +51,7 @@ import { ariaOrData, ShadowAttributeNames, ShadowAttributeUses, noteStyleRecordC
 import { directionality, inputTypeName, predicates } from "../selectors/state.ts";
 import {
   appendableRule,
+  blockHotPropMask,
   CSSGroupingRule,
   CSSLayerBlockRule,
   CSSLayerStatementRule,
@@ -59,6 +60,10 @@ import {
   CSSStyleRule,
   CSSStyleSheet,
   CSSSupportsRule,
+  HOT_DISPLAY_NONE,
+  HOT_OPACITY,
+  HOT_POINTER_EVENTS,
+  HOT_VISIBILITY,
   type CSSRule,
 } from "./cssom.ts";
 import { DeclBlock, parseDeclBlock } from "./declarations.ts";
@@ -271,6 +276,11 @@ export class RuleIndex {
   declare builder: IndexBuilder | null;
   /** The tree's sheets in cascade order, as indexed. */
   declare sheets: IndexedSheet[];
+  /** Bitmask of hot properties (HOT_*) declared by any rule in `main`. */
+  declare hotProps: number;
+  /** Up to MAX_HOT_RULES rules in `main` that may set `display: none` (null if none or overflowed). */
+  declare displayNoneRules: IndexedRule[] | null;
+  declare displayNoneOverflow: boolean;
   constructor(styleVersion: number, quirks = false) {
     this.main = new RuleBuckets(quirks);
     this.before = new RuleBuckets(quirks);
@@ -279,8 +289,13 @@ export class RuleIndex {
     this.styleVersion = styleVersion;
     this.builder = null;
     this.sheets = [];
+    this.hotProps = 0;
+    this.displayNoneRules = null;
+    this.displayNoneOverflow = false;
   }
 }
+
+const MAX_HOT_RULES = 32;
 
 /** A sheet as a rule index last saw it. */
 class IndexedSheet {
@@ -355,7 +370,7 @@ class IndexBuilder {
       const r = rules[i];
       if (r instanceof CSSStyleRule) {
         // The rule's own block stays unparsed until an element matches it (IndexedRule.owner).
-        if (r._mayDeclare()) this.add(r._compile(), null, layer, r);
+        if (r._mayDeclare()) this.add(r._compile(), null, layer, r, r._hotPropMask());
         if (r[$rules].length !== 0) this.rules(r[$rules], layer, r);
       } else if (r instanceof CSSNestedDeclarations) {
         if (parentStyle !== null) this.style(parentStyle, r[$block], layer);
@@ -375,7 +390,7 @@ class IndexBuilder {
   }
 
   style(rule: CSSStyleRule, block: DeclBlock, layer: LayerNode): void {
-    if (block.names.length !== 0) this.add(rule._compile(), block, layer);
+    if (block.names.length !== 0) this.add(rule._compile(), block, layer, null, blockHotPropMask(block));
   }
 
   /** Indexes a style rule's selectors with its declarations. */
@@ -384,6 +399,7 @@ class IndexBuilder {
     block: DeclBlock | null,
     layer: LayerNode,
     owner: BlockOwner | null = null,
+    hotMask = 0,
   ): void {
     if (compiled === null || (block !== null && block.names.length === 0)) return;
     const order = this.order++;
@@ -393,8 +409,20 @@ class IndexBuilder {
       selectorAttributeNames(sel, this.noteAttribute);
       if (sel.volatile) this.index.volatile = true;
       const pe = sel.pseudoElement;
-      if (pe === "") this.index.main.add(ir, this.extending);
-      else if (pe === "before") this.index.before.add(ir, this.extending);
+      if (pe === "") {
+        this.index.main.add(ir, this.extending);
+        if (hotMask !== 0) {
+          this.index.hotProps |= hotMask;
+          if ((hotMask & HOT_DISPLAY_NONE) !== 0 && !this.index.displayNoneOverflow) {
+            const list = (this.index.displayNoneRules ??= []);
+            if (list.length < MAX_HOT_RULES) list.push(ir);
+            else {
+              this.index.displayNoneOverflow = true;
+              this.index.displayNoneRules = null;
+            }
+          }
+        }
+      } else if (pe === "before") this.index.before.add(ir, this.extending);
       else if (pe === "after") this.index.after.add(ir, this.extending);
       else continue;
       this.all.push(ir);
@@ -1852,9 +1880,51 @@ export function styledDisplay(el: NodeImpl): string | null {
   return plain(el) ? null : computeDisplay(styleRecord(el));
 }
 
+/** Single-tree main RuleIndex when no shadow sheets exist; undefined if shadow sheets exist; null if no sheets. */
+function mainRuleIndex(el: NodeImpl): RuleIndex | null | undefined {
+  const css = el.doc[$css] as DocCSS | null;
+  if (css === null) return null;
+  if (css.shadows !== null && css.shadows.refs.size !== 0) return undefined;
+  if (!css.main.hasSheets()) return null;
+  return ruleIndexFor(css.main, el.doc, currentStyleVersion(el.doc));
+}
+
+function isTableCollapseTag(tag: number): boolean {
+  return tag === T.colgroup || tag === T.col || tag === T.thead || tag === T.tbody || tag === T.tfoot || tag === T.tr;
+}
+
+/** True when `el`'s inline style declares `prop` or `all`. */
+function inlineDeclares(el: NodeImpl, prop: string): boolean {
+  const b = inlineBlock(el);
+  if (b === null) return false;
+  return b.indexOf(prop) !== -1 || b.indexOf("all") !== -1;
+}
+
 /** https://drafts.csswg.org/css-display-3/#valdef-display-none — own computed display is none. */
 export function isDisplayNone(el: NodeImpl): boolean {
   if (plain(el)) return uaDisplay(el) === "none";
+  if ((el.flags & F_HAS_STYLE_ATTR) === 0) {
+    const idx = mainRuleIndex(el);
+    if (idx !== undefined) {
+      if (idx === null) return uaDisplay(el) === "none";
+      if (uaDisplayImportant(el)) return true;
+      if (uaDisplay(el) !== "none") {
+        if ((idx.hotProps & HOT_DISPLAY_NONE) === 0) return false;
+        if (!idx.displayNoneOverflow) {
+          const rules = idx.displayNoneRules;
+          if (rules === null) return false;
+          let hit = false;
+          for (let i = 0; i < rules.length; i++) {
+            if (matchesSelectorDirect(rules[i].sel, el, "")) {
+              hit = true;
+              break;
+            }
+          }
+          if (!hit) return false;
+        }
+      }
+    }
+  }
   return computeDisplay(styleRecord(el)) === "none";
 }
 
@@ -1901,6 +1971,19 @@ function inheritedKeyword(el: NodeImpl, prop: string, fallback: string): string 
 
 /** Computed `visibility` (inherited): "visible" | "hidden" | "collapse". */
 export function computedVisibility(el: NodeImpl): string {
+  const idx = mainRuleIndex(el);
+  if (idx !== undefined && (idx === null || (idx.hotProps & HOT_VISIBILITY) === 0)) {
+    const hasInline = inlineStyleCount(el.doc) > 0;
+    for (let n: NodeImpl | null = el; n !== null; n = inheritanceParent(n)) {
+      if (hasInline && (n.flags & F_HAS_STYLE_ATTR) !== 0 && inlineDeclares(n, "visibility")) {
+        return computedValueOf(styleRecord(el), "visibility");
+      }
+      if (n.ns === HTML_NS && isTableCollapseTag(n.tag) && attr(n, "hidden") !== null) {
+        return computedValueOf(styleRecord(el), "visibility");
+      }
+    }
+    return "visible";
+  }
   return inheritedKeyword(el, "visibility", "visible");
 }
 
@@ -1911,11 +1994,55 @@ export function isVisibilityHidden(el: NodeImpl): boolean {
 
 /** Computed `pointer-events` (inherited). */
 export function pointerEvents(el: NodeImpl): string {
+  const idx = mainRuleIndex(el);
+  if (idx !== undefined && (idx === null || (idx.hotProps & HOT_POINTER_EVENTS) === 0)) {
+    if (inlineStyleCount(el.doc) === 0) return "auto";
+    for (let n: NodeImpl | null = el; n !== null; n = inheritanceParent(n)) {
+      if ((n.flags & F_HAS_STYLE_ATTR) !== 0 && inlineDeclares(n, "pointer-events")) {
+        return computedValueOf(styleRecord(el), "pointer-events");
+      }
+    }
+    return "auto";
+  }
   return inheritedKeyword(el, "pointer-events", "auto");
 }
 
 export function pointerEventsNone(el: NodeImpl): boolean {
   return pointerEvents(el) === "none";
+}
+
+// Properties that appear in UA_CSS (or their expanded longhands): unstyled HTML elements may have
+// tag-specific UA values, so plainComputedValue falls back to StyleRecord for these.
+const UA_STYLED_PROPS = new Set([
+  "color",
+  "text-decoration",
+  "text-decoration-line",
+  "text-decoration-color",
+  "text-decoration-style",
+  "text-decoration-thickness",
+  "cursor",
+  "font-weight",
+  "font-style",
+  "font-size",
+  "vertical-align",
+  "font-family",
+  "white-space",
+  "background-color",
+  "text-align",
+  "box-sizing",
+  "border-spacing",
+  "border-collapse",
+  "list-style-type",
+  "visibility",
+]);
+
+function plainDirection(el: NodeImpl): string | null {
+  for (let n: NodeImpl | null = el; n !== null; n = inheritanceParent(n)) {
+    if ((n.flags & F_HAS_STYLE_ATTR) !== 0) return null;
+    const d = uaDirection(n);
+    if (d !== "") return d;
+  }
+  return "ltr";
 }
 
 function pseudoKind(pseudo: string | null | undefined): number {
@@ -1926,18 +2053,69 @@ function pseudoKind(pseudo: string | null | undefined): number {
   return -1;
 }
 
-/** Computed value of `property` for an element (or its ::before/::after). "" for unknown pseudo-elements. */
-export function computedValue(el: NodeImpl, property: string, pseudo?: string | null): string {
+/** Computed value of an already-canonical lowercase property name (CSSComputedStyleDeclaration getters). */
+export function computedValueCanonical(el: NodeImpl, prop: string, pseudo?: string | null): string {
   const kind = pseudoKind(pseudo);
   if (kind === -1) return "";
-  const prop = isCustomPropertyName(property) ? property : canonicalPropertyName(property.toLowerCase());
   if (kind === PSEUDO_NONE) {
-    // Hot keywords (Testing Library's visibility checks) skip record allocation when possible.
     if (prop === "display") return computedDisplay(el);
     if (prop === "visibility") return computedVisibility(el);
     if (prop === "pointer-events") return pointerEvents(el);
+    if (prop === "opacity" && (el.flags & F_HAS_STYLE_ATTR) === 0) {
+      const idx = mainRuleIndex(el);
+      if (idx !== undefined && (idx === null || (idx.hotProps & HOT_OPACITY) === 0)) return "1";
+    }
+    if (plain(el)) {
+      if (prop === "overflow") return "visible";
+      if (prop === "direction") {
+        const d = plainDirection(el);
+        if (d !== null) return d;
+      } else if (borderStyleFor(prop) !== null) {
+        return "0px";
+      } else if (isCustomPropertyName(prop)) {
+        if (inlineStyleCount(el.doc) === 0) return "";
+        let p = inheritanceParent(el);
+        while (p !== null && plain(p)) p = inheritanceParent(p);
+        if (p === null) return "";
+        return computedValueOf(styleRecord(p), prop);
+      } else if (!PENDING_LONGHANDS.has(prop) && !UA_STYLED_PROPS.has(prop)) {
+        const info = propertyInfo(prop);
+        if (info === undefined) return "";
+        if (!info.inherited) {
+          if (info.initial === "") return "";
+          if ((grammarFor(prop).types & G_COLOR) === 0) return info.initial;
+          if (info.initial.toLowerCase() !== "currentcolor") {
+            return computedColorMode === "specified" ? info.initial : computeColor(info.initial, "");
+          }
+        } else if (inlineStyleCount(el.doc) === 0) {
+          if (info.initial === "") return "";
+          if ((grammarFor(prop).types & G_COLOR) === 0) return info.initial;
+          if (info.initial.toLowerCase() !== "currentcolor") {
+            return computedColorMode === "specified" ? info.initial : computeColor(info.initial, "");
+          }
+        } else {
+          let p = inheritanceParent(el);
+          while (p !== null && plain(p)) p = inheritanceParent(p);
+          if (p === null) {
+            if (info.initial === "") return "";
+            if ((grammarFor(prop).types & G_COLOR) === 0) return info.initial;
+            if (info.initial.toLowerCase() !== "currentcolor") {
+              return computedColorMode === "specified" ? info.initial : computeColor(info.initial, "");
+            }
+          } else {
+            return computedValueOf(styleRecord(p), prop);
+          }
+        }
+      }
+    }
   }
   return computedValueOf(recordFor(el, kind), prop);
+}
+
+/** Computed value of `property` for an element (or its ::before/::after). "" for unknown pseudo-elements. */
+export function computedValue(el: NodeImpl, property: string, pseudo?: string | null): string {
+  const prop = isCustomPropertyName(property) ? property : canonicalPropertyName(property.toLowerCase());
+  return computedValueCanonical(el, prop, pseudo);
 }
 
 /** Names of the computed custom properties of an element (for computed-style enumeration). */

@@ -19,9 +19,10 @@ import {
   F_HAS_STYLE_ATTR,
   F_INERT_ATTR,
   F_ROLE_ATTR,
+  F_STYLE_DIRTY,
   F_TABINDEX_ATTR,
 } from "./constants.ts";
-import { findAttributeByNamespace } from "./attributes.ts";
+import { findAttributeByNamespace, syncStyleAttribute } from "./attributes.ts";
 import { AttrRecord, type NodeImpl } from "./NodeImpl.ts";
 import type { Document } from "./Document.ts";
 import type { Element } from "./Element.ts";
@@ -85,6 +86,7 @@ function cloneOne(node: NodeImpl, doc: Document, deep: boolean): NodeImpl {
       const el = ceActive ? createCloneElementImpl(doc, node) : createElementImpl(doc, node.name, node.ns, node.prefix);
       const attrs = node.attrs;
       if (attrs !== null) {
+        if ((node.flags & F_STYLE_DIRTY) !== 0) syncStyleAttribute(node);
         const copied: AttrRecord[] = new Array(attrs.length);
         for (let i = 0; i < attrs.length; i++) {
           const a = attrs[i];
@@ -152,6 +154,8 @@ export function isEqualNode(a: NodeImpl, b: NodeImpl): boolean {
     }
     case ELEMENT_NODE: {
       if (a.ns !== b.ns || a.prefix !== b.prefix || a.name !== b.name) return false;
+      if ((a.flags & F_STYLE_DIRTY) !== 0) syncStyleAttribute(a);
+      if ((b.flags & F_STYLE_DIRTY) !== 0) syncStyleAttribute(b);
       const aa = a.attrs;
       const ba = b.attrs;
       if (aa === ba) break;

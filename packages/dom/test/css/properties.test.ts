@@ -10,7 +10,6 @@
  *   CSSOM §6.6.1 CSS property to IDL attribute — https://drafts.csswg.org/cssom/#css-property-to-idl-attribute
  */
 import { describe, expect, test } from "vitest";
-import { PROPERTY_TABLE } from "../../src/css/data/properties.ts";
 import {
   allPropertyNames,
   canonicalPropertyName,
@@ -18,18 +17,21 @@ import {
   isInherited,
   isSupportedProperty,
   propertyInfo,
+  propertyTable,
 } from "../../src/css/properties.ts";
 
 describe("the generated property table — src/css/data/properties.ts", () => {
   test("rows are sorted by name in code unit order, which propertyInfo's binary search relies on", () => {
-    for (let i = 4; i < PROPERTY_TABLE.length; i += 4) {
-      expect((PROPERTY_TABLE[i - 4] as string) < (PROPERTY_TABLE[i] as string), String(PROPERTY_TABLE[i])).toBe(true);
+    const table = propertyTable();
+    for (let i = 4; i < table.length; i += 4) {
+      expect((table[i - 4] as string) < (table[i] as string), String(table[i])).toBe(true);
     }
   });
 
   test("every row is found, with its own name, and names outside the table are not", () => {
+    const table = propertyTable();
     const names = allPropertyNames();
-    expect(names).toHaveLength(PROPERTY_TABLE.length / 4);
+    expect(names).toHaveLength(table.length / 4);
     for (const name of names) expect(propertyInfo(name)?.name, name).toBe(name);
     // Asked again: the same record.
     expect(propertyInfo("display")).toBe(propertyInfo("display"));

@@ -25,8 +25,17 @@
 //
 // Flags: --no-minify (readable bundles for debugging), --filter <substring>, --no-dts, --no-cjs.
 
-import { rmSync, statSync, readdirSync, readFileSync, writeFileSync, mkdirSync, mkdtempSync } from "node:fs";
-import { join, isAbsolute, relative, dirname } from "node:path";
+import {
+  rmSync,
+  statSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+  mkdirSync,
+  mkdtempSync,
+  existsSync,
+} from "node:fs";
+import { join, isAbsolute, relative, dirname, normalize } from "node:path";
 import { tmpdir } from "node:os";
 import { spawnSync } from "node:child_process";
 import { parseArgs } from "node:util";
@@ -158,22 +167,45 @@ function libDomAliases(declarations: string): string {
   return `${lines.join("\n")}\n`;
 }
 
-/** Copy <emit>/<pkg>/src → dist/types, rewriting relative `.ts` specifiers to `.js`. */
+/**
+ * Copy the `.d.ts` files reachable from `pkg`'s entry points (<emit>/<pkg>/src → dist/types),
+ * rewriting relative `.ts` specifiers to `.js`. Internal modules not referenced by any public
+ * declaration (e.g. HTML entity tables, parser internals) are left out of the published tarball.
+ */
 function copyDeclarations(emitRoot: string, pkg: WorkspacePackage): void {
   const from = join(emitRoot, relative(join(repoRoot, "packages"), pkg.dir), "src");
   const to = join(pkg.dir, "dist", "types");
-  for (const e of readdirSync(from, { withFileTypes: true, recursive: true })) {
-    if (!e.isFile() || !e.name.endsWith(".d.ts")) continue;
-    const src = join(e.parentPath, e.name);
-    const dest = join(to, relative(from, src));
+  const seen = new Set<string>();
+  const queue: string[] = [];
+  const enqueue = (rel: string): void => {
+    const norm = normalize(rel);
+    if (norm.startsWith("..") || seen.has(norm)) return;
+    if (!existsSync(join(from, norm))) return;
+    seen.add(norm);
+    queue.push(norm);
+  };
+  for (const entry of pkg.entries) enqueue(`${entry.entryName}.d.ts`);
+  const relSpecRe =
+    /(?:(?:from|import|declare module)\s*\(?\s*|\/\/\/\s*<reference\s+path=)["'](\.{1,2}\/[^"']+?)["']/g;
+  while (queue.length > 0) {
+    const rel = queue.pop()!;
+    const src = join(from, rel);
+    const dest = join(to, rel);
     mkdirSync(dirname(dest), { recursive: true });
     let text = readFileSync(src, "utf8");
-    if (LIB_DOM_ALIASES[pkg.name] === relative(from, src)) text = libDomAliases(text);
+    if (LIB_DOM_ALIASES[pkg.name] === rel) text = libDomAliases(text);
     text = text.replace(
       /((?:from|import|declare module)\s*\(?\s*["'])(\.{1,2}\/[^"']*?)\.ts(["'])/g,
       (_, head: string, path: string, tail: string) => `${head}${path}.js${tail}`,
     );
     writeFileSync(dest, text);
+    const baseDir = dirname(rel);
+    for (const m of text.matchAll(relSpecRe)) {
+      const spec = m[1];
+      const dts = spec.endsWith(".d.ts") ? spec : spec.replace(/\.(?:js|ts)$/, "") + ".d.ts";
+      enqueue(join(baseDir, dts));
+      enqueue(join(baseDir, spec, "index.d.ts"));
+    }
   }
 }
 

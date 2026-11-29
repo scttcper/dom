@@ -5,6 +5,7 @@
 import {
   $impl,
   ELEMENT_NODE,
+  F_CONNECTED,
   F_HTML,
   asciiLowercase,
   computedValue,
@@ -86,8 +87,11 @@ function isElementVisible(element: DOMNode, previousElement?: DOMNode): boolean 
 
 export function toBeVisible(this: MatcherContext, element: DOMNode): MatcherResult {
   checkHtmlElement(element, toBeVisible, this);
-  const isInDocument = element.ownerDocument === element.getRootNode({ composed: true });
   const impl = (element as { [$impl]?: NodeImpl })[$impl];
+  const isInDocument =
+    impl !== undefined
+      ? (impl.flags & F_CONNECTED) !== 0
+      : element.ownerDocument === element.getRootNode({ composed: true });
   const isVisible =
     isInDocument &&
     (impl !== undefined && getComputedStyleOverride(impl) === null
@@ -196,6 +200,38 @@ function expectedDiff(
   return diffOutput.replace(`${picoRed("+ Received")}\n`, "");
 }
 
+function idlToCssProp(prop: string): string {
+  if (prop === "cssFloat") return "float";
+  if (prop.startsWith("--") || prop.indexOf("-") !== -1) return prop;
+  let out = "";
+  let changed = false;
+  for (let i = 0; i < prop.length; i++) {
+    const c = prop.charCodeAt(i);
+    if (c >= 65 && c <= 90) {
+      changed = true;
+      out += "-" + String.fromCharCode(c + 32);
+    } else {
+      out += prop[i];
+    }
+  }
+  return changed ? out : prop;
+}
+
+function isSubsetImpl(styles: Record<string, string>, impl: NodeImpl): boolean {
+  const keys = Object.keys(styles);
+  if (keys.length === 0) return false;
+  for (let i = 0; i < keys.length; i++) {
+    const prop = keys[i];
+    const value = styles[prop];
+    const cssProp = idlToCssProp(prop);
+    const received = computedValue(impl, cssProp);
+    if (valueMatches(received, value)) continue;
+    if (cssProp !== prop && valueMatches(computedValue(impl, prop), value)) continue;
+    return false;
+  }
+  return true;
+}
+
 export function toHaveStyle(
   this: MatcherContext,
   htmlElement: DOMNode,
@@ -203,11 +239,22 @@ export function toHaveStyle(
 ): MatcherResult {
   checkHtmlElement(htmlElement, toHaveStyle, this);
   const parsedCSS = typeof css === "object" ? css : parseCSS(css, toHaveStyle, this);
-  const { getComputedStyle } = htmlElement.ownerDocument.defaultView;
-
   const expected = getStyleDeclaration(htmlElement.ownerDocument, parsedCSS);
-  // TODO(jest-dom): for @ctrl/dom elements read only the expected properties through
-  // css/internal.ts `computedValue(impl, prop)` on the pass path (css agent).
+  const impl = (htmlElement as { [$impl]?: NodeImpl })[$impl];
+  if (impl !== undefined && getComputedStyleOverride(impl) === null) {
+    const pass = isSubsetImpl(expected, impl);
+    return {
+      pass,
+      message: () => {
+        const received = htmlElement.ownerDocument.defaultView.getComputedStyle(htmlElement);
+        const matcher = `${this.isNot ? ".not" : ""}.toHaveStyle`;
+        return [this.utils.matcherHint(matcher, "element", ""), expectedDiff(this.utils.diff, expected, received)].join(
+          "\n\n",
+        );
+      },
+    };
+  }
+  const { getComputedStyle } = htmlElement.ownerDocument.defaultView;
   const received = getComputedStyle(htmlElement);
 
   return {

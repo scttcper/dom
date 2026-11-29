@@ -2,6 +2,7 @@
 // https://github.com/testing-library/user-event/blob/v14.6.8/src/event/dispatchEvent.ts
 
 import type {Element, Event} from '../dom-types.ts'
+import {suppressActivation} from '../ctrl-dom.ts'
 import {type Instance} from '../setup/index.ts'
 import {type EventType, type EventTypeInit} from './types.ts'
 import {behavior, type BehaviorPlugin} from './behavior/index.ts'
@@ -42,6 +43,14 @@ export function dispatchEvent(
       )
 
   if (behaviorImplementation) {
+    if (suppressActivation(event)) {
+      const notPrevented = wrapEvent(() => target.dispatchEvent(event), target)
+      if (notPrevented) {
+        behaviorImplementation()
+      }
+      return notPrevented
+    }
+
     event.preventDefault()
     let defaultPrevented = false
     Object.defineProperty(event, 'defaultPrevented', {

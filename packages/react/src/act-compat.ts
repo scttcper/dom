@@ -146,37 +146,58 @@ const act = withGlobalActEnvironment(reactAct) as typeof React.act;
 
 export default act;
 
+const sharedActQueue: ActTask[] = [];
+
 /**
  * `act` for RTL's own synchronous updates (render, rerender, hydrate, events): work that
  * suspends on data is handed back to React's normal scheduling instead of being dropped with the
  * act queue. The exported `act` keeps React's semantics.
+ *
+ * When not nested inside another act (`actQueue === null`), manages `reactInternals.actQueue`
+ * directly with a reused queue array instead of calling `React.act`, avoiding per-event closure,
+ * array and discarded thenable allocations on no-op events.
  */
-export function actReleasingSuspendedWork(callback: () => void): void {
+export function actReleasingSuspendedWork<T>(callback: () => T): T {
   // RTL's render and event callbacks are synchronous, so the environment can be restored
-  // as soon as React's act returns, including when the callback or the flush throws.
+  // as soon as the scope ends, including when the callback or the flush throws.
   const previousActEnvironment = getIsReactActEnvironment();
   setReactActEnvironment(true);
-  let errors: unknown[] | undefined;
-  try {
-    // Only the outermost act flushes. Nested ones and the opt-out keep React's own queue handling.
-    if (reactInternals.actQueue !== null || !releaseSuspendedWorkEnabled()) {
-      reactAct(callback);
-      return;
+  if (reactInternals?.actQueue === null && releaseSuspendedWorkEnabled()) {
+    const queue = sharedActQueue;
+    queue.length = 0;
+    reactInternals.actQueue = queue;
+    let result!: T;
+    let errors: unknown[] | undefined;
+    try {
+      try {
+        result = callback();
+      } catch (error) {
+        reactInternals.thrownErrors.push(error);
+      }
+      // Match React.act: if the callback itself threw, rethrow without flushing queued tasks.
+      if (reactInternals.thrownErrors.length !== 0) {
+        errors = reactInternals.thrownErrors.splice(0);
+      } else if (queue.length !== 0) {
+        errors = flushReleasingSuspendedWork(queue);
+      }
+    } finally {
+      queue.length = 0;
+      reactInternals.actQueue = null;
+      setReactActEnvironment(previousActEnvironment);
     }
+    if (errors !== undefined) {
+      if (errors.length === 1) throw errors[0];
+      if (errors.length > 1) throw new AggregateError(errors);
+    }
+    return result;
+  }
+  let result!: T;
+  try {
     reactAct(() => {
-      const queue = reactInternals.actQueue!;
-      callback();
-      errors = flushReleasingSuspendedWork(queue);
+      result = callback();
     });
-  } catch (actError) {
-    // React's flush of the tasks left after a throwing one threw too.
-    if (errors === undefined) throw actError;
-    errors.push(actError);
   } finally {
     setReactActEnvironment(previousActEnvironment);
   }
-  // As React's act: one error as is, several aggregated.
-  if (errors === undefined) return;
-  if (errors.length === 1) throw errors[0];
-  if (errors.length > 1) throw new AggregateError(errors);
+  return result;
 }

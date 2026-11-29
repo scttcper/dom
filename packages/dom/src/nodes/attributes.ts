@@ -14,6 +14,7 @@ import {
   F_PAST_NAMES,
   F_PARSER_FORM,
   F_ROLE_ATTR,
+  F_STYLE_DIRTY,
   F_TABINDEX_ATTR,
 } from "./constants.ts";
 import type { Document } from "./Document.ts";
@@ -114,10 +115,52 @@ export function isValidAttributeLocalName(name: string): boolean {
   return true;
 }
 
+/** Flushes a lazily-deferred inline `style` attribute serialization before its value is read. */
+export function syncStyleAttribute(el: NodeImpl): void {
+  if ((el.flags & F_STYLE_DIRTY) === 0) return;
+  (el.node as Element)[$style]!._syncAttribute();
+}
+
+/**
+ * Fast path for `CSSStyleDeclaration._changed()` when no MutationObserver is active and the
+ * element is not a custom element: ensures a `style` attribute record exists, updates
+ * `F_HAS_STYLE_ATTR` / `inlineStyleCount` and `Document._version`, and defers serializing the
+ * declaration block into `AttrRecord.value` until the attribute is actually read (F_STYLE_DIRTY).
+ */
+export function markStyleDirty(el: NodeImpl, nonEmpty: boolean): void {
+  const existing = findAttributeByLocalNameRaw(el, "style");
+  if (existing === null) addRecord(el, new AttrRecord("style", "", null, null));
+  else if (!nonEmpty) existing.value = "";
+  const doc = el.doc;
+  if (nonEmpty) {
+    if ((el.flags & F_HAS_STYLE_ATTR) === 0) noteInlineStyle(doc, 1);
+    el.flags |= F_HAS_STYLE_ATTR | F_STYLE_DIRTY;
+  } else {
+    if ((el.flags & F_HAS_STYLE_ATTR) !== 0) noteInlineStyle(doc, -1);
+    el.flags &= ~(F_HAS_STYLE_ATTR | F_STYLE_DIRTY);
+  }
+  doc[$version]++;
+}
+
+/** Raw findAttributeByLocalName without triggering style sync (used by markStyleDirty/_syncAttribute). */
+export function findAttributeByLocalNameRaw(el: NodeImpl, localName: string): AttrRecord | null {
+  const attrs = el.attrs;
+  if (attrs === null) return null;
+  for (let i = 0; i < attrs.length; i++) {
+    const a = attrs[i];
+    if (a.localName === localName) {
+      const r = a.rare;
+      if (r === null || r.ns === null) return a;
+    }
+  }
+  return null;
+}
+
 /** https://dom.spec.whatwg.org/#concept-element-attributes-get-by-name (name already normalized). */
 export function findAttributeByName(el: NodeImpl, qualifiedName: string): AttrRecord | null {
   const attrs = el.attrs;
   if (attrs === null) return null;
+  if ((el.flags & F_STYLE_DIRTY) !== 0 && qualifiedName === "style") syncStyleAttribute(el);
   for (let i = 0; i < attrs.length; i++) {
     const a = attrs[i];
     // Hot loops read the record's fields directly: `rare === null` means no namespace/prefix,
@@ -132,6 +175,7 @@ export function findAttributeByName(el: NodeImpl, qualifiedName: string): AttrRe
 export function findAttributeByNamespace(el: NodeImpl, ns: string | null, localName: string): AttrRecord | null {
   const attrs = el.attrs;
   if (attrs === null) return null;
+  if ((el.flags & F_STYLE_DIRTY) !== 0 && ns === null && localName === "style") syncStyleAttribute(el);
   for (let i = 0; i < attrs.length; i++) {
     const a = attrs[i];
     const r = a.rare;
@@ -154,6 +198,7 @@ export function getAttribute(el: NodeImpl, qualifiedName: string): string | null
   const attrs = el.attrs;
   if (attrs === null) return null;
   const name = (el.flags & F_HTML) !== 0 ? asciiLowercase(qualifiedName) : qualifiedName;
+  if ((el.flags & F_STYLE_DIRTY) !== 0 && name === "style") syncStyleAttribute(el);
   for (let i = 0; i < attrs.length; i++) {
     const a = attrs[i];
     const r = a.rare;
@@ -203,6 +248,7 @@ export function prefixFlag(localName: string): number {
 export function attr(el: NodeImpl, lowerName: string): string | null {
   const attrs = el.attrs;
   if (attrs === null) return null;
+  if ((el.flags & F_STYLE_DIRTY) !== 0 && lowerName === "style") syncStyleAttribute(el);
   for (let i = 0; i < attrs.length; i++) {
     const a = attrs[i];
     // Namespace-null match (an unprefixed namespaced attribute has the same qualified name).
@@ -221,28 +267,39 @@ export function hasAttr(el: NodeImpl, lowerName: string): boolean {
   return attr(el, lowerName) !== null;
 }
 
-// Only strings are retained: repeated property setting reuses validated, normalized names.
-const attributeNames = new Map<string, string>();
+interface AttrNameMeta {
+  lower: string;
+  lowerFlag: number;
+  exactFlag: number;
+}
+
+// Only strings are retained: repeated property setting reuses validated, normalized names and presence flags.
+const attributeNames = new Map<string, AttrNameMeta>();
 
 /** setAttribute(qualifiedName, value) — https://dom.spec.whatwg.org/#dom-element-setattribute */
 export function setAttribute(el: NodeImpl, qualifiedName: string, value: string): void {
-  let lower = attributeNames.get(qualifiedName);
-  if (lower === undefined) {
+  let meta = attributeNames.get(qualifiedName);
+  if (meta === undefined) {
     if (!isValidAttributeLocalName(qualifiedName)) {
       throw new DOMException(`"${qualifiedName}" is not a valid attribute name.`, "InvalidCharacterError");
     }
-    lower = asciiLowercase(qualifiedName);
+    const lower = asciiLowercase(qualifiedName);
+    const lowerFlag = prefixFlag(lower);
+    meta = { lower, lowerFlag, exactFlag: lower === qualifiedName ? lowerFlag : prefixFlag(qualifiedName) };
     if (attributeNames.size === 1024) attributeNames.clear();
-    attributeNames.set(qualifiedName, lower);
+    attributeNames.set(qualifiedName, meta);
   }
-  const name = (el.flags & F_HTML) !== 0 ? lower : qualifiedName;
+  const html = (el.flags & F_HTML) !== 0;
+  const name = html ? meta.lower : qualifiedName;
   const existing = findAttributeByName(el, name);
-  if (existing === null) appendAttribute(el, new AttrRecord(name, value, null, null));
+  if (existing === null)
+    appendAttributeWithFlag(el, new AttrRecord(name, value, null, null), html ? meta.lowerFlag : meta.exactFlag);
   else changeAttribute(el, existing, value);
 }
 
 /** https://dom.spec.whatwg.org/#concept-element-attributes-change */
 export function changeAttribute(el: NodeImpl, a: AttrRecord, value: string): void {
+  if ((el.flags & F_STYLE_DIRTY) !== 0 && a.localName === "style" && a.rare === null) syncStyleAttribute(el);
   const oldValue = a.value;
   a.value = value;
   handleAttributeChanges(el, a, oldValue, value);
@@ -256,8 +313,7 @@ export function changeAttribute(el: NodeImpl, a: AttrRecord, value: string): voi
  * does) so all of them share one elements kind and the read loops stay monomorphic. Long lists
  * (rare) fall back to push.
  */
-function addRecord(el: NodeImpl, a: AttrRecord): void {
-  const flag = prefixFlag(a.localName);
+function addRecord(el: NodeImpl, a: AttrRecord, flag = prefixFlag(a.localName)): void {
   if (flag !== 0) {
     el.flags |= flag;
     if (flag === F_FORM_ATTR) el.doc[$formAttrSeen] = true;
@@ -280,6 +336,11 @@ function addRecord(el: NodeImpl, a: AttrRecord): void {
   el.attrs = next;
 }
 
+function appendAttributeWithFlag(el: NodeImpl, a: AttrRecord, flag: number): void {
+  addRecord(el, a, flag);
+  handleAttributeChanges(el, a, null, a.value);
+}
+
 /** https://dom.spec.whatwg.org/#concept-element-attributes-append */
 export function appendAttribute(el: NodeImpl, a: AttrRecord): void {
   addRecord(el, a);
@@ -295,6 +356,7 @@ export function appendAttribute(el: NodeImpl, a: AttrRecord): void {
  * element whose last attribute goes returns to `attrs === null`, the state it was created in.
  */
 export function removeAttributeRecord(el: NodeImpl, a: AttrRecord): void {
+  if ((el.flags & F_STYLE_DIRTY) !== 0 && a.localName === "style" && a.rare === null) syncStyleAttribute(el);
   const attrs = el.attrs!;
   const n = attrs.length;
   const flag = prefixFlag(a.localName);
@@ -335,6 +397,7 @@ export function removeAttribute(el: NodeImpl, qualifiedName: string): AttrRecord
 export function findAttributeByLocalName(el: NodeImpl, localName: string): AttrRecord | null {
   const attrs = el.attrs;
   if (attrs === null) return null;
+  if ((el.flags & F_STYLE_DIRTY) !== 0 && localName === "style") syncStyleAttribute(el);
   for (let i = 0; i < attrs.length; i++) {
     const a = attrs[i];
     if (a.localName === localName) {
@@ -451,6 +514,7 @@ function coreAttributeSteps(el: NodeImpl, localName: string, oldValue: string | 
       el.classes = null;
       break;
     case "style":
+      el.flags &= ~F_STYLE_DIRTY;
       if (value === null || value === "") {
         if ((el.flags & F_HAS_STYLE_ATTR) !== 0) noteInlineStyle(el.doc, -1);
         el.flags &= ~F_HAS_STYLE_ATTR;

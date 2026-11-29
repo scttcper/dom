@@ -49,13 +49,12 @@ function defaultOnTimeout(error: any, container: any) {
 
 function waitForImpl<T>(
   callback: () => T | Promise<T>,
-  defaultStackTraceError: Error,
   span: SpanContext | null,
   {
     container = getDocument(),
     timeout = getConfig().asyncUtilTimeout,
     showOriginalStackTrace = getConfig().showOriginalStackTrace,
-    stackTraceError = defaultStackTraceError,
+    stackTraceError,
     interval = 50,
     // Upstream's default is a closure per call; `defaultOnTimeout` runs on timeout instead.
     onTimeout,
@@ -66,8 +65,40 @@ function waitForImpl<T>(
     throw new TypeError("Received `callback` arg must be a function");
   }
 
+  const usingJestFakeTimers = jestFakeTimersAreEnabled();
+  if (!usingJestFakeTimers) {
+    try {
+      checkContainerType(container);
+    } catch (e) {
+      return Promise.reject(e);
+    }
+  }
+
+  // Fast path: run the first check synchronously before capturing a stack trace or arming
+  // timers and a MutationObserver. When the callback passes immediately with a non-thenable
+  // value, none of those allocations or observer registrations are needed.
+  if (span !== null) span.data.checks = ((span.data.checks as number | undefined) ?? 0) + 1;
+  let firstError: any;
+  let firstPending: PromiseLike<T> | undefined;
+  let hasFirstError = false;
+  try {
+    const result: any = runWithExpensiveErrorDiagnosticsDisabled(callback, !usingJestFakeTimers);
+    if (typeof result?.then === "function") {
+      firstPending = result;
+    } else {
+      return Promise.resolve(result as T);
+    }
+  } catch (error) {
+    firstError = error;
+    hasFirstError = true;
+  }
+
+  // Only capture the caller stack trace once we know waitFor did not settle synchronously.
+  const capturedStackTraceError =
+    stackTraceError ?? (showOriginalStackTrace ? undefined : new Error("STACK_TRACE_MESSAGE"));
+
   return new Promise<T>((resolve, reject) => {
-    let lastError: any;
+    let lastError: any = hasFirstError ? firstError : undefined;
     let intervalId: ReturnType<typeof setInterval> | undefined;
     let observer: any;
     let finished = false;
@@ -75,10 +106,11 @@ function waitForImpl<T>(
 
     const overallTimeoutTimer = setTimeout(handleTimeout, timeout);
 
-    const usingJestFakeTimers = jestFakeTimersAreEnabled();
     if (usingJestFakeTimers) {
       const { unstable_advanceTimersWrapper: advanceTimersWrapper } = getConfig();
-      checkCallback();
+      if (firstPending !== undefined) {
+        attachPending(firstPending);
+      }
       if (!finished) {
         void (async () => {
           while (!finished) {
@@ -86,7 +118,7 @@ function waitForImpl<T>(
               const error = new Error(
                 `Changed from using fake timers to real timers while using waitFor. This is not allowed and will result in very strange behavior. Please ensure you're awaiting all async things your test is doing before changing to real timers. For more info, please go to https://github.com/testing-library/dom-testing-library/issues/830`,
               );
-              if (!showOriginalStackTrace) copyStackTrace(error, stackTraceError);
+              if (!showOriginalStackTrace) copyStackTrace(error, capturedStackTraceError);
               reject(error);
               return;
             }
@@ -117,17 +149,6 @@ function waitForImpl<T>(
         })();
       }
     } else {
-      try {
-        checkContainerType(container);
-      } catch (e) {
-        // Divergence (bug fix): upstream leaves the overall timeout armed here, and when it
-        // fires `onDone` calls `observer.disconnect()` on an undefined observer (an uncaught
-        // TypeError ~1s after the rejection).
-        finished = true;
-        clearTimeout(overallTimeoutTimer);
-        reject(e);
-        return;
-      }
       // Ours: when traced, checks from the interval and the MutationObserver run in waitFor's async
       // context, so a traced query in the callback stays the waitFor/findBy span's child.
       const inSpan = span !== null ? AsyncLocalStorage.snapshot() : null;
@@ -136,7 +157,23 @@ function waitForImpl<T>(
       const { MutationObserver } = getWindowFromNode(container);
       observer = new MutationObserver(onTick);
       observer.observe(container, mutationObserverOptions);
-      checkCallback();
+      if (firstPending !== undefined) {
+        attachPending(firstPending);
+      }
+    }
+
+    function attachPending(pending: PromiseLike<T>) {
+      promiseStatus = "pending";
+      pending.then(
+        (resolvedValue: any) => {
+          promiseStatus = "resolved";
+          onDone(null, resolvedValue);
+        },
+        (rejectedValue: any) => {
+          promiseStatus = "rejected";
+          lastError = rejectedValue;
+        },
+      );
     }
 
     function onDone(error: any, result: any) {
@@ -160,7 +197,7 @@ function waitForImpl<T>(
         const error = new Error(
           `Changed from using real timers to fake timers while using waitFor. This is not allowed and will result in very strange behavior. Please ensure you're awaiting all async things your test is doing before changing to fake timers. For more info, please go to https://github.com/testing-library/dom-testing-library/issues/830`,
         );
-        if (!showOriginalStackTrace) copyStackTrace(error, stackTraceError);
+        if (!showOriginalStackTrace) copyStackTrace(error, capturedStackTraceError);
         return reject(error);
       } else {
         return checkCallback();
@@ -174,17 +211,7 @@ function waitForImpl<T>(
       try {
         const result: any = runWithExpensiveErrorDiagnosticsDisabled(callback, !usingJestFakeTimers);
         if (typeof result?.then === "function") {
-          promiseStatus = "pending";
-          result.then(
-            (resolvedValue: any) => {
-              promiseStatus = "resolved";
-              onDone(null, resolvedValue);
-            },
-            (rejectedValue: any) => {
-              promiseStatus = "rejected";
-              lastError = rejectedValue;
-            },
-          );
+          attachPending(result);
         } else {
           onDone(null, result);
         }
@@ -200,12 +227,12 @@ function waitForImpl<T>(
       if (lastError) {
         error = lastError;
         if (!showOriginalStackTrace && error.name === "TestingLibraryElementError") {
-          copyStackTrace(error, stackTraceError);
+          copyStackTrace(error, capturedStackTraceError);
         }
       } else {
         error = new Error("Timed out in waitFor.");
         if (!showOriginalStackTrace) {
-          copyStackTrace(error, stackTraceError);
+          copyStackTrace(error, capturedStackTraceError);
         }
       }
       onDone(onTimeout !== undefined ? onTimeout(error) : defaultOnTimeout(error, container), null);
@@ -228,10 +255,7 @@ export function waitForInSpan<T>(
   options: WaitForOptions | undefined,
   span: SpanContext | null,
 ): Promise<T> {
-  // create the error here so its stack trace is as close to the
-  // calling code as possible
-  const stackTraceError = new Error("STACK_TRACE_MESSAGE");
-  return getConfig().asyncWrapper(() => waitForImpl(callback, stackTraceError, span, options ?? NO_OPTIONS));
+  return getConfig().asyncWrapper(() => waitForImpl(callback, span, options ?? NO_OPTIONS));
 }
 
 /**

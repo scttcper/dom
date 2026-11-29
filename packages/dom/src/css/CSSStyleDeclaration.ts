@@ -12,7 +12,9 @@
 // declarations use prototype getters instead, see computed.ts).
 
 import type { Element } from "../nodes/Element.ts";
-import { attr, setAttributeValue } from "../nodes/attributes.ts";
+import { F_CE_CUSTOM, F_STYLE_DIRTY } from "../nodes/constants.ts";
+import { attr, findAttributeByLocalNameRaw, markStyleDirty, setAttributeValue } from "../nodes/attributes.ts";
+import { activeObservers } from "../observers/queue.ts";
 import { DeclBlock } from "./declarations.ts";
 import { allPropertyNames, cssPropertyToIDLAttribute, isCustomPropertyName } from "./properties.ts";
 import { $block, $impl, $indexed, $owner, $parentRule, $readonly, $updating } from "../keys.ts";
@@ -62,26 +64,44 @@ export class CSSStyleDeclaration {
     this._syncIndices();
   }
 
+  /** @internal Flush deferred inline style serialization into the owner's `style` AttrRecord. */
+  _syncAttribute(): void {
+    const owner = this[$owner];
+    if (owner === null) return;
+    const impl = owner[$impl];
+    impl.flags &= ~F_STYLE_DIRTY;
+    const a = findAttributeByLocalNameRaw(impl, "style");
+    if (a !== null) a.value = this[$block].serialize();
+  }
+
+  /** Flush a pending lazy style serialization before a mutation when a MutationObserver is active (preserves oldValue). */
+  _syncBeforeObservedMutation(): void {
+    if (activeObservers !== 0) {
+      const owner = this[$owner];
+      if (owner !== null && (owner[$impl].flags & F_STYLE_DIRTY) !== 0) this._syncAttribute();
+    }
+  }
+
   /**
    * https://drafts.csswg.org/cssom/#update-style-attribute-for
    *
-   * Eager: every inline style write serializes the block into the style attribute. Base UI's
-   * interaction tests (floating-ui writes positions on every render) spend ~0.5 s of 72.5 s CPU
-   * in inline-style writes (bench/README.md "Where real suites spend their time"). Appended
-   * declarations, as in React's one-property-at-a-time mount, are serialized onto the previous
-   * text (DeclBlock.serialize()), and a value changed in place is spliced into it unless shorthand
-   * grouping could change (DeclBlock.put()).
-   * Serializing when the attribute is read, as Blink does, would save more, but every attribute
-   * read path (getAttribute, attribute iteration, serialization, MutationObserver old values)
-   * would then have to check for a stale style attribute.
+   * Lazy when no MutationObserver is active and the element is not a custom element: marks
+   * `F_STYLE_DIRTY` and bumps `Document._version` without serializing the declaration block until
+   * a caller actually reads the `style` attribute (attributes.ts `syncStyleAttribute`).
    */
   _changed(): void {
     this._syncIndices();
+    const block = this[$block];
     const owner = this[$owner];
     if (owner !== null) {
+      const impl = owner[$impl];
+      if (activeObservers === 0 && (impl.flags & F_CE_CUSTOM) === 0) {
+        markStyleDirty(impl, block.names.length !== 0);
+        return;
+      }
       this[$updating] = true;
       try {
-        setAttributeValue(owner[$impl], "style", this[$block].serialize());
+        setAttributeValue(impl, "style", block.serialize());
       } finally {
         this[$updating] = false;
       }
@@ -120,6 +140,7 @@ export class CSSStyleDeclaration {
 
   set cssText(text: string) {
     this._checkWritable();
+    this._syncBeforeObservedMutation();
     this[$block].parse(text === null ? "" : String(text));
     this._changed();
   }
@@ -167,6 +188,7 @@ export class CSSStyleDeclaration {
     // https://drafts.csswg.org/cssom/#dom-cssstyledeclaration-setproperty step 9: only an
     // actual change updates the style attribute (no mutation record for the same value).
     const block = this[$block];
+    this._syncBeforeObservedMutation();
     block.dirty = false;
     if (block.setValue(p, v, important, false) && block.dirty) this._changed();
   }
@@ -177,6 +199,7 @@ export class CSSStyleDeclaration {
     let p = String(property);
     if (!isCustomPropertyName(p)) p = p.toLowerCase();
     const value = this[$block].getPropertyValue(p);
+    this._syncBeforeObservedMutation();
     if (this[$block].remove(p)) this._changed();
     return value;
   }
@@ -195,6 +218,11 @@ export class CSSStyleDeclaration {
     this._setNamed("float", value);
   }
 
+  /** Internal fast getter for already-canonical lowercase property names (named prototype accessors). */
+  _getCanonical(property: string): string {
+    return this[$block].getPropertyValue(property);
+  }
+
   /** Setter steps of the camel-cased / dashed attributes (https://drafts.csswg.org/cssom/#dom-cssstyledeclaration-camel-cased-attribute). */
   _setNamed(property: string, value: unknown): void {
     // Computed declarations ignore named assignments (jsdom-compatible; browsers throw).
@@ -202,10 +230,12 @@ export class CSSStyleDeclaration {
     // `[LegacyNullToEmptyString] attribute CSSOMString` (https://drafts.csswg.org/cssom/#dom-cssstyledeclaration-camel-cased-attribute).
     const v = value === null ? "" : idlString(value);
     if (v === "") {
+      this._syncBeforeObservedMutation();
       if (this[$block].remove(property)) this._changed();
       return;
     }
     const block = this[$block];
+    this._syncBeforeObservedMutation();
     block.dirty = false;
     if (block.setValue(property, v, false, false) && block.dirty) this._changed();
   }
@@ -248,7 +278,7 @@ function installAccessors(): void {
     // One getter/setter pair per property, shared by its dashed, camel-cased and webkit-cased names.
     const descriptor: PropertyDescriptor = {
       get(this: CSSStyleDeclaration): string {
-        return this.getPropertyValue(name);
+        return this._getCanonical(name);
       },
       set(this: CSSStyleDeclaration, value: unknown) {
         this._setNamed(name, value);

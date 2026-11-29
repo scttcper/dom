@@ -38,6 +38,7 @@ import {
   EF_DISPATCH,
   EF_IN_PASSIVE_LISTENER,
   EF_MOUSE_EVENT,
+  EF_SKIP_ACTIVATION,
   EF_STOP_IMMEDIATE,
   EF_STOP_PROPAGATION,
   EF_TOUCH_EVENT,
@@ -335,7 +336,8 @@ export function dispatch(event: Event, target: EventTarget, legacyTargetOverride
       // Offset of the last struct with a shadow-adjusted target (clearTargetsStruct, step 6.10).
       let lastShadowAdjusted = base;
       // Steps 6.4-6.5.
-      const isActivationEvent = (s.flags & EF_MOUSE_EVENT) !== 0 && s.type === "click";
+      const isActivationEvent =
+        (s.flags & (EF_MOUSE_EVENT | EF_SKIP_ACTIVATION)) === EF_MOUSE_EVENT && s.type === "click";
       const bubbles = (s.flags & EF_BUBBLES) !== 0;
       if (isActivationEvent && hasActivationBehavior(target, targetImpl)) activationTarget = target;
       // Steps 6.6-6.7.
