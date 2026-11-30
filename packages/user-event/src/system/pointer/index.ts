@@ -139,14 +139,14 @@ export class PointerHost {
     const mousemove =
       pointer.pointerType === 'touch'
         ? undefined
-        : this.mouse.move(instance, location, pointer.isPrevented)
+        : this.mouse.move(instance, location, pointer.isPrevented, pointermove)
 
-    pointermove?.leave()
-    mousemove?.leave()
-    pointermove?.enter()
-    mousemove?.enter()
-    pointermove?.move()
-    mousemove?.move()
+    if (pointermove !== undefined) pointer.dispatchLeave(instance, pointermove)
+    if (mousemove !== undefined) this.mouse.dispatchLeave(instance, mousemove)
+    if (pointermove !== undefined) pointer.dispatchEnter(instance, pointermove)
+    if (mousemove !== undefined) this.mouse.dispatchEnter(instance, mousemove)
+    if (pointermove !== undefined) pointer.dispatchMove(instance, pointermove)
+    if (mousemove !== undefined) this.mouse.dispatchMove(instance, mousemove)
   }
 
   async release(
@@ -180,17 +180,21 @@ export class PointerHost {
 
     if (pointer.pointerType === 'touch' && !pointer.isMultitouch) {
       const mousemove = this.mouse.move(instance, location, isPrevented)
-      mousemove?.leave()
-      mousemove?.enter()
-      mousemove?.move()
+      if (mousemove !== undefined) {
+        this.mouse.dispatchLeave(instance, mousemove)
+        this.mouse.dispatchEnter(instance, mousemove)
+        this.mouse.dispatchMove(instance, mousemove)
+      }
 
       this.mouse.down(instance, keyDef, isPrevented)
     }
     if (!pointer.isMultitouch) {
       const mousemove = this.mouse.move(instance, location, isPrevented)
-      mousemove?.leave()
-      mousemove?.enter()
-      mousemove?.move()
+      if (mousemove !== undefined) {
+        this.mouse.dispatchLeave(instance, mousemove)
+        this.mouse.dispatchEnter(instance, mousemove)
+        this.mouse.dispatchMove(instance, mousemove)
+      }
 
       this.mouse.up(instance, keyDef, isPrevented)
     }

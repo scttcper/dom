@@ -29,10 +29,8 @@ import {getInputRange, setSelection} from './selection/index.ts'
 
 type DateOrTimeInput = HTMLInputElement & {type: 'date' | 'time'}
 
-function isDateOrTime(element: Element): element is DateOrTimeInput {
-  return (
-    isElementType(element, 'input') && ['date', 'time'].includes(element.type)
-  )
+function isDateOrTimeType(inputType: string): boolean {
+  return inputType === 'date' || inputType === 'time'
 }
 
 export function input(
@@ -48,8 +46,10 @@ export function input(
     return
   }
 
+  const isInput = isElementType(element, 'input')
+
   // There is no `beforeinput` event on `date` and `time` input
-  if (!isDateOrTime(element)) {
+  if (!(isInput && isDateOrTimeType((element as HTMLInputElement).type))) {
     const unprevented = instance.dispatchUIEvent(element, 'beforeinput', {
       inputType,
       data,
@@ -60,6 +60,11 @@ export function input(
     }
   }
 
+  // Read after `beforeinput`: a listener may have changed the type, and upstream asks the element
+  // again at each of the checks below.
+  const elInputType = isInput ? (element as HTMLInputElement).type : ''
+  const dateOrTime = isInput && isDateOrTimeType(elInputType)
+
   if ('startContainer' in inputRange) {
     editContenteditable(instance, element, inputRange, data, inputType)
   } else {
@@ -69,6 +74,8 @@ export function input(
       inputRange,
       data,
       inputType,
+      elInputType,
+      dateOrTime,
     )
   }
 }
@@ -86,7 +93,8 @@ function editContenteditable(
     del = true
     inputRange.deleteContents()
   } else if (
-    ['deleteContentBackward', 'deleteContentForward'].includes(inputType)
+    inputType === 'deleteContentBackward' ||
+    inputType === 'deleteContentForward'
   ) {
     const nextPosition = getNextCursorPosition(
       inputRange.startContainer,
@@ -131,6 +139,8 @@ function editInputElement(
   inputRange: UISelectionRange,
   data: string,
   inputType: string,
+  elInputType: string,
+  dateOrTime: boolean,
 ) {
   let dataToInsert = data
   if (supportsMaxLength(element)) {
@@ -152,6 +162,7 @@ function editInputElement(
     element,
     inputRange,
     inputType,
+    elInputType,
   )
 
   if (
@@ -162,10 +173,7 @@ function editInputElement(
     return
   }
 
-  if (
-    isElementType(element, 'input', {type: 'number'}) &&
-    !isValidNumberInput(newValue)
-  ) {
+  if (elInputType === 'number' && !isValidNumberInput(newValue)) {
     return
   }
 
@@ -176,8 +184,8 @@ function editInputElement(
     focusOffset: newOffset,
   })
 
-  if (isDateOrTime(element)) {
-    if (isValidDateOrTimeValue(element, newValue)) {
+  if (dateOrTime) {
+    if (isValidDateOrTimeValue(element as DateOrTimeInput, newValue)) {
       commitInput(instance, element, newOffset, {})
       instance.dispatchUIEvent(element, 'change')
       clearInitialValue(element)
@@ -200,7 +208,8 @@ function calculateNewValue(
     startOffset: number
     endOffset: number
   },
-  inputType?: string,
+  inputType: string | undefined,
+  elInputType: string,
 ) {
   const value = getUIValue(node)
 
@@ -222,9 +231,12 @@ function calculateNewValue(
   let newValue = `${prolog}${inputData}${epilog}`
   let newOffset = prologEnd + inputData.length
 
-  if (isElementType(node, 'input', {type: 'time'} as const)) {
+  if (elInputType === 'time') {
     const builtValue = buildTimeValue(newValue)
-    if (builtValue !== '' && isValidDateOrTimeValue(node, builtValue)) {
+    if (
+      builtValue !== '' &&
+      isValidDateOrTimeValue(node as DateOrTimeInput, builtValue)
+    ) {
       newValue = builtValue
       newOffset = builtValue.length
     }

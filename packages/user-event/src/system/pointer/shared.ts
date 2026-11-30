@@ -85,15 +85,25 @@ const COORDS = [
 export function isDifferentPointerPosition(
   positionA: PointerPosition,
   positionB: PointerPosition,
+  targetA?: Element,
+  targetB?: Element,
 ) {
-  if (positionA.target !== positionB.target) return true
+  if (positionA === positionB) return false
+  if (
+    (targetA !== undefined ? targetA : positionA.target) !==
+    (targetB !== undefined ? targetB : positionB.target)
+  ) {
+    return true
+  }
   const a = positionA.coords
   const b = positionB.coords
-  for (let i = 0; i < COORDS.length; i++) {
-    if (a?.[COORDS[i]] !== b?.[COORDS[i]]) return true
+  if (a !== b) {
+    for (let i = 0; i < COORDS.length; i++) {
+      if (a?.[COORDS[i]] !== b?.[COORDS[i]]) return true
+    }
   }
-  return (
-    positionA.caret?.node !== positionB.caret?.node ||
-    positionA.caret?.offset !== positionB.caret?.offset
-  )
+  const caretA = positionA.caret
+  const caretB = positionB.caret
+  if (caretA === caretB) return false
+  return caretA?.node !== caretB?.node || caretA?.offset !== caretB?.offset
 }

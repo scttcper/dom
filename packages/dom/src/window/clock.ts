@@ -42,6 +42,7 @@ const hostNextTick = process.nextTick;
 const hostPerformance = globalThis.performance;
 const realNow = hostPerformance.now.bind(hostPerformance);
 const getActiveResourcesInfo = process.getActiveResourcesInfo.bind(process);
+const EMPTY_ARGS: unknown[] = [];
 /** On the setTimeout/setInterval installClock puts on a global: its clock. Copies of the functions' own properties keep it. */
 const $clock = Symbol("ctrl-dom.clock");
 
@@ -61,13 +62,13 @@ class TimerRecord {
   /** Index in the heap, -1 when not scheduled (fired one-shot, cleared, real-time track). */
   declare index: number;
   declare clock: VirtualClock;
-  declare handle: VirtualTimeout;
+  declare handle: VirtualTimeout | null;
   /** Real host timer while on the real-time track (unref'd while skipping), else null. */
   declare real: ReturnType<typeof setTimeout> | null;
   /** realNow() at which `real` fires. */
   declare realDue: number;
-  /** The async context in which this timer was scheduled. */
-  declare context: AsyncResource;
+  /** The async context in which this timer was scheduled (null for internal/user-agent tasks). */
+  declare context: AsyncResource | null;
 
   constructor(
     clock: VirtualClock,
@@ -78,6 +79,7 @@ class TimerRecord {
     repeat: boolean,
     callback: Callback,
     args: unknown[],
+    createHandle = true,
   ) {
     this.id = id;
     this.due = due;
@@ -89,12 +91,17 @@ class TimerRecord {
     this.ref = true;
     this.index = -1;
     this.clock = clock;
-    this.handle = new VirtualTimeout(clock, this);
+    this.handle = createHandle ? new VirtualTimeout(clock, this) : null;
     this.real = null;
     this.realDue = 0;
-    this.context = new AsyncResource("Timeout");
+    this.context = createHandle ? new AsyncResource("Timeout") : null;
   }
   invoke(): void {
+    if (this.context === null) {
+      if (this.args.length === 0) this.callback();
+      else Reflect.apply(this.callback, undefined, this.args);
+      return;
+    }
     if (this.args.length === 0) this.context.runInAsyncScope(this.callback, this.handle);
     else this.context.runInAsyncScope(Reflect.apply, null, this.callback, this.handle, this.args);
   }
@@ -286,15 +293,42 @@ export class VirtualClock {
     const record = new TimerRecord(this, this.nextId++, this.now() + ms, this.seq++, ms, repeat, callback, args);
     // A closed window schedules no further work (https://html.spec.whatwg.org/#close-a-browsing-context).
     if (this.disposed) {
-      record.handle[timerCleared]();
-      return record.handle;
+      record.handle![timerCleared]();
+      return record.handle!;
     }
     this.indexed?.set(record.id, record);
     this.refCount++;
     this.push(record);
     this.armHost();
     this.kickDriver();
-    return record.handle;
+    return record.handle!;
+  }
+
+  /** Schedule a one-shot internal/user-agent callback with no handle or AsyncResource overhead. */
+  scheduleInternal(callback: Callback, due: number, seq: number): void {
+    if (this.disposed) return;
+    const record = new TimerRecord(this, this.nextId++, due, seq, 1, false, callback, EMPTY_ARGS, false);
+    this.refCount++;
+    this.push(record);
+    this.armHost();
+    this.kickDriver();
+  }
+
+  /** Pop and invoke the earliest heap timer without queuing a continuation immediate. */
+  fireTop(): void {
+    const first = this.heap[0]!;
+    if (this.skip && first.due > this.now()) this.skipped += first.due - this.now();
+    this.pop();
+    if (first.repeat) {
+      first.due = this.now() + first.delay;
+      first.seq = this.seq++;
+      this.push(first);
+    } else {
+      this.complete(first);
+      if (first.ref) this.refCount--;
+    }
+    this.armHost();
+    first.invoke();
   }
 
   /** Most callers keep the handle. Build the numeric index when it or an off-heap timer needs it. */
@@ -315,7 +349,7 @@ export class VirtualClock {
           : undefined;
     if (record === undefined || record.clock !== this || (record.index === -1 && record.real === null)) return false;
     this.indexed?.delete(record.id);
-    record.handle[timerCleared]();
+    record.handle?.[timerCleared]();
     if (record.ref) this.refCount--;
     if (record.real !== null) {
       hostClearTimeout(record.real);
@@ -389,8 +423,10 @@ export class VirtualClock {
   }
 
   private complete(record: TimerRecord): void {
+    // The numeric index also lists internal tasks (byId builds it from the heap): drop every
+    // finished record from it, or it keeps the task's callback and, through it, a closed window.
     this.indexed?.delete(record.id);
-    record.handle[timerFired](record, (this.fired ??= new FiredTimers()));
+    if (record.handle !== null) record.handle[timerFired](record, (this.fired ??= new FiredTimers()));
   }
 
   _refresh(record: TimerRecord): void {
@@ -430,7 +466,7 @@ export class VirtualClock {
     for (const record of this.indexed?.values() ?? this.heap) {
       if (record.real !== null) hostClearTimeout(record.real);
       record.real = null;
-      record.handle[timerCleared]();
+      record.handle?.[timerCleared]();
       record.index = -1;
     }
     if (this.hostTimer !== null) hostClearTimeout(this.hostTimer);
@@ -725,14 +761,14 @@ export function clockNow(): number {
  * page's timers there and skipping goes on.
  */
 export function queueUserAgentTask(task: () => void): void {
-  if (activeClock !== null) activeClock.schedule(task, 0, [], false);
+  if (activeClock !== null) activeClock.scheduleInternal(task, activeClock.now() + 1, activeClock.seq++);
   else nodeSetTimeout(task, 0);
 }
 
 /** setTimeout/clearTimeout for delayed tasks the user agent queues itself, on queueUserAgentTask's timers. */
 export const userAgentTimers = {
   setTimeout(task: () => void, delay: number): unknown {
-    return activeClock !== null ? activeClock.schedule(task, delay, [], false) : nodeSetTimeout(task, delay);
+    return activeClock !== null ? activeClock.schedule(task, delay, EMPTY_ARGS, false) : nodeSetTimeout(task, delay);
   },
   clearTimeout(handle: unknown): void {
     if (activeClock === null || !activeClock.clear(handle)) nodeClearTimeout(handle as never);
@@ -862,6 +898,95 @@ function realTurn(resolve: () => void): void {
     lastLoopTurn = realNow();
     resolve();
   });
+}
+
+/**
+ * A 0 ms macrotask yield on the active skipping clock (user-event's `yieldBetweenActions` and
+ * RTL's `finishAsyncWrapper`). Drains microtasks and nextTicks, flushes any earlier due
+ * user-agent task (such as `selectionchange`) as its own macrotask, advances virtual time by
+ * 1 ms, and avoids spinning libuv turns while the loop is idle. Takes one real `setImmediate`
+ * turn every MAX_TURNLESS_MS so Node's timers and IPC are never starved, and falls back to
+ * `onFallback` (or a clock 0 ms timer) when foreign immediates, I/O, or an app timer are due.
+ */
+export function yieldZeroDelay(resolve: (tookRealTurn: boolean) => void, onFallback?: () => void): void {
+  const clock = activeClock;
+  if (clock === null || !clock.skip || clock.disposed) {
+    if (onFallback !== undefined) onFallback();
+    else realTurn(() => resolve(true));
+    return;
+  }
+  const targetDue = clock.now() + 1;
+  const cutoffSeq = clock.seq++;
+  let advanced = false;
+  // Whether the microtasks and ticks queued so far have had a second round to run (see step).
+  let drained = false;
+  const fallback = (): void => {
+    if (onFallback !== undefined) onFallback();
+    else if (activeClock === clock && !clock.disposed)
+      clock.scheduleInternal(() => resolve(true), targetDue, cutoffSeq);
+    else realTurn(() => resolve(true));
+  };
+  // An application timer already due before this wait: fall back now, not after yielding. The
+  // caller's own 0 ms timer (RTL's drain timer) then takes its place in the queue here, ahead of
+  // any timer the microtasks still queued go on to set, as when the wait was a timer from the start.
+  const heap = clock.heap;
+  for (let i = 0; i < heap.length; i++) {
+    const record = heap[i]!;
+    if (record.handle !== null && (record.due < targetDue || (record.due === targetDue && record.seq < cutoffSeq))) {
+      fallback();
+      return;
+    }
+  }
+  const step = (): void => {
+    if (activeClock !== clock || clock.disposed) {
+      fallback();
+      return;
+    }
+    const first = clock.heap[0];
+    const firstDueBeforeUs =
+      first !== undefined && (first.due < targetDue || (first.due === targetDue && first.seq < cutoffSeq));
+    // Only user-agent tasks (handle === null, e.g. selectionchange) are flushed inline; app
+    // timers (setTimeout) fall back immediately before any realTurn so spies and ordering match.
+    if (firstDueBeforeUs && first.handle !== null) {
+      fallback();
+      return;
+    }
+    if (realNow() - lastLoopTurn > MAX_TURNLESS_MS) {
+      realTurn(step);
+      return;
+    }
+    if (clock.busy(clock.ownImmediates) !== null) {
+      fallback();
+      return;
+    }
+    if (!firstDueBeforeUs) {
+      if (!advanced) {
+        clock.skipped += 1;
+      } else {
+        const gap = targetDue - clock.now();
+        if (gap > 0) clock.skipped += gap;
+      }
+      resolve(false);
+      return;
+    }
+    // A user-agent task is due. As a real task it would run after everything the current one
+    // queued: give that a second round of microtasks and ticks first, so a tick that queues a
+    // microtask (`queueMicrotask(() => process.nextTick(() => queueMicrotask(f)))`) still runs
+    // `f` before the task, as it did when this wait took a timer turn.
+    if (!drained) {
+      drained = true;
+      hostQueueMicrotask(() => hostNextTick(step));
+      return;
+    }
+    drained = false;
+    advanced = true;
+    try {
+      clock.fireTop();
+    } finally {
+      hostQueueMicrotask(() => hostNextTick(step));
+    }
+  };
+  hostQueueMicrotask(() => hostNextTick(step));
 }
 
 /** Milliseconds the active clock has skipped (0 without one): what a traced span reads at start and end. */

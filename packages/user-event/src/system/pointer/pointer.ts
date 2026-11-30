@@ -1,7 +1,7 @@
 // Ported from @testing-library/user-event v14.6.8 (MIT)
 // https://github.com/testing-library/user-event/blob/v14.6.8/src/system/pointer/pointer.ts
 
-import type {PointerEventInit} from '../../dom-types.ts'
+import type {Element, PointerEventInit} from '../../dom-types.ts'
 import {type Instance} from '../../setup/index.ts'
 import {
   assertPointerEvents,
@@ -10,6 +10,16 @@ import {
 } from '../../utils/index.ts'
 import {isDifferentPointerPosition, PointerLocation} from './shared.ts'
 import {Buttons, getMouseEventButton, MouseButton} from './buttons.ts'
+
+export interface PointerMovePlan {
+  prevTarget: Element
+  nextTarget: Element
+  leave: readonly Element[]
+  enter: readonly Element[]
+  init: PointerEventInit
+}
+
+const EMPTY_ELEMENTS: readonly Element[] = Object.freeze([])
 
 type PointerInit = {
   pointerId: number
@@ -48,52 +58,69 @@ export class Pointer {
     assertPointerEvents(instance, target)
 
     instance.dispatchUIEvent(target, 'pointerover', init)
-    enter.forEach(el => instance.dispatchUIEvent(el, 'pointerenter', init))
+    for (let i = 0; i < enter.length; i++) {
+      instance.dispatchUIEvent(enter[i], 'pointerenter', init)
+    }
 
     return this
   }
 
-  move(instance: Instance, position: PointerLocation) {
+  move(
+    instance: Instance,
+    position: PointerLocation,
+  ): PointerMovePlan | undefined {
     const prevPosition = this.position
-    const prevTarget = this.getTarget(instance)
+    if (prevPosition === position) {
+      return
+    }
+    const prevRaw = prevPosition.target
+    const nextRaw = position.target
 
     this.position = position
 
-    if (!isDifferentPointerPosition(prevPosition, position)) {
+    if (!isDifferentPointerPosition(prevPosition, position, prevRaw, nextRaw)) {
       return
     }
 
-    const nextTarget = this.getTarget(instance)
-
+    const body = instance.config.document.body
+    const prevTarget = prevRaw ?? body
+    const nextTarget = nextRaw ?? body
     const init = this.getEventInit(-1)
-
-    const [leave, enter] = getTreeDiff(prevTarget, nextTarget)
-
-    return {
-      leave: () => {
-        if (hasPointerEvents(instance, prevTarget)) {
-          if (prevTarget !== nextTarget) {
-            instance.dispatchUIEvent(prevTarget, 'pointerout', init)
-            leave.forEach(el =>
-              instance.dispatchUIEvent(el, 'pointerleave', init),
-            )
-          }
-        }
-      },
-      enter: () => {
-        assertPointerEvents(instance, nextTarget)
-
-        if (prevTarget !== nextTarget) {
-          instance.dispatchUIEvent(nextTarget, 'pointerover', init)
-          enter.forEach(el =>
-            instance.dispatchUIEvent(el, 'pointerenter', init),
-          )
-        }
-      },
-      move: () => {
-        instance.dispatchUIEvent(nextTarget, 'pointermove', init)
-      },
+    let leave: readonly Element[] = EMPTY_ELEMENTS
+    let enter: readonly Element[] = EMPTY_ELEMENTS
+    if (prevTarget !== nextTarget) {
+      ;[leave, enter] = getTreeDiff(prevTarget, nextTarget)
     }
+
+    return {prevTarget, nextTarget, leave, enter, init}
+  }
+
+  dispatchLeave(instance: Instance, plan: PointerMovePlan) {
+    if (hasPointerEvents(instance, plan.prevTarget)) {
+      if (plan.prevTarget !== plan.nextTarget) {
+        instance.dispatchUIEvent(plan.prevTarget, 'pointerout', plan.init)
+        const leave = plan.leave
+        for (let i = 0; i < leave.length; i++) {
+          instance.dispatchUIEvent(leave[i], 'pointerleave', plan.init)
+        }
+      }
+    }
+  }
+
+  dispatchEnter(instance: Instance, plan: PointerMovePlan) {
+    assertPointerEvents(instance, plan.nextTarget)
+
+    if (plan.prevTarget !== plan.nextTarget) {
+      instance.dispatchUIEvent(plan.nextTarget, 'pointerover', plan.init)
+      const enter = plan.enter
+      for (let i = 0; i < enter.length; i++) {
+        instance.dispatchUIEvent(enter[i], 'pointerenter', plan.init)
+      }
+    }
+  }
+
+  dispatchMove(instance: Instance, plan: PointerMovePlan) {
+    instance.dispatchUIEvent(plan.nextTarget, 'pointermove', plan.init)
   }
 
   down(instance: Instance, button: MouseButton = 0) {
@@ -135,7 +162,9 @@ export class Pointer {
     /* istanbul ignore else */
     if (hasPointerEvents(instance, target)) {
       instance.dispatchUIEvent(target, 'pointerout', init)
-      leave.forEach(el => instance.dispatchUIEvent(el, 'pointerleave', init))
+      for (let i = 0; i < leave.length; i++) {
+        instance.dispatchUIEvent(leave[i], 'pointerleave', init)
+      }
     }
 
     this.isCancelled = true
@@ -154,8 +183,18 @@ export class Pointer {
      */
     button?: MouseButton,
   ): PointerEventInit {
+    const coords = this.position.coords
+    if (coords === undefined) {
+      return {
+        pointerId: this.pointerId,
+        pointerType: this.pointerType,
+        isPrimary: this.isPrimary,
+        button: getMouseEventButton(button),
+        buttons: this.buttons.getButtons(),
+      }
+    }
     return {
-      ...this.position.coords,
+      ...coords,
       pointerId: this.pointerId,
       pointerType: this.pointerType,
       isPrimary: this.isPrimary,

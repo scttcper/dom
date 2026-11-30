@@ -9,7 +9,9 @@
  * Upstream: https://github.com/testing-library/user-event/blob/v14.6.8/src/event/selection/setSelectionPerMouse.ts
  *   and modifySelectionPerMouse.ts
  */
-import {describe, expect, test} from 'vitest'
+import {describe, expect, onTestFinished, test} from 'vitest'
+import {liveRangeCount} from '@ctrl/dom/internal'
+import userEvent from '../../src/index.ts'
 import {selectBoundaries} from '../../src/event/selection/selectBoundaries.ts'
 
 declare const document: any
@@ -78,5 +80,71 @@ describe('selectBoundaries — https://w3c.github.io/selection-api/#dom-selectio
       expect(snapshot()).toEqual(expected)
       expect(expected.rangeCount).toBe(0)
     }
+  })
+
+  test('repeated mouse clicks leave no live range behind: the anchor of a press is unregistered when the press ends', async () => {
+    document.body.innerHTML =
+      '<button>One</button><button>Two</button><p>Some text</p>'
+    const [first, second] = document.querySelectorAll('button')
+    const p = document.querySelector('p')
+    const user = userEvent.setup()
+
+    // The selection keeps one range of its own once a click has put it somewhere.
+    await user.click(first)
+    await user.click(p)
+    const afterFirstClicks = liveRangeCount
+    await user.click(second)
+    await user.click(p)
+    await user.click(first)
+    await user.click(p)
+    await user.click(second)
+    expect(liveRangeCount).toBe(afterFirstClicks)
+  })
+
+  // The anchor of a press is a live range (https://dom.spec.whatwg.org/#concept-live-range), as
+  // upstream's `document.createRange()` is: what the page does to the DOM between mousedown and
+  // the next move moves it (replace data https://dom.spec.whatwg.org/#concept-cd-replace step 8,
+  // remove https://dom.spec.whatwg.org/#concept-node-remove steps 4-7).
+  test('the anchor of a press follows a text change before the drag: its offset moves to the replaced data, not to the old offset clamped', async () => {
+    document.body.innerHTML = '<p>abcdefghij</p>'
+    const p = document.querySelector('p')
+    const text = p.firstChild
+    const user = userEvent.setup()
+
+    await user.pointer({keys: '[MouseLeft>]', target: p, offset: 8})
+    text.data = 'hi'
+    await user.pointer([{target: p, offset: 1}, {keys: '[/MouseLeft]'}])
+    expect(document.getSelection().toString()).toBe('h')
+  })
+
+  test('the anchor of a press follows the removal of the element it is in: the drag goes on from where the element was', async () => {
+    document.body.innerHTML = '<p id="a">first</p><p id="b">second</p>'
+    const a = document.getElementById('a')
+    const b = document.getElementById('b')
+    const user = userEvent.setup()
+
+    await user.pointer({keys: '[MouseLeft>]', target: a, offset: 2})
+    a.remove()
+    await user.pointer([{target: b, offset: 3}, {keys: '[/MouseLeft]'}])
+    expect(document.getSelection().toString()).toBe('sec')
+  })
+
+  test('a click where the caret already is still replaces the range: one selectionchange per click (https://w3c.github.io/selection-api/#selectionchange-event)', async () => {
+    document.body.innerHTML = '<p>abc</p>'
+    const p = document.querySelector('p')
+    let changes = 0
+    const count = () => changes++
+    document.addEventListener('selectionchange', count)
+    onTestFinished(() => document.removeEventListener('selectionchange', count))
+    const user = userEvent.setup()
+
+    const perClick: number[] = []
+    for (let click = 0; click < 3; click++) {
+      changes = 0
+      await user.click(p)
+      await new Promise(resolve => setTimeout(resolve, 15))
+      perClick.push(changes)
+    }
+    expect(perClick).toEqual([1, 1, 1])
   })
 })

@@ -75,6 +75,7 @@ export {
   clockNow,
   clockStats,
   loopTurn,
+  yieldZeroDelay,
   canSkipZeroDelayWait,
   foreignImmediatesPending,
   isClockTimer,
@@ -105,6 +106,16 @@ export {
 export { dispatch, getCurrentEvent, retarget, nodeGetTheParent, setAssignedSlotLookup } from "./events/dispatch.ts";
 export { fireAnEvent, dispatchTrusted, fireSyntheticPointerEvent } from "./events/fire.ts";
 export { setTrusted, EventState } from "./events/Event.ts";
+export {
+  MouseEvent as NativeMouseEvent,
+  PointerEvent as NativePointerEvent,
+  KeyboardEvent as NativeKeyboardEvent,
+  InputEvent as NativeInputEvent,
+  createFastMouseEvent,
+  createFastPointerEvent,
+  createFastKeyboardEvent,
+  createFastInputEvent,
+} from "./events/UIEvents.ts";
 export { reportException, setUncaughtExceptionHandler, type UncaughtExceptionHandler } from "./events/report.ts";
 export {
   setNotImplementedHandler,
@@ -135,6 +146,7 @@ export {
 export { indexGetterTable, ensureIndexGetters, type IndexGetterTable } from "./collections/indexed.ts";
 export { notifyMutationObservers } from "./observers/queue.ts";
 export { compareBoundaryPoints, nodeLength } from "./traversal/Range.ts";
+export { liveRangeCount, retireLiveRange } from "./traversal/live.ts";
 export {
   findSlot,
   assignedNodes,

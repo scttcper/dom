@@ -1,12 +1,18 @@
 // Ported from @testing-library/user-event v14.6.8 (MIT)
 // https://github.com/testing-library/user-event/blob/v14.6.8/src/utils/misc/getWindow.ts
 
+import {implOf} from '../../ctrl-dom.ts'
 import type {Document, Node} from '../../dom-types.ts'
 export function getWindow(node: Node) {
-  if (isDocument(node) && node.defaultView) {
-    return node.defaultView
-  } else if (node.ownerDocument?.defaultView) {
-    return node.ownerDocument.defaultView
+  const impl = implOf(node)
+  if (impl !== null) {
+    const view = (impl.doc as unknown as Document).defaultView
+    if (view) return view
+  } else if (isDocument(node)) {
+    if (node.defaultView) return node.defaultView
+  } else {
+    const view = node.ownerDocument?.defaultView
+    if (view) return view
   }
   throw new Error(
     `Could not determine window of node. Node was ${describe(node)}`,

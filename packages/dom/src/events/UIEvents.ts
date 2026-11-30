@@ -15,13 +15,19 @@
 
 import { argumentsRequired, exposeMembers } from "../webidl-runtime.ts";
 import {
+  EF_BUBBLES,
+  EF_CANCELABLE,
+  EF_COMPOSED,
   EF_DISPATCH,
+  EF_INITIALIZED,
   EF_MOUSE_EVENT,
   EF_TOUCH_EVENT,
   Event,
+  FAST_INIT,
   exposeConstants,
   initializeEvent,
   isInternalConstruct,
+  setFastEventFlags,
   setToStringTag,
   withInternalConstruct as withConstruct,
 } from "./Event.ts";
@@ -92,9 +98,9 @@ function targetMember(v: unknown): EventTarget | null {
 // init dictionary observe the order, so the subclass tests pin it against jsdom.
 const NO_INIT: Dict = Object.freeze({});
 
-const str = (v: unknown, def: string): string => (v === undefined ? def : toDOMString(v));
-const long = (v: unknown, def = 0): number => (v === undefined ? def : toLong(v));
-const ulong = (v: unknown): number => (v === undefined ? 0 : toUnsignedLong(v));
+const str = (v: unknown, def: string): string => (v === undefined ? def : typeof v === "string" ? v : toDOMString(v));
+const long = (v: unknown, def = 0): number => (v === undefined ? def : typeof v === "number" ? v | 0 : toLong(v));
+const ulong = (v: unknown): number => (v === undefined ? 0 : typeof v === "number" ? v >>> 0 : toUnsignedLong(v));
 // Messages are built only when a value fails to convert.
 const double = (v: unknown, k: string, iface: Iface, def = 0): number => {
   if (v === undefined) return def;
@@ -188,6 +194,25 @@ function legacyMods(ctrlKey: unknown, altKey: unknown, shiftKey: unknown, metaKe
   return m;
 }
 
+// Scratch scalars for FAST_INIT construction (pre-validated by createFast*Event below).
+const HALF_PI = Math.PI / 2;
+let fDetail = 0;
+let fMods = 0;
+let fButton = 0;
+let fButtons = 0;
+let fPointerId = 0;
+let fPressure = 0;
+let fPointerType = "";
+let fIsPrimary = false;
+let fKey = "";
+let fCode = "";
+let fLocation = 0;
+let fRepeat = false;
+let fCharCode = 0;
+let fKeyCode = 0;
+let fData: string | null = null;
+let fInputType = "";
+
 // --- UIEvent --------------------------------------------------------------------------------
 
 export interface UIEventInit extends EventInit {
@@ -203,7 +228,14 @@ export class UIEvent extends Event {
   #which: number;
 
   constructor(type: string, eventInitDict?: UIEventInit | null) {
-    requireArgs(arguments.length, 1, new.target);
+    if (eventInitDict === FAST_INIT) {
+      super(type, FAST_INIT);
+      this.#detail = fDetail;
+      this.#view = null;
+      this.#which = 0;
+      return;
+    }
+    if (type === undefined && arguments.length === 0) requireArgs(0, 1, new.target);
     // Event's constructor converts `type` and validates the dictionary, with new.target's name in
     // its messages, so the subclasses only read their own members (in dictionary order) after it.
     super(type, eventInitDict);
@@ -251,7 +283,7 @@ export interface FocusEventInit extends UIEventInit {
 /** https://w3c.github.io/uievents/#interface-focusevent */
 export class FocusEvent extends UIEvent {
   constructor(type: string, eventInitDict?: FocusEventInit | null) {
-    requireArgs(arguments.length, 1, new.target);
+    if (type === undefined && arguments.length === 0) requireArgs(0, 1, new.target);
     super(type, eventInitDict);
     this._s.relatedTarget = targetMember(eventInitDict?.relatedTarget);
   }
@@ -306,16 +338,30 @@ export class MouseEvent extends UIEvent {
   #movementY: number;
 
   constructor(type: string, eventInitDict?: MouseEventInit | null) {
-    requireArgs(arguments.length, 1, new.target);
+    if (eventInitDict === FAST_INIT) {
+      super(type, FAST_INIT);
+      this.#mods = fMods;
+      this.#button = fButton;
+      this.#buttons = fButtons;
+      this.#clientX = 0;
+      this.#clientY = 0;
+      this.#movementX = 0;
+      this.#movementY = 0;
+      this.#screenX = 0;
+      this.#screenY = 0;
+      return;
+    }
+    if (type === undefined && arguments.length === 0) requireArgs(0, 1, new.target);
     super(type, eventInitDict);
     const d = (eventInitDict ?? NO_INIT) as Dict;
     const iface = new.target;
     // EventModifierInit's members, then MouseEventInit's.
     this.#mods = modifiers(d);
     const button = d.button;
-    this.#button = button === undefined ? 0 : toShort(button);
+    this.#button = button === undefined ? 0 : typeof button === "number" ? (button << 16) >> 16 : toShort(button);
     const buttons = d.buttons;
-    this.#buttons = buttons === undefined ? 0 : toUnsignedShort(buttons);
+    this.#buttons =
+      buttons === undefined ? 0 : typeof buttons === "number" ? buttons & 0xffff : toUnsignedShort(buttons);
     this.#clientX = double(d.clientX, "clientX", iface);
     this.#clientY = double(d.clientY, "clientY", iface);
     this.#movementX = double(d.movementX, "movementX", iface);
@@ -525,7 +571,26 @@ export class PointerEvent extends MouseEvent {
   #predicted: PointerEvent[];
 
   constructor(type: string, eventInitDict?: PointerEventInit | null) {
-    requireArgs(arguments.length, 1, new.target);
+    if (eventInitDict === FAST_INIT) {
+      super(type, FAST_INIT);
+      this.#coalesced = NO_EVENTS;
+      this.#predicted = NO_EVENTS;
+      this.#height = 1;
+      this.#width = 1;
+      this.#isPrimary = fIsPrimary;
+      this.#persistentDeviceId = 0;
+      this.#pointerId = fPointerId;
+      this.#pointerType = fPointerType;
+      this.#pressure = fPressure;
+      this.#tangentialPressure = 0;
+      this.#tiltX = 0;
+      this.#tiltY = 0;
+      this.#twist = 0;
+      this.#altitudeAngle = HALF_PI;
+      this.#azimuthAngle = 0;
+      return;
+    }
+    if (type === undefined && arguments.length === 0) requireArgs(0, 1, new.target);
     super(type, eventInitDict);
     const d = (eventInitDict ?? NO_INIT) as Dict;
     const iface = new.target;
@@ -712,7 +777,19 @@ export class KeyboardEvent extends UIEvent {
   #keyCode: number;
 
   constructor(type: string, eventInitDict?: KeyboardEventInit | null) {
-    requireArgs(arguments.length, 1, new.target);
+    if (eventInitDict === FAST_INIT) {
+      super(type, FAST_INIT);
+      this.#mods = fMods;
+      this.#charCode = fCharCode;
+      this.#code = fCode;
+      this.#isComposing = false;
+      this.#key = fKey;
+      this.#keyCode = fKeyCode;
+      this.#location = fLocation;
+      this.#repeat = fRepeat;
+      return;
+    }
+    if (type === undefined && arguments.length === 0) requireArgs(0, 1, new.target);
     super(type, eventInitDict);
     const d = (eventInitDict ?? NO_INIT) as Dict;
     // EventModifierInit's members, then KeyboardEventInit's.
@@ -812,7 +889,15 @@ export class InputEvent extends UIEvent {
   #dataTransfer: DataTransfer | null;
 
   constructor(type: string, eventInitDict?: InputEventInit | null) {
-    requireArgs(arguments.length, 1, new.target);
+    if (eventInitDict === FAST_INIT) {
+      super(type, FAST_INIT);
+      this.#data = fData;
+      this.#dataTransfer = null;
+      this.#inputType = fInputType;
+      this.#isComposing = false;
+      return;
+    }
+    if (type === undefined && arguments.length === 0) requireArgs(0, 1, new.target);
     super(type, eventInitDict);
     const d = (eventInitDict ?? NO_INIT) as Dict;
     const data = d.data;
@@ -1172,3 +1257,100 @@ exposeMembers(
   TouchEvent,
   ClipboardEvent,
 );
+
+// --- fast internal factories for @ctrl/dom/user-event ---------------------------------------
+// Pre-validated construction of the four interfaces user-event creates most often, skipping the
+// 14-property modifier scan and 25-45 WebIDL dictionary member reads when the init uses defaults.
+
+function baseFlags(bubbles: boolean, cancelable: boolean, composed: boolean, extra: number): number {
+  let f = EF_INITIALIZED | extra;
+  if (bubbles) f |= EF_BUBBLES;
+  if (cancelable) f |= EF_CANCELABLE;
+  if (composed) f |= EF_COMPOSED;
+  return f;
+}
+
+export function createFastMouseEvent(
+  type: string,
+  bubbles: boolean,
+  cancelable: boolean,
+  composed: boolean,
+  mods: number,
+  detail: number,
+  button: number,
+  buttons: number,
+): MouseEvent {
+  setFastEventFlags(baseFlags(bubbles, cancelable, composed, EF_MOUSE_EVENT));
+  fDetail = detail;
+  fMods = mods;
+  fButton = button;
+  fButtons = buttons;
+  return new MouseEvent(type, FAST_INIT as MouseEventInit);
+}
+
+export function createFastPointerEvent(
+  type: string,
+  bubbles: boolean,
+  cancelable: boolean,
+  composed: boolean,
+  mods: number,
+  button: number,
+  buttons: number,
+  pointerId: number,
+  pressure: number,
+  pointerType: string,
+  isPrimary: boolean,
+): PointerEvent {
+  setFastEventFlags(baseFlags(bubbles, cancelable, composed, EF_MOUSE_EVENT));
+  fDetail = 0;
+  fMods = mods;
+  fButton = button;
+  fButtons = buttons;
+  fPointerId = pointerId;
+  fPressure = pressure;
+  fPointerType = pointerType;
+  fIsPrimary = isPrimary;
+  return new PointerEvent(type, FAST_INIT as PointerEventInit);
+}
+
+export function createFastKeyboardEvent(
+  type: string,
+  bubbles: boolean,
+  cancelable: boolean,
+  composed: boolean,
+  mods: number,
+  key: string,
+  code: string,
+  location: number,
+  repeat: boolean,
+  charCode: number,
+  keyCode: number,
+): KeyboardEvent {
+  setFastEventFlags(baseFlags(bubbles, cancelable, composed, 0));
+  fDetail = 0;
+  fMods = mods;
+  fKey = key;
+  fCode = code;
+  fLocation = location;
+  fRepeat = repeat;
+  fCharCode = charCode;
+  fKeyCode = keyCode;
+  return new KeyboardEvent(type, FAST_INIT as KeyboardEventInit);
+}
+
+export function createFastInputEvent(
+  type: string,
+  bubbles: boolean,
+  cancelable: boolean,
+  composed: boolean,
+  data: string | null,
+  inputType: string,
+): InputEvent {
+  setFastEventFlags(baseFlags(bubbles, cancelable, composed, 0));
+  fDetail = 0;
+  fData = data;
+  fInputType = inputType;
+  const ev = new InputEvent(type, FAST_INIT as InputEventInit);
+  fData = null;
+  return ev;
+}

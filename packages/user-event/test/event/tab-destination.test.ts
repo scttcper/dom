@@ -11,6 +11,8 @@
 import {getTabDestination as upstream} from '@testing-library/user-event/dist/esm/utils/focus/getTabDestination.js'
 import {describe, expect, test, vi} from 'vitest'
 import {getTabDestination} from '../../src/utils/focus/getTabDestination.ts'
+import {isFocusable} from '../../src/utils/focus/isFocusable.ts'
+import {FOCUSABLE_SELECTOR} from '../../src/utils/focus/selector.ts'
 
 /** mulberry32: a seeded PRNG whose every output bit is usable (an LCG's low bits cycle). */
 function mulberry32(seed: number): (n: number) => number {
@@ -137,6 +139,132 @@ describe('getTabDestination — https://html.spec.whatwg.org/#sequential-focus-n
           )
         }
       }
+    }
+  })
+
+  // The tab stops of a document are remembered until the document changes: each change below
+  // has to be seen by the next press.
+  test.each([
+    ['nothing', () => {}],
+    [
+      'a tabindex set',
+      (d: any) => d.getElementById('c').setAttribute('tabindex', '1'),
+    ],
+    [
+      'a negative tabindex set',
+      (d: any) => d.getElementById('b').setAttribute('tabindex', '-1'),
+    ],
+    [
+      'a tabindex removed',
+      (d: any) => d.getElementById('t').removeAttribute('tabindex'),
+    ],
+    ['a control disabled', (d: any) => (d.getElementById('b').disabled = true)],
+    [
+      'a control enabled',
+      (d: any) => (d.getElementById('off').disabled = false),
+    ],
+    [
+      'a fieldset disabled',
+      (d: any) => (d.getElementById('set').disabled = true),
+    ],
+    [
+      'a control inserted',
+      (d: any) => d.getElementById('b').after(d.createElement('button')),
+    ],
+    ['a control removed', (d: any) => d.getElementById('c').remove()],
+    [
+      'an href removed',
+      (d: any) => d.getElementById('l').removeAttribute('href'),
+    ],
+    [
+      'an input made hidden',
+      (d: any) => (d.getElementById('c').type = 'hidden'),
+    ],
+    ['a radio checked', (d: any) => (d.getElementById('r1').checked = true)],
+    [
+      'an input made a radio of the group',
+      (d: any) =>
+        Object.assign(d.getElementById('c'), {type: 'radio', name: 'g'}),
+    ],
+    [
+      'contenteditable set',
+      (d: any) => d.getElementById('plain').setAttribute('contenteditable', ''),
+    ],
+    [
+      'an element hidden by a style',
+      (d: any) => (d.getElementById('b').style.display = 'none'),
+    ],
+    [
+      'the whole form replaced',
+      (d: any) => (d.body.innerHTML = '<input id="a"><a href="#" id="l">l</a>'),
+    ],
+  ])(
+    'after %s the next Tab and Shift+Tab pick what upstream picks from every stop',
+    (_name, change) => {
+      document.body.innerHTML = `<input id="a"><button id="b">b</button><fieldset id="set"><input id="c"></fieldset>
+      <input id="off" disabled><div id="t" tabindex="2">t</div><div id="plain">p</div><a href="#" id="l">l</a>
+      <input type="radio" name="g" id="r1"><input type="radio" name="g" id="r2" checked>`
+      const stops = () => [
+        document.body,
+        ...Array.from(document.body.querySelectorAll('[id]')),
+      ]
+      const picks = (pick: (active: any, shift: boolean) => unknown) =>
+        stops().flatMap(active =>
+          [false, true].map(shift => outcome(() => pick(active as any, shift))),
+        )
+      // Press once from every stop, so the stops of the unchanged document are known.
+      expect(picks(getTabDestination)).toEqual(picks(upstream))
+      change(document)
+      expect(picks(getTabDestination)).toEqual(picks(upstream))
+    },
+  )
+
+  test('isFocusable matches FOCUSABLE_SELECTOR across all HTML, SVG, case, and namespaced-attribute branches', () => {
+    document.body.innerHTML = `
+      <input>
+      <input type="text">
+      <input type="hidden">
+      <input type="HIDDEN">
+      <input type="hidden" tabindex="0">
+      <input type="hidden" contenteditable="">
+      <input disabled>
+      <input disabled tabindex="0">
+      <input disabled contenteditable="true">
+      <input disabled contenteditable="TRUE">
+      <button>b</button>
+      <button disabled>b</button>
+      <button disabled contenteditable="">b</button>
+      <select></select>
+      <select disabled></select>
+      <textarea></textarea>
+      <textarea disabled></textarea>
+      <a>no href</a>
+      <a href="">empty href</a>
+      <a href="#x">href</a>
+      <details><summary>s</summary></details>
+      <div><summary>orphan</summary></div>
+      <div tabindex="0">t</div>
+      <div tabindex="0" disabled>td</div>
+      <div contenteditable="">ce</div>
+      <div contenteditable="true">cet</div>
+      <div contenteditable="false">cef</div>
+      <fieldset disabled><legend><button>l</button></legend></fieldset>
+      <svg><g tabindex="0"></g></svg>
+    `
+    // Namespaced attributes must not satisfy unprefixed CSS attribute selectors.
+    const nsLink = document.createElement('a')
+    nsLink.setAttributeNS('http://www.w3.org/1999/xlink', 'xlink:href', '#ns')
+    document.body.append(nsLink)
+    const nsDisabledBtn = document.createElement('button')
+    nsDisabledBtn.setAttributeNS('http://example.com/ns', 'x:disabled', '')
+    document.body.append(nsDisabledBtn)
+
+    const all = Array.from(document.body.querySelectorAll('*'))
+    expect(all.length).toBeGreaterThan(25)
+    for (const el of all) {
+      expect(isFocusable(el as any), el.outerHTML).toBe(
+        el.matches(FOCUSABLE_SELECTOR),
+      )
     }
   })
 })

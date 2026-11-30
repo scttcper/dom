@@ -87,22 +87,19 @@ async function pointerAction(instance: Instance, action: PointerAction) {
 
   const previousPosition =
     instance.system.pointer.getPreviousPosition(pointerName)
+  const hasCaret = hasCaretPosition(action)
+  const caretNode =
+    action.node ?? (hasCaret ? undefined : previousPosition?.caret?.node)
+  const caretOffset =
+    action.offset ?? (hasCaret ? undefined : previousPosition?.caret?.offset)
   const position = new PointerLocation(
     {
       target: action.target ?? getPrevTarget(instance, previousPosition),
       coords: action.coords ?? previousPosition?.coords,
-      caret: {
-        node:
-          action.node ??
-          (hasCaretPosition(action)
-            ? undefined
-            : previousPosition?.caret?.node),
-        offset:
-          action.offset ??
-          (hasCaretPosition(action)
-            ? undefined
-            : previousPosition?.caret?.offset),
-      },
+      caret:
+        caretNode !== undefined || caretOffset !== undefined
+          ? {node: caretNode, offset: caretOffset}
+          : undefined,
     },
     previousPosition,
   )

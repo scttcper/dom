@@ -280,6 +280,11 @@ export class Selection {
       return;
     }
     if (!this.#inDocument(f)) return;
+    if (treeRoot(a) === treeRoot(f)) {
+      if (compareBoundaryPoints(f, fo, a, ao) < 0) this.#setNewRange(f, fo, a, ao, DIR_BACKWARDS);
+      else this.#setNewRange(a, ao, f, fo, DIR_FORWARDS);
+      return;
+    }
     const r = new Range(this.#doc);
     const backwards = compareBoundaryPoints(f, fo, a, ao) < 0;
     if (backwards) {

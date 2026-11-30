@@ -32,8 +32,8 @@
 import {
   immediatesPending,
   isClockTimer,
-  loopTurn,
   skipIdleTime,
+  yieldZeroDelay,
 } from '../../ctrl-dom.ts'
 import {type Instance} from '../../setup/index.ts'
 
@@ -335,11 +335,15 @@ export function yieldBetweenActions(
 }
 
 async function yieldAndSettle(config: Instance['config']) {
-  if (canYieldWithImmediate(config)) {
-    // On the clock, a macrotask boundary without the event-loop turn when the loop is idle.
-    await new Promise<void>(
-      isClockTimer(globalThis.setTimeout) ? loopTurn : resolveOnImmediate,
+  const clockZeroDelay =
+    realTimersAtZeroDelay(config) && isClockTimer(globalThis.setTimeout)
+  if (clockZeroDelay) {
+    const tookRealTurn = await new Promise<boolean>(resolve =>
+      yieldZeroDelay(resolve),
     )
+    if (!tookRealTurn) return
+  } else if (canYieldWithImmediate(config)) {
+    await new Promise<void>(resolveOnImmediate)
   } else {
     await wait(config)
     if (timerGlobalsObserved() && !isClockTimer(globalThis.setTimeout))

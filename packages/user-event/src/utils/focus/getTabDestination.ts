@@ -1,21 +1,43 @@
 // Ported from @testing-library/user-event v14.6.8 (MIT)
 // https://github.com/testing-library/user-event/blob/v14.6.8/src/utils/focus/getTabDestination.ts
 
-import {F_TABINDEX_ATTR} from '@ctrl/dom/internal'
-import type {Element} from '../../dom-types.ts'
-import {implAttr, implOf} from '../../ctrl-dom.ts'
-import {isDisabled} from '../misc/isDisabled.ts'
+import {
+  $version,
+  F_TABINDEX_ATTR,
+  type NodeImpl,
+  asciiLowercase,
+  derivedCache,
+  inputChecked,
+  nextElementInTree,
+} from '@ctrl/dom/internal'
+import type {Document, Element} from '../../dom-types.ts'
+import {TAGS as T, implAttr, implOf} from '../../ctrl-dom.ts'
+import {isDisabled, isDisabledImpl} from '../misc/isDisabled.ts'
 import {isElementType} from '../misc/isElementType.ts'
 import {isVisible} from '../misc/isVisible.ts'
+import {checkFocusableForTab} from './isFocusable.ts'
 import {FOCUSABLE_SELECTOR} from './selector.ts'
+
+function isRadioInputImpl(impl: NodeImpl): boolean {
+  const t = implAttr(impl, 'type')
+  return (
+    t !== null &&
+    t.length === 5 &&
+    (t === 'radio' || asciiLowercase(t) === 'radio')
+  )
+}
+
+function tabIndexAttrImpl(impl: NodeImpl): number {
+  return (impl.flags & F_TABINDEX_ATTR) === 0
+    ? 0
+    : Number(implAttr(impl, 'tabindex'))
+}
 
 /** `Number(el.getAttribute('tabindex'))`, off the wrapper on @ctrl/dom. */
 function tabIndexAttr(el: Element): number {
   const impl = implOf(el)
   if (impl === null) return Number(el.getAttribute('tabindex'))
-  return (impl.flags & F_TABINDEX_ATTR) === 0
-    ? 0
-    : Number(implAttr(impl, 'tabindex'))
+  return tabIndexAttrImpl(impl)
 }
 
 /** Upstream's sort comparator, over the tabindex values. */
@@ -31,6 +53,11 @@ function compareTabIndex(i: number, j: number): number {
 }
 
 export function getTabDestination(activeElement: Element, shift: boolean) {
+  const activeImpl = implOf(activeElement)
+  if (activeImpl !== null && activeElement.ownerDocument.body !== null) {
+    return getTabDestinationImpl(activeImpl, shift)
+  }
+
   const document = activeElement.ownerDocument
   const focusableElements = document.querySelectorAll(FOCUSABLE_SELECTOR)
 
@@ -80,6 +107,194 @@ export function getTabDestination(activeElement: Element, shift: boolean) {
     if (el === activeElement || el === document.body) return el
     if (!isDisabled(el) && isVisible(el)) return el
   }
+}
+
+/** The document's focusable elements in tree order, as of `version`. */
+interface TabCandidates {
+  version: number
+  /** Elements matching FOCUSABLE_SELECTOR. */
+  focusable: NodeImpl[]
+  /** Their tabindex attribute values (`Number(attribute)`, 0 without one), or null when all are 0. */
+  tabIndexes: number[] | null
+  /** Whether any element of the document could make `isDisabledImpl` true for one of them. */
+  anyDisabled: boolean
+}
+
+const TAB_CANDIDATES = {}
+const newTabCandidates = (): TabCandidates => ({
+  version: -1,
+  focusable: [],
+  tabIndexes: null,
+  anyDisabled: false,
+})
+
+/**
+ * One walk of the document per document version: Tab pressed again in an unchanged document
+ * (focus moving does not change it) reads the list instead of visiting every element, as the
+ * selector query this replaces read its cached result. Kept with the document's other derived
+ * caches, which a removal drops, so it does not keep removed elements alive.
+ */
+function tabCandidates(document: Document, docImpl: NodeImpl): TabCandidates {
+  const doc = document as unknown as Parameters<typeof derivedCache>[0]
+  const cache = derivedCache(doc, TAB_CANDIDATES, newTabCandidates)
+  const version = doc[$version]
+  if (cache.version === version) return cache
+  const focusable: NodeImpl[] = []
+  let tabIndexes: number[] | null = null
+  let anyDisabled = false
+  for (
+    let el = nextElementInTree(docImpl, docImpl);
+    el !== null;
+    el = nextElementInTree(el, docImpl)
+  ) {
+    const status = checkFocusableForTab(el)
+    if ((status & 2) !== 0) anyDisabled = true
+    if ((status & 1) === 0) continue
+    const tabIndex = tabIndexAttrImpl(el)
+    if (tabIndex !== 0) {
+      if (tabIndexes === null) {
+        tabIndexes = new Array<number>(focusable.length).fill(0)
+      }
+      tabIndexes.push(tabIndex)
+    } else if (tabIndexes !== null) {
+      tabIndexes.push(0)
+    }
+    focusable.push(el)
+  }
+  cache.version = version
+  cache.focusable = focusable
+  cache.tabIndexes = tabIndexes
+  cache.anyDisabled = anyDisabled
+  return cache
+}
+
+/**
+ * @ctrl/dom NodeImpl fast path: walks the document once without building a NodeList or reading
+ * wrapper getters (`type`, `name`, `checked` through React's shared value tracker).
+ */
+function getTabDestinationImpl(activeImpl: NodeImpl, shift: boolean): Element {
+  const document = activeImpl.doc as unknown as Document
+  const docImpl = implOf(document)!
+  const body = document.body
+  const bodyImpl = implOf(body)!
+
+  const candidates = tabCandidates(document, docImpl)
+  const anyDisabled = candidates.anyDisabled
+  const focusable = candidates.focusable
+  const candidateIndexes = candidates.tabIndexes
+  // Slot 0 is reserved for document.body (always the first stop, avoids unshift copy).
+  let elements: (NodeImpl | null)[] = [bodyImpl]
+  let tabIndexes: number[] | undefined
+  if (candidateIndexes === null) {
+    for (let k = 0; k < focusable.length; k++) elements.push(focusable[k])
+  } else {
+    for (let k = 0; k < focusable.length; k++) {
+      const el = focusable[k]
+      const tabIndex = candidateIndexes[k]
+      if (el === activeImpl || !(tabIndex < 0)) {
+        if (tabIndex !== 0) {
+          tabIndexes ??= []
+          tabIndexes[elements.length] = tabIndex
+        }
+        elements.push(el)
+      }
+    }
+  }
+
+  if (tabIndexes && tabIndexAttrImpl(activeImpl) >= 0) {
+    const indexes = tabIndexes
+    const order: number[] = []
+    for (let i = 1; i < elements.length; i++) {
+      const el = elements[i]!
+      if (!anyDisabled || el === activeImpl || !isDisabledImpl(el)) {
+        order.push(i)
+      }
+    }
+    order.sort((a, b) => compareTabIndex(indexes[a] ?? 0, indexes[b] ?? 0))
+    const sorted: (NodeImpl | null)[] = new Array(order.length + 1)
+    sorted[0] = bodyImpl
+    for (let i = 0; i < order.length; i++) sorted[i + 1] = elements[order[i]]
+    elements = sorted
+  }
+
+  const stops = pruneRadioGroupsImpl(elements, activeImpl, anyDisabled)
+  for (let index = stops.indexOf(activeImpl); ;) {
+    index += shift ? -1 : 1
+    if (index === stops.length) {
+      index = 0
+    } else if (index === -1) {
+      index = stops.length - 1
+    }
+
+    const el = stops[index]
+    if (el === null) continue
+    if (el === undefined) {
+      // Match upstream's error when Shift+Tab starts from an element absent from stops.
+      isVisible(el as unknown as Element)
+      continue
+    }
+    if (el === activeImpl || el === bodyImpl)
+      return el.node as unknown as Element
+    if (
+      (!anyDisabled || !isDisabledImpl(el)) &&
+      isVisible(el.node as unknown as Element)
+    ) {
+      return el.node as unknown as Element
+    }
+  }
+}
+
+function pruneRadioGroupsImpl(
+  stops: (NodeImpl | null)[],
+  active: NodeImpl,
+  anyDisabled: boolean,
+): (NodeImpl | null)[] {
+  const activeGroup =
+    active.tag === T.input && isRadioInputImpl(active)
+      ? (implAttr(active, 'name') ?? '')
+      : undefined
+  // Upstream's plain object also affects radio names such as "constructor".
+  const checked: Record<string, NodeImpl> = {}
+  // Head index per radio group name + flat prev-index chain (zero per-group array allocations).
+  let groupHead: Map<string, number> | undefined
+  let groupPrev: Int32Array | undefined
+  for (let i = 1; i < stops.length; i++) {
+    const el = stops[i]!
+    if (el.tag !== T.input || el === active || !isRadioInputImpl(el)) {
+      continue
+    }
+    const name = implAttr(el, 'name')
+    if (!name) continue
+    const isChecked = inputChecked(el)
+    if (
+      name === activeGroup ||
+      (anyDisabled && isChecked && isDisabledImpl(el))
+    ) {
+      stops[i] = null
+      continue
+    }
+    groupHead ??= new Map()
+    const head = groupHead.get(name)
+    if (isChecked) {
+      checked[name] = el
+      if (head !== undefined) {
+        for (let idx = head; idx !== 0; idx = groupPrev ? groupPrev[idx] : 0) {
+          stops[idx] = null
+        }
+      }
+      groupHead.set(name, i)
+      if (groupPrev) groupPrev[i] = 0
+    } else if (checked[name] !== undefined) {
+      stops[i] = null
+    } else {
+      if (head !== undefined) {
+        groupPrev ??= new Int32Array(stops.length)
+        groupPrev[i] = head
+      }
+      groupHead.set(name, i)
+    }
+  }
+  return stops
 }
 
 /** Mark skipped radios in place. A checked radio only supersedes earlier stops in its own group. */

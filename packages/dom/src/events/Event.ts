@@ -136,10 +136,28 @@ export function isInternalConstruct(): boolean {
  * for @ctrl/dom events, false for foreign DOM events.
  */
 export function suppressActivation(event: unknown): boolean {
-  if (!(event instanceof Event)) return false;
-  event._s.flags |= EF_SKIP_ACTIVATION;
+  const s = eventStateOf(event);
+  if (s === null) return false;
+  s.flags |= EF_SKIP_ACTIVATION;
   return true;
 }
+
+/** @internal Sentinel dict for fast pre-validated event construction from UIEvents.ts. */
+export const FAST_INIT: Record<string, unknown> = Object.freeze({});
+let fastEventFlags = 0;
+
+/** @internal Set EventState flags before calling `new Event(type, FAST_INIT)` via a subclass. */
+export function setFastEventFlags(flags: number): void {
+  fastEventFlags = flags;
+}
+
+/**
+ * @internal The state record of an @ctrl/dom event, or null for anything else: an exact brand
+ * check (the private field) without a prototype chain walk or the `_s` getter. Assigned in a
+ * static block of Event, which is the only place that can see `#s`; a static method would be an
+ * own property of `window.Event`, which the interface object must not gain.
+ */
+export let eventStateOf: (event: unknown) => EventState | null;
 
 export class Event {
   static readonly NONE = NONE;
@@ -171,13 +189,21 @@ export class Event {
     return this.#s;
   }
 
+  static {
+    eventStateOf = (event) => (typeof event === "object" && event !== null && #s in event ? event.#s : null);
+  }
+
   /** https://dom.spec.whatwg.org/#dom-event-event */
   constructor(type: string, eventInitDict?: EventInit | null) {
-    if (arguments.length === 0) {
+    if (eventInitDict === FAST_INIT) {
+      this.#s = new EventState(type, fastEventFlags);
+      return;
+    }
+    if (type === undefined && arguments.length === 0) {
       throw new TypeError(`Failed to construct '${new.target.name}': 1 argument required, but only 0 present.`);
     }
     // WebIDL converts arguments in order: the type before the dictionary members.
-    const typeString = toDOMString(type);
+    const typeString = typeof type === "string" ? type : toDOMString(type);
     let flags = EF_INITIALIZED;
     if (eventInitDict !== undefined && eventInitDict !== null) {
       if (typeof eventInitDict !== "object" && typeof eventInitDict !== "function") {
@@ -193,83 +219,83 @@ export class Event {
   }
 
   get type(): string {
-    return this._s.type;
+    return this.#s.type;
   }
 
   get target(): EventTarget | null {
-    return this._s.target;
+    return this.#s.target;
   }
 
   /** https://dom.spec.whatwg.org/#dom-event-srcelement (historical alias) */
   get srcElement(): EventTarget | null {
-    return this._s.target;
+    return this.#s.target;
   }
 
   get currentTarget(): EventTarget | null {
-    return this._s.currentTarget;
+    return this.#s.currentTarget;
   }
 
   get eventPhase(): number {
-    return this._s.eventPhase;
+    return this.#s.eventPhase;
   }
 
   get bubbles(): boolean {
-    return (this._s.flags & EF_BUBBLES) !== 0;
+    return (this.#s.flags & EF_BUBBLES) !== 0;
   }
 
   get cancelable(): boolean {
-    return (this._s.flags & EF_CANCELABLE) !== 0;
+    return (this.#s.flags & EF_CANCELABLE) !== 0;
   }
 
   get composed(): boolean {
-    return (this._s.flags & EF_COMPOSED) !== 0;
+    return (this.#s.flags & EF_COMPOSED) !== 0;
   }
 
   /** https://dom.spec.whatwg.org/#dom-event-timestamp — ms since the time origin (performance.now()). */
   get timeStamp(): number {
-    return this._s.timeStamp;
+    return this.#s.timeStamp;
   }
 
   get defaultPrevented(): boolean {
-    return (this._s.flags & EF_CANCELED) !== 0;
+    return (this.#s.flags & EF_CANCELED) !== 0;
   }
 
   /** https://dom.spec.whatwg.org/#dom-event-returnvalue */
   get returnValue(): boolean {
-    return (this._s.flags & EF_CANCELED) === 0;
+    return (this.#s.flags & EF_CANCELED) === 0;
   }
 
   set returnValue(value: boolean) {
-    if (!value) setCanceledFlag(this._s);
+    if (!value) setCanceledFlag(this.#s);
   }
 
   /** https://dom.spec.whatwg.org/#dom-event-cancelbubble */
   get cancelBubble(): boolean {
-    return (this._s.flags & EF_STOP_PROPAGATION) !== 0;
+    return (this.#s.flags & EF_STOP_PROPAGATION) !== 0;
   }
 
   set cancelBubble(value: boolean) {
-    if (value) this._s.flags |= EF_STOP_PROPAGATION;
+    if (value) this.#s.flags |= EF_STOP_PROPAGATION;
   }
 
   /** https://dom.spec.whatwg.org/#dom-event-stoppropagation */
   stopPropagation(): void {
-    this._s.flags |= EF_STOP_PROPAGATION;
+    this.#s.flags |= EF_STOP_PROPAGATION;
   }
 
   /** https://dom.spec.whatwg.org/#dom-event-stopimmediatepropagation */
   stopImmediatePropagation(): void {
-    this._s.flags |= EF_STOP_PROPAGATION | EF_STOP_IMMEDIATE;
+    this.#s.flags |= EF_STOP_PROPAGATION | EF_STOP_IMMEDIATE;
   }
 
   /** https://dom.spec.whatwg.org/#dom-event-preventdefault */
   preventDefault(): void {
-    setCanceledFlag(this._s);
+    setCanceledFlag(this.#s);
   }
 
   /** https://dom.spec.whatwg.org/#dom-event-composedpath */
   composedPath(): EventTarget[] {
-    const s = this._s;
+    const s = this.#s;
     const composedPath: EventTarget[] = [];
     // Steps 2-3.
     const len = s.pathLength;
@@ -325,9 +351,9 @@ export class Event {
 
   /** https://dom.spec.whatwg.org/#dom-event-initevent */
   initEvent(type: string, bubbles = false, cancelable = false): void {
-    if (arguments.length === 0) argumentsRequired("initEvent", "Event", 1, 0);
-    if ((this._s.flags & EF_DISPATCH) !== 0) return;
-    initializeEvent(this, toDOMString(type), !!bubbles, !!cancelable);
+    if (type === undefined && arguments.length === 0) argumentsRequired("initEvent", "Event", 1, 0);
+    if ((this.#s.flags & EF_DISPATCH) !== 0) return;
+    initializeEvent(this, typeof type === "string" ? type : toDOMString(type), !!bubbles, !!cancelable);
   }
 }
 
@@ -340,7 +366,7 @@ export function setCanceledFlag(s: EventState): void {
 
 /** https://dom.spec.whatwg.org/#concept-event-initialize */
 export function initializeEvent(event: Event, type: string, bubbles: boolean, cancelable: boolean): void {
-  const s = event._s;
+  const s = eventStateOf(event)!;
   // Steps 1-4: set initialized; unset stop propagation, stop immediate, canceled; isTrusted false.
   let f =
     (s.flags | EF_INITIALIZED) &
@@ -360,8 +386,9 @@ export function initializeEvent(event: Event, type: string, bubbles: boolean, ca
  * The flag is what dispatch reads; the own property is what script reads.
  */
 export function setTrusted(event: Event, trusted = true): void {
-  if (trusted) event._s.flags |= EF_TRUSTED;
-  else event._s.flags &= ~EF_TRUSTED;
+  const s = eventStateOf(event)!;
+  if (trusted) s.flags |= EF_TRUSTED;
+  else s.flags &= ~EF_TRUSTED;
   (event as { isTrusted: boolean }).isTrusted = trusted;
 }
 

@@ -112,10 +112,21 @@ export function retireLiveRange(r: LiveBoundaries): void {
   if (list === null) return;
   const refs = list.refs;
   const last = refs.length - 1;
-  if (last >= 0 && refs[last].deref() === r) {
+  if (last < 0) return;
+  if (refs[last].deref() === r) {
     refs.length = last;
     liveRangeCount--;
     if (last === 0) home[$ranges] = null;
+    return;
+  }
+  const min = Math.max(0, last - 8);
+  for (let i = last - 1; i >= min; i--) {
+    if (refs[i].deref() === r) {
+      refs[i] = refs[last];
+      refs.length = last;
+      liveRangeCount--;
+      return;
+    }
   }
 }
 

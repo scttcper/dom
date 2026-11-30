@@ -174,14 +174,18 @@ describe("live ranges — https://dom.spec.whatwg.org/#concept-live-range", () =
     const selection = document.getSelection()!;
     const text = (i: number) => list.children[i]!.firstChild!;
 
-    // Crossing subtrees bypasses the in-place fast path. Stay below the registry's registration
-    // sweep threshold so the replaced entries are present until the mutation walks the registry.
+    // Crossing subtrees in the same tree also reuses the selection's owned range in place.
     const before = liveRangeCount;
     for (let i = 0; i < 5; i++) selection.setBaseAndExtent(text(i), 0, text(5), 1);
-    expect(liveRangeCount - before).toBe(5);
-    list.removeChild(list.children[4]!);
-    // The four replaced ranges are gone from the list without waiting for a GC.
     expect(liveRangeCount - before).toBe(1);
+    list.removeChild(list.children[4]!);
+    expect(liveRangeCount - before).toBe(1);
+
+    // Replacing an owned range via removeAllRanges/collapse retires it without waiting for GC.
+    const extra = document.createRange();
+    selection.removeAllRanges();
+    expect(liveRangeCount - before).toBe(1);
+    expect(extra).toBeDefined();
 
     // Handed out: the caller may keep it, so it has to follow mutations after it is replaced.
     selection.collapse(text(1), 3);

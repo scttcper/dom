@@ -9,10 +9,19 @@
 // Listener storage is in listeners.ts, the dispatch algorithm in dispatch.ts.
 
 import { argumentsRequired, exposeMembers } from "../webidl-runtime.ts";
-import { EF_DISPATCH, EF_INITIALIZED, Event, NONE, setToStringTag, setTrusted } from "./Event.ts";
+import {
+  EF_DISPATCH,
+  EF_INITIALIZED,
+  EF_TRUSTED,
+  type Event,
+  NONE,
+  eventStateOf,
+  setToStringTag,
+  setTrusted,
+} from "./Event.ts";
 import type { AddEventListenerOptions, EventListenerOptions, EventListenerOrEventListenerObject } from "../webidl.ts";
 import { addEventListener, removeEventListener, type ListenerSlots } from "./listeners.ts";
-import { dispatch } from "./dispatch.ts";
+import { dispatchWithState } from "./dispatch.ts";
 import { toDOMString } from "../webidl-convert.ts";
 import { $listeners, $listenerTypesChanged } from "../keys.ts";
 
@@ -50,27 +59,34 @@ export class EventTarget {
 
   /** https://dom.spec.whatwg.org/#dom-eventtarget-dispatchevent */
   dispatchEvent(event: Event): boolean {
-    if (!(event instanceof Event)) {
+    const s = eventStateOf(event);
+    if (s === null) {
       throw new TypeError("Failed to execute 'dispatchEvent' on 'EventTarget': parameter 1 is not of type 'Event'.");
     }
-    const s = event._s;
-    // Step 1.
-    if ((s.flags & EF_INITIALIZED) === 0) {
-      throw new DOMException(
-        "Failed to execute 'dispatchEvent' on 'EventTarget': The event provided is uninitialized.",
-        "InvalidStateError",
-      );
+    // Steps 1-2 combined into one hot-path branch (typical synthetic event: initialized, not
+    // dispatching, phase NONE, not trusted).
+    const flags = s.flags;
+    if ((flags & (EF_INITIALIZED | EF_DISPATCH | EF_TRUSTED)) !== EF_INITIALIZED || s.eventPhase !== NONE) {
+      if ((flags & EF_INITIALIZED) === 0) {
+        throw new DOMException(
+          "Failed to execute 'dispatchEvent' on 'EventTarget': The event provided is uninitialized.",
+          "InvalidStateError",
+        );
+      }
+      if ((flags & EF_DISPATCH) !== 0 || s.eventPhase !== NONE) {
+        throw new DOMException(
+          "Failed to execute 'dispatchEvent' on 'EventTarget': The event is already being dispatched.",
+          "InvalidStateError",
+        );
+      }
+      if ((flags & EF_TRUSTED) !== 0) setTrusted(event, false);
     }
-    if ((s.flags & EF_DISPATCH) !== 0 || s.eventPhase !== NONE) {
-      throw new DOMException(
-        "Failed to execute 'dispatchEvent' on 'EventTarget': The event is already being dispatched.",
-        "InvalidStateError",
-      );
-    }
-    // Step 2 (the flag and the own `isTrusted` property together).
-    setTrusted(event, false);
+    // Step 2 also covers the own `isTrusted` property, which script can write (docs/deviations.md,
+    // Events): a listener must not see a value the event was given by hand. Reading it is cheaper
+    // than the write, which only a hand-set value needs.
+    if (event.isTrusted !== false) setTrusted(event, false);
     // Step 3.
-    return dispatch(event, this);
+    return dispatchWithState(event, s, this, false);
   }
 
   /** https://dom.spec.whatwg.org/#get-the-parent */

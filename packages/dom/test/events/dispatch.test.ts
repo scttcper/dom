@@ -572,3 +572,55 @@ describe("listener invocation does not depend on event subclass", () => {
     expect(types).toEqual(["MouseEvent", "CustomEvent", "Event"]);
   });
 });
+
+describe("dispatch shortcuts keep WebIDL and dynamic listener semantics — https://dom.spec.whatwg.org/#concept-event-dispatch", () => {
+  test("dispatchEvent step 2 clears isTrusted, also when script wrote the property itself (https://dom.spec.whatwg.org/#dom-eventtarget-dispatchevent)", () => {
+    const el = document.createElement("div");
+    const event = new Event("x");
+    Reflect.set(event, "isTrusted", true);
+    const seen: boolean[] = [];
+    el.addEventListener("x", (e) => seen.push(e.isTrusted));
+    el.dispatchEvent(event);
+    expect([seen, event.isTrusted]).toEqual([[false], false]);
+  });
+
+  test("the Event interface object has its constants and nothing of ours (https://dom.spec.whatwg.org/#interface-event)", () => {
+    expect(Object.getOwnPropertyNames(Event).sort()).toEqual(
+      ["AT_TARGET", "BUBBLING_PHASE", "CAPTURING_PHASE", "NONE", "length", "name", "prototype"].sort(),
+    );
+  });
+
+  test("dispatchEvent rejects an object with Event.prototype that lacks Event internal state (WebIDL brand check)", () => {
+    const el = document.createElement("div");
+    expect(() => el.dispatchEvent(Object.create(Event.prototype))).toThrow(TypeError);
+  });
+
+  test("bubbling single-listener jump still invokes an ancestor bubble listener added during dispatch", () => {
+    const outer = document.createElement("div");
+    const inner = document.createElement("button");
+    outer.append(inner);
+    document.body!.append(outer);
+    const seen: string[] = [];
+    inner.addEventListener("click", () => {
+      seen.push("inner");
+      outer.addEventListener("click", () => seen.push("outer-added"));
+    });
+    inner.dispatchEvent(new Event("click", { bubbles: true }));
+    expect(seen).toEqual(["inner", "outer-added"]);
+  });
+
+  test("non-bubbling composed shadow-DOM event invokes host AT_TARGET listener added by shadow target listener", () => {
+    const host = document.createElement("div");
+    document.body!.append(host);
+    const shadow = host.attachShadow({ mode: "open" });
+    const inner = document.createElement("button");
+    shadow.append(inner);
+    const seen: string[] = [];
+    inner.addEventListener("focus", () => {
+      seen.push("inner");
+      host.addEventListener("focus", (e) => seen.push(`host:${e.eventPhase}`));
+    });
+    inner.dispatchEvent(new Event("focus", { bubbles: false, composed: true }));
+    expect(seen).toEqual(["inner", `host:${Event.AT_TARGET}`]);
+  });
+});
