@@ -1,8 +1,9 @@
 # Comparison
 
-How the DOMs people test React components with compare, measured the same way under Vitest:
-**jsdom**, **happy-dom** and **ctrl-dom** (with stock Testing Library, and with its own). It
-generates the benchmark table in the repository README and [RESULTS.md](RESULTS.md).
+Compare **jsdom**, **happy-dom** and **ctrl-dom** under Vitest with the same React tests.
+`ctrl-dom` runs with stock Testing Library and its own stack. This harness generates the
+repository README table and [RESULTS.md](RESULTS.md). Use `bench/` (`pnpm bench`) for per-package
+allocation, GC per iteration, source vs bundle and the CI regression check.
 
 ```sh
 pnpm build                    # ctrl-dom is measured from its bundles, as installed
@@ -12,77 +13,56 @@ pnpm compare --only bench --contenders jsdom,ctrl-dom --time 500
 pnpm compare:report           # rewrite RESULTS.md from the last results
 ```
 
-Each results file records the date, machine and contender versions of the run that wrote it,
-and the report labels its tables with those, so regenerating it later (or after a run of only
-some contenders) never relabels old numbers with today's date or commit.
-
-The deeper, per-package harness (allocation and GC per iteration, source vs bundle, the CI
-regression check) is `bench/` (`pnpm bench`). This package is the side-by-side view.
+Reports use each results file's run date, machine and contender versions. Regenerating a
+report, even after a partial run, keeps old numbers tied to their original date and commit.
 
 ## What is measured
 
-**`vitest run` over 100 React test files** (`suite.ts`): the number users feel. Generated files
-(`lib/suite-files.ts`) rotate three shapes: a render with role queries, a stateful click, a form
-typed into with user-event. Every contender runs the same files with Vitest's defaults (forks
-pool, a fresh worker per file) and 4 workers, a fresh `vitest` process per run, contenders
-interleaved, 3 runs each. Reported: wall time, Vitest's own per-file environment setup
-(`TestModule.diagnostic()`), and worker RSS at the end of each file. Every run must pass.
-`ctrl-dom-stack` runs with the worker flags the `ctrlDom()` plugin adds (`COMPARE_WORKER_FLAGS=0`
-leaves them out), and `COMPARE_EXEC_ARGV` passes extra Node flags to every worker (profiling,
-experiments: bench/README.md, "Worker startup").
+- **`vitest run`** (`suite.ts`): the wall time users feel across 100 React files generated
+  by `lib/suite-files.ts` (render + role queries, stateful click, form typing with user-event).
+  Vitest defaults to the forks pool with a fresh worker per file. Run 3 interleaved samples per
+  contender, 4 workers per fresh `vitest` process. Every run must pass. Report wall time,
+  per-file setup (`TestModule.diagnostic()`) and end-of-file worker RSS. `ctrl-dom-stack` uses
+  `ctrlDom()` worker flags unless `COMPARE_WORKER_FLAGS=0`. `COMPARE_EXEC_ARGV` adds Node flags to
+  all workers (bench/README.md, "Worker startup" for profiling and experiments).
+- **`--pool vmForks`** (`suite.ts --pool vmForks`): same files, reused workers, fresh vm context
+  and environment per file, where setup cost shows most. The report uses vmForks.
+  `node comparison/suite.ts --pool vmThreads` (or `threads`) summarizes the other pools.
+- **`jest`** (`jest-suite.ts`): same tests in CommonJS with `React.createElement`
+  (`lib/jest-files.ts`) and `transform: {}` to skip transforms. Environments:
+  jest-environment-jsdom (bundled jsdom 26), `@happy-dom/jest-environment` and
+  @ctrl/dom-jest-environment (stock Testing Library or mapped to @ctrl/dom's). Run once per
+  contender untimed for Jest's haste map, then 3 interleaved runs with 4 workers and a fresh Jest
+  process each. Report wall time, per-file environment load (`perfStats`) and worker RSS.
+- **Cold start** (`startup.ts`): 10 interleaved fresh Node processes per contender. Time its real
+  Vitest environment `setup()`, including DOM import, then import React and Testing Library,
+  render and call `getByRole`. Record heap after two forced GCs and RSS at the end.
+- **`vitest bench`** (`benches/*.bench.ts`): same files on each contender's global `document`,
+  one project per contender. Warm up, then run each benchmark for 1 s (`COMPARE_TIME`). Use
+  `process.hrtime` because ctrl-dom virtualizes `performance.now()`. Vitest prints cross-project
+  tables per benchmark. The report uses median iteration time and margin of error.
 
-**The same files with `--pool vmForks`** (`suite.ts --pool vmForks`): Vitest's VM pool keeps
-workers alive and gives each file a fresh vm context and environment instead of a fresh process,
-which is where per-file environment cost shows most. `node comparison/suite.ts --pool vmThreads`
-(or `threads`) runs the other pools and prints a summary; the report uses vmForks.
+  - `dom.bench.ts` runs happy-dom's README comparison warm instead of one cold call, on a
+    generated 220 KB app page (`fixtures/page.ts`): parse, serialize, `querySelectorAll` by tag,
+    class, attribute and `:nth-child`, and custom elements with shadow roots. It also builds a
+    form, dispatches through deep trees, reads `getComputedStyle` (plain and under a 1,200-rule
+    CSS-in-JS sheet with a class change between reads), and mutates then queries.
+  - `react.bench.tsx` uses `@testing-library/react` and user-event to render and query by role,
+    type, click, rerender a keyed list, query text, call `findByRole` after a timer, and render
+    and query by role under ≈1,200 Emotion/MUI-shaped CSS-in-JS rules (`fixtures/css-in-js.ts`),
+    where ByRole visibility checks spend their time resolving styles.
 
-**`jest` over the same tests** (`jest-suite.ts`): written as plain CommonJS with
-`React.createElement` (`lib/jest-files.ts`) and run with `transform: {}`, so nobody pays for a
-transformer, on each DOM's own Jest environment: jest-environment-jsdom (with the jsdom 26 it
-ships), `@happy-dom/jest-environment`, @ctrl/dom-jest-environment (stock Testing Library, or mapped
-to @ctrl/dom's). One untimed run per contender first (Jest's haste map), then 3 interleaved runs
-of a fresh Jest process with 4 workers. Reported: wall time, Jest's per-file environment load
-(`perfStats`), worker RSS.
-
-**Cold start** (`startup.ts`): a fresh Node process per sample (10, interleaved) runs the
-contender's real Vitest environment `setup()` (its import of the DOM included), then a first
-test: import React and the Testing Library stack, render, `getByRole`. Heap after two forced GCs
-and RSS are recorded at the end.
-
-**Benchmarks** (`benches/*.bench.ts`, `vitest bench`): one Vitest project per contender runs the
-same files on the environment's global `document`, so each benchmark is the same code everywhere.
-Each one runs 1 s after a warmup (`COMPARE_TIME`), timed with `process.hrtime` (ctrl-dom's
-environment puts `performance.now()` on a virtual clock). Vitest prints a cross-project table per
-benchmark; the report uses median time per iteration, with the margin of error.
-
-- `dom.bench.ts`: happy-dom's own comparison (its README: parse, serialize,
-  `querySelectorAll` by tag, class, attribute and `:nth-child`, custom elements with shadow
-  roots), measured over many warm iterations instead of one cold call, on a generated 220 KB app
-  page (`fixtures/page.ts`), plus work component tests lean on: building a form, dispatching
-  events through deep trees, `getComputedStyle` (plain, and under a 1,200-rule CSS-in-JS sheet
-  with a class change between reads), and a query after a mutation. Query results are consumed
-  (`Array.from`), as Testing Library and app code do.
-- `react.bench.tsx`: what component tests do with `@testing-library/react` and user-event:
-  render and query by role, type, click, rerender a keyed list, query text, `findByRole` after a
-  timer, and render + query by role under a CSS-in-JS sheet (`fixtures/css-in-js.ts`: ≈1,200
-  rules shaped like Emotion/MUI output, where ByRole's visibility checks spend their time in
-  style resolution).
-
-Things to keep in mind when reading the numbers:
-
-- happy-dom returns the same cached `querySelectorAll` NodeList until the document changes, so a
-  bare `.length` would measure that cache; the query rows iterate the result, and "mutate, then
-  query" measures a query after a change.
-- ctrl-dom's environment skips idle time on a virtual clock, so `findByRole` after a timer, and
-  user-event's delays, do not wait in real time. That is a feature users get, but it is not DOM
-  speed.
-- Contenders that share a DOM (`sameDomAs`) run the DOM benchmarks once.
-- No browsers: this is about the DOMs that run in Node.
+- Query rows consume results with `Array.from`, as Testing Library and app code do. A bare
+  `.length` would measure happy-dom's cached `querySelectorAll` NodeList. "Mutate, then query"
+  measures after a document change, when that cache expires.
+- ctrl-dom's virtual clock skips real waits for timer-driven `findByRole` and user-event delays.
+  Read these timings as DOM work plus the effect of skipping idle time.
+- `sameDomAs` contenders run DOM benchmarks once per shared DOM. All contenders run in Node.
 
 ## Adding a contender
 
-A contender is a file in `contenders/` exporting a `Contender` (`contenders/types.ts`), listed in
-`contenders/index.ts`. Every runner and the report pick it up.
+Export a `Contender` (`contenders/types.ts`) from a file in `contenders/` and list it in
+`contenders/index.ts`. Every runner and the report pick it up. Add its package as a dependency.
 
 ```ts
 // contenders/linkedom.ts
@@ -103,15 +83,16 @@ export const linkedom: Contender = {
 };
 ```
 
-Optional fields: `environmentOptions`, `alias` (route the stock `@testing-library/*` imports
-elsewhere, as `ctrl-dom-stack` does), `preload` and `external` (how its modules load in Vitest
-workers), `sameDomAs` (only the Testing Library stack differs from another contender), and
-`check` (fail early with instructions, e.g. "run `pnpm build`"), `env` (variables for its workers),
-and `jest` (its Jest environment, `moduleNameMapper` entries, and the column label: without it the
-contender has no Jest row). Add the package to this package's dependencies.
+Optional fields:
+
+- `environmentOptions`
+- `preload` and `external` (module loading in Vitest workers)
+- `alias` (redirect stock `@testing-library/*` imports, as in `ctrl-dom-stack`)
+- `sameDomAs` (reuse another contender's DOM with a different Testing Library stack)
+- `check` (fail early with instructions, e.g. "run `pnpm build`"), `env` (worker variables)
+- `jest` (environment, `moduleNameMapper` entries and column label, required for a Jest row)
 
 ## Adding a benchmark
 
-Add a test to a file in `benches/` that calls `measure(context, "Label", fn)`; the label is the
-row name in reports. It runs for every contender. To put it in the README, add the label to
-`README_ROWS` in `report.ts`.
+In `benches/`, call `measure(context, "Label", fn)` in a test. It runs for every contender and
+the label names its report row. Add the label to `README_ROWS` in `report.ts` for the README table.
