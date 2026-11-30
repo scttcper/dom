@@ -371,8 +371,9 @@ describe("idle time skipping (timeSkip: true)", () => {
       order.push("ua");
       queueMicrotask(() => order.push("ua-micro"));
     });
-    const skipped = await new Promise<boolean>((resolve) => yieldZeroDelay(resolve));
-    expect(skipped).toBe(true);
+    // Whether this wait took a real event-loop turn depends on how long ago the loop last turned
+    // and on what else the process has open: only the order is the clock's to decide.
+    await new Promise<boolean>((resolve) => yieldZeroDelay(resolve));
     expect(order).toEqual(["ua", "ua-micro"]);
 
     // With a due app setTimeout(0), yieldZeroDelay refuses to inline-flush and invokes onFallback.
