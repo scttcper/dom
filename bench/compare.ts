@@ -3,7 +3,7 @@
 // dependencies installed (and `pnpm build` run, for the startup rows): the main working tree
 // times ~10% differently from a fresh checkout of the same commit, so never compare against it.
 //
-//   node bench/compare.ts --base ../base --head .   [--samples 7] [--min-samples 7] [--jobs 1]
+//   node bench/compare.ts --base ../base --head .   [--samples 7] [--min-samples 7]
 //        [--workloads react/,dom/] [--threshold 0.10] [--markdown summary.md] [--json results.json]
 //
 // Every sample is a fresh process (bench/worker.ts of that checkout). For each sample index, each
@@ -32,7 +32,6 @@ const { values: flags } = parseArgs({
     head: { type: "string", default: "." },
     samples: { type: "string", default: "7" },
     "min-samples": { type: "string" },
-    jobs: { type: "string", default: "1" },
     workloads: { type: "string" },
     threshold: { type: "string", default: "0.10" },
     "min-ms": { type: "string", default: "0.5" },
@@ -70,45 +69,44 @@ if (configNames.base.length !== configNames.head.length)
   throw new Error(`base and head list different configurations: ${configNames.base} vs ${configNames.head}`);
 const configOf = (side: Side, config: string): string => configNames[side][configNames.head.indexOf(config)];
 
-/** Workload → configuration measured: our full stack for React rows, the DOM alone otherwise; startup from the bundles users load. */
+/**
+ * Workload → configuration measured: our full stack for React rows, the DOM alone otherwise;
+ * startup from the bundles users load.
+ *
+ * A row earns its two processes per sample when the gate can fire on it and no other row runs the
+ * same code. With the 0.5 ms / 0.25 MB floors, a row under ~1 ms and ~0.5 MB on a CI runner only
+ * fails once it has doubled or worse, so rows that small are left to `pnpm bench`, as are a second
+ * size or spelling of a workload that is here: startup/import (inside startup/env),
+ * react/form-20-rerender (form-100), react/click-remove and dom/event-propagation-30 (user-event in
+ * fill-10-submit), react/mount-unmount-churn, dom/create-4k and dom/attr-revisions
+ * (build-1000-rows), dom/selector-warm and dom/mutation-query (role-selector-query),
+ * dom/computed-style-mutation (styled-form-rerender on ctrl-dom), dom/mutation-observer-50
+ * (findby-waitfor), dom/inline-style-shorthand-mount and -positions (the two inline style rows
+ * below), dom/deep-clone (nothing in the stack deep-clones).
+ */
 const PLAN: Array<[workload: string, config: string]> = [
-  ["startup/import", "ctrl-dom-dist"],
   ["startup/env", "ctrl-dom-dist"],
   ["startup/first-render", "ctrl-dom-full-dist"],
   ...[
     "react/form-10-getByRole",
     "react/fill-10-submit",
-    "react/form-20-rerender",
     "react/form-100-rerender",
     "react/keyed-list-1000",
     "react/text-queries",
     "react/findby-waitfor",
-    "react/mount-unmount-churn",
     "react/styled-form-rerender",
-    // user-event's per-event work (event construction, dispatch, selection moves) around a re-render.
-    "react/click-remove",
   ].map((w): [string, string] => [w, "ctrl-dom-full"]),
   // The stock Testing Library path (getComputedStyle per element and ancestor) under author styles.
   ["react/styled-form-rerender", "ctrl-dom"],
   ...[
-    "dom/create-4k",
     "dom/build-1000-rows",
-    "dom/attr-revisions",
-    "dom/deep-clone",
     "dom/innerhtml-250",
-    "dom/selector-warm",
-    "dom/mutation-query",
     "dom/role-selector-query",
     // Inline style writes as React makes them (the style attribute is serialized on demand:
-    // CSSStyleDeclaration._changed) and computed style reads between mutations. Sub-millisecond
-    // rows: the allocation gate is the one that catches a write path that serializes again.
+    // CSSStyleDeclaration._changed): the allocation gate catches a write path that serializes
+    // again (1.28 → 1.85 MB on the mount row).
     "dom/inline-style-mount",
-    "dom/inline-style-shorthand-mount",
     "dom/inline-style-churn",
-    "dom/inline-style-positions",
-    "dom/computed-style-mutation",
-    "dom/event-propagation-30",
-    "dom/mutation-observer-50",
     "dom/window-churn",
   ].map((w): [string, string] => [w, "ctrl-dom"]),
 ];
@@ -117,7 +115,6 @@ const patterns = flags.workloads?.split(",").filter(Boolean);
 const plan = PLAN.filter(([w]) => !patterns || patterns.some((p) => w === p || w.startsWith(p)));
 const samples = Number(flags.samples);
 const minSamples = Math.min(samples, Number(flags["min-samples"] ?? samples));
-const jobs = Number(flags.jobs);
 const threshold = Number(flags.threshold);
 const minMs = Number(flags["min-ms"]);
 const minAllocMB = Number(flags["min-alloc-mb"]);
@@ -211,19 +208,10 @@ for (let s = 0; s < samples; s++) {
   if (s === minSamples) sampling = rows.filter((row) => timeOf(row)?.near || allocOf(row)?.near);
   sampling = sampling.filter((row) => !errored(row));
   if (sampling.length === 0) break;
-  const order: Side[] = s % 2 === 0 ? ["base", "head"] : ["head", "base"];
-  const queue = [...sampling];
-  const lane = async () => {
-    for (let row = queue.shift(); row; row = queue.shift()) {
-      if (jobs === 1) {
-        for (const side of order) row[side].push(await runSample(side, row.workload, row.config));
-      } else {
-        const pair = await Promise.all(order.map((side) => runSample(side, row.workload, row.config)));
-        order.forEach((side, i) => row[side].push(pair[i]));
-      }
-    }
-  };
-  await Promise.all(Array.from({ length: Math.max(1, jobs >> 1) }, lane));
+  for (const row of sampling) {
+    const order: Side[] = s % 2 === 0 ? ["base", "head"] : ["head", "base"];
+    for (const side of order) row[side].push(await runSample(side, row.workload, row.config));
+  }
   const elapsed = (performance.now() - started) / 1000;
   console.error(`sample ${s + 1}/${samples} done: ${sampling.length} rows (${elapsed.toFixed(0)} s)`);
 }

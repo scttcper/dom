@@ -3,7 +3,7 @@ name: Benchmarks
 # Regression check for pull requests: the PR head against its base, both as clean checkouts
 # (the main working tree times differently from a fresh checkout of the same commit), every
 # sample a fresh process, base and head interleaved. Fails on a >10% regression in median time
-# or allocation per iteration (bench/compare.ts).
+# or allocation per iteration (bench/compare.ts). 5 samples a row, 9 for rows near the gate.
 
 on:
   pull_request:
@@ -16,9 +16,6 @@ on:
       base:
         description: Base ref to compare against
         default: main
-      args:
-        description: Extra arguments for bench/compare.ts (e.g. --workloads dom/ --samples 15)
-        default: ""
 
 concurrency:
   group: bench-${{ github.ref }}
@@ -56,9 +53,7 @@ jobs:
         working-directory: head
         run: pnpm install --frozen-lockfile && pnpm build
       - name: Compare
-        run: node head/bench/compare.ts --base base --head head --samples 9 --min-samples 5 --json bench-compare.json $EXTRA_ARGS
-        env:
-          EXTRA_ARGS: ${{ inputs.args }}
+        run: node head/bench/compare.ts --base base --head head --samples 9 --min-samples 5 --json bench-compare.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

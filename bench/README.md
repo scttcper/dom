@@ -913,8 +913,31 @@ commit. For each sample index every workload runs base then head (head first on 
 fresh process each, and a metric regresses when the median of the per-sample head/base ratios
 exceeds 1.10 (`--threshold`) and the medians differ by more than 0.5 ms / 0.25 MB (sub-millisecond
 rows are per-call overhead). Median time and allocation per iteration gate; heap after GC and
-peak RSS are reported next to them. CI runs it on pull requests with 9 samples
+peak RSS are reported next to them. CI runs it on pull requests
 (.github/workflows/bench.yml) and writes the table to the job summary.
+
+What keeps it short (220 → 57 s on an M-series laptop for two identical checkouts; on CI the
+step took 7:45 with 30 rows and 9 samples, and 2:49 with the cache and 5 samples before the plan
+was cut to 16 rows):
+
+- **16 rows, not every workload.** A row is in `PLAN` when the gate can fire on it and no other
+  row runs the same code. With the floors above, a row under about 1 ms and 0.5 MB on a CI runner
+  fails only once it has doubled, so those stay in `pnpm bench`, as does the second size of a
+  workload that is already there (the list and what covers each is on `PLAN`).
+- **`--min-samples 5 --samples 9`.** Every row gets 5 samples; a row whose time or allocation is
+  then halfway to the gate on both conditions (ratio above 1.05 and a change above 0.25 ms /
+  0.125 MB) gets all 9. Decided once: re-checking after every sample would give a real
+  regression a new chance to slip through each time. On the two CI runs of 9 samples this was
+  checked against, the first 5 gave the same verdict on every row.
+- **Node's compile cache for non-startup rows** (`NODE_COMPILE_CACHE`, one directory per
+  checkout, deleted afterwards). Timed iterations are about 5% of a sample's process; the rest is
+  node starting and importing several hundred modules, and the cache takes about a quarter of
+  that off. Startup rows time those imports and run without it.
+
+One thing that did not work: DOM-only rows skipping the React and testing-library imports they
+never use. It saves another 100 ms a process, but on a CI runner it moved their timings by −48%
+to +34% on identical library code (`dom/inline-style-mount` 1.62 → 2.18 ms): a smaller heap
+before the timed iterations changes where scavenges land. They still load the stack.
 
 ## Bundling (`pnpm build`, `scripts/build.ts`)
 
