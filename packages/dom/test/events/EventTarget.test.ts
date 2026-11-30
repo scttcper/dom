@@ -841,4 +841,109 @@ describe("listener storage: compact for a few event types, indexed by type after
       new Set([typeIdOf("invalid"), typeIdOf("click")]),
     );
   });
+
+  test("indexed chains (> 16 listeners of one type) preserve order, dedupe, capture/bubble separation, mid-dispatch mutation, and downgrade/re-upgrade", () => {
+    const et = new EventTarget();
+    const calls: string[] = [];
+    const fns: Array<() => void> = [];
+
+    // Register 24 bubble listeners and 4 capture listeners (with callback overlap on fns[0..3]).
+    for (let i = 0; i < 24; i++) {
+      const fn = () => calls.push(`b${i}`);
+      fns.push(fn);
+      et.addEventListener("mouseup", fn);
+    }
+    // Duplicate adds on an indexed chain are ignored; same callback with capture: true is distinct.
+    et.addEventListener("mouseup", fns[0]);
+    et.addEventListener("mouseup", fns[23]);
+    for (let i = 0; i < 4; i++) et.addEventListener("mouseup", fns[i], true);
+    et.addEventListener("mouseup", fns[0], true);
+
+    et.dispatchEvent(new Event("mouseup"));
+    // At target, capturing listeners run in the capturing pass before bubbling listeners.
+    expect(calls).toEqual(["b0", "b1", "b2", "b3", ...Array.from({ length: 24 }, (_, i) => `b${i}`)]);
+
+    // Remove head, middle, tail, and a capture listener; order of remaining listeners stays intact.
+    et.removeEventListener("mouseup", fns[0]);
+    et.removeEventListener("mouseup", fns[12]);
+    et.removeEventListener("mouseup", fns[23]);
+    et.removeEventListener("mouseup", fns[1], true);
+
+    calls.length = 0;
+    et.dispatchEvent(new Event("mouseup"));
+    const expectedAfterRemove = [
+      "b0",
+      "b2",
+      "b3",
+      ...Array.from({ length: 24 }, (_, i) => i)
+        .filter((i) => i !== 0 && i !== 12 && i !== 23)
+        .map((i) => `b${i}`),
+    ];
+    expect(calls).toEqual(expectedAfterRemove);
+
+    // Mid-dispatch mutation on an indexed chain: head removes itself + next, adds a new listener.
+    const dynamicCalls: string[] = [];
+    const dynHead = () => {
+      dynamicCalls.push("head");
+      et.removeEventListener("mouseup", dynHead);
+      et.removeEventListener("mouseup", fns[1]);
+      et.addEventListener("mouseup", () => dynamicCalls.push("added-during-dispatch"));
+    };
+    // Remove everything, downgrade below threshold, then rebuild with dynHead first.
+    for (let i = 0; i < 24; i++) {
+      et.removeEventListener("mouseup", fns[i]);
+      et.removeEventListener("mouseup", fns[i], true);
+    }
+    et.addEventListener("mouseup", dynHead);
+    for (let i = 0; i < 20; i++) {
+      const idx = i;
+      et.addEventListener("mouseup", fns[idx], { once: idx === 2 });
+    }
+    calls.length = 0;
+    et.dispatchEvent(new Event("mouseup"));
+    expect(dynamicCalls).toEqual(["head"]);
+    expect(calls).toEqual(
+      Array.from({ length: 20 }, (_, i) => i)
+        .filter((i) => i !== 1)
+        .map((i) => `b${i}`),
+    );
+
+    // Next dispatch skips dynHead (removed), fns[1] (removed), fns[2] (once), and runs added-during-dispatch.
+    calls.length = 0;
+    dynamicCalls.length = 0;
+    et.dispatchEvent(new Event("mouseup"));
+    expect(dynamicCalls).toEqual(["added-during-dispatch"]);
+    expect(calls).toEqual(
+      Array.from({ length: 20 }, (_, i) => i)
+        .filter((i) => i !== 1 && i !== 2)
+        .map((i) => `b${i}`),
+    );
+  });
+
+  test("indexed chains handle AbortSignal bulk removal and re-registration inside an abort listener", () => {
+    const et = new EventTarget();
+    const ac = new AbortController();
+    const ac2 = new AbortController();
+    const seen: number[] = [];
+    const targetCb = () => seen.push(999);
+
+    ac.signal.addEventListener("abort", () => {
+      // Re-register targetCb with a fresh signal while the old SignalListener is still aborted-but-unremoved.
+      et.addEventListener("ping", targetCb, { signal: ac2.signal });
+    });
+
+    for (let i = 0; i < 24; i++) {
+      const n = i;
+      et.addEventListener("ping", n === 10 ? targetCb : () => seen.push(n), { signal: ac.signal });
+    }
+
+    ac.abort();
+    et.dispatchEvent(new Event("ping"));
+    expect(seen).toEqual([999]);
+
+    ac2.abort();
+    seen.length = 0;
+    et.dispatchEvent(new Event("ping"));
+    expect(seen).toEqual([]);
+  });
 });
