@@ -30,8 +30,6 @@ export const LISTENER_PASSIVE = 4;
 export const LISTENER_REMOVED = 8;
 
 const LISTENER_SIGNAL = 16;
-/** Set on the head of a long chain that carries an O(1) ChainIndex in `chainIndexes`. */
-const LISTENER_INDEXED = 32;
 
 const CHAIN_INDEX_THRESHOLD = 16;
 const CHAIN_INDEX_DOWNGRADE = 4;
@@ -43,10 +41,20 @@ interface ChainIndex {
   prev: Map<Listener, Listener>;
 }
 
-/** O(1) tail/dedupe/unlink side table for long single-type chains (e.g. document/window). */
-const chainIndexes = new WeakMap<Listener, ChainIndex>();
-
-function buildChainIndex(head: Listener, tail: Listener): ChainIndex {
+function buildChainIndex(
+  target: EventTarget,
+  slots: ListenerSlots,
+  id: ListenerType,
+  head: Listener,
+  tail: Listener,
+): ChainIndex {
+  let arr: SlotArray;
+  if (Array.isArray(slots)) {
+    arr = slots;
+  } else {
+    arr = [head];
+    target[$listeners] = arr;
+  }
   const bubble = new Map<EventListenerOrEventListenerObject, Listener>();
   const capture = new Map<EventListenerOrEventListenerObject, Listener>();
   const prev = new Map<Listener, Listener>();
@@ -57,9 +65,22 @@ function buildChainIndex(head: Listener, tail: Listener): ChainIndex {
     else bubble.set(l.callback, l);
   }
   const idx: ChainIndex = { tail, bubble, capture, prev };
-  head.flags |= LISTENER_INDEXED;
-  chainIndexes.set(head, idx);
+  (arr.chains ??= new Map()).set(id, idx);
   return idx;
+}
+
+function chainIndexOf(slots: ListenerSlots, id: ListenerType): ChainIndex | undefined {
+  return Array.isArray(slots) && slots.chains !== undefined ? slots.chains.get(id) : undefined;
+}
+
+function deleteChainIndex(target: EventTarget, slots: SlotArray, id: ListenerType): void {
+  const chains = slots.chains;
+  if (chains === undefined) return;
+  chains.delete(id);
+  if (chains.size === 0) {
+    slots.chains = undefined;
+    if (slots.length === 1 && target[$listeners] === slots) target[$listeners] = slots[0];
+  }
 }
 
 /** Insertion counter behind Listener.seq. */
@@ -181,7 +202,11 @@ export function listenerAborted(listener: Listener): boolean {
  * the fifth type on, a sparse array indexed by type ID serves large targets like React roots.
  */
 export type ListenerType = number | string;
-type SlotArray = (Listener | undefined)[] & { custom?: Map<string, Listener> };
+type SlotArray = (Listener | undefined)[] & {
+  custom?: Map<string, Listener>;
+  /** Target-owned O(1) indexes for chains exceeding CHAIN_INDEX_THRESHOLD (no global WeakMap). */
+  chains?: Map<ListenerType, ChainIndex>;
+};
 export type ListenerSlots = Listener | SlotArray;
 
 const COMPACT_TYPES = 4;
@@ -263,22 +288,25 @@ function setFirstListener(
   for (let i = 0; i < length; i++) {
     if (slots[i]!.id !== id) continue;
     if (head !== undefined) slots[i] = head;
-    else if (length === 2) target[$listeners] = slots[1 - i];
+    else if (length === 1) target[$listeners] = undefined;
+    else if (length === 2 && slots.chains === undefined) target[$listeners] = slots[1 - i];
     else slots.splice(i, 1);
     return;
   }
   if (head === undefined) return;
   if (length < COMPACT_TYPES) {
     // Keep small lists at their exact size (push leaves spare capacity).
-    const next = new Array<Listener | undefined>(length + 1);
+    const next: SlotArray = new Array<Listener | undefined>(length + 1);
     for (let i = 0; i < length; i++) next[i] = slots[i];
     next[length] = head;
+    if (slots.chains !== undefined) next.chains = slots.chains;
     target[$listeners] = next;
   } else {
     // Length distinguishes layouts even when all five types are custom.
     const indexed: SlotArray = new Array(Math.max(COMPACT_TYPES + 1, nextTypeId));
     for (const listener of slots) setIndexedHead(indexed, listener!.id, listener);
     setIndexedHead(indexed, id, head);
+    if (slots.chains !== undefined) indexed.chains = slots.chains;
     target[$listeners] = indexed;
   }
 }
@@ -385,8 +413,8 @@ function addFlattened(
   let idx: ChainIndex | undefined;
   let depth = 0;
   if (head !== undefined) {
-    if ((head.flags & LISTENER_INDEXED) !== 0) {
-      idx = chainIndexes.get(head)!;
+    idx = chainIndexOf(slots!, id);
+    if (idx !== undefined) {
       const existing = (capture ? idx.capture : idx.bubble).get(callback);
       if (existing !== undefined) {
         if (!listenerAborted(existing)) return;
@@ -421,7 +449,7 @@ function addFlattened(
   const listener =
     signal === null ? new Listener(id, callback, flags) : new SignalListener(id, callback, flags, target, signal);
   if (tail !== undefined) {
-    if (idx === undefined && depth >= CHAIN_INDEX_THRESHOLD) idx = buildChainIndex(head!, tail);
+    if (idx === undefined && depth >= CHAIN_INDEX_THRESHOLD) idx = buildChainIndex(target, slots!, id, head!, tail);
     tail.next = listener;
     if (idx !== undefined) {
       idx.prev.set(listener, tail);
@@ -449,14 +477,14 @@ export function removeEventListener(
   const slots = target[$listeners];
   if (slots == null) return;
   const id = typeIdOf(type);
-  const head = firstListener(slots, id);
-  if (head === undefined) return;
-  if ((head.flags & LISTENER_INDEXED) !== 0) {
-    const idx = chainIndexes.get(head)!;
+  const idx = chainIndexOf(slots, id);
+  if (idx !== undefined) {
     const listener = (capture ? idx.capture : idx.bubble).get(callback);
-    if (listener !== undefined) unlinkIndexed(target, slots, id, head, idx, listener);
+    if (listener !== undefined) unlinkIndexed(target, slots as SlotArray, id, idx, listener);
     return;
   }
+  const head = firstListener(slots, id);
+  if (head === undefined) return;
   let prev: Listener | null = null;
   for (let l: Listener | null = head; l !== null; prev = l, l = l.next) {
     if (l.callback === callback && (l.flags & LISTENER_CAPTURE) === captureBit) {
@@ -472,16 +500,16 @@ export function removeListener(target: EventTarget, listener: Listener): void {
   const slots = target[$listeners];
   if (slots != null) {
     const id = listener.id;
-    const head = firstListener(slots, id);
-    if (head !== undefined) {
-      if ((head.flags & LISTENER_INDEXED) !== 0) {
-        const idx = chainIndexes.get(head)!;
-        const byCb = (listener.flags & LISTENER_CAPTURE) !== 0 ? idx.capture : idx.bubble;
-        if (byCb.get(listener.callback) === listener) {
-          unlinkIndexed(target, slots, id, head, idx, listener);
-          return;
-        }
-      } else {
+    const idx = chainIndexOf(slots, id);
+    if (idx !== undefined) {
+      const byCb = (listener.flags & LISTENER_CAPTURE) !== 0 ? idx.capture : idx.bubble;
+      if (byCb.get(listener.callback) === listener) {
+        unlinkIndexed(target, slots as SlotArray, id, idx, listener);
+        return;
+      }
+    } else {
+      const head = firstListener(slots, id);
+      if (head !== undefined) {
         let prev: Listener | null = null;
         for (let l: Listener | null = head; l !== null; prev = l, l = l.next) {
           if (l === listener) {
@@ -497,9 +525,8 @@ export function removeListener(target: EventTarget, listener: Listener): void {
 
 function unlinkIndexed(
   target: EventTarget,
-  slots: ListenerSlots,
+  slots: SlotArray,
   id: ListenerType,
-  head: Listener,
   idx: ChainIndex,
   listener: Listener,
 ): void {
@@ -510,26 +537,19 @@ function unlinkIndexed(
   idx.prev.delete(listener);
   // `listener.next` stays: a dispatch standing on it continues from there (see the header).
   if (prev === null) {
-    head.flags &= ~LISTENER_INDEXED;
-    chainIndexes.delete(head);
+    if (next !== null) idx.prev.delete(next);
     setFirstListener(target, slots, id, next ?? undefined);
-    if (next === null) {
-      target[$listenerTypesChanged]?.();
-      return;
+    if (next === null || idx.bubble.size + idx.capture.size <= CHAIN_INDEX_DOWNGRADE) {
+      deleteChainIndex(target, slots, id);
     }
-    idx.prev.delete(next);
-    if (idx.bubble.size + idx.capture.size > CHAIN_INDEX_DOWNGRADE) {
-      next.flags |= LISTENER_INDEXED;
-      chainIndexes.set(next, idx);
-    }
+    if (next === null) target[$listenerTypesChanged]?.();
     return;
   }
   prev.next = next;
   if (next !== null) idx.prev.set(next, prev);
   else idx.tail = prev;
   if (idx.bubble.size + idx.capture.size <= CHAIN_INDEX_DOWNGRADE) {
-    head.flags &= ~LISTENER_INDEXED;
-    chainIndexes.delete(head);
+    deleteChainIndex(target, slots, id);
   }
 }
 
@@ -564,10 +584,6 @@ export function removeAllEventListeners(target: EventTarget): void {
   if (slots == null) return;
   target[$listeners] = null;
   eachHead(slots, (head) => {
-    if ((head.flags & LISTENER_INDEXED) !== 0) {
-      head.flags &= ~LISTENER_INDEXED;
-      chainIndexes.delete(head);
-    }
     for (let l: Listener | null = head; l !== null; l = l.next) markRemoved(l);
   });
   target[$listenerTypesChanged]?.();
@@ -605,8 +621,8 @@ export function listenerCount(target: EventTarget): number {
   if (slots == null) return 0;
   let count = 0;
   eachHead(slots, (head) => {
-    if ((head.flags & LISTENER_INDEXED) !== 0) {
-      const idx = chainIndexes.get(head)!;
+    const idx = chainIndexOf(slots, head.id);
+    if (idx !== undefined) {
       count += idx.bubble.size + idx.capture.size;
       return;
     }

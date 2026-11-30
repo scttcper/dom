@@ -1103,4 +1103,48 @@ describe("heap slope", () => {
     // warmup absorbs JIT/feedback growth (the post-warmup slope is ~50 B/cycle).
     expect(bytesPerCycle).toBeLessThan(1024);
   });
+
+  test("indexed listener chains (> 16 listeners on one type) release callbacks, closures, and targets", async () => {
+    const w = createWindow();
+    const tracker = new Tracker();
+    // 1. Live target: adding 32 listeners (triggering ChainIndex) then removing them releases every callback/closure.
+    const live = w.document.body!;
+    (() => {
+      const fns: Array<() => unknown> = [];
+      for (let i = 0; i < 32; i++) {
+        const state = tracker.track("removed closure state", { i });
+        const fn = tracker.track("removed callback", () => state);
+        fns.push(fn);
+        live.addEventListener("mouseup", fn);
+      }
+      for (const fn of fns) live.removeEventListener("mouseup", fn);
+    })();
+    expect(await tracker.alive()).toEqual({});
+
+    // 2. Discarded target with an active indexed chain (single type and multi-type) is fully collected.
+    (() => {
+      const single = tracker.track("single-type target", w.document.createElement("div"));
+      const multi = tracker.track("multi-type target", w.document.createElement("div"));
+      multi.addEventListener("click", () => {});
+      for (let i = 0; i < 32; i++) {
+        const s1 = tracker.track("single closure", { i });
+        const s2 = tracker.track("multi closure", { i });
+        single.addEventListener("mouseup", () => s1);
+        multi.addEventListener("mouseup", () => s2);
+      }
+    })();
+    expect(await tracker.alive()).toEqual({});
+
+    // 3. AbortSignal bulk-removing an indexed chain releases the listeners and closures.
+    (() => {
+      const ac = new AbortController();
+      for (let i = 0; i < 32; i++) {
+        const s = tracker.track("aborted closure", { i });
+        live.addEventListener("mousemove", () => s, { signal: ac.signal });
+      }
+      ac.abort();
+    })();
+    expect(await tracker.alive()).toEqual({});
+    w.close();
+  });
 });
