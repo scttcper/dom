@@ -34,12 +34,16 @@ export {
   getAttribute,
   setAttribute,
   removeAttribute,
-  classTokens,
   asciiLowercase,
   splitOnAsciiWhitespace,
   isAsciiWhitespace,
   syncStyleAttribute,
 } from "./nodes/attributes.ts";
+import { classTokens as sharedClassTokens } from "./nodes/attributes.ts";
+/** Mutable snapshot for sibling packages. The selector and cascade paths share read-only tokens. */
+export function classTokens(el: NodeImplType): string[] {
+  return sharedClassTokens(el).slice();
+}
 export { matches, closest, querySelector, querySelectorAll, indexedDescendantById } from "./selectors/index.ts";
 export { serializeIdentifier } from "./selectors/serialize.ts";
 export { serializeChildren, serializeNode } from "./serializer/index.ts";

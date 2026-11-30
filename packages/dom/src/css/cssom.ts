@@ -426,10 +426,10 @@ export class CSSStyleSheet extends StyleSheet {
   /**
    * @internal Fast path for `<style>.appendChild(TextNode)` when script has never observed this
    * sheet (`![$exposed]`, e.g. Emotion dev mode): buffers if still unparsed, or incrementally parses
-   * and appends only the new chunk's appendable rules so RuleIndex extends in O(1) instead of O(N^2).
+   * and indexes the new rules without reparsing earlier text.
    */
   _appendChunk(chunk: string): boolean {
-    if (this[$exposed]) return false;
+    if (this[$exposed] || this[$disabled]) return false;
     if (this[$pendingChunks] !== null) {
       if (chunk !== "") this[$pendingChunks].push(chunk);
       this[$version]++;

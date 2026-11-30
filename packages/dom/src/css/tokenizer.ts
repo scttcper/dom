@@ -106,6 +106,7 @@ export class CSSTokenizer {
   declare sign: string;
   /** Number of comments skipped so far (lets callers detect comments inside a range). */
   declare comments: number;
+  unclosedComment = false;
 
   constructor(src: string) {
     this.src = src;
@@ -414,6 +415,7 @@ export class CSSTokenizer {
     while (this.code(this.pos) === 0x2f && this.code(this.pos + 1) === 0x2a) {
       const close = this.src.indexOf("*/", this.pos + 2);
       this.pos = close === -1 ? this.len : close + 2;
+      if (close === -1) this.unclosedComment = true;
       this.comments++;
     }
   }

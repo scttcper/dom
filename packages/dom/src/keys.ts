@@ -108,6 +108,8 @@ export const $nameBlankedValue: unique symbol = key("nameBlankedValue");
 /** Document: an element of it has had a `form` attribute (sticky; html/forms/form-associated.ts formOwnerScope). */
 export const $formAttrSeen: unique symbol = key("formAttrSeen");
 /** Document: a `<fieldset>` in it has had a `disabled` attribute (sticky; html/forms/form-associated.ts inDisabledFieldset). */
+export const $inlineStyleCount: unique symbol = key("inlineStyleCount");
+export const $tableCollapseTagSeen: unique symbol = key("tableCollapseTagSeen");
 export const $disabledFieldsetSeen: unique symbol = key("disabledFieldsetSeen");
 export const $forLabels: unique symbol = key("forLabels");
 export const $forms: unique symbol = key("forms");

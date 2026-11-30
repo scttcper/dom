@@ -21,12 +21,13 @@ import {
   DOCUMENT_NODE,
   ELEMENT_NODE,
   F_HAS_STYLE_ATTR,
+  F_HIDDEN_OR_POPOVER,
   F_HTML,
   F_SHADOW_ROOT,
   HTML_NS,
   SVG_NS,
 } from "../nodes/constants.ts";
-import { T } from "../nodes/tags.ts";
+import { T, isTableCollapseTag } from "../nodes/tags.ts";
 import { attr, classTokens, asciiLowercase } from "../nodes/attributes.ts";
 import { nextElementInTree } from "../nodes/traverse.ts";
 import {
@@ -102,6 +103,8 @@ import {
 import {
   CSSTokenizer,
   TK_EOF,
+  TK_IDENT as TOK_IDENT,
+  TK_WHITESPACE,
   TK_FUNCTION as TOK_FUNCTION,
   TK_LPAREN,
   TK_RPAREN,
@@ -116,6 +119,7 @@ import {
   $block,
   $css,
   $disabled,
+  $tableCollapseTagSeen,
   $host,
   $impl,
   $matches,
@@ -228,10 +232,10 @@ export class RuleBuckets {
   }
 
   /**
-   * `fresh`: add to a copy of the rule's bucket, as extendIndex does. Ancestor-filter survivor
-   * lists are cached per bucket object (Survivors), so a bucket that gains a rule must be a new one.
+   * Survivor lists are keyed by bucket identity. Copy a pre-extension bucket on its first write.
+   * Subsequent writes see a rule whose order is already within this extension.
    */
-  add(r: IndexedRule, fresh = false): void {
+  add(r: IndexedRule, firstOrder = -1): void {
     this.size++;
     if (r.sel.volatile) this.volatile = true;
     const kind = r.sel.keyKind;
@@ -241,7 +245,8 @@ export class RuleBuckets {
     else if (kind === KEY_CLASS) map = this.classes;
     else if (kind === KEY_TAG) map = this.tags;
     if (map === null) {
-      if (fresh) this.universal = copyBucket(this.universal);
+      if (firstOrder >= 0 && this.universal.rules.length && this.universal.rules.at(-1)!.order < firstOrder)
+        this.universal = copyBucket(this.universal);
       this.universal.push(r);
       return;
     }
@@ -252,8 +257,11 @@ export class RuleBuckets {
     }
     let bucket: Bucket;
     if (existing instanceof Bucket) {
-      bucket = fresh ? copyBucket(existing) : existing;
-      if (fresh) map.set(key, bucket);
+      bucket = existing;
+      if (firstOrder >= 0 && bucket.rules.at(-1)!.order < firstOrder) {
+        bucket = copyBucket(existing);
+        map.set(key, bucket);
+      }
     } else {
       bucket = new Bucket();
       bucket.push(existing);
@@ -281,6 +289,7 @@ class LayerNode {
 }
 
 export class RuleIndex {
+  hasMediaQueries = false;
   attributeNames: Set<string> | null = null;
   declare main: RuleBuckets;
   declare before: RuleBuckets;
@@ -388,8 +397,8 @@ class IndexBuilder {
   declare root: LayerNode;
   declare anon: number;
   declare all: IndexedRule[];
-  /** Adding rules to a finished index (extend): buckets that gain a rule are copied. */
-  declare extending: boolean;
+  /** First rule order in this extension (-1 during initial indexing). */
+  declare firstOrder: number;
 
   declare readonly noteAttribute: (name: string) => void;
 
@@ -409,7 +418,7 @@ class IndexBuilder {
     this.root = new LayerNode("");
     this.anon = 0;
     this.all = [];
-    this.extending = false;
+    this.firstOrder = -1;
   }
 
   layer(parent: LayerNode, name: string): LayerNode {
@@ -425,8 +434,10 @@ class IndexBuilder {
   /** Indexes a sheet's rules; false when the sheet does not apply (disabled, media not matching). */
   sheet(sheet: CSSStyleSheet): boolean {
     if (sheet[$disabled]) return false;
-    if (sheet[$media][$queries].length !== 0 && !evaluateMediaQueryList(sheet[$media][$queries], this.env))
-      return false;
+    if (sheet[$media][$queries].length !== 0) {
+      this.index.hasMediaQueries = true;
+      if (!evaluateMediaQueryList(sheet[$media][$queries], this.env)) return false;
+    }
     sheet._ensureParsed();
     this.rules(sheet[$rules], this.root, null);
     return true;
@@ -442,6 +453,7 @@ class IndexBuilder {
       } else if (r instanceof CSSNestedDeclarations) {
         if (parentStyle !== null) this.style(parentStyle, r[$block], layer);
       } else if (r instanceof CSSMediaRule) {
+        this.index.hasMediaQueries = true;
         if (evaluateMediaQueryList(r[$media][$queries], this.env)) this.rules(r[$rules], layer, parentStyle);
       } else if (r instanceof CSSSupportsRule) {
         if (r[$matches]) this.rules(r[$rules], layer, parentStyle);
@@ -477,23 +489,19 @@ class IndexBuilder {
       if (sel.volatile) this.index.volatile = true;
       const pe = sel.pseudoElement;
       if (pe === "") {
-        this.index.main.add(ir, this.extending);
+        this.index.main.add(ir, this.firstOrder);
         if (hotMask !== 0) {
           this.index.hotProps |= hotMask;
           const quirks = this.index.main.quirks;
-          if ((hotMask & HOT_DISPLAY) !== 0)
-            (this.index.displayBuckets ??= new RuleBuckets(quirks)).add(ir, this.extending);
-          if ((hotMask & HOT_DISPLAY_NONE) !== 0)
-            (this.index.displayNoneBuckets ??= new RuleBuckets(quirks)).add(ir, this.extending);
-          if ((hotMask & HOT_VISIBILITY) !== 0)
-            (this.index.visibilityBuckets ??= new RuleBuckets(quirks)).add(ir, this.extending);
+          if ((hotMask & HOT_DISPLAY) !== 0) (this.index.displayBuckets ??= new RuleBuckets(quirks)).add(ir);
+          if ((hotMask & HOT_DISPLAY_NONE) !== 0) (this.index.displayNoneBuckets ??= new RuleBuckets(quirks)).add(ir);
+          if ((hotMask & HOT_VISIBILITY) !== 0) (this.index.visibilityBuckets ??= new RuleBuckets(quirks)).add(ir);
           if ((hotMask & HOT_POINTER_EVENTS) !== 0)
-            (this.index.pointerEventsBuckets ??= new RuleBuckets(quirks)).add(ir, this.extending);
-          if ((hotMask & HOT_OPACITY) !== 0)
-            (this.index.opacityBuckets ??= new RuleBuckets(quirks)).add(ir, this.extending);
+            (this.index.pointerEventsBuckets ??= new RuleBuckets(quirks)).add(ir);
+          if ((hotMask & HOT_OPACITY) !== 0) (this.index.opacityBuckets ??= new RuleBuckets(quirks)).add(ir);
         }
-      } else if (pe === "before") this.index.before.add(ir, this.extending);
-      else if (pe === "after") this.index.after.add(ir, this.extending);
+      } else if (pe === "before") this.index.before.add(ir, this.firstOrder);
+      else if (pe === "after") this.index.after.add(ir, this.firstOrder);
       else continue;
       this.all.push(ir);
     }
@@ -506,11 +514,9 @@ class IndexBuilder {
    */
   extend(sheet: CSSStyleSheet, from: number): boolean {
     const first = this.all.length;
-    this.extending = true;
     let applied = true;
     if (from === 0) applied = this.sheet(sheet);
     else this.rules(sheet[$rules], this.root, null, from);
-    this.extending = false;
     for (let i = first; i < this.all.length; i++) this.all[i].layer = this.all[i].layerNode.rank;
     return applied;
   }
@@ -627,6 +633,7 @@ function extendIndex(idx: RuleIndex, rs: RootStyles, env: MediaEnvironment, styl
     const rules = sheets[i][$rules];
     for (let k = 0; k < rules.length; k++) if (!appendableRule(rules[k])) return false;
   }
+  b.firstOrder = b.order;
   for (let i = 0; i < indexed.length; i++) {
     const r = indexed[i];
     if (r.applied) r.sheet._ensureParsed();
@@ -669,7 +676,7 @@ export function uaDisplay(el: NodeImpl): string {
     if (el.ns === SVG_NS && svgNeverRendered(el)) return "none";
     return el.parent !== null && el.parent.type === DOCUMENT_NODE ? "block" : "inline";
   }
-  if (el.attrs !== null) {
+  if ((el.flags & F_HIDDEN_OR_POPOVER) !== 0) {
     if (el.tag !== T.embed) {
       const hidden = attr(el, "hidden");
       if (hidden !== null && asciiLowercase(hidden) !== "until-found") return "none";
@@ -905,8 +912,8 @@ export class StyleRecord {
   declare displayLocked: boolean;
   /** Memoized computed values. */
   declare computed: Map<string, string> | null;
-  /** Lazily resolved own custom properties (`null` = invalid/initial, `CUSTOM_RESOLVING` = cycle guard). */
-  declare custom: Map<string, string | null> | null;
+  /** Lazily resolved own custom properties (`null` = invalid/initial). */
+  declare custom: Map<string, CustomValue> | null;
   /** 32-bit bloom mask of `--*` custom property names present in `decls` (0 = none). */
   declare customMask: number;
   /** Computed display/visibility/pointer-events (hot for aria), "" = not computed yet. */
@@ -929,8 +936,8 @@ export class StyleRecord {
   declare inheritsVolatile: boolean;
   declare before: StyleRecord | null;
   declare after: StyleRecord | null;
-  /** Cached inheritance parent StyleRecord (undefined = not looked up yet; cleared in reusable()). */
-  declare parentRec: StyleRecord | null | undefined;
+  /** Sorted valid custom names, computed on the first CSSOM enumeration. */
+  declare customNames: readonly string[] | null;
   /** Tree root styles this element belongs to (null when disconnected). */
   declare root: RootStyles | null;
 
@@ -951,7 +958,7 @@ export class StyleRecord {
     this.inheritsVolatile = false;
     this.before = null;
     this.after = null;
-    this.parentRec = undefined;
+    this.customNames = null;
     this.root = null;
   }
 }
@@ -1506,7 +1513,7 @@ function reusable(rec: StyleRecord): boolean {
   rec.pointerEvents = "";
   rec.before = null;
   rec.after = null;
-  rec.parentRec = undefined;
+  rec.customNames = null;
   return true;
 }
 
@@ -1546,200 +1553,152 @@ export function recordFor(el: NodeImpl, pseudo: number): StyleRecord {
 // --- computed values -----------------------------------------------------------------------------
 
 /** `src` is about to feed one of `rec`'s computed values: carry over its volatility (StyleRecord.inheritsVolatile). */
-function dependOn(rec: StyleRecord, src: StyleRecord): StyleRecord {
+function dependOn(rec: StyleRecord, src: StyleRecord): void {
   if (src.volatile || src.deps !== null || src.inheritsVolatile) rec.inheritsVolatile = true;
-  return src;
 }
 
 function parentRecord(rec: StyleRecord): StyleRecord | null {
-  const cached = rec.parentRec;
-  if (cached !== undefined) return cached;
-  let res: StyleRecord | null;
-  if (rec.pseudo !== PSEUDO_NONE) res = dependOn(rec, styleRecord(rec.el));
-  else {
-    const p = inheritanceParent(rec.el);
-    res = p === null ? null : dependOn(rec, styleRecord(p));
-  }
-  rec.parentRec = res;
-  return res;
+  const p = rec.pseudo === PSEUDO_NONE ? inheritanceParent(rec.el) : rec.el;
+  return p === null ? null : styleRecord(p);
 }
 
-const CUSTOM_RESOLVING = "\0";
+/** CSS-wide keywords are the only custom declarations whose cascaded text needs defaulting. */
+function customDeclaration(rec: StyleRecord, name: string): string | undefined {
+  const raw = rec.decls?.get(name);
+  if (raw?.length === 12 && (raw.charCodeAt(0) | 32) === 114 && raw.toLowerCase() === "revert-layer")
+    return revertLayerValue(rec, name);
+  return raw;
+}
 
-/**
- * Computed value of a single custom property on `rec` (or null if absent/initial/cyclic).
- * Resolves lazily per requested property and walks the cached parent chain iteratively without
- * cloning ancestor maps or allocating `rec.custom` for plain literal values (critical for
- * Tailwind v4's ~100 `:root` theme vars plus universal `*` `--tw-*` declarations).
- */
-function customPropValue(rec: StyleRecord, name: string): string | null {
+/** Look up just this property's declaration, including inheritance. Literal leaf values need no map. */
+function lookupCustom(rec: StyleRecord, name: string): CustomValue {
+  if (!isCustomPropertyName(name)) return null;
   const bit = customPropBit(name);
-  let cur: StyleRecord | null = rec;
-  let vol = false;
-  while (cur !== null) {
-    if ((cur.customMask & bit) !== 0) {
-      const memo = cur.custom;
-      if (memo !== null) {
-        const cached = memo.get(name);
-        if (cached !== undefined) {
-          if (vol || cur.volatile || cur.deps !== null || cur.inheritsVolatile) rec.inheritsVolatile = true;
-          return cached === CUSTOM_RESOLVING ? null : cached;
-        }
-      }
-      const raw = cur.decls!.get(name);
-      if (raw !== undefined) {
-        if (vol || cur.volatile || cur.deps !== null || cur.inheritsVolatile) rec.inheritsVolatile = true;
-        // Fast path: plain literal value (not CSS-wide keyword, no var()/env()) needs no toLowerCase().
-        // Cache on :root (<html>) so repeated reads skip containsVar("rgb(...)") scans; leave leaf
-        // elements unallocated to avoid a Map per element.
-        const len = raw.length;
-        const c0 = len > 0 ? raw.charCodeAt(0) | 0x20 : 0;
-        const maybeKeyword = len <= 12 && (c0 === 0x69 || c0 === 0x75 || c0 === 0x72);
-        if (!maybeKeyword && !containsVar(raw)) {
-          if (cur.el.parent === cur.el.doc[$impl]) (memo ?? (cur.custom = new Map())).set(name, raw);
-          return raw;
-        }
-        const map = memo ?? (cur.custom = new Map());
-        map.set(name, CUSTOM_RESOLVING);
-        let resolvedRaw = raw;
-        let lower = maybeKeyword ? raw.toLowerCase() : "";
-        if (lower === "revert-layer") {
-          // https://drafts.csswg.org/css-cascade-5/#revert-layer (no author value left: inherit below).
-          const prev = revertLayerValue(cur, name);
-          if (prev !== undefined) {
-            resolvedRaw = prev;
-            lower = prev.toLowerCase();
-          }
-        }
-        let value: string | null = resolvedRaw;
-        if (lower === "initial") value = null;
-        else if (lower === "inherit" || lower === "unset" || lower === "revert" || lower === "revert-layer") {
-          const parent = cur.parentRec !== undefined ? cur.parentRec : parentRecord(cur);
-          value = parent === null ? null : customPropValue(parent, name);
-        } else if (containsVar(resolvedRaw)) {
-          value = substituteForRecord(cur, resolvedRaw);
-        }
-        map.set(name, value);
-        if (cur.inheritsVolatile) rec.inheritsVolatile = true;
-        return value;
+  for (let cur: StyleRecord | null = rec; cur !== null; cur = parentRecord(cur)) {
+    dependOn(rec, cur);
+    if ((cur.customMask & bit) === 0) continue;
+    const cached = cur.custom?.get(name);
+    if (cached !== undefined) return cached;
+    const raw = customDeclaration(cur, name);
+    if (raw === undefined) continue;
+    if (raw.length <= 7) {
+      const first = raw.charCodeAt(0) | 32;
+      if (first === 105 || first === 117 || first === 114) {
+        const lower = raw.toLowerCase();
+        if (lower === "initial") return null;
+        if (lower === "inherit" || lower === "unset" || lower === "revert") continue;
       }
     }
-    if (cur.volatile || cur.deps !== null || cur.inheritsVolatile) vol = true;
-    cur = cur.parentRec !== undefined ? cur.parentRec : parentRecord(cur);
+    if (containsVar(raw)) return new CustomReference(cur, name, raw);
+    if (cur.el.parent === cur.el.doc[$impl]) (cur.custom ??= new Map()).set(name, raw);
+    return raw;
   }
-  if (vol) rec.inheritsVolatile = true;
   return null;
 }
 
+const SIMPLE_VAR = /^var\(--[a-z0-9_-]+\)$/i;
+
+function variableReferences(value: string): string[] {
+  const refs: string[] = [];
+  const t = new CSSTokenizer(value);
+  while (t.next() !== TK_EOF) {
+    if (t.type !== TOK_FUNCTION || t.value.toLowerCase() !== "var") continue;
+    let type = t.next();
+    while (type === TK_WHITESPACE) type = t.next();
+    if (type === TOK_IDENT && isCustomPropertyName(t.value)) refs.push(t.value);
+  }
+  return refs;
+}
+
+type CustomValue = string | null | CustomReference;
+
+/** Only unresolved substitutions need a frame. Active frames live in the declaring record's
+ * memo until their component finishes; ordinary CSS values can never equal a frame. */
+class CustomReference {
+  readonly owner: StyleRecord;
+  readonly name: string;
+  readonly raw: string;
+  readonly refs: string[];
+  readonly inputs: Map<string, CustomValue> | null;
+  input: CustomValue = null;
+  result: string | null = null;
+  position = -1;
+  next = 0;
+
+  constructor(owner: StyleRecord, name: string, raw: string) {
+    this.owner = owner;
+    this.name = name;
+    this.raw = raw;
+    const simple = SIMPLE_VAR.test(raw);
+    this.refs = simple ? [raw.slice(4, -1)] : variableReferences(raw);
+    this.inputs = simple ? null : new Map();
+  }
+
+  resolved(input: CustomValue): string | null {
+    if (!(input instanceof CustomReference)) return input;
+    dependOn(this.owner, input.owner);
+    return input.result;
+  }
+
+  finish(cyclic: boolean): void {
+    if (!cyclic) {
+      this.result =
+        this.inputs === null
+          ? this.resolved(this.input)
+          : substituteTokens(this.raw, (name) => this.resolved(this.inputs!.get(name) ?? null));
+    }
+    this.owner.custom!.set(this.name, this.result);
+  }
+}
+
 /**
- * Fast path for `substitute` when `value` contains only simple `var(--ident)` calls (no fallback
- * commas, nested parens, quotes, escapes, comments, or `env()`), e.g. `var(--color-blue-600)` and
- * `calc(var(--spacing) * 4)`. Returns `undefined` to fall back to the full tokenizer.
- * Passing `rec` avoids allocating a per-call lookup closure on the cascade hot path.
+ * https://drafts.csswg.org/css-variables-2/#cycles
+ * Walk dependencies in postorder, including references in fallbacks. Each name is looked up on
+ * the element declaring the reference, so inherited declarations resolve in their own context.
+ * The path-based strongly connected components algorithm keeps candidate component roots on a
+ * second stack. An edge to an active name merges all younger components into its component.
  */
-function substituteSimple(
-  value: string,
-  lookup: ((name: string) => string | null) | null,
-  rec: StyleRecord | null,
-): string | null | undefined {
-  const len = value.length;
-  // Exact single `var(--ident)` fast path (most Tailwind v4 token references).
-  if (
-    len > 6 &&
-    value.charCodeAt(len - 1) === 0x29 &&
-    (value.charCodeAt(0) | 0x20) === 0x76 &&
-    (value.charCodeAt(1) | 0x20) === 0x61 &&
-    (value.charCodeAt(2) | 0x20) === 0x72 &&
-    value.charCodeAt(3) === 0x28 &&
-    value.charCodeAt(4) === 0x2d &&
-    value.charCodeAt(5) === 0x2d
-  ) {
-    let ok = true;
-    for (let j = 6; j < len - 1; j++) {
-      const ch = value.charCodeAt(j);
-      if (
-        !(
-          (ch >= 0x61 && ch <= 0x7a) ||
-          (ch >= 0x41 && ch <= 0x5a) ||
-          (ch >= 0x30 && ch <= 0x39) ||
-          ch === 0x2d ||
-          ch === 0x5f
-        )
-      ) {
-        ok = false;
-        break;
-      }
-    }
-    if (ok) {
-      const name = value.slice(4, len - 1);
-      return rec !== null ? customPropValue(rec, name) : lookup!(name);
-    }
+function customPropValue(rec: StyleRecord, name: string): string | null {
+  const first = lookupCustom(rec, name);
+  if (!(first instanceof CustomReference)) return first;
+  const members: CustomReference[] = [];
+  const roots: number[] = [];
+  const stack: CustomReference[] = [];
+  function visit(ref: CustomReference): void {
+    (ref.owner.custom ??= new Map()).set(ref.name, ref);
+    ref.position = members.length;
+    roots.push(ref.position);
+    members.push(ref);
+    stack.push(ref);
   }
-  let out = "";
-  let last = 0;
-  for (let i = 0; i < len; i++) {
-    const c = value.charCodeAt(i);
-    if (c === 0x22 || c === 0x27 || c === 0x5c) return undefined;
-    if (c === 0x2f && i + 1 < len && value.charCodeAt(i + 1) === 0x2a) return undefined;
-    if (c !== 0x28 || i < 3) continue;
-    const c1 = value.charCodeAt(i - 1) | 0x20;
-    const c2 = value.charCodeAt(i - 2) | 0x20;
-    const c3 = value.charCodeAt(i - 3) | 0x20;
-    if (c1 === 0x76 && c2 === 0x6e && c3 === 0x65) return undefined; // env(
-    if (c1 !== 0x72 || c2 !== 0x61 || c3 !== 0x76) continue; // not var(
-    // Ensure `var` is not the suffix of another identifier like `myvar(`.
-    if (i > 3) {
-      const prev = value.charCodeAt(i - 4);
-      if (
-        (prev >= 0x61 && prev <= 0x7a) ||
-        (prev >= 0x41 && prev <= 0x5a) ||
-        (prev >= 0x30 && prev <= 0x39) ||
-        prev === 0x2d ||
-        prev === 0x5f ||
-        prev >= 0x80
-      )
-        continue;
-    }
-    let j = i + 1;
-    let close = -1;
-    for (; j < len; j++) {
-      const ch = value.charCodeAt(j);
-      if (ch === 0x29) {
-        close = j;
-        break;
+
+  visit(first);
+  while (stack.length !== 0) {
+    const frame = stack[stack.length - 1];
+    if (frame.next < frame.refs.length) {
+      const key = frame.refs[frame.next++];
+      const dep = lookupCustom(frame.owner, key);
+      if (frame.inputs === null) frame.input = dep;
+      else frame.inputs.set(key, dep);
+      if (dep instanceof CustomReference) {
+        if (dep.position === -1) visit(dep);
+        else while (roots[roots.length - 1] > dep.position) roots.pop();
       }
-      if (
-        ch === 0x2c ||
-        ch === 0x28 ||
-        ch === 0x5b ||
-        ch === 0x5d ||
-        ch === 0x22 ||
-        ch === 0x27 ||
-        ch === 0x5c ||
-        (ch === 0x2f && j + 1 < len && value.charCodeAt(j + 1) === 0x2a)
-      )
-        return undefined;
+      continue;
     }
-    if (close === -1) return undefined;
-    let ns = i + 1;
-    let ne = close;
-    while (ns < ne && value.charCodeAt(ns) <= 0x20) ns++;
-    while (ne > ns && value.charCodeAt(ne - 1) <= 0x20) ne--;
-    const name = value.slice(ns, ne);
-    const rep = rec !== null ? customPropValue(rec, name) : lookup!(name);
-    if (rep === null) return null;
-    if (last === 0 && i === 3 && close === len - 1) return rep;
-    out += value.slice(last, i - 3) + rep;
-    last = close + 1;
-    i = close;
+    stack.pop();
+    if (roots[roots.length - 1] !== frame.position) continue;
+    roots.pop();
+    const cyclic = members.length > frame.position + 1 || frame.refs.includes(frame.name);
+    while (members.length > frame.position) members.pop()!.finish(cyclic);
   }
-  return last === 0 ? value : out + value.slice(last);
+  dependOn(rec, first.owner);
+  return first.result;
 }
 
 function substituteForRecord(rec: StyleRecord, value: string): string | null {
-  const fast = substituteSimple(value, null, rec);
-  if (fast !== undefined) return fast;
-  return substitute(value, (n) => customPropValue(rec, n));
+  if (SIMPLE_VAR.test(value)) return customPropValue(rec, value.slice(4, -1));
+  return substituteTokens(value, (n) => customPropValue(rec, n));
 }
 
 /**
@@ -1747,8 +1706,10 @@ function substituteForRecord(rec: StyleRecord, value: string): string | null {
  * Returns null when a reference is invalid (value becomes invalid at computed-value time).
  */
 export function substitute(value: string, lookup: (name: string) => string | null): string | null {
-  const fast = substituteSimple(value, lookup, null);
-  if (fast !== undefined) return fast;
+  return SIMPLE_VAR.test(value) ? lookup(value.slice(4, -1)) : substituteTokens(value, lookup);
+}
+
+function substituteTokens(value: string, lookup: (name: string) => string | null): string | null {
   const t = new CSSTokenizer(value);
   let out = "";
   let last = 0;
@@ -1760,6 +1721,8 @@ export function substitute(value: string, lookup: (name: string) => string | nul
     if (fname !== "var" && fname !== "env") continue;
     const fnStart = t.start;
     const argStart = t.end;
+    let varName: string | null = null;
+    let argumentsSeen = 0;
     let depth = 1;
     let comma = -1;
     let argEnd = value.length;
@@ -1767,6 +1730,10 @@ export function substitute(value: string, lookup: (name: string) => string | nul
     while (depth > 0) {
       const inner = t.next();
       if (inner === TK_EOF) break;
+      if (comma === -1 && inner !== TK_WHITESPACE && inner !== TK_COMMA && inner !== TK_RPAREN) {
+        argumentsSeen++;
+        if (inner === TOK_IDENT && isCustomPropertyName(t.value)) varName = t.value;
+      }
       if (inner === TOK_FUNCTION || inner === TK_LPAREN || inner === TK_LBRACKET) depth++;
       else if (inner === TK_RPAREN || inner === TK_RBRACKET) {
         depth--;
@@ -1776,9 +1743,14 @@ export function substitute(value: string, lookup: (name: string) => string | nul
         }
       } else if (inner === TK_COMMA && depth === 1 && comma === -1) comma = t.start;
     }
-    const name = value.slice(argStart, comma === -1 ? argEnd : comma).trim();
+    const arg = comma === -1 ? argEnd : comma;
     const fallback = comma === -1 ? null : value.slice(comma + 1, argEnd).trim();
-    let rep: string | null = fname === "var" ? lookup(name) : envValue(name);
+    let rep: string | null =
+      fname === "env"
+        ? envValue(value.slice(argStart, arg).trim())
+        : argumentsSeen === 1 && varName !== null
+          ? lookup(varName)
+          : null;
     if (rep === null && fallback !== null) rep = containsVar(fallback) ? substitute(fallback, lookup) : fallback;
     if (rep === null) return null;
     out += value.slice(last, fnStart) + rep;
@@ -1812,6 +1784,7 @@ function parentPx(rec: StyleRecord, prop: string, fallback: number): number {
   const p = parentRecord(rec);
   if (p === null) return fallback;
   const v = computedValueOf(p, prop);
+  dependOn(rec, p);
   const n = parseFloat(v);
   return Number.isNaN(n) ? fallback : n;
 }
@@ -1828,8 +1801,8 @@ function rootFontSize(rec: StyleRecord): number {
   for (let c = docImpl.first; c !== null; c = c.next) if (c.type === ELEMENT_NODE) root = c;
   if (root === null || root === rec.el) return 16;
   const rootRec = styleRecord(root);
-  dependOn(rec, rootRec);
   const val = parseFloat(computedValueOf(rootRec, "font-size")) || 16;
+  dependOn(rec, rootRec);
   if (!rootRec.volatile && rootRec.deps === null && !rootRec.inheritsVolatile) {
     css.rootFsStamp = stamp;
     css.rootFsStyleVersion = sv;
@@ -1966,14 +1939,12 @@ function computeSpecified(rec: StyleRecord, prop: string, v: string): string {
       // `currentcolor` is resolved.
       if (v.length !== 12 || (v.charCodeAt(0) | 0x20) !== 0x63 || v.toLowerCase() !== "currentcolor") return v;
       if (prop !== "color") return computedValueOf(rec, "color");
-      const p = parentRecord(rec);
-      return p === null ? "rgb(0, 0, 0)" : computedValueOf(p, "color");
+      return inheritedValue(rec, "color");
     }
     if (prop === "color") {
       const lower = v.toLowerCase();
       if (lower === "currentcolor") {
-        const p = parentRecord(rec);
-        return p === null ? "rgb(0, 0, 0)" : computedValueOf(p, "color");
+        return inheritedValue(rec, "color");
       }
       return computeColor(v, "rgb(0, 0, 0)");
     }
@@ -1992,7 +1963,10 @@ function initialValue(rec: StyleRecord, prop: string): string {
 
 function inheritedValue(rec: StyleRecord, prop: string): string {
   const p = parentRecord(rec);
-  return p === null ? initialValue(rec, prop) : computedValueOf(p, prop);
+  if (p === null) return initialValue(rec, prop);
+  const value = computedValueOf(p, prop);
+  dependOn(rec, p);
+  return value;
 }
 
 /** Resolves a pending (unexpanded) shorthand value to one longhand's specified value. */
@@ -2139,7 +2113,9 @@ function computeDisplay(rec: StyleRecord): string {
   // Pseudo-elements of flex/grid containers are flex/grid items: blockify
   // (https://drafts.csswg.org/css-display-3/#blockify).
   if (rec.pseudo !== PSEUDO_NONE && d !== "none" && d !== "contents") {
-    const owner = computeDisplay(dependOn(rec, styleRecord(rec.el)));
+    const ownerRec = styleRecord(rec.el);
+    const owner = computeDisplay(ownerRec);
+    dependOn(rec, ownerRec);
     if (owner === "flex" || owner === "inline-flex" || owner === "grid" || owner === "inline-grid") d = blockify(d);
   }
   rec.display = d;
@@ -2414,12 +2390,16 @@ function mainRuleIndex(el: NodeImpl): RuleIndex | null | undefined {
   const css = el.doc[$css] as DocCSS | null;
   if (css === null) return null;
   if (css.shadows !== null && css.shadows.refs.size !== 0) return undefined;
-  if (!css.main.hasSheets()) return null;
+  // With no media conditions, resizing cannot change the candidates in an up-to-date index.
+  const idx = css.main.index;
+  if (
+    idx !== null &&
+    !idx.hasMediaQueries &&
+    idx.styleVersion === el.doc[$styleVersion] &&
+    idx.main.quirks === (el.doc[$mode] === "quirks")
+  )
+    return idx;
   return ruleIndexFor(css.main, el.doc, currentStyleVersion(el.doc));
-}
-
-function isTableCollapseTag(tag: number): boolean {
-  return tag === T.colgroup || tag === T.col || tag === T.thead || tag === T.tbody || tag === T.tfoot || tag === T.tr;
 }
 
 /** True when `el`'s inline style declares `prop` or `all`. */
@@ -2431,14 +2411,19 @@ function inlineDeclares(el: NodeImpl, prop: string): boolean {
 
 /** https://drafts.csswg.org/css-display-3/#valdef-display-none — own computed display is none. */
 export function isDisplayNone(el: NodeImpl): boolean {
-  if (plain(el)) return uaDisplay(el) === "none";
   if ((el.flags & F_HAS_STYLE_ATTR) === 0) {
     const idx = mainRuleIndex(el);
     if (idx !== undefined) {
       if (idx === null) return uaDisplay(el) === "none";
-      if (uaDisplayImportant(el)) return true;
-      if (uaDisplay(el) !== "none") {
-        if (idx.displayNoneBuckets === null || !bucketsMayMatch(idx.displayNoneBuckets, el)) return false;
+      if (uaDisplay(el) === "none") {
+        if (uaDisplayImportant(el)) return true;
+      } else {
+        const buckets = idx.displayNoneBuckets;
+        if (buckets === null) return false;
+        if (buckets.size === 1 && buckets.universal.rules.length === 1) {
+          const sel = buckets.universal.rules[0].sel;
+          if (!matchesSelectorDirect(sel, el, "")) return false;
+        } else if (!bucketsMayMatch(buckets, el)) return false;
       }
     }
   }
@@ -2492,6 +2477,7 @@ export function computedVisibility(el: NodeImpl): string {
   if (idx !== undefined) {
     const visBuckets = idx === null ? null : idx.visibilityBuckets;
     const doc = el.doc;
+    if (visBuckets === null && !doc[$tableCollapseTagSeen] && inlineStyleCount(doc) === 0) return "visible";
     const canMemo = visBuckets === null || !visBuckets.volatile;
     const ver = canMemo ? doc[$version] : -1;
     const sv = canMemo ? (idx === null ? doc[$styleVersion] : idx.styleVersion) : -1;
@@ -2699,21 +2685,23 @@ export function computedValue(el: NodeImpl, property: string, pseudo?: string | 
 }
 
 /** Names of the computed custom properties of an element (for computed-style enumeration). */
-export function customPropertyNames(el: NodeImpl, pseudo: string | null): string[] {
+export function customPropertyNames(el: NodeImpl, pseudo: string | null): readonly string[] {
   const kind = pseudoKind(pseudo);
-  if (kind === -1 || plain(el)) return EMPTY_NAMES;
+  if (kind === -1 || (plain(el) && inlineStyleCount(el.doc) === 0)) return EMPTY_NAMES;
   const rec = recordFor(el, kind);
+  if (rec.customNames !== null) return rec.customNames;
   const seen = new Set<string>();
   for (let cur: StyleRecord | null = rec; cur !== null; cur = parentRecord(cur)) {
+    dependOn(rec, cur);
     const decls = cur.decls;
     if (decls !== null) {
       for (const k of decls.keys()) if (isCustomPropertyName(k)) seen.add(k);
     }
   }
-  if (seen.size === 0) return EMPTY_NAMES;
+  if (seen.size === 0) return (rec.customNames = EMPTY_NAMES);
   const out: string[] = [];
   for (const k of seen) if (customPropValue(rec, k) !== null) out.push(k);
-  return out.length === 0 ? EMPTY_NAMES : out.sort();
+  return (rec.customNames = out.length === 0 ? EMPTY_NAMES : out.sort());
 }
 
 const EMPTY_NAMES: string[] = [];

@@ -8,6 +8,7 @@ import {
   F_CONTENTEDITABLE_ATTR,
   F_DATA_ATTRS,
   F_HAS_STYLE_ATTR,
+  F_HIDDEN_OR_POPOVER,
   F_HTML,
   F_FORM_ATTR,
   F_INERT_ATTR,
@@ -222,6 +223,12 @@ export function prefixFlag(localName: string): number {
       break;
     case 5:
       if (localName === "inert") return F_INERT_ATTR;
+      break;
+    case 6:
+      if (localName === "hidden") return F_HIDDEN_OR_POPOVER;
+      break;
+    case 7:
+      if (localName === "popover") return F_HIDDEN_OR_POPOVER;
       break;
     case 8:
       if (localName === "tabindex") return F_TABINDEX_ATTR;
@@ -591,12 +598,12 @@ export function setAttributesDetached(el: NodeImpl, names: string[], values: str
   el.attrs = list;
 }
 
-const EMPTY: string[] = [];
+const EMPTY: readonly string[] = [];
 // Only strings are retained: Tailwind/utility-class components repeat identical 10-25 class strings across many elements.
-const classTokenCache = new Map<string, string[]>();
+const classTokenCache = new Map<string, readonly string[]>();
 
 /** Class attribute split on ASCII whitespace, cached until the class attribute changes. */
-export function classTokens(el: NodeImpl): string[] {
+export function classTokens(el: NodeImpl): readonly string[] {
   let c = el.classes;
   if (c !== null) return c;
   const value = attr(el, "class");

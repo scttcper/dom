@@ -4,7 +4,7 @@ import { ELEMENT_NODE, F_CUSTOM, F_HAS_SHADOW, F_HTML, HTML_NS } from "./constan
 import type { Document } from "./Document.ts";
 import { htmlUppercasedQualifiedName, Node } from "./Node.ts";
 import type { NodeImpl } from "./NodeImpl.ts";
-import { tagId } from "./tags.ts";
+import { T, tagId, isTableCollapseTag } from "./tags.ts";
 import { argumentsRequired } from "../webidl-runtime.ts";
 import {
   asciiLowercase,
@@ -43,7 +43,6 @@ import type { Attr } from "./Attr.ts";
 import { attrNode, removeAttributeNode, setAttributeNode } from "./attr-nodes.ts";
 import { validateAndExtract } from "./names.ts";
 import type { DOMRect, DOMRectList } from "../window/geometry.ts";
-import { T } from "./tags.ts";
 import {
   _shadowRootAttached,
   assignedSlot as slotOf,
@@ -54,6 +53,7 @@ import { setAssignedSlotLookup } from "../events/dispatch.ts";
 import type { CSSStyleDeclaration } from "../css/CSSStyleDeclaration.ts";
 import type { ShadowRootInit } from "../webidl.ts";
 import {
+  $tableCollapseTagSeen,
   $attributes,
   $children,
   $classList,
@@ -96,6 +96,7 @@ export class Element extends Node {
     if (ns === HTML_NS) {
       if (doc[$isHTML]) impl.flags |= F_HTML;
       impl.tag = tagId(localName);
+      if (isTableCollapseTag(impl.tag)) doc[$tableCollapseTagSeen] = true;
       if (impl.tag === 0 && isPotentialCustomElementName(localName)) impl.flags |= F_CUSTOM;
     }
   }

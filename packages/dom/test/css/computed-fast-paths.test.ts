@@ -112,9 +112,8 @@ describe("named getters of a computed declaration — https://drafts.csswg.org/c
 });
 
 describe("answers without a style record equal the full cascade's — https://drafts.csswg.org/css-cascade-5/#cascading", () => {
-  // Rules that match no element. `all` and the four hot properties make the rule index report
-  // every hot property as declared, and more `display: none` rules than it lists individually
-  // (MAX_HOT_RULES in css/cascade.ts) send the display question to the cascade as well.
+  // These rules populate the hot-property buckets without changing computed values.
+  // The unmatched shadow sheet in fixture() forces the full cascade.
   const FULL_CASCADE =
     ".ctrl-dom-never-matches { all: unset; display: none; visibility: hidden; pointer-events: none; opacity: 0 }" +
     Array.from({ length: 40 }, (_, i) => `.ctrl-dom-never-matches-${i} { display: none }`).join("");

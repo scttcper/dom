@@ -567,7 +567,7 @@ export class CSSParser {
 export function parseStylesheetClean(src: string): { rules: RawRule[]; cleanEnd: boolean } {
   const p = new CSSParser(src);
   const rules = p.parseStylesheet();
-  const cleanEnd = p.cleanEnd && !(src.lastIndexOf("/*") > src.lastIndexOf("*/"));
+  const cleanEnd = p.cleanEnd && !p.t.unclosedComment;
   return { rules, cleanEnd };
 }
 

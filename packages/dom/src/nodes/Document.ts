@@ -55,6 +55,8 @@ import {
   $css,
   $derived,
   $disabledFieldsetSeen,
+  $inlineStyleCount,
+  $tableCollapseTagSeen,
   $doc,
   $externalFormNames,
   $focused,
@@ -130,6 +132,9 @@ export class Document extends Node {
   declare [$formAttrSeen]: boolean;
   /** A `<fieldset>` of this document has had a `disabled` attribute (never reset): inDisabledFieldset. */
   declare [$disabledFieldsetSeen]: boolean;
+  declare [$inlineStyleCount]: number;
+  /** A table element subject to the UA visibility:collapse rule has belonged to this document. */
+  declare [$tableCollapseTagSeen]: boolean;
   /** Non-structural changes to form ownership or the category of listed controls. */
   declare [$formControlsVersion]: number;
   /** Changes to label associations other than the tree's (keys.ts $labelsVersion). */
@@ -188,6 +193,8 @@ export class Document extends Node {
     defineHidden(this, $forLabels, null);
     defineHidden(this, $formAttrSeen, false);
     defineHidden(this, $disabledFieldsetSeen, false);
+    defineHidden(this, $inlineStyleCount, 0);
+    defineHidden(this, $tableCollapseTagSeen, false);
     defineHidden(this, $formControlsVersion, 0);
     defineHidden(this, $controlNamesVersion, 0);
     defineHidden(this, $labelsVersion, 0);

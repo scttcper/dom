@@ -1259,7 +1259,7 @@ function isQuirks(doc: Document): boolean {
 }
 
 /** https://html.spec.whatwg.org/#case-sensitivity-of-selectors — class names in quirks mode match ASCII case-insensitively. */
-function quirksClassMatch(tokens: string[], lower: string): boolean {
+function quirksClassMatch(tokens: readonly string[], lower: string): boolean {
   for (let i = 0; i < tokens.length; i++) if (asciiLowercase(tokens[i]) === lower) return true;
   return false;
 }

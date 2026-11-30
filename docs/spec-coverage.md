@@ -57,6 +57,7 @@ spec, `wai-aria-1.2` is `aria`), and links without a fragment are ignored. Secti
 | [CSS: css-nesting](#css-css-nesting) | 4 | 2 | 1 | 1 |
 | [CSS: css-position](#css-css-position) | 4 | 1 | 0 | 3 |
 | [CSS: css-transitions](#css-css-transitions) | 4 | 2 | 0 | 2 |
+| [CSS: css-variables](#css-css-variables) | 4 | 4 | 0 | 0 |
 | [ECMAScript](#ecmascript) | 4 | 3 | 0 | 1 |
 | [W3C: IntersectionObserver](#w3c-intersectionobserver) | 4 | 2 | 0 | 2 |
 | [W3C: touch-events](#w3c-touch-events) | 4 | 1 | 0 | 3 |
@@ -64,7 +65,6 @@ spec, `wai-aria-1.2` is `aria`), and links without a fragment are ignored. Secti
 | [CSS: css-properties-values-api](#css-css-properties-values-api) | 3 | 0 | 0 | 3 |
 | [CSS: css-scoping](#css-css-scoping) | 3 | 0 | 1 | 2 |
 | [CSS: css-transforms](#css-css-transforms) | 3 | 1 | 0 | 2 |
-| [CSS: css-variables](#css-css-variables) | 3 | 3 | 0 | 0 |
 | [Compatibility Standard](#compatibility-standard) | 2 | 2 | 0 | 0 |
 | [CSS: css-align](#css-css-align) | 2 | 1 | 0 | 1 |
 | [CSS: css-backgrounds](#css-css-backgrounds) | 2 | 1 | 0 | 1 |
@@ -96,7 +96,7 @@ spec, `wai-aria-1.2` is `aria`), and links without a fragment are ignored. Secti
 | [W3C: webappsec-secure-contexts](#w3c-webappsec-secure-contexts) | 1 | 1 | 0 | 0 |
 | [W3C: webdriver](#w3c-webdriver) | 1 | 0 | 0 | 1 |
 | [WebSockets Standard](#websockets-standard) | 1 | 0 | 0 | 1 |
-| **All** | 1690 | 1179 | 122 | 389 |
+| **All** | 1691 | 1180 | 122 | 389 |
 
 ## Web-platform-tests fixtures
 
@@ -620,7 +620,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [has-an-element-in-the-specific-scope](https://html.spec.whatwg.org/#has-an-element-in-the-specific-scope) | `dom/parser/treebuilder.ts` | **untested** |
 | [heading-levels-and-offsets](https://html.spec.whatwg.org/#heading-levels-and-offsets) | `dom/selectors/compile.ts` | `dom/selectors/html-state.test.ts` |
 | [heading-offset](https://html.spec.whatwg.org/#heading-offset) | `dom/selectors/compile.ts` | `dom/selectors/html-state.test.ts` |
-| [hidden-elements](https://html.spec.whatwg.org/#hidden-elements) | `dom/css/cascade.ts` | `aria/accname-steps.test.ts`, `aria/tree-exclusion.test.ts` |
+| [hidden-elements](https://html.spec.whatwg.org/#hidden-elements) | `dom/css/cascade.ts` | `aria/accname-steps.test.ts`, `aria/tree-exclusion.test.ts`, `dom/css/hidden-shortcuts.test.ts` |
 | [hide-all-popovers-until](https://html.spec.whatwg.org/#hide-all-popovers-until) | `dom/html/top-layer.ts` | `dom/html/invokers-toggle.test.ts` |
 | [hide-popover-algorithm](https://html.spec.whatwg.org/#hide-popover-algorithm) | `dom/html/top-layer.ts` | `dom/html/dialog-popover-details.test.ts`; WPT: `html/semantics/popovers/popover-manual-hide-does-not-close-auto.html` |
 | [hide-popover-stack-until](https://html.spec.whatwg.org/#hide-popover-stack-until) | `dom/html/top-layer.ts` | `dom/html/wpt-popover.test.ts` |
@@ -889,7 +889,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [the-output-element](https://html.spec.whatwg.org/#the-output-element) | `dom/html/forms/HTMLOutputElement.ts` | `compat/html/output-progress-meter.test.ts`; WPT: `html/semantics/forms/the-output-element/output.html` |
 | [the-output-element:concept-form-reset-control](https://html.spec.whatwg.org/#the-output-element:concept-form-reset-control) | `dom/html/forms/HTMLOutputElement.ts` | `compat/html/output-progress-meter.test.ts` |
 | [the-pagetransitionevent-interface](https://html.spec.whatwg.org/#the-pagetransitionevent-interface) | `dom/events/events.ts` | **untested** |
-| [the-popover-attribute](https://html.spec.whatwg.org/#the-popover-attribute) | `dom/html/top-layer.ts` | `dom/html/dialog-popover-details.test.ts`, `dom/html/elements.test.ts`, `dom/html/wpt-popover.test.ts`, `user-event/wpt/wpt-html-interaction.test.ts` |
+| [the-popover-attribute](https://html.spec.whatwg.org/#the-popover-attribute) | `dom/html/top-layer.ts` | `dom/css/hidden-shortcuts.test.ts`, `dom/html/dialog-popover-details.test.ts`, `dom/html/elements.test.ts`, `dom/html/wpt-popover.test.ts` +1 |
 | [the-popover-attribute:concept-element-attributes-change-ext](https://html.spec.whatwg.org/#the-popover-attribute:concept-element-attributes-change-ext) | `dom/html/top-layer.ts` | `dom/html/dialog-popover-details.test.ts` |
 | [the-popover-attribute:html-element-removing-steps](https://html.spec.whatwg.org/#the-popover-attribute:html-element-removing-steps) | `dom/html/top-layer.ts` | `dom/html/invokers-toggle.test.ts` |
 | [the-popover-target-attributes](https://html.spec.whatwg.org/#the-popover-target-attributes) | `dom/html/invokers.ts` | `dom/html/wpt-popover.test.ts` |
@@ -931,7 +931,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [tree-construction-dispatcher](https://html.spec.whatwg.org/#tree-construction-dispatcher) | `dom/parser/treebuilder.ts` | **untested** |
 | [unfocusing-steps](https://html.spec.whatwg.org/#unfocusing-steps) | `dom/html/focus.ts` | `dom/html/focus.test.ts`, `compat/html/focus.test.ts` |
 | [update-a-select](https://html.spec.whatwg.org/#update-a-select) | `dom/html/forms/HTMLSelectElement.ts` | `dom/html/forms/face-parser-selectedcontent.test.ts` |
-| [update-a-style-block](https://html.spec.whatwg.org/#update-a-style-block) | `dom/css/stylesheets.ts`, `dom/html/resources.ts` | `dom/css/style-element-appends.test.ts`, `dom/html/elements.test.ts`; WPT: `css/cssom/preferred-stylesheet-reversed-order.html` |
+| [update-a-style-block](https://html.spec.whatwg.org/#update-a-style-block) | `dom/css/stylesheets.ts`, `dom/html/resources.ts` | `dom/css/style-element-appends.test.ts`, `dom/css/stylesheet-updates.test.ts`, `dom/html/elements.test.ts`; WPT: `css/cssom/preferred-stylesheet-reversed-order.html` |
 | [update-document-for-history-step-application](https://html.spec.whatwg.org/#update-document-for-history-step-application) | `dom/window/History.ts` | `dom/window/history.test.ts`, `compat/html/history-location.test.ts` |
 | [update-href](https://html.spec.whatwg.org/#update-href) | `dom/html/anchor.ts` | `compat/html/elements.test.ts` |
 | [update-the-rendering](https://html.spec.whatwg.org/#update-the-rendering) | `dom/html/focus.ts`, `dom/window/Window.ts` | `dom/html/top-layer.test.ts`, `dom/html/wpt-focus.test.ts` |
@@ -972,7 +972,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [concept-descendant-text-content](https://dom.spec.whatwg.org/#concept-descendant-text-content) | `dom/nodes/Node.ts` | `dom/nodes/node-methods.test.ts` |
 | [concept-document-url](https://dom.spec.whatwg.org/#concept-document-url) | `dom/window/Window.ts` | **untested** |
 | [concept-documentfragment-host](https://dom.spec.whatwg.org/#concept-documentfragment-host) | `dom/nodes/DocumentFragment.ts` | `dom/nodes/mutation-methods.test.ts` |
-| [concept-dtl-tokens](https://dom.spec.whatwg.org/#concept-dtl-tokens) | `dom/collections/DOMTokenList.ts` | `dom/collections/token-lists.test.ts` |
+| [concept-dtl-tokens](https://dom.spec.whatwg.org/#concept-dtl-tokens) | `dom/collections/DOMTokenList.ts` | `dom/collections/token-lists.test.ts`, `dom/css/stylesheet-updates.test.ts` |
 | [concept-dtl-update](https://dom.spec.whatwg.org/#concept-dtl-update) | `dom/collections/DOMTokenList.ts` | `dom/collections/collections.test.ts`, `dom/collections/token-lists.test.ts` |
 | [concept-element-attribute](https://dom.spec.whatwg.org/#concept-element-attribute) | `dom/nodes/NodeImpl.ts`, `dom/nodes/attributes.ts` | **untested** |
 | [concept-element-attributes-append](https://dom.spec.whatwg.org/#concept-element-attributes-append) | `dom/nodes/attributes.ts` | `dom/nodes/attributes.test.ts` |
@@ -1001,11 +1001,11 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [concept-live-range](https://dom.spec.whatwg.org/#concept-live-range) | `dom/traversal/live.ts` | `dom/traversal/range-mutations-fuzz.test.ts`, `dom/traversal/range.test.ts`, `dom/traversal/selection.test.ts`, `dom/traversal/wpt-ranges.test.ts` |
 | [concept-mo-callback](https://dom.spec.whatwg.org/#concept-mo-callback) | `dom/observers/MutationObserver.ts` | `dom/observers/mutation-records.test.ts` |
 | [concept-mo-queue](https://dom.spec.whatwg.org/#concept-mo-queue) | `dom/observers/MutationObserver.ts` | `dom/observers/mutation-records.test.ts` |
-| [concept-node-adopt](https://dom.spec.whatwg.org/#concept-node-adopt) | `dom/html/HTMLElement.ts`, `dom/html/custom-elements.ts`, `dom/nodes/tree.ts` | `aria/internal.test.ts`, `dom/nodes/element-node-misc.test.ts`, `dom/traversal/selection.test.ts`; WPT: `dom/nodes/node-realm-adoption-after-frame-removal.html`, `dom/nodes/node-realm-mixed-across-adoption.html` +2 |
+| [concept-node-adopt](https://dom.spec.whatwg.org/#concept-node-adopt) | `dom/html/HTMLElement.ts`, `dom/html/custom-elements.ts`, `dom/nodes/tree.ts` | `aria/internal.test.ts`, `dom/css/stylesheet-updates.test.ts`, `dom/nodes/element-node-misc.test.ts`, `dom/traversal/selection.test.ts`; WPT: `dom/nodes/node-realm-adoption-after-frame-removal.html`, `dom/nodes/node-realm-mixed-across-adoption.html` +2 |
 | [concept-node-adopt-ext](https://dom.spec.whatwg.org/#concept-node-adopt-ext) | `dom/nodes/Element.ts`, `dom/nodes/constants.ts` | `dom/nodes/interfaces-and-hooks.test.ts` |
 | [concept-node-append](https://dom.spec.whatwg.org/#concept-node-append) | `dom/nodes/tree.ts` | `dom/nodes/mutation-methods.test.ts` |
 | [concept-node-children-changed-ext](https://dom.spec.whatwg.org/#concept-node-children-changed-ext) | `dom/nodes/Element.ts` | `dom/nodes/interfaces-and-hooks.test.ts` |
-| [concept-node-clone](https://dom.spec.whatwg.org/#concept-node-clone) | `dom/html/custom-elements.ts`, `dom/nodes/Document.ts`, `dom/nodes/clone.ts` +2 | `dom/css/lazy-style-attribute.test.ts`, `dom/nodes/shadow-dom.test.ts`; WPT: `dom/nodes/Node-cloneNode-XMLDocument.html`, `dom/nodes/Node-cloneNode-document-with-doctype.html` +2 |
+| [concept-node-clone](https://dom.spec.whatwg.org/#concept-node-clone) | `dom/html/custom-elements.ts`, `dom/nodes/Document.ts`, `dom/nodes/clone.ts` +2 | `dom/css/lazy-style-attribute.test.ts`, `dom/css/stylesheet-updates.test.ts`, `dom/nodes/shadow-dom.test.ts`; WPT: `dom/nodes/Node-cloneNode-XMLDocument.html`, `dom/nodes/Node-cloneNode-document-with-doctype.html` +2 |
 | [concept-node-clone-ext](https://dom.spec.whatwg.org/#concept-node-clone-ext) | `dom/nodes/Element.ts` | WPT: `html/semantics/forms/the-textarea-element/cloning-steps.html` |
 | [concept-node-ensure-pre-insertion-validity](https://dom.spec.whatwg.org/#concept-node-ensure-pre-insertion-validity) | `dom/nodes/tree.ts` | `dom/nodes/mutation-methods.test.ts`, `dom/nodes/tree.test.ts` |
 | [concept-node-equals](https://dom.spec.whatwg.org/#concept-node-equals) | `dom/nodes/clone.ts` | `dom/css/lazy-style-attribute.test.ts`, `dom/nodes/node-methods.test.ts` |
@@ -1276,7 +1276,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [dom-medialist-appendmedium](https://drafts.csswg.org/cssom/#dom-medialist-appendmedium) | `dom/css/cssom.ts` | WPT: `css/cssom/medialist-appendmedium-parse-single-and-dedup.html` |
 | [dom-medialist-deletemedium](https://drafts.csswg.org/cssom/#dom-medialist-deletemedium) | `dom/css/cssom.ts` | WPT: `css/cssom/medialist-deletemedium-parse-and-remove-all.html` |
 | [dom-stylesheet-title](https://drafts.csswg.org/cssom/#dom-stylesheet-title) | `dom/css/cssom.ts` | WPT: `css/cssom/link-element-stylesheet-title.html` |
-| [dom-window-getcomputedstyle](https://drafts.csswg.org/cssom/#dom-window-getcomputedstyle) | `dom/css/computed.ts`, `dom/window/Window.ts`, `dom/window/hooks.ts` | `aria/replaced-getcomputedstyle.test.ts`, `dom/css/cascade.test.ts`, `dom/css/computed-fast-paths.test.ts`, `dom/css/computed-style-override.test.ts` +7; WPT: `css/cssom/getComputedStyle-basic.html`, `css/cssom/getComputedStyle-display-none-002.html` +22 |
+| [dom-window-getcomputedstyle](https://drafts.csswg.org/cssom/#dom-window-getcomputedstyle) | `dom/css/computed.ts`, `dom/window/Window.ts`, `dom/window/hooks.ts` | `aria/replaced-getcomputedstyle.test.ts`, `dom/css/cascade.test.ts`, `dom/css/computed-fast-paths.test.ts`, `dom/css/computed-style-override.test.ts` +8; WPT: `css/cssom/getComputedStyle-basic.html`, `css/cssom/getComputedStyle-display-none-002.html` +22 |
 | [extensions-to-the-document-or-shadow-root-interface](https://drafts.csswg.org/cssom/#extensions-to-the-document-or-shadow-root-interface) | `dom/css/index.ts` | WPT: `css/cssom/CSSStyleSheet-constructable-cssRules.html`, `css/cssom/CSSStyleSheet-constructable-invalidation.html` +4 |
 | [idl-attribute-to-css-property](https://drafts.csswg.org/cssom/#idl-attribute-to-css-property) | `jest-dom/matchers/style.ts` | `jest-dom/to-have-style-names.test.ts` |
 | [insert-a-css-rule](https://drafts.csswg.org/cssom/#insert-a-css-rule) | `dom/css/cssom.ts` | `dom/css/cssom-stylesheet.test.ts`; WPT: `css/cssom/at-namespace.html` |
@@ -1525,7 +1525,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [anb-microsyntax](https://drafts.csswg.org/css-syntax/#anb-microsyntax) | `dom/selectors/parser.ts` | `dom/selectors/parser.test.ts` |
 | [consume-at-rule](https://drafts.csswg.org/css-syntax/#consume-at-rule) | `dom/css/parser.ts` | **untested** |
 | [consume-block-contents](https://drafts.csswg.org/css-syntax/#consume-block-contents) | `dom/css/parser.ts` | `dom/css/cssom-stylesheet.test.ts`, `dom/css/lazy-blocks.test.ts` |
-| [consume-comments](https://drafts.csswg.org/css-syntax/#consume-comments) | `dom/css/tokenizer.ts`, `dom/window/geometry.ts` | `dom/window/dommatrix.test.ts` |
+| [consume-comments](https://drafts.csswg.org/css-syntax/#consume-comments) | `dom/css/tokenizer.ts`, `dom/window/geometry.ts` | `dom/css/stylesheet-updates.test.ts`, `dom/window/dommatrix.test.ts` |
 | [consume-declaration](https://drafts.csswg.org/css-syntax/#consume-declaration) | `dom/css/parser.ts` | **untested** |
 | [consume-escaped-code-point](https://drafts.csswg.org/css-syntax/#consume-escaped-code-point) | `dom/css/tokenizer.ts` | `dom/selectors/parser.test.ts`; WPT: `dom/nodes/ParentNode-querySelector-escapes.html` |
 | [consume-function](https://drafts.csswg.org/css-syntax/#consume-function) | `dom/window/geometry.ts` | `dom/window/dommatrix.test.ts` |
@@ -1763,7 +1763,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [defaulting-keywords](https://drafts.csswg.org/css-cascade/#defaulting-keywords) | `dom/css/cascade.ts` | `dom/css/computed-values.test.ts` |
 | [dom-cssscoperule-end](https://drafts.csswg.org/css-cascade/#dom-cssscoperule-end) | `dom/css/cssom.ts` | **untested** |
 | [dom-cssscoperule-start](https://drafts.csswg.org/css-cascade/#dom-cssscoperule-start) | `dom/css/cssom.ts` | **untested** |
-| [inheriting](https://drafts.csswg.org/css-cascade/#inheriting) | `dom/css/cascade.ts`, `dom/css/properties.ts` | `dom/css/cascade-matching-caches.test.ts`, `dom/css/computed-values.test.ts`, `dom/css/inherited-memo.test.ts`, `dom/css/properties.test.ts` |
+| [inheriting](https://drafts.csswg.org/css-cascade/#inheriting) | `dom/css/cascade.ts`, `dom/css/properties.ts` | `dom/css/cascade-matching-caches.test.ts`, `dom/css/computed-values.test.ts`, `dom/css/inherited-memo.test.ts`, `dom/css/properties.test.ts` +1 |
 | [layer-apis](https://drafts.csswg.org/css-cascade/#layer-apis) | `dom/css/cssom.ts` | `dom/css/cssom-stylesheet.test.ts` |
 | [legacy-name-alias](https://drafts.csswg.org/css-cascade/#legacy-name-alias) | `dom/css/properties.ts` | `dom/css/properties.test.ts` |
 | [revert-layer](https://drafts.csswg.org/css-cascade/#revert-layer) | `dom/css/cascade.ts` | `dom/css/computed-values.test.ts` |
@@ -1947,7 +1947,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [outer-role](https://drafts.csswg.org/css-display/#outer-role) | `dom/css/layout.ts` | **untested** |
 | [the-display-properties](https://drafts.csswg.org/css-display/#the-display-properties) | `aria/style.ts`, `dom/css/values.ts` | **untested** |
 | [valdef-display-none](https://drafts.csswg.org/css-display/#valdef-display-none) | `dom/css/cascade.ts` | `dom/css/computed-fast-paths.test.ts` |
-| [visibility](https://drafts.csswg.org/css-display/#visibility) | `aria/style.ts` | `aria/is-inaccessible.test.ts`, `aria/tree-exclusion.test.ts`, `dom/css/computed-fast-paths.test.ts`, `dom/css/inherited-memo.test.ts` |
+| [visibility](https://drafts.csswg.org/css-display/#visibility) | `aria/style.ts` | `aria/is-inaccessible.test.ts`, `aria/tree-exclusion.test.ts`, `dom/css/computed-fast-paths.test.ts`, `dom/css/hidden-shortcuts.test.ts` +1 |
 
 ## CSS: css-fonts
 
@@ -2030,6 +2030,17 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [the-cssstartingstylerule-interface](https://drafts.csswg.org/css-transitions/#the-cssstartingstylerule-interface) | `dom/css/cssom.ts` | `dom/css/cssom-stylesheet.test.ts` |
 | [transition-shorthand-property](https://drafts.csswg.org/css-transitions/#transition-shorthand-property) | `dom/css/values.ts` | `dom/css/wpt-css-parsing.test.ts`; WPT: `css/css-transitions/parsing/transition-invalid.html`, `css/css-transitions/parsing/transition-valid.html` |
 
+## CSS: css-variables
+
+<https://drafts.csswg.org/css-variables/> — 4 sections implemented, 4 tested, 0 by WPT only, 0 untested.
+
+| Section | Implemented in | Tests |
+| --- | --- | --- |
+| [cycles](https://drafts.csswg.org/css-variables/#cycles) | `dom/css/cascade.ts` | `dom/css/computed-values.test.ts`, `dom/css/custom-property-resolution.test.ts` |
+| [invalid-at-computed-value-time](https://drafts.csswg.org/css-variables/#invalid-at-computed-value-time) | `dom/css/cascade.ts` | `dom/css/computed-values.test.ts` |
+| [serializing-custom-props](https://drafts.csswg.org/css-variables/#serializing-custom-props) | `dom/css/values.ts` | `dom/css/computed-values.test.ts`; WPT: `css/cssom/serialize-variable-reference.html`, `css/cssom/variable-names.html` |
+| [substitute-a-var](https://drafts.csswg.org/css-variables/#substitute-a-var) | `dom/css/cascade.ts` | `dom/css/computed-values.test.ts`, `dom/css/custom-property-resolution.test.ts` |
+
 ## ECMAScript
 
 <https://tc39.es/ecma262/> — 4 sections implemented, 3 tested, 0 by WPT only, 1 untested.
@@ -2102,16 +2113,6 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [Rotate3dDefined](https://drafts.csswg.org/css-transforms/#Rotate3dDefined) | `dom/window/geometry.ts` | **untested** |
 | [funcdef-perspective](https://drafts.csswg.org/css-transforms/#funcdef-perspective) | `dom/window/geometry.ts` | `dom/window/dommatrix.test.ts` |
 | [transform-functions](https://drafts.csswg.org/css-transforms/#transform-functions) | `dom/window/geometry.ts` | **untested** |
-
-## CSS: css-variables
-
-<https://drafts.csswg.org/css-variables/> — 3 sections implemented, 3 tested, 0 by WPT only, 0 untested.
-
-| Section | Implemented in | Tests |
-| --- | --- | --- |
-| [invalid-at-computed-value-time](https://drafts.csswg.org/css-variables/#invalid-at-computed-value-time) | `dom/css/cascade.ts` | `dom/css/computed-values.test.ts` |
-| [serializing-custom-props](https://drafts.csswg.org/css-variables/#serializing-custom-props) | `dom/css/values.ts` | `dom/css/computed-values.test.ts`; WPT: `css/cssom/serialize-variable-reference.html`, `css/cssom/variable-names.html` |
-| [substitute-a-var](https://drafts.csswg.org/css-variables/#substitute-a-var) | `dom/css/cascade.ts` | `dom/css/computed-values.test.ts` |
 
 ## Compatibility Standard
 

@@ -42,3 +42,8 @@ export const UPPER_TAG_NAMES: readonly string[] = NAMES.map((n) => n.toUpperCase
 
 /** `T.button === tagId("button")`, for readable switches: `case T.button:`. */
 export const T = Object.fromEntries(NAMES.map((n, i) => [n, i])) as { readonly [K in Exclude<TagName, "">]: number };
+
+/** HTML elements subject to the UA table visibility: collapse rule when hidden. */
+export function isTableCollapseTag(tag: number): boolean {
+  return tag === T.colgroup || tag === T.col || tag === T.thead || tag === T.tbody || tag === T.tfoot || tag === T.tr;
+}
