@@ -15,6 +15,20 @@ function render(html) {
 
 vi.mock('../../src/get-user-code-frame.ts')
 
+let originalNodeVersion
+beforeEach(() => {
+  vi.stubEnv('COLORS', process.env.COLORS)
+  originalNodeVersion = Object.getOwnPropertyDescriptor(
+    process.versions,
+    'node',
+  )
+})
+
+afterEach(() => {
+  Object.defineProperty(process.versions, 'node', originalNodeVersion)
+  vi.unstubAllEnvs()
+})
+
 test('prettyDOM supports a COLORS environment variable', () => {
   const {container} = render('<div>Hello World!</div>')
 
@@ -41,7 +55,6 @@ test('prettyDOM supports a COLORS environment variable', () => {
 test('prettyDOM handles a COLORS env variable of unexpected object type by colorizing for node', () => {
   const {container} = render('<div>Hello World!</div>')
 
-  const originalNodeVersion = process.versions.node
   process.env.COLORS = '{}'
   delete process.versions.node
   expect(prettyDOM(container)).toMatchInlineSnapshot(`
@@ -59,13 +72,11 @@ test('prettyDOM handles a COLORS env variable of unexpected object type by color
       [36m</div>[39m
     [36m</div>[39m
   `)
-  process.versions.node = originalNodeVersion
 })
 
 test('prettyDOM handles a COLORS env variable of undefined by colorizing for node', () => {
   const {container} = render('<div>Hello World!</div>')
 
-  const originalNodeVersion = process.versions.node
   process.env.COLORS = undefined
   delete process.versions.node
   expect(prettyDOM(container)).toMatchInlineSnapshot(`
@@ -83,13 +94,11 @@ test('prettyDOM handles a COLORS env variable of undefined by colorizing for nod
       [36m</div>[39m
     [36m</div>[39m
   `)
-  process.versions.node = originalNodeVersion
 })
 
 test('prettyDOM handles a COLORS env variable of empty string by colorizing for node', () => {
   const {container} = render('<div>Hello World!</div>')
 
-  const originalNodeVersion = process.versions.node
   process.env.COLORS = ''
   delete process.versions.node
   expect(prettyDOM(container)).toMatchInlineSnapshot(`
@@ -107,5 +116,4 @@ test('prettyDOM handles a COLORS env variable of empty string by colorizing for 
       [36m</div>[39m
     [36m</div>[39m
   `)
-  process.versions.node = originalNodeVersion
 })

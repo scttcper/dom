@@ -14,7 +14,7 @@
  * block checks the snapshot against the queries themselves.
  */
 import { beforeEach, describe, expect, test } from "vitest";
-import { ariaSnapshot, getAllByRole, getByRole, screen } from "../../src/index.ts";
+import { ariaSnapshot, getAllByRole, screen } from "../../src/index.ts";
 
 function render(html: string): any {
   document.body.innerHTML = html;
@@ -151,10 +151,13 @@ describe("states and properties — https://www.w3.org/TR/html-aam-1.0/#html-att
   });
 
   test("slider and progressbar values come from aria-valuetext, aria-valuenow or the input value", () => {
-    render(
-      `<input type="range" aria-label="Volume" value="30"><div role="progressbar" aria-label="Upload" aria-valuenow="40" aria-valuetext="40 percent"></div>`,
+    render(`
+      <input type="range" aria-label="Volume" value="30">
+      <div role="progressbar" aria-label="Upload" aria-valuenow="40" aria-valuetext="40 percent"></div>
+      <div role="progressbar" aria-label="Download" aria-valuenow="60"></div>`);
+    expect(ariaSnapshot()).toBe(
+      ['- slider "Volume": "30"', '- progressbar "Upload": 40 percent', '- progressbar "Download": "60"'].join("\n"),
     );
-    expect(ariaSnapshot()).toBe(['- slider "Volume": "30"', '- progressbar "Upload": 40 percent'].join("\n"));
   });
 
   test("a password input has no role (aria-query), so like ByRole the snapshot leaves it out", () => {
@@ -229,36 +232,42 @@ describe("budgets", () => {
   });
 });
 
-describe("agreement with *ByRole", () => {
-  test("every named node in the snapshot is found by getByRole(role, { name }) and vice versa", () => {
+describe("snapshot roles and names — https://playwright.dev/docs/aria-snapshots", () => {
+  test("the snapshot and ByRole include the same named elements, including repeated role and name pairs", () => {
     render(`
-      <header><nav aria-label="Main"><a href="/a">A</a><a href="/b" aria-current="page">B</a></nav></header>
+      <header><nav aria-label="Main"><a href="/a">A</a><a href="/b" aria-current="page">B</a><a href="/another">A</a></nav></header>
       <main><h1>Title</h1><form aria-label="F"><label>User <input></label><label><input type="checkbox"> Keep</label>
       <button type="submit">Send</button><div aria-hidden="true"><button>Ghost</button></div></form>
       <table><tr><th>Col</th></tr><tr><td>Cell</td></tr></table></main>`);
-    const snapshot = ariaSnapshot(document.body, { collapseAfter: Infinity });
-    const named = [...snapshot.matchAll(/^\s*- ([a-z]+) "([^"]*)"/gm)];
-    expect(named.length).toBeGreaterThan(8);
-    for (const [, role, name] of named) expect(getByRole(document.body, role, { name })).toBeTruthy();
-    // And the other direction: every accessible element with a non-generic role is in the snapshot.
+    const snapshot = ariaSnapshot(document.body, { collapseAfter: Infinity, maxLines: Infinity });
+    const named = [...snapshot.matchAll(/^\s*- ([a-z]+ "[^"]*")/gm)].map((match) => match[1]);
+    const queriedNames: Array<{ role: string; name: string }> = [];
     for (const role of [
+      "banner",
       "navigation",
       "link",
+      "main",
       "heading",
       "form",
       "textbox",
       "checkbox",
       "button",
       "table",
+      "rowgroup",
       "row",
       "columnheader",
       "cell",
     ]) {
-      for (const el of getAllByRole(document.body, role)) {
-        expect(snapshot).toContain(`- ${role}`);
-        expect(el).toBeTruthy();
-      }
+      getAllByRole(document.body, role, {
+        name: (name: string) => {
+          queriedNames.push({ role, name });
+          return true;
+        },
+      });
     }
+    const queried = queriedNames.filter(({ name }) => name !== "").map(({ role, name }) => `${role} "${name}"`);
+    expect(queried).toContain('link "B"');
+    expect(named.sort()).toEqual(queried.sort());
     expect(snapshot).not.toContain("Ghost");
   });
 });

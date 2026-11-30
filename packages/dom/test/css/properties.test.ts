@@ -9,7 +9,7 @@
  *   Compatibility §3.2 CSS simple aliases — https://compat.spec.whatwg.org/#css-simple-aliases
  *   CSSOM §6.6.1 CSS property to IDL attribute — https://drafts.csswg.org/cssom/#css-property-to-idl-attribute
  */
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import {
   allPropertyNames,
   canonicalPropertyName,
@@ -63,29 +63,42 @@ describe("§7.2 inheritance and §7.1 initial values — https://drafts.csswg.or
     ]);
   });
 
-  test("a -webkit- alias without data of its own borrows from the unprefixed property, whichever is asked first — https://compat.spec.whatwg.org/#css-simple-aliases", () => {
-    // Alias first: its record is built before the unprefixed one's.
+  test.each([
+    ["-webkit-text-size-adjust", "text-size-adjust"],
+    ["text-size-adjust", "-webkit-text-size-adjust"],
+  ])(
+    "the -webkit- alias borrows inheritance and initial value when %s is looked up first — https://compat.spec.whatwg.org/#css-simple-aliases",
+    async (first, second) => {
+      vi.resetModules();
+      const { propertyInfo } = await import("../../src/css/properties.ts");
+      expect(propertyInfo(first)).toMatchObject({ name: first, inherited: true, initial: "auto" });
+      expect(propertyInfo(second)).toMatchObject({ name: second, inherited: true, initial: "auto" });
+    },
+  );
+
+  test("-webkit-user-select has an initial value of auto — https://compat.spec.whatwg.org/#css-simple-aliases", () => {
     const alias = propertyInfo("-webkit-user-select")!;
     expect(alias).toMatchObject({ name: "-webkit-user-select", initial: "auto" });
-    const prefixed = propertyInfo("-webkit-text-size-adjust")!;
-    const standard = propertyInfo("text-size-adjust")!;
-    expect([prefixed.inherited, prefixed.initial]).toEqual([standard.inherited, standard.initial]);
-    for (const name of allPropertyNames()) {
-      if (!name.startsWith("-webkit-")) continue;
-      const p = propertyInfo(name)!;
-      const base = propertyInfo(name.slice(8));
-      if (base === undefined || p.specLonghands !== null) continue;
-      // Either it had an initial value of its own, or it has the base's.
-      if (p.initial !== base.initial) expect(p.initial, name).not.toBe("");
-    }
+  });
+
+  const legacyLonghands = allPropertyNames().filter(
+    (name) =>
+      name.startsWith("-webkit-") &&
+      propertyInfo(name.slice(8)) !== undefined &&
+      propertyInfo(name)!.specLonghands === null,
+  );
+  test.each(legacyLonghands)("%s has its own initial value or its standard counterpart's", (name) => {
+    const initial = propertyInfo(name)!.initial;
+    const baseInitial = propertyInfo(name.slice(8))!.initial;
+    expect(initial !== "" || initial === baseInitial).toBe(true);
   });
 
   test("legacy name aliases: every -webkit- row with a standard counterpart, and no other name — https://drafts.csswg.org/css-cascade-5/#legacy-name-alias", () => {
-    const aliases: Record<string, string> = {};
-    for (const name of allPropertyNames()) {
-      const target = canonicalPropertyName(name);
-      if (target !== name) aliases[name] = target;
-    }
+    const aliases = Object.fromEntries(
+      allPropertyNames()
+        .map((name) => [name, canonicalPropertyName(name)])
+        .filter(([name, target]) => name !== target),
+    );
     const plain = (names: string) => names.split(" ").map((name) => [`-webkit-${name}`, name]);
     expect(aliases).toEqual(
       Object.fromEntries([

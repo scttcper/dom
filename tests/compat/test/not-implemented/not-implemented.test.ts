@@ -17,8 +17,8 @@
  *   - getComputedStyle with a pseudo-element: https://drafts.csswg.org/cssom/#dom-window-getcomputedstyle
  */
 import { createRequire } from "node:module";
-import { afterEach, describe, expect, test } from "vitest";
-import { createWindow } from "@ctrl/dom";
+import { afterEach, describe, expect, test, vi } from "vitest";
+import { createWindow, type HTMLElement } from "@ctrl/dom";
 import { setNotImplementedHandler } from "@ctrl/dom/internal";
 
 const require = createRequire(import.meta.url);
@@ -215,12 +215,17 @@ describe("other configurations — https://html.spec.whatwg.org/#navigate", () =
   test("without a handler nothing is reported (and nothing throws)", async () => {
     setNotImplementedHandler(null);
     const window = createWindow({ html: HTML, url: URL_, compat: "jsdom-30" });
-    expect(() => {
+    using error = vi.spyOn(console, "error").mockImplementation(() => {});
+    using warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
       window.alert("x");
       window.location.reload();
-      (window.document.getElementById("other") as unknown as { click(): void }).click();
-    }).not.toThrow();
-    await settle();
-    window.close();
+      (window.document.getElementById("other") as HTMLElement).click();
+      await settle();
+      expect(error).not.toHaveBeenCalled();
+      expect(warn).not.toHaveBeenCalled();
+    } finally {
+      window.close();
+    }
   });
 });

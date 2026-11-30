@@ -8,12 +8,9 @@
  *   (user-event approximates it; the oracle here is upstream, not the spec)
  * Upstream: https://github.com/testing-library/user-event/blob/v14.6.8/src/utils/focus/getTabDestination.ts
  */
+import {getTabDestination as upstream} from '@testing-library/user-event/dist/esm/utils/focus/getTabDestination.js'
 import {describe, expect, test, vi} from 'vitest'
 import {getTabDestination} from '../../src/utils/focus/getTabDestination.ts'
-import {FOCUSABLE_SELECTOR} from '../../src/utils/focus/selector.ts'
-import {isDisabled} from '../../src/utils/misc/isDisabled.ts'
-import {isElementType} from '../../src/utils/misc/isElementType.ts'
-import {isVisible} from '../../src/utils/misc/isVisible.ts'
 
 /** mulberry32: a seeded PRNG whose every output bit is usable (an LCG's low bits cycle). */
 function mulberry32(seed: number): (n: number) => number {
@@ -24,68 +21,6 @@ function mulberry32(seed: number): (n: number) => number {
     t = Math.imul(t ^ (t >>> 15), t | 1)
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
     return ((((t ^ (t >>> 14)) >>> 0) / 4294967296) * n) | 0
-  }
-}
-
-/** Upstream's function, verbatim apart from types. */
-function upstream(activeElement: any, shift: boolean): any {
-  const document = activeElement.ownerDocument
-  const focusableElements = document.querySelectorAll(FOCUSABLE_SELECTOR)
-  const enabledElements = Array.from(
-    focusableElements as ArrayLike<any>,
-  ).filter(
-    el =>
-      el === activeElement ||
-      !(Number(el.getAttribute('tabindex')) < 0 || isDisabled(el)),
-  )
-  if (Number(activeElement.getAttribute('tabindex')) >= 0) {
-    enabledElements.sort((a, b) => {
-      const i = Number(a.getAttribute('tabindex'))
-      const j = Number(b.getAttribute('tabindex'))
-      if (i === j) return 0
-      else if (i === 0) return 1
-      else if (j === 0) return -1
-      return i - j
-    })
-  }
-  const checkedRadio: Record<string, any> = {}
-  let prunedElements = [document.body]
-  const activeRadioGroup = isElementType(activeElement, 'input', {
-    type: 'radio',
-  })
-    ? activeElement.name
-    : undefined
-  enabledElements.forEach(el => {
-    if (isElementType(el, 'input', {type: 'radio'}) && el.name) {
-      if (el === activeElement) {
-        prunedElements.push(el)
-        return
-      } else if (el.name === activeRadioGroup) {
-        return
-      }
-      if (el.checked) {
-        prunedElements = prunedElements.filter(
-          e => !isElementType(e, 'input', {type: 'radio', name: el.name}),
-        )
-        prunedElements.push(el)
-        checkedRadio[el.name] = el
-        return
-      }
-      if (typeof checkedRadio[el.name] !== 'undefined') return
-    }
-    prunedElements.push(el)
-  })
-  for (let index = prunedElements.findIndex(el => el === activeElement); ;) {
-    index += shift ? -1 : 1
-    if (index === prunedElements.length) index = 0
-    else if (index === -1) index = prunedElements.length - 1
-    if (
-      prunedElements[index] === activeElement ||
-      prunedElements[index] === document.body ||
-      isVisible(prunedElements[index])
-    ) {
-      return prunedElements[index]
-    }
   }
 }
 
@@ -100,39 +35,48 @@ function outcome(f: () => unknown): unknown {
 const TABINDEX = [null, null, null, '0', '-1', '1', '2', '3', 'x', ' 2 ', '1e1']
 
 describe('getTabDestination — https://html.spec.whatwg.org/#sequential-focus-navigation-order', () => {
-  test('matches upstream across forms, disabled groups and reordered radios', () => {
-    document.body.innerHTML = `
+  test('forward navigation from the last focusable control returns to the body', () => {
+    document.body.innerHTML = '<button>First</button><button>Last</button>'
+    const [, last] = document.querySelectorAll('button')
+
+    expect(getTabDestination(last as never, false)).toBe(document.body)
+  })
+
+  test.each([
+    ['explicit tab order', ' tabindex="2"', ' tabindex="1"'],
+    ['document order', '', ''],
+  ])(
+    'matches upstream across forms, disabled groups and radios in %s',
+    (_order, firstTabIndex, secondTabIndex) => {
+      document.body.innerHTML = `
       <button>First</button>
-      <form><input type="radio" name="delivery" checked tabindex="2"></form>
+      <form><input type="radio" name="delivery" checked${firstTabIndex}></form>
       <fieldset disabled>
         <legend><button>Legend</button></legend>
         <input type="radio" name="plan" checked>
       </fieldset>
       <form>
         <input type="radio" name="plan">
-        <input type="radio" name="delivery" checked tabindex="1">
+        <input type="radio" name="delivery" checked${secondTabIndex}>
         <input type="radio" name="plan">
         <input type="radio" name="constructor">
       </form>
       <button>Last</button>
     `
-    const controls = [
-      document.body,
-      ...document.querySelectorAll('button, input'),
-    ]
-    for (const explicitTabOrder of [true, false]) {
-      if (!explicitTabOrder) {
-        for (const el of controls) el.removeAttribute('tabindex')
-      }
-      for (const el of controls) {
+      const controls = [
+        document.body,
+        ...document.querySelectorAll('button, input'),
+      ]
+      for (const [index, el] of controls.entries()) {
         for (const shift of [false, true]) {
-          expect(outcome(() => getTabDestination(el as any, shift))).toBe(
-            outcome(() => upstream(el, shift)),
-          )
+          expect(
+            outcome(() => getTabDestination(el as any, shift)),
+            `control ${index}, shift=${shift}`,
+          ).toBe(outcome(() => upstream(el, shift)))
         }
       }
-    }
-  })
+    },
+  )
 
   test('checks visibility on ancestors and honors a replacement getComputedStyle', () => {
     document.body.innerHTML = `
@@ -155,10 +99,13 @@ describe('getTabDestination — https://html.spec.whatwg.org/#sequential-focus-n
   })
 
   test('picks what upstream picks from every element, both directions, over 200 random forms', () => {
+    const forms = 200
+    const controlsPerForm = 12
+    expect.assertions(forms * (controlsPerForm + 1) * 2)
     const rnd = mulberry32(7)
-    for (let round = 0; round < 200; round++) {
+    for (let round = 0; round < forms; round++) {
       let html = ''
-      for (let i = 0; i < 12; i++) {
+      for (let i = 0; i < controlsPerForm; i++) {
         const t = TABINDEX[rnd(TABINDEX.length)]
         const ti = t === null ? '' : ` tabindex="${t}"`
         const dis = rnd(6) === 0 ? ' disabled' : ''

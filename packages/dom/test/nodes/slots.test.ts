@@ -64,7 +64,7 @@ describe("slottable name and find a slot — https://dom.spec.whatwg.org/#find-a
   );
 
   differential(
-    "step 3: with open false, a closed shadow root's slot is not exposed through assignedSlot (https://dom.spec.whatwg.org/#dom-slotable-assignedslot)",
+    "step 3: assignedSlot returns null for a closed shadow root (https://dom.spec.whatwg.org/#dom-slotable-assignedslot)",
     (w) => {
       const { el } = host(w, "<b></b>", "<slot></slot>", "closed");
       return el.firstChild.assignedSlot;
@@ -155,13 +155,23 @@ describe("assign slottables for a tree — https://dom.spec.whatwg.org/#assign-s
   );
 
   differential(
-    "inserting a fragment of slots assigns each in tree order (assign slottables for a tree runs over the inclusive descendants)",
+    "inserting a fragment empties it and assigns host children to its slots, including nested slots",
     (w) => {
-      const { d, root } = host(w, "<b slot='a'></b><i slot='b'></i>", "");
-      const wrap = d.createElement("div");
-      wrap.innerHTML = '<slot name="b"></slot><p><slot name="a"></slot></p>';
-      root.append(wrap);
-      return [...root.querySelectorAll("slot")].map((s: AnyWindow) => [s.name, names(s.assignedNodes())]);
+      const { d, el, root } = host(w, "<b slot='a'></b><i slot='b'></i>", "");
+      const fragment = d.createDocumentFragment();
+      const slotB = d.createElement("slot");
+      slotB.name = "b";
+      const wrapper = d.createElement("p");
+      const slotA = wrapper.appendChild(d.createElement("slot"));
+      slotA.name = "a";
+      fragment.append(slotB, wrapper);
+      root.append(fragment);
+      return {
+        fragmentEmpty: fragment.childNodes.length === 0,
+        treeOrder: [...root.querySelectorAll("slot")].map((s: AnyWindow) => s.name),
+        b: slotB.assignedNodes().map((node: AnyWindow) => node === el.lastChild),
+        a: slotA.assignedNodes().map((node: AnyWindow) => node === el.firstChild),
+      };
     },
   );
 
@@ -221,8 +231,7 @@ describe("assigned nodes kept in place — https://dom.spec.whatwg.org/#assign-s
 });
 
 describe("manual slot assignment — https://dom.spec.whatwg.org/#slot-manually-assigned-nodes", () => {
-  function manual() {
-    const { document } = createWindow();
+  function manual(document = createWindow().document) {
     const el = document.body!.appendChild(document.createElement("div"));
     el.innerHTML = '<b slot="a"></b><i></i>';
     const root = el.attachShadow({ mode: "open", slotAssignment: "manual" });
@@ -287,13 +296,20 @@ describe("manual slot assignment — https://dom.spec.whatwg.org/#slot-manually-
   test("named mode ignores assign()'d nodes; manual is per shadow root (https://dom.spec.whatwg.org/#shadowroot-mode)", () => {
     const { document } = createWindow();
     const el = document.body!.appendChild(document.createElement("div"));
-    el.innerHTML = "<b></b>";
+    el.innerHTML = '<b></b><i slot="other"></i>';
     const root = el.attachShadow({ mode: "open" });
-    expect((root as unknown as { slotAssignment: string }).slotAssignment).toBe("named");
+    expect(root.slotAssignment).toBe("named");
     root.innerHTML = "<slot></slot>";
     const slot = root.firstChild as unknown as HTMLSlotLike;
     expect(slot.assignedNodes()).toEqual([el.firstChild]);
-    slot.assign();
+
+    const manualRoot = manual(document);
+    expect(manualRoot.root.slotAssignment).toBe("manual");
+    expect(manualRoot.other.assignedNodes()).toEqual([]);
+    slot.assign(el.lastChild);
+    manualRoot.other.assign(manualRoot.i);
+
+    expect(manualRoot.other.assignedNodes()).toEqual([manualRoot.i]);
     expect(slot.assignedNodes()).toEqual([el.firstChild]);
   });
 });

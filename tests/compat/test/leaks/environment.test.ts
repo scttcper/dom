@@ -9,8 +9,7 @@
  */
 import { describe, expect, test, vi } from "vitest";
 import { AsyncLocalStorage } from "node:async_hooks";
-import { installClock, VirtualClock } from "@ctrl/dom/internal";
-import { createRequire } from "node:module";
+import { installClock, VirtualClock, type VirtualTimeout } from "@ctrl/dom/internal";
 import { runInContext } from "node:vm";
 import environment from "@ctrl/dom/vitest-environment";
 import { createWindow, currentWindowOrNull, installGlobals } from "@ctrl/dom";
@@ -32,28 +31,28 @@ function useDocument(global: AnyGlobal, tracker: Tracker | null): void {
 }
 
 describe("virtual timer handles", () => {
-  test.each(["clear", "clearAll", "dispose"] as const)(
-    "a handle releases its callback, arguments, context and clock after %s",
-    async (method) => {
-      const tracker = new Tracker();
-      const store = new AsyncLocalStorage<object>();
-      const handle = (() => {
-        const clock = tracker.track("clock", new VirtualClock());
-        const callback = tracker.track("callback", () => {});
-        const argument = tracker.track("argument", {});
-        const context = tracker.track("async context", {});
-        const timer = store.run(context, () => clock.schedule(callback, 60_000, [argument], false));
-        if (method === "clear") clock.clear(Number(timer));
-        else clock[method]();
-        return timer;
-      })();
-      expect(await tracker.alive()).toEqual({});
-      expect(handle._destroyed).toBe(true);
-      expect(handle.refresh().unref().hasRef()).toBe(false);
-      expect(handle.ref().hasRef()).toBe(true);
-      store.disable();
-    },
-  );
+  test.each([
+    ["clear", (clock: VirtualClock, timer: VirtualTimeout) => clock.clear(Number(timer))],
+    ["clearAll", (clock: VirtualClock) => clock.clearAll()],
+    ["dispose", (clock: VirtualClock) => clock.dispose()],
+  ] as const)("a handle releases its callback, arguments, context and clock after %s", async (_method, release) => {
+    const tracker = new Tracker();
+    const store = new AsyncLocalStorage<object>();
+    const handle = (() => {
+      const clock = tracker.track("clock", new VirtualClock());
+      const callback = tracker.track("callback", () => {});
+      const argument = tracker.track("argument", {});
+      const context = tracker.track("async context", {});
+      const timer = store.run(context, () => clock.schedule(callback, 60_000, [argument], false));
+      release(clock, timer);
+      return timer;
+    })();
+    expect(await tracker.alive()).toEqual({});
+    expect(handle._destroyed).toBe(true);
+    expect(handle.refresh().unref().hasRef()).toBe(false);
+    expect(handle.ref().hasRef()).toBe(true);
+    store.disable();
+  });
   test.each(["clearAll", "dispose"] as const)(
     "a completed timer releases its callback and context at %s",
     async (method) => {
@@ -77,6 +76,25 @@ describe("virtual timer handles", () => {
 });
 
 describe("timers on an open window", () => {
+  function trackDiscardedTimers(w: ReturnType<typeof createWindow>) {
+    const tracker = new Tracker();
+    const timers = w as unknown as AnyGlobal;
+    const { promise, resolve } = Promise.withResolvers<void>();
+    const argument = tracker.track("fired argument", {});
+    const fired = tracker.track("fired callback", (value: object) => {
+      expect(value).toBe(argument);
+      resolve();
+    });
+    tracker.track("fired handle", timers.setTimeout(fired, 1, argument));
+    const canceled = tracker.track("cleared callback", () => {});
+    const handle = tracker.track(
+      "cleared handle",
+      timers.setInterval(canceled, 60_000, tracker.track("cleared argument", {})),
+    );
+    timers.clearInterval(handle);
+    return { tracker, promise };
+  }
+
   test("closing a window cancels a pending fake timer after the caller drops its handle and GC runs", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const w = createWindow();
@@ -95,43 +113,43 @@ describe("timers on an open window", () => {
     }
   });
 
-  test.each(["native", "virtual", "fake"] as const)(
-    "discarded %s timers release their handles, callbacks and arguments",
-    async (kind) => {
-      const w = createWindow();
-      const host: AnyGlobal = { setTimeout, clearTimeout, setInterval, clearInterval };
-      const uninstall = kind === "virtual" ? installGlobals(w, host) : undefined;
-      const installed = kind === "virtual" ? installClock(new VirtualClock(), host) : undefined;
-      if (kind === "fake") vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
-      try {
-        const tracker = new Tracker();
-        const timers = w as unknown as AnyGlobal;
-        const { promise, resolve } = Promise.withResolvers<void>();
-        (() => {
-          const argument = tracker.track("fired argument", {});
-          const fired = tracker.track("fired callback", (value: object) => {
-            expect(value).toBe(argument);
-            resolve();
-          });
-          tracker.track("fired handle", timers.setTimeout(fired, 1, argument));
-          const canceled = tracker.track("cleared callback", () => {});
-          const handle = tracker.track(
-            "cleared handle",
-            timers.setInterval(canceled, 60_000, tracker.track("cleared argument", {})),
-          );
-          timers.clearInterval(handle);
-        })();
-        if (kind === "fake") vi.advanceTimersByTime(1);
-        await promise;
-        expect(await tracker.alive()).toEqual({});
-      } finally {
-        w.close();
-        installed?.uninstall();
-        uninstall?.();
-        if (kind === "fake") vi.useRealTimers();
-      }
-    },
-  );
+  test("discarded native timers release their handles, callbacks and arguments", async ({ onTestFinished }) => {
+    const w = createWindow();
+    onTestFinished(() => w.close());
+    const { tracker, promise } = trackDiscardedTimers(w);
+    await promise;
+    expect(await tracker.alive()).toEqual({});
+  });
+
+  test("discarded virtual timers release their handles, callbacks and arguments", async () => {
+    const w = createWindow();
+    const host: AnyGlobal = { setTimeout, clearTimeout, setInterval, clearInterval };
+    const uninstall = installGlobals(w, host);
+    const installed = installClock(new VirtualClock(), host);
+    try {
+      const { tracker, promise } = trackDiscardedTimers(w);
+      await promise;
+      expect(await tracker.alive()).toEqual({});
+    } finally {
+      w.close();
+      installed.uninstall();
+      uninstall();
+    }
+  });
+
+  test("discarded fake timers release their handles, callbacks and arguments", async () => {
+    const w = createWindow();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
+    try {
+      const { tracker, promise } = trackDiscardedTimers(w);
+      vi.advanceTimersByTime(1);
+      await promise;
+      expect(await tracker.alive()).toEqual({});
+    } finally {
+      w.close();
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe("@ctrl/dom/vitest-environment setup/teardown ×N", () => {
@@ -180,51 +198,55 @@ describe("installGlobals / uninstall ×N on the real global", () => {
       const w = createWindow({ compat: "modern" });
       tracker.track("window", w);
       const uninstall = installGlobals(w);
-      useDocument(g, tracker);
-      w.close();
-      uninstall();
+      try {
+        useDocument(g, tracker);
+      } finally {
+        w.close();
+        uninstall();
+      }
     };
-    for (let i = 0; i < 6; i++) cycle();
-    expect(ownKeys()).toEqual(keys);
-    for (const [k, d] of before) {
-      const now = Object.getOwnPropertyDescriptor(globalThis, k);
-      expect({
-        key: String(k),
-        same: Object.is(now?.value, d?.value) && now?.get === d?.get && now?.set === d?.set,
-      }).toEqual({ key: String(k), same: true });
+    for (let i = 0; i < 6; i++) {
+      cycle();
+      expect(ownKeys()).toEqual(keys);
+      for (const [key, descriptor] of before) {
+        const restored = Object.getOwnPropertyDescriptor(globalThis, key);
+        expect(restored, String(key)).toStrictEqual(descriptor);
+        expect(Object.is(restored?.value, descriptor?.value), `${String(key)} value identity`).toBe(true);
+      }
     }
     expect(await tracker.alive()).toEqual({});
   });
 });
 
 describe("@ctrl/dom-jest-environment constructor/setup/teardown ×N", () => {
+  async function setupJestEnvironment() {
+    const { default: CtrlDomEnvironment } = await import("../../../../packages/jest-environment/src/index.ts");
+    const env = new CtrlDomEnvironment(
+      {
+        globalConfig: {},
+        projectConfig: {
+          testEnvironmentOptions: { compat: "modern" },
+          globals: {},
+          fakeTimers: {},
+          testPath: "x.test.js",
+        },
+      } as unknown as ConstructorParameters<typeof CtrlDomEnvironment>[0],
+      { console, docblockPragmas: {}, testPath: "x.test.js" },
+    );
+    await env.setup();
+    return env;
+  }
+
   test("windows and documents are collectable after teardown", async () => {
-    const require = createRequire(new URL("../../../../packages/jest-environment/package.json", import.meta.url));
-    let CtrlDomEnvironment: any;
-    try {
-      CtrlDomEnvironment = (await import("../../../../packages/jest-environment/src/index.ts")).default;
-      require.resolve("jest-environment-node");
-    } catch {
-      return; // @ctrl/dom-jest-environment's dependencies are not installed
-    }
     const tracker = new Tracker();
     const cycle = async () => {
-      const env = new CtrlDomEnvironment(
-        {
-          globalConfig: {},
-          projectConfig: {
-            testEnvironmentOptions: { compat: "modern" },
-            globals: {},
-            fakeTimers: {},
-            testPath: "x.test.js",
-          },
-        },
-        { console, docblockPragmas: {}, testPath: "x.test.js" },
-      );
-      await env.setup();
-      tracker.track("window", env.ctrlDomWindow);
-      useDocument(env.global, tracker);
-      await env.teardown();
+      const env = await setupJestEnvironment();
+      try {
+        tracker.track("window", env.ctrlDomWindow!);
+        useDocument(env.global, tracker);
+      } finally {
+        await env.teardown();
+      }
     };
     for (let i = 0; i < 4; i++) await cycle();
     expect(await tracker.alive()).toEqual({});
@@ -235,36 +257,21 @@ describe("@ctrl/dom-jest-environment constructor/setup/teardown ×N", () => {
   // behind (TanStack Query's 5 min cache GC, polling intervals) must not keep a finished test
   // file's global, window and module graph alive (Sentry: 7.2 MiB retained per file before).
   test("timers a test file left pending do not retain its global, window or closures", async () => {
-    let CtrlDomEnvironment: any;
-    try {
-      CtrlDomEnvironment = (await import("../../../../packages/jest-environment/src/index.ts")).default;
-    } catch {
-      return; // @ctrl/dom-jest-environment's dependencies are not installed
-    }
     const tracker = new Tracker();
     const cycle = async () => {
-      const env = new CtrlDomEnvironment(
-        {
-          globalConfig: {},
-          projectConfig: {
-            testEnvironmentOptions: { compat: "modern" },
-            globals: {},
-            fakeTimers: {},
-            testPath: "x.test.js",
-          },
-        },
-        { console, docblockPragmas: {}, testPath: "x.test.js" },
-      );
-      await env.setup();
-      const global = env.global;
-      tracker.track("window", env.ctrlDomWindow);
-      tracker.track("global", global);
-      const moduleState = tracker.track("closure", { cache: new Array(1000).fill(global) });
-      global.setTimeout(() => moduleState, 300_000);
-      global.setInterval(() => moduleState, 60_000);
-      global.window.setTimeout(() => moduleState, 300_000);
-      global.requestAnimationFrame(() => moduleState);
-      await env.teardown();
+      const env = await setupJestEnvironment();
+      try {
+        const global = env.global as AnyGlobal;
+        tracker.track("window", env.ctrlDomWindow!);
+        tracker.track("global", global);
+        const moduleState = tracker.track("closure", { cache: new Array(1000).fill(global) });
+        global.setTimeout(() => moduleState, 300_000);
+        global.setInterval(() => moduleState, 60_000);
+        global.window.setTimeout(() => moduleState, 300_000);
+        global.requestAnimationFrame(() => moduleState);
+      } finally {
+        await env.teardown();
+      }
     };
     for (let i = 0; i < 4; i++) await cycle();
     expect(await tracker.alive()).toEqual({});
@@ -278,36 +285,19 @@ describe("@ctrl/dom-jest-environment constructor/setup/teardown ×N", () => {
   // passes to Object.create) belonged to the first file that made one, so every later file's
   // objects kept that first realm alive.
   test("module state and V8's shared Object.create maps do not keep a finished file's realm alive", async () => {
-    let CtrlDomEnvironment: any;
-    try {
-      CtrlDomEnvironment = (await import("../../../../packages/jest-environment/src/index.ts")).default;
-    } catch {
-      return; // @ctrl/dom-jest-environment's dependencies are not installed
-    }
     const { getComputedStyleOverride, $impl } = await import("@ctrl/dom/internal");
     const tracker = new Tracker();
     // Like the next file's interop namespaces: alive after every realm is torn down.
     let live: unknown = null;
     const cycle = async () => {
-      const env = new CtrlDomEnvironment(
-        {
-          globalConfig: {},
-          projectConfig: {
-            testEnvironmentOptions: { compat: "modern" },
-            globals: {},
-            fakeTimers: {},
-            testPath: "x.test.js",
-          },
-        },
-        { console, docblockPragmas: {}, testPath: "x.test.js" },
-      );
-      await env.setup();
-      const global = env.global;
-      tracker.track("global", global);
-      tracker.track("window", env.ctrlDomWindow);
-      global.outerPrototype = Object.prototype;
-      live = runInContext(
-        `const style = document.createElement("style");
+      const env = await setupJestEnvironment();
+      try {
+        const global = env.global as AnyGlobal;
+        tracker.track("global", global);
+        tracker.track("window", env.ctrlDomWindow!);
+        global.outerPrototype = Object.prototype;
+        live = runInContext(
+          `const style = document.createElement("style");
         style.textContent = "div .a { color: red } div .b { color: blue } div .c { color: green }";
         document.head.append(style);
         const div = document.createElement("div");
@@ -316,10 +306,12 @@ describe("@ctrl/dom-jest-environment constructor/setup/teardown ×N", () => {
         getComputedStyle(div.firstChild).color;
         window.getComputedStyle = (element) => element.style;
         Object.create(outerPrototype);`,
-        env.getVmContext(),
-      );
-      getComputedStyleOverride(global.document.body[$impl]);
-      await env.teardown();
+          env.getVmContext()!,
+        );
+        getComputedStyleOverride(global.document.body[$impl]);
+      } finally {
+        await env.teardown();
+      }
     };
     for (let i = 0; i < 4; i++) await cycle();
     expect(await tracker.alive()).toEqual({});

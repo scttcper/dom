@@ -250,9 +250,9 @@ describe('label', () => {
       target: element,
     })
 
-    // JSDOM does not set `HTMLLabelElement.control` to the form-associated custom element
-    // divergence: @ctrl/dom does not resolve `label.control` to form-associated custom elements yet.
-    // TODO(html-forms): labelable FACE per https://html.spec.whatwg.org/#category-label
+    // Divergence: @ctrl/dom and current jsdom resolve `label.control` here
+    // (https://html.spec.whatwg.org/#category-label).
+    // User-event forwards the click only if the control matches its focusable selector.
     expect(getEvents('click')).toHaveLength(
       isJsdomEnv() || isCtrlDomEnv() ? 1 : 2,
     )

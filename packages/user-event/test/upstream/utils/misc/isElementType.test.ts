@@ -5,7 +5,7 @@
 // does not load (we are the DOM). Vitest does not typecheck; src/ is fully typed.
 
 import {isElementType} from '#src/utils/index.ts'
-import {setup, isCtrlDomEnv} from '#testHelpers'
+import {setup} from '#testHelpers'
 
 describe('check element type per namespace, tagname and props', () => {
   test('check in HTML document', async () => {
@@ -20,8 +20,7 @@ describe('check element type per namespace, tagname and props', () => {
     ).toBe(true)
   })
 
-  // divergence: @ctrl/dom's DOMParser does not parse XML (no XML parser; not needed for React tests).
-  test.skipIf(isCtrlDomEnv())('check in XML document', async () => {
+  test('check in XML document', async () => {
     // const {element} = setup(`<input readonly="true"/>`)
     const dom = new DOMParser().parseFromString(
       `

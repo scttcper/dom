@@ -1,3 +1,9 @@
+/**
+ * HTML Standard, Disabled elements:
+ * https://html.spec.whatwg.org/multipage/semantics-other.html#disabled-elements
+ * HTML Standard, Enabling and disabling form controls: the disabled attribute:
+ * https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#enabling-and-disabling-form-controls:-the-disabled-attribute
+ */
 // Ported from @testing-library/user-event v14.6.8 (MIT)
 // https://github.com/testing-library/user-event/blob/v14.6.8/tests/utils/misc/isDisabled.ts
 //
@@ -29,8 +35,6 @@ window.customElements.define(
   },
 )
 
-// https://html.spec.whatwg.org/multipage/semantics-other.html#disabled-elements
-// https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#enabling-and-disabling-form-controls:-the-disabled-attribute
 cases(
   'check if element is disabled',
   ({html, node = '//input', expected = true}) => {

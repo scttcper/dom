@@ -28,7 +28,7 @@ function record(w: AnyWindow): string[] {
 
 describe("click() — https://html.spec.whatwg.org/#dom-click", () => {
   differential(
-    "step 3: fires a synthetic pointer event click: untrusted, bubbling, cancelable, composed, with zeroed MouseEvent fields",
+    "step 4: fires an untrusted, bubbling, cancelable, composed click PointerEvent with zeroed MouseEvent fields",
     (w) => {
       w.document.body.innerHTML = "<div id=d></div>";
       let seen: AnyWindow = null;
@@ -40,6 +40,7 @@ describe("click() — https://html.spec.whatwg.org/#dom-click", () => {
           cancelable: e.cancelable,
           composed: e.composed,
           mouse: e instanceof w.MouseEvent,
+          pointer: e instanceof w.PointerEvent,
           button: e.button,
           buttons: e.buttons,
           clientX: e.clientX,
@@ -156,12 +157,16 @@ describe("legacy-pre-activation behavior — https://html.spec.whatwg.org/#legac
   differential("legacy-canceled-activation behavior: every canceled click restores the old checkedness", (w) => {
     w.document.body.innerHTML = "<input type=checkbox id=c>";
     const c = w.document.getElementById("c");
+    const during: boolean[] = [];
     c.addEventListener("click", (e: AnyWindow) => {
+      during.push(c.checked);
       e.preventDefault();
     });
     c.click();
+    const afterUncheckedClick = c.checked;
+    c.checked = true;
     c.click();
-    return c.checked;
+    return { during, afterUncheckedClick, afterCheckedClick: c.checked };
   });
 });
 

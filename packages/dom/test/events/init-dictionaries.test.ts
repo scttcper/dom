@@ -18,16 +18,26 @@
  * The constructors read `new.target.name` only to build an error message, so the messages are
  * pinned for subclasses too.
  */
-import { describe, expect, test } from "vitest";
+import { beforeAll, describe, expect, test } from "vitest";
 import { JSDOM } from "jsdom";
 import * as ctrlDom from "@ctrl/dom";
-import { setup } from "./helpers.ts";
 
 type Ctor = new (type: string, init?: object) => object;
 type Win = Record<string, Ctor>;
 
-const ours = setup().window as unknown as Win;
-const theirs = new JSDOM("").window as unknown as Win;
+let ours: Win;
+let theirs: Win;
+
+beforeAll(() => {
+  const window = ctrlDom.createWindow();
+  const dom = new JSDOM("");
+  ours = window as unknown as Win;
+  theirs = dom.window as unknown as Win;
+  return () => {
+    window.close();
+    dom.window.close();
+  };
+});
 
 /** The member names a constructor reads from its init dictionary, in order (repeats collapsed). */
 function readOrder(Ctor: Ctor): string[] {
@@ -45,65 +55,58 @@ function readOrder(Ctor: Ctor): string[] {
   return log;
 }
 
-function thrownBy(fn: () => unknown): string {
-  try {
-    fn();
-  } catch (e) {
-    return (e as Error).message;
-  }
-  return "(no throw)";
-}
-
 describe("dictionary member order (differential vs jsdom) — https://webidl.spec.whatwg.org/#es-dictionary", () => {
-  // jsdom lacks DragEvent and ClipboardEvent; InputEvent.dataTransfer is a spec addition
-  // (docs/deviations.md), read in its lexicographic place.
-  const cases: [name: string, extras?: string[]][] = [
-    ["Event"],
-    ["CustomEvent"],
-    ["UIEvent"],
-    ["FocusEvent"],
-    ["MouseEvent"],
-    ["PointerEvent"],
-    ["WheelEvent"],
-    ["KeyboardEvent"],
-    ["InputEvent", ["dataTransfer"]],
-    ["CompositionEvent"],
-    ["TouchEvent"],
-  ];
-  for (const [name, extras = []] of cases) {
-    test(`${name}: base dictionary first, then each dictionary's members in lexicographic order`, () => {
-      const expected = readOrder(theirs[name]);
-      expect(expected.length).toBeGreaterThan(2);
-      expect(readOrder(ours[name]).filter((k) => !extras.includes(k))).toEqual(expected);
-    });
-  }
+  test.each([
+    "Event",
+    "CustomEvent",
+    "UIEvent",
+    "FocusEvent",
+    "MouseEvent",
+    "PointerEvent",
+    "WheelEvent",
+    "KeyboardEvent",
+    "CompositionEvent",
+    "TouchEvent",
+  ])("%s: base dictionary first, then each dictionary's members in lexicographic order", (name) => {
+    const expected = readOrder(theirs[name]);
+    expect(expected.length).toBeGreaterThan(2);
+    expect(readOrder(ours[name])).toEqual(expected);
+  });
 
-  test("a throwing getter stops the conversion at its member, in that order", () => {
-    const throwing = (members: string[]) => {
+  test("InputEvent: reads dataTransfer just before inputType in the jsdom dictionary order", () => {
+    const expected = readOrder(theirs.InputEvent);
+    const actual = readOrder(ours.InputEvent);
+    expect(expected.length).toBeGreaterThan(2);
+    expect(actual.filter((member) => expected.includes(member))).toEqual(expected);
+    // The pinned jsdom version omits dataTransfer. Check its position separately.
+    const shared = expected.filter((member) => member !== "dataTransfer");
+    expect(actual).toEqual(shared.toSpliced(shared.indexOf("inputType"), 0, "dataTransfer"));
+  });
+
+  // EventModifierInit's members before MouseEventInit's / KeyboardEventInit's; UIEventInit's
+  // `detail` before `view`; PointerEventInit alphabetically.
+  test.each([
+    ["MouseEvent", "clientX", "altKey"],
+    ["KeyboardEvent", "key", "charCode"],
+    ["PointerEvent", "pointerId", "altitudeAngle"],
+    ["UIEvent", "view", "detail"],
+    ["TouchEvent", "touches", "changedTouches"],
+  ])("%s: a throwing getter for %s is preceded by %s", (name, later, first) => {
+    const throwing = () => {
       const dict: Record<string, unknown> = {};
-      for (const m of members) {
-        Object.defineProperty(dict, m, {
+      for (const member of [later, first]) {
+        Object.defineProperty(dict, member, {
           get() {
-            throw new Error(m);
+            throw new Error(member);
           },
           enumerable: true,
         });
       }
       return dict;
     };
-    // EventModifierInit's members before MouseEventInit's / KeyboardEventInit's; UIEventInit's
-    // `detail` before `view`; PointerEventInit alphabetically.
-    for (const [name, members] of [
-      ["MouseEvent", ["clientX", "altKey"]],
-      ["KeyboardEvent", ["key", "charCode"]],
-      ["PointerEvent", ["pointerId", "altitudeAngle"]],
-      ["UIEvent", ["view", "detail"]],
-      ["TouchEvent", ["touches", "changedTouches"]],
-    ] as const) {
-      const expected = thrownBy(() => new theirs[name]("x", throwing([...members])));
-      expect(expected).toBe(members[1]);
-      expect(thrownBy(() => new ours[name]("x", throwing([...members])))).toBe(expected);
-    }
+    const error = expect.objectContaining({ message: first });
+    expect(() => new theirs[name]("x", throwing())).toThrow(error);
+    expect(() => new ours[name]("x", throwing())).toThrow(error);
   });
 
   test("the type is converted before the dictionary is validated — https://webidl.spec.whatwg.org/#es-overloads", () => {
@@ -111,60 +114,65 @@ describe("dictionary member order (differential vs jsdom) — https://webidl.spe
     // jsdom: "parameter 1 is a symbol, which cannot be converted to a string." (not the
     // dictionary error) — ours words it like V8 but fails on the same argument.
     const notADict = 5 as unknown as object;
-    expect(thrownBy(() => new theirs.UIEvent(sym, notADict))).toMatch(/parameter 1/);
-    expect(thrownBy(() => new ours.UIEvent(sym, notADict))).toMatch(/Symbol/);
-    expect(thrownBy(() => new ours.UIEvent(sym, notADict))).not.toMatch(/Init/);
+    expect(() => new theirs.UIEvent(sym, notADict)).toThrow(/parameter 1/);
+    expect(() => new ours.UIEvent(sym, notADict)).toThrow(/Symbol/);
+    expect(() => new ours.UIEvent(sym, notADict)).not.toThrow(/Init/);
   });
 });
 
 describe("constructor errors name the constructed interface — https://webidl.spec.whatwg.org/#dfn-create-exception", () => {
-  test("missing argument and non-object dictionary (differential vs jsdom for the former)", () => {
-    for (const name of ["UIEvent", "MouseEvent", "PointerEvent", "KeyboardEvent", "InputEvent", "CustomEvent"]) {
-      const expected = thrownBy(() => new (theirs[name] as unknown as new () => object)());
-      expect(expected).toBe(`Failed to construct '${name}': 1 argument required, but only 0 present.`);
-      expect(thrownBy(() => new (ours[name] as unknown as new () => object)())).toBe(expected);
-      expect(thrownBy(() => new ours[name]("x", 5 as never))).toBe(
-        `Failed to construct '${name}': The provided value is not of type '${name}Init'.`,
+  test.each(["UIEvent", "MouseEvent", "PointerEvent", "KeyboardEvent", "InputEvent", "CustomEvent"])(
+    "%s: missing argument and non-object dictionary (differential vs jsdom for the former)",
+    (name) => {
+      const missing = expect.objectContaining({
+        message: `Failed to construct '${name}': 1 argument required, but only 0 present.`,
+      });
+      expect(() => new (theirs[name] as unknown as new () => object)()).toThrow(missing);
+      expect(() => new (ours[name] as unknown as new () => object)()).toThrow(missing);
+      expect(() => new ours[name]("x", 5 as never)).toThrow(
+        expect.objectContaining({
+          message: `Failed to construct '${name}': The provided value is not of type '${name}Init'.`,
+        }),
       );
-    }
+    },
+  );
+
+  test.each([
+    ["PointerEvent", "clientX", NaN, "is not a finite floating-point value."],
+    ["MouseEvent", "screenY", "abc", "is not a finite floating-point value."],
+    ["WheelEvent", "deltaZ", Infinity, "is not a finite floating-point value."],
+    ["PointerEvent", "pressure", 1e40, "is outside the range of a float."],
+    ["PointerEvent", "width", NaN, "is not a finite floating-point value."],
+    ["ProgressEvent", "loaded", NaN, "is not a finite floating-point value."],
+  ] as const)("%s: conversion failure for %s names the member and interface", (name, member, value, reason) => {
+    expect(() => new ours[name]("x", { [member]: value })).toThrow(
+      expect.objectContaining({ message: `Failed to construct '${name}': member ${member} ${reason}` }),
+    );
   });
 
-  test("member conversion failures carry the member and the interface (lazily read from new.target)", () => {
-    expect(thrownBy(() => new ours.PointerEvent("x", { clientX: NaN }))).toBe(
-      "Failed to construct 'PointerEvent': member clientX is not a finite floating-point value.",
-    );
-    expect(thrownBy(() => new ours.MouseEvent("x", { screenY: "abc" as never }))).toBe(
-      "Failed to construct 'MouseEvent': member screenY is not a finite floating-point value.",
-    );
-    expect(thrownBy(() => new ours.WheelEvent("x", { deltaZ: Infinity }))).toBe(
-      "Failed to construct 'WheelEvent': member deltaZ is not a finite floating-point value.",
-    );
-    expect(thrownBy(() => new ours.PointerEvent("x", { pressure: 1e40 }))).toBe(
-      "Failed to construct 'PointerEvent': member pressure is outside the range of a float.",
-    );
-    expect(thrownBy(() => new ours.PointerEvent("x", { width: NaN }))).toBe(
-      "Failed to construct 'PointerEvent': member width is not a finite floating-point value.",
-    );
-    expect(thrownBy(() => new ours.ProgressEvent("x", { loaded: NaN }))).toBe(
-      "Failed to construct 'ProgressEvent': member loaded is not a finite floating-point value.",
-    );
-    for (const name of ["UIEvent", "FocusEvent", "MouseEvent", "PointerEvent", "KeyboardEvent", "WheelEvent"]) {
-      const expected = thrownBy(() => new theirs[name]("x", { view: 1 }));
-      expect(expected).toBe(`Failed to construct '${name}': member view is not of type Window.`);
-      expect(thrownBy(() => new ours[name]("x", { view: {} }))).toBe(expected);
-    }
-  });
+  test.each(["UIEvent", "FocusEvent", "MouseEvent", "PointerEvent", "KeyboardEvent", "WheelEvent"])(
+    "%s: a non-Window view throws the same error as jsdom",
+    (name) => {
+      const error = expect.objectContaining({
+        message: `Failed to construct '${name}': member view is not of type Window.`,
+      });
+      expect(() => new theirs[name]("x", { view: 1 })).toThrow(error);
+      expect(() => new ours[name]("x", { view: {} })).toThrow(error);
+    },
+  );
 
   test("a subclass constructed with new reports its own name", () => {
     class Sub extends ctrlDom.PointerEvent {}
-    expect(thrownBy(() => new (Sub as unknown as new () => object)())).toBe(
-      "Failed to construct 'Sub': 1 argument required, but only 0 present.",
+    expect(() => new (Sub as unknown as new () => object)()).toThrow(
+      expect.objectContaining({ message: "Failed to construct 'Sub': 1 argument required, but only 0 present." }),
     );
-    expect(thrownBy(() => new Sub("x", { clientX: NaN }))).toBe(
-      "Failed to construct 'Sub': member clientX is not a finite floating-point value.",
+    expect(() => new Sub("x", { clientX: NaN })).toThrow(
+      expect.objectContaining({
+        message: "Failed to construct 'Sub': member clientX is not a finite floating-point value.",
+      }),
     );
-    expect(thrownBy(() => new Sub("x", { view: {} as never }))).toBe(
-      "Failed to construct 'Sub': member view is not of type Window.",
+    expect(() => new Sub("x", { view: {} as never })).toThrow(
+      expect.objectContaining({ message: "Failed to construct 'Sub': member view is not of type Window." }),
     );
   });
 });

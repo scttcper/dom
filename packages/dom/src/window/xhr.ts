@@ -988,6 +988,19 @@ function finalMime(s: XhrState): Mime | null {
   return (contentType === null ? null : parseMime(contentType)) ?? parseMime("text/xml");
 }
 
+/**
+ * https://xhr.spec.whatwg.org/#final-charset steps 1–4: the response's charset, unless the
+ * override MIME type names one of its own. `overrideMimeType("text/plain")` changes the type and
+ * keeps the charset the server sent.
+ */
+function finalCharset(s: XhrState): string | null {
+  const override = s.overrideMime === null ? null : (parseMime(s.overrideMime)?.charset ?? null);
+  if (override !== null) return override;
+  let contentType: string | null = null;
+  for (const [n, v] of s.responseHeaders) if (n === "content-type") contentType = v;
+  return contentType === null ? null : (parseMime(contentType)?.charset ?? null);
+}
+
 function bytes(s: XhrState): Uint8Array {
   return (s.bytesCache ??= s.chunks.length === 1 ? s.chunks[0] : Buffer.concat(s.chunks));
 }
@@ -1008,7 +1021,7 @@ function decode(data: Uint8Array, label: string | null): string {
 function text(s: XhrState): string {
   if (s.error) return "";
   if (s.textCache !== null) return s.textCache;
-  const value = decode(bytes(s), finalMime(s)?.charset ?? null);
+  const value = decode(bytes(s), finalCharset(s));
   if (s.state === DONE) s.textCache = value;
   return value;
 }
@@ -1035,7 +1048,7 @@ function documentResponse(s: XhrState): Document | null {
   const html = mime.essence === "text/html";
   // Step 4: HTML is only parsed for responseType "document".
   if ((!html && !isXMLMime(mime.essence)) || (html && s.responseType === "")) return null;
-  const source = decode(bytes(s), mime.charset);
+  const source = decode(bytes(s), finalCharset(s));
   if (html) {
     const doc = Document._createHTML(null, s.responseURL);
     parseDocument(source, doc);

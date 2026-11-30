@@ -15,7 +15,7 @@
  * [LegacyUnforgeable] accessor, so WPT dom/events/Event-isTrusted.any.js (same getter on every
  * instance) is a known failure; its observable value is pinned below instead.
  */
-import { describe, expect, test } from "vitest";
+import { beforeAll, describe, expect, onTestFinished, test } from "vitest";
 // Vitest's own serializer (pretty-format + default plugins), used for snapshots and
 // `toHaveBeenCalledWith` / `toEqual` diff output.
 import { stringify } from "vitest/internal/browser";
@@ -64,8 +64,18 @@ function forInKeys(o: object): string[] {
 }
 
 describe("Event object shape (differential vs jsdom) — https://webidl.spec.whatwg.org/#es-attributes", () => {
-  const ours = setup().window as unknown as Win;
-  const theirs = new JSDOM("").window as unknown as Win;
+  let ours: Win;
+  let theirs: Win;
+  beforeAll(() => {
+    const window = ctrlDom.createWindow();
+    const dom = new JSDOM("");
+    ours = window as unknown as Win;
+    theirs = dom.window as unknown as Win;
+    return () => {
+      window.close();
+      dom.window.close();
+    };
+  });
 
   for (const [name, init] of cases) {
     test(`${name}: own keys, pretty-format output and for...in keys match jsdom`, () => {
@@ -82,6 +92,7 @@ describe("Event object shape (differential vs jsdom) — https://webidl.spec.wha
   test("a mock-call snapshot of a dispatched click prints like jsdom", () => {
     const { document } = setup();
     const jsdomWindow = new JSDOM("").window;
+    onTestFinished(() => jsdomWindow.close());
     const jsdomCalls: unknown[] = [];
     const jel = jsdomWindow.document.createElement("button");
     jel.addEventListener("click", (e: unknown) => jsdomCalls.push(e));
@@ -102,8 +113,11 @@ describe("[LegacyUnforgeable] isTrusted — https://dom.spec.whatwg.org/#dom-eve
       expect(desc).toMatchObject({ value: false, enumerable: true });
       expect(Object.hasOwn(Ctor.prototype, "isTrusted")).toBe(false);
     }
-    const jsdomDesc = Object.getOwnPropertyDescriptor(new new JSDOM("").window.Event("x"), "isTrusted")!;
-    expect([jsdomDesc.enumerable, jsdomDesc.get!.call(new new JSDOM("").window.Event("x"))]).toEqual([true, false]);
+    const jsdomWindow = new JSDOM("").window;
+    onTestFinished(() => jsdomWindow.close());
+    const jsdomEvent = new jsdomWindow.Event("x");
+    const jsdomDesc = Object.getOwnPropertyDescriptor(jsdomEvent, "isTrusted")!;
+    expect([jsdomDesc.enumerable, jsdomDesc.get!.call(jsdomEvent)]).toEqual([true, false]);
     expect(setup().document.createEvent("MouseEvent").isTrusted).toBe(false);
   });
 

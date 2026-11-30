@@ -4,23 +4,30 @@
  * Spec:
  *   - Selection API — https://w3c.github.io/selection-api/#selection-interface
  *   - live ranges — https://dom.spec.whatwg.org/#concept-live-range
+ *   - StaticRange — https://dom.spec.whatwg.org/#interface-staticrange
  *   - Range.toString — https://dom.spec.whatwg.org/#dom-range-stringifier
  *   - createContextualFragment — https://html.spec.whatwg.org/#dom-range-createcontextualfragment
+ *   - CSSOM View Range geometry — https://drafts.csswg.org/cssom-view/#extensions-to-the-range-interface
  */
-import { beforeEach, describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, onTestFinished, test, vi } from "vitest";
 import { createWindow, installGlobals, Range, StaticRange, type Document } from "@ctrl/dom";
 import { VirtualClock, installClock } from "@ctrl/dom/internal";
+import { $ranges } from "../../src/keys.ts";
 import { liveRangeCount } from "../../src/traversal/live.ts";
 
+let window: ReturnType<typeof createWindow>;
 let document: Document;
 
 beforeEach(() => {
-  document = createWindow().document;
+  window = createWindow();
+  document = window.document;
 });
+afterEach(() => window.close());
 
 describe("Selection — https://w3c.github.io/selection-api/#selection-interface", () => {
-  test("selectionchange is a task that runs before a 0 ms timer set after the change, also on a clock that skips idle time (https://w3c.github.io/selection-api/#scheduling-selectionhange-event)", async () => {
-    for (const skip of [false, true]) {
+  test.each([false, true])(
+    "selectionchange runs after microtasks and before a 0 ms timer (skip idle time: %s, https://w3c.github.io/selection-api/#scheduling-selectionhange-event)",
+    async (skip) => {
       const window = createWindow();
       // A scratch global with the window installed and its timers on the clock, as in the environments.
       const g = { Date, performance } as unknown as Record<PropertyKey, unknown>;
@@ -32,11 +39,17 @@ describe("Selection — https://w3c.github.io/selection-api/#selection-interface
         const log: string[] = [];
         doc.addEventListener("selectionchange", () => log.push("selectionchange"));
         doc.body!.innerHTML = "<p>hi</p>";
+        const selection = doc.getSelection()!;
+        const select = () => selection.selectAllChildren(doc.body!);
+        const clear = () => selection.removeAllRanges();
         // A few rounds (each a change: select, then clear): on the skipping clock a real timer lost
         // this race only some of the time.
-        for (let round = 0; round < 5; round++) {
-          if (round % 2 === 0) doc.getSelection()!.selectAllChildren(doc.body!);
-          else doc.getSelection()!.removeAllRanges();
+        for (const move of [select, clear, select, clear, select]) {
+          const beforeMove = log.length;
+          move();
+          expect(log).toHaveLength(beforeMove);
+          await Promise.resolve();
+          expect(log).toHaveLength(beforeMove);
           await new Promise<void>((resolve) => setTimeout(resolve, 0));
           log.push("timer");
         }
@@ -46,8 +59,8 @@ describe("Selection — https://w3c.github.io/selection-api/#selection-interface
         uninstallGlobals();
         window.close();
       }
-    }
-  });
+    },
+  );
 
   test("selectionchange fires once per task for moves that change the boundary points, and not for a move to where the selection already is (https://w3c.github.io/selection-api/#selectionchange-event)", async () => {
     const window = createWindow();
@@ -161,12 +174,13 @@ describe("live ranges — https://dom.spec.whatwg.org/#concept-live-range", () =
     const selection = document.getSelection()!;
     const text = (i: number) => list.children[i]!.firstChild!;
 
-    // Caret moves, as a focus change or a keystroke makes them: each replaces the selection's range.
+    // Crossing subtrees bypasses the in-place fast path. Stay below the registry's registration
+    // sweep threshold so the replaced entries are present until the mutation walks the registry.
     const before = liveRangeCount;
-    for (let i = 0; i < 500; i++) selection.collapse(text(i % 5), 0);
-    // Removing a row a caret has been in walks the document's ranges.
+    for (let i = 0; i < 5; i++) selection.setBaseAndExtent(text(i), 0, text(5), 1);
+    expect(liveRangeCount - before).toBe(5);
     list.removeChild(list.children[4]!);
-    // The 499 replaced ranges are gone from the list without waiting for a GC.
+    // The four replaced ranges are gone from the list without waiting for a GC.
     expect(liveRangeCount - before).toBe(1);
 
     // Handed out: the caller may keep it, so it has to follow mutations after it is replaced.
@@ -197,15 +211,18 @@ describe("live ranges — https://dom.spec.whatwg.org/#concept-live-range", () =
     const text = (i: number) => list.childNodes[i]!.firstChild!;
     const selection = document.getSelection()!;
     const before = liveRangeCount;
-    for (let i = 0; i < 300; i++) {
+    const move = (i: number, collapse: "collapseToStart" | "collapseToEnd") => {
       selection.collapse(text(i % 3), i % 4);
       selection.extend(text((i + 1) % 3), 2);
-      if (i % 2 === 0) selection.collapseToStart();
-      else selection.collapseToEnd();
+      selection[collapse]();
       selection.selectAllChildren(list.childNodes[i % 3]!);
       // Anchor and focus in one node or in siblings, as user-event sets a caret. (Across subtrees
       // it builds a new range, which leaves the list at the next mutation: the first test above.)
       selection.setBaseAndExtent(text(2), 1, text(2), 3);
+    };
+    for (let i = 0; i < 300; i += 2) {
+      move(i, "collapseToStart");
+      move(i + 1, "collapseToEnd");
     }
     expect(liveRangeCount - before).toBe(1);
     // And that one range is where the last move put it, and still live.
@@ -279,7 +296,9 @@ describe("live ranges — https://dom.spec.whatwg.org/#concept-live-range", () =
     const [stays, leaves] = [...document.body!.childNodes];
     const selection = document.getSelection()!;
     selection.collapse(leaves!.firstChild!, 2);
-    const other = createWindow().document;
+    const otherWindow = createWindow();
+    onTestFinished(() => otherWindow.close());
+    const other = otherWindow.document;
     // Adopting removes the node first: the caret moves to (body, 1) and stays in this document.
     other.adoptNode(leaves!);
     expect([selection.anchorNode, selection.anchorOffset]).toEqual([document.body, 1]);
@@ -315,14 +334,29 @@ describe("live ranges — https://dom.spec.whatwg.org/#concept-live-range", () =
   });
 
   test("ranges are registered per document, so other documents' mutations do not scan them", () => {
-    const before = liveRangeCount;
-    const other = createWindow().document;
+    const otherWindow = createWindow();
+    onTestFinished(() => otherWindow.close());
+    const other = otherWindow.document;
     const r = other.createRange();
-    expect(liveRangeCount).toBe(before + 1);
-    document.body!.append("x");
-    expect(r.startContainer).toBe(other);
+    const { refs } = other[$ranges] as { refs: WeakRef<Range>[] };
+    expect(refs[0]!.deref()).toBe(r);
+    const deref = vi.spyOn(refs[0]!, "deref");
+    try {
+      const text = document.createTextNode("abc");
+      document.body!.append(text);
+      const local = document.createRange();
+      local.setStart(text, 1);
+      local.collapse(true);
+      text.insertData(0, "x");
+      expect(local.startOffset).toBe(2);
+      expect(deref).not.toHaveBeenCalled();
+    } finally {
+      deref.mockRestore();
+    }
   });
+});
 
+describe("StaticRange — https://dom.spec.whatwg.org/#interface-staticrange", () => {
   test("StaticRange is not live and validates its containers", () => {
     const text = document.createTextNode("abc");
     const s = new StaticRange({ startContainer: text, startOffset: 1, endContainer: text, endOffset: 2 });
@@ -332,14 +366,32 @@ describe("live ranges — https://dom.spec.whatwg.org/#concept-live-range", () =
       () => new StaticRange({ startContainer: document.doctype!, startOffset: 0, endContainer: text, endOffset: 0 }),
     ).toThrow(expect.objectContaining({ name: "InvalidNodeTypeError" }));
   });
+});
 
-  test("toString, createContextualFragment, zero geometry", () => {
+describe("Range stringifier — https://dom.spec.whatwg.org/#dom-range-stringifier", () => {
+  test("toString joins the text in the range in tree order", () => {
     document.body!.innerHTML = "<p>one <b>two</b> three</p>";
     const range = new Range();
     range.selectNodeContents(document.body!.firstChild!);
     expect(range.toString()).toBe("one two three");
+  });
+});
+
+describe("createContextualFragment — https://html.spec.whatwg.org/#dom-range-createcontextualfragment", () => {
+  test("parses markup into a fragment", () => {
+    document.body!.innerHTML = "<p>one <b>two</b> three</p>";
+    const range = new Range();
+    range.selectNodeContents(document.body!.firstChild!);
     const frag = range.createContextualFragment("<i>x</i>");
     expect(frag.firstChild!.nodeName).toBe("I");
+  });
+});
+
+describe("Extensions to the Range Interface without layout — https://drafts.csswg.org/cssom-view/#extensions-to-the-range-interface", () => {
+  test("getBoundingClientRect returns zero width by default", () => {
+    document.body!.innerHTML = "<p>one <b>two</b> three</p>";
+    const range = new Range();
+    range.selectNodeContents(document.body!.firstChild!);
     expect(range.getBoundingClientRect().width).toBe(0);
   });
 });

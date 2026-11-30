@@ -42,12 +42,15 @@ describe("operations on the host global — https://webidl.spec.whatwg.org/#dfn-
     const { window, global } = installed();
     const sandbox = window.document.createElement("iframe");
     window.document.head!.appendChild(sandbox);
-    const impl = (sandbox as unknown as { contentWindow: Record<string, AnyFn> }).contentWindow.requestAnimationFrame;
+    const impl = (sandbox as unknown as { contentWindow: Window }).contentWindow.requestAnimationFrame;
     window.document.head!.removeChild(sandbox);
+    const other = createWindow();
+    cleanup.push(() => other.close());
     const raf = impl.bind(global);
     const spy = vi.fn();
     const id = raf(spy);
     expect(id).toBeGreaterThan(0);
+    other.cancelAnimationFrame(id);
     vi.advanceTimersByTime(16);
     expect(spy).toHaveBeenCalledTimes(1);
   });
@@ -55,9 +58,12 @@ describe("operations on the host global — https://webidl.spec.whatwg.org/#dfn-
   test("Window.prototype methods accept the global they are installed on", () => {
     vi.useFakeTimers();
     const { window, global } = installed();
+    const other = createWindow();
+    cleanup.push(() => other.close());
     const proto = Object.getPrototypeOf(window) as Record<string, AnyFn>;
     proto.scrollTo.call(global, 0, 40);
     expect(window.scrollY).toBe(40);
+    expect(other.scrollY).toBe(0);
     expect((proto.matchMedia.call(global, "(min-width: 1px)") as { matches: boolean }).matches).toBe(true);
     const spy = vi.fn();
     proto.setTimeout.call(global, spy, 5);

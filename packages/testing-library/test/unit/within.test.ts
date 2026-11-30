@@ -61,6 +61,15 @@ describe("within() — https://github.com/testing-library/dom-testing-library/bl
     } finally {
       delete q.getByCustom;
     }
+    // Use the last key so restoring it also preserves the original enumeration order.
+    const lastKey = "queryByTestId";
+    const lastQuery = q[lastKey];
+    try {
+      delete q[lastKey];
+      expect(Object.hasOwn(within(el), lastKey)).toBe(false);
+    } finally {
+      q[lastKey] = lastQuery;
+    }
     const keys = Object.keys(within(el));
     expect(keys).toEqual(Object.keys(queries));
   });

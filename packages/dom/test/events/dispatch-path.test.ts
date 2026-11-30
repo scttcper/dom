@@ -7,14 +7,22 @@
  *   https://dom.spec.whatwg.org/#concept-event-dispatch (steps 5-6: the path; 6.4-6.5, 6.9.5.1: activation target)
  *   https://dom.spec.whatwg.org/#concept-event-listener-invoke (steps 1-3: target/relatedTarget per struct; 6: the listener list clone)
  *   https://dom.spec.whatwg.org/#get-the-parent
- * HTML: https://html.spec.whatwg.org/#user-validity (set by a `change` dispatched at the control)
+ * HTML: https://html.spec.whatwg.org/#user-validity
  *
  * Differential where jsdom implements the behavior: the scenario runs on both windows and the
  * observable log must match.
  */
-import { beforeEach, describe, expect, test } from "vitest";
+import { beforeEach, describe, expect, onTestFinished, test, vi } from "vitest";
 import { JSDOM } from "jsdom";
-import { Event, MouseEvent, type Document, type Element, type Window } from "@ctrl/dom";
+import {
+  Event,
+  MouseEvent,
+  type Document,
+  type Element,
+  type HTMLFormElement,
+  type HTMLInputElement,
+  type Window,
+} from "@ctrl/dom";
 import { setup } from "./helpers.ts";
 
 /** A window with its event constructors (ours and jsdom's are cast to it). */
@@ -35,8 +43,12 @@ type Scenario = (w: EventWindow, d: Document) => unknown;
 function differential(scenario: Scenario): void {
   const ours = scenario(window, document);
   const dom = new JSDOM("");
-  const theirs = scenario(dom.window as unknown as EventWindow, dom.window.document as unknown as Document);
-  expect(ours).toEqual(theirs);
+  try {
+    const theirs = scenario(dom.window as unknown as EventWindow, dom.window.document as unknown as Document);
+    expect(ours).toEqual(theirs);
+  } finally {
+    dom.window.close();
+  }
 }
 
 describe("listener lists are read per invoke — https://dom.spec.whatwg.org/#concept-event-listener-invoke", () => {
@@ -96,26 +108,34 @@ describe("listener lists are read per invoke — https://dom.spec.whatwg.org/#co
     });
   });
 
-  test("an event type nothing has ever listened for still runs activation behavior and reaches event.target", () => {
-    const checkbox = document.body!.appendChild(document.createElement("input"));
-    checkbox.setAttribute("type", "checkbox");
-    const event = new MouseEvent("click", { bubbles: true });
-    // "click" has listeners elsewhere in this process; use a path with none for this document
-    // and an event type with a unique name for the no-listener pass itself.
-    expect(checkbox.dispatchEvent(event)).toBe(true);
-    expect((checkbox as unknown as { checked: boolean }).checked).toBe(true);
-    expect(event.target).toBe(checkbox);
-    const never = new window.Event("never-listened-for-anywhere-" + Math.random(), { bubbles: true });
-    expect(checkbox.dispatchEvent(never)).toBe(true);
-    expect(never.target).toBe(checkbox);
-    expect(never.eventPhase).toBe(0);
+  test("unsubscribed platform event types still set target and run click activation", async () => {
+    // The platform type IDs are module state, and other tests register click listeners.
+    vi.resetModules();
+    const { createWindow, Event, MouseEvent } = await import("@ctrl/dom");
+    const { typeIdOf } = await import("../../src/events/listeners.ts");
+    const fresh = createWindow();
+    onTestFinished(() => fresh.close());
+    const checkbox = fresh.document.body!.appendChild(fresh.document.createElement("input") as HTMLInputElement);
+    checkbox.type = "checkbox";
+    expect(checkbox.checked).toBe(false);
+    expect(typeIdOf("click")).toBe(-1);
+    const click = new MouseEvent("click", { bubbles: true });
+    expect(checkbox.dispatchEvent(click)).toBe(true);
+    expect(checkbox.checked).toBe(true);
+    expect(click.target).toBe(checkbox);
+
+    expect(typeIdOf("dragexit")).toBe(-1);
+    const dragExit = new Event("dragexit", { bubbles: true });
+    expect(checkbox.dispatchEvent(dragExit)).toBe(true);
+    expect(dragExit.target).toBe(checkbox);
+    expect(dragExit.eventPhase).toBe(Event.NONE);
   });
 });
 
 describe("per-struct relatedTarget — https://dom.spec.whatwg.org/#concept-event-listener-invoke", () => {
   test("steps 1-3: every item's listener sees the relatedTarget; an event without one dispatched next sees null on every item", () => {
     differential((w, d) => {
-      const log: string[] = [];
+      const log: [string, number, string | null | undefined][] = [];
       const a = d.body!.appendChild(d.createElement("div"));
       const b = a.appendChild(d.createElement("div"));
       const c = b.appendChild(d.createElement("span"));
@@ -127,42 +147,43 @@ describe("per-struct relatedTarget — https://dom.spec.whatwg.org/#concept-even
         ["b", b],
         ["c", c],
       ] as const) {
-        el.addEventListener("mouseover", (e) =>
-          log.push(`${name}: ${String((e as unknown as { relatedTarget: Element | null }).relatedTarget?.localName)}`),
-        );
-        el.addEventListener("mouseover", (e) =>
-          log.push(
-            `${name} capture: ${String((e as unknown as { relatedTarget: Element | null }).relatedTarget?.localName)}`,
-          ),
-        );
+        const record = (label: string) => (e: Event) => {
+          const { relatedTarget } = e as MouseEvent;
+          log.push([label, e.eventPhase, relatedTarget == null ? relatedTarget : (relatedTarget as Element).localName]);
+        };
+        el.addEventListener("mouseover", record(name));
+        el.addEventListener("mouseover", record(`${name} capture`), true);
       }
       c.dispatchEvent(new w.MouseEvent("mouseover", { bubbles: true, relatedTarget: other }));
       c.dispatchEvent(new w.MouseEvent("mouseover", { bubbles: true }));
+      expect(log).toHaveLength(20);
       return log;
     });
   });
 
-  test("steps 1-3: a path deeper than any dispatched before reads null, not undefined, for relatedTarget and touch targets", () => {
+  test("steps 1-3: deep paths expose the correct relatedTarget and null touch targets in listeners", () => {
     let leaf: Element = document.body!;
     const deepen = (n: number) => {
       for (let i = 0; i < n; i++) leaf = leaf.appendChild(document.createElement("div"));
     };
-    let seen: unknown = "not run";
-    document.addEventListener("x", (e) => (seen = (e as unknown as { relatedTarget: unknown }).relatedTarget));
+    const seen: unknown[][] = [];
+    document.addEventListener("x", (e) => seen.push([(e as MouseEvent).relatedTarget, e._s.touchTargets]));
     // A plain Event first grows the path stack to this depth, then a MouseEvent reads it.
     deepen(200);
-    leaf.dispatchEvent(new window.Event("x", { bubbles: true }));
-    let mouse = new MouseEvent("x", { bubbles: true });
-    leaf.dispatchEvent(mouse);
-    expect(seen).toBe(null);
-    expect(mouse.relatedTarget).toBe(null);
-    // And a MouseEvent growing it itself.
+    leaf.dispatchEvent(new window.Event("prime", { bubbles: true }));
+    const plain = new MouseEvent("x", { bubbles: true });
+    leaf.dispatchEvent(plain);
+    expect(plain.relatedTarget).toBeNull();
+    // A non-null relatedTarget makes dispatch write every slot while growing the path.
     deepen(100);
-    seen = "not run";
-    mouse = new MouseEvent("x", { bubbles: true });
-    leaf.dispatchEvent(mouse);
-    expect(seen).toBe(null);
-    expect(mouse.relatedTarget).toBe(null);
+    const other = document.body!.appendChild(document.createElement("p"));
+    const withRelatedTarget = new MouseEvent("x", { bubbles: true, relatedTarget: other });
+    leaf.dispatchEvent(withRelatedTarget);
+    expect(withRelatedTarget.relatedTarget).toBe(other);
+    expect(seen).toStrictEqual([
+      [null, null],
+      [other, null],
+    ]);
   });
 
   test("after dispatch event.target is the target even when no listener ran (bubbling and not)", () => {
@@ -191,7 +212,9 @@ describe("get the parent — https://dom.spec.whatwg.org/#get-the-parent", () =>
     });
   });
 
-  test("a change event dispatched at a form control sets its user validity before listeners run (https://html.spec.whatwg.org/#user-validity)", () => {
+  test("compatibility: a synthetic change at a form control sets its user validity before listeners run (https://html.spec.whatwg.org/#user-validity)", () => {
+    // HTML sets user validity on a user commit. Here user-event and fireEvent simulate edits
+    // with synthetic change events, which count as commits (docs/deviations.md, Forms).
     document.body!.innerHTML = `<form><input id=i required><select id=s required><option id=o value="">-</option></select><textarea id=t required></textarea></form>`;
     const byId = (id: string) => document.getElementById(id)!;
     const seen: Record<string, boolean> = {};
@@ -209,22 +232,24 @@ describe("get the parent — https://dom.spec.whatwg.org/#get-the-parent", () =>
 
 describe("activation target — https://dom.spec.whatwg.org/#concept-event-dispatch", () => {
   test("steps 6.5 and 6.9.5.1: the hook is only read on elements that can have activation behavior", () => {
-    // A <div> cannot have activation behavior in HTML; a hook installed on one is never read.
+    // A <div> cannot have activation behavior in HTML.
     const div = document.body!.appendChild(document.createElement("div"));
-    let activated = 0;
-    Object.defineProperty(div, "_hasActivationBehavior", { value: true });
-    Object.defineProperty(div, "_activationBehavior", { value: () => activated++ });
+    const divLookup = vi.fn(() => false);
+    Object.defineProperty(div, "_hasActivationBehavior", { get: divLookup });
     div.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     div.appendChild(document.createElement("span")).dispatchEvent(new MouseEvent("click", { bubbles: true }));
-    expect(activated).toBe(0);
+    expect(divLookup).not.toHaveBeenCalled();
     // A <form> is a Proxy for its named controls: a click through it must not look the hook up
     // as a control name either.
-    const form = document.body!.appendChild(document.createElement("form"));
+    const form = document.body!.appendChild(document.createElement("form") as HTMLFormElement);
     const input = form.appendChild(document.createElement("input"));
     input.setAttribute("name", "_hasActivationBehavior");
+    expect(Reflect.get(form, "_hasActivationBehavior")).toBe(input);
+    using namedLookup = vi.spyOn(form, "_namedProperty");
     expect(
       form.appendChild(document.createElement("span")).dispatchEvent(new MouseEvent("click", { bubbles: true })),
     ).toBe(true);
+    expect(namedLookup).not.toHaveBeenCalledWith("_hasActivationBehavior");
   });
 
   test("step 6.9.5.1: a label inside a form still activates (nearest activation-capable ancestor)", () => {

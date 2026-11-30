@@ -169,16 +169,18 @@ describe("buildReport: a transaction per test file", () => {
       ),
       spans: tests.flatMap((t, i) => [
         span(`case-${i}`, "test.case", t.name, 1000 + i / 1000, 1000 + (i + 1) / 1000),
-        ...Array.from({ length: 3 }, (_, j) =>
+        ...Array.from({ length: 2 + (i % 3) }, (_, j) =>
           span(`${i}-${j}`, "react.render", "render(<A />)", 1000 + i / 1000, 1000 + i / 1000, `case-${i}`),
         ),
       ]),
     };
     const report = buildReport(file(tests, data), options());
     expect(report.traces).toBe(1);
-    const [root, part] = payloads(report);
-    // 400 tests × (1 test span + 3 under it) = 1600 spans: 250 tests per transaction.
-    expect(root.spans).toHaveLength(1000);
+    const transactions = payloads(report);
+    expect(transactions).toHaveLength(2);
+    const [root, part] = transactions;
+    // Groups have 3, 4 or 5 spans. A cut at 1000 would split the 4-span group starting at 999.
+    expect(root.spans).toHaveLength(999);
     expect(part.spans).toHaveLength(600);
     expect(part.contexts.trace).toMatchObject({
       trace_id: root.contexts.trace.trace_id,
@@ -186,9 +188,16 @@ describe("buildReport: a transaction per test file", () => {
       data: { "test.part": 2, "test.parts": 2 },
     });
     expect(part.transaction).toBe("src/signup.test.tsx (part 2 of 2)");
-    for (const tx of [root, part]) {
-      const ids = new Set(tx.spans.map((s: any) => s.span_id).concat(tx.contexts.trace.span_id));
-      for (const s of tx.spans) expect(ids.has(s.parent_span_id)).toBe(true);
+    const originalParents = new Map(data.spans.map((s) => [s.span_id, s.parent_span_id]));
+    expect(transactions.flatMap((tx) => tx.spans.map((s: CollectedSpan) => s.span_id)).sort()).toEqual(
+      [...originalParents.keys()].sort(),
+    );
+    for (const tx of transactions) {
+      const ids = new Set(tx.spans.map((s: CollectedSpan) => s.span_id).concat(tx.contexts.trace.span_id));
+      for (const s of tx.spans) {
+        expect(s.parent_span_id).toBe(originalParents.get(s.span_id) ?? tx.contexts.trace.span_id);
+        expect(ids.has(s.parent_span_id)).toBe(true);
+      }
     }
     // The file's transaction spans the whole file.
     expect(root.timestamp).toBeGreaterThanOrEqual(part.timestamp);
@@ -304,6 +313,11 @@ describe("buildReport: an issue per failing test", () => {
   test("a test that failed on every attempt reports its last attempt's error, the one its page is from", () => {
     const data = collected([
       {
+        error: { message: "loading failed" },
+        attachments: [{ filename: "page.html", contentType: "text/html", data: "<body>loading</body>" }],
+        contexts: {},
+      },
+      {
         error: { message: "save failed" },
         attachments: [{ filename: "page.html", contentType: "text/html", data: "<body>saving</body>" }],
         contexts: {},
@@ -314,7 +328,11 @@ describe("buildReport: an issue per failing test", () => {
       retries: 1,
       errors: [{ message: "loading failed" }, { message: "save failed" }],
     });
-    expect(payloads(buildReport(file([failing], data), options()))[1].exception.values[0].value).toBe("save failed");
+    const report = buildReport(file([failing], data), options());
+    expect(payloads(report)[1].exception.values[0].value).toBe("save failed");
+    expect(
+      report.envelopes[1].items.find((item) => item.type === "attachment" && item.filename === "page.html"),
+    ).toMatchObject({ payload: "<body>saving</body>" });
   });
 
   test("an error whose name the runner lost (Jest's results) takes it from the worker's capture", () => {

@@ -253,6 +253,8 @@ test('if you switch from fake timers to real timers during the wait period you g
   expect(error.stack).toMatch(__dirname)
 })
 
+// DIVERGENCE(ctrl-dom): test/setup.ts disposes the real timers and observer
+// after both real-to-fake tests exercise the upstream early rejection path.
 test('if you switch from real timers to fake timers during the wait period you get an error', async () => {
   const waitForError = waitFor(() => {
     throw new Error('this error message does not matter...')

@@ -231,6 +231,8 @@ describe("collector: spans from the tracing channel, under the runner's", () => 
     const { spans } = await asTest(collector, () => {
       for (let i = 0; i < 50; i++) traceSync("custom.op", `step ${i}`, () => {});
     });
+    expect(spans.filter((s) => s.op === "custom.op")).toHaveLength(50);
+    expect(spans).toHaveLength(51);
     for (const span of spans) expect(span.span_id).toMatch(/^[0-9a-f]{16}$/);
     expect(new Set(spans.map((s) => s.span_id)).size).toBe(spans.length);
   });

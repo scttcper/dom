@@ -20,15 +20,12 @@ type Probe = {
   attr?: string;
   values: unknown[];
   init?: Record<string, string>;
-  /** jsdom lacks or misreflects this attribute: spec-derived expectation (same shape as `reflect()` output). */
-  spec?: { expected: unknown[]; link: string; reason: string };
-  fix?: { fix: (obs: any) => unknown; link: string; reason: string };
-};
+} & Pick<DifferentialOptions, "jsdomDeviation" | "jsdomFix">;
 
 /** One expected `reflect()` row: setting `set` via the property yields `prop`/`attr`, and setting the attribute yields `viaAttr`. */
 const row = (set: unknown, prop: unknown, attr: string | null, viaAttr: unknown, threw: string | null = null) => ({
   viaProp: { set: String(set), prop, attr, threw },
-  viaAttr: typeof set === "string" ? viaAttr : "n/a",
+  viaAttr,
 });
 
 const URL_DEFAULT = "http://localhost/";
@@ -82,9 +79,9 @@ const probes: Probe[] = [
     prop: "inputMode",
     attr: "inputmode",
     values: ["numeric", "bogus"],
-    spec: {
+    jsdomDeviation: {
       expected: [{ default: "" }, row("numeric", "numeric", "numeric", "numeric"), row("bogus", "", "bogus", "")],
-      link: "https://html.spec.whatwg.org/#dom-inputmode (limited to only known values)",
+      spec: "https://html.spec.whatwg.org/#dom-inputmode (limited to only known values)",
       reason: "jsdom reflects inputMode without limiting it to known values",
     },
   },
@@ -93,9 +90,9 @@ const probes: Probe[] = [
     prop: "enterKeyHint",
     attr: "enterkeyhint",
     values: ["send", "bogus"],
-    spec: {
+    jsdomDeviation: {
       expected: [{ default: "" }, row("send", "send", "send", "send"), row("bogus", "", "bogus", "")],
-      link: "https://html.spec.whatwg.org/#dom-enterkeyhint (limited to only known values)",
+      spec: "https://html.spec.whatwg.org/#dom-enterkeyhint (limited to only known values)",
       reason: JSDOM_MISSING,
     },
   },
@@ -108,13 +105,13 @@ const probes: Probe[] = [
     prop: "formAction",
     attr: "formaction",
     values: ["/submit", ""],
-    spec: {
+    jsdomDeviation: {
       expected: [
         { default: URL_DEFAULT },
         row("/submit", URL_DEFAULT + "submit", "/submit", URL_DEFAULT + "submit"),
         row("", URL_DEFAULT, "", URL_DEFAULT),
       ],
-      link: "https://html.spec.whatwg.org/#dom-fs-formaction (missing or empty → document URL)",
+      spec: "https://html.spec.whatwg.org/#dom-fs-formaction (missing or empty → document URL)",
       reason: JSDOM_MISSING,
     },
   },
@@ -123,7 +120,7 @@ const probes: Probe[] = [
     prop: "formMethod",
     attr: "formmethod",
     values: ["POST", "dialog", "bogus", ""],
-    spec: {
+    jsdomDeviation: {
       expected: [
         { default: "" },
         row("POST", "post", "POST", "post"),
@@ -131,7 +128,7 @@ const probes: Probe[] = [
         row("bogus", "get", "bogus", "get"),
         row("", "get", "", "get"),
       ],
-      link: "https://html.spec.whatwg.org/#dom-fs-formmethod (limited to only known values; missing default none, invalid default GET)",
+      spec: "https://html.spec.whatwg.org/#dom-fs-formmethod (limited to only known values; missing default none, invalid default GET)",
       reason: JSDOM_MISSING,
     },
   },
@@ -140,13 +137,13 @@ const probes: Probe[] = [
     prop: "formEnctype",
     attr: "formenctype",
     values: ["multipart/form-data", "bogus"],
-    spec: {
+    jsdomDeviation: {
       expected: [
         { default: "" },
         row("multipart/form-data", "multipart/form-data", "multipart/form-data", "multipart/form-data"),
         row("bogus", "application/x-www-form-urlencoded", "bogus", "application/x-www-form-urlencoded"),
       ],
-      link: "https://html.spec.whatwg.org/#dom-fs-formenctype (limited to only known values; invalid default urlencoded)",
+      spec: "https://html.spec.whatwg.org/#dom-fs-formenctype (limited to only known values; invalid default urlencoded)",
       reason: JSDOM_MISSING,
     },
   },
@@ -155,21 +152,23 @@ const probes: Probe[] = [
   {
     tag: "input",
     prop: "height",
+    init: { type: "image" },
     values: [10, -5, "20"],
-    spec: {
-      // Getter returns the rendered/natural image height, 0 when no image (always, here); setter reflects as unsigned long.
-      expected: [{ default: 0 }, row(10, 0, "10", 0), row(-5, 0, "0", 0), row("20", 0, "20", 0)],
-      link: "https://html.spec.whatwg.org/#dom-input-height",
+    jsdomDeviation: {
+      // With no rendered image, the getter uses the dimension attribute and falls back to 0.
+      expected: [{ default: 0 }, row(10, 10, "10", "n/a"), row(-5, 0, "0", "n/a"), row("20", 20, "20", 20)],
+      spec: "https://html.spec.whatwg.org/#dom-input-height",
       reason: JSDOM_MISSING,
     },
   },
   {
     tag: "input",
     prop: "width",
-    values: [10, "x"],
-    spec: {
-      expected: [{ default: 0 }, row(10, 0, "10", 0), row("x", 0, "0", 0)],
-      link: "https://html.spec.whatwg.org/#dom-input-width",
+    init: { type: "image" },
+    values: [10, "20", "x"],
+    jsdomDeviation: {
+      expected: [{ default: 0 }, row(10, 10, "10", "n/a"), row("20", 20, "20", 20), row("x", 0, "0", 0)],
+      spec: "https://html.spec.whatwg.org/#dom-input-width",
       reason: JSDOM_MISSING,
     },
   },
@@ -187,12 +186,12 @@ const probes: Probe[] = [
     prop: "encoding",
     attr: "enctype",
     values: ["text/plain"],
-    spec: {
+    jsdomDeviation: {
       expected: [
         { default: "application/x-www-form-urlencoded" },
         row("text/plain", "text/plain", "text/plain", "text/plain"),
       ],
-      link: "https://html.spec.whatwg.org/#dom-form-encoding",
+      spec: "https://html.spec.whatwg.org/#dom-form-encoding",
       reason: JSDOM_MISSING,
     },
   },
@@ -203,14 +202,14 @@ const probes: Probe[] = [
     tag: "form",
     prop: "autocomplete",
     values: ["off", "bogus", "ON"],
-    spec: {
+    jsdomDeviation: {
       expected: [
         { default: "on" },
         row("off", "off", "off", "off"),
         row("bogus", "on", "bogus", "on"),
         row("ON", "on", "ON", "on"),
       ],
-      link: "https://html.spec.whatwg.org/#dom-form-autocomplete (limited to only known values; default on)",
+      spec: "https://html.spec.whatwg.org/#dom-form-autocomplete (limited to only known values; default on)",
       reason: JSDOM_MISSING,
     },
   },
@@ -219,9 +218,9 @@ const probes: Probe[] = [
     tag: "form",
     prop: "rel",
     values: ["noopener"],
-    spec: {
+    jsdomDeviation: {
       expected: [{ default: "" }, row("noopener", "noopener", "noopener", "noopener")],
-      link: "https://html.spec.whatwg.org/#dom-form-rel",
+      spec: "https://html.spec.whatwg.org/#dom-form-rel",
       reason: JSDOM_MISSING,
     },
   },
@@ -230,13 +229,16 @@ const probes: Probe[] = [
     tag: "button",
     prop: "type",
     values: ["button", "RESET", "bogus", "", "submit"],
-    fix: {
+    jsdomFix: {
       // Reflection setters store the given string verbatim; jsdom canonicalizes it.
-      fix: (obs: Array<{ viaProp?: { set: string; attr: string | null } }>) => {
-        for (const r of obs) if (r.viaProp) r.viaProp.attr = r.viaProp.set;
-        return obs;
+      fix: ([initial, ...rows]: [
+        { default: unknown },
+        ...Array<{ viaProp: { set: string; attr: string | null } }>,
+      ]) => {
+        for (const { viaProp } of rows) viaProp.attr = viaProp.set;
+        return [initial, ...rows];
       },
-      link: "https://html.spec.whatwg.org/#dom-button-type (reflect, limited to only known values: setter sets the content attribute to the new value)",
+      spec: "https://html.spec.whatwg.org/#dom-button-type (reflect, limited to only known values: setter sets the content attribute to the new value)",
       reason: "jsdom's button.type setter writes the canonical keyword instead of the given value",
     },
   },
@@ -246,9 +248,9 @@ const probes: Probe[] = [
     prop: "formMethod",
     attr: "formmethod",
     values: ["post", "nope"],
-    spec: {
+    jsdomDeviation: {
       expected: [{ default: "" }, row("post", "post", "post", "post"), row("nope", "get", "nope", "get")],
-      link: "https://html.spec.whatwg.org/#dom-fs-formmethod",
+      spec: "https://html.spec.whatwg.org/#dom-fs-formmethod",
       reason: JSDOM_MISSING,
     },
   },
@@ -257,9 +259,9 @@ const probes: Probe[] = [
     prop: "formAction",
     attr: "formaction",
     values: ["x"],
-    spec: {
+    jsdomDeviation: {
       expected: [{ default: URL_DEFAULT }, row("x", URL_DEFAULT + "x", "x", URL_DEFAULT + "x")],
-      link: "https://html.spec.whatwg.org/#dom-fs-formaction",
+      spec: "https://html.spec.whatwg.org/#dom-fs-formaction",
       reason: JSDOM_MISSING,
     },
   },
@@ -271,9 +273,9 @@ const probes: Probe[] = [
     tag: "select",
     prop: "autocomplete",
     values: ["off"],
-    spec: {
+    jsdomDeviation: {
       expected: [{ default: "" }, row("off", "off", "off", "off")],
-      link: "https://html.spec.whatwg.org/#dom-fe-autocomplete (IDL-exposed autofill value)",
+      spec: "https://html.spec.whatwg.org/#dom-fe-autocomplete (IDL-exposed autofill value)",
       reason: JSDOM_MISSING,
     },
   },
@@ -309,12 +311,7 @@ const probes: Probe[] = [
 
 describe("reflection — https://html.spec.whatwg.org/#reflecting-content-attributes-in-idl-attributes", () => {
   for (const p of probes) {
-    const options: DifferentialOptions = p.spec
-      ? { jsdomDeviation: { expected: p.spec.expected, spec: p.spec.link, reason: p.spec.reason } }
-      : p.fix
-        ? { jsdomFix: { fix: p.fix.fix, spec: p.fix.link, reason: p.fix.reason } }
-        : {};
-    differential(`${p.tag}.${p.prop}`, (w) => reflect(w, p), options);
+    differential(`${p.tag}.${p.prop}`, (w) => reflect(w, p), p);
   }
 
   differential("output.htmlFor is a DOMTokenList reflecting for", (w) => {

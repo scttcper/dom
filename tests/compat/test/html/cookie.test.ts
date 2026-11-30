@@ -64,8 +64,9 @@ describe("document.cookie — https://html.spec.whatwg.org/#dom-document-cookie"
 
   differential("setter converts its argument to a string", (w) => {
     w.document.cookie = 42;
+    const afterNumber = w.document.cookie;
     w.document.cookie = null;
-    return w.document.cookie;
+    return { afterNumber, afterNull: w.document.cookie };
   });
 
   differential("longer paths are listed first", (w) => {

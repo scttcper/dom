@@ -24,7 +24,6 @@ export interface Lib {
   waitForElementToBeRemoved: any;
   prettyDOM: any;
   act: any;
-  cleanup: any;
   matchers: Record<string, (...args: any[]) => { pass: boolean; message: () => string }>;
 }
 
@@ -141,12 +140,11 @@ function SignupForm({ onSubmit }: { onSubmit: (values: Record<string, unknown>) 
   );
 }
 
-function Loader() {
+function Loader({ promise }: { promise: Promise<string> }) {
   const [data, setData] = React.useState<string | null>(null);
   React.useEffect(() => {
-    const id = setTimeout(() => setData("Loaded!"), 20);
-    return () => clearTimeout(id);
-  }, []);
+    void promise.then(setData);
+  }, [promise]);
   return data === null ? <div role="status">Loading...</div> : <h1>{data}</h1>;
 }
 
@@ -208,7 +206,7 @@ function Table() {
 
 function useCounter(initial: number) {
   const [n, setN] = React.useState(initial);
-  return { n, inc: () => setN((x) => x + 1) };
+  return { start: initial, n, inc: () => setN((x) => x + 1) };
 }
 
 export const scenarios: Record<string, Scenario> = {
@@ -258,13 +256,21 @@ export const scenarios: Record<string, Scenario> = {
   },
 
   async "async-findBy-waitFor"(t, { render, screen, waitFor, waitForElementToBeRemoved }) {
-    render(<Loader />);
+    const initial = Promise.withResolvers<string>();
+    const { rerender } = render(<Loader promise={initial.promise} />);
     t.match("toBeInTheDocument", screen.getByRole("status"));
-    await waitForElementToBeRemoved(() => screen.queryByRole("status"));
+    const removed = waitForElementToBeRemoved(() => screen.queryByRole("status"));
+    initial.resolve("Loaded!");
+    await removed;
     const heading = await screen.findByRole("heading", { level: 1 });
     t.match("toHaveTextContent", heading, "Loaded!");
-    await waitFor(() => expect(screen.getByText("Loaded!")).toBeTruthy());
     t.dom("loaded");
+
+    const next = Promise.withResolvers<string>();
+    rerender(<Loader key="next" promise={next.promise} />);
+    const waited = waitFor(() => screen.getByText("Updated!"));
+    next.resolve("Updated!");
+    t.log("waitFor returned", (await waited)?.textContent);
   },
 
   "visibility-style-aria-state"(t, { render, screen, fireEvent }) {
@@ -345,25 +351,31 @@ export const scenarios: Record<string, Scenario> = {
       initialProps: { start: 5 },
     });
     act(() => result.current.inc());
-    t.log("hook after inc", result.current.n);
+    t.log("hook after inc", { start: result.current.start, n: result.current.n });
     rerenderHook({ start: 100 });
-    t.log("hook after rerender", result.current.n);
+    t.log("hook after rerender", { start: result.current.start, n: result.current.n });
   },
 
   async "act-warnings"(t, { render }) {
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const update = Promise.withResolvers<void>();
     try {
       function Late() {
         const [v, setV] = React.useState(0);
         React.useEffect(() => {
-          Promise.resolve().then(() => setV(1));
+          void update.promise.then(() => setV(1));
         }, []);
         return <span>{v}</span>;
       }
       render(<Late />);
       t.log("console.error before flush", spy.mock.calls.length);
-      // React warns from the effect's promise callback: keep console.error mocked until it ran.
-      await new Promise((resolve) => setTimeout(resolve, 0));
+      update.resolve();
+      // The effect registered its update before this await attaches to the same promise.
+      await update.promise;
+      t.log(
+        "console.error after update",
+        spy.mock.calls.map(([format, component]) => String(format).split("\n", 1)[0].replace("%s", String(component))),
+      );
     } finally {
       spy.mockRestore();
     }

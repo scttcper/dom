@@ -15,8 +15,9 @@
  *   CSS Color 4 — https://drafts.csswg.org/css-color-4/#resolving-color-values (with `cssComputedColors: "rgb"`;
  *     the default keeps the author's serialization, docs/deviations.md)
  */
-import { beforeEach, describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { createWindow, type Document, type Window } from "@ctrl/dom";
+import { setComputedColorMode } from "../../src/css/cascade.ts";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 let window: Window;
@@ -25,6 +26,7 @@ beforeEach(() => {
   window = createWindow();
   document = window.document;
 });
+afterEach(() => window.close());
 
 function setup(head: string, body: string): void {
   document.head!.innerHTML = head;
@@ -66,10 +68,10 @@ describe("cascade sorting order — https://drafts.csswg.org/css-cascade-5/#casc
 
   test(":where() contributes zero specificity; :is() the most specific argument", () => {
     setup(
-      `<style>p { color: red } :where(#x) { color: green } :is(#y, p) { background-color: blue } #y { background-color: yellow }</style>`,
-      `<p id="x">x</p><p id="y">y</p>`,
+      `<style>p { color: red } :where(#x) { color: green } :is(#unused, p) { background-color: blue } .target { background-color: yellow }</style>`,
+      `<p id="x">x</p><p class="target">y</p>`,
     );
-    expect([cs("#x", "color"), cs("#y", "background-color")]).toEqual(["red", "yellow"]);
+    expect([cs("#x", "color"), cs(".target", "background-color")]).toEqual(["red", "blue"]);
   });
 
   test("layers: important declarations in an earlier layer beat later layers and unlayered ones", () => {
@@ -82,7 +84,7 @@ describe("cascade sorting order — https://drafts.csswg.org/css-cascade-5/#casc
 });
 
 describe("initial values — https://drafts.csswg.org/css-cascade-5/#initial-values", () => {
-  test("non-inherited properties without declarations take their initial value", () => {
+  test("properties take their initial value when no declaration applies to the element or its ancestors", () => {
     setup("", `<div>x</div>`);
     const values = [
       "position",
@@ -367,9 +369,11 @@ describe("custom properties — https://drafts.csswg.org/css-variables-2/", () =
 
 describe('resolving color values (cssComputedColors: "rgb") — https://drafts.csswg.org/css-color-4/#resolving-color-values', () => {
   beforeEach(() => {
-    window = createWindow({ cssComputedColors: "rgb" } as any);
+    window.close();
+    window = createWindow({ cssComputedColors: "rgb" });
     document = window.document;
   });
+  afterEach(() => setComputedColorMode("specified"));
 
   test("hex notation: 3, 4, 6 and 8 digits; 8-bit alpha serializes as the shortest decimal that maps back to the same byte (https://drafts.csswg.org/css-color-4/#hex-notation)", () => {
     setup(

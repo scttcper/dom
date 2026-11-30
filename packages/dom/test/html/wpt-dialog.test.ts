@@ -10,16 +10,19 @@
  *   - method=dialog submission: https://html.spec.whatwg.org/#concept-form-submit
  * Original tests: https://github.com/web-platform-tests/wpt/tree/master/html/semantics/interactive-elements/the-dialog-element
  */
+import { HTMLDialogElement } from "@ctrl/dom";
 import { defineWPT } from "../wpt/harness.ts";
 
-// dialog-close.html redefines HTMLDialogElement.prototype.returnValue (interface objects are
-// shared across windows), so it is registered last.
 defineWPT("html/semantics/interactive-elements/the-dialog-element/abspos-dialog-layout.html");
 defineWPT("html/semantics/interactive-elements/the-dialog-element/child-sequential-focus.html");
 defineWPT("html/semantics/interactive-elements/the-dialog-element/dialog-active-document.html");
 defineWPT("html/semantics/interactive-elements/the-dialog-element/dialog-autofocus-just-once.html");
 defineWPT("html/semantics/interactive-elements/the-dialog-element/dialog-close-event-async.html");
 defineWPT("html/semantics/interactive-elements/the-dialog-element/dialog-close-event.html");
+// Interface objects are shared across windows, so restore the setter redefined by this fixture.
+defineWPT("html/semantics/interactive-elements/the-dialog-element/dialog-close.html", "", {
+  restoreProperties: [[HTMLDialogElement.prototype, "returnValue"]],
+});
 defineWPT("html/semantics/interactive-elements/the-dialog-element/dialog-enabled.html");
 defineWPT(
   "html/semantics/interactive-elements/the-dialog-element/dialog-focus-previous-outside.html",
@@ -52,4 +55,3 @@ defineWPT(
 defineWPT("html/semantics/interactive-elements/the-dialog-element/submit-dialog-close-event.html");
 defineWPT("html/semantics/interactive-elements/the-dialog-element/synthetic-click-inert.html");
 defineWPT("html/semantics/interactive-elements/the-dialog-element/toggle-events.html");
-defineWPT("html/semantics/interactive-elements/the-dialog-element/dialog-close.html");

@@ -15,10 +15,11 @@
  * and Blink's RuleSet tag buckets (tag dispatch of selector lists). The differential section
  * compares against jsdom (@asamuzakjp/dom-selector).
  */
-import { beforeEach, describe, expect, test } from "vitest";
+import { beforeEach, describe, expect, onTestFinished, test } from "vitest";
 import { JSDOM } from "jsdom";
-import { createWindow, type Document } from "@ctrl/dom";
+import { createWindow, type Document, type Element } from "@ctrl/dom";
 import { compileSelectorList } from "../../src/selectors/internal.ts";
+import { createTestWindow } from "../create-test-window.ts";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnyEl = any;
@@ -98,8 +99,11 @@ describe("id-rooted querySelectorAll (WebKit SelectorQuery) — https://dom.spec
   });
 
   test("the id element outside the root's tree path: nothing", () => {
-    document.body!.innerHTML = markup + `<p id=other><li id=l5></li></p>`;
-    expect($$("#a li", document.getElementById("other"))).toEqual([]);
+    document.body!.innerHTML = markup + `<ul id=other><li id=l5></li></ul>`;
+    const other = document.getElementById("other")!;
+    expect(other.querySelector("li")?.id).toBe("l5");
+    expect(other.querySelector("#a li")).toBeNull();
+    expect($$("#a li", other)).toEqual([]);
   });
 
   test("duplicate ids fall back to the full walk", () => {
@@ -202,33 +206,53 @@ describe("[id=…] from the id index — https://drafts.csswg.org/selectors-4/#a
     '[id="out"]',
     '[id="none"]',
   ];
-  for (const quirks of [false, true]) {
-    test.each(selectors)(`%s${quirks ? " (quirks)" : ""}`, (sel) => {
-      const html = `${quirks ? "" : "<!doctype html>"}<body>${fixture}</body>`;
-      const jsdom = new JSDOM(html).window.document;
-      const ours = createWindow({ html }).document as AnyEl;
-      expect(ours.compatMode).toBe(jsdom.compatMode);
-      for (const root of ["document", "root"]) {
-        const [j, o] = root === "document" ? [jsdom, ours] : [jsdom.getElementById(root), ours.getElementById(root)];
-        expect(o.querySelectorAll(sel).length).toBe(j.querySelectorAll(sel).length);
-        expect(o.querySelector(sel)?.outerHTML ?? null).toBe(j.querySelector(sel)?.outerHTML ?? null);
-      }
-    });
-  }
+  const roots = [
+    { name: "document", getRoot: (doc: AnyEl) => doc },
+    { name: "#root", getRoot: (doc: AnyEl) => doc.getElementById("root") },
+  ];
+  describe.each([
+    { mode: "standards", doctype: "<!doctype html>" },
+    { mode: "quirks", doctype: "" },
+  ])("$mode mode", ({ doctype }) => {
+    test.each(selectors.flatMap((selector) => roots.map((root) => ({ selector, ...root }))))(
+      "$selector gives the same matches as jsdom from $name",
+      ({ selector, getRoot }) => {
+        const html = `${doctype}<body>${fixture}</body>`;
+        const jsdomWindow = new JSDOM(html).window;
+        onTestFinished(() => jsdomWindow.close());
+        const jsdom = jsdomWindow.document;
+        const ours = createTestWindow({ html }).document;
+        expect(ours.compatMode).toBe(jsdom.compatMode);
+        const j = getRoot(jsdom);
+        const o = getRoot(ours);
+        expect(j).not.toBeNull();
+        expect(o).not.toBeNull();
+        expect(o.querySelectorAll(selector).length).toBe(j.querySelectorAll(selector).length);
+        expect(o.querySelector(selector)?.outerHTML ?? null).toBe(j.querySelector(selector)?.outerHTML ?? null);
+      },
+    );
+  });
 
-  test("a lookup during connection sees later siblings before their IDs are indexed", () => {
+  test("#id and [id=…] lookups during connection see a later sibling before its ID is indexed", () => {
     const container = document.createElement("section");
     const input = document.createElement("input");
     const target = document.createElement("span");
     target.id = "later";
     container.append(input, target);
     const connected = input._connectedSteps.bind(input);
+    const lookups: (Element | null)[][] = [];
     input._connectedSteps = () => {
       connected();
-      expect(container.querySelector("#later")).toBe(target);
-      expect(document.querySelector("#later")).toBe(target);
+      lookups.push([
+        container.querySelector("#later"),
+        document.querySelector("#later"),
+        container.querySelector('[id="later"]'),
+        document.querySelector('[id="later"]'),
+      ]);
     };
     document.body!.append(container);
+    expect(lookups).toHaveLength(1);
+    for (const found of lookups[0]) expect(found).toBe(target);
   });
 
   test("a detached root and a shadow root resolve their own descendants", () => {
@@ -334,8 +358,7 @@ describe("differential: the same selectors on jsdom", () => {
     // outside the root (`list.querySelectorAll("#app li")` is [] there, though matches() is true
     // for each li — https://dom.spec.whatwg.org/#scope-match-a-selectors-string matches against
     // the whole tree). The id-rooted section above pins those cases.
-    for (const el of jsdom.querySelectorAll("*")) {
-      if (el.id === "") continue;
+    for (const el of jsdom.querySelectorAll('[id]:not([id=""])')) {
       expect([el.id, ours.getElementById(el.id).matches(sel)]).toEqual([el.id, el.matches(sel)]);
     }
   });

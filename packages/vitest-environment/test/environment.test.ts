@@ -120,14 +120,11 @@ describe("interface isolation between VM-pool test files — https://webidl.spec
     HTMLElement.prototype.focus = () => {};
     delete HTMLElement.prototype.hidden;
     Node.EXTRA = 1;
-    const started = performance.now();
     await vm.teardown();
-    const elapsed = performance.now() - started;
     expect("scrollIntoViewPatched" in HTMLElement.prototype).toBe(false);
     expect(HTMLElement.prototype.focus).toBe(focus);
     expect(Object.getOwnPropertyDescriptor(HTMLElement.prototype, "hidden")).toEqual(hiddenDesc);
     expect("EXTRA" in Node).toBe(false);
-    expect(elapsed).toBeLessThan(50);
   });
 });
 

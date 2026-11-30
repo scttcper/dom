@@ -15,7 +15,7 @@
  * shows after particular mutation sequences, so this replays seeded random sequences on both
  * implementations and compares every range and the selection after each step.
  */
-import { describe, expect, test } from "vitest";
+import { describe, expect, onTestFinished, test } from "vitest";
 import { JSDOM } from "jsdom";
 import { createWindow } from "@ctrl/dom";
 
@@ -47,7 +47,7 @@ function ops(seed: number, count: number, kinds = TREE_OPS): Op[] {
   return out;
 }
 
-/** Runs `ops` and returns one line per step: every range and the selection, as node indices. */
+/** Runs `ops` and returns one line per step: every range and the selection, with stable node IDs. */
 function replay(win: any, steps: Op[]): string[] {
   const d = win.document;
   const root = d.createElement("div");
@@ -60,6 +60,24 @@ function replay(win: any, steps: Op[]): string[] {
     for (const c of n.childNodes) walk(c);
   };
   walk(root);
+  // Keep observation IDs separate from the pool of nodes the generator can pick.
+  const ids = new Map<unknown, string>([
+    [d, "document"],
+    [d.documentElement, "html"],
+    [d.head, "head"],
+    [d.body, "body"],
+    [d.doctype, "doctype"],
+    ...nodes.map((node, i): [unknown, string] => [node, `initial-${i}`]),
+  ]);
+  const at = (node: any): string => {
+    if (node === null) return "null";
+    const id = ids.get(node);
+    if (id === undefined)
+      throw new Error(
+        `Unregistered boundary ${node?.nodeName} (${node?.data}) at step ${log.length}: ${steps[log.length]}`,
+      );
+    return id;
+  };
   const len = (n: any): number => (n.nodeType === 3 ? n.data.length : n.childNodes.length);
   const ranges: any[] = [];
   const log: string[] = [];
@@ -70,7 +88,7 @@ function replay(win: any, steps: Op[]): string[] {
     const sel = win.getSelection();
     return sel.rangeCount === 0 || (sel.anchorNode.isConnected && sel.focusNode.isConnected);
   };
-  for (const [op, a, b, c] of steps) {
+  for (const [step, [op, a, b, c]] of steps.entries()) {
     const x = nodes[a % nodes.length];
     const y = nodes[b % nodes.length];
     let line = "";
@@ -95,14 +113,25 @@ function replay(win: any, steps: Op[]): string[] {
           if (x.nodeType === 3) x.data = "zz" + c;
           break;
         case 5:
-          if (x.nodeType === 3 && x.data.length > 1) nodes.push(x.splitText(1));
+          if (x.nodeType === 3 && x.data.length > 1) {
+            const tail = x.splitText(1);
+            nodes.push(tail);
+            ids.set(tail, `split-${step}`);
+          }
           break;
         case 6:
           if (x.nodeType === 3) x.deleteData(1, 2);
           break;
         case 7: {
           const f = d.createDocumentFragment();
-          f.append(x, y);
+          ids.set(f, `fragment-${step}`);
+          // Spell out the staging fragment used by append(x, y) so it has an ID even
+          // after its children have been moved and a live boundary still points into it.
+          const staging = d.createDocumentFragment();
+          ids.set(staging, `append-staging-${step}`);
+          staging.appendChild(x);
+          staging.appendChild(y);
+          f.appendChild(staging);
           nodes[(a + b) % nodes.length].appendChild(f);
           break;
         }
@@ -112,7 +141,10 @@ function replay(win: any, steps: Op[]): string[] {
           if (x.nodeType === 3) x.insertData(Math.min(c, x.data.length), "ins");
           break;
         case 9:
-          if (x.nodeType === 1) x.textContent = "t" + c;
+          if (x.nodeType === 1) {
+            x.textContent = "t" + c;
+            ids.set(x.firstChild, `replacement-text-${step}`);
+          }
           break;
         case 10:
           if (ranges.length !== 0) ranges[c % ranges.length].selectNodeContents(x);
@@ -121,7 +153,15 @@ function replay(win: any, steps: Op[]): string[] {
           if (movable()) win.getSelection().setBaseAndExtent(x, 0, y, 0);
           break;
         case 12:
-          if (ranges.length !== 0) ranges[c % ranges.length].insertNode(d.createTextNode("n" + c));
+          if (ranges.length !== 0) {
+            const range = ranges[c % ranges.length];
+            const start = range.startContainer;
+            const inserted = d.createTextNode("n" + c);
+            ids.set(inserted, `inserted-text-${step}`);
+            range.insertNode(inserted);
+            if (start.nodeType === 3 && inserted.nextSibling !== null)
+              ids.set(inserted.nextSibling, `insert-split-${step}`);
+          }
           break;
         // The selection's own moves. Its range is the selection's alone until getRangeAt() hands
         // it out, and @ctrl/dom then moves that one range in place (traversal/Selection.ts
@@ -163,7 +203,6 @@ function replay(win: any, steps: Op[]): string[] {
       line = `${e.name} `;
     }
     const sel = win.getSelection();
-    const at = (n: any): number => nodes.indexOf(n);
     line += ranges
       .map((r) => `${at(r.startContainer)}:${r.startOffset}-${at(r.endContainer)}:${r.endOffset}`)
       .join(",");
@@ -177,17 +216,17 @@ function replay(win: any, steps: Op[]): string[] {
 describe("live ranges under mutation — https://dom.spec.whatwg.org/#concept-live-range", () => {
   test("boundary points and the selection match jsdom after every step of 100 random 120-step sequences", () => {
     const ours = createWindow();
+    onTestFinished(() => ours.close());
     const jsdom = new JSDOM("<!doctype html><body></body>").window;
+    onTestFinished(() => jsdom.close());
+    expect.assertions(100);
     for (let seed = 1; seed <= 100; seed++) {
       const steps = ops(seed, 120);
       const a = replay(ours, steps);
       const b = replay(jsdom, steps);
       const i = a.findIndex((line, k) => line !== b[k]);
-      if (i !== -1)
-        expect({ seed, step: i, op: steps[i], ours: a[i] }).toEqual({ seed, step: i, op: steps[i], ours: b[i] });
+      expect(i, `Seed ${seed}, step ${i}, op ${steps[i]}: ${a[i]} vs ${b[i]}`).toBe(-1);
     }
-    ours.close();
-    jsdom.close();
   }, 30_000);
 
   // The sequences above only move the selection with setBaseAndExtent, which always makes a new
@@ -197,17 +236,17 @@ describe("live ranges under mutation — https://dom.spec.whatwg.org/#concept-li
   // that was handed out must not move with the selection any more.
   test("with the selection collapsing, extending, selecting and handing out its range between the mutations: 150 random 120-step sequences match jsdom", () => {
     const ours = createWindow();
+    onTestFinished(() => ours.close());
     const jsdom = new JSDOM("<!doctype html><body></body>").window;
+    onTestFinished(() => jsdom.close());
+    expect.assertions(150);
     for (let seed = 1001; seed <= 1150; seed++) {
       const steps = ops(seed, 120, ALL_OPS);
       const a = replay(ours, steps);
       const b = replay(jsdom, steps);
       const i = a.findIndex((line, k) => line !== b[k]);
-      if (i !== -1)
-        expect({ seed, step: i, op: steps[i], ours: a[i] }).toEqual({ seed, step: i, op: steps[i], ours: b[i] });
+      expect(i, `Seed ${seed}, step ${i}, op ${steps[i]}: ${a[i]} vs ${b[i]}`).toBe(-1);
     }
-    ours.close();
-    jsdom.close();
   }, 30_000);
 });
 

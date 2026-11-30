@@ -121,7 +121,10 @@ const handler: ProxyHandler<Target> = {
   },
   deleteProperty(t, key) {
     if (typeof key === "string") {
-      deleteNamed(t[OWNER], key);
+      // https://webidl.spec.whatwg.org/#legacy-platform-object-delete step 2: the deleter runs
+      // only for a supported property name. `delete dataset["keep-it"]` names no property
+      // (`data-keep-it` is `keepIt`), so it is an ordinary delete and the attribute stays.
+      if (getNamed(t[OWNER], key) !== undefined) deleteNamed(t[OWNER], key);
       return true;
     }
     if (key === OWNER) return true;

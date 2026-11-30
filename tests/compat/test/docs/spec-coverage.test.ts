@@ -26,9 +26,13 @@ describe("spec section URL normalization", () => {
       spec: "css:cssom",
       anchor: "dom-cssstylesheet-insertrule",
     });
-    expect(sectionOf("https://www.w3.org/TR/wai-aria-1.2/#button")).toEqual(
-      sectionOf("https://w3c.github.io/aria/#button"),
-    );
+    expect(sectionOf("https://www.w3.org/TR/2013/WD-cssom-20131205/#dom-cssstylesheet-insertrule")).toEqual({
+      spec: "css:cssom",
+      anchor: "dom-cssstylesheet-insertrule",
+    });
+    for (const url of ["https://www.w3.org/TR/wai-aria-1.2/#button", "https://w3c.github.io/aria/#button"]) {
+      expect(sectionOf(url)).toEqual({ spec: "w3c:aria", anchor: "button" });
+    }
   });
 
   test("links without a fragment, repositories and namespace URIs are not sections", () => {

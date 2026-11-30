@@ -35,7 +35,8 @@ import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { defineWPT, defineWPTDirectory, FIXTURES, JS_TEST } from "../wpt/harness.ts";
-import { createWindow, AnimationEvent, TransitionEvent } from "../../src/index.ts";
+import { AnimationEvent, TransitionEvent } from "../../src/index.ts";
+import { setup } from "./helpers.ts";
 
 /**
  * `.any.js` / `.window.js` tests of a vendored directory (defineWPTDirectory registers `.html`
@@ -99,12 +100,13 @@ describe("HTML §8.1.8.2 Event handlers on elements, Document objects, and Windo
     ["onwebkitanimationstart", "webkitAnimationStart", AnimationEvent],
     ["onwebkittransitionend", "webkitTransitionEnd", TransitionEvent],
   ] as const)("%s's event handler event type is the camel-cased %s", (handler, type, Ctor) => {
-    const div = createWindow().document.createElement("div") as unknown as Record<string, unknown> & {
+    const div = setup().document.createElement("div") as unknown as Record<string, unknown> & {
       dispatchEvent(e: unknown): boolean;
     };
     let calls = 0;
     div[handler] = () => calls++;
     div.dispatchEvent(new Ctor(type));
+    expect(calls).toBe(1);
     div.dispatchEvent(new Ctor(type.toLowerCase()));
     expect(calls).toBe(1);
   });

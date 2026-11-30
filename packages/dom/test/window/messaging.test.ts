@@ -34,7 +34,8 @@ function collect(): any[] {
 }
 
 describe("window post message steps — https://html.spec.whatwg.org/#window-post-message-steps", () => {
-  test('step 2: targetOrigin "/" means the caller\'s own origin', () => {
+  test('a window can post a message to itself using targetOrigin "/"', () => {
+    // This harness models self-posting. It derives the sender origin from the receiving Window.
     const events = collect();
     window.postMessage("same", "/");
     vi.runAllTimers();
@@ -49,7 +50,7 @@ describe("window post message steps — https://html.spec.whatwg.org/#window-pos
     expect(events.map((e) => e.data)).toEqual(["with path"]);
   });
 
-  test('the options dictionary form accepts targetOrigin (default "/") and transfer', () => {
+  test("the options dictionary uses targetOrigin and delivers a self-post when it is omitted", () => {
     const events = collect();
     window.postMessage("default origin", {});
     window.postMessage("star", { targetOrigin: "*" });

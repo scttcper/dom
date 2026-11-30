@@ -9,7 +9,7 @@
  * - Spec of record for the defaults: stock @testing-library/dom@10.4.2 on jsdom
  *   (https://github.com/testing-library/dom-testing-library), compared differentially.
  */
-import { afterEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { JSDOM } from "jsdom";
 import * as stock from "@testing-library/dom";
 import * as ours from "../../src/index.ts";
@@ -56,9 +56,13 @@ async function asyncMessageOf(run: () => Promise<unknown>): Promise<string> {
   throw new Error("did not throw");
 }
 
+beforeEach(() => {
+  vi.stubEnv("CTRL_DOM_DEBUG", undefined);
+  vi.stubEnv("CTRL_DOM_DEBUG_LINES", undefined);
+});
+
 afterEach(() => {
-  delete process.env.CTRL_DOM_DEBUG;
-  delete process.env.CTRL_DOM_DEBUG_LINES;
+  vi.unstubAllEnvs();
 });
 
 describe("defaults without CTRL_DOM_DEBUG are byte-identical to stock @testing-library/dom", () => {

@@ -44,7 +44,7 @@ function defineFace(): void {
 }
 
 describe("FACE submission value — https://html.spec.whatwg.org/#face-submission-value", () => {
-  test("setFormValue(string | FormData | File | null): a list of entries is appended as is, a value needs a name, null contributes nothing (https://html.spec.whatwg.org/#face-entry-construction, https://html.spec.whatwg.org/#face-state)", () => {
+  test("setFormValue(string | FormData | File | null): a list of entries is appended as is, a value needs a name, null removes an existing value (https://html.spec.whatwg.org/#face-entry-construction, https://html.spec.whatwg.org/#face-state)", () => {
     defineFace();
     w.document.body.innerHTML = `<form id=f><x-face id=a name=a></x-face><x-face id=b name=b></x-face><x-face id=c name=c></x-face><x-face id=d name=d></x-face><x-face id=e></x-face></form>`;
     $("a").internals.setFormValue("one", "restore-state");
@@ -53,6 +53,8 @@ describe("FACE submission value — https://html.spec.whatwg.org/#face-submissio
     fd.append("y", "2");
     $("b").internals.setFormValue(fd);
     $("c").internals.setFormValue(new w.File(["z"], "z.txt"));
+    $("d").internals.setFormValue("pending");
+    expect(new w.FormData($("f")).get("d")).toBe("pending");
     $("d").internals.setFormValue(null);
     $("e").internals.setFormValue("unnamed");
     expect(entries(new w.FormData($("f")))).toEqual([
@@ -89,23 +91,19 @@ describe("ElementInternals form and labels — https://html.spec.whatwg.org/#dom
     });
   });
 
-  test("form and labels throw NotSupportedError for a custom element that is not form-associated", () => {
-    w.customElements.define(
-      "x-plain",
-      class extends w.HTMLElement {
-        internals = (this as any).attachInternals();
-      },
-    );
-    const el = w.document.createElement("x-plain");
-    const read = (k: string) => {
-      try {
-        return describeNode(el.internals[k]);
-      } catch (e) {
-        return (e as Error).name;
-      }
-    };
-    expect([read("form"), read("labels")]).toEqual(["NotSupportedError", "NotSupportedError"]);
-  });
+  test.each(["form", "labels"])(
+    "%s throws NotSupportedError for a custom element that is not form-associated",
+    (property) => {
+      w.customElements.define(
+        "x-plain",
+        class extends w.HTMLElement {
+          internals = (this as any).attachInternals();
+        },
+      );
+      const { internals } = w.document.createElement("x-plain");
+      expect(() => internals[property]).toThrow(expect.objectContaining({ name: "NotSupportedError" }));
+    },
+  );
 });
 
 describe("autocomplete — https://html.spec.whatwg.org/#autofill-processing-model", () => {

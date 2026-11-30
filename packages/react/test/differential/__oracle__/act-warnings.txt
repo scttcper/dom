@@ -1,2 +1,7 @@
 ## console.error before flush
 0
+
+## console.error after update
+[
+  "An update to Late inside a test was not wrapped in act(...)."
+]

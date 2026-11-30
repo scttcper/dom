@@ -20,7 +20,9 @@ import { createWindow } from "@ctrl/dom";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Doc = any;
 
-const scenarios: Record<string, (d: Doc) => void> = {
+type Scenario = (d: Doc, recordCheckedness: () => void) => void;
+
+const scenarios: Record<string, Scenario> = {
   "insert subtree, two checked": (d) => {
     const div = d.createElement("div");
     div.innerHTML = "<input type=radio name=a checked id=x1><span><input type=radio name=a checked id=x2></span>";
@@ -53,22 +55,25 @@ const scenarios: Record<string, (d: Doc) => void> = {
     div.innerHTML = "<input type=radio name=a checked id=new>";
     d.getElementById("f").append(div);
   },
-  "form attribute membership": (d) => {
+  "changing the form attribute immediately unchecks the peer in the new group": (d, recordCheckedness) => {
     d.body.innerHTML =
       "<form id=f></form><input type=radio name=a form=f checked id=fa><input type=radio name=a checked id=nf>";
     d.getElementById("nf").setAttribute("form", "f");
+    recordCheckedness();
     d.getElementById("fa").checked = true;
   },
-  "name change": (d) => {
+  "changing the name immediately unchecks the peer in the new group": (d, recordCheckedness) => {
     d.body.innerHTML = "<input type=radio name=a checked id=a1><input type=radio name=b checked id=b1>";
     d.getElementById("b1").name = "a";
+    recordCheckedness();
     d.getElementById("a1").name = "";
     d.getElementById("a1").checked = true;
     d.getElementById("b1").checked = true;
   },
-  "type change": (d) => {
+  "changing to radio immediately unchecks the peer in the new group": (d, recordCheckedness) => {
     d.body.innerHTML = "<input type=radio name=a checked id=r><input type=checkbox name=a checked id=c>";
     d.getElementById("c").type = "radio";
+    recordCheckedness();
     d.getElementById("r").type = "text";
     d.getElementById("r").type = "radio";
     d.getElementById("r").checked = true;
@@ -126,10 +131,19 @@ describe("radio button group — https://html.spec.whatwg.org/#radio-button-grou
   for (const [name, run] of Object.entries(scenarios)) {
     test(name, () => {
       const jsdom = new JSDOM("<!doctype html><body></body>").window;
-      run(jsdom.document);
       const ours = createWindow({ url: "http://localhost/" });
-      run(ours.document);
-      expect(state(ours.document)).toBe(state(jsdom.document));
+      const checkedness = (doc: Doc) => {
+        const snapshots: string[] = [];
+        run(doc, () => snapshots.push(state(doc)));
+        snapshots.push(state(doc));
+        return snapshots;
+      };
+      try {
+        expect(checkedness(ours.document)).toEqual(checkedness(jsdom.document));
+      } finally {
+        ours.close();
+        jsdom.close();
+      }
     });
   }
 });

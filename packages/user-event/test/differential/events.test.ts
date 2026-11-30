@@ -5,9 +5,7 @@
  * Subjects:
  *   - @ctrl/dom/user-event on jsdom — the port itself must produce the same events, defaults and
  *     DOM state as upstream on the same DOM;
- *   - @ctrl/dom/user-event on @ctrl/dom — the target stack. Skipped (with the reason) until
- *     @ctrl/dom provides what the scenarios need (form controls, event dispatch with
- *     propagation, focus, Selection); see `ctrlDomUnsupportedReason()`.
+ *   - @ctrl/dom/user-event on @ctrl/dom — the same scenarios on the target stack.
  *
  * Each scenario builds a fresh window, attaches capture listeners on the document for every
  * event type user-event dispatches, runs the same API calls and records for each event: type,
@@ -17,6 +15,7 @@
  * scenarios that throw.
  */
 
+import {createWindow} from '@ctrl/dom'
 import {JSDOM} from 'jsdom'
 import {userEvent as stockUserEvent} from '@testing-library/user-event'
 import {describe, expect, test} from 'vitest'
@@ -391,7 +390,7 @@ const scenarios: Scenario[] = [
     },
   },
   {
-    name: 'keydown preventDefault blocks input; disabled elements get no events',
+    name: 'canceled keydown blocks input and a disabled button receives pointer events without mouse activation',
     html: `<input id="a"/><button id="b" disabled>b</button>`,
     run: async (user, doc) => {
       doc.getElementById('a')!.addEventListener('keydown', (e: Event) => {
@@ -563,126 +562,41 @@ describe('@ctrl/dom/user-event on jsdom vs stock @testing-library/user-event on 
 
 // --- @ctrl/dom ---------------------------------------------------------------------------
 
-type CtrlDomDom = {
-  createWindow(options?: {html?: string}): Window & {close?(): void}
-}
-
-async function loadCtrlDom(): Promise<CtrlDomDom | null> {
-  try {
-    return (await import('@ctrl/dom' as string)) as CtrlDomDom
-  } catch {
-    return null
-  }
-}
-
-const ctrlDom = await loadCtrlDom()
-
-/** Why the @ctrl/dom subject cannot run yet, or null when it can. */
-function ctrlDomUnsupportedReason(): string | null {
-  if (ctrlDom === null) return '@ctrl/dom failed to import'
-  try {
-    const win = ctrlDom.createWindow({
-      html: '<!doctype html><html><body><div><input id="a" value="x"></div></body></html>',
-    })
-    const w = win as unknown as Record<string, unknown>
-    const doc = win.document
-    for (const name of [
-      'KeyboardEvent',
-      'PointerEvent',
-      'MouseEvent',
-      'InputEvent',
-      'FocusEvent',
-      'HTMLElement',
-    ]) {
-      if (typeof w[name] !== 'function')
-        return `window.${name} missing (events / window agents)`
-    }
-    if (
-      typeof (w as {getComputedStyle?: unknown}).getComputedStyle !== 'function'
-    )
-      return 'window.getComputedStyle missing (css agent)'
-    if (typeof doc.getSelection !== 'function')
-      return 'document.getSelection missing (dom-core agent)'
-    const input = doc.getElementById('a') as HTMLInputElement | null
-    if (!input) return 'getElementById / parser not working'
-    if (input.value !== 'x' || typeof input.setSelectionRange !== 'function')
-      return 'HTMLInputElement value/selection API missing (html-forms agent)'
-    let bubbled = false
-    doc.addEventListener('test-bubble', () => (bubbled = true))
-    input.dispatchEvent(
-      new (w.Event as typeof Event)('test-bubble', {bubbles: true}),
-    )
-    if (!bubbled) return 'event propagation not implemented (events agent)'
-    input.focus()
-    if (doc.activeElement !== input)
-      return 'focus() does not update document.activeElement (html-elements agent)'
-    return null
-  } catch (e) {
-    return `probe threw: ${(e as Error).message}`
-  }
-}
-
-const ctrlDomReason = ctrlDomUnsupportedReason()
-
-/**
- * `pointer-events` is an inherited property (https://drafts.csswg.org/css-ui/#pointer-events-control),
- * so `getComputedStyle(child).pointerEvents` is "none" under a `pointer-events: none` ancestor
- * (jsdom 30, browsers). user-event's error message ("has" vs "inherits ... <-- This element
- * declared") depends on it.
- * TODO(css): inherit `pointer-events` in getComputedStyle; then this probe returns true.
- */
-function ctrlDomInheritsPointerEvents(): boolean {
-  if (ctrlDomReason !== null) return false
-  const win = ctrlDom!.createWindow({
-    html: '<!doctype html><html><body><div style="pointer-events: none"><b id="b"></b></div></body></html>',
-  })
-  return (
-    win.getComputedStyle(win.document.getElementById('b')!).pointerEvents ===
-    'none'
-  )
-}
-const ctrlDomComputesInheritedPointerEvents = ctrlDomInheritsPointerEvents()
-
 function ctrlDomEnv(html: string): Env {
-  const win = ctrlDom!.createWindow({
+  const win = createWindow({
     html: `<!doctype html><html><body>${html}</body></html>`,
   })
-  return {window: win, document: win.document, close: () => win.close?.()}
+  return {
+    window: win as unknown as Window,
+    document: win.document as unknown as Doc,
+    close: () => win.close(),
+  }
 }
 
 describe('@ctrl/dom/user-event on @ctrl/dom vs stock @testing-library/user-event on jsdom', () => {
-  if (ctrlDomReason !== null)
-    test.skip(`@ctrl/dom not ready: ${ctrlDomReason}`, () => {})
-
   for (const s of scenarios) {
-    test.skipIf(ctrlDomReason !== null)(
-      `same events and DOM state: ${s.name}`,
-      async () => {
-        const expected = await runScenario(stockUserEvent, jsdomEnv, s)
-        const actual = await runScenario(
-          ctrlDomUserEvent as unknown as AnyUserEvent,
-          ctrlDomEnv,
-          s,
-        )
-        expect(withoutSelectEvents(actual)).toEqual(
-          withoutSelectEvents(expected),
-        )
-      },
-    )
-  }
-
-  for (const s of errorScenarios) {
-    const needsInheritance = s.name === 'pointer-events: none on an ancestor'
-    test.skipIf(
-      ctrlDomReason !== null ||
-        (needsInheritance && !ctrlDomComputesInheritedPointerEvents),
-    )(`same error message: ${s.name}`, async () => {
+    test(`same events and DOM state: ${s.name}`, async () => {
       const expected = await runScenario(stockUserEvent, jsdomEnv, s)
       const actual = await runScenario(
         ctrlDomUserEvent as unknown as AnyUserEvent,
         ctrlDomEnv,
         s,
       )
+      expect(expected.error).toBeUndefined()
+      expect(expected.log.length).toBeGreaterThan(0)
+      expect(withoutSelectEvents(actual)).toEqual(withoutSelectEvents(expected))
+    })
+  }
+
+  for (const s of errorScenarios) {
+    test(`same error message: ${s.name}`, async () => {
+      const expected = await runScenario(stockUserEvent, jsdomEnv, s)
+      const actual = await runScenario(
+        ctrlDomUserEvent as unknown as AnyUserEvent,
+        ctrlDomEnv,
+        s,
+      )
+      expect(expected.error).toBeTypeOf('string')
       expect(actual.error).toBe(expected.error)
     })
   }

@@ -87,13 +87,17 @@ describe("queue an element task — https://html.spec.whatwg.org/#queue-an-eleme
   });
 
   test("window.close() cancels pending element tasks — https://html.spec.whatwg.org/#close-a-browsing-context", () => {
-    const { flush, window, document } = setup();
+    const { pending, flush, window, document } = setup();
     document.body.innerHTML = "<details><summary>s</summary>body</details>";
     const details = document.querySelector("details");
     let fired = false;
     details.addEventListener("toggle", () => (fired = true));
     details.open = true;
+    expect(pending).toHaveLength(1);
+    const [task] = pending;
+    expect(task.cleared).toBe(false);
     window.close();
+    expect(task.cleared).toBe(true);
     flush();
     expect(fired).toBe(false);
   });

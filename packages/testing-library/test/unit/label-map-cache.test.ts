@@ -10,11 +10,17 @@
  * Upstream: https://github.com/testing-library/dom-testing-library/blob/main/src/queries/label-text.ts
  */
 import { afterEach, describe, expect, test } from "vitest";
+import {
+  createWindow,
+  currentWindowOrNull,
+  HTMLElement,
+  setCurrentWindow,
+  type CustomElementRegistry,
+} from "@ctrl/dom";
 import { queryAllByLabelText, queryByLabelText } from "../../src/index.ts";
+import { getRealLabels } from "../../src/label-helpers.ts";
 
 declare const document: any;
-declare const customElements: any;
-declare const HTMLElement: any;
 
 afterEach(() => {
   document.body.innerHTML = "";
@@ -45,16 +51,36 @@ describe("label associations across queries — https://html.spec.whatwg.org/#la
     expect(queryAllByLabelText(document.body, "Secret")).toEqual([]);
   });
 
+  test("an explicit label stops labeling its input when the input becomes hidden", () => {
+    const container = document.createElement("div");
+    container.innerHTML = `<label for="secret">Secret</label><input id="secret">`;
+    const label = container.querySelector("label");
+    const input = container.querySelector("input");
+    expect(getRealLabels(input)).toEqual([label]);
+
+    input.type = "hidden";
+    expect(getRealLabels(input)).toEqual([]);
+  });
+
   test("a form-associated custom element is labelled once it is upgraded", () => {
-    document.body.innerHTML = `<label for="x">Rating</label><x-rating-cache id="x"></x-rating-cache>`;
-    const el = document.getElementById("x");
-    expect(queryByLabelText(document.body, "Rating")).toBeNull();
-    customElements.define(
-      "x-rating-cache",
-      class extends HTMLElement {
-        static formAssociated = true;
-      },
-    );
-    expect(queryByLabelText(document.body, "Rating")).toBe(el);
+    const previousWindow = currentWindowOrNull();
+    const window = createWindow();
+    try {
+      const body = window.document.body!;
+      body.innerHTML = `<label for="x">Rating</label><x-rating-cache id="x"></x-rating-cache>`;
+      const el = window.document.getElementById("x");
+      expect(queryByLabelText(body, "Rating")).toBeNull();
+      const registry = window.customElements as CustomElementRegistry;
+      registry.define(
+        "x-rating-cache",
+        class extends HTMLElement {
+          static formAssociated = true;
+        },
+      );
+      expect(queryByLabelText(body, "Rating")).toBe(el);
+    } finally {
+      window.close();
+      setCurrentWindow(previousWindow);
+    }
   });
 });

@@ -9,6 +9,7 @@
  *   DOM Standard — Events: https://dom.spec.whatwg.org/#events
  *   WAI-ARIA roles via @testing-library/dom queries: https://w3c.github.io/aria/#role_definitions
  */
+import { Event as CtrlDomEvent } from "@ctrl/dom";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
@@ -67,7 +68,7 @@ describe("environment globals — https://html.spec.whatwg.org/#the-window-objec
 
   test("DOM interfaces replace Node's while keeping Node's platform APIs", () => {
     expect(document.createElement("div")).toBeInstanceOf(HTMLElement);
-    expect(new Event("x")).toBeInstanceOf(Event);
+    expect(new Event("x")).toBeInstanceOf(CtrlDomEvent);
     expect(typeof URL).toBe("function");
     expect(typeof fetch).toBe("function");
     expect(new DOMException("m", "AbortError").name).toBe("AbortError");
@@ -96,12 +97,19 @@ describe("React + Testing Library — https://dom.spec.whatwg.org/#events", () =
   });
 
   test("matchMedia change events re-render", () => {
+    const width = window.innerWidth;
     render(<Viewport />);
-    expect(screen.getByText("wide")).toBeTruthy();
-    act(() => {
-      window.innerWidth = 800;
-    });
-    expect(screen.getByText("narrow")).toBeTruthy();
+    try {
+      expect(screen.getByText("wide")).toBeTruthy();
+      act(() => {
+        window.innerWidth = 800;
+      });
+      expect(screen.getByText("narrow")).toBeTruthy();
+    } finally {
+      act(() => {
+        window.innerWidth = width;
+      });
+    }
   });
 
   test("requestAnimationFrame callbacks run (real timers)", async () => {
@@ -191,13 +199,5 @@ describe("React + Testing Library — https://dom.spec.whatwg.org/#events", () =
     fireEvent.click(button);
     expect(button.textContent).toBe("inside 1");
     expect(iframe.contentWindow!.parent).toBe(window);
-  });
-
-  test("localStorage and history work through the globals", () => {
-    localStorage.setItem("k", "v");
-    expect(localStorage.getItem("k")).toBe("v");
-    history.pushState({ a: 1 }, "", "/next");
-    expect(location.pathname).toBe("/next");
-    expect(history.state).toEqual({ a: 1 });
   });
 });

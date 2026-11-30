@@ -3,7 +3,7 @@
 // __node_tests__) run in the node environment without a global DOM.
 
 import * as matchers from "@testing-library/jest-dom/matchers";
-import { afterAll, beforeAll, chai, expect, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, chai, expect, vi } from "vitest";
 
 // upstream tests/setup-env.js: `import '@testing-library/jest-dom/extend-expect'`
 expect.extend(matchers as never);
@@ -90,3 +90,58 @@ beforeAll(() => {
 afterAll(() => {
   vi.restoreAllMocks();
 });
+
+// Keep fixtures that patch the environment isolated without changing the ported tests.
+beforeEach(({ task }) => {
+  const path = task.file.filepath;
+  if (path.endsWith("/test/upstream/events.test.js")) {
+    if (task.name === "assigns clipboardData properties") {
+      const restore = restoreProperty(window, "DataTransfer");
+      // This upstream assertion exercises the fallback for a window without DataTransfer.
+      Reflect.deleteProperty(window, "DataTransfer");
+      return restore;
+    }
+    if (task.name === "assigns dataTransfer non-enumerable properties") {
+      return restoreProperty(window, "DataTransfer");
+    }
+  }
+  if (path.endsWith("/test/upstream/helpers.test.js") && task.name === "window is not available for node") {
+    return restoreProperty(document, "defaultView");
+  }
+  if (path.endsWith("/test/upstream/pretty-dom.test.js")) {
+    return restoreProperty(globalThis, "process");
+  }
+  if (
+    path.endsWith("/test/upstream/wait-for.test.js") &&
+    (task.name === "if you switch from real timers to fake timers during the wait period you get an error" ||
+      task.name === "the real timers => fake timers error shows the original stack trace when configured to do so")
+  ) {
+    // The upstream rejection path leaves the real timers and observer armed.
+    const { clearTimeout, clearInterval } = globalThis;
+    const timeouts = vi.spyOn(globalThis, "setTimeout");
+    const intervals = vi.spyOn(globalThis, "setInterval");
+    const observations = vi.spyOn(MutationObserver.prototype, "observe");
+    return () => {
+      for (const observer of observations.mock.contexts) {
+        (observer as MutationObserver).disconnect();
+      }
+      for (const timer of timeouts.mock.results) {
+        if (timer.type === "return") clearTimeout(timer.value);
+      }
+      for (const timer of intervals.mock.results) {
+        if (timer.type === "return") clearInterval(timer.value);
+      }
+      observations.mockRestore();
+      intervals.mockRestore();
+      timeouts.mockRestore();
+    };
+  }
+});
+
+function restoreProperty(target: object, key: PropertyKey): () => void {
+  const descriptor = Object.getOwnPropertyDescriptor(target, key);
+  return () => {
+    if (descriptor) Object.defineProperty(target, key, descriptor);
+    else Reflect.deleteProperty(target, key);
+  };
+}

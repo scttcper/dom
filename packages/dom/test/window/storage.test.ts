@@ -93,6 +93,14 @@ describe("Storage methods — https://html.spec.whatwg.org/#the-storage-interfac
     expect(tab.localStorage.getItem("k")).toBe("v");
   });
 
+  test("separate tabs have distinct session storage areas", ({ onTestFinished }) => {
+    const tab = createWindow({ url: "http://localhost:3000/", shareStorageWith: window });
+    onTestFinished(() => tab.close());
+    window.sessionStorage.setItem("x", "1");
+    expect(window.sessionStorage.getItem("x")).toBe("1");
+    expect(tab.sessionStorage.getItem("x")).toBeNull();
+  });
+
   test("vi.spyOn(Storage.prototype, 'setItem') observes calls", () => {
     const spy = vi.spyOn(Storage.prototype, "setItem");
     window.localStorage.setItem("x", "y");
@@ -182,14 +190,6 @@ describe("storage events — https://html.spec.whatwg.org/#concept-storage-broad
     expect(spy).not.toHaveBeenCalled();
     tab.close();
   });
-
-  test("sessionStorage changes are not broadcast to other tabs", () => {
-    vi.useFakeTimers();
-    const tab = createWindow({ url: "http://localhost:3000/", shareStorageWith: window });
-    window.sessionStorage.setItem("x", "1");
-    expect(tab.sessionStorage.getItem("x")).toBeNull();
-    tab.close();
-  });
 });
 
 describe("Frames share storage — https://html.spec.whatwg.org/#concept-storage-broadcast", () => {
@@ -244,16 +244,10 @@ describe("Storage legacy platform object — https://webidl.spec.whatwg.org/#es-
   });
 
   test("QuotaExceededError is the host's QuotaExceededError (a DOMException)", () => {
-    let error: unknown;
-    try {
-      window.localStorage.setItem("big", "x".repeat(5_000_001));
-    } catch (e) {
-      error = e;
-    }
-    expect(error).toBeInstanceOf(DOMException);
-    expect((error as { constructor: unknown }).constructor).toBe(
-      (window as unknown as { QuotaExceededError: unknown }).QuotaExceededError,
-    );
-    expect((error as { quota: unknown }).quota).toBeNull();
+    const setOverQuota = vi.fn(() => window.localStorage.setItem("big", "x".repeat(5_000_001)));
+    expect(setOverQuota).toThrow(DOMException);
+    const error = setOverQuota.mock.results[0].value as { constructor: unknown; quota: unknown };
+    expect(error.constructor).toBe((window as unknown as { QuotaExceededError: unknown }).QuotaExceededError);
+    expect(error.quota).toBeNull();
   });
 });

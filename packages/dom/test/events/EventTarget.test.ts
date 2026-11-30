@@ -15,6 +15,7 @@ import { beforeEach, describe, expect, test } from "vitest";
 import { CustomEvent, Event, EventTarget, type Document, type HTMLElement, type Window } from "@ctrl/dom";
 import { setup } from "./helpers.ts";
 import { $listeners } from "../../src/keys.ts";
+import { typeIdOf } from "../../src/events/listeners.ts";
 
 let window: Window;
 let document: Document;
@@ -234,7 +235,7 @@ describe("capture option — https://dom.spec.whatwg.org/#concept-flatten-option
       document.removeEventListener("test", handler, removeOptionValue as boolean);
       document.body!.dispatchEvent(new Event("test", { bubbles: true }));
       expect(!handlerInvoked).toBe(expectedEquality);
-      if (handlerInvoked) document.removeEventListener("test", handler, addOptionValue as boolean);
+      document.removeEventListener("test", handler, addOptionValue as boolean);
     }
     testOptionEquality({}, false, true);
     testOptionEquality({ capture: false }, false, true);
@@ -404,23 +405,25 @@ describe("passive option — https://dom.spec.whatwg.org/#dom-addeventlistenerop
     withOthers({ passive: true }, false);
   });
 
-  test("equivalence of option values (passive does not distinguish listeners)", () => {
-    function testOptionEquivalence(o1: unknown, o2: unknown, expectedEquality: boolean) {
+  test.each([
+    [{ capture: true }, { capture: false, passive: false }, 2],
+    [{ capture: true }, { passive: true }, 2],
+    [{}, { passive: false }, 1],
+    [{ passive: true }, { passive: false }, 1],
+    [undefined, { passive: true }, 1],
+    [{ capture: true, passive: false }, { capture: true, passive: true }, 1],
+  ] as const)(
+    "passive does not distinguish listeners: adding %j and %j invokes the listener %i time(s)",
+    (firstOptions, secondOptions, expectedCount) => {
       let invocationCount = 0;
       const handler = () => invocationCount++;
       const et = new EventTarget();
-      et.addEventListener("test", handler, o1 as boolean);
-      et.addEventListener("test", handler, o2 as boolean);
+      et.addEventListener("test", handler, firstOptions);
+      et.addEventListener("test", handler, secondOptions);
       et.dispatchEvent(new Event("test", { bubbles: true }));
-      expect(invocationCount).toBe(expectedEquality ? 1 : 2);
-    }
-    testOptionEquivalence({ capture: true }, { capture: false, passive: false }, false);
-    testOptionEquivalence({ capture: true }, { passive: true }, false);
-    testOptionEquivalence({}, { passive: false }, true);
-    testOptionEquivalence({ passive: true }, { passive: false }, true);
-    testOptionEquivalence(undefined, { passive: true }, true);
-    testOptionEquivalence({ capture: true, passive: false }, { capture: true, passive: true }, true);
-  });
+      expect(invocationCount).toBe(expectedCount);
+    },
+  );
 });
 
 // https://github.com/web-platform-tests/wpt/blob/master/dom/events/passive-by-default.html
@@ -433,17 +436,22 @@ describe("default passive value — https://dom.spec.whatwg.org/#default-passive
     touchend: false,
   };
 
-  function isListenerPassive(eventName: string, eventTarget: EventTarget, passive: unknown, expectPassive: boolean) {
+  function isListenerPassive(
+    eventName: string,
+    eventTarget: EventTarget,
+    expectPassive: boolean,
+    passiveLabel: string,
+    ...options: [options?: { passive: boolean | undefined }]
+  ) {
     let defaultPrevented: boolean | null = null;
     const handler = (event: Event) => {
       event.preventDefault();
       defaultPrevented = event.defaultPrevented;
       eventTarget.removeEventListener(eventName, handler);
     };
-    if (passive === "omitted") eventTarget.addEventListener(eventName, handler);
-    else eventTarget.addEventListener(eventName, handler, { passive: passive as boolean });
+    eventTarget.addEventListener(eventName, handler, ...options);
     const ret = eventTarget.dispatchEvent(new Event(eventName, { cancelable: true }));
-    const label = `${eventName} on ${eventTarget.constructor.name} with passive=${String(passive)}`;
+    const label = `${eventName} on ${eventTarget.constructor.name} with passive=${passiveLabel}`;
     expect(defaultPrevented, label).toBe(!expectPassive);
     expect(ret, label).toBe(expectPassive);
   }
@@ -452,15 +460,15 @@ describe("default passive value — https://dom.spec.whatwg.org/#default-passive
     const div = document.body!.appendChild(document.createElement("div"));
     for (const eventName in eventNames) {
       for (const eventTarget of [window, document, document.documentElement!, document.body!] as EventTarget[]) {
-        isListenerPassive(eventName, eventTarget, "omitted", eventNames[eventName]);
-        isListenerPassive(eventName, eventTarget, undefined, eventNames[eventName]);
-        isListenerPassive(eventName, eventTarget, false, false);
-        isListenerPassive(eventName, eventTarget, true, true);
+        isListenerPassive(eventName, eventTarget, eventNames[eventName], "omitted");
+        isListenerPassive(eventName, eventTarget, eventNames[eventName], "undefined", { passive: undefined });
+        isListenerPassive(eventName, eventTarget, false, "false", { passive: false });
+        isListenerPassive(eventName, eventTarget, true, "true", { passive: true });
       }
-      isListenerPassive(eventName, div, "omitted", false);
-      isListenerPassive(eventName, div, undefined, false);
-      isListenerPassive(eventName, div, false, false);
-      isListenerPassive(eventName, div, true, true);
+      isListenerPassive(eventName, div, false, "omitted");
+      isListenerPassive(eventName, div, false, "undefined", { passive: undefined });
+      isListenerPassive(eventName, div, false, "false", { passive: false });
+      isListenerPassive(eventName, div, true, "true", { passive: true });
     }
   });
 });
@@ -827,6 +835,10 @@ describe("listener storage: compact for a few event types, indexed by type after
     input.dispatchEvent(new Event("invalid"));
     input.click();
     expect(calls).toEqual(["listener", "handler"]);
-    expect(isCompact(input)).toBe(true);
+    const slots = input[$listeners];
+    expect(slots).toHaveLength(2);
+    expect(Array.isArray(slots) && new Set(slots.map((head) => head?.id))).toEqual(
+      new Set([typeIdOf("invalid"), typeIdOf("click")]),
+    );
   });
 });

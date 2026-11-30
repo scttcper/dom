@@ -17,10 +17,9 @@
  * (see tests/wpt-jsdom/to-run.yaml upstream), so it is informational only.
  */
 import { readFileSync } from "node:fs";
-import { describe, expect, test } from "vitest";
-import { createWindow, type Element } from "@ctrl/dom";
+import { afterAll, describe, expect, test } from "vitest";
 import { computeAccessibleDescription, computeAccessibleName } from "@ctrl/dom/aria";
-import { loadOracle } from "./helpers.ts";
+import { loadOracle, withCtrlDom, withJsdom } from "./helpers.ts";
 import { AUTHOR_STYLES_SUPPORTED } from "../src/style.ts";
 
 interface Case {
@@ -36,23 +35,24 @@ const O = loadOracle();
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 function upstream(c: Case): string {
-  const dom = new O.JSDOM(`<!doctype html><html><head></head><body>${c.html}</body></html>`);
-  const el = dom.window.document.getElementById(c.element);
-  return c.kind === "name" ? O.daa05.computeAccessibleName(el) : O.daa05.computeAccessibleDescription(el);
+  return withJsdom(c.html, ({ document }) => {
+    const el = document.getElementById(c.element);
+    return c.kind === "name" ? O.daa05.computeAccessibleName(el) : O.daa05.computeAccessibleDescription(el);
+  });
 }
 
 function ours(c: Case): string {
-  const doc = createWindow().document;
-  doc.body!.innerHTML = c.html;
-  const el = doc.getElementById(c.element) as Element;
-  return c.kind === "name" ? computeAccessibleName(el) : computeAccessibleDescription(el);
+  return withCtrlDom(c.html, ({ document }) => {
+    const el = document.getElementById(c.element)!;
+    return c.kind === "name" ? computeAccessibleName(el) : computeAccessibleDescription(el);
+  });
 }
 
-const specResults = new Map<string, boolean>();
-
 describe("WPT accname — https://w3c.github.io/accname/#computation-steps", () => {
+  const specResults = new Map<string, boolean>();
+
   for (const c of cases) {
-    // Author <style> sheets that hide content need the css fast API (pending, see src/style.ts).
+    // These cases need author stylesheet support when a rule hides content.
     const needsAuthorStyles = /<style[\s\S]*?(display|visibility)[\s\S]*?<\/style>/.test(c.html);
     test.skipIf(needsAuthorStyles && !AUTHOR_STYLES_SUPPORTED)(
       `${c.file}: ${c.kind} equals dom-accessibility-api@0.5.16 on jsdom`,
@@ -65,11 +65,13 @@ describe("WPT accname — https://w3c.github.io/accname/#computation-steps", () 
     );
   }
 
-  test("spec conformance is reported (informational, mirrors upstream's own WPT failures)", () => {
-    const failing = [...specResults].filter(([, ok]) => !ok).map(([f]) => f);
-    // Not asserted against a fixed list: upstream's failures are the oracle's, not ours.
-    expect(specResults.size).toBeGreaterThan(0);
-    if (process.env.WPT_REPORT)
-      console.info(`WPT accname: ${specResults.size - failing.length}/${specResults.size} match the spec expectation`);
+  test("spec conformance report has WPT fixtures", () => {
+    expect(cases.length).toBeGreaterThan(0);
+  });
+
+  afterAll(() => {
+    if (!process.env.WPT_REPORT || specResults.size === 0) return;
+    const matching = [...specResults.values()].filter(Boolean).length;
+    console.info(`WPT accname: ${matching}/${specResults.size} match the spec expectation`);
   });
 });

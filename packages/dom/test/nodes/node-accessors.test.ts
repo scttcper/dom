@@ -192,5 +192,11 @@ describe("textContent — https://dom.spec.whatwg.org/#dom-node-textcontent", ()
     const before = document.documentElement;
     document.textContent = "x";
     expect(document.documentElement).toBe(before);
+
+    const doctype = document.implementation.createDocumentType("html", "pub", "sys");
+    doctype.textContent = "x";
+    expect(doctype.childNodes.length).toBe(0);
+    expect(doctype.textContent).toBeNull();
+    expect([doctype.name, doctype.publicId, doctype.systemId]).toEqual(["html", "pub", "sys"]);
   });
 });

@@ -12,9 +12,13 @@
  * (https://github.com/web-platform-tests/wpt/tree/master/css/selectors/parsing) into
  * wpt/css-selectors-parsing.json: test_valid_selector → must parse and serialize to the expected
  * form; test_invalid_selector → must fail to parse.
+ * This extraction exercises the internal parser and serializer directly. The original WPT
+ * fixtures in wpt-selectors.test.ts exercise stylesheet insertion, querySelector and
+ * CSS.supports("selector(...)"). The extracted forgivingOnly flag describes CSS.supports
+ * behavior in the upstream helper.
  */
 import { describe, expect, test } from "vitest";
-import { parseSelectorList, tokenize, SelectorParser, type Simple } from "../../src/selectors/parser.ts";
+import { parseSelectorList, tokenize, SelectorParser } from "../../src/selectors/parser.ts";
 import {
   TK_IDENT,
   TK_HASH,
@@ -33,7 +37,6 @@ interface ParsingCase {
   valid: boolean;
   selector: string;
   serialized?: string | string[];
-  forgivingOnly?: boolean;
 }
 
 // Intentional skips (each with the reason):
@@ -42,16 +45,16 @@ const SKIP_FILES = new Set([
   "parse-has-slotted.tentative.html",
 ]);
 
-describe("WPT css/selectors/parsing — https://drafts.csswg.org/selectors-4/#grammar", () => {
+describe("internal parsing and serialization with WPT css/selectors/parsing cases — https://drafts.csswg.org/selectors-4/#grammar", () => {
   for (const c of cases as ParsingCase[]) {
     if (SKIP_FILES.has(c.file)) continue;
     if (c.valid) {
+      const expected = Array.isArray(c.serialized) ? c.serialized : [c.serialized];
       test(`${c.file}: ${JSON.stringify(c.selector)} is valid and serializes canonically`, () => {
         const list = parseSelectorList(c.selector);
         expect(list, "should parse").not.toBeNull();
         const s = serializeSelectorList(list!);
-        if (Array.isArray(c.serialized)) expect(c.serialized).toContain(s);
-        else expect(s).toBe(c.serialized);
+        expect(expected).toContain(s);
         // round-trip
         expect(serializeSelectorList(parseSelectorList(s)!)).toBe(s);
       });
@@ -100,12 +103,7 @@ describe("tokenizer — https://drafts.csswg.org/css-syntax-3/#consume-token", (
   });
 });
 
-function nth(sel: string): { a: number; b: number } | null {
-  const list = parseSelectorList(`:nth-child(${sel})`);
-  if (list === null) return null;
-  const s: Simple = list.items[0].compounds[0].simples[0];
-  return { a: s.a, b: s.b };
-}
+const parseNth = (sel: string) => parseSelectorList(`:nth-child(${sel})`);
 
 describe("An+B — https://drafts.csswg.org/css-syntax-3/#anb-microsyntax", () => {
   test.each([
@@ -129,13 +127,16 @@ describe("An+B — https://drafts.csswg.org/css-syntax-3/#anb-microsyntax", () =
     ["0n+0", 0, 0],
     [" 3n ", 3, 0],
   ])("%s → a=%i b=%i", (src, a, b) => {
-    expect(nth(src)).toEqual({ a, b });
+    const list = parseNth(src);
+    expect(list).not.toBeNull();
+    const simple = list!.items[0].compounds[0].simples[0];
+    expect({ a: simple.a, b: simple.b }).toEqual({ a, b });
   });
 
   test.each(["+ n", "2 n", "n 1", "2n + +1", "2n+-1", "1.5n", "2.0", "n- +1", "3n 1", "", "x", "- n"])(
     "%j is invalid",
     (src) => {
-      expect(nth(src)).toBeNull();
+      expect(parseNth(src)).toBeNull();
     },
   );
 

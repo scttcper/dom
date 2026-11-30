@@ -122,10 +122,20 @@ describe("traversal — https://html.spec.whatwg.org/#traverse-the-history-by-a-
   });
 
   test("go(0) does not traverse", () => {
+    window.history.replaceState("first", "");
+    window.history.pushState("middle", "", "/middle");
+    window.history.pushState("last", "", "/last");
+    window.history.back();
+    vi.runAllTimers();
+    expect(window.location.pathname).toBe("/middle");
+    expect(window.history.state).toBe("middle");
+
     const spy = vi.fn();
     window.addEventListener("popstate", spy);
     window.history.go(0);
     vi.runAllTimers();
+    expect(window.location.pathname).toBe("/middle");
+    expect(window.history.state).toBe("middle");
     expect(spy).not.toHaveBeenCalled();
   });
 

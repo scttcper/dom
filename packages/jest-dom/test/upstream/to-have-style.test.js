@@ -5,34 +5,18 @@
 // noted inline.
 import {render} from './helpers/test-utils.js'
 
-// Not upstream: jsdom 30 drops the invalid `cubic-bezier(3, 4, 5, 6)` transition on both
-// sides, so the negative case written against jsdom 16 cannot fail there (stock jest-dom
-// included). It runs on @ctrl/dom once the css gap below is closed.
-const testUnlessJsdom30 =
-  process.env.CTRL_DOM_STACK === 'jsdom' ? test.skip : test
-// TODO(css): @ctrl/dom's getComputedStyle does not yet apply <style> sheet declarations
-// (`.label { color: white }`) or inherit custom properties from `:root`; re-enable then.
-const testUnlessCtrlDomCssGap =
-  process.env.CTRL_DOM_STACK === 'ctrl-dom' ? test.skip : test
-// Not upstream: jsdom 30 computes named colors as rgb() while element.style keeps the keyword;
-// stock jest-dom compares strings, so on jsdom 30 these fail for it (ours canonicalizes colors).
-const testUnlessStockOnJsdom30 =
+// Not upstream: jsdom computes named colors as rgb() while element.style keeps the keyword.
+// Stock jest-dom compares strings, which breaks the stylesheet color checks in both
+// positive and negative cases on jsdom. Our matcher also compares canonical colors.
+const testUnlessStockOnJsdom =
   process.env.CTRL_DOM_STACK === 'jsdom' &&
   process.env.JEST_DOM_IMPL === 'stock'
     ? test.skip
     : test
-const testUnlessStockOnJsdom30OrCtrlDomCssGap =
-  process.env.CTRL_DOM_STACK === 'ctrl-dom'
-    ? testUnlessCtrlDomCssGap
-    : testUnlessStockOnJsdom30
-const testUnlessJsdom30OrCtrlDomCssGap =
-  process.env.CTRL_DOM_STACK === 'ctrl-dom'
-    ? testUnlessCtrlDomCssGap
-    : testUnlessJsdom30
 
 // eslint-disable-next-line max-lines-per-function
 describe('.toHaveStyle', () => {
-  testUnlessStockOnJsdom30OrCtrlDomCssGap('handles positive test cases', () => {
+  testUnlessStockOnJsdom('handles positive test cases', () => {
     const {container} = render(`
           <div class="label" style="background-color: blue; height: 100%">
             Hello World
@@ -64,6 +48,8 @@ describe('.toHaveStyle', () => {
           color: white;
         `)
 
+    // The upstream curve's x1 is outside the CSS Easing range [0, 1].
+    // jsdom drops the declaration, so this assertion fails with our matcher on jsdom.
     expect(container.querySelector('.label')).toHaveStyle(
       'transition: opacity 0.2s ease-out, top 0.3s cubic-bezier(1.175, 0.885, 0.32, 1.275)',
     )
@@ -86,7 +72,7 @@ describe('.toHaveStyle', () => {
     `)
   })
 
-  testUnlessJsdom30OrCtrlDomCssGap('handles negative test cases', () => {
+  testUnlessStockOnJsdom('handles negative test cases', () => {
     const {container} = render(`
     <div class="label" style="background-color: blue; height: 100%">
       Hello World
@@ -161,7 +147,7 @@ describe('.toHaveStyle', () => {
     expect(queryByTestId('color-example')).toHaveStyle('--accentColor: blue')
   })
 
-  testUnlessCtrlDomCssGap('handles global custom properties', () => {
+  test('handles global custom properties', () => {
     const style = document.createElement('style')
     style.innerHTML = `
       div {
@@ -212,7 +198,7 @@ describe('.toHaveStyle', () => {
   })
 
   describe('object syntax', () => {
-    testUnlessStockOnJsdom30('handles styles as object', () => {
+    testUnlessStockOnJsdom('handles styles as object', () => {
       const {container} = render(`
         <div class="label" style="background-color: blue; height: 100%">
           Hello World
@@ -253,7 +239,7 @@ describe('.toHaveStyle', () => {
       }).toThrowError()
     })
 
-    testUnlessStockOnJsdom30('supports dash-cased property names', () => {
+    testUnlessStockOnJsdom('supports dash-cased property names', () => {
       const {container} = render(`
         <div class="label" style="background-color: blue; height: 100%">
           Hello World

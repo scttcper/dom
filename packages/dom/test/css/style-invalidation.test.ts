@@ -86,7 +86,6 @@ describe("changes that cannot change a computed style keep the cached style reco
   });
 
   test.each([
-    ["class", (d: Any) => d.getElementById("card").classList.add("x")],
     ["id", (d: Any) => (d.getElementById("item1").id = "special")],
     ["style", (d: Any) => d.getElementById("card").setAttribute("style", "color: red")],
     ["hidden", (d: Any) => d.getElementById("hidden").removeAttribute("hidden")],
@@ -96,14 +95,57 @@ describe("changes that cannot change a computed style keep the cached style reco
     ["an attribute named inside :not()", (d: Any) => d.getElementById("item2").removeAttribute("aria-disabled")],
     ["an attribute named inside :is()", (d: Any) => d.getElementById("group").setAttribute("data-kind", "b")],
     ["text that becomes empty (:empty)", (d: Any) => (d.getElementById("note").firstChild.data = "")],
-    ["an inserted element", (d: Any) => d.getElementById("list").append(d.createElement("li"))],
-    ["a removed element", (d: Any) => d.getElementById("toggle").remove()],
   ])("a change to %s is seen", (_what, change) => {
     const warm = page();
     styles(warm.window, warm.document);
     change(warm.document);
     const cold = page();
     change(cold.document);
+    expect(styles(warm.window, warm.document)).toEqual(styles(cold.window, cold.document));
+  });
+
+  test.each([
+    {
+      mutation: "removing the class a rule matches",
+      id: "card",
+      property: "display",
+      before: "flex",
+      after: "block",
+      change: (d: Any) => d.getElementById("card").classList.remove("card"),
+    },
+    {
+      mutation: "inserting a descendant that matches :has()",
+      id: "list",
+      property: "color",
+      before: "black",
+      after: "blue",
+      change(d: Any) {
+        const item = d.createElement("li");
+        item.id = "selected";
+        item.setAttribute("data-selected", "");
+        d.getElementById("list").append(item);
+      },
+    },
+    {
+      mutation: "removing the previous sibling that a rule matches",
+      id: "panel",
+      property: "display",
+      before: "block",
+      after: "none",
+      prepare: (d: Any) => d.getElementById("toggle").setAttribute("aria-expanded", "true"),
+      change: (d: Any) => d.getElementById("toggle").remove(),
+    },
+  ])("$mutation updates cached styles", ({ id, property, before, after, prepare, change }) => {
+    const warm = page();
+    const cold = page();
+    prepare?.(warm.document);
+    prepare?.(cold.document);
+    const el = warm.document.getElementById(id);
+    expect(warm.window.getComputedStyle(el).getPropertyValue(property)).toBe(before);
+    styles(warm.window, warm.document);
+    change(warm.document);
+    change(cold.document);
+    expect(warm.window.getComputedStyle(el).getPropertyValue(property)).toBe(after);
     expect(styles(warm.window, warm.document)).toEqual(styles(cold.window, cold.document));
   });
 

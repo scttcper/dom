@@ -18,7 +18,7 @@ import {
   superClassRoles,
   getRoles,
 } from "@ctrl/dom/aria";
-import { isLabelable, labelMapForTree, labelsOf, tlRoleMatches, tlRole } from "@ctrl/dom/aria/internal";
+import { labelMapForTree, labelsOf, tlRoleMatches, tlRole } from "@ctrl/dom/aria/internal";
 import { createWindow, type Element } from "@ctrl/dom";
 import { makeDocument } from "./helpers.ts";
 import { $impl } from "@ctrl/dom/internal";
@@ -67,12 +67,14 @@ describe("name cache invalidation — https://w3c.github.io/accname/#computation
 // labelsOf is @ctrl/dom's labelsFor (ancestors plus the document's index of `for` labels);
 // labelMapForTree is the batched walk ByLabelText uses. They must agree.
 describe("label lookups agree — https://html.spec.whatwg.org/multipage/forms.html#labeled-control", () => {
-  const matchesTreeWalk = (root: Element) => {
+  const labelableNodes = (root: Element) =>
+    Array.from(root.querySelectorAll("button, input:not([type=hidden i]), meter, output, select, textarea"), impl);
+
+  const matchesTreeWalk = (root: Element, count: number) => {
+    const controls = labelableNodes(root);
+    expect(controls).toHaveLength(count);
     const map = labelMapForTree(impl(root));
-    for (const el of root.querySelectorAll("*") as unknown as Element[]) {
-      const n = impl(el);
-      if (isLabelable(n)) expect(labelsOf(n)).toEqual(map.get(n) ?? []);
-    }
+    for (const control of controls) expect(labelsOf(control)).toEqual(map.get(control) ?? []);
   };
 
   test("matches a walk of the tree for every labelable element", () => {
@@ -82,23 +84,23 @@ describe("label lookups agree — https://html.spec.whatwg.org/multipage/forms.h
         '<label>E <input type="hidden"><output></output></label><label for="y">F</label><label for="y">G</label>' +
         '<label>H <input id="y"></label><input id="y"><label for="z">I <input id="z"></label>',
     );
-    matchesTreeWalk(document.body as unknown as Element);
+    matchesTreeWalk(document.body as unknown as Element, 10);
   });
 
   test("follows for, id and tree changes", () => {
     renderIntoDocument('<div id="box"><input id="p"><button id="q"></button></div><label id="l" for="p">L</label>');
     const body = document.body as unknown as Element;
-    matchesTreeWalk(body);
+    matchesTreeWalk(body, 2);
     $("#l").setAttribute("for", "q");
-    matchesTreeWalk(body);
+    matchesTreeWalk(body, 2);
     $("#q").setAttribute("id", "p");
-    matchesTreeWalk(body);
+    matchesTreeWalk(body, 2);
     $("#box").prepend($("#l"));
-    matchesTreeWalk(body);
+    matchesTreeWalk(body, 2);
     $("#l").removeAttribute("for");
-    matchesTreeWalk(body);
+    matchesTreeWalk(body, 2);
     $("#box").remove();
-    matchesTreeWalk(body);
+    matchesTreeWalk(body, 0);
   });
 
   test("the map is kept across changes that cannot move a label and rebuilt after those that can: 40 seeds of 120 edits", () => {
@@ -117,6 +119,7 @@ describe("label lookups agree — https://html.spec.whatwg.org/multipage/forms.h
     const ids = ["a", "b", "c", "d", ""];
     const controls = ["input", "select", "textarea", "button", "meter", "div"];
     const types = ["text", "hidden", "checkbox", "hidden"];
+    let unrelatedEdits = 0;
     for (let seed = 1; seed <= 40; seed++) {
       const random = mulberry32(seed);
       renderIntoDocument("<div></div>");
@@ -126,6 +129,8 @@ describe("label lookups agree — https://html.spec.whatwg.org/multipage/forms.h
         return all[random(all.length)];
       };
       const history: string[] = [];
+      let map = labelMapForTree(impl(body));
+      const cacheObservations: { op: number; context: string; before: typeof map; after: typeof map }[] = [];
       for (let step = 0; step < 120; step++) {
         const op = random(14);
         const target = any();
@@ -169,26 +174,28 @@ describe("label lookups agree — https://html.spec.whatwg.org/multipage/forms.h
           target.setAttribute("name", `n${step % 3}`);
           history.push("unrelated");
         }
-        const map = labelMapForTree(impl(body));
-        for (const el of body.querySelectorAll("*") as unknown as Element[]) {
-          const n = impl(el);
-          if (isLabelable(n))
-            expect(labelsOf(n), `seed ${seed}: ${history.slice(-8).join(", ")}`).toEqual(map.get(n) ?? []);
-        }
-        // Asked again with nothing changed: the same map.
-        expect(labelMapForTree(impl(body))).toBe(map);
+        const nextMap = labelMapForTree(impl(body));
+        const context = `seed ${seed}, step ${step}: ${history.slice(-8).join(", ")}`;
+        cacheObservations.push({ op, context, before: map, after: nextMap });
+        map = nextMap;
+        for (const control of labelableNodes(body)) expect(labelsOf(control), context).toEqual(map.get(control) ?? []);
       }
+      expect(history).toHaveLength(120);
+      const unrelated = cacheObservations.filter(({ op }) => op >= 10);
+      unrelatedEdits += unrelated.length;
+      for (const { before, after, context } of unrelated) expect(after, context).toBe(before);
     }
+    expect(unrelatedEdits).toBeGreaterThan(0);
   });
 
   test("a detached tree and a shadow tree resolve for within themselves", () => {
     renderIntoDocument('<input id="x"><div id="host"></div>');
     const detached = document.createElement("div");
     detached.innerHTML = '<label for="x">D</label><input id="x">';
-    matchesTreeWalk(detached);
+    matchesTreeWalk(detached, 1);
     const shadow = ($("#host") as unknown as { attachShadow(o: object): Element }).attachShadow({ mode: "open" });
     shadow.innerHTML = '<label for="x">S</label><input id="x">';
-    matchesTreeWalk(shadow);
+    matchesTreeWalk(shadow, 1);
     expect(labelsOf(impl($("#x")))).toEqual([]);
   });
 });
@@ -260,9 +267,13 @@ describe("Testing Library role filter — https://w3c.github.io/aria/#document-h
 describe("caches across documents — https://dom.spec.whatwg.org/#concept-node-adopt", () => {
   // Two windows build the same initial tree, so per-document mutation counts would line up: a
   // cache stamp taken in one document must never match the other document's version.
-  test("a role cached in one document is recomputed after the element moves to another", () => {
-    const a = createWindow().document;
-    const b = createWindow().document;
+  test("a role cached in one document is recomputed after the element moves to another", ({ onTestFinished }) => {
+    const first = createWindow();
+    onTestFinished(() => first.close());
+    const second = createWindow();
+    onTestFinished(() => second.close());
+    const a = first.document;
+    const b = second.document;
     const el = a.createElement("input");
     el.setAttribute("type", "text");
     expect(getImplicitRole(el)).toBe("textbox");
@@ -272,9 +283,13 @@ describe("caches across documents — https://dom.spec.whatwg.org/#concept-node-
     expect(tlRoleMatches(impl(el), "checkbox", false)).toBe(true);
   });
 
-  test("a name cached in one document is recomputed after the element moves to another", () => {
-    const a = createWindow().document;
-    const b = createWindow().document;
+  test("a name cached in one document is recomputed after the element moves to another", ({ onTestFinished }) => {
+    const first = createWindow();
+    onTestFinished(() => first.close());
+    const second = createWindow();
+    onTestFinished(() => second.close());
+    const a = first.document;
+    const b = second.document;
     const el = a.createElement("button");
     el.setAttribute("aria-label", "Old");
     expect(computeAccessibleName(el)).toBe("Old");

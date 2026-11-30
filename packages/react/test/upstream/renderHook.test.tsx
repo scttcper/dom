@@ -3,7 +3,10 @@
 // React 18-gated tests are dropped.
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, test, vi } from "vitest";
 import React, { useEffect } from "react";
-import { configure, renderHook, type Config } from "@ctrl/dom/react/pure";
+import { cleanup, configure, renderHook, type Config } from "@ctrl/dom/react/pure";
+
+// Port teardown: the pure entry point leaves cleanup to the caller.
+afterEach(cleanup);
 
 test("gives committed result", () => {
   const { result } = renderHook(() => {

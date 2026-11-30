@@ -11,14 +11,14 @@ declare const Event: any;
 
 let render: typeof import("@ctrl/dom/react").render;
 beforeAll(async () => {
-  process.env.RTL_SKIP_AUTO_CLEANUP = "true";
+  vi.stubEnv("RTL_SKIP_AUTO_CLEANUP", "true");
   const rtl = await import("@ctrl/dom/react");
   render = rtl.render;
 });
 
-// Not upstream: vitest reuses worker processes, so restore the env for later files.
+// Port teardown: Vitest reuses worker processes, so restore the prior env value for later files.
 afterAll(() => {
-  delete process.env.RTL_SKIP_AUTO_CLEANUP;
+  vi.unstubAllEnvs();
 });
 
 // This one verifies that if RTL_SKIP_AUTO_CLEANUP is set

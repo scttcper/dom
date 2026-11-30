@@ -321,6 +321,8 @@ test('assigns dataTransfer properties', () => {
   expect(spy.mock.calls[0][0]).toHaveProperty('dataTransfer.dropEffect', 'move')
 })
 
+// DIVERGENCE(ctrl-dom): test/setup.ts restores the installed DataTransfer after
+// this test and supplies the upstream clipboard test's constructor-free fixture.
 test('assigns dataTransfer non-enumerable properties', () => {
   window.DataTransfer = function DataTransfer() {}
   const node = document.createElement('div')

@@ -11,12 +11,17 @@
  * The differential half (localhost only) is tests/compat/test/html/cookie.test.ts; these need
  * other hosts.
  */
-import { describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test } from "vitest";
 import { createWindow } from "@ctrl/dom";
+import { $cookies } from "@ctrl/dom/internal";
 
-function win(url: string): any {
-  return createWindow({ url });
+let window: ReturnType<typeof createWindow> | undefined;
+
+function win(url: string): ReturnType<typeof createWindow> {
+  return (window = createWindow({ url }));
 }
+
+afterEach(() => window?.close());
 
 describe("Domain attribute — https://httpwg.org/specs/rfc6265.html#storage-model", () => {
   test("step 6: a cookie whose Domain the host domain-matches is stored; another domain's is ignored", () => {
@@ -25,11 +30,16 @@ describe("Domain attribute — https://httpwg.org/specs/rfc6265.html#storage-mod
     w.document.cookie = "other=2; Domain=example.org";
     w.document.cookie = "sibling=3; Domain=api.example.com";
     expect(w.document.cookie).toBe("parent=1");
+    w.location.href = "http://example.org/";
+    expect(w.document.cookie).toBe("");
+    w.location.href = "http://api.example.com/";
+    expect(w.document.cookie).toBe("parent=1");
   });
 
   test("domain-match: a suffix match must fall on a label boundary", () => {
     const w = win("http://badexample.com/");
     w.document.cookie = "a=1; Domain=example.com";
+    w.location.href = "http://example.com/";
     expect(w.document.cookie).toBe("");
   });
 
@@ -38,6 +48,8 @@ describe("Domain attribute — https://httpwg.org/specs/rfc6265.html#storage-mod
     w.document.cookie = "a=1; Domain=0.0.1";
     w.document.cookie = "b=2; Domain=127.0.0.1";
     expect(w.document.cookie).toBe("b=2");
+    // URL parsing normalizes 0.0.1 to 0.0.0.1, so check the stored domains directly.
+    expect(w._cookieStore[$cookies].map((cookie) => cookie.domain)).toEqual(["127.0.0.1"]);
   });
 });
 

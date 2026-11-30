@@ -48,17 +48,14 @@ describe("Event constructor — https://dom.spec.whatwg.org/#dom-event-event", (
 
   test("an exception thrown converting the type propagates unchanged", () => {
     const testError = { name: "test" };
-    let caught: unknown;
-    try {
-      new Event({
-        toString: () => {
-          throw testError;
-        },
-      } as unknown as string);
-    } catch (e) {
-      caught = e;
-    }
-    expect(caught).toBe(testError);
+    expect(
+      () =>
+        new Event({
+          toString: () => {
+            throw testError;
+          },
+        } as unknown as string),
+    ).toThrow(expect.toSatisfy((error) => error === testError));
   });
 
   test.each(["", "test"])("default attribute values (type %j)", (type) => {
@@ -178,7 +175,9 @@ describe("canceled flag — https://dom.spec.whatwg.org/#set-the-canceled-flag",
 
   test("initEvent unsets the canceled flag", () => {
     const ev = document.createEvent("Event");
+    ev.initEvent("foo", false, true);
     ev.returnValue = false;
+    expect(ev.defaultPrevented).toBe(true);
     ev.initEvent("foo", true, true);
     expect(ev.bubbles).toBe(true);
     expect(ev.cancelable).toBe(true);
@@ -187,7 +186,7 @@ describe("canceled flag — https://dom.spec.whatwg.org/#set-the-canceled-flag",
 
   test("defaultPrevented stays true after dispatch (Event-defaultPrevented-after-dispatch)", () => {
     const target = document.createElement("div");
-    target.addEventListener("foo", (e) => e.preventDefault());
+    target.addEventListener("foo", (e) => e.preventDefault(), { once: true });
     const ev = new Event("foo", { cancelable: true });
     expect(target.dispatchEvent(ev)).toBe(false);
     expect(ev.defaultPrevented).toBe(true);
@@ -360,11 +359,12 @@ describe("initEvent — https://dom.spec.whatwg.org/#dom-event-initevent", () =>
       e[stop]();
       e.initEvent("type", false, false);
       const target = document.createElement("div");
-      let called = false;
-      target.addEventListener("type", () => (called = true));
+      const calls: string[] = [];
+      target.addEventListener("type", () => calls.push("first"));
+      target.addEventListener("type", () => calls.push("second"));
       expect(e.cancelBubble).toBe(false);
       expect(target.dispatchEvent(e)).toBe(true);
-      expect(called).toBe(true);
+      expect(calls).toEqual(["first", "second"]);
     }
   });
 
@@ -378,8 +378,7 @@ describe("initEvent — https://dom.spec.whatwg.org/#dom-event-initevent", () =>
 
 // https://github.com/web-platform-tests/wpt/blob/master/dom/events/EventTarget-dispatchEvent.html
 describe("document.createEvent — https://dom.spec.whatwg.org/#dom-document-createevent", () => {
-  const aliases: Record<string, unknown> = {
-    BeforeUnloadEvent: "BeforeUnloadEvent",
+  const aliases = {
     CompositionEvent,
     CustomEvent,
     DragEvent,
@@ -394,24 +393,38 @@ describe("document.createEvent — https://dom.spec.whatwg.org/#dom-document-cre
     MouseEvents: MouseEvent,
     StorageEvent,
     SVGEvents: Event,
-    TextEvent: "TextEvent",
     TouchEvent,
     UIEvent,
     UIEvents: UIEvent,
   };
 
+  function expectUninitialized(e: Event) {
+    expect(e.type).toBe("");
+    expect(e.isTrusted).toBe(false);
+    // step 6: initialized flag unset → dispatchEvent throws InvalidStateError.
+    expect(() => document.dispatchEvent(e)).toThrow(expect.objectContaining({ name: "InvalidStateError" }));
+  }
+
   for (const [alias, iface] of Object.entries(aliases)) {
-    test(`createEvent(${JSON.stringify(alias)}) creates an uninitialized ${typeof iface === "string" ? iface : (iface as { name: string }).name}`, () => {
-      for (const name of [alias, alias.toLowerCase(), alias.toUpperCase()]) {
+    test.each([alias, alias.toLowerCase(), alias.toUpperCase()])(
+      `createEvent(%j) creates an uninitialized ${iface.name}`,
+      (name) => {
         const e = document.createEvent(name);
-        if (typeof iface === "string") expect(Object.prototype.toString.call(e)).toBe(`[object ${iface}]`);
-        else expect(e).toBeInstanceOf(iface as typeof Event);
-        expect(e.type).toBe("");
-        expect(e.isTrusted).toBe(false);
-        // step 6: initialized flag unset → dispatchEvent throws InvalidStateError.
-        expect(() => document.dispatchEvent(e)).toThrow(expect.objectContaining({ name: "InvalidStateError" }));
-      }
-    });
+        expect(e).toBeInstanceOf(iface);
+        expectUninitialized(e);
+      },
+    );
+  }
+
+  for (const tag of ["BeforeUnloadEvent", "TextEvent"]) {
+    test.each([tag, tag.toLowerCase(), tag.toUpperCase()])(
+      `createEvent(%j) creates an uninitialized [object ${tag}]`,
+      (name) => {
+        const e = document.createEvent(name);
+        expect(Object.prototype.toString.call(e)).toBe(`[object ${tag}]`);
+        expectUninitialized(e);
+      },
+    );
   }
 
   test("unknown interfaces throw NotSupportedError", () => {

@@ -269,12 +269,22 @@ describe("upgrades — https://html.spec.whatwg.org/#concept-upgrade-an-element"
   });
 
   test("customElements.upgrade() upgrades disconnected trees", () => {
-    const ce = defineNew();
     const div = document.createElement("div");
-    div.innerHTML = `<${ce.name}></${ce.name}>`;
+    const child = div.appendChild(document.createElement("explicit-upgrade"));
+    const constructed: unknown[] = [];
+    class ExplicitUpgrade extends HTMLElement {
+      constructor() {
+        super();
+        constructed.push(this);
+      }
+    }
+    customElements.define("explicit-upgrade", ExplicitUpgrade);
+    expect(child).not.toBeInstanceOf(ExplicitUpgrade);
+    expect(constructed).toEqual([]);
     customElements.upgrade(div);
-    expect(div.firstChild).toBeInstanceOf(ce.class);
-    expect(ce.types()).toEqual(["constructed"]);
+    expect(div.firstChild).toBe(child);
+    expect(child).toBeInstanceOf(ExplicitUpgrade);
+    expect(constructed).toEqual([child]);
   });
 
   test("a constructor returning a different object fails the upgrade", () => {
@@ -305,12 +315,13 @@ describe("upgrades — https://html.spec.whatwg.org/#concept-upgrade-an-element"
 });
 
 describe("custom element reactions — https://html.spec.whatwg.org/#custom-element-reactions", () => {
-  // Ported from WPT custom-elements/attribute-changed-callback.html
+  // https://github.com/web-platform-tests/wpt/blob/master/custom-elements/attribute-changed-callback.html#L19-L34
   test("setAttribute and removeAttribute enqueue attributeChangedCallback", () => {
     const ce = defineNew(["title", "id", "r"]);
     const el = document.createElement(ce.name);
-    ce.takeLog();
+    expect(ce.types()).toEqual(["constructed"]);
     el.setAttribute("title", "foo");
+    expect(el.getAttribute("title")).toBe("foo");
     expect(ce.takeLog()).toEqual([
       expect.objectContaining({
         type: "attributeChanged",
@@ -321,7 +332,16 @@ describe("custom element reactions — https://html.spec.whatwg.org/#custom-elem
       }),
     ]);
     el.removeAttribute("title");
-    expect(ce.takeLog()).toEqual([expect.objectContaining({ name: "title", oldValue: "foo", newValue: null })]);
+    expect(el.getAttribute("title")).toBeNull();
+    expect(ce.takeLog()).toEqual([
+      expect.objectContaining({
+        type: "attributeChanged",
+        name: "title",
+        oldValue: "foo",
+        newValue: null,
+        namespace: null,
+      }),
+    ]);
   });
 
   test("setAttributeNS passes the namespace", () => {

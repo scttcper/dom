@@ -1,11 +1,13 @@
 /**
  * @ctrl/dom/jest-dom's toHaveStyle remembers the normalized expectation of a style object
  * (src/matchers/style.ts `normalized`). Repeated calls must answer as the first does and as stock
- * @testing-library/jest-dom@7.0.1 does, including sequences whose read-back depends on order (a
+ * @testing-library/jest-dom@8.0.0 does, including sequences whose read-back depends on order (a
  * shorthand then an invalid longhand reads back the shorthand's value).
  *
  * Upstream: https://github.com/testing-library/jest-dom/blob/v7.0.1/src/to-have-style.js
  * Specs: CSSOM setting a property — https://drafts.csswg.org/cssom/#dom-cssstyledeclaration-setproperty
+ *
+ * @vitest-environment ctrl-dom
  */
 import { describe, expect, test } from "vitest";
 import * as stock from "@testing-library/jest-dom/matchers";

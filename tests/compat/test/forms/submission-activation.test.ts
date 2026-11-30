@@ -173,34 +173,46 @@ describe("activation behavior — https://dom.spec.whatwg.org/#concept-event-dis
     return { log, checked: $("c").checked };
   });
 
-  differential(
-    "input and change event flags for checkbox activation",
-    (w) => {
-      const { $ } = setup(w, "<input type=checkbox id=c>");
-      const flags: unknown[] = [];
-      for (const type of ["input", "change"]) {
-        $("c").addEventListener(type, (e: AnyWindow) =>
+  for (const [type, options] of [
+    [
+      "input",
+      {
+        jsdomFix: {
+          spec: "https://html.spec.whatwg.org/#checkbox-state-(type=checkbox):activation-behaviour",
+          reason: "jsdom fires the activation input event without composed=true",
+          fix: (observed: { order: string[]; flags: Array<{ composed: boolean }> }) => ({
+            ...observed,
+            flags: observed.flags.map((flag) => ({ ...flag, composed: true })),
+          }),
+        },
+      },
+    ],
+    ["change", {}],
+  ] as const) {
+    differential(
+      `${type} event flags for checkbox activation`,
+      (w) => {
+        const { $ } = setup(w, "<input type=checkbox id=c>");
+        const checkbox = $("c");
+        const order: string[] = [];
+        const flags: unknown[] = [];
+        for (const eventType of ["input", "change"]) {
+          checkbox.addEventListener(eventType, () => order.push(eventType));
+        }
+        checkbox.addEventListener(type, (e: AnyWindow) =>
           flags.push({
-            type,
             bubbles: e.bubbles,
             cancelable: e.cancelable,
             composed: e.composed,
             isInputEvent: e instanceof w.InputEvent,
           }),
         );
-      }
-      $("c").click();
-      return flags;
-    },
-    {
-      jsdomFix: {
-        spec: "https://html.spec.whatwg.org/#checkbox-state-(type=checkbox):activation-behaviour",
-        reason: "jsdom fires the activation input event without composed=true",
-        fix: (flags: Array<{ type: string; composed: boolean }>) =>
-          flags.map((f) => (f.type === "input" ? { ...f, composed: true } : f)),
+        checkbox.click();
+        return { order, flags };
       },
-    },
-  );
+      options,
+    );
+  }
 
   differential("radio click: unchecked fires input/change, already checked fires nothing", (w) => {
     const { log, $ } = setup(w, "<input type=radio name=g id=a><input type=radio name=g id=b checked>");
@@ -312,7 +324,7 @@ describe("label activation — https://html.spec.whatwg.org/#the-label-element:a
     return { log, checked: $("c").checked };
   });
 
-  differential("label click focuses a text input (no click forwarded side effects on value)", (w) => {
+  differential("label click forwards a click to the text input and leaves focus on the body", (w) => {
     const { log, $ } = setup(w, "<label id=l for=t>L</label><input id=t>");
     $("l").click();
     return { log, active: w.document.activeElement };

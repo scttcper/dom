@@ -9,13 +9,24 @@
  *   - notify mutation observers: https://dom.spec.whatwg.org/#notify-mutation-observers
  */
 import { beforeEach, describe, expect, test } from "vitest";
-import { createWindow, MutationObserver, MutationRecord, type Document, type Element } from "@ctrl/dom";
+import {
+  createWindow,
+  MutationObserver,
+  MutationRecord,
+  type Document,
+  type Element,
+  ErrorEvent,
+  type Window,
+} from "@ctrl/dom";
 import { activeObservers, subtreeObservers } from "../../src/observers/queue.ts";
 
+let window: Window;
 let document: Document;
 
-beforeEach(() => {
-  document = createWindow().document;
+beforeEach(({ onTestFinished }) => {
+  window = createWindow();
+  document = window.document;
+  onTestFinished(() => window.close());
 });
 
 describe("observe() option validation — https://dom.spec.whatwg.org/#dom-mutationobserver-observe", () => {
@@ -23,22 +34,46 @@ describe("observe() option validation — https://dom.spec.whatwg.org/#dom-mutat
     expect(() => new MutationObserver(() => {}).observe(document.body!, {})).toThrow(TypeError);
   });
 
-  test("steps 1-2: attributeOldValue/attributeFilter imply attributes, characterDataOldValue implies characterData", () => {
+  test("step 1: attributeFilter implies attributes and limits which attributes are recorded", ({ onTestFinished }) => {
     const el = document.createElement("div");
     const mo = new MutationObserver(() => {});
+    onTestFinished(() => mo.disconnect());
     mo.observe(el, { attributeFilter: ["id"] });
     el.id = "x";
     el.className = "y";
-    const records = mo.takeRecords();
-    expect(records.map((r) => r.attributeName)).toEqual(["id"]);
-    mo.disconnect();
+    expect(mo.takeRecords().map((r) => r.attributeName)).toEqual(["id"]);
   });
 
-  test("steps 4-6: explicit false plus an option that needs it is a TypeError", () => {
+  test("step 1: attributeOldValue implies attributes and records the old value", ({ onTestFinished }) => {
+    const el = document.createElement("div");
+    el.id = "old";
     const mo = new MutationObserver(() => {});
-    expect(() => mo.observe(document.body!, { attributes: false, attributeOldValue: true })).toThrow(TypeError);
-    expect(() => mo.observe(document.body!, { attributes: false, attributeFilter: [] })).toThrow(TypeError);
-    expect(() => mo.observe(document.body!, { characterData: false, characterDataOldValue: true })).toThrow(TypeError);
+    onTestFinished(() => mo.disconnect());
+    mo.observe(el, { attributeOldValue: true });
+    el.id = "new";
+    expect(mo.takeRecords().map((r) => [r.type, r.attributeName, r.oldValue])).toEqual([["attributes", "id", "old"]]);
+  });
+
+  test("step 2: characterDataOldValue implies characterData and records the old value", ({ onTestFinished }) => {
+    const text = document.createTextNode("old");
+    const mo = new MutationObserver(() => {});
+    onTestFinished(() => mo.disconnect());
+    mo.observe(text, { characterDataOldValue: true });
+    text.data = "new";
+    expect(mo.takeRecords().map((r) => [r.type, r.oldValue])).toEqual([["characterData", "old"]]);
+  });
+
+  test.each([
+    ["attributeOldValue with attributes false", { attributes: false, attributeOldValue: true }],
+    ["attributeFilter with attributes false", { attributes: false, attributeFilter: [] }],
+    ["characterDataOldValue with characterData false", { characterData: false, characterDataOldValue: true }],
+  ] as const)("steps 4–6: reject %s even with childList enabled", (_name, options) => {
+    const mo = new MutationObserver(() => {});
+    try {
+      expect(() => mo.observe(document.body!, { childList: true, ...options })).toThrow(TypeError);
+    } finally {
+      mo.disconnect();
+    }
   });
 
   test("MutationRecord is not constructible", () => {
@@ -93,28 +128,33 @@ describe("delivery — https://dom.spec.whatwg.org/#notify-mutation-observers", 
   });
 
   test("an exception in a callback is reported and does not stop other observers", async () => {
-    const errors: unknown[] = [];
-    const orig = console.error;
-    console.error = (e: unknown) => errors.push(e);
-    const window = createWindow();
-    document = window.document;
-    window.addEventListener("error", (e) => e.preventDefault());
-    let ran = false;
-    const bad = new MutationObserver(() => {
-      throw new Error("boom");
+    const errors: ErrorEvent[] = [];
+    window.addEventListener("error", (event) => {
+      errors.push(event as ErrorEvent);
+      event.preventDefault();
     });
+    const boom = new Error("boom");
+    const bad = new MutationObserver(() => {
+      throw boom;
+    });
+    let ran = false;
     const good = new MutationObserver(() => {
       ran = true;
     });
-    const el = document.createElement("div");
-    bad.observe(el, { attributes: true });
-    good.observe(el, { attributes: true });
-    el.id = "x";
-    await Promise.resolve();
-    console.error = orig;
-    expect(ran).toBe(true);
-    bad.disconnect();
-    good.disconnect();
+    try {
+      const el = document.createElement("div");
+      bad.observe(el, { attributes: true });
+      good.observe(el, { attributes: true });
+      el.id = "x";
+      await Promise.resolve();
+      expect(errors).toHaveLength(1);
+      expect(errors[0]).toBeInstanceOf(ErrorEvent);
+      expect(errors[0].error).toBe(boom);
+      expect(ran).toBe(true);
+    } finally {
+      bad.disconnect();
+      good.disconnect();
+    }
   });
 });
 

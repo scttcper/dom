@@ -9,8 +9,8 @@
  * Written from the spec (WPT html/editing/dnd needs real drag operations), plus the usage
  * patterns of @testing-library/user-event (setData/getData, items.add(file), files, types).
  */
-import { describe, expect, test } from "vitest";
-import { DataTransfer, DataTransferItem, DataTransferItemList } from "@ctrl/dom";
+import { describe, expect, test, vi } from "vitest";
+import { createWindow, DataTransfer, DataTransferItem, DataTransferItemList } from "@ctrl/dom";
 
 describe("DataTransfer — https://html.spec.whatwg.org/#the-datatransfer-interface", () => {
   test("constructor: empty store, dropEffect none, effectAllowed uninitialized", () => {
@@ -89,8 +89,17 @@ describe("DataTransfer — https://html.spec.whatwg.org/#the-datatransfer-interf
     expect(dt.files).toEqual(["override"]);
   });
 
-  test("setDragImage is a no-op", () => {
-    expect(new DataTransfer().setDragImage({}, 0, 0)).toBeUndefined();
+  test("setDragImage(Element, long, long) converts its arguments and renders nothing (https://html.spec.whatwg.org/#dom-datatransfer-setdragimage)", () => {
+    const dt = new DataTransfer();
+    const image = createWindow().document.createElement("img");
+    expect(dt.setDragImage(image, 0, 0)).toBeUndefined();
+    expect(() => dt.setDragImage({} as never, 0, 0)).toThrow(
+      new TypeError("Failed to execute 'setDragImage' on 'DataTransfer': parameter 1 is not of type 'Element'."),
+    );
+    expect(() => dt.setDragImage(null as never, 0, 0)).toThrow(TypeError);
+    expect(() => (dt.setDragImage as (image: unknown) => void)(image)).toThrow(
+      new TypeError("Failed to execute 'setDragImage' on 'DataTransfer': 3 arguments required, but only 1 present."),
+    );
   });
 });
 
@@ -147,38 +156,40 @@ describe("DataTransferItemList — https://html.spec.whatwg.org/#the-datatransfe
 });
 
 describe("DataTransferItem — https://html.spec.whatwg.org/#the-datatransferitem-interface", () => {
-  test.each(["replace", "clear"] as const)(
-    "%s disables a string item while its queued callback keeps the original data",
-    async (operation) => {
-      const transfer = new DataTransfer();
-      const item = transfer.items.add("original", "text/plain")!;
-      const pending = new Promise<string>((resolve) => item.getAsString(resolve));
-      if (operation === "replace") transfer.setData("text/plain", "replacement");
-      else transfer.clearData("text/plain");
-      expect(item.kind).toBe("");
-      expect(item.type).toBe("");
-      expect(await pending).toBe("original");
-    },
-  );
+  test.each([
+    ["replace", (transfer: DataTransfer) => transfer.setData("text/plain", "replacement")],
+    ["clear", (transfer: DataTransfer) => transfer.clearData("text/plain")],
+  ] as const)("%s disables a string item while its queued callback keeps the original data", async (_name, mutate) => {
+    const transfer = new DataTransfer();
+    const item = transfer.items.add("original", "text/plain")!;
+    const pending = new Promise<string>((resolve) => item.getAsString(resolve));
+    mutate(transfer);
+    expect(item.kind).toBe("");
+    expect(item.type).toBe("");
+    expect(await pending).toBe("original");
+  });
 
   test("getAsString calls back asynchronously with the data (string items only)", async () => {
     const dt = new DataTransfer();
     dt.setData("text/plain", "payload");
     const item = dt.items[0];
     let sync = true;
-    const value = await new Promise<string>((resolve) => {
-      item.getAsString((s) => {
-        expect(sync).toBe(false);
-        resolve(s);
-      });
-      sync = false;
+    const pending = new Promise<{ value: string; sync: boolean }>((resolve) => {
+      item.getAsString((value) => resolve({ value, sync }));
     });
-    expect(value).toBe("payload");
+    sync = false;
+    expect(await pending).toEqual({ value: "payload", sync: false });
     expect(item.getAsFile()).toBeNull();
-    let called = false;
-    dt.items.add(new File([""], "f"));
-    dt.items[1].getAsString(() => (called = true));
-    await Promise.resolve();
-    expect(called).toBe(false);
+
+    vi.useFakeTimers({ toFake: ["setImmediate", "setTimeout"] });
+    try {
+      const callback = vi.fn();
+      const fileItem = dt.items.add(new File([""], "f"))!;
+      fileItem.getAsString(callback);
+      await vi.runAllTimersAsync();
+      expect(callback).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

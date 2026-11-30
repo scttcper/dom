@@ -8,6 +8,8 @@
  * Specs: CSSOM getComputedStyle — https://drafts.csswg.org/cssom/#dom-window-getcomputedstyle;
  *   HTML hidden — https://html.spec.whatwg.org/#the-hidden-attribute;
  *   HTML details — https://html.spec.whatwg.org/#the-details-element
+ *
+ * @vitest-environment ctrl-dom
  */
 import { afterEach, describe, expect, test } from "vitest";
 import * as matchers from "../src/matchers.ts";
@@ -44,7 +46,8 @@ const CLASSES = ["", "", "", "n", "h", "c", "v", "o", "p"];
 const INLINE = ["", "", "", "display:none", "visibility:hidden", "visibility:visible", "opacity:0", "display:contents"];
 
 describeCtrlDom("toBeVisible — https://github.com/testing-library/jest-dom/blob/v7.0.1/src/to-be-visible.js", () => {
-  test("the NodeImpl walk agrees with upstream's wrapper walk on every element of 150 random trees", () => {
+  test("the NodeImpl walk agrees with the wrapper walk on every element of 150 random trees", () => {
+    expect.assertions(150);
     const rnd = mulberry32(3);
     const node = (depth: number): string => {
       const tag = ["div", "span", "details", "summary", "section", "p"][rnd(6)]!;

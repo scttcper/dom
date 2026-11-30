@@ -4,13 +4,13 @@
  * (scripts/gen-element-roles.ts) and expanded on first use. The default run never exercises it
  * (its elements are @ctrl/dom's), so this test builds a jsdom element for every elementRoles
  * concept, plus probes for absent attributes, the `type` default and attribute value case, and
- * compares every role's answer with stock @testing-library/jest-dom@7.0.1 on the same element.
+ * compares every role's answer with stock @testing-library/jest-dom@8.0.0 on the same element.
  *
  * Upstream: https://github.com/testing-library/jest-dom/blob/v7.0.1/src/to-have-role.js
  * Specs: HTML-AAM element role mappings — https://www.w3.org/TR/html-aam-1.0/#html-element-role-mappings
  */
 import { createRequire } from "node:module";
-import { describe, expect, test } from "vitest";
+import { afterAll, describe, expect, test } from "vitest";
 import { JSDOM } from "jsdom";
 import * as stock from "@testing-library/jest-dom/matchers";
 import { toHaveRole } from "../src/matchers.ts";
@@ -21,7 +21,9 @@ const ariaQuery = createRequire(createRequire(import.meta.url).resolve("@testing
   "aria-query",
 );
 
-const document: any = new JSDOM("<!doctype html><html><body></body></html>").window.document;
+const { window } = new JSDOM("<!doctype html><html><body></body></html>");
+const document: any = window.document;
+afterAll(() => window.close());
 
 function element(name: string, attributes: Record<string, string>): any {
   const el = document.createElement(name);
@@ -63,13 +65,17 @@ function rolesOf(matcher: (this: any, el: any, role: string) => { pass: boolean 
 }
 
 describe("toHaveRole on foreign elements — https://www.w3.org/TR/html-aam-1.0/#html-element-role-mappings", () => {
-  const elements = [...conceptElements(), ...PROBES.map(([name, attrs]) => element(name, attrs))];
-
-  test("covers every elementRoles concept of aria-query@5.3.2", () => {
-    expect(conceptElements().length).toBe(ariaQuery.elementRoles.entries().length);
+  test("agrees with stock jest-dom@8.0.0 for every aria-query elementRoles concept", () => {
+    const conceptCount = ariaQuery.elementRoles.entries().length;
+    expect.assertions(conceptCount + 1);
+    expect(conceptCount).toBeGreaterThan(0);
+    for (const el of conceptElements()) {
+      expect(rolesOf(toHaveRole as any, el), el.outerHTML).toEqual(rolesOf((stock as any).toHaveRole, el));
+    }
   });
 
-  test.each(elements.map((el) => [el.outerHTML, el]))("%s has the roles stock jest-dom@7.0.1 reports", (_html, el) => {
+  const probes = PROBES.map(([name, attrs]) => element(name, attrs));
+  test.each(probes.map((el) => [el.outerHTML, el]))("%s has the roles stock jest-dom@8.0.0 reports", (_html, el) => {
     expect(rolesOf(toHaveRole as any, el)).toEqual(rolesOf((stock as any).toHaveRole, el));
   });
 });

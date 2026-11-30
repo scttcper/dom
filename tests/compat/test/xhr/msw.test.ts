@@ -148,15 +148,20 @@ function suite(
       expect([x.status, x.responseText]).toEqual([200, "real GET /through"]);
     });
 
-    test("a timeout shorter than the handler's delay fires timeout — https://xhr.spec.whatwg.org/#request-error-steps", async () => {
-      const { log, x } = await xhr("GET", "api/slow", (r) => (r.timeout = 20));
-      expect(log).toEqual(
-        mswAnswersXhrItself
-          ? ["rs1", "loadstart", "rs2", "rs3", "rs4", "load", "loadend"]
-          : ["rs1", "loadstart", "rs4", "timeout", "loadend"],
-      );
-      expect(x.readyState).toBe(4);
-    });
+    test(
+      mswAnswersXhrItself
+        ? "the mocked response completes despite a timeout shorter than the handler's delay"
+        : "a timeout shorter than the handler's delay fires timeout — https://xhr.spec.whatwg.org/#request-error-steps",
+      async () => {
+        const { log, x } = await xhr("GET", "api/slow", (r) => (r.timeout = 20));
+        expect(log).toEqual(
+          mswAnswersXhrItself
+            ? ["rs1", "loadstart", "rs2", "rs3", "rs4", "load", "loadend"]
+            : ["rs1", "loadstart", "rs4", "timeout", "loadend"],
+        );
+        expect(x.readyState).toBe(4);
+      },
+    );
 
     test("axios with its XHR adapter: mocked data, headers, and a rejected network error", async () => {
       const get = await axios.get("http://localhost/app/api/user", { adapter: "xhr" });

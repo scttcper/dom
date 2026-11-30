@@ -76,15 +76,11 @@ describe("events at the window expose the WindowProxy — https://dom.spec.whatw
   test("an event bubbling from the document reaches the window with currentTarget/this as the host global", () => {
     const { target, window } = installOn();
     const seen: unknown[][] = [];
-    (target.addEventListener as Listen)(
-      "click",
-      function (this: unknown, e: Event) {
-        seen.push([e.target, e.currentTarget, this, e.composedPath().at(-1)]);
-      },
-      true,
-    );
+    (target.addEventListener as Listen)("click", function (this: unknown, e: Event) {
+      seen.push([e.target, e.currentTarget, this, e.composedPath().at(-1), e.eventPhase]);
+    });
     window.document.body!.dispatchEvent(new CtrlDomEvent("click", { bubbles: true }));
-    expect(seen).toEqual([[window.document.body, target, target, target]]);
+    expect(seen).toEqual([[window.document.body, target, target, target, CtrlDomEvent.BUBBLING_PHASE]]);
   });
 
   test("once listeners and on* handlers still work on the window", () => {
@@ -312,9 +308,7 @@ describe("compat profiles — src/window/compat.ts (jsdom parity, docs/deviation
   });
 
   test("modern installs everything, and uninstall() takes the modern-only members off the shared prototypes again", () => {
-    const window = createWindow({ compat: "modern" });
-    const target: G = {};
-    const uninstall = installGlobals(window, target);
+    const { target, window, uninstall } = installOn({}, createWindow({ compat: "modern" }));
     for (const name of ["matchMedia", "MediaQueryList", "ResizeObserver", "visualViewport", "PointerEvent"])
       expect(name in target, name).toBe(true);
     const el = window.document.createElement("div");
@@ -323,7 +317,6 @@ describe("compat profiles — src/window/compat.ts (jsdom parity, docs/deviation
     // https://html.spec.whatwg.org/#dom-inert reflects the content attribute.
     expect(el.getAttribute("inert")).toBe("");
     uninstall();
-    window.close();
     expect("inert" in el).toBe(false);
     expect(el.hasAttribute("inert")).toBe(true);
   });
@@ -334,25 +327,23 @@ describe("compat profiles — src/window/compat.ts (jsdom parity, docs/deviation
     for (const compat of ["jsdom-30", "jsdom-26"] as const) {
       const window = createWindow({ compat });
       const uninstall = installGlobals(window, {});
-      expect("elementsFromPoint" in window.document || "elementFromPoint" in window.document, compat).toBe(false);
-      // The DocumentOrShadowRoot pair on a shadow root was there before and stays.
-      const root = window.document.createElement("div").attachShadow({ mode: "open" });
-      expect(root.elementsFromPoint(0, 0)).toEqual([]);
-      uninstall();
-      window.close();
+      try {
+        expect("elementsFromPoint" in window.document || "elementFromPoint" in window.document, compat).toBe(false);
+        // The DocumentOrShadowRoot pair on a shadow root was there before and stays.
+        const root = window.document.createElement("div").attachShadow({ mode: "open" });
+        expect(root.elementsFromPoint(0, 0)).toEqual([]);
+      } finally {
+        uninstall();
+        window.close();
+      }
     }
-    const window = createWindow({ compat: "modern" });
-    const uninstall = installGlobals(window, {});
+    const { window } = installOn({}, createWindow({ compat: "modern" }));
     expect(window.document.elementsFromPoint(0, 0)).toEqual([]);
     expect(window.document.elementFromPoint(0, 0)).toBeNull();
-    uninstall();
-    window.close();
   });
 
   test("jsdom-26 leaves out PointerEvent and every onpointer* handler (global and prototypes); uninstall() restores them", () => {
-    const window = createWindow({ compat: "jsdom-26" });
-    const target: G = {};
-    const uninstall = installGlobals(window, target);
+    const { target, window, uninstall } = installOn({}, createWindow({ compat: "jsdom-26" }));
     expect("PointerEvent" in target).toBe(false);
     expect("onpointerdown" in target).toBe(false);
     expect("ongotpointercapture" in target).toBe(false);
@@ -361,8 +352,7 @@ describe("compat profiles — src/window/compat.ts (jsdom parity, docs/deviation
     }
     expect("onclick" in window.document.body!).toBe(true);
     uninstall();
-    window.close();
-    expect("onpointerup" in createWindow().document.body!).toBe(true);
+    expect("onpointerup" in window.document.body!).toBe(true);
   });
 
   test("an unknown profile is a TypeError naming the valid ones", () => {

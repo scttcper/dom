@@ -42,6 +42,21 @@ beforeEach(() => {
   document = createWindow().document;
 });
 
+describe("Element selector methods take one required argument — https://dom.spec.whatwg.org/#dom-element-matches", () => {
+  test.each(["matches", "webkitMatchesSelector", "closest"] as const)(
+    "%s() without an argument is a TypeError, and an explicit undefined is the selector `undefined`",
+    (method) => {
+      const el = document.createElement("undefined");
+      document.body!.append(el);
+      expect(() => (el[method] as () => unknown)()).toThrow(
+        new TypeError(`Failed to execute '${method}' on 'Element': 1 argument required, but only 0 present.`),
+      );
+      expect(el[method](undefined as never)).toBe(method === "closest" ? el : true);
+      el.remove();
+    },
+  );
+});
+
 describe("scope-match a selectors string — https://dom.spec.whatwg.org/#scope-match-a-selectors-string", () => {
   test("step 2: an invalid selector throws a SyntaxError with the browser's message shape", () => {
     expect(() => document.querySelector("div[a")).not.toThrow(); // `[` blocks close at EOF (css-syntax)
@@ -309,7 +324,7 @@ describe("tree-structural pseudo-classes — https://drafts.csswg.org/selectors-
     expect(document.getElementById("r3")!.matches(":nth-child(2)")).toBe(true);
   });
 
-  test(":nth-of-type and friends compare local name and namespace", () => {
+  test(":nth-of-type and related pseudo-classes count siblings of the same local name in HTML", () => {
     document.body!.innerHTML = `<div id=d><p id=p1></p><span id=s1></span><p id=p2></p><span id=s2></span><p id=p3></p></div>`;
     expect($$("p:nth-of-type(2)")).toEqual(["p2"]);
     expect($$("span:last-of-type")).toEqual(["s2"]);

@@ -14,17 +14,25 @@
  *   - popover hiding:      https://html.spec.whatwg.org/#hiding-popover-nesting-count
  *   - method=dialog:       https://html.spec.whatwg.org/#concept-fs-method
  *
- * jsdom has no close watchers, popovers or dialog methods; these assert the spec directly.
+ * Light dismiss here accepts synthetic pointer events as user input, as documented in
+ * docs/deviations.md.
  */
-import { beforeEach, describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { createWindow } from "@ctrl/dom";
+import type { HTMLButtonElement } from "../../src/html/forms/index.ts";
+import { setNotImplementedHandler } from "../../src/window/not-implemented.ts";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 let win: any;
 let doc: any;
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   win = createWindow();
   doc = win.document;
+});
+afterEach(() => {
+  win.close();
+  vi.useRealTimers();
 });
 
 const $ = (id: string) => doc.getElementById(id);
@@ -32,7 +40,6 @@ const pointer = (target: any, type: string) =>
   target.dispatchEvent(new win.PointerEvent(type, { bubbles: true, composed: true }));
 const escape = (target: any) =>
   target.dispatchEvent(new win.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
-const nextTask = () => new Promise((r) => setTimeout(r, 1));
 
 function dialogLog(d: any): string[] {
   const log: string[] = [];
@@ -41,7 +48,7 @@ function dialogLog(d: any): string[] {
 }
 
 describe("close watchers — https://html.spec.whatwg.org/#close-watcher-close", () => {
-  test("cancel action fires cancel; canceling it keeps the dialog open, else the close action closes it (https://html.spec.whatwg.org/#close-watcher-cancel-action, https://html.spec.whatwg.org/#close-watcher-close-action)", async () => {
+  test("cancel action fires cancel; canceling it keeps the dialog open, else the close action closes it (https://html.spec.whatwg.org/#close-watcher-cancel-action, https://html.spec.whatwg.org/#close-watcher-close-action)", () => {
     doc.body.innerHTML = `<dialog id=d>d</dialog>`;
     const log = dialogLog($("d"));
     $("d").showModal();
@@ -49,7 +56,7 @@ describe("close watchers — https://html.spec.whatwg.org/#close-watcher-close",
     escape(doc.body);
     const kept = $("d").open;
     escape(doc.body);
-    await nextTask();
+    vi.runAllTimers();
     expect([kept, $("d").open, log]).toEqual([true, false, ["cancel", "cancel", "close"]]);
   });
 
@@ -62,15 +69,22 @@ describe("close watchers — https://html.spec.whatwg.org/#close-watcher-close",
     expect(log.filter((l) => l === "cancel")).toEqual(["cancel"]);
   });
 
-  test("closing destroys the watcher: a later Escape fires nothing (https://html.spec.whatwg.org/#close-watcher-destroy)", async () => {
-    doc.body.innerHTML = `<dialog id=d>d</dialog>`;
-    $("d").showModal();
-    $("d").close();
-    await nextTask();
-    const log = dialogLog($("d"));
+  test("closing the top modal destroys its watcher so the next Escape closes the underlying modal (https://html.spec.whatwg.org/#close-watcher-destroy)", () => {
+    doc.body.innerHTML = `<dialog id=under>under</dialog><dialog id=top>top</dialog>`;
+    const under = $("under");
+    const top = $("top");
+    const underLog = dialogLog(under);
+    under.showModal();
+    top.showModal();
+    top.close();
+    vi.runAllTimers();
+    expect(under.open).toBe(true);
+    const topLog = dialogLog(top);
     escape(doc.body);
-    await nextTask();
-    expect(log).toEqual([]);
+    vi.runAllTimers();
+    expect(under.open).toBe(false);
+    expect(underLog).toEqual(["cancel", "close"]);
+    expect(topLog).toEqual([]);
   });
 
   test("closedby=none disables the watcher; switching to any enables it (https://html.spec.whatwg.org/#close-watcher-get-enabled-state)", () => {
@@ -122,17 +136,14 @@ describe("popover hiding nesting — https://html.spec.whatwg.org/#hiding-popove
   test("showing a popover from a beforetoggle listener while another one is hiding throws InvalidStateError", () => {
     doc.body.innerHTML = `<div id=a popover=manual>a</div><div id=b popover=manual>b</div>`;
     $("a").showPopover();
-    let thrown = "";
-    $("a").addEventListener("beforetoggle", (e: any) => {
-      if (e.newState !== "closed") return;
-      try {
-        $("b").showPopover();
-      } catch (err) {
-        thrown = (err as Error).name;
-      }
+    const showWhileHiding = vi.fn(() => {
+      // Record failures on the test because dispatch handles exceptions thrown by listeners.
+      expect.soft(() => $("b").showPopover()).toThrow(expect.objectContaining({ name: "InvalidStateError" }));
     });
+    $("a").addEventListener("beforetoggle", showWhileHiding);
     $("a").hidePopover();
-    expect([thrown, $("b").matches(":popover-open")]).toEqual(["InvalidStateError", false]);
+    expect(showWhileHiding).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ newState: "closed" }));
+    expect($("b").matches(":popover-open")).toBe(false);
   });
 });
 
@@ -146,11 +157,26 @@ describe("method=dialog — https://html.spec.whatwg.org/#concept-fs-method", ()
     expect([$("d").open, $("d").returnValue, $("e").open, $("e").returnValue]).toEqual([false, "yes", false, "over"]);
   });
 
-  test("a method=dialog form outside any dialog submits nothing and does not navigate", () => {
-    doc.body.innerHTML = `<form id=f method=dialog><button id=go>go</button></form>`;
-    const log: string[] = [];
-    $("f").addEventListener("submit", () => log.push("submit"));
-    $("go").click();
-    expect(log).toEqual(["submit"]);
+  test("a method=dialog form outside any dialog fires submit and aborts before ordinary submission", () => {
+    const compatWindow = createWindow({ compat: "jsdom-30" });
+    const compatDocument = compatWindow.document;
+    const diagnostics: string[] = [];
+    setNotImplementedHandler((error) => diagnostics.push(error.message));
+    try {
+      compatDocument.body!.innerHTML = `<form method=dialog><button id=dialog>go</button></form><form method=get><button id=get>go</button></form>`;
+      const submits: unknown[] = [];
+      compatDocument.addEventListener("submit", (event) => submits.push(event.target));
+      const dialogButton = compatDocument.querySelector<HTMLButtonElement>("#dialog")!;
+      const getButton = compatDocument.querySelector<HTMLButtonElement>("#get")!;
+      dialogButton.click();
+      expect(submits).toEqual([dialogButton.form]);
+      expect(diagnostics).toEqual([]);
+      getButton.click();
+      expect(submits).toEqual([dialogButton.form, getButton.form]);
+      expect(diagnostics).toEqual(["Not implemented: HTMLFormElement's requestSubmit() method"]);
+    } finally {
+      setNotImplementedHandler(null);
+      compatWindow.close();
+    }
   });
 });

@@ -12,9 +12,9 @@
  * HTML Standard: assignedNodes()/assign() — https://html.spec.whatwg.org/#the-slot-element
  */
 import { beforeEach, describe, expect, test } from "vitest";
-import { createWindow, Event, type Document, type Element } from "@ctrl/dom";
-import { assignedNodes, assignManually } from "@ctrl/dom/internal";
-import { $focused, $impl } from "../../src/keys.ts";
+import { createWindow, Event, type Document, type Element, type HTMLSlotElement } from "@ctrl/dom";
+import { assignedNodes } from "@ctrl/dom/internal";
+import { $impl } from "../../src/keys.ts";
 
 let document: Document;
 
@@ -22,8 +22,8 @@ beforeEach(() => {
   document = createWindow().document;
 });
 
-function slotNodes(slot: Element, flatten = false) {
-  return assignedNodes(slot[$impl], flatten).map((n) => n.node);
+function slotNodes(slot: Element) {
+  return assignedNodes(slot[$impl], false).map((n) => n.node);
 }
 
 describe("attach a shadow root — https://dom.spec.whatwg.org/#concept-attach-a-shadow-root", () => {
@@ -107,12 +107,12 @@ describe("shadow-including connectedness and roots — https://dom.spec.whatwg.o
     expect(root.innerHTML).toBe("<span>a</span>b");
   });
 
-  test("ShadowRoot.activeElement is the focused element retargeted to the shadow tree (https://html.spec.whatwg.org/#dom-documentorshadowroot-activeelement)", () => {
+  test("ShadowRoot.activeElement is null until a button in the root receives focus (https://html.spec.whatwg.org/#dom-documentorshadowroot-activeelement)", () => {
     const host = document.body!.appendChild(document.createElement("div"));
     const root = host.attachShadow({ mode: "open" });
-    const button = root.appendChild(document.createElement("button"));
+    const button = root.appendChild(document.createElement("button")) as Element & { focus(): void };
     expect(root.activeElement).toBeNull();
-    (document as unknown as { [$focused]: unknown })[$focused] = button[$impl];
+    button.focus();
     expect(root.activeElement).toBe(button);
   });
 });
@@ -173,19 +173,23 @@ describe("slot assignment — https://dom.spec.whatwg.org/#assign-slotables", ()
 
   test("flattened assigned nodes fall back to the slot's children and recurse into nested slots", () => {
     const { named } = setup();
-    const fallbackChild = named.appendChild(document.createTextNode("default"));
-    expect(slotNodes(named)).toEqual([]);
-    expect(slotNodes(named, true)).toEqual([fallbackChild]);
+    const outer = named as HTMLSlotElement;
+    const fallbackChild = outer.appendChild(document.createTextNode("default"));
+    const nested = outer.appendChild(document.createElement("slot") as HTMLSlotElement);
+    const nestedFallback = nested.appendChild(document.createElement("em"));
+    expect(outer.assignedNodes()).toEqual([]);
+    expect(outer.assignedNodes({ flatten: true })).toEqual([fallbackChild, nestedFallback]);
   });
 
   test("manual slot assignment uses assign() (https://html.spec.whatwg.org/#dom-slot-assign)", () => {
     const host = document.createElement("div");
     const root = host.attachShadow({ mode: "open", slotAssignment: "manual" });
-    const slot = root.appendChild(document.createElement("slot"));
+    const slot = root.appendChild(document.createElement("slot") as HTMLSlotElement);
     const a = host.appendChild(document.createElement("a"));
-    expect(slotNodes(slot)).toEqual([]);
-    assignManually(slot[$impl], [a[$impl]]);
-    expect(slotNodes(slot)).toEqual([a]);
+    expect(slot.assignedNodes()).toEqual([]);
+    slot.assign(a);
+    expect(slot.assignedNodes()).toEqual([a]);
+    expect(a.assignedSlot).toBe(slot);
   });
 
   test("signal a slot change fires slotchange (bubbling) at the slot in the mutation observer microtask", async () => {

@@ -34,7 +34,13 @@ Received:
   ""
 
 ## hook after inc
-6
+{
+  "start": 5,
+  "n": 6
+}
 
 ## hook after rerender
-6
+{
+  "start": 100,
+  "n": 6
+}

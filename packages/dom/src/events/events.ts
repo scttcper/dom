@@ -502,6 +502,14 @@ export class FormDataEvent extends Event {
   constructor(type: string, eventInitDict: FormDataEventInit) {
     requireArgs(arguments.length, 2, new.target);
     const formData = required(eventInitDict, "formData", new.target.name);
+    // `required FormData formData`: https://webidl.spec.whatwg.org/#js-interface (a value that
+    // does not implement the interface is a TypeError). Ours extends Node's, so the class string
+    // identifies both without reaching for a global that a VM context may not have.
+    if (Object.prototype.toString.call(formData) !== "[object FormData]") {
+      throw new TypeError(
+        `Failed to construct '${new.target.name}': Failed to read the 'formData' property from 'FormDataEventInit': Failed to convert value to 'FormData'.`,
+      );
+    }
     super(type, eventInitDict);
     this.#formData = formData;
   }

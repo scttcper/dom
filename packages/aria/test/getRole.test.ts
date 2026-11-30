@@ -64,7 +64,9 @@ function createElementFactory(
 }
 
 // prettier-ignore
-const cases: Array<[string, string | null, () => ReturnType<typeof document.createElement>]> = [
+const cases: Array<
+	[name: string, role06: string | null, elementFactory: () => ReturnType<typeof document.createElement>, role05?: string]
+> = [
 	["a element with a href", "link", createElementFactory("a", { href: "any" })],
 	["a element without a href", null, createElementFactory("a", {})],
 	["abbr", null, createElementFactory("abbr", {})],
@@ -199,10 +201,10 @@ const cases: Array<[string, string | null, () => ReturnType<typeof document.crea
 	// https://rawgit.com/w3c/aria/stable/#conflict_resolution_presentation_none
 	["presentational <img /> with accessible name", "img", createElementFactory("img", {alt: "", 'aria-label': "foo"})],
 	["presentational <h1 /> global aria attributes", "heading", createElementFactory("h1", {'aria-describedby': "comment-1", role: "presentation"})],
-	["presentational <h1 /> global aria attributes", "heading", createElementFactory("h1", {'aria-describedby': "comment-1", role: "none"})],
+	["presentational <h1 /> global aria attributes", "heading", createElementFactory("h1", {'aria-describedby': "comment-1", role: "none"}), "none"],
 	// <div /> isn't mapped to `"generic"` yet so implicit semantics are `No role`
 	["presentational <div /> with prohibited aria attributes", null, createElementFactory("div", {'aria-label': "hello", role: "presentation"})],
-	["presentational <div /> with prohibited aria attributes", null, createElementFactory("div", {'aria-label': "hello", role: "none"})],
+	["presentational <div /> with prohibited aria attributes", null, createElementFactory("div", {'aria-label': "hello", role: "none"}), "none"],
 ];
 
 describe("implicit roles — https://www.w3.org/TR/html-aam-1.0/#html-element-role-mappings", () => {
@@ -213,13 +215,13 @@ describe("implicit roles — https://www.w3.org/TR/html-aam-1.0/#html-element-ro
 	});
 
 	// 0.5.16: role="none" is an ordinary explicit role (not a presentation synonym).
-	it.each(cases)(
-		"%s has the role %s (0.5.16)",
-		(name, role, elementFactory) => {
-			const element = elementFactory();
-			const expected = element.getAttribute("role") === "none" ? "none" : role;
-
-			expect(getRole(element)).toEqual(expected);
-		},
-	);
+	it.each(
+		cases.map(
+			([name, role06, elementFactory, role05]) =>
+				[name, role05 ?? role06, elementFactory] as const,
+		),
+	)("%s has the role %s (0.5.16)", (name, role, elementFactory) => {
+		const element = elementFactory();
+		expect(getRole(element)).toEqual(role);
+	});
 });

@@ -12,12 +12,15 @@
  */
 import { Suspense, createContext, lazy, use, useContext, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { describe, expect, test, vi } from "vitest";
+import { afterEach, assert, describe, expect, test, vi } from "vitest";
 import { cleanup, render, renderHook, screen, waitFor, act, fireEvent } from "@ctrl/dom/react";
 import { PointerEventsCheckLevel, userEvent } from "@ctrl/dom/user-event";
 import { collectGarbage, Tracker, heapSlope } from "./gc.ts";
 import { getByRole, prettyDOM } from "@ctrl/dom/testing-library";
 import { createWindow, currentWindowOrNull, setCurrentWindow } from "@ctrl/dom";
+import { activeObservers } from "../../../../packages/dom/src/observers/queue.ts";
+
+afterEach(cleanup);
 
 // @ctrl/dom/user-event declares its own structural DOM types; @ctrl/dom/react returns @ctrl/dom's.
 type User = Record<
@@ -155,7 +158,12 @@ describe("render → interact → cleanup — https://testing-library.com/docs/r
         return user.selectOptions(select, option);
       })();
       try {
-        await Promise.race([paused.promise, selecting]);
+        await Promise.race([
+          paused.promise,
+          selecting.then(() => {
+            throw new Error("Selection finished before the final delay paused");
+          }),
+        ]);
         expect(removed).toBe(true);
         expect(await tracker.alive()).toEqual({});
       } finally {
@@ -304,7 +312,11 @@ describe("render → interact → cleanup — https://testing-library.com/docs/r
     const input = screen.getByLabelText("Attachment") as HTMLInputElement;
     await (async () => {
       const file = tracker.track("rejected file", new File(["photo"], "photo.jpg"));
-      const message = await user.upload(input, file).catch((error: Error) => error.message);
+      // Project the rejection to its message so the assertion cannot retain the file.
+      const message = await user.upload(input, file).then(
+        () => expect.unreachable("Upload should have rejected"),
+        (error: Error) => error.message,
+      );
       expect(message).toMatch(/pointer-events/);
     })();
     expect(await tracker.alive()).toEqual({});
@@ -318,7 +330,11 @@ describe("render → interact → cleanup — https://testing-library.com/docs/r
     const button = document.createElement("button");
     const user = userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.EachTarget }) as unknown as User;
     // Vitest retains errors passed to .rejects, including the pointer dispatch stack.
-    const clickMessage = () => user.click(button).catch((error: Error) => error.message);
+    const clickMessage = () =>
+      user.click(button).then(
+        () => expect.unreachable("Click should have rejected"),
+        (error: Error) => error.message,
+      );
     const style = vi.spyOn(window, "getComputedStyle").mockImplementation((el) => {
       return { pointerEvents: el === button ? "inherit" : "none" } as CSSStyleDeclaration;
     });
@@ -391,24 +407,33 @@ describe("render → interact → cleanup — https://testing-library.com/docs/r
     expect(await tracker.alive()).toEqual({});
   });
 
-  test("unmount releases initial props and manually detached containers before cleanup", async () => {
-    const tracker = new Tracker();
-    function Row({ data }: { data: { name: string } }) {
-      return <p>{data.name}</p>;
-    }
-    for (const detach of [false, true]) {
+  test.each([
+    { name: "an attached container", finishUnmount: () => {}, remaining: 1 },
+    {
+      name: "a manually detached container",
+      finishUnmount: (tracker: Tracker, container: ReturnType<typeof render>["container"]) =>
+        tracker.track("detached container", container).remove(),
+      remaining: 0,
+    },
+  ])(
+    "unmount releases initial props and any detached container before cleanup with $name",
+    async ({ finishUnmount, remaining }) => {
+      const tracker = new Tracker();
+      function Row({ data }: { data: { name: string } }) {
+        return <p>{data.name}</p>;
+      }
       (() => {
         const data = tracker.track("initial props", { name: "row" });
         const view = render(<Row data={data} />);
         view.unmount();
-        if (detach) tracker.track("detached container", view.container).remove();
+        finishUnmount(tracker, view.container);
       })();
-    }
-    expect(document.body.childNodes.length).toBe(1);
-    expect(await tracker.alive()).toEqual({});
-    cleanup();
-    expect(document.body.childNodes.length).toBe(0);
-  });
+      expect(document.body.childNodes.length).toBe(remaining);
+      expect(await tracker.alive()).toEqual({});
+      cleanup();
+      expect(document.body.childNodes.length).toBe(0);
+    },
+  );
 
   test("a released mouse button lets its unmounted target be collected while the user stays active", async () => {
     const tracker = new Tracker();
@@ -423,23 +448,23 @@ describe("render → interact → cleanup — https://testing-library.com/docs/r
     await user.click(document.body);
   });
 
-  test.each(["[MouseLeft>]", "[TouchA]"])(
-    "pointer state after %s releases the target and explicit caret",
-    async (keys) => {
-      const tracker = new Tracker();
-      const user = setupUser();
-      await (async () => {
-        const view = render(<p>Item</p>);
-        const target = tracker.track("pointer target", view.getByText("Item"));
-        const node = tracker.track("caret", target.firstChild!);
-        await user.pointer({ keys, target, node, offset: 1 });
-        cleanup();
-      })();
-      expect(await tracker.alive()).toEqual({});
-      if (keys === "[MouseLeft>]") await user.pointer("[/MouseLeft]");
-      await user.click(document.body);
-    },
-  );
+  test.each([
+    { keys: "[MouseLeft>]", release: (user: User) => user.pointer("[/MouseLeft]") },
+    { keys: "[TouchA]", release: () => {} },
+  ])("pointer state after $keys releases the target and explicit caret", async ({ keys, release }) => {
+    const tracker = new Tracker();
+    const user = setupUser();
+    await (async () => {
+      const view = render(<p>Item</p>);
+      const target = tracker.track("pointer target", view.getByText("Item"));
+      const node = tracker.track("caret", target.firstChild!);
+      await user.pointer({ keys, target, node, offset: 1 });
+      cleanup();
+    })();
+    expect(await tracker.alive()).toEqual({});
+    await release(user);
+    await user.click(document.body);
+  });
 
   test("a drag across calls keeps its anchor while its target is still reachable", async () => {
     const user = setupUser();
@@ -454,11 +479,19 @@ describe("render → interact → cleanup — https://testing-library.com/docs/r
 
   test("rendered elements, containers, React roots, portals and Suspense trees are collectable after cleanup()", async () => {
     const tracker = new Tracker();
+    const trackRootFiber = (container: object) => {
+      const keys = Object.getOwnPropertyNames(container).filter((key) => key.startsWith("__reactContainer$"));
+      expect(keys, "React root fiber marker on the render container").toHaveLength(1);
+      const fiber: unknown = Object.getOwnPropertyDescriptor(container, keys[0])?.value;
+      assert(typeof fiber === "object" && fiber !== null, "React root fiber marker must hold a fiber object");
+      tracker.track("fiber", fiber);
+    };
     for (let i = 0; i < 4; i++) {
       await (async () => {
         const user = setupUser();
         const view = render(<App />);
         tracker.track("container", view.container);
+        trackRootFiber(view.container);
         const first = screen.getByRole("textbox", { name: "First name" });
         tracker.track("input", first);
         tracker.track("form", screen.getByRole("form", { name: "Profile" }));
@@ -476,22 +509,17 @@ describe("render → interact → cleanup — https://testing-library.com/docs/r
         await user.hover(screen.getByRole("button", { name: "Close" }));
         fireEvent.click(screen.getByRole("button", { name: "Close" }));
         await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-        // React keeps its root on the container (_reactRootContainer / __reactContainer$*).
-        for (const key of Object.keys(view.container)) {
-          const value = (view.container as unknown as Record<string, unknown>)[key];
-          if (key.startsWith("__reactContainer") && typeof value === "object" && value !== null)
-            tracker.track("fiber", value);
-        }
         // Suspense: lazy component and use(promise).
         const Lazy = makeLazy();
         const promise = new Promise<string>((r) => (resolveData = r));
         await act(async () => {
-          render(
+          const suspended = render(
             <Suspense fallback={<p>loading</p>}>
               <Lazy />
               <Data promise={promise} />
             </Suspense>,
           );
+          trackRootFiber(suspended.container);
         });
         await act(async () => {
           resolveData(`#${i}`);
@@ -507,25 +535,34 @@ describe("render → interact → cleanup — https://testing-library.com/docs/r
 
   test("renderHook results and waitFor observers are collectable after cleanup()", async () => {
     const tracker = new Tracker();
-    for (let i = 0; i < 4; i++) {
-      await (async () => {
-        const { result } = renderHook(() => {
-          const [n, setN] = useState(0);
-          useEffect(() => {
-            const id = setTimeout(() => setN(1), 2);
-            return () => clearTimeout(id);
-          }, []);
-          return { n, box: { payload: new Array(100).fill(i) } };
-        });
-        tracker.track("hook-result", result.current.box);
-        await waitFor(() => expect(result.current.n).toBe(1));
-        const el = document.createElement("div");
-        document.body.append(el);
-        tracker.track("detached", el);
-        setTimeout(() => el.remove(), 3);
-        await waitFor(() => expect(el.isConnected).toBe(false));
-        cleanup();
-      })();
+    // Freeze polling while leaving waitFor's MutationObserver and timeout path available.
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    try {
+      for (let i = 0; i < 4; i++) {
+        await (async () => {
+          const { result } = renderHook(() => {
+            const [n, setN] = useState(0);
+            return { n, setN, box: { payload: new Array(100).fill(i) } };
+          });
+          tracker.track("initial hook payload", result.current.box);
+          act(() => result.current.setN(1));
+          expect(result.current.n).toBe(1);
+          tracker.track("committed hook result", result.current);
+          tracker.track("committed hook payload", result.current.box);
+
+          const el = tracker.track("detached", document.body.appendChild(document.createElement("div")));
+          const before = activeObservers;
+          const detached = waitFor(() => expect(el.isConnected).toBe(false));
+          el.remove();
+          const observing = activeObservers;
+          await detached;
+          expect(observing, "waitFor registered a mutation observer").toBe(before + 1);
+          expect(activeObservers, "waitFor disconnected its mutation observer").toBe(before);
+          cleanup();
+        })();
+      }
+    } finally {
+      vi.useRealTimers();
     }
     expect(await tracker.alive()).toEqual({});
   });

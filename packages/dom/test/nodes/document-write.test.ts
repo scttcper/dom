@@ -49,6 +49,8 @@ describe("document.write — https://html.spec.whatwg.org/#dom-document-write", 
     document.writeln("<p>b</p>");
     document.close();
     expect(document.body!.innerHTML).toBe("<p>a</p><p>b</p>\n");
+    document.write("<span>new session</span>");
+    expect(document.body!.innerHTML).toBe("<span>new session</span>");
   });
 
   test("write() without open() implicitly opens (replacing the document)", () => {

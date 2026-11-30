@@ -41,19 +41,20 @@ function defineKeyWarning(realm: Realm, props: object, displayName: string, warn
 function track(realm: Realm, node: object, field: "value" | "checked") {
   const descriptor = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(node), field)!;
   const calls: string[] = [];
+  const get = function (this: object) {
+    calls.push("get");
+    return descriptor.get!.call(this);
+  };
   realm.Object.defineProperty(node, field, {
     configurable: true,
-    get(this: object) {
-      calls.push("get");
-      return descriptor.get!.call(this);
-    },
+    get,
     set(this: object, value: unknown) {
       calls.push(`set ${String(value)}`);
       descriptor.set!.call(this, value);
     },
   });
   realm.Object.defineProperty(node, field, { enumerable: descriptor.enumerable });
-  return calls;
+  return { calls, get };
 }
 
 describe.each([
@@ -112,8 +113,8 @@ describe.each([
     const { realm, window, uninstall } = realmWithWindow(guard);
     const first = window.document.createElement("input") as HTMLInputElement;
     const second = window.document.createElement("input") as HTMLInputElement;
-    const firstCalls = track(realm, first, "value");
-    const secondCalls = track(realm, second, "value");
+    const { calls: firstCalls } = track(realm, first, "value");
+    const { calls: secondCalls } = track(realm, second, "value");
     const d1 = Object.getOwnPropertyDescriptor(first, "value")!;
     const d2 = Object.getOwnPropertyDescriptor(second, "value")!;
     expect(d1.get).toBe(d2.get);
@@ -139,8 +140,8 @@ describe.each([
     const checkbox = window.document.createElement("input") as HTMLInputElement;
     checkbox.type = "checkbox";
     const textarea = window.document.createElement("textarea") as HTMLTextAreaElement;
-    const checkboxCalls = track(realm, checkbox, "checked");
-    const textareaCalls = track(realm, textarea, "value");
+    const { calls: checkboxCalls } = track(realm, checkbox, "checked");
+    const { calls: textareaCalls } = track(realm, textarea, "value");
     checkbox.checked = true;
     textarea.value = "a\r\nb";
     expect(checkbox.checked).toBe(true);
@@ -151,10 +152,14 @@ describe.each([
     window.close();
   });
 
-  test("a descriptor read off the element and defined again (stock user-event's interceptor) keeps React's functions", () => {
+  test("stock user-event's setter interceptor restores React's original getter", ({ onTestFinished }) => {
     const { realm, window, uninstall } = realmWithWindow(guard);
+    onTestFinished(() => {
+      uninstall();
+      window.close();
+    });
     const input = window.document.createElement("input") as HTMLInputElement;
-    const calls = track(realm, input, "value");
+    const { calls, get } = track(realm, input, "value");
     // @testing-library/user-event's prepareInterceptor: wrap the own setter, spread the rest.
     const own = Object.getOwnPropertyDescriptor(input, "value")!;
     const intercepted: unknown[] = [];
@@ -165,12 +170,11 @@ describe.each([
         own.set!.call(this, value);
       },
     });
+    expect(Object.getOwnPropertyDescriptor(input, "value")!.get).toBe(get);
     input.value = "typed";
     expect(input.value).toBe("typed");
     expect(intercepted).toEqual(["typed"]);
     expect(calls).toEqual(["set typed", "get"]);
-    uninstall();
-    window.close();
   });
 
   test("other objects and other accessors are defined as given", () => {

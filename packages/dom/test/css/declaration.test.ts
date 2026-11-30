@@ -94,21 +94,28 @@ describe("§6.7.2 serializing CSS values (differential vs jsdom) — https://dra
   ][];
   const jsdomStyle = new JSDOM("<div></div>").window.document.querySelector("div")!.style;
   for (const [prop, value] of cases) {
+    const name = `setProperty(${JSON.stringify(prop)}, ${JSON.stringify(value)})`;
     const difference = JSDOM_DIFFERENCES[`${prop}|${value}`];
-    test(`setProperty(${JSON.stringify(prop)}, ${JSON.stringify(value)}) ${difference ? "serializes per spec where jsdom differs" : "matches jsdom getPropertyValue and cssText"}`, () => {
-      const ours = div().style;
-      ours.setProperty(prop, value);
-      jsdomStyle.cssText = "";
-      jsdomStyle.setProperty(prop, value);
-      if (difference) {
+    if (difference) {
+      test(`${name} serializes per spec where jsdom differs`, () => {
+        const ours = div().style;
+        ours.setProperty(prop, value);
+        jsdomStyle.cssText = "";
+        jsdomStyle.setProperty(prop, value);
         expect(ours.getPropertyValue(prop)).toBe(difference.ours);
         // Still a difference: when jsdom changes, revisit the entry.
         expect(jsdomStyle.getPropertyValue(prop), difference.why).not.toBe(difference.ours);
-        return;
-      }
-      expect(ours.getPropertyValue(prop)).toBe(jsdomStyle.getPropertyValue(prop));
-      expect(ours.cssText).toBe(jsdomStyle.cssText);
-    });
+      });
+    } else {
+      test(`${name} matches jsdom getPropertyValue and cssText`, () => {
+        const ours = div().style;
+        ours.setProperty(prop, value);
+        jsdomStyle.cssText = "";
+        jsdomStyle.setProperty(prop, value);
+        expect(ours.getPropertyValue(prop)).toBe(jsdomStyle.getPropertyValue(prop));
+        expect(ours.cssText).toBe(jsdomStyle.cssText);
+      });
+    }
   }
 });
 
@@ -361,12 +368,14 @@ describe("§6.7.2 serialize a CSS declaration block, incrementally — https://d
     // High bits: the low bits of a power-of-two LCG repeat with tiny periods.
     const random = (n: number) => ((seed = (Math.imul(seed, 1103515245) + 12345) >>> 0) >>> 16) % n;
     let regrouped = 0;
+    let steps = 0;
+    const authored = "left: 3px; flex: 1";
     for (let round = 0; round < 1500; round++) {
       const el = div();
       const block = (el.style as unknown as Record<symbol, DeclBlock>)[$block];
       const focused = round >= 1000;
       for (let op = 0; op < 25; op++) {
-        const before = el.getAttribute("style");
+        const before = block.serializeAll();
         const kind = random(10);
         const p = focused ? marginProps[random(marginProps.length)] : props[random(props.length)];
         const value = focused ? values[random(2)] : values[random(values.length)];
@@ -374,18 +383,21 @@ describe("§6.7.2 serialize a CSS declaration block, incrementally — https://d
         else if (kind < 8) el.style.removeProperty(p);
         else if (kind < 9) el.style.cssText = "top: 1px; margin: 2px; --a: x";
         // Writing the attribute keeps the author's text instead of a serialization.
-        else el.setAttribute("style", "left: 3px; flex: 1");
+        else el.setAttribute("style", authored);
         const expected = block.serializeAll();
         const attr = el.getAttribute("style");
-        if (kind < 9 && attr !== before) expect(attr).toBe(expected);
+        if (kind === 9) expect(attr).toBe(authored);
+        else if (kind === 8 || expected !== before) expect(attr).toBe(expected);
         expect(el.style.cssText).toBe(expected);
         if (kind < 6 && /(^| )(margin|padding|flex|border-top|font):/.test(expected)) regrouped++;
         // Indexed properties follow appends, removals and reparses.
         const style = el.style as unknown as Record<number, string | undefined>;
         for (let i = 0; i < el.style.length; i++) expect(style[i]).toBe(el.style.item(i));
         expect(style[el.style.length]).toBeUndefined();
+        steps++;
       }
     }
+    expect(steps).toBe(37_500);
     expect(regrouped).toBeGreaterThan(100);
   });
 });

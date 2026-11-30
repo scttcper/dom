@@ -17,6 +17,7 @@
 import { describe, expect, test } from "vitest";
 import { createWindow } from "@ctrl/dom";
 import { differential, type AnyWindow } from "../../../../tests/compat/src/harness.ts";
+import { createTestWindow } from "../create-test-window.ts";
 
 const chain = (proto: AnyWindow) => {
   const out: string[] = [];
@@ -49,14 +50,13 @@ describe("node interfaces — https://dom.spec.whatwg.org/#interface-element", (
     };
   });
 
-  test("every member of each interface's IDL is reachable from its prototype (https://dom.spec.whatwg.org/#interface-documentfragment, https://dom.spec.whatwg.org/#interface-domimplementation)", () => {
-    const window = createWindow() as unknown as Record<string, any>;
-    const missing: string[] = [];
-    for (const [name, members] of Object.entries(IDL)) {
-      for (const m of members) if (!(m in window[name].prototype)) missing.push(`${name}.${m}`);
-    }
-    expect(missing).toEqual([]);
-  });
+  test.each(Object.entries(IDL).flatMap(([name, members]) => members.map((member) => ({ name, member }))))(
+    "$name exposes $member through its prototype (https://dom.spec.whatwg.org/#interface-documentfragment, https://dom.spec.whatwg.org/#interface-domimplementation)",
+    ({ name, member }) => {
+      const window = createTestWindow() as unknown as Record<string, { prototype: object }>;
+      expect(member in window[name].prototype).toBe(true);
+    },
+  );
 
   differential(
     "the interface objects are not constructible except Document, DocumentFragment, Text and Comment",
@@ -118,7 +118,7 @@ describe("XMLDocument — https://dom.spec.whatwg.org/#xmldocument", () => {
 
 describe("extension hooks of the mutation algorithms — https://dom.spec.whatwg.org/#concept-element-attributes-change-ext", () => {
   differential(
-    "attribute change steps: HTML elements react to content attribute changes (input value while not dirty, img alt, id index)",
+    "attribute change steps: setting value updates the default and the clean input value; the id index follows changes",
     (w) => {
       const d = w.document;
       const input = d.body.appendChild(d.createElement("input"));

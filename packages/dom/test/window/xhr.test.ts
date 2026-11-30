@@ -17,8 +17,9 @@
  * module objects at send time (nock and MSW patch them); closing the window aborts requests in
  * flight; synchronous requests throw NotSupportedError (docs/deviations.md).
  */
-import http, { createServer, type IncomingHttpHeaders, type Server } from "node:http";
-import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { once } from "node:events";
+import http, { createServer, type IncomingHttpHeaders, type IncomingMessage, type Server } from "node:http";
+import { afterAll, beforeAll, describe, expect, onTestFinished, test } from "vitest";
 import { createWindow, installGlobals, Document } from "@ctrl/dom";
 
 type AnyRecord = Record<string, any>;
@@ -26,26 +27,25 @@ type AnyRecord = Record<string, any>;
 let server: Server;
 let origin = "";
 let lastHeaders: IncomingHttpHeaders = {};
-let hangingClosed: Promise<void> = Promise.resolve();
 
-beforeAll(async () => {
+async function startServer(): Promise<void> {
   server = createServer((req, res) => {
     lastHeaders = req.headers;
-    if (req.url === "/hang") {
-      hangingClosed = new Promise((resolve) => req.socket.on("close", () => resolve()));
-      return;
-    }
+    if (req.url === "/hang") return;
     if (req.url === "/set-cookie") res.setHeader("Set-Cookie", "k=v; Path=/");
     res.setHeader("Content-Type", "text/plain");
     res.end("ok");
   });
-  await new Promise<void>((resolve) => server.listen(0, "localhost", resolve));
+  const listening = once(server, "listening");
+  server.listen(0, "localhost");
+  await listening;
   origin = `http://localhost:${(server.address() as { port: number }).port}`;
-});
-afterAll(() => {
+}
+
+function stopServer(): void {
   server.closeAllConnections();
   server.close();
-});
+}
 
 function request(window: AnyRecord, url: string, setup?: (xhr: AnyRecord) => void): Promise<AnyRecord> {
   return new Promise((resolve) => {
@@ -58,6 +58,9 @@ function request(window: AnyRecord, url: string, setup?: (xhr: AnyRecord) => voi
 }
 
 describe("transport — https://xhr.spec.whatwg.org/#the-send()-method", () => {
+  beforeAll(startServer);
+  afterAll(stopServer);
+
   test("send() creates its request with http.request read off the module at that moment (what nock and MSW patch)", async () => {
     const window = createWindow({ url: `${origin}/page` }) as AnyRecord;
     const original = http.request;
@@ -78,23 +81,40 @@ describe("transport — https://xhr.spec.whatwg.org/#the-send()-method", () => {
 
   test("closing the window aborts a request in flight, with no events after close()", async () => {
     const window = createWindow({ url: `${origin}/page` }) as AnyRecord;
+    const arrived = Promise.withResolvers<IncomingMessage>();
+    const closed = Promise.withResolvers<void>();
+    const onRequest = (req: IncomingMessage) => {
+      if (req.url !== "/hang") return;
+      req.socket.once("close", closed.resolve);
+      arrived.resolve(req);
+    };
+    server.on("request", onRequest);
+    onTestFinished(() => {
+      server.off("request", onRequest);
+      window.close();
+    });
     const xhr = new window.XMLHttpRequest();
     const events: string[] = [];
-    for (const type of ["readystatechange", "abort", "error", "load", "loadend"])
+    for (const type of ["readystatechange", "loadstart", "progress", "abort", "error", "timeout", "load", "loadend"])
       xhr.addEventListener(type, () => events.push(type));
     xhr.open("GET", "/hang");
     xhr.send();
-    await new Promise((resolve) => setTimeout(resolve, 30));
+    const { socket } = await arrived.promise;
+    onTestFinished(() => {
+      socket.off("close", closed.resolve);
+      socket.destroy();
+    });
+    expect(socket.destroyed).toBe(false);
     events.length = 0;
     window.close();
-    await hangingClosed;
+    await closed.promise;
     expect(events).toEqual([]);
   });
 });
 
 describe("synchronous flag — https://xhr.spec.whatwg.org/#synchronous-flag", () => {
   test("open(…, false) is accepted but send() throws NotSupportedError (docs/deviations.md)", () => {
-    const window = createWindow({ url: `${origin}/page` }) as AnyRecord;
+    const window = createWindow({ url: "http://localhost/page" }) as AnyRecord;
     const xhr = new window.XMLHttpRequest();
     xhr.open("GET", "/data", false);
     expect(() => xhr.send()).toThrow(expect.objectContaining({ name: "NotSupportedError" }));
@@ -104,6 +124,9 @@ describe("synchronous flag — https://xhr.spec.whatwg.org/#synchronous-flag", (
 });
 
 describe("request headers — https://fetch.spec.whatwg.org/#http-network-or-cache-fetch", () => {
+  beforeAll(startServer);
+  afterAll(stopServer);
+
   test("User-Agent comes from navigator.userAgent; Accept and Accept-Language default like jsdom", async () => {
     const window = createWindow({ url: `${origin}/page`, userAgent: "TestAgent/1.0" }) as AnyRecord;
     await request(window, "/data");
@@ -127,25 +150,46 @@ describe("request headers — https://fetch.spec.whatwg.org/#http-network-or-cac
     other.close();
   });
 
-  test("cookies are sent and stored same-origin, and cross-origin only with withCredentials — https://xhr.spec.whatwg.org/#the-withcredentials-attribute", async () => {
+  test("same-origin requests send and store cookies with default credentials — https://xhr.spec.whatwg.org/#the-withcredentials-attribute", async () => {
     const window = createWindow({ url: `${origin}/page` }) as AnyRecord;
+    onTestFinished(() => window.close());
     await request(window, "/set-cookie");
     expect(window.document.cookie).toBe("k=v");
     await request(window, "/data");
     expect(lastHeaders.cookie).toBe("k=v");
-    window.close();
-    const other = createWindow({ url: "http://other.test/" }) as AnyRecord;
-    other.document.cookie = "x=1";
-    await request(other, `${origin}/data`);
-    expect(lastHeaders.cookie).toBeUndefined();
-    other.close();
   });
+
+  test.each([
+    { withCredentials: false, sent: undefined, stored: "k=seed" },
+    { withCredentials: true, sent: "k=seed", stored: "k=v" },
+  ])(
+    "cross-origin cookie sending and storage with withCredentials=$withCredentials — https://xhr.spec.whatwg.org/#the-withcredentials-attribute",
+    async ({ withCredentials, sent, stored }) => {
+      // A different port keeps the request cross-origin and the cookie applicable to both URLs.
+      const page = new URL(origin);
+      page.port = "80";
+      expect(page.origin).not.toBe(origin);
+      const window = createWindow({ url: page.href }) as AnyRecord;
+      onTestFinished(() => window.close());
+      window.document.cookie = "k=seed; Path=/";
+      expect(window.document.cookie).toBe("k=seed");
+      const xhr = await request(window, `${origin}/set-cookie`, (xhr) => {
+        xhr.withCredentials = withCredentials;
+      });
+      expect(xhr.status).toBe(200);
+      expect(lastHeaders.origin).toBe(page.origin);
+      expect(lastHeaders.cookie).toBe(sent);
+      expect(window.document.cookie).toBe(stored);
+    },
+  );
 });
 
 describe("blob: URLs — https://fetch.spec.whatwg.org/#scheme-fetch", () => {
   test("a URL.createObjectURL() blob is read with its type and size", async () => {
-    const window = createWindow({ url: `${origin}/page` }) as AnyRecord;
+    const window = createWindow({ url: "http://localhost/page" }) as AnyRecord;
+    onTestFinished(() => window.close());
     const href = URL.createObjectURL(new Blob(["blob body"], { type: "text/plain" }));
+    onTestFinished(() => URL.revokeObjectURL(href));
     const xhr = await request(window, href);
     expect([
       xhr.status,
@@ -153,8 +197,6 @@ describe("blob: URLs — https://fetch.spec.whatwg.org/#scheme-fetch", () => {
       xhr.getResponseHeader("content-type"),
       xhr.getResponseHeader("content-length"),
     ]).toEqual([200, "blob body", "text/plain", "9"]);
-    URL.revokeObjectURL(href);
-    window.close();
   });
 });
 

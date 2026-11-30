@@ -15,7 +15,7 @@
  *   - NonElementParentNode: https://dom.spec.whatwg.org/#interface-nonelementparentnode
  *   - host-including inclusive ancestor: https://dom.spec.whatwg.org/#concept-tree-host-including-inclusive-ancestor
  */
-import { describe, expect, test } from "vitest";
+import { describe, expect, onTestFinished, test } from "vitest";
 import { createWindow, type Element } from "@ctrl/dom";
 import { describeNode, differential, type AnyWindow } from "../../../../tests/compat/src/harness.ts";
 
@@ -35,6 +35,7 @@ function records(mo: AnyWindow) {
 
 function observed(w: AnyWindow, target: AnyWindow) {
   const mo = new w.MutationObserver(() => {});
+  onTestFinished(() => mo.disconnect());
   mo.observe(target, { childList: true, subtree: true });
   return mo;
 }
@@ -91,12 +92,17 @@ describe("ensure pre-insertion validity — https://dom.spec.whatwg.org/#concept
       withText.append("x");
       const empty = d.implementation.createDocument(null, null, null);
       const el = empty.appendChild(empty.createElement("root"));
+      const doctype = d.implementation.createDocumentType("root", "", "");
+      const withDoctype = d.implementation.createDocument(null, null, doctype);
+      const root = withDoctype.createElement("root");
       return {
         fragmentTwoElements: tryName(() => empty.replaceChild(twoElements, el)),
         fragmentText: tryName(() => empty.appendChild(withText)),
         secondDoctype: tryName(() => d.appendChild(d.implementation.createDocumentType("html", "", ""))),
         doctypeAfterElement: tryName(() => empty.appendChild(empty.implementation.createDocumentType("root", "", ""))),
-        elementBeforeDoctype: tryName(() => d.insertBefore(d.createElement("x"), d.doctype)),
+        elementBeforeDoctype: tryName(() => withDoctype.insertBefore(root, doctype)),
+        elementAfterDoctype: tryName(() => withDoctype.appendChild(root)),
+        elementFollowsDoctype: doctype.nextSibling === root && withDoctype.documentElement === root,
         commentBeforeDoctype: tryName(() => d.insertBefore(d.createComment("ok"), d.doctype)),
       };
     },

@@ -284,15 +284,21 @@ export class Element extends Node {
 
   // --- selectors --------------------------------------------------------------------------
 
+  // https://dom.spec.whatwg.org/#dom-element-matches (the argument is required: Web IDL throws
+  // before the method runs, https://webidl.spec.whatwg.org/#dfn-overload-resolution-algorithm)
   matches(selectors: string): boolean {
+    if (arguments.length === 0) argumentsRequired("matches", "Element", 1, 0);
     return matches(this[$impl], String(selectors));
   }
 
+  // https://dom.spec.whatwg.org/#dom-element-webkitmatchesselector
   webkitMatchesSelector(selectors: string): boolean {
-    return this.matches(selectors);
+    if (arguments.length === 0) argumentsRequired("webkitMatchesSelector", "Element", 1, 0);
+    return matches(this[$impl], String(selectors));
   }
 
   closest(selectors: string): Element | null {
+    if (arguments.length === 0) argumentsRequired("closest", "Element", 1, 0);
     const r = closest(this[$impl], String(selectors));
     return r === null ? null : (r.node as Element);
   }

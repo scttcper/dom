@@ -15,8 +15,8 @@
  * user-event `selectOptions`, Testing Library `getByDisplayValue`/`getByRole('option', {selected})`
  * and jest-dom `toHaveValue`/`toHaveDisplayValue` depend on these.
  */
-import { describe } from "vitest";
-import { differential, type AnyWindow } from "../../src/harness.ts";
+import { describe, expect, test } from "vitest";
+import { differential, makeCtrlDomWindow, makeJsdomWindow, type AnyWindow } from "../../src/harness.ts";
 
 function state(select: AnyWindow) {
   return {
@@ -47,7 +47,7 @@ describe("selectedness setting algorithm — https://html.spec.whatwg.org/#selec
     ],
     ["size>1: no default selection (display size)", "<select size=3><option>a<option>b</select>"],
     ["size=1 explicit behaves like default", "<select size=1><option>a<option>b</select>"],
-    ["size=0 treated as default display size", "<select size=0><option>a<option>b</select>"],
+    ["size=0 gives display size zero and leaves all options unselected", "<select size=0><option>a<option>b</select>"],
     ["empty select", "<select></select>"],
     ["optgroup options participate", "<select><optgroup label=g><option>a<option>b</optgroup></select>"],
     [
@@ -228,10 +228,20 @@ describe("HTMLOptionsCollection — https://html.spec.whatwg.org/#the-htmloption
     return [s.selectedIndex, s.options.selectedIndex];
   });
 
-  differential("add() of an ancestor throws HierarchyRequestError", (w) => {
-    const s = sel(w, "<select><optgroup><option>a</optgroup></select>");
-    s.add(s);
-    return "no throw";
+  test.each([
+    { engine: "@ctrl/dom", createWindow: makeCtrlDomWindow },
+    { engine: "jsdom", createWindow: makeJsdomWindow },
+  ])("add() of an ancestor optgroup throws HierarchyRequestError ($engine)", ({ createWindow }) => {
+    const w = createWindow();
+    try {
+      const optgroup = w.document.createElement("optgroup");
+      const select = w.document.createElement("select");
+      optgroup.append(select);
+      w.document.body.append(optgroup);
+      expect(() => select.add(optgroup)).toThrow(expect.objectContaining({ name: "HierarchyRequestError" }));
+    } finally {
+      w.close();
+    }
   });
 });
 

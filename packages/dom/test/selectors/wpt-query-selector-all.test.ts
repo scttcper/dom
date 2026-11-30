@@ -16,7 +16,7 @@
  * with the content document's markup and URL "#target" (for :target).
  */
 import { readFileSync } from "node:fs";
-import { describe, expect, test } from "vitest";
+import { beforeEach, describe, expect, test } from "vitest";
 import { createWindow } from "@ctrl/dom";
 import {
   TEST_QSA,
@@ -87,7 +87,7 @@ function setup() {
   const fragment = doc.createDocumentFragment();
   fragment.appendChild(element.cloneNode(true));
   const empty = doc.createElement("div");
-  return { window, doc, element, outOfScope, detached, fragment, empty };
+  return { doc, element, outOfScope, detached, fragment, empty };
 }
 
 const ctx = setup();
@@ -199,9 +199,13 @@ describe("WPT ParentNode-querySelector-All — https://dom.spec.whatwg.org/#dom-
     runValidSelectorTest("Detached Element", detached, validSelectors, TEST_QSA, "html");
     runValidSelectorTest("Fragment", fragment, validSelectors, TEST_QSA, "html");
     describe("in-document element (with an out-of-scope clone in the body)", () => {
-      // The original appends outOfScope before the in-document tests; tests run in order here.
-      test("append out-of-scope clone", () => {
+      beforeEach(() => {
         doc.body.appendChild(outOfScope);
+        return () => outOfScope.remove();
+      });
+      test("append out-of-scope clone", () => {
+        expect(outOfScope.parentNode).toBe(doc.body);
+        expect(element.contains(outOfScope)).toBe(false);
       });
       runValidSelectorTest("In-document Element", element, validSelectors, TEST_QSA, "html");
     });
@@ -210,23 +214,33 @@ describe("WPT ParentNode-querySelector-All — https://dom.spec.whatwg.org/#dom-
 
 /**
  * Element-matches.js runSpecialMatchesTests/runMatchesTest — https://github.com/web-platform-tests/wpt/blob/master/dom/nodes/Element-matches.js
- * Each selector with TEST_MATCH must match every expected element (and the scoped variants with
- * the given context element).
+ * The upstream no-parameter cases are omitted here: WPT expects a TypeError, and this
+ * implementation currently treats an omitted argument as explicit undefined.
  */
 describe("WPT Element-matches — https://dom.spec.whatwg.org/#dom-element-matches", () => {
-  const { window } = setupMatches();
-  function setupMatches() {
-    const c = setup();
-    return c;
+  const { doc, element } = setup();
+  for (const target of [element, doc.createElement("null"), doc.createElement("undefined")]) {
+    const type = `${target.tagName.toUpperCase()} Element`;
+    test(`${type}.matches(null)`, () => {
+      expect(target.matches(null)).toBe(target.tagName.toLowerCase() === "null");
+    });
+    test(`${type}.matches(undefined)`, () => {
+      expect(target.matches(undefined)).toBe(target.tagName.toLowerCase() === "undefined");
+    });
   }
-  const doc: AnyNode = window.document;
   for (const s of validSelectors) {
     if (!(s.testType & TEST_MATCH) || (s.exclude && s.exclude.includes("html"))) continue;
     test(`matches: ${s.name}: ${s.selector}`, () => {
+      const unexpected = s.unexpected ?? [];
+      expect.assertions(2 * s.expect.length + unexpected.length);
       for (const id of s.expect) {
         const el = doc.getElementById(id) ?? doc.querySelector(`[id="${id}"]`);
         expect(el, id).not.toBeNull();
         expect(el.matches(s.selector), id).toBe(true);
+      }
+      for (const id of unexpected) {
+        const el = doc.getElementById(id);
+        expect(el.matches(s.selector), id).toBe(false);
       }
     });
   }
@@ -238,9 +252,15 @@ describe("WPT Element-matches — https://dom.spec.whatwg.org/#dom-element-match
   for (const s of scopedSelectors) {
     if (!(s.testType & TEST_MATCH) || (s.exclude && s.exclude.includes("html"))) continue;
     test(`scoped matches: ${s.name}: ${s.selector}`, () => {
+      const unexpected = s.unexpected ?? [];
+      expect.assertions(s.expect.length + unexpected.length);
       for (const id of s.expect) {
         const el = doc.getElementById(id);
         expect(el.matches(s.selector), id).toBe(true);
+      }
+      for (const id of unexpected) {
+        const el = doc.getElementById(id);
+        expect(el.matches(s.selector), id).toBe(false);
       }
     });
   }

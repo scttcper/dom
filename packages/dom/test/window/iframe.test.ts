@@ -103,7 +103,9 @@ describe("child navigable — https://html.spec.whatwg.org/#create-a-new-child-n
     expect(first.closed).toBe(true);
     expect(f.contentWindow).toBeNull();
     window.document.body!.append(f as never);
-    expect(f.contentWindow).not.toBe(first);
+    const second = f.contentWindow;
+    expect(second?.closed).toBe(false);
+    expect(second).not.toBe(first);
   });
 
   test("closing the outer window closes nested windows", () => {

@@ -87,17 +87,37 @@ describe("layout-lite retention", () => {
     const w = createWindow({ layout: "lite", html: HTML });
     const el = w.document.getElementById("r")!;
     const tracker = new Tracker();
-    await (async () => {
-      const disconnected = new ResizeObserver(tracker.track("disconnected callback", () => {}));
-      const unobserved = new ResizeObserver(tracker.track("unobserved callback", () => {}));
-      disconnected.observe(el);
-      unobserved.observe(el);
-      await new Promise<void>((resolve) => setImmediate(resolve));
-      disconnected.disconnect();
-      unobserved.unobserve(el);
-    })();
-    expect(await tracker.alive()).toEqual({});
-    w.close();
+    try {
+      await (async () => {
+        const deliveredTarget = (entries: unknown[]) =>
+          entries.some((entry) => (entry as { target: object }).target === el);
+        let disconnectDeliveries = 0;
+        let unobserveDeliveries = 0;
+        const disconnected = new ResizeObserver(
+          tracker.track("disconnected callback", (entries: unknown[]) => {
+            if (deliveredTarget(entries)) disconnectDeliveries++;
+          }),
+        );
+        const unobserved = new ResizeObserver(
+          tracker.track("unobserved callback", (entries: unknown[]) => {
+            if (deliveredTarget(entries)) unobserveDeliveries++;
+          }),
+        );
+        try {
+          disconnected.observe(el);
+          unobserved.observe(el);
+          await new Promise<void>((resolve) => setImmediate(resolve));
+          expect(disconnectDeliveries, "delivery before disconnect()").toBe(1);
+          expect(unobserveDeliveries, "delivery before unobserve()").toBe(1);
+        } finally {
+          disconnected.disconnect();
+          unobserved.unobserve(el);
+        }
+      })();
+      expect(await tracker.alive()).toEqual({});
+    } finally {
+      w.close();
+    }
   });
 
   test("a closed layout-lite window, its document, nodes and ResizeObservers are collectable", async () => {

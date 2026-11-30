@@ -14,8 +14,8 @@
  * React controlled inputs, `fireEvent.change`, user-event and jest-dom's `toHaveValue` all read
  * and write `input.value`, so every observable detail here matters.
  */
-import { describe } from "vitest";
-import { differential, differentialEach, type AnyWindow } from "../../src/harness.ts";
+import { describe, expect, test } from "vitest";
+import { differential, differentialEach, makeCtrlDomWindow, type AnyWindow } from "../../src/harness.ts";
 
 // oxfmt-ignore
 const ALL_TYPES = [
@@ -69,7 +69,7 @@ describe("value mode per type — https://html.spec.whatwg.org/#dom-input-value"
     },
   );
   differentialEach(
-    (t) => `type=${t}: setting .value = "" (filename mode clears, others store "")`,
+    (t) => `type=${t}: value and value attribute after setting .value = ""`,
     ALL_TYPES,
     (w, t) => {
       const el = input(w, t, { value: "x" });
@@ -77,6 +77,25 @@ describe("value mode per type — https://html.spec.whatwg.org/#dom-input-value"
       return readValue(el);
     },
   );
+
+  test('type=file: setting .value = "" clears the selected files', () => {
+    // jsdom lacks DataTransfer, which provides a FileList to seed the selection.
+    const w = makeCtrlDomWindow();
+    try {
+      const el = input(w, "file");
+      const transfer = new w.DataTransfer();
+      transfer.items.add(new w.File(["sample"], "sample.txt"));
+      el.files = transfer.files;
+      expect(el.files.length).toBe(1);
+      expect(el.value).toBe("C:\\fakepath\\sample.txt");
+      el.value = "";
+      expect(el.files.length).toBe(0);
+      expect(el.value).toBe("");
+    } finally {
+      w.close();
+    }
+  });
+
   differentialEach(
     (t) => `type=${t}: .value = null stringifies per [LegacyNullToEmptyString]`,
     ALL_TYPES,

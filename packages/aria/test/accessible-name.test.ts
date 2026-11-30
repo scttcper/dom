@@ -102,7 +102,8 @@ describe("to upstream — https://w3c.github.io/accname/#step2F (name from conte
 		],
 		[
 			"rowheader",
-			`<table><tbody><tr data-test><td data-test role="rowheader"><em>greek</em> mu</td></tr></tbody></table>`,
+			// Upstream marks both the row and the cell; select the rowheader itself.
+			`<table><tbody><tr><td data-test role="rowheader"><em>greek</em> mu</td></tr></tbody></table>`,
 			"greek mu",
 		],
 		[
@@ -493,7 +494,11 @@ describe("prohibited naming — https://w3c.github.io/aria/#namefromprohibited",
 		["none", '<div data-test role="none">named?</div>'],
 		["strong", '<div data-test role="strong">named?</div>'],
 		["subscript", '<div data-test role="subscript">named?</div>'],
-		["superscript", "<div data-test role='supscript'>Hello</div>"],
+		// Correct upstream's role spelling and supply a name source to exercise the prohibition.
+		[
+			"superscript",
+			'<div data-test role="superscript" aria-label="Hello">Hello</div>',
+		],
 	])("role '%s' prohibites naming", (_, markup) => {
 		expectName(markup, "");
 	});

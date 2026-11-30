@@ -14,8 +14,19 @@
  *     https://dom.spec.whatwg.org/#nodeiterator-pointer-before-reference,
  *     https://dom.spec.whatwg.org/#concept-nodeiterator-traverse
  */
-import { describe } from "vitest";
-import { describeNode, differential, type AnyWindow } from "../../../../tests/compat/src/harness.ts";
+import { describe, expect, onTestFinished, test, vi } from "vitest";
+import {
+  describeNode,
+  differential,
+  makeCtrlDomWindow,
+  makeJsdomWindow,
+  type AnyWindow,
+} from "../../../../tests/compat/src/harness.ts";
+
+const windows = [
+  ["ctrl-dom", makeCtrlDomWindow],
+  ["jsdom", makeJsdomWindow],
+] as const;
 
 // root ─ a ─ a1, a2(text)
 //      ├ skip ─ s1
@@ -41,14 +52,6 @@ const walk = (step: () => AnyWindow) => {
   const out: string[] = [];
   for (let n = step(); n; n = step()) out.push(describeNode(n));
   return out;
-};
-
-const tryName = (f: () => unknown) => {
-  try {
-    return f();
-  } catch (e) {
-    return `throws ${(e as Error).name}`;
-  }
 };
 
 describe("filter — https://dom.spec.whatwg.org/#concept-node-filter", () => {
@@ -84,33 +87,29 @@ describe("filter — https://dom.spec.whatwg.org/#concept-node-filter", () => {
     },
   );
 
-  differential(
-    "step 2 and 9: the active flag makes re-entrant traversal throw InvalidStateError, and is cleared after an exception",
-    (w) => {
-      const root = setup(w);
-      let inner: unknown = null;
-      let tw: AnyWindow;
-      tw = w.document.createTreeWalker(root, w.NodeFilter.SHOW_ELEMENT, () => {
-        if (inner === null) inner = tryName(() => tw.nextNode());
+  test.each(windows)("%s: step 2 makes re-entrant traversal throw InvalidStateError", (_name, makeWindow) => {
+    const w = makeWindow();
+    onTestFinished(() => w.close());
+    const filter = vi
+      .fn(() => w.NodeFilter.FILTER_ACCEPT)
+      .mockImplementationOnce(() => {
+        expect(() => tw.nextNode()).toThrow(expect.objectContaining({ name: "InvalidStateError" }));
         return w.NodeFilter.FILTER_ACCEPT;
       });
-      tw.nextNode();
-      const boom = w.document.createTreeWalker(root, w.NodeFilter.SHOW_ELEMENT, () => {
-        throw new Error("boom");
-      });
-      const message = (f: () => unknown) => {
-        try {
-          return f();
-        } catch (e) {
-          return (e as Error).message;
-        }
-      };
-      // Rethrown as is both times: the second call is not an InvalidStateError.
-      const thrown = message(() => boom.nextNode());
-      const thrownAgain = message(() => boom.nextNode());
-      return { inner, thrown, thrownAgain };
-    },
-  );
+    const tw = w.document.createTreeWalker(setup(w), w.NodeFilter.SHOW_ELEMENT, filter);
+    tw.nextNode();
+    expect(filter).toHaveBeenCalled();
+  });
+
+  test.each(windows)("%s: step 9 clears the active flag after a filter throws", (_name, makeWindow) => {
+    const w = makeWindow();
+    onTestFinished(() => w.close());
+    const tw = w.document.createTreeWalker(setup(w), w.NodeFilter.SHOW_ELEMENT, () => {
+      throw new Error("boom");
+    });
+    expect(() => tw.nextNode()).toThrow(expect.objectContaining({ message: "boom" }));
+    expect(() => tw.nextNode()).toThrow(expect.objectContaining({ message: "boom" }));
+  });
 
   differential("whatToShow is an unsigned long: SHOW_ALL is 0xFFFFFFFF and -1 converts to it", (w) => {
     const root = setup(w);
@@ -185,8 +184,14 @@ describe("TreeWalker — https://dom.spec.whatwg.org/#interface-treewalker", () 
     const root = setup(w);
     const tw = w.document.createTreeWalker(root, w.NodeFilter.SHOW_ELEMENT);
     tw.currentNode = w.document.body;
-    const fromOutside = describeNode(tw.nextNode());
-    return { fromOutside, setNull: tryName(() => (tw.currentNode = null)) };
+    return describeNode(tw.nextNode());
+  });
+
+  test.each(windows)("%s: assigning null to currentNode throws TypeError", (_name, makeWindow) => {
+    const w = makeWindow();
+    onTestFinished(() => w.close());
+    const tw = w.document.createTreeWalker(setup(w), w.NodeFilter.SHOW_ELEMENT);
+    expect(() => (tw.currentNode = null)).toThrow(expect.objectContaining({ name: "TypeError" }));
   });
 });
 
@@ -235,10 +240,18 @@ describe("NodeIterator — https://dom.spec.whatwg.org/#concept-nodeiterator-tra
     const root = setup(w);
     const it = w.document.createNodeIterator(w.document.getElementById("a"), w.NodeFilter.SHOW_ELEMENT);
     it.nextNode();
-    it.nextNode();
+    const reference = it.nextNode();
+    const position = () => [
+      it.referenceNode === reference,
+      describeNode(it.referenceNode),
+      it.pointerBeforeReferenceNode,
+    ];
     w.document.getElementById("c").remove();
+    const afterSiblingRemoval = position();
     root.remove();
-    return [describeNode(it.referenceNode), it.pointerBeforeReferenceNode];
+    const afterAncestorRemoval = position();
+    it.root.remove();
+    return { afterSiblingRemoval, afterAncestorRemoval, afterRootRemoval: position() };
   });
 
   differential(
@@ -261,8 +274,13 @@ describe("NodeIterator — https://dom.spec.whatwg.org/#concept-nodeiterator-tra
         it: [it.whatToShow, it.filter, describeNode(it.root)],
         tw: [tw.whatToShow, tw.filter, describeNode(tw.currentNode)],
         count: walk(() => it.nextNode()).length,
-        missing: tryName(() => (w.document.createTreeWalker as AnyWindow).call(w.document)),
       };
     },
   );
+
+  test.each(windows)("%s: createTreeWalker without a root throws TypeError", (_name, makeWindow) => {
+    const w = makeWindow();
+    onTestFinished(() => w.close());
+    expect(() => w.document.createTreeWalker()).toThrow(expect.objectContaining({ name: "TypeError" }));
+  });
 });

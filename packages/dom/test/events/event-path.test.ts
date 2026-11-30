@@ -14,8 +14,9 @@
  *     (short: https://webidl.spec.whatwg.org/#es-short, unsigned long: https://webidl.spec.whatwg.org/#es-unsigned-long)
  */
 import { describe, expect, test } from "vitest";
-import { createWindow } from "@ctrl/dom";
+import { PointerEvent, Touch, TouchEvent, type EventTarget } from "@ctrl/dom";
 import { describeNode, differential, type AnyWindow } from "../../../../tests/compat/src/harness.ts";
+import { setup } from "./helpers.ts";
 
 const name = (t: AnyWindow) =>
   t === null ? "null" : t?.nodeType ? describeNode(t) : t?.document ? "window" : String(t);
@@ -108,14 +109,17 @@ describe("append to an event path — https://dom.spec.whatwg.org/#concept-event
   test("touch target list: touch targets are retargeted against each path entry, so a Touch inside a shadow tree does not clear a light target (https://dom.spec.whatwg.org/#event-touch-target-list)", () => {
     // Dispatch steps 6.10–6.11 look at the touch targets of the last struct with a shadow-adjusted
     // target, after "retarget touchTarget against target": an inner node becomes its host there.
-    const window = createWindow();
-    const document = window.document;
+    const { document } = setup();
     const host = document.body!.appendChild(document.createElement("div"));
     const inner = host.attachShadow({ mode: "open" }).appendChild(document.createElement("span"));
     const light = document.body!.appendChild(document.createElement("p"));
-    const W = window as unknown as Record<string, any>;
-    const touchOn = (target: unknown, composed = true) =>
-      new W.TouchEvent("touchstart", { touches: [new W.Touch({ identifier: 1, target })], bubbles: true, composed });
+    const touchOn = (target: EventTarget, composed = true) =>
+      new TouchEvent("touchstart", { touches: [new Touch({ identifier: 1, target })], bubbles: true, composed });
+    const inside: (EventTarget[] | null)[] = [];
+    const outside: (EventTarget[] | null)[] = [];
+    inner.addEventListener("touchstart", (e) => inside.push(e._s.touchTargets));
+    host.addEventListener("touchstart", (e) => outside.push(e._s.touchTargets));
+    light.addEventListener("touchstart", (e) => outside.push(e._s.touchTargets));
     const shadowTouch = touchOn(inner);
     light.dispatchEvent(shadowTouch);
     expect(shadowTouch.target).toBe(light);
@@ -127,6 +131,8 @@ describe("append to an event path — https://dom.spec.whatwg.org/#concept-event
     const contained = touchOn(inner, false);
     inner.dispatchEvent(contained);
     expect(contained.target).toBeNull();
+    expect(inside).toStrictEqual([[inner], [inner]]);
+    expect(outside).toStrictEqual([[host], [host]]);
   });
 });
 
@@ -297,10 +303,8 @@ describe("fire an event — https://dom.spec.whatwg.org/#concept-event-fire", ()
     },
     {
       jsdomFix: {
-        fix: (log) =>
-          log.map((entry: string) =>
-            entry.startsWith("input ") ? entry.replace("composed=false", "composed=true") : entry,
-          ),
+        fix: (log: string[]) =>
+          log.map((entry) => entry.replace(/^(input trusted=\w+ )composed=false/, "$1composed=true")),
         spec: "https://html.spec.whatwg.org/#checkbox-state-(type=checkbox)",
         reason:
           "the checkbox activation behavior fires input with bubbles and composed true (change only bubbles); jsdom fires input uncomposed",
@@ -362,12 +366,11 @@ describe("ECMAScript type mapping of event init members — https://webidl.spec.
   );
 
   test("float rounds to single precision and rejects non-finite values (https://webidl.spec.whatwg.org/#es-float)", () => {
-    const window = createWindow() as unknown as Record<string, any>;
-    const e = new window.PointerEvent("x", { pressure: 0.1, tangentialPressure: 1 / 3 });
+    const e = new PointerEvent("x", { pressure: 0.1, tangentialPressure: 1 / 3 });
     expect(e.pressure).toBe(Math.fround(0.1));
     expect(e.tangentialPressure).toBe(Math.fround(1 / 3));
-    expect(() => new window.PointerEvent("x", { pressure: Number.NaN })).toThrow(TypeError);
-    expect(() => new window.PointerEvent("x", { pressure: 3.5e38 })).toThrow(TypeError);
+    expect(() => new PointerEvent("x", { pressure: Number.NaN })).toThrow(TypeError);
+    expect(() => new PointerEvent("x", { pressure: 3.5e38 })).toThrow(TypeError);
   });
 
   differential("DOMString members stringify their values (https://webidl.spec.whatwg.org/#es-DOMString)", (w) => {

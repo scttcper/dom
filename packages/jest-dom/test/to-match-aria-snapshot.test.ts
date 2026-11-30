@@ -98,8 +98,14 @@ describe.skipIf(!ours)("partial matching — https://playwright.dev/docs/aria-sn
   test("an element container matches as itself; body, document and fragments by their children", () => {
     render(CHECKOUT);
     const form = document.querySelector("form")!;
+    const fragment = document.createDocumentFragment();
+    const button = document.createElement("button");
+    button.textContent = "Save fragment";
+    fragment.append(button);
     expect(form).toMatchAriaSnapshot(`- form "Payment"`);
+    expect(document.body).toMatchAriaSnapshot(`- heading "Checkout"`);
     expect(document).toMatchAriaSnapshot(`- heading "Checkout"`);
+    expect(fragment).toMatchAriaSnapshot(`- button "Save fragment"`);
     expect(form).not.toMatchAriaSnapshot(`- heading "Checkout"`);
   });
 
@@ -177,6 +183,8 @@ describe.skipIf(!ours)("states — https://playwright.dev/docs/aria-snapshots#ar
     expect(document.body).not.toMatchAriaSnapshot(`- button "Plain" [expanded=false]`);
   });
 
+  // [current] and [active] are @ctrl/dom matching extensions.
+  // https://github.com/microsoft/playwright/blob/v1.56.0/packages/injected/src/ariaSnapshot.ts#L381-L404
   test("[level=N], [pressed], [selected], [current] and [active]", () => {
     render(
       `<h3>Sub</h3><button aria-pressed="true">Bold</button><div role="tablist"><div role="tab" aria-selected="true">A</div></div><a href="/" aria-current="page">Home</a><input aria-label="Name">`,

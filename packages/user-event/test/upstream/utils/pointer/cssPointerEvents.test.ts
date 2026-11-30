@@ -51,7 +51,8 @@ test('report element that declared pointer-events', async () => {
     DIV#foo
   `)
 
-  // divergence: jsdom 30 resolves inherited styles like the browser
+  // Divergence: @ctrl/dom and modern jsdom resolve inherited styles like the browser.
+  // The fallback diagnostics are covered separately in test/event/pointer-events.test.ts.
   if (!isLegacyJsdomEnv()) {
     // In the browser `window.getComputedStyle` includes inherited styles.
     // Therefore we can not distinguish between inherited `pointer-events` declarations

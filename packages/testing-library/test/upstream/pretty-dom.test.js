@@ -5,6 +5,8 @@
 import {prettyDOM as prettyDOMImpl} from '../../src/pretty-dom.ts'
 import {render, renderIntoDocument} from '../helpers/test-utils.js'
 
+// DIVERGENCE(ctrl-dom): test/setup.ts restores the original process descriptor
+// after each test because the browser fixture below restores only its value.
 function prettyDOM(...args) {
   let originalProcess
   // this shouldn't be defined in this environment in the first place

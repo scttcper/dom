@@ -119,10 +119,22 @@ describe("fragment navigation — https://html.spec.whatwg.org/#scroll-to-fragid
     expect(events[0].newURL).toBe("https://example.com:8443/path/page.html?q=1#section");
   });
 
-  test("hash setter with the same fragment is a no-op (step 6)", () => {
+  test("hash setter with the same fragment preserves history state and fires no events", () => {
+    vi.useFakeTimers();
+    window.history.replaceState({ page: "top" }, "");
     const before = window.history.length;
+    const popstate = vi.fn();
+    const hashchange = vi.fn();
+    window.addEventListener("popstate", popstate);
+    window.addEventListener("hashchange", hashchange);
+
     window.location.hash = "top";
+    vi.runAllTimers();
+
     expect(window.history.length).toBe(before);
+    expect(window.history.state).toEqual({ page: "top" });
+    expect(popstate).not.toHaveBeenCalled();
+    expect(hashchange).not.toHaveBeenCalled();
   });
 
   test("hashchange tasks run on the host's (fakeable) timers", () => {

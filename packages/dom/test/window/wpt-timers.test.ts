@@ -7,8 +7,10 @@
  * Original tests: https://github.com/web-platform-tests/wpt/tree/master/html/webappapis/timers
  *
  * window.setTimeout & co. are the host's (Node's, or the fake clock's) timers, looked up at call
- * time so Vitest/Jest fake timers control them (docs/deviations.md). Known gaps that follow
- * from that design: handles are Node Timeout objects, not integers; string callbacks are not
+ * time so Vitest/Jest fake timers control them (docs/deviations.md). The harness's virtual clock
+ * normalizes delays as well, so the negative-delay and type-long fixtures verify end-to-end timing.
+ * window-apis.test.ts checks the delays that Window passes to the raw Node timers. Known gaps
+ * that follow from that design: handles are Node Timeout objects, not integers; string callbacks are not
  * compiled (no script execution: errors, evil-spec-example); exceptions thrown by callbacks
  * reach the host as uncaught exceptions instead of window `error` events (errors,
  * *-cross-realm-callback-report-exception). clearinterval-from-callback passes but takes 1.25 s;

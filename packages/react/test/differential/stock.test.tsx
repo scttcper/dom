@@ -13,11 +13,7 @@ describe("differential (stock @testing-library/* on jsdom)", () => {
   for (const [name, scenario] of Object.entries(scenarios)) {
     test(name, async () => {
       const t = new Transcript(lib, ctx);
-      try {
-        await scenario(t, lib);
-      } finally {
-        rtl.cleanup();
-      }
+      await scenario(t, lib);
       await expect(t.toString()).toMatchFileSnapshot(`./__oracle__/${name}.txt`);
     });
   }

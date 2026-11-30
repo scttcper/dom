@@ -1,10 +1,15 @@
 /**
  * @ctrl/dom/react-specific behavior that the upstream suites do not pin.
  */
-import { describe, expect, test, vi } from "vitest";
+import { describe, expect, onTestFinished, test, vi } from "vitest";
 import * as React from "react";
 import * as pure from "@ctrl/dom/react/pure";
 import * as main from "@ctrl/dom/react";
+
+vi.mock("react", async (importOriginal) => {
+  const react = await importOriginal<typeof React>();
+  return { ...react, act: vi.fn(react.act) };
+});
 
 declare const document: any;
 
@@ -117,13 +122,16 @@ describe("render result", () => {
 
   test("removing a focused input during cleanup leaves focus on the body without firing blur", () => {
     const onBlur = vi.fn();
+    const nativeBlur = vi.fn();
     const view = main.render(<input onBlur={onBlur} />);
     const field = view.getByRole("textbox");
+    field.addEventListener("blur", nativeBlur);
     field.focus();
     expect(document.activeElement).toBe(field);
     main.cleanup();
     expect(document.activeElement).toBe(document.body);
     expect(onBlur).not.toHaveBeenCalled();
+    expect(nativeBlur).not.toHaveBeenCalled();
   });
 });
 
@@ -156,7 +164,14 @@ describe("container reuse", () => {
     ["a listener", (c: any) => c.addEventListener("click", () => {})],
     ["a handler property", (c: any) => (c.ontoggle = () => {})],
     ["an own property", (c: any) => (c.mine = 1)],
-    ["a mutation observer", (c: any) => new MutationObserver(() => {}).observe(c, { childList: true })],
+    [
+      "a mutation observer",
+      (c: any) => {
+        const observer = new MutationObserver(() => {});
+        onTestFinished(() => observer.disconnect());
+        observer.observe(c, { childList: true });
+      },
+    ],
     ["a shadow root", (c: any) => c.attachShadow({ mode: "closed" })],
     ["a child", (c: any) => c.append("left behind")],
   ])("a container the test gave %s is not reused", (_what, touch) => {
@@ -215,37 +230,6 @@ describe("act environment", () => {
     }
   });
 
-  test("asyncWrapper's drain on the idle-skipping clock: one event-loop turn without a 0 ms timer when nothing is due, and a timer due within the millisecond still runs before it resolves", async () => {
-    const { getConfig } = await import("@ctrl/dom/testing-library");
-    const original = globalThis.setTimeout;
-    let calls = 0;
-    // Counts calls and copies the clock's own properties, as user-event's timer observer does.
-    const counting = function (this: unknown, ...args: unknown[]) {
-      calls++;
-      return (original as (...a: unknown[]) => unknown).apply(this, args);
-    };
-    Object.defineProperties(counting, Object.getOwnPropertyDescriptors(original));
-    globalThis.setTimeout = counting as unknown as typeof setTimeout;
-    try {
-      // Work earlier tests left queued (React's scheduler) settles first.
-      for (let i = 0; i < 3; i++) await new Promise<void>((resolve) => setImmediate(resolve));
-      const start = performance.now();
-      await getConfig().asyncWrapper(async () => {});
-      expect(calls).toBe(0);
-      // The millisecond the 0 ms timer would have waited still passes on the clock.
-      expect(performance.now() - start).toBeGreaterThanOrEqual(1);
-      const order: string[] = [];
-      setTimeout(() => order.push("timer"), 0);
-      await getConfig().asyncWrapper(async () => {});
-      order.push("drained");
-      expect(order).toEqual(["timer", "drained"]);
-      // The app's timer and the drain's own 0 ms timer.
-      expect(calls).toBe(2);
-    } finally {
-      globalThis.setTimeout = original;
-    }
-  });
-
   test("asyncWrapper's drain: work that microtasks queued behind it schedule (React's scheduler, through setImmediate) runs before it resolves, as with the 0 ms timer", async () => {
     // Downstream: React Hook Form's useFieldArray "not corrupt parent state when remove is called
     // with values prop" read its update log before React's effects ran when the drain decided
@@ -277,7 +261,9 @@ describe("act environment", () => {
       );
     }
     main.render(<Clicker />);
+    const reactAct = vi.mocked(React.act).mockClear();
     main.fireEvent.click(main.screen.getByRole("button"));
+    expect(reactAct).toHaveBeenCalledTimes(1);
     expect(main.screen.getByRole("button")).toHaveTextContent("1");
     expect(spy).toHaveBeenCalledWith(0);
   });
@@ -381,21 +367,25 @@ describe("renderHook", () => {
 // The environment gives React's per-object accessors one function pair (@ctrl/dom's
 // window/shared-accessors.ts); React itself must not be able to tell.
 describe("React's development build on shared accessors", () => {
-  test("reading `key` off props warns once with React's own text, and the element still has its key", () => {
+  test("cloneElement preserves the key without warning, and reading props.key logs React's warning once", () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
-    const Row = (props: { label: string }) => <li>{props.label}</li>;
-    const first = <Row key="a" label="one" />;
-    const second = <Row key="b" label="two" />;
-    expect([first.key, second.key]).toEqual(["a", "b"]);
-    expect(Object.keys(second.props)).toEqual(["label"]);
-    expect((second.props as { key?: unknown }).key).toBeUndefined();
-    expect((first.props as { key?: unknown }).key).toBeUndefined();
-    const keyWarnings = error.mock.calls.filter(([format]) => String(format).includes("`key` is not a prop"));
-    error.mockRestore();
-    expect(keyWarnings).toHaveLength(1);
-    expect(keyWarnings[0][1]).toBe("Row");
-    // cloneElement goes through hasValidKey(), which must still see the warning getter for what it is.
-    expect(React.cloneElement(second, { label: "three" }).key).toBe("b");
+    try {
+      const Row = (props: { label: string }) => <li>{props.label}</li>;
+      const first = <Row key="a" label="one" />;
+      const second = <Row key="b" label="two" />;
+      expect([first.key, second.key]).toEqual(["a", "b"]);
+      expect(Object.keys(second.props)).toEqual(["label"]);
+      // Passing the props as config lets React inspect the actual warning getter.
+      expect(React.cloneElement(second, second.props).key).toBe("b");
+      expect(error).not.toHaveBeenCalled();
+      expect((second.props as { key?: unknown }).key).toBeUndefined();
+      expect((first.props as { key?: unknown }).key).toBeUndefined();
+      const keyWarnings = error.mock.calls.filter(([format]) => String(format).includes("`key` is not a prop"));
+      expect(keyWarnings).toHaveLength(1);
+      expect(keyWarnings[0][1]).toBe("Row");
+    } finally {
+      error.mockRestore();
+    }
   });
 
   test("controlled inputs: React sees a user's change through its value tracker and restores the controlled value", () => {

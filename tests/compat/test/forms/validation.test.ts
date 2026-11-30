@@ -195,15 +195,24 @@ describe("custom validity and the API — https://html.spec.whatwg.org/#the-cons
     return { result, log };
   });
 
-  differential("reportValidity behaves like checkValidity without UI", (w) => {
-    w.document.body.innerHTML = "<form id=f><input required id=a></form>";
-    const log = recordEvents(w.document, ["invalid"]);
-    return {
-      input: w.document.getElementById("a").reportValidity(),
-      form: w.document.getElementById("f").reportValidity(),
-      log,
-    };
-  });
+  differential(
+    "control and form reportValidity return false and fire invalid, then return true after correction",
+    (w) => {
+      w.document.body.innerHTML = "<form id=f><input required id=a></form>";
+      const log = recordEvents(w.document, ["invalid"]);
+      const input = w.document.getElementById("a");
+      const form = w.document.getElementById("f");
+      const invalid = [input.reportValidity(), form.reportValidity()];
+      const invalidEvents = log.slice();
+      input.value = "filled";
+      return {
+        invalid,
+        invalidEvents,
+        valid: [input.reportValidity(), form.reportValidity()],
+        validEvents: log.slice(invalidEvents.length),
+      };
+    },
+  );
 
   differential("validity is a live object of type ValidityState", (w) => {
     const el = make(w, "<input required>");

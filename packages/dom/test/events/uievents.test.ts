@@ -27,6 +27,7 @@ import {
   ErrorEvent,
   Event,
   FocusEvent,
+  FormData,
   FormDataEvent,
   HashChangeEvent,
   InputEvent,
@@ -111,8 +112,13 @@ describe("subclass constructors — https://dom.spec.whatwg.org/#constructing-ev
     expect(() => new FormDataEvent("x", {} as never)).toThrow(TypeError);
     const p = Promise.resolve();
     expect(new PromiseRejectionEvent("x", { promise: p, reason: 1 }).promise).toBe(p);
-    const fd = {};
+  });
+
+  test("FormDataEventInit.formData must be a FormData (https://html.spec.whatwg.org/#the-formdataevent-interface)", () => {
+    const fd = new FormData();
     expect(new FormDataEvent("x", { formData: fd }).formData).toBe(fd);
+    expect(() => new FormDataEvent("x", { formData: {} as never })).toThrow(TypeError);
+    expect(() => new FormDataEvent("x", { formData: null as never })).toThrow(TypeError);
   });
 
   test("BeforeUnloadEvent and TouchList have no public constructor", () => {
@@ -312,11 +318,26 @@ describe("PointerEvent — https://w3c.github.io/pointerevents/#pointerevent-int
   });
 
   test("coalesced and predicted event lists are copied", () => {
-    const a = new PointerEvent("pointermove");
-    const e = new PointerEvent("pointermove", { coalescedEvents: [a], predictedEvents: [a] });
-    expect(e.getCoalescedEvents()).toEqual([a]);
-    expect(e.getCoalescedEvents()).not.toBe(e.getCoalescedEvents());
-    expect(e.getPredictedEvents()).toEqual([a]);
+    const coalesced = new PointerEvent("pointermove", { clientX: 1 });
+    const predicted = new PointerEvent("pointermove", { clientX: 2 });
+    const coalescedEvents = [coalesced];
+    const predictedEvents = [predicted];
+    const event = new PointerEvent("pointermove", { coalescedEvents, predictedEvents });
+    coalescedEvents.length = 0;
+    predictedEvents.length = 0;
+
+    for (const [getEvents, original] of [
+      [() => event.getCoalescedEvents(), coalesced],
+      [() => event.getPredictedEvents(), predicted],
+    ] as const) {
+      const list = getEvents();
+      expect(list).toHaveLength(1);
+      expect(list[0]).toBe(original);
+      list.length = 0;
+      const next = getEvents();
+      expect(next).toHaveLength(1);
+      expect(next[0]).toBe(original);
+    }
   });
 });
 

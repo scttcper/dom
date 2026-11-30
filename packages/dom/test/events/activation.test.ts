@@ -15,8 +15,7 @@
  * dom/events/legacy-pre-activation-behavior.window.js.
  */
 import { beforeEach, describe, expect, test } from "vitest";
-import { Event, MouseEvent, PointerEvent, type Document, type Element } from "@ctrl/dom";
-import { fireSyntheticPointerEvent } from "@ctrl/dom/internal";
+import { Event, MouseEvent, PointerEvent, type Document, type Element, type HTMLElement } from "@ctrl/dom";
 import { setup } from "./helpers.ts";
 
 let document: Document;
@@ -100,15 +99,11 @@ describe("activation target — https://dom.spec.whatwg.org/#concept-event-dispa
 
   test("activation behavior runs after the dispatch flag is cleared (the event can be re-dispatched)", () => {
     const a = document.createElement("button");
-    let redispatched: boolean | null = null;
+    let redispatched = false;
     Object.defineProperty(a, "_hasActivationBehavior", { value: true });
     (a as unknown as Record<string, unknown>)._activationBehavior = (e: Event) => {
-      try {
-        document.createElement("b").dispatchEvent(e);
-        redispatched = true;
-      } catch {
-        redispatched = false;
-      }
+      document.createElement("b").dispatchEvent(e);
+      redispatched = true;
     };
     a.dispatchEvent(new MouseEvent("click"));
     expect(redispatched).toBe(true);
@@ -117,10 +112,10 @@ describe("activation target — https://dom.spec.whatwg.org/#concept-event-dispa
 
 describe("fire a synthetic pointer event — https://html.spec.whatwg.org/#fire-a-synthetic-pointer-event", () => {
   test("click(): untrusted PointerEvent, bubbles/cancelable/composed, view = window, pointerId -1", () => {
-    const el = document.body!.appendChild(document.createElement("div"));
+    const el = document.body!.appendChild(document.createElement("div") as HTMLElement);
     let seen: PointerEvent | null = null;
     document.addEventListener("click", (e) => (seen = e as PointerEvent));
-    expect(fireSyntheticPointerEvent("click", el, true)).toBe(true);
+    el.click();
     const e = seen! as PointerEvent;
     expect(e).toBeInstanceOf(PointerEvent);
     expect([e.bubbles, e.cancelable, e.composed, e.isTrusted]).toEqual([true, true, true, false]);
