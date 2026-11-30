@@ -638,6 +638,27 @@ describe("idle time skipping: robustness", () => {
     performance.clearMarks("ctrl-dom-after-skip");
     performance.clearMeasures("ctrl-dom-span");
   });
+
+  test("virtualPerformance preserves Performance prototype, delegates getters, and isolates per-instance overrides", () => {
+    const g1 = setup(true);
+    const p1 = g1.performance;
+    expect(p1).toBeInstanceOf(Performance);
+    expect(p1.timeOrigin).toBe(performance.timeOrigin);
+    expect(Object.getOwnPropertyDescriptor(p1, "now")).toMatchObject({
+      writable: true,
+      enumerable: true,
+      configurable: true,
+    });
+    const customClear = () => {};
+    p1.clearMarks = customClear;
+    expect(p1.clearMarks).toBe(customClear);
+    installed!.uninstall();
+    installed = null;
+
+    const g2 = setup(true);
+    expect(g2.performance.clearMarks).not.toBe(customClear);
+    expect(() => g2.performance.clearMarks("nonexistent")).not.toThrow();
+  });
 });
 
 describe("async context — https://nodejs.org/api/async_context.html#class-asynclocalstorage", () => {

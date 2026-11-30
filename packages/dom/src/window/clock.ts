@@ -1026,22 +1026,42 @@ export function virtualDate(clock: VirtualClock, NativeDate: DateConstructor): D
   return Date as unknown as DateConstructor;
 }
 
-/** A `performance` whose now() reads `clock`; the rest delegates to the native object. */
-export function virtualPerformance(clock: VirtualClock, native: Performance): Performance {
-  const perf = Object.create(Object.getPrototypeOf(native) as object) as Record<string, unknown>;
+type MarkOptions = { startTime?: number; detail?: unknown };
+type MeasureOptions = { start?: string | number; end?: string | number; duration?: number; detail?: unknown };
+type PerfMarkFn = (name: string, options?: MarkOptions) => unknown;
+type PerfMeasureFn = (name: string, start?: string | MeasureOptions, end?: string) => unknown;
+
+interface PerfDelegate {
+  proto: object;
+  mark: PerfMarkFn;
+  measure: PerfMeasureFn;
+}
+
+/** Bound delegate prototype built once for Node's singleton `performance` (no WeakMap, zero per-file walk). */
+let hostPerfDelegate: PerfDelegate | null = null;
+
+function buildPerfDelegate(native: Performance): PerfDelegate {
+  const proto = Object.create(Object.getPrototypeOf(native) as object) as Record<PropertyKey, unknown>;
   for (let o: object | null = native; o !== null && o !== Object.prototype; o = Object.getPrototypeOf(o)) {
     for (const key of Reflect.ownKeys(o)) {
-      if (key === "constructor" || (key in perf && Object.hasOwn(perf, key))) continue;
+      if (
+        key === "constructor" ||
+        key === "now" ||
+        key === "mark" ||
+        key === "measure" ||
+        (key in proto && Object.hasOwn(proto, key))
+      )
+        continue;
       const desc = Object.getOwnPropertyDescriptor(o, key)!;
       if (typeof desc.value === "function") {
-        Object.defineProperty(perf, key, {
+        Object.defineProperty(proto, key, {
           value: (desc.value as Callback).bind(native),
           writable: true,
           configurable: true,
           enumerable: desc.enumerable,
         });
       } else if (desc.get !== undefined) {
-        Object.defineProperty(perf, key, {
+        Object.defineProperty(proto, key, {
           get: () => Reflect.get(native, key),
           configurable: true,
           enumerable: desc.enumerable,
@@ -1049,44 +1069,47 @@ export function virtualPerformance(clock: VirtualClock, native: Performance): Pe
       }
     }
   }
-  Object.defineProperty(perf, "now", {
-    value: () => clock.now(),
-    writable: true,
-    configurable: true,
-    enumerable: true,
-  });
+  return {
+    proto,
+    mark: native.mark.bind(native) as PerfMarkFn,
+    measure: native.measure.bind(native) as PerfMeasureFn,
+  };
+}
+
+/** A `performance` whose now() reads `clock`; the rest delegates to the native object. */
+export function virtualPerformance(clock: VirtualClock, native: Performance): Performance {
+  const isHost = native === hostPerformance;
+  const delegate = isHost ? (hostPerfDelegate ??= buildPerfDelegate(hostPerformance)) : buildPerfDelegate(native);
+  const perf = Object.create(delegate.proto) as Record<string, unknown>;
+  const mark = delegate.mark;
+  const measure = delegate.measure;
+  const nowFn = () => clock.now();
   // Marks and measures default to "now" (https://w3c.github.io/user-timing/#dom-performance-mark,
   // #dom-performance-measure): the virtual now, or they would sit before the skipped time and a
   // measure from performance.now() would come out negative.
-  type MarkOptions = { startTime?: number; detail?: unknown };
-  type MeasureOptions = { start?: string | number; end?: string | number; duration?: number; detail?: unknown };
-  const mark = native.mark.bind(native) as (name: string, options?: MarkOptions) => unknown;
-  const measure = native.measure.bind(native) as (
-    name: string,
-    start?: string | MeasureOptions,
-    end?: string,
-  ) => unknown;
-  Object.defineProperty(perf, "mark", {
-    value: (name: string, options?: MarkOptions) =>
-      mark(name, options?.startTime === undefined ? { ...options, startTime: clock.now() } : options),
-    writable: true,
-    configurable: true,
-    enumerable: true,
-  });
-  Object.defineProperty(perf, "measure", {
-    value: (name: string, start?: string | MeasureOptions, end?: string) => {
-      if (typeof start === "object" && start !== null) {
-        // Without end or duration it ends now; a lone duration stays the TypeError it is.
-        const open = start.end === undefined && start.duration === undefined;
-        return measure(name, open ? { ...start, end: clock.now() } : start);
-      }
-      if (end !== undefined) return measure(name, start, end);
-      return measure(name, start === undefined ? { end: clock.now() } : { start, end: clock.now() });
-    },
-    writable: true,
-    configurable: true,
-    enumerable: true,
-  });
+  const markFn = (name: string, options?: MarkOptions) =>
+    mark(name, options?.startTime === undefined ? { ...options, startTime: clock.now() } : options);
+  const measureFn = (name: string, start?: string | MeasureOptions, end?: string) => {
+    if (typeof start === "object" && start !== null) {
+      // Without end or duration it ends now; a lone duration stays the TypeError it is.
+      const open = start.end === undefined && start.duration === undefined;
+      return measure(name, open ? { ...start, end: clock.now() } : start);
+    }
+    if (end !== undefined) return measure(name, start, end);
+    return measure(name, start === undefined ? { end: clock.now() } : { start, end: clock.now() });
+  };
+  if (isHost) {
+    // Node's Performance.prototype has writable data methods for now/mark/measure, so direct
+    // assignment creates the same writable/enumerable/configurable own data properties without
+    // three Object.defineProperty calls and descriptor allocations per test file.
+    perf.now = nowFn;
+    perf.mark = markFn;
+    perf.measure = measureFn;
+  } else {
+    Object.defineProperty(perf, "now", { value: nowFn, writable: true, configurable: true, enumerable: true });
+    Object.defineProperty(perf, "mark", { value: markFn, writable: true, configurable: true, enumerable: true });
+    Object.defineProperty(perf, "measure", { value: measureFn, writable: true, configurable: true, enumerable: true });
+  }
   return perf as unknown as Performance;
 }
 
@@ -1103,10 +1126,14 @@ export interface InstalledClock {
  * keep treating them as real timers, and fake timers can install over and restore them.
  * Clearing a handle the clock does not own falls through to the host's clear.
  */
+const PROMISIFY_CUSTOM = Symbol.for("nodejs.util.promisify.custom");
+
 export function installClock(clock: VirtualClock, global: Global): InstalledClock {
-  const saved = new Map<PropertyKey, PropertyDescriptor | undefined>();
+  const savedKeys: string[] = [];
+  const savedDescs: (PropertyDescriptor | undefined)[] = [];
   const define = (name: string, value: unknown) => {
-    saved.set(name, Object.getOwnPropertyDescriptor(global, name));
+    savedKeys.push(name);
+    savedDescs.push(Object.getOwnPropertyDescriptor(global, name));
     Object.defineProperty(global, name, { value, writable: true, enumerable: true, configurable: true });
   };
   const hostClearInterval = globalThis.clearInterval;
@@ -1131,14 +1158,16 @@ export function installClock(clock: VirtualClock, global: Global): InstalledCloc
     },
   };
   // timers/promises-style `util.promisify(setTimeout)`.
-  Object.defineProperty(timers.setTimeout, Symbol.for("nodejs.util.promisify.custom"), {
+  Object.defineProperty(timers.setTimeout, PROMISIFY_CUSTOM, {
     value: (delay?: number, value?: unknown) =>
       new Promise((resolve) => clock.schedule(resolve as Callback, delay, [value], false)),
   });
   Object.defineProperty(timers.setTimeout, $clock, { value: clock });
   Object.defineProperty(timers.setInterval, $clock, { value: clock });
-  for (const name of ["setTimeout", "setInterval", "clearTimeout", "clearInterval"] as const)
-    define(name, timers[name]);
+  define("setTimeout", timers.setTimeout);
+  define("setInterval", timers.setInterval);
+  define("clearTimeout", timers.clearTimeout);
+  define("clearInterval", timers.clearInterval);
   if (clock.skip) {
     // A contextified vm sandbox does not expose its realm's intrinsics as own properties: fall back
     // to this realm's Date (Date must follow the clock wherever its timers run, or Date-based
@@ -1154,11 +1183,14 @@ export function installClock(clock: VirtualClock, global: Global): InstalledCloc
   return {
     clock,
     uninstall() {
-      for (const [name, desc] of saved) {
+      for (let i = 0; i < savedKeys.length; i++) {
+        const name = savedKeys[i];
+        const desc = savedDescs[i];
         if (desc === undefined) delete global[name];
         else Object.defineProperty(global, name, desc);
       }
-      saved.clear();
+      savedKeys.length = 0;
+      savedDescs.length = 0;
       if (activeClock === clock) activeClock = null;
       clock.dispose();
     },
