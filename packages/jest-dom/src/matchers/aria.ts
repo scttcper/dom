@@ -6,7 +6,7 @@
 // https://github.com/testing-library/jest-dom/blob/v7.0.1/src/to-have-description.js
 // https://github.com/testing-library/jest-dom/blob/v7.0.1/src/to-have-errormessage.js
 
-import { getImplicitAriaRolesJestDom } from "@ctrl/dom/aria";
+import { implicitRoleJestDom, roleAttribute } from "@ctrl/dom/aria/internal";
 import { computeAccessibleDescription, computeAccessibleName } from "../aria.ts";
 import { ELEMENT_ROLE_RUNS } from "../element-roles.generated.ts";
 import {
@@ -18,7 +18,7 @@ import {
   type MatcherContext,
   type MatcherResult,
 } from "../utils.ts";
-import { $impl } from "@ctrl/dom/internal";
+import { $impl, type NodeImpl } from "@ctrl/dom/internal";
 
 // --- toHaveRole -------------------------------------------------------------------------
 //
@@ -84,27 +84,61 @@ function getImplicitAriaRoles(element: DOMNode): string[] {
   return []; // this does not get reached in practice, since elements have at least a 'generic' role
 }
 
+function hasSpaceToken(value: string, target: string): boolean {
+  if (target === "") return false;
+  if (value === target) return true;
+  const tLen = target.length;
+  let start = 0;
+  const len = value.length;
+  while (start < len) {
+    let end = value.indexOf(" ", start);
+    if (end === -1) end = len;
+    if (end - start === tLen && value.startsWith(target, start)) return true;
+    start = end + 1;
+  }
+  return false;
+}
+
 function getExplicitOrImplicitRoles(htmlElement: DOMNode): string[] {
+  const impl = htmlElement[$impl] as NodeImpl | undefined;
+  if (impl !== undefined) {
+    const roleValue = roleAttribute(impl);
+    if (roleValue !== null) return roleValue.split(" ").filter(Boolean);
+    const implicit = implicitRoleJestDom(impl);
+    return implicit === "" ? [] : [implicit];
+  }
   const roleValue: string | null = htmlElement.getAttribute("role");
   if (roleValue !== null) {
     // Handle fallback roles, such as role="switch button"
     return roleValue.split(" ").filter(Boolean);
   }
-  if (htmlElement[$impl] !== undefined) return getImplicitAriaRolesJestDom(htmlElement);
   return getImplicitAriaRoles(htmlElement);
 }
 
 export function toHaveRole(this: MatcherContext, htmlElement: DOMNode, expectedRole: string): MatcherResult {
   checkHtmlElement(htmlElement, toHaveRole, this);
 
-  const actualRoles = getExplicitOrImplicitRoles(htmlElement);
-  const pass = actualRoles.some((el) => el === expectedRole);
+  const impl = htmlElement[$impl] as NodeImpl | undefined;
+  let pass: boolean;
+  if (impl !== undefined) {
+    const roleValue = roleAttribute(impl);
+    if (roleValue !== null) {
+      pass = hasSpaceToken(roleValue, expectedRole);
+    } else {
+      const implicit = implicitRoleJestDom(impl);
+      pass = implicit !== "" && implicit === expectedRole;
+    }
+  } else {
+    const actualRoles = getExplicitOrImplicitRoles(htmlElement);
+    pass = actualRoles.some((el) => el === expectedRole);
+  }
 
   return {
     pass,
 
     message: () => {
       const to = this.isNot ? "not to" : "to";
+      const actualRoles = getExplicitOrImplicitRoles(htmlElement);
       return getMessage(
         this,
         this.utils.matcherHint(`${this.isNot ? ".not" : ""}.${toHaveRole.name}`, "element", ""),

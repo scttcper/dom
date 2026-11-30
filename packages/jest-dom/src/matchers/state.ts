@@ -12,7 +12,7 @@
 // pass/fail result is the contract. They only read attributes and walk parents, which is
 // already cheap on @ctrl/dom.
 
-import { $impl, ELEMENT_NODE, F_HTML, getAttribute, type NodeImpl } from "@ctrl/dom/internal";
+import { $impl, ELEMENT_NODE, F_HTML, T, getAttribute, type NodeImpl } from "@ctrl/dom/internal";
 import { roles } from "@ctrl/dom/aria";
 import {
   checkHtmlElement,
@@ -53,34 +53,38 @@ function supportedRolesSentence(): string {
 export function toBeChecked(this: MatcherContext, element: DOMNode): MatcherResult {
   checkHtmlElement(element, toBeChecked, this);
 
-  const isValidInput = () => {
-    return element.tagName.toLowerCase() === "input" && ["checkbox", "radio"].includes(element.type);
-  };
-
-  const isValidAriaElement = () => {
-    return (
-      roleSupportsChecked(element.getAttribute("role")) &&
-      ["true", "false"].includes(element.getAttribute("aria-checked"))
-    );
-  };
-
-  if (!isValidInput() && !isValidAriaElement()) {
-    return {
-      pass: false,
-      message: () =>
-        `only inputs with type="checkbox" or type="radio" or elements with ${supportedRolesSentence()} and a valid aria-checked attribute can be used with .toBeChecked(). Use .toHaveValue() instead`,
-    };
+  const impl = (element as { [$impl]?: NodeImpl })[$impl];
+  let validInput: boolean;
+  if (impl !== undefined) {
+    if (impl.tag === T.input && (impl.flags & F_HTML) !== 0 && impl.prefix === null) {
+      const t = element.type;
+      validInput = t === "checkbox" || t === "radio";
+    } else {
+      validInput = false;
+    }
+  } else {
+    validInput = element.tagName.toLowerCase() === "input" && (element.type === "checkbox" || element.type === "radio");
   }
 
-  const isChecked = () => {
-    if (isValidInput()) return element.checked;
-    return element.getAttribute("aria-checked") === "true";
-  };
+  let ariaChecked: string | null = null;
+  if (!validInput) {
+    const role = impl !== undefined ? getAttribute(impl, "role") : element.getAttribute("role");
+    ariaChecked = impl !== undefined ? getAttribute(impl, "aria-checked") : element.getAttribute("aria-checked");
+    if (!roleSupportsChecked(role) || (ariaChecked !== "true" && ariaChecked !== "false")) {
+      return {
+        pass: false,
+        message: () =>
+          `only inputs with type="checkbox" or type="radio" or elements with ${supportedRolesSentence()} and a valid aria-checked attribute can be used with .toBeChecked(). Use .toHaveValue() instead`,
+      };
+    }
+  }
+
+  const pass = validInput ? Boolean(element.checked) : ariaChecked === "true";
 
   return {
-    pass: isChecked(),
+    pass,
     message: () => {
-      const is = isChecked() ? "is" : "is not";
+      const is = pass ? "is" : "is not";
       return [
         this.utils.matcherHint(`${this.isNot ? ".not" : ""}.toBeChecked`, "element", ""),
         "",
@@ -277,32 +281,61 @@ function tagOf(el: NodeImpl): string {
   return (el.prefix === null ? el.name : `${el.prefix}:${el.name}`).toLowerCase();
 }
 
-function isElementDisabledImpl(el: NodeImpl, tag: string): boolean {
-  return (DISABLEABLE_FORM_TAGS.includes(tag) || isCustomElement(tag)) && getAttribute(el, "disabled") !== null;
+function canImplBeDisabled(el: NodeImpl): boolean {
+  if (el.prefix === null && (el.flags & F_HTML) !== 0 && el.tag !== 0) {
+    switch (el.tag) {
+      case T.fieldset:
+      case T.input:
+      case T.select:
+      case T.optgroup:
+      case T.option:
+      case T.button:
+      case T.textarea:
+        return true;
+      default:
+        return false;
+    }
+  }
+  const tag = tagOf(el);
+  return DISABLEABLE_FORM_TAGS.includes(tag) || tag.includes("-");
 }
 
 function isElementOrAncestorDisabledImpl(element: NodeImpl): boolean {
-  const tag = tagOf(element);
-  if (!DISABLEABLE_FORM_TAGS.includes(tag) && !isCustomElement(tag)) return false;
-  if (getAttribute(element, "disabled") !== null) return true;
+  if (!canImplBeDisabled(element)) return false;
+  if (element.attrs !== null && getAttribute(element, "disabled") !== null) return true;
   // isAncestorDisabled: `parentElement` up to the first non-element parent.
   let child = element;
-  let childTag = tag;
   for (let parent = element.parent; parent !== null && parent.type === ELEMENT_NODE; parent = parent.parent) {
-    const parentTag = tagOf(parent);
-    if (isElementDisabledImpl(parent, parentTag) && !isFirstLegendChildImpl(child, childTag, parent, parentTag)) {
+    if (
+      canImplBeDisabled(parent) &&
+      parent.attrs !== null &&
+      getAttribute(parent, "disabled") !== null &&
+      !isFirstLegendChildImpl(child, parent)
+    ) {
       return true;
     }
     child = parent;
-    childTag = parentTag;
   }
   return false;
 }
 
-function isFirstLegendChildImpl(element: NodeImpl, tag: string, parent: NodeImpl, parentTag: string): boolean {
-  if (tag !== "legend" || parentTag !== "fieldset") return false;
+function isFirstLegendChildImpl(element: NodeImpl, parent: NodeImpl): boolean {
+  const isLegend =
+    element.prefix === null && (element.flags & F_HTML) !== 0 && element.tag !== 0
+      ? element.tag === T.legend
+      : tagOf(element) === "legend";
+  if (!isLegend) return false;
+  const isFieldset =
+    parent.prefix === null && (parent.flags & F_HTML) !== 0 && parent.tag !== 0
+      ? parent.tag === T.fieldset
+      : tagOf(parent) === "fieldset";
+  if (!isFieldset) return false;
   for (let c = parent.first; c !== null; c = c.next) {
-    if (c.type === ELEMENT_NODE && tagOf(c) === "legend") return c === element;
+    if (
+      c.type === ELEMENT_NODE &&
+      (c.prefix === null && (c.flags & F_HTML) !== 0 && c.tag !== 0 ? c.tag === T.legend : tagOf(c) === "legend")
+    )
+      return c === element;
   }
   return false;
 }

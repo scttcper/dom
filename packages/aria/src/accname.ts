@@ -12,6 +12,7 @@
 
 import {
   ELEMENT_NODE,
+  F_ARIA_ATTRS,
   HTML_NS,
   SVG_NS,
   TEXT_NODE,
@@ -26,7 +27,7 @@ import {
 } from "@ctrl/dom/internal";
 import type { Element, Node } from "@ctrl/dom";
 import { daaGetRole, anyTag, type Flavor } from "./role.ts";
-import { controlValue, inputType, labelsOf, selectedOptions } from "./forms.ts";
+import { controlValue, inputType, isLabelable, labelsOf, selectedOptions } from "./forms.ts";
 import { queryIdRefs, textContent } from "./tree.ts";
 import { isDisplayInline, isDisplayNone, isVisibilityHidden, pseudoText } from "./style.ts";
 import { $impl, $styleVersion, $version, getComputedStyleOverride } from "@ctrl/dom/internal";
@@ -260,6 +261,12 @@ function computeMiscTextAlternative(ctx: Ctx, node: NodeImpl, isEmbeddedInLabel:
 }
 
 function childText(ctx: Ctx, child: NodeImpl, isEmbeddedInLabel: boolean): string {
+  if (child.type === TEXT_NODE) {
+    const consulted = ctx.consulted;
+    if (consulted.has(child)) return "";
+    consulted.add(child);
+    return child.data;
+  }
   const result = computeTextAlternative(ctx, child, isEmbeddedInLabel, false, true);
   // TODO (upstream): unclear why display affects the delimiter, see https://github.com/w3c/accname/issues/3
   if (child.type === ELEMENT_NODE && !displayIsInline(ctx, child)) return ` ${result} `;
@@ -411,7 +418,7 @@ function computeTextAlternative(
   const isEl = current.type === ELEMENT_NODE;
 
   // 2B: https://w3c.github.io/accname/#step2B
-  if (isEl && ctx.compute === COMPUTE_NAME && !isReferenced) {
+  if (isEl && ctx.compute === COMPUTE_NAME && !isReferenced && (current.flags & F_ARIA_ATTRS) !== 0) {
     const labelAttr = findAttr(current, "aria-labelledby");
     if (labelAttr !== null && !consulted.has(labelAttr)) {
       const labelElements = queryIdRefs(current, labelAttr.value, []);
@@ -624,6 +631,83 @@ function isDefaultOptions(options: ComputeTextAlternativeOptions | undefined): b
 }
 
 /**
+ * When `root` is a single-text-node leaf whose visible accessible name is purely its flat text
+ * (no `aria-label`/`aria-labelledby`/`aria-owns`, no host-language special alt/label), returns
+ * that flat text without checking CSS visibility. Returns `null` for everything else.
+ */
+export function fastVisibleLeafNameImpl(root: NodeImpl, flavor: Flavor): string | null {
+  const child = root.first;
+  if (child === null || child !== root.last || child.type !== TEXT_NODE) return null;
+  const rootRole = daaGetRole(root, flavor);
+  if (rootRole === null || prohibitsNaming(rootRole, flavor) || !allowsNameFromContent(rootRole)) return null;
+  const tag = anyTag(root);
+  if (
+    tag === T.input ||
+    tag === T.slot ||
+    tag === T.img ||
+    tag === T.area ||
+    tag === T.fieldset ||
+    tag === T.table ||
+    tag === T.svg ||
+    tag === T.optgroup
+  )
+    return null;
+  if ((root.flags & F_ARIA_ATTRS) !== 0) {
+    if (
+      ariaAttr(root, "aria-labelledby") !== null ||
+      ariaAttr(root, "aria-label") !== null ||
+      ariaAttr(root, "aria-owns") !== null
+    )
+      return null;
+  }
+  if (isLabelable(root)) {
+    const labels = labelsOf(root);
+    if (labels !== null && labels.length !== 0) return null;
+  }
+  const text = asFlatString(child.data);
+  return text === "" ? null : text;
+}
+
+/**
+ * Fast path for default-options name computation on a single-text-node leaf element
+ * (e.g. `<button>Save</button>`, `<div role="option">Item 42</div>`, `<h1>Title</h1>`).
+ * Returns the flat name string, `""` if hidden, or `null` to fall back to `computeTextAlternative`.
+ */
+function fastLeafTextName(root: NodeImpl, rootRole: string | null, knownVisible: boolean): string | null {
+  const child = root.first;
+  if (child === null || child !== root.last || child.type !== TEXT_NODE) return null;
+  if (!allowsNameFromContent(rootRole)) return null;
+  const tag = anyTag(root);
+  if (
+    tag === T.input ||
+    tag === T.slot ||
+    tag === T.img ||
+    tag === T.area ||
+    tag === T.fieldset ||
+    tag === T.table ||
+    tag === T.svg ||
+    tag === T.optgroup
+  )
+    return null;
+  if ((root.flags & F_ARIA_ATTRS) !== 0) {
+    if (
+      (!knownVisible && ariaAttr(root, "aria-hidden") === "true") ||
+      ariaAttr(root, "aria-labelledby") !== null ||
+      ariaAttr(root, "aria-label") !== null ||
+      ariaAttr(root, "aria-owns") !== null
+    )
+      return null;
+  }
+  if (!knownVisible && (attr(root, "hidden") !== null || isDisplayNone(root) || isVisibilityHidden(root))) return "";
+  if (isLabelable(root)) {
+    const labels = labelsOf(root);
+    if (labels !== null && labels.length !== 0) return null;
+  }
+  const text = asFlatString(child.data);
+  return text === "" ? null : text;
+}
+
+/**
  * https://w3c.github.io/accname/#mapping_additional_nd_name
  *
  * With default options (what Testing Library's `name` filter and jest-dom pass) the result
@@ -635,14 +719,28 @@ export function computeAccessibleNameImpl(
   root: NodeImpl,
   options: ComputeTextAlternativeOptions | undefined,
   flavor: Flavor,
+  knownVisible = false,
 ): string {
   const rootRole = root.type === ELEMENT_NODE ? daaGetRole(root, flavor) : null;
   if (rootRole !== null && prohibitsNaming(rootRole, flavor)) return "";
-  const cacheable = flavor === 5 && root.type === ELEMENT_NODE && isDefaultOptions(options);
+  const defaultOpts = root.type === ELEMENT_NODE && isDefaultOptions(options);
+  const cacheable = flavor === 5 && defaultOpts;
   const doc = root.doc;
   if (cacheable) {
     const c = root.cache as NodeCache | null;
     if (c !== null && c.nameVersion === doc[$version] && c.ariaNameStyleVersion === doc[$styleVersion]) return c.name;
+  }
+  if (defaultOpts) {
+    const fast = fastLeafTextName(root, rootRole, knownVisible);
+    if (fast !== null) {
+      if (cacheable) {
+        const c = nodeCache(root);
+        c.nameVersion = doc[$version];
+        c.ariaNameStyleVersion = doc[$styleVersion];
+        c.name = fast;
+      }
+      return fast;
+    }
   }
   const ctx = acquireCtx(COMPUTE_NAME, options, flavor);
   let name: string;

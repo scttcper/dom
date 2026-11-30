@@ -11,6 +11,7 @@ import {
   tlRoleMatcher,
   computeAccessibleNameImpl,
   computeAccessibleDescriptionImpl,
+  fastVisibleLeafNameImpl,
   isInaccessibleImpl,
   isSubtreeInaccessibleImpl,
   isInaccessibleWithStyle,
@@ -55,8 +56,9 @@ export const aria = {
     el: NodeImpl,
     computedStyleSupportsPseudoElements: boolean,
     gcs: GetComputedStyle | null,
+    knownVisible = false,
   ): string {
-    return computeAccessibleNameImpl(el, nameOptions(computedStyleSupportsPseudoElements, gcs), 5);
+    return computeAccessibleNameImpl(el, nameOptions(computedStyleSupportsPseudoElements, gcs), 5, knownVisible);
   },
   computeAccessibleDescription(
     el: NodeImpl,
@@ -64,6 +66,10 @@ export const aria = {
     gcs: GetComputedStyle | null,
   ): string {
     return computeAccessibleDescriptionImpl(el, nameOptions(computedStyleSupportsPseudoElements, gcs), 5);
+  },
+  /** Fast visible-text leaf name without CSS visibility checks, or null if full accname is needed. */
+  fastVisibleLeafName(el: NodeImpl): string | null {
+    return fastVisibleLeafNameImpl(el, 5);
   },
   /** Testing Library's `isInaccessible(element)` (default subtree check, memoized per node). */
   isInaccessible: isInaccessibleImpl,

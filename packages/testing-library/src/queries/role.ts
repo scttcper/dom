@@ -8,7 +8,16 @@
 // before the accessible name, which is only computed for role- and state-matching, visible
 // candidates. Filters are pure, so the reordering does not change results.
 
-import { ELEMENT_NODE, nextInTree, type NodeImpl } from "@ctrl/dom/internal";
+import {
+  ariaAttr,
+  attr,
+  ELEMENT_NODE,
+  F_ARIA_ATTRS,
+  HTML_NS,
+  nextInTree,
+  nextSkippingChildren,
+  type NodeImpl,
+} from "@ctrl/dom/internal";
 import { aria, styleOverride } from "../aria.ts";
 import {
   computeAriaSelected,
@@ -27,7 +36,7 @@ import {
 } from "../role-helpers.ts";
 import { wrapAllByQueryWithSuggestion, buildQueries, type GetErrorFunction } from "../query-helpers.ts";
 import { checkContainerType, implOf, NO_OPTIONS } from "../helpers.ts";
-import { matches, type Matcher } from "../matches.ts";
+import { exactIdentityMatcher, isPureTextMatcher, matches, type Matcher } from "../matches.ts";
 import { getConfig } from "../config.ts";
 import { envDebugFormat } from "../agent-debug.ts";
 import { roleCandidates } from "../candidates.ts";
@@ -132,20 +141,57 @@ function queryAllByRole(
   const memo = gcs !== null && hidden === false ? new Map<NodeImpl, boolean>() : null;
 
   const matchesRole = aria.roleMatcher(role, queryFallbacks);
-  for (let el = root.first; el !== null; el = nextInTree(el, root)) {
-    if (el.type !== ELEMENT_NODE) continue;
-    if (!matchesRole(el)) continue;
-    if (state !== null && !matchesState(el, state)) continue;
-    if (hidden === false && (gcs === null ? isInaccessibleImpl(el) : aria.isInaccessibleWithStyle(el, gcs, memo)))
+  const nameMatch = name !== undefined ? exactIdentityMatcher(name as Matcher) : null;
+  const descMatch = description !== undefined ? exactIdentityMatcher(description as Matcher) : null;
+  const checkVisible = hidden === false;
+  const fastHidden = checkVisible && gcs === null;
+  const precheckLeafName =
+    fastHidden && !pseudo && nameMatch !== null && isPureTextMatcher(name) && !nameMatch("", null);
+  for (let el = root.first; el !== null;) {
+    if (el.type !== ELEMENT_NODE) {
+      el = nextInTree(el, root);
       continue;
-    if (name !== undefined && !matches(aria.computeAccessibleName(el, pseudo, gcs), el.node, name as Matcher, identity))
-      continue;
+    }
+    // Skip entire subtrees excluded by `hidden` or `aria-hidden="true"` on containers
+    // (elements that actually hold child elements, so leaf controls pay no attribute scan).
     if (
-      description !== undefined &&
-      !matches(aria.computeAccessibleDescription(el, pseudo, gcs), el.node, description as Matcher, identity)
-    )
+      fastHidden &&
+      el.attrs !== null &&
+      el.first !== null &&
+      (el.first.type === ELEMENT_NODE || el.first !== el.last) &&
+      (((el.flags & F_ARIA_ATTRS) !== 0 && ariaAttr(el, "aria-hidden") === "true") ||
+        (el.ns === HTML_NS && attr(el, "hidden") !== null))
+    ) {
+      el = nextSkippingChildren(el, root);
       continue;
-    out.push(el.node);
+    }
+    if (matchesRole(el)) {
+      if (state === null || matchesState(el, state)) {
+        if (precheckLeafName) {
+          const leafName = aria.fastVisibleLeafName(el);
+          if (leafName !== null) {
+            if (
+              nameMatch!(leafName, el.node) &&
+              !isInaccessibleImpl(el) &&
+              (descMatch === null || descMatch(aria.computeAccessibleDescription(el, pseudo, gcs), el.node))
+            ) {
+              out.push(el.node);
+            }
+            el = nextInTree(el, root);
+            continue;
+          }
+        }
+        if (!checkVisible || !(gcs === null ? isInaccessibleImpl(el) : aria.isInaccessibleWithStyle(el, gcs, memo))) {
+          if (
+            (nameMatch === null || nameMatch(aria.computeAccessibleName(el, pseudo, gcs, fastHidden), el.node)) &&
+            (descMatch === null || descMatch(aria.computeAccessibleDescription(el, pseudo, gcs), el.node))
+          ) {
+            out.push(el.node);
+          }
+        }
+      }
+    }
+    el = nextInTree(el, root);
   }
   return out;
 }
