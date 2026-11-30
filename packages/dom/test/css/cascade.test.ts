@@ -419,6 +419,32 @@ describe("document.styleSheets — https://drafts.csswg.org/cssom/#dom-documento
     expect(list.length).toBe(2);
     expect([list[0].ownerNode, list[1].ownerNode]).toEqual([a, b]);
   });
+
+  test("appending text nodes to <style> (Emotion dev mode) preserves CSSOM identity and split-rule semantics", () => {
+    html(`<div id=a class="r1"></div><div id=b class="r2"></div>`);
+    const style = document.createElement("style") as Element & { sheet: CSSStyleSheet | null };
+    document.head!.appendChild(style);
+    // Unobserved sheet: incremental appends interleaved with style reads extend the index cleanly.
+    const t1 = document.createTextNode(".r1 { color: red; }");
+    style.appendChild(t1);
+    expect(cs("#a").color).toBe("red");
+    style.appendChild(document.createTextNode(".r2 { display: flex; }"));
+    expect(cs("#b").display).toBe("flex");
+    // Unclosed rule split across two text nodes falls back to a full re-parse.
+    style.appendChild(document.createTextNode(".r1 { background-color: "));
+    style.appendChild(document.createTextNode("blue; }"));
+    expect(cs("#a").backgroundColor).toBe("blue");
+    // Mutating an existing text node's data re-parses cleanly.
+    t1.data = ".r1 { color: green; }";
+    expect(cs("#a").color).toBe("green");
+    // Once style.sheet is observed, subsequent mutations produce a fresh CSSStyleSheet per spec.
+    const observed = style.sheet!;
+    style.appendChild(document.createTextNode(".r2 { opacity: 0.5; }"));
+    expect(style.sheet).not.toBe(observed);
+    expect(observed.cssRules.length).toBe(3);
+    expect(style.sheet!.cssRules.length).toBe(4);
+    expect(cs("#b").opacity).toBe("0.5");
+  });
 });
 
 describe("fast internal API (src/css/internal.ts)", () => {

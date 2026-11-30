@@ -585,14 +585,25 @@ export function setAttributesDetached(el: NodeImpl, names: string[], values: str
 }
 
 const EMPTY: string[] = [];
+// Only strings are retained: Tailwind/utility-class components repeat identical 10-25 class strings across many elements.
+const classTokenCache = new Map<string, string[]>();
 
 /** Class attribute split on ASCII whitespace, cached until the class attribute changes. */
 export function classTokens(el: NodeImpl): string[] {
   let c = el.classes;
   if (c !== null) return c;
   const value = attr(el, "class");
-  if (value === null || value === "") c = EMPTY;
-  else c = splitOnAsciiWhitespace(value);
+  if (value === null || value === "") {
+    c = EMPTY;
+  } else {
+    let cached = classTokenCache.get(value);
+    if (cached === undefined) {
+      cached = splitOnAsciiWhitespace(value);
+      if (classTokenCache.size >= 2048) classTokenCache.clear();
+      classTokenCache.set(value, cached);
+    }
+    c = cached;
+  }
   el.classes = c;
   return c;
 }

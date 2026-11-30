@@ -1721,3 +1721,27 @@ export function fastShape(list: CList): number {
 export function fastTest(list: CList): Test {
   return list.items[0].comps[0][0];
 }
+
+/**
+ * True when `cx` consists solely of its single class or id subject key (no combinators, no
+ * pseudo-element, no other tests): a bucket lookup by that key already proves the selector matches.
+ */
+export function isTrivialSubjectKey(cx: CComplex): boolean {
+  if (cx.last !== 0 || cx.pseudoElement !== "") return false;
+  const tests = cx.comps[0];
+  if (tests.length !== 1) return false;
+  const op = tests[0].op;
+  return op === O_CLASS || op === O_ID;
+}
+
+/** Fast-path CComplex for a plain ASCII `.className` selector without invoking SelectorParser. */
+export function compileSingleClass(text: string, name: string): CComplex {
+  const cx = new CComplex();
+  const t = new Test(O_CLASS);
+  t.name = name;
+  t.lower = asciiLowercase(name);
+  cx.comps = [[t]];
+  cx.specificity = 1024; // (0, 1, 0)
+  cx.text = text;
+  return cx;
+}

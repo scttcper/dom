@@ -57,7 +57,6 @@ spec, `wai-aria-1.2` is `aria`), and links without a fragment are ignored. Secti
 | [CSS: css-nesting](#css-css-nesting) | 4 | 2 | 1 | 1 |
 | [CSS: css-position](#css-css-position) | 4 | 1 | 0 | 3 |
 | [CSS: css-transitions](#css-css-transitions) | 4 | 2 | 0 | 2 |
-| [CSS: css-variables](#css-css-variables) | 4 | 4 | 0 | 0 |
 | [ECMAScript](#ecmascript) | 4 | 3 | 0 | 1 |
 | [W3C: IntersectionObserver](#w3c-intersectionobserver) | 4 | 2 | 0 | 2 |
 | [W3C: touch-events](#w3c-touch-events) | 4 | 1 | 0 | 3 |
@@ -65,6 +64,7 @@ spec, `wai-aria-1.2` is `aria`), and links without a fragment are ignored. Secti
 | [CSS: css-properties-values-api](#css-css-properties-values-api) | 3 | 0 | 0 | 3 |
 | [CSS: css-scoping](#css-css-scoping) | 3 | 0 | 1 | 2 |
 | [CSS: css-transforms](#css-css-transforms) | 3 | 1 | 0 | 2 |
+| [CSS: css-variables](#css-css-variables) | 3 | 3 | 0 | 0 |
 | [Compatibility Standard](#compatibility-standard) | 2 | 2 | 0 | 0 |
 | [CSS: css-align](#css-css-align) | 2 | 1 | 0 | 1 |
 | [CSS: css-backgrounds](#css-css-backgrounds) | 2 | 1 | 0 | 1 |
@@ -96,7 +96,7 @@ spec, `wai-aria-1.2` is `aria`), and links without a fragment are ignored. Secti
 | [W3C: webappsec-secure-contexts](#w3c-webappsec-secure-contexts) | 1 | 1 | 0 | 0 |
 | [W3C: webdriver](#w3c-webdriver) | 1 | 0 | 0 | 1 |
 | [WebSockets Standard](#websockets-standard) | 1 | 0 | 0 | 1 |
-| **All** | 1691 | 1179 | 122 | 390 |
+| **All** | 1690 | 1178 | 122 | 390 |
 
 ## Web-platform-tests fixtures
 
@@ -2030,17 +2030,6 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [the-cssstartingstylerule-interface](https://drafts.csswg.org/css-transitions/#the-cssstartingstylerule-interface) | `dom/css/cssom.ts` | `dom/css/cssom-stylesheet.test.ts` |
 | [transition-shorthand-property](https://drafts.csswg.org/css-transitions/#transition-shorthand-property) | `dom/css/values.ts` | `dom/css/wpt-css-parsing.test.ts`; WPT: `css/css-transitions/parsing/transition-invalid.html`, `css/css-transitions/parsing/transition-valid.html` |
 
-## CSS: css-variables
-
-<https://drafts.csswg.org/css-variables/> — 4 sections implemented, 4 tested, 0 by WPT only, 0 untested.
-
-| Section | Implemented in | Tests |
-| --- | --- | --- |
-| [cycles](https://drafts.csswg.org/css-variables/#cycles) | `dom/css/cascade.ts` | `dom/css/computed-values.test.ts` |
-| [invalid-at-computed-value-time](https://drafts.csswg.org/css-variables/#invalid-at-computed-value-time) | `dom/css/cascade.ts` | `dom/css/computed-values.test.ts` |
-| [serializing-custom-props](https://drafts.csswg.org/css-variables/#serializing-custom-props) | `dom/css/values.ts` | `dom/css/computed-values.test.ts`; WPT: `css/cssom/serialize-variable-reference.html`, `css/cssom/variable-names.html` |
-| [substitute-a-var](https://drafts.csswg.org/css-variables/#substitute-a-var) | `dom/css/cascade.ts` | `dom/css/computed-values.test.ts` |
-
 ## ECMAScript
 
 <https://tc39.es/ecma262/> — 4 sections implemented, 3 tested, 0 by WPT only, 1 untested.
@@ -2113,6 +2102,16 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [Rotate3dDefined](https://drafts.csswg.org/css-transforms/#Rotate3dDefined) | `dom/window/geometry.ts` | **untested** |
 | [funcdef-perspective](https://drafts.csswg.org/css-transforms/#funcdef-perspective) | `dom/window/geometry.ts` | `dom/window/dommatrix.test.ts` |
 | [transform-functions](https://drafts.csswg.org/css-transforms/#transform-functions) | `dom/window/geometry.ts` | **untested** |
+
+## CSS: css-variables
+
+<https://drafts.csswg.org/css-variables/> — 3 sections implemented, 3 tested, 0 by WPT only, 0 untested.
+
+| Section | Implemented in | Tests |
+| --- | --- | --- |
+| [invalid-at-computed-value-time](https://drafts.csswg.org/css-variables/#invalid-at-computed-value-time) | `dom/css/cascade.ts` | `dom/css/computed-values.test.ts` |
+| [serializing-custom-props](https://drafts.csswg.org/css-variables/#serializing-custom-props) | `dom/css/values.ts` | `dom/css/computed-values.test.ts`; WPT: `css/cssom/serialize-variable-reference.html`, `css/cssom/variable-names.html` |
+| [substitute-a-var](https://drafts.csswg.org/css-variables/#substitute-a-var) | `dom/css/cascade.ts` | `dom/css/computed-values.test.ts` |
 
 ## Compatibility Standard
 

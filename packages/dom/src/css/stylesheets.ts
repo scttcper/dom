@@ -14,7 +14,16 @@ import { compareTreeOrder } from "../nodes/traverse.ts";
 import { CSSStyleSheet, StyleSheetList } from "./cssom.ts";
 import { ShadowAttributeNames, type ShadowAttributeUses } from "./style-deps.ts";
 import type { RuleIndex } from "./cascade.ts";
-import { $constructed, $css, $doc, $impl, $ownerNode, $styleVersion, $templateContentsOwner } from "../keys.ts";
+import {
+  $constructed,
+  $css,
+  $doc,
+  $exposed,
+  $impl,
+  $ownerNode,
+  $styleVersion,
+  $templateContentsOwner,
+} from "../keys.ts";
 
 /** Style sheets of one tree (a document or a shadow root). */
 export class RootStyles {
@@ -250,6 +259,7 @@ export function registerOwnerSheet(owner: NodeImpl, sheet: CSSStyleSheet): void 
   while (i > 0 && compareTreeOrder(rs.ownerNodes[i - 1], owner) > 0) i--;
   rs.ownerNodes.splice(i, 0, owner);
   rs.owners.splice(i, 0, sheet);
+  if (rs.list !== null) sheet[$exposed] = true;
   sheetRoots.set(sheet, rs);
   syncShadowRegistration(rs);
   syncList(rs);
@@ -294,12 +304,21 @@ export function removeOwnerSheet(owner: NodeImpl, sheet: object): void {
   if (sheet instanceof CSSStyleSheet) unregisterOwnerSheet(owner, sheet);
 }
 
+/** `styleSheetHooks.appendSheetText`: incremental append for an unobserved <style> sheet. */
+export function appendOwnerSheetText(_owner: NodeImpl, sheet: object, chunk: string): boolean {
+  if (!(sheet instanceof CSSStyleSheet)) return false;
+  const rs = sheetRoots.get(sheet);
+  if (rs === undefined || rs.list !== null) return false;
+  return sheet._appendChunk(chunk);
+}
+
 // --- public collections ------------------------------------------------------------------------
 
 /** https://drafts.csswg.org/cssom/#dom-documentorshadowroot-stylesheets */
 export function styleSheetsOf(root: NodeImpl): StyleSheetList {
   const rs = rootStylesFor(root, true)!;
   if (rs.list === null) {
+    for (let i = 0; i < rs.owners.length; i++) rs.owners[i][$exposed] = true;
     rs.list = new StyleSheetList();
     syncList(rs);
   }

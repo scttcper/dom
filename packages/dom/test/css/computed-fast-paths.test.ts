@@ -186,6 +186,12 @@ describe("answers without a style record equal the full cascade's — https://dr
     if (css !== "") document.head.appendChild(document.createElement("style")).textContent = css;
     if (fullCascade) document.head.appendChild(document.createElement("style")).textContent = FULL_CASCADE;
     document.body.innerHTML = BODY;
+    if (fullCascade) {
+      // A shadow root with an unmatched sheet disables mainRuleIndex's single-tree shortcuts so
+      // every element in BODY genuinely runs through StyleRecord and the full cascade.
+      const gate = document.body.appendChild(document.createElement("div"));
+      gate.attachShadow({ mode: "open" }).innerHTML = "<style>.ctrl-dom-never-matches { color: red }</style>";
+    }
     const shadow = document.getElementById("host").attachShadow({ mode: "open" });
     shadow.innerHTML =
       (options.shadowSheet ? "<style>.hide { display: none; visibility: hidden }</style>" : "") +
@@ -266,9 +272,16 @@ describe("answers without a style record equal the full cascade's — https://dr
     const css = SHEETS["rules for other properties"];
     const variant = SHORTCUT_VARIANTS[0];
     const fast = fixture(css, variant, false).document.getElementById("hide")[$impl];
+    const unmatchedVis = fixture(
+      `${css} .ctrl-dom-never-matches { visibility: hidden }`,
+      variant,
+      false,
+    ).document.getElementById("hide")[$impl];
     const full = fixture(css, variant, true).document.getElementById("hide")[$impl];
     expect(computedVisibility(fast)).toBe("visible");
     expect(fast.cache?.style ?? null).toBeNull();
+    expect(computedVisibility(unmatchedVis)).toBe("visible");
+    expect(unmatchedVis.cache?.style ?? null).toBeNull();
     expect(computedVisibility(full)).toBe("visible");
     expect(full.cache?.style).toBeDefined();
     expect(full.cache?.style).not.toBeNull();

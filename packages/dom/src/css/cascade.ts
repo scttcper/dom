@@ -60,6 +60,7 @@ import {
   CSSStyleRule,
   CSSStyleSheet,
   CSSSupportsRule,
+  HOT_DISPLAY,
   HOT_DISPLAY_NONE,
   HOT_OPACITY,
   HOT_POINTER_EVENTS,
@@ -278,9 +279,14 @@ export class RuleIndex {
   declare sheets: IndexedSheet[];
   /** Bitmask of hot properties (HOT_*) declared by any rule in `main`. */
   declare hotProps: number;
-  /** Up to MAX_HOT_RULES rules in `main` that may set `display: none` (null if none or overflowed). */
-  declare displayNoneRules: IndexedRule[] | null;
-  declare displayNoneOverflow: boolean;
+  /** Lazy bucketed subsets of `main` for hot visibility/layout properties (allocated only when declared). */
+  declare displayBuckets: RuleBuckets | null;
+  declare displayNoneBuckets: RuleBuckets | null;
+  declare visibilityBuckets: RuleBuckets | null;
+  declare pointerEventsBuckets: RuleBuckets | null;
+  declare opacityBuckets: RuleBuckets | null;
+  /** Matched Properties Cache (Blink MPC): shares immutable cascaded `decls`/`ua` maps across elements matching the same rules. */
+  declare mpc: Map<number, MPCEntry> | null;
   constructor(styleVersion: number, quirks = false) {
     this.main = new RuleBuckets(quirks);
     this.before = new RuleBuckets(quirks);
@@ -290,12 +296,54 @@ export class RuleIndex {
     this.builder = null;
     this.sheets = [];
     this.hotProps = 0;
-    this.displayNoneRules = null;
-    this.displayNoneOverflow = false;
+    this.displayBuckets = null;
+    this.displayNoneBuckets = null;
+    this.visibilityBuckets = null;
+    this.pointerEventsBuckets = null;
+    this.opacityBuckets = null;
+    this.mpc = null;
   }
 }
 
-const MAX_HOT_RULES = 32;
+class MPCEntry {
+  declare rules: IndexedRule[];
+  declare uaRules: IndexedRule[] | null;
+  declare decls: Map<string, string> | null;
+  declare ua: Map<string, string> | null;
+  constructor(
+    rules: IndexedRule[],
+    uaRules: IndexedRule[] | null,
+    decls: Map<string, string> | null,
+    ua: Map<string, string> | null,
+  ) {
+    this.rules = rules;
+    this.uaRules = uaRules;
+    this.decls = decls;
+    this.ua = ua;
+  }
+}
+
+function hashMatchedRules(matched: IndexedRule[], uaMatched: IndexedRule[] | null): number {
+  let h = matched.length;
+  for (let i = 0; i < matched.length; i++) {
+    const r = matched[i];
+    h = (Math.imul(h, 31) + ((r.order << 4) ^ r.specificity)) | 0;
+  }
+  if (uaMatched !== null) {
+    h = (Math.imul(h, 31) + uaMatched.length) | 0;
+    for (let i = 0; i < uaMatched.length; i++) {
+      h = (Math.imul(h, 31) + uaMatched[i].order) | 0;
+    }
+  }
+  return h;
+}
+
+function sameRuleList(a: IndexedRule[] | null, b: IndexedRule[] | null): boolean {
+  if (a === b) return true;
+  if (a === null || b === null || a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+  return true;
+}
 
 /** A sheet as a rule index last saw it. */
 class IndexedSheet {
@@ -361,12 +409,13 @@ class IndexBuilder {
     if (sheet[$disabled]) return false;
     if (sheet[$media][$queries].length !== 0 && !evaluateMediaQueryList(sheet[$media][$queries], this.env))
       return false;
+    sheet._ensureParsed();
     this.rules(sheet[$rules], this.root, null);
     return true;
   }
 
-  rules(rules: CSSRule[], layer: LayerNode, parentStyle: CSSStyleRule | null): void {
-    for (let i = 0; i < rules.length; i++) {
+  rules(rules: CSSRule[], layer: LayerNode, parentStyle: CSSStyleRule | null, from = 0): void {
+    for (let i = from; i < rules.length; i++) {
       const r = rules[i];
       if (r instanceof CSSStyleRule) {
         // The rule's own block stays unparsed until an element matches it (IndexedRule.owner).
@@ -413,14 +462,17 @@ class IndexBuilder {
         this.index.main.add(ir, this.extending);
         if (hotMask !== 0) {
           this.index.hotProps |= hotMask;
-          if ((hotMask & HOT_DISPLAY_NONE) !== 0 && !this.index.displayNoneOverflow) {
-            const list = (this.index.displayNoneRules ??= []);
-            if (list.length < MAX_HOT_RULES) list.push(ir);
-            else {
-              this.index.displayNoneOverflow = true;
-              this.index.displayNoneRules = null;
-            }
-          }
+          const quirks = this.index.main.quirks;
+          if ((hotMask & HOT_DISPLAY) !== 0)
+            (this.index.displayBuckets ??= new RuleBuckets(quirks)).add(ir, this.extending);
+          if ((hotMask & HOT_DISPLAY_NONE) !== 0)
+            (this.index.displayNoneBuckets ??= new RuleBuckets(quirks)).add(ir, this.extending);
+          if ((hotMask & HOT_VISIBILITY) !== 0)
+            (this.index.visibilityBuckets ??= new RuleBuckets(quirks)).add(ir, this.extending);
+          if ((hotMask & HOT_POINTER_EVENTS) !== 0)
+            (this.index.pointerEventsBuckets ??= new RuleBuckets(quirks)).add(ir, this.extending);
+          if ((hotMask & HOT_OPACITY) !== 0)
+            (this.index.opacityBuckets ??= new RuleBuckets(quirks)).add(ir, this.extending);
         }
       } else if (pe === "before") this.index.before.add(ir, this.extending);
       else if (pe === "after") this.index.after.add(ir, this.extending);
@@ -439,7 +491,7 @@ class IndexBuilder {
     this.extending = true;
     let applied = true;
     if (from === 0) applied = this.sheet(sheet);
-    else this.rules(sheet[$rules].slice(from), this.root, null);
+    else this.rules(sheet[$rules], this.root, null, from);
     this.extending = false;
     for (let i = first; i < this.all.length; i++) this.all[i].layer = this.all[i].layerNode.rank;
     return applied;
@@ -485,8 +537,16 @@ export function currentStyleVersion(doc: Document): number {
 }
 
 function sheetsHaveRules(rs: RootStyles): boolean {
-  for (const s of rs.owners) if (s[$rules].length !== 0) return true;
-  for (const s of rs.adopted) if (s instanceof CSSStyleSheet && s[$rules].length !== 0) return true;
+  for (const s of rs.owners) {
+    s._ensureParsed();
+    if (s[$rules].length !== 0) return true;
+  }
+  for (const s of rs.adopted) {
+    if (s instanceof CSSStyleSheet) {
+      s._ensureParsed();
+      if (s[$rules].length !== 0) return true;
+    }
+  }
   return false;
 }
 
@@ -545,11 +605,13 @@ function extendIndex(idx: RuleIndex, rs: RootStyles, env: MediaEnvironment, styl
     if (sheets[i] !== sheet || sheet[$rebuildVersion] > r.version) return false;
   }
   for (let i = indexed.length; i < sheets.length; i++) {
+    sheets[i]._ensureParsed();
     const rules = sheets[i][$rules];
     for (let k = 0; k < rules.length; k++) if (!appendableRule(rules[k])) return false;
   }
   for (let i = 0; i < indexed.length; i++) {
     const r = indexed[i];
+    if (r.applied) r.sheet._ensureParsed();
     const rules = r.sheet[$rules];
     if (r.applied && rules.length > r.rules) {
       b.sheetIndex = i;
@@ -825,9 +887,8 @@ export class StyleRecord {
   declare displayLocked: boolean;
   /** Memoized computed values. */
   declare computed: Map<string, string> | null;
-  /** Computed custom properties (inherited), resolved lazily. */
-  declare custom: Map<string, string> | null;
-  declare customDone: boolean;
+  /** Lazily resolved own custom properties (`null` = invalid/initial, `CUSTOM_RESOLVING` = cycle guard). */
+  declare custom: Map<string, string | null> | null;
   /** Computed display/visibility/pointer-events (hot for aria), "" = not computed yet. */
   declare display: string;
   declare visibility: string;
@@ -859,7 +920,6 @@ export class StyleRecord {
     this.displayLocked = false;
     this.computed = null;
     this.custom = null;
-    this.customDone = false;
     this.display = "";
     this.visibility = "";
     this.pointerEvents = "";
@@ -1008,6 +1068,7 @@ function testRules(
   opts: MatchOptions | undefined,
   filter: boolean,
   out: IndexedRule[],
+  keyed = false,
 ): void {
   if (bucket === undefined) return;
   let list = bucket.rules;
@@ -1015,8 +1076,13 @@ function testRules(
     list = filterSurvivors(bucket, el, el.parent);
     filter = false;
   }
+  const canTrivial = keyed && opts === undefined && pseudo === "";
   for (let i = 0; i < list.length; i++) {
     const r = list[i];
+    if (canTrivial && r.sel.trivial) {
+      out.push(r);
+      continue;
+    }
     if (filter && r.h0 >= 0) {
       // WebKit SelectorFilter fast reject (https://github.com/WebKit/WebKit/blob/main/Source/WebCore/css/SelectorFilter.h).
       if (filterFor !== el && ++hashedSeen > FILTER_AFTER) buildFilter(el);
@@ -1034,11 +1100,11 @@ function collect(buckets: RuleBuckets, el: NodeImpl, pseudo: string, host: NodeI
   // Quirks mode matches ids and classes ASCII case-insensitively: the filter's exact hashes do not apply.
   const filter = !quirks;
   if (el.id !== "" && buckets.ids.size !== 0)
-    testRules(buckets.ids.get(quirks ? asciiLowercase(el.id) : el.id), el, pseudo, opts, filter, out);
+    testRules(buckets.ids.get(quirks ? asciiLowercase(el.id) : el.id), el, pseudo, opts, filter, out, true);
   if (buckets.classes.size !== 0 && el.attrs !== null) {
     const cls = classTokens(el);
     for (let i = 0; i < cls.length; i++)
-      testRules(buckets.classes.get(quirks ? asciiLowercase(cls[i]) : cls[i]), el, pseudo, opts, filter, out);
+      testRules(buckets.classes.get(quirks ? asciiLowercase(cls[i]) : cls[i]), el, pseudo, opts, filter, out, true);
   }
   if (buckets.tags.size !== 0)
     testRules(
@@ -1061,10 +1127,24 @@ function applyBlock(map: Map<string, string>, block: DeclBlock, important: boole
   if (important && imp === null) return;
   const names = block.names;
   const values = block.values;
-  for (let i = 0; i < names.length; i++) {
-    if (imp !== null && (imp[i] === true) !== important) continue;
+  const len = names.length;
+  let pendingState = block.pendingState;
+  if (pendingState === 0) {
+    if (imp === null) {
+      for (let i = 0; i < len; i++) map.set(names[i], values[i]);
+    } else {
+      for (let i = 0; i < len; i++) {
+        if ((imp[i] === true) === important) map.set(names[i], values[i]);
+      }
+    }
+    return;
+  }
+  let sawPending = false;
+  for (let i = 0; i < len; i++) {
     const name = names[i];
-    const longhands = PENDING_LONGHANDS.get(name);
+    const longhands = name.charCodeAt(0) === 0x2d ? undefined : PENDING_LONGHANDS.get(name);
+    if (longhands !== undefined) sawPending = true;
+    if (imp !== null && (imp[i] === true) !== important) continue;
     if (longhands !== undefined) {
       // Unexpanded shorthand (var(), multi-layer, or a cascade-only shorthand such as
       // `outline`): record it under each longhand, resolved on read (resolvePending).
@@ -1075,6 +1155,7 @@ function applyBlock(map: Map<string, string>, block: DeclBlock, important: boole
     }
     map.set(name, values[i]);
   }
+  if (pendingState === -1) block.pendingState = sawPending ? 1 : 0;
 }
 
 /** https://drafts.csswg.org/css-cascade-5/#cascade-sort over matched rules + inline style. */
@@ -1214,7 +1295,7 @@ function winnerIn(block: DeclBlock, important: boolean, prop: string, layer: num
 function effectiveValue(rec: StyleRecord, prop: string, v: string): string | null {
   if (v.charCodeAt(0) === 0) return isCustomPropertyName(prop) ? v : resolvePending(rec, prop, v);
   if (!isCustomPropertyName(prop) && containsVar(v)) {
-    const r = substitute(v, (n) => customProps(rec)?.get(n) ?? null);
+    const r = substitute(v, (n) => customPropValue(rec, n));
     return r === null ? null : r.trim();
   }
   return v;
@@ -1296,7 +1377,25 @@ function computeRecord(el: NodeImpl, pseudo: number, styleVersion: number): Styl
       testRules(uaBucket, el, "", undefined, true, uaMatched);
     }
   }
-  cascade(rec, matched, hostMatched, pseudo === PSEUDO_NONE ? inlineBlock(el) : null, uaMatched);
+  const inline = pseudo === PSEUDO_NONE ? inlineBlock(el) : null;
+  const idx = rs !== null ? rs.index : null;
+  if (idx !== null && hostMatched === null && inline === null && matched.length !== 0) {
+    const h = hashMatchedRules(matched, uaMatched);
+    const mpc = idx.mpc;
+    const hit = mpc?.get(h);
+    if (hit !== undefined && sameRuleList(hit.rules, matched) && sameRuleList(hit.uaRules, uaMatched)) {
+      rec.decls = hit.decls;
+      rec.ua = hit.ua;
+    } else {
+      const keyRules = matched.slice();
+      const keyUa = uaMatched !== null ? uaMatched.slice() : null;
+      cascade(rec, matched, hostMatched, inline, uaMatched);
+      const cache = mpc ?? (idx.mpc = new Map());
+      if (cache.size < 512) cache.set(h, new MPCEntry(keyRules, keyUa, rec.decls, rec.ua));
+    }
+  } else {
+    cascade(rec, matched, hostMatched, inline, uaMatched);
+  }
   if (pseudo === PSEUDO_NONE) {
     rec.displayLocked = uaDisplayImportant(el);
     // Popover showing state changes without a DOM mutation: never reuse the cached display.
@@ -1334,7 +1433,6 @@ function reusable(rec: StyleRecord): boolean {
   // so they are recomputed.
   rec.computed = null;
   rec.custom = null;
-  rec.customDone = false;
   rec.display = "";
   rec.visibility = "";
   rec.pointerEvents = "";
@@ -1390,51 +1488,116 @@ function parentRecord(rec: StyleRecord): StyleRecord | null {
   return p === null ? null : dependOn(rec, styleRecord(p));
 }
 
-/** Computed custom properties: parent's, overlaid with own declarations (var() substituted). */
-function customProps(rec: StyleRecord): Map<string, string> | null {
-  if (rec.customDone) return rec.custom;
-  rec.customDone = true;
-  const parent = parentRecord(rec);
-  const inherited = parent === null ? null : customProps(parent);
-  const decls = rec.decls;
-  let own: string[] | null = null;
-  if (decls !== null) for (const k of decls.keys()) if (isCustomPropertyName(k)) (own ??= []).push(k);
-  if (own === null) {
-    rec.custom = inherited;
-    return inherited;
+const CUSTOM_RESOLVING = "\0";
+
+/**
+ * Computed value of a single custom property on `rec` (or null if absent/initial/cyclic).
+ * Resolves lazily per requested property and inherits via parent chain without cloning the
+ * ancestor's entire custom property map (critical for Tailwind v4's ~100 `:root` theme vars
+ * plus universal `*` `--tw-*` declarations).
+ */
+function customPropValue(rec: StyleRecord, name: string): string | null {
+  const memo = rec.custom;
+  if (memo !== null) {
+    const cached = memo.get(name);
+    if (cached !== undefined) return cached === CUSTOM_RESOLVING ? null : cached;
   }
-  const map = inherited === null ? new Map<string, string>() : new Map(inherited);
-  rec.custom = map;
-  // Resolve with cycle detection: https://drafts.csswg.org/css-variables-2/#cycles
-  const state = new Map<string, number>(); // 1 = resolving, 2 = done
-  const resolve = (name: string): string | null => {
-    const s = state.get(name);
-    if (s === 2) return map.get(name) ?? null;
-    if (s === 1) return null;
-    let raw = decls!.get(name);
-    if (raw === undefined) return map.get(name) ?? null;
-    state.set(name, 1);
-    let lower = raw.toLowerCase();
-    if (lower === "revert-layer") {
-      // https://drafts.csswg.org/css-cascade-5/#revert-layer (no author value left: inherit below).
-      const prev = revertLayerValue(rec, name);
-      if (prev !== undefined) {
-        raw = prev;
-        lower = prev.toLowerCase();
-      }
+  const decls = rec.decls;
+  let raw = decls?.get(name);
+  if (raw === undefined) {
+    const parent = parentRecord(rec);
+    return parent === null ? null : customPropValue(parent, name);
+  }
+  const map = memo ?? (rec.custom = new Map());
+  map.set(name, CUSTOM_RESOLVING);
+  let lower = raw.toLowerCase();
+  if (lower === "revert-layer") {
+    // https://drafts.csswg.org/css-cascade-5/#revert-layer (no author value left: inherit below).
+    const prev = revertLayerValue(rec, name);
+    if (prev !== undefined) {
+      raw = prev;
+      lower = prev.toLowerCase();
     }
-    let value: string | null = raw;
-    if (lower === "initial") value = null;
-    else if (lower === "inherit" || lower === "unset" || lower === "revert" || lower === "revert-layer")
-      value = inherited?.get(name) ?? null;
-    else if (containsVar(raw)) value = substitute(raw, (n) => (decls!.has(n) ? resolve(n) : (map.get(n) ?? null)));
-    state.set(name, 2);
-    if (value === null) map.delete(name);
-    else map.set(name, value);
-    return value;
-  };
-  for (const k of own) resolve(k);
-  return map;
+  }
+  let value: string | null = raw;
+  if (lower === "initial") value = null;
+  else if (lower === "inherit" || lower === "unset" || lower === "revert" || lower === "revert-layer") {
+    const parent = parentRecord(rec);
+    value = parent === null ? null : customPropValue(parent, name);
+  } else if (containsVar(raw)) {
+    value = substitute(raw, (n) => customPropValue(rec, n));
+  }
+  map.set(name, value);
+  return value;
+}
+
+/**
+ * Fast path for `substitute` when `value` contains only simple `var(--ident)` calls (no fallback
+ * commas, nested parens, quotes, escapes, comments, or `env()`), e.g. `var(--color-blue-600)` and
+ * `calc(var(--spacing) * 4)`. Returns `undefined` to fall back to the full tokenizer.
+ */
+function substituteSimple(value: string, lookup: (name: string) => string | null): string | null | undefined {
+  const len = value.length;
+  // Bail out if value contains quotes, escapes, comments, or `env(`.
+  for (let i = 0; i < len; i++) {
+    const c = value.charCodeAt(i);
+    if (c === 0x22 || c === 0x27 || c === 0x5c) return undefined;
+    if (c === 0x2f && i + 1 < len && value.charCodeAt(i + 1) === 0x2a) return undefined;
+    if (
+      c === 0x28 &&
+      i >= 3 &&
+      (value.charCodeAt(i - 1) | 0x20) === 0x76 &&
+      (value.charCodeAt(i - 2) | 0x20) === 0x6e &&
+      (value.charCodeAt(i - 3) | 0x20) === 0x65
+    )
+      return undefined;
+  }
+  let out = "";
+  let last = 0;
+  let pos = 0;
+  while (pos < len) {
+    const idx = value.indexOf("(", pos);
+    if (idx === -1) break;
+    if (
+      idx >= 3 &&
+      (value.charCodeAt(idx - 1) | 0x20) === 0x72 &&
+      (value.charCodeAt(idx - 2) | 0x20) === 0x61 &&
+      (value.charCodeAt(idx - 3) | 0x20) === 0x76
+    ) {
+      // Ensure `var` is not the suffix of another identifier like `myvar(`.
+      if (idx > 3) {
+        const prev = value.charCodeAt(idx - 4);
+        if (
+          (prev >= 0x61 && prev <= 0x7a) ||
+          (prev >= 0x41 && prev <= 0x5a) ||
+          (prev >= 0x30 && prev <= 0x39) ||
+          prev === 0x2d ||
+          prev === 0x5f ||
+          prev >= 0x80
+        ) {
+          pos = idx + 1;
+          continue;
+        }
+      }
+      const close = value.indexOf(")", idx + 1);
+      if (close === -1) return undefined;
+      // Reject fallback commas or nested parens/brackets inside var(...).
+      for (let j = idx + 1; j < close; j++) {
+        const ch = value.charCodeAt(j);
+        if (ch === 0x2c || ch === 0x28 || ch === 0x5b || ch === 0x5d) return undefined;
+      }
+      const name = value.slice(idx + 1, close).trim();
+      const rep = lookup(name);
+      if (rep === null) return null;
+      if (last === 0 && idx === 3 && close === len - 1) return rep;
+      out += value.slice(last, idx - 3) + rep;
+      last = close + 1;
+      pos = close + 1;
+    } else {
+      pos = idx + 1;
+    }
+  }
+  return last === 0 ? value : out + value.slice(last);
 }
 
 /**
@@ -1442,6 +1605,8 @@ function customProps(rec: StyleRecord): Map<string, string> | null {
  * Returns null when a reference is invalid (value becomes invalid at computed-value time).
  */
 export function substitute(value: string, lookup: (name: string) => string | null): string | null {
+  const fast = substituteSimple(value, lookup);
+  if (fast !== undefined) return fast;
   const t = new CSSTokenizer(value);
   let out = "";
   let last = 0;
@@ -1650,7 +1815,7 @@ function resolvePending(rec: StyleRecord, prop: string, pending: string): string
   const sep = pending.indexOf(PENDING, 1);
   const shorthand = pending.slice(1, sep);
   let raw: string | null = pending.slice(sep + 1);
-  if (containsVar(raw)) raw = substitute(raw, (n) => customProps(rec)?.get(n) ?? null);
+  if (containsVar(raw)) raw = substitute(raw, (n) => customPropValue(rec, n));
   if (raw === null) return null;
   const lower = raw.trim().toLowerCase();
   if (isCSSWideKeyword(lower)) return lower;
@@ -1668,7 +1833,7 @@ export function computedValueOf(rec: StyleRecord, prop: string): string {
   if (prop === "display") return computeDisplay(rec);
   if (prop === "visibility") return (rec.visibility ||= cascadedToComputed(rec, prop, rec.decls?.get(prop)));
   if (prop === "pointer-events") return (rec.pointerEvents ||= cascadedToComputed(rec, prop, rec.decls?.get(prop)));
-  if (isCustomPropertyName(prop)) return customProps(rec)?.get(prop) ?? "";
+  if (isCustomPropertyName(prop)) return customPropValue(rec, prop) ?? "";
   let memo = rec.computed;
   if (memo !== null) {
     const m = memo.get(prop);
@@ -1704,7 +1869,7 @@ function cascadedToComputed(rec: StyleRecord, prop: string, v: string | undefine
     const r = resolvePending(rec, prop, v);
     v = r === null ? "unset" : r;
   } else if (v !== undefined && containsVar(v)) {
-    const r = substitute(v, (n) => customProps(rec)?.get(n) ?? null);
+    const r = substitute(v, (n) => customPropValue(rec, n));
     // https://drafts.csswg.org/css-variables-2/#invalid-at-computed-value-time: a substituted
     // value the property's grammar rejects makes the declaration behave as `unset`.
     v = r === null || normalizeLonghand(prop, r) === null ? "unset" : r.trim();
@@ -1754,7 +1919,7 @@ function uaDirection(el: NodeImpl): string {
 
 /** https://drafts.csswg.org/css-variables-2/#invalid-at-computed-value-time for `display`. */
 function substituteDisplay(rec: StyleRecord, v: string): string {
-  const r = substitute(v, (n) => customProps(rec)?.get(n) ?? null);
+  const r = substitute(v, (n) => customPropValue(rec, n));
   return r === null || normalizeLonghand("display", r) === null ? "unset" : r.trim();
 }
 
@@ -1869,9 +2034,121 @@ export function computedPosition(el: NodeImpl): string {
   return computedValueOf(styleRecord(el), "position");
 }
 
+/** True when any rule in `bucket` matches `el` (allocation-free early-exit check for hot properties). */
+function bucketMayMatch(bucket: Bucket | undefined, el: NodeImpl, keyed = false): boolean {
+  if (bucket === undefined) return false;
+  const list = bucket.rules;
+  for (let i = 0; i < list.length; i++) {
+    const sel = list[i].sel;
+    if ((keyed && sel.trivial) || (sel.direct ? matchesSelectorDirect(sel, el, "") : matchesSelector(sel, el, "")))
+      return true;
+  }
+  return false;
+}
+
+/** True when any rule in `buckets` matches `el` (for hot-property fast paths: display, visibility, pointer-events, opacity). */
+function bucketsMayMatch(buckets: RuleBuckets, el: NodeImpl): boolean {
+  const quirks = buckets.quirks;
+  if (
+    el.id !== "" &&
+    buckets.ids.size !== 0 &&
+    bucketMayMatch(buckets.ids.get(quirks ? asciiLowercase(el.id) : el.id), el, true)
+  )
+    return true;
+  if (buckets.classes.size !== 0 && el.attrs !== null) {
+    const cls = classTokens(el);
+    for (let i = 0; i < cls.length; i++) {
+      if (bucketMayMatch(buckets.classes.get(quirks ? asciiLowercase(cls[i]) : cls[i]), el, true)) return true;
+    }
+  }
+  if (
+    buckets.tags.size !== 0 &&
+    bucketMayMatch(buckets.tags.get((el.flags & F_HTML) !== 0 ? el.name : asciiLowercase(el.name)), el)
+  )
+    return true;
+  if (buckets.universal.rules.length !== 0 && bucketMayMatch(buckets.universal, el)) return true;
+  return false;
+}
+
+const SIMPLE_DISPLAY = new Set([
+  "none",
+  "block",
+  "inline",
+  "inline-block",
+  "flex",
+  "inline-flex",
+  "grid",
+  "inline-grid",
+  "table",
+  "inline-table",
+  "table-row",
+  "table-cell",
+  "contents",
+  "flow-root",
+  "list-item",
+]);
+
+function inDocumentTree(el: NodeImpl): boolean {
+  let p = el;
+  while (p.parent !== null) p = p.parent;
+  return p.type === DOCUMENT_NODE;
+}
+
+/**
+ * Finds the unique matching rule in `buckets` for `el`:
+ * returns `null` if none match, the `IndexedRule` if exactly one matches, or `undefined` if 2+ match.
+ */
+function bucketsSingleMatch(buckets: RuleBuckets, el: NodeImpl): IndexedRule | null | undefined {
+  let hit: IndexedRule | null = null;
+  const quirks = buckets.quirks;
+  const check = (bucket: Bucket | undefined, keyed: boolean): boolean => {
+    if (bucket === undefined) return true;
+    const list = bucket.rules;
+    for (let i = 0; i < list.length; i++) {
+      const r = list[i];
+      const sel = r.sel;
+      if ((keyed && sel.trivial) || (sel.direct ? matchesSelectorDirect(sel, el, "") : matchesSelector(sel, el, ""))) {
+        if (hit !== null && hit !== r) return false;
+        hit = r;
+      }
+    }
+    return true;
+  };
+  if (el.id !== "" && buckets.ids.size !== 0 && !check(buckets.ids.get(quirks ? asciiLowercase(el.id) : el.id), true))
+    return undefined;
+  if (buckets.classes.size !== 0 && el.attrs !== null) {
+    const cls = classTokens(el);
+    for (let i = 0; i < cls.length; i++) {
+      if (!check(buckets.classes.get(quirks ? asciiLowercase(cls[i]) : cls[i]), true)) return undefined;
+    }
+  }
+  if (
+    buckets.tags.size !== 0 &&
+    !check(buckets.tags.get((el.flags & F_HTML) !== 0 ? el.name : asciiLowercase(el.name)), false)
+  )
+    return undefined;
+  if (buckets.universal.rules.length !== 0 && !check(buckets.universal, false)) return undefined;
+  return hit;
+}
+
 /** Computed `display` of the element (own value, not ancestors). */
 export function computedDisplay(el: NodeImpl): string {
   if (plain(el)) return uaDisplay(el);
+  if ((el.flags & F_HAS_STYLE_ATTR) === 0) {
+    const idx = mainRuleIndex(el);
+    if (idx !== undefined) {
+      if (idx === null || idx.displayBuckets === null) return uaDisplay(el);
+      const match = bucketsSingleMatch(idx.displayBuckets, el);
+      if (match === null) return uaDisplay(el);
+      if (match !== undefined && !uaDisplayImportant(el) && inDocumentTree(el)) {
+        const block = blockOf(match);
+        if (block.indexOf("all") === -1) {
+          const di = block.indexOf("display");
+          if (di !== -1 && SIMPLE_DISPLAY.has(block.values[di])) return block.values[di];
+        }
+      }
+    }
+  }
   return computeDisplay(styleRecord(el));
 }
 
@@ -1909,19 +2186,7 @@ export function isDisplayNone(el: NodeImpl): boolean {
       if (idx === null) return uaDisplay(el) === "none";
       if (uaDisplayImportant(el)) return true;
       if (uaDisplay(el) !== "none") {
-        if ((idx.hotProps & HOT_DISPLAY_NONE) === 0) return false;
-        if (!idx.displayNoneOverflow) {
-          const rules = idx.displayNoneRules;
-          if (rules === null) return false;
-          let hit = false;
-          for (let i = 0; i < rules.length; i++) {
-            if (matchesSelectorDirect(rules[i].sel, el, "")) {
-              hit = true;
-              break;
-            }
-          }
-          if (!hit) return false;
-        }
+        if (idx.displayNoneBuckets === null || !bucketsMayMatch(idx.displayNoneBuckets, el)) return false;
       }
     }
   }
@@ -1972,13 +2237,17 @@ function inheritedKeyword(el: NodeImpl, prop: string, fallback: string): string 
 /** Computed `visibility` (inherited): "visible" | "hidden" | "collapse". */
 export function computedVisibility(el: NodeImpl): string {
   const idx = mainRuleIndex(el);
-  if (idx !== undefined && (idx === null || (idx.hotProps & HOT_VISIBILITY) === 0)) {
+  if (idx !== undefined) {
+    const visBuckets = idx === null ? null : idx.visibilityBuckets;
     const hasInline = inlineStyleCount(el.doc) > 0;
     for (let n: NodeImpl | null = el; n !== null; n = inheritanceParent(n)) {
       if (hasInline && (n.flags & F_HAS_STYLE_ATTR) !== 0 && inlineDeclares(n, "visibility")) {
         return computedValueOf(styleRecord(el), "visibility");
       }
       if (n.ns === HTML_NS && isTableCollapseTag(n.tag) && attr(n, "hidden") !== null) {
+        return computedValueOf(styleRecord(el), "visibility");
+      }
+      if (visBuckets !== null && bucketsMayMatch(visBuckets, n)) {
         return computedValueOf(styleRecord(el), "visibility");
       }
     }
@@ -1995,10 +2264,15 @@ export function isVisibilityHidden(el: NodeImpl): boolean {
 /** Computed `pointer-events` (inherited). */
 export function pointerEvents(el: NodeImpl): string {
   const idx = mainRuleIndex(el);
-  if (idx !== undefined && (idx === null || (idx.hotProps & HOT_POINTER_EVENTS) === 0)) {
-    if (inlineStyleCount(el.doc) === 0) return "auto";
+  if (idx !== undefined) {
+    const peBuckets = idx === null ? null : idx.pointerEventsBuckets;
+    const hasInline = inlineStyleCount(el.doc) > 0;
+    if (peBuckets === null && !hasInline) return "auto";
     for (let n: NodeImpl | null = el; n !== null; n = inheritanceParent(n)) {
-      if ((n.flags & F_HAS_STYLE_ATTR) !== 0 && inlineDeclares(n, "pointer-events")) {
+      if (hasInline && (n.flags & F_HAS_STYLE_ATTR) !== 0 && inlineDeclares(n, "pointer-events")) {
+        return computedValueOf(styleRecord(el), "pointer-events");
+      }
+      if (peBuckets !== null && bucketsMayMatch(peBuckets, n)) {
         return computedValueOf(styleRecord(el), "pointer-events");
       }
     }
@@ -2067,7 +2341,11 @@ export function computedValueCanonical(el: NodeImpl, prop: string, pseudo?: stri
     if (prop === "pointer-events") return pointerEvents(el);
     if (prop === "opacity" && (el.flags & F_HAS_STYLE_ATTR) === 0) {
       const idx = mainRuleIndex(el);
-      if (idx !== undefined && (idx === null || (idx.hotProps & HOT_OPACITY) === 0)) return "1";
+      if (
+        idx !== undefined &&
+        (idx === null || idx.opacityBuckets === null || !bucketsMayMatch(idx.opacityBuckets, el))
+      )
+        return "1";
     }
     if (plain(el)) {
       if (prop === "overflow") return "visible";
@@ -2126,8 +2404,18 @@ export function computedValue(el: NodeImpl, property: string, pseudo?: string | 
 export function customPropertyNames(el: NodeImpl, pseudo: string | null): string[] {
   const kind = pseudoKind(pseudo);
   if (kind === -1 || plain(el)) return EMPTY_NAMES;
-  const map = customProps(recordFor(el, kind));
-  return map === null ? EMPTY_NAMES : [...map.keys()].sort();
+  const rec = recordFor(el, kind);
+  const seen = new Set<string>();
+  for (let cur: StyleRecord | null = rec; cur !== null; cur = parentRecord(cur)) {
+    const decls = cur.decls;
+    if (decls !== null) {
+      for (const k of decls.keys()) if (isCustomPropertyName(k)) seen.add(k);
+    }
+  }
+  if (seen.size === 0) return EMPTY_NAMES;
+  const out: string[] = [];
+  for (const k of seen) if (customPropValue(rec, k) !== null) out.push(k);
+  return out.length === 0 ? EMPTY_NAMES : out.sort();
 }
 
 const EMPTY_NAMES: string[] = [];

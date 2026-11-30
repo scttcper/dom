@@ -18,6 +18,8 @@ import {
   type CComplex,
   compileComplex,
   CompileInfo,
+  compileSingleClass,
+  isTrivialSubjectKey,
   KEY_CLASS,
   KEY_ID,
   KEY_NONE,
@@ -61,25 +63,41 @@ export class CompiledSelector {
   declare readonly h3: number;
   /** Matching needs no :scope, :nth-* memo reset or host context: `matchesSelectorDirect` may skip that setup. */
   declare readonly direct: boolean;
+  /** Selector is solely its bucketed class or id key (no other tests/combinators/pseudo-element). */
+  declare readonly trivial: boolean;
   /** @internal */
   declare readonly [$cx]: CComplex;
   /** @internal */
   declare readonly [$info]: CompileInfo;
 
-  constructor(cx: CComplex, info: CompileInfo) {
+  constructor(cx: CComplex, info: CompileInfo, singleClassName?: string) {
     this.text = cx.text;
     this.specificity = cx.specificity;
-    const key = subjectKey(cx);
-    this.keyKind = key.kind;
-    this.key = key.value;
-    this.pseudoElement = cx.pseudoElement;
-    this.volatile = info.volatile;
-    const hashes = ancestorHashes(cx);
-    this.h0 = hashes.length > 0 ? hashes[0] : -1;
-    this.h1 = hashes.length > 1 ? hashes[1] : -1;
-    this.h2 = hashes.length > 2 ? hashes[2] : -1;
-    this.h3 = hashes.length > 3 ? hashes[3] : -1;
-    this.direct = !info.usesScope && info.nthTests.length === 0;
+    if (singleClassName !== undefined) {
+      this.keyKind = KEY_CLASS;
+      this.key = singleClassName;
+      this.pseudoElement = "";
+      this.volatile = false;
+      this.h0 = -1;
+      this.h1 = -1;
+      this.h2 = -1;
+      this.h3 = -1;
+      this.direct = true;
+      this.trivial = true;
+    } else {
+      const key = subjectKey(cx);
+      this.keyKind = key.kind;
+      this.key = key.value;
+      this.pseudoElement = cx.pseudoElement;
+      this.volatile = info.volatile;
+      const hashes = ancestorHashes(cx);
+      this.h0 = hashes.length > 0 ? hashes[0] : -1;
+      this.h1 = hashes.length > 1 ? hashes[1] : -1;
+      this.h2 = hashes.length > 2 ? hashes[2] : -1;
+      this.h3 = hashes.length > 3 ? hashes[3] : -1;
+      this.direct = !info.usesScope && info.nthTests.length === 0;
+      this.trivial = isTrivialSubjectKey(cx);
+    }
     this[$cx] = cx;
     this[$info] = info;
   }
@@ -97,9 +115,25 @@ export function selectorAttributeNames(selector: CompiledSelector, visit: (name:
 
 export interface CompiledSelectorList {
   readonly text: string;
-  /** CSSOM serialization (https://drafts.csswg.org/cssom/#serialize-a-group-of-selectors), for selectorText. */
+  /** CSSOM serialization (https://drafts.csswg.org/cssom/#serialize-a-group-of-selectors), computed lazily. */
   readonly serialized: string;
   readonly selectors: readonly CompiledSelector[];
+}
+
+class LazyCompiledSelectorList implements CompiledSelectorList {
+  declare readonly text: string;
+  declare readonly selectors: readonly CompiledSelector[];
+  #serialized: string | null;
+
+  constructor(text: string, selectors: readonly CompiledSelector[], serialized: string | null = null) {
+    this.text = text;
+    this.selectors = selectors;
+    this.#serialized = serialized;
+  }
+
+  get serialized(): string {
+    return (this.#serialized ??= serializeSelector(this.text) ?? this.text);
+  }
 }
 
 export interface CompileOptions {
@@ -109,11 +143,41 @@ export interface CompileOptions {
   defaultNamespace?: string | null;
 }
 
+const SINGLE_CLASS_INFO = new CompileInfo();
+SINGLE_CLASS_INFO.treeOnly = false;
+
+/** True when `text` is a plain unescaped ASCII single-class selector like `.css-1a2b` or `.bg-blue-600`. */
+function isPlainClassSelector(text: string): boolean {
+  const len = text.length;
+  if (len < 2 || text.charCodeAt(0) !== 0x2e) return false;
+  const c1 = text.charCodeAt(1);
+  let i = 2;
+  if (c1 === 0x2d) {
+    if (len < 3) return false;
+    const c2 = text.charCodeAt(2);
+    if (!((c2 >= 0x61 && c2 <= 0x7a) || (c2 >= 0x41 && c2 <= 0x5a) || c2 === 0x5f || c2 === 0x2d)) return false;
+    i = 3;
+  } else if (!((c1 >= 0x61 && c1 <= 0x7a) || (c1 >= 0x41 && c1 <= 0x5a) || c1 === 0x5f)) {
+    return false;
+  }
+  for (; i < len; i++) {
+    const c = text.charCodeAt(i);
+    if (!((c >= 0x61 && c <= 0x7a) || (c >= 0x41 && c <= 0x5a) || (c >= 0x30 && c <= 0x39) || c === 0x2d || c === 0x5f))
+      return false;
+  }
+  return true;
+}
+
 /**
  * Parse and compile a selector list (e.g. a style rule's prelude). Returns null when the list is
  * invalid (https://drafts.csswg.org/css-syntax-3/#style-rules — the whole rule is dropped).
  */
 export function compileSelectorList(text: string, options?: CompileOptions): CompiledSelectorList | null {
+  if (options?.defaultNamespace === undefined && isPlainClassSelector(text)) {
+    const name = text.slice(1);
+    const sel = new CompiledSelector(compileSingleClass(text, name), SINGLE_CLASS_INFO, name);
+    return new LazyCompiledSelectorList(text, [sel], text);
+  }
   const parser = new SelectorParser(text);
   const ast = parser.parseSelectorList();
   if (ast === null) return null;
@@ -130,7 +194,7 @@ export function compileSelectorList(text: string, options?: CompileOptions): Com
     if (info.error !== "") return null;
     selectors.push(new CompiledSelector(cx, info));
   }
-  return { text, serialized: serializeSelectorList(ast), selectors };
+  return new LazyCompiledSelectorList(text, selectors);
 }
 
 /**
