@@ -29,9 +29,8 @@
  * jsdom lacks most of these (innerText, autocapitalize, autocorrect, writingSuggestions, inert
  * semantics, delegatesFocus), so they assert the spec directly.
  */
-import { beforeEach, describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { createWindow } from "@ctrl/dom";
-import { $impl } from "@ctrl/dom/internal";
 import { sequentialFocusOrder } from "../../src/html/focus.ts";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -41,6 +40,8 @@ beforeEach(() => {
   win = createWindow();
   doc = win.document;
 });
+
+afterEach(() => win.close());
 
 const $ = (id: string) => doc.getElementById(id);
 
@@ -67,14 +68,24 @@ describe("hidden — https://html.spec.whatwg.org/#dom-hidden", () => {
 });
 
 describe("inert — https://html.spec.whatwg.org/#the-inert-attribute", () => {
-  test("inert subtrees are not focusable; the content attribute works in every compat profile", () => {
-    doc.body.innerHTML = `<div id=box inert><button id=b>b</button></div><button id=c>c</button>`;
-    $("b").focus();
-    const blocked = doc.activeElement === $("b");
-    $("box").removeAttribute("inert");
-    $("b").focus();
-    expect([blocked, doc.activeElement.id]).toEqual([false, "b"]);
-  });
+  test.each(["jsdom-26", "jsdom-30", "modern"] as const)(
+    "the inert content attribute blocks focus until removed in %s",
+    (compat) => {
+      const window = createWindow({ compat });
+      try {
+        const document: any = window.document;
+        document.body!.innerHTML = `<div id=box inert><button id=b>b</button></div>`;
+        const button = document.getElementById("b");
+        button.focus();
+        expect(document.activeElement).toBe(document.body);
+        document.getElementById("box").removeAttribute("inert");
+        button.focus();
+        expect(document.activeElement).toBe(button);
+      } finally {
+        window.close();
+      }
+    },
+  );
 
   test("an inert subtree drops out of the sequential focus navigation order", () => {
     doc.body.innerHTML = `<div id=box><button id=b>b</button></div><button id=c>c</button>`;
@@ -167,6 +178,7 @@ describe("design mode — https://html.spec.whatwg.org/#design-mode-enabled", ()
     doc.body.innerHTML = `<p id=p>x</p>`;
     const before = [doc.designMode, $("p").isContentEditable, $("p").matches(":read-write")];
     doc.designMode = "bogus";
+    expect(doc.designMode).toBe("off");
     doc.designMode = "ON";
     expect([before, doc.designMode, $("p").isContentEditable, $("p").matches(":read-write")]).toEqual([
       ["off", false, false],
@@ -174,6 +186,8 @@ describe("design mode — https://html.spec.whatwg.org/#design-mode-enabled", ()
       true,
       true,
     ]);
+    doc.designMode = "bogus";
+    expect(doc.designMode).toBe("on");
   });
 });
 
@@ -300,7 +314,9 @@ describe("HTMLElement interface — https://html.spec.whatwg.org/#htmlelement", 
     expect(names).toEqual(["HTMLUnknownElement", "HTMLElement", "HTMLUnknownElement", "HTMLElement", "HTMLPreElement"]);
   });
 
-  test("the $impl of an element is not enumerable (internals stay hidden)", () => {
-    expect(Object.keys(doc.createElement("div")).includes(String($impl))).toBe(false);
+  test("element internals are hidden from string-key enumeration and JSON", () => {
+    const el = doc.createElement("div");
+    expect(Object.keys(el)).toEqual([]);
+    expect(JSON.stringify(el)).toBe("{}");
   });
 });

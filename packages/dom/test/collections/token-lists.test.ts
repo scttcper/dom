@@ -14,7 +14,7 @@
  *   - indexed properties: https://webidl.spec.whatwg.org/#dfn-support-indexed-properties
  */
 import { describe, expect, test } from "vitest";
-import { createWindow } from "@ctrl/dom";
+import { createTestWindow } from "../create-test-window.ts";
 import { describeNode, differential, type AnyWindow } from "../../../../tests/compat/src/harness.ts";
 
 const tryName = (f: () => unknown) => {
@@ -102,13 +102,17 @@ describe("DOMTokenList methods — https://dom.spec.whatwg.org/#interface-domtok
     (w) => {
       const el = classed(w, "a");
       const mo = new w.MutationObserver(() => {});
-      mo.observe(el, { attributes: true });
-      el.classList.add("b", "a", "c", "b");
-      const after = el.className;
-      const empty = tryName(() => el.classList.add("d", ""));
-      const space = tryName(() => el.classList.add("e", "f g"));
-      el.classList.add();
-      return { after, empty, space, unchanged: el.className, records: mo.takeRecords().length };
+      try {
+        mo.observe(el, { attributes: true });
+        el.classList.add("b", "a", "c", "b");
+        const after = el.className;
+        const empty = tryName(() => el.classList.add("d", ""));
+        const space = tryName(() => el.classList.add("e", "f g"));
+        el.classList.add();
+        return { after, empty, space, unchanged: el.className, records: mo.takeRecords().length };
+      } finally {
+        mo.disconnect();
+      }
     },
   );
 
@@ -174,7 +178,7 @@ describe("DOMTokenList methods — https://dom.spec.whatwg.org/#interface-domtok
 
   test("supports: TypeError without supported tokens; relList checks the lowercased token against the element's supported tokens (https://dom.spec.whatwg.org/#dom-domtokenlist-supports)", () => {
     // Not differential: jsdom has no relList on <a>/<area>/<form>.
-    const document = createWindow().document;
+    const document = createTestWindow().document;
     expect(() => document.createElement("div").classList.supports("a")).toThrow(TypeError);
     const supports = (tag: string, tokens: string[]) =>
       tokens.map((t) =>
@@ -251,16 +255,21 @@ describe("HTMLCollection — https://dom.spec.whatwg.org/#interface-htmlcollecti
         d.createElementNS("http://www.w3.org/1999/xhtml", "x"),
         d.createElementNS("urn:a", "p:y"),
       );
-      const count = (ns: string | null, name: string) => root.getElementsByTagNameNS(ns, name).length;
+      const matches = (ns: string | null, name: string) =>
+        Array.from(root.getElementsByTagNameNS(ns, name), (el: AnyWindow) => [
+          el.namespaceURI,
+          el.localName,
+          el.prefix,
+        ]);
       return [
-        count("*", "*"),
-        count("urn:a", "*"),
-        count("*", "x"),
-        count(null, "x"),
-        count("", "x"),
-        count("urn:a", "y"),
-        count("urn:a", "p:y"),
-        count("http://www.w3.org/1999/xhtml", "X"),
+        matches("*", "*"),
+        matches("urn:a", "*"),
+        matches("*", "x"),
+        matches(null, "x"),
+        matches("", "x"),
+        matches("urn:a", "y"),
+        matches("urn:a", "p:y"),
+        matches("http://www.w3.org/1999/xhtml", "X"),
       ];
     },
   );
@@ -334,7 +343,7 @@ describe("indexed properties — https://webidl.spec.whatwg.org/#dfn-support-ind
   // the next mutation rebuilds the list. jsdom (and browsers) throw in strict code. Making the
   // properties non-writable costs a defineProperty per eager update on a hot path.
   test.fails("NodeList indices are read-only too: childNodes[0] = x throws in strict code and leaves the list intact [known gap: writable own index properties, docs/deviations.md]", () => {
-    const document = createWindow().document;
+    const document = createTestWindow().document;
     document.body!.innerHTML = "<p></p>";
     const list = document.body!.childNodes as unknown as Record<number, unknown>;
     const first = list[0];

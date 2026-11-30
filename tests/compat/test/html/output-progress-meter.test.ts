@@ -207,12 +207,14 @@ describe("the meter element — https://html.spec.whatwg.org/#the-meter-element"
 describe("labelable elements — https://html.spec.whatwg.org/#category-label", () => {
   differential("output, progress and meter are labelable: labels lists the associated labels", (w) => {
     w.document.body.innerHTML =
-      "<label for=o>O</label><output id=o></output><label>P <progress></progress></label><label for=m>M</label><meter id=m></meter>";
+      "<label id=o-first for=o>O</label><output id=o></output><label id=p-label>P <progress></progress></label>" +
+      "<label id=m-label for=m>M</label><meter id=m></meter><label id=o-second for=o>O again</label>";
     const d = w.document;
+    const labelIds = (selector: string) => Array.from(d.querySelector(selector).labels, (label: AnyWindow) => label.id);
     return {
-      output: d.querySelector("output").labels.length,
-      progress: d.querySelector("progress").labels.length,
-      meter: d.querySelector("meter").labels.length,
+      output: labelIds("output"),
+      progress: labelIds("progress"),
+      meter: labelIds("meter"),
       controlOfFirstLabel: d.querySelector("label").control,
     };
   });

@@ -71,13 +71,7 @@ function matrix(w: AnyWindow, html: string, ids: string[]): Record<string, strin
   const out: Record<string, string[]> = {};
   for (const id of ids) {
     const el = w.document.getElementById(id);
-    out[id] = PSEUDOS.filter((p) => {
-      try {
-        return el.matches(p);
-      } catch {
-        return false;
-      }
-    });
+    out[id] = PSEUDOS.filter((p) => el.matches(p));
   }
   return out;
 }

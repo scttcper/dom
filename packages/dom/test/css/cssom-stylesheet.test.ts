@@ -145,9 +145,17 @@ describe("cssRules — https://drafts.csswg.org/cssom/#dom-cssstylesheet-cssrule
     const list = s.cssRules;
     s.insertRule(".b {}", 1);
     expect(list.length).toBe(2);
-    expect(list.item(1).selectorText).toBe(".b");
+    const inserted = list.item(1);
+    expect(inserted.selectorText).toBe(".b");
+    expect(list[1]).toBe(inserted);
     expect(list.item(5)).toBeNull();
+
+    s.deleteRule(0);
     expect(s.cssRules).toBe(list);
+    expect(list.length).toBe(1);
+    expect(list[0]).toBe(inserted);
+    expect(list[1]).toBeUndefined();
+    expect(list.item(1)).toBeNull();
   });
 });
 

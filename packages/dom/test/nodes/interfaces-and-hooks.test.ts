@@ -118,7 +118,7 @@ describe("XMLDocument — https://dom.spec.whatwg.org/#xmldocument", () => {
 
 describe("extension hooks of the mutation algorithms — https://dom.spec.whatwg.org/#concept-element-attributes-change-ext", () => {
   differential(
-    "attribute change steps: HTML elements react to content attribute changes (input value while not dirty, img alt, id index)",
+    "attribute change steps: setting value updates the default and the clean input value; the id index follows changes",
     (w) => {
       const d = w.document;
       const input = d.body.appendChild(d.createElement("input"));

@@ -39,7 +39,13 @@ function normalize(value: unknown): unknown {
   }
   if (typeof value === "object" && typeof (value as any).toString === "function" && "queryMethod" in (value as any)) {
     const s = value as any;
-    return { queryName: s.queryName, queryMethod: s.queryMethod, variant: s.variant, string: s.toString() };
+    return {
+      queryName: s.queryName,
+      queryMethod: s.queryMethod,
+      variant: s.variant,
+      warning: s.warning,
+      string: s.toString(),
+    };
   }
   if (typeof value === "object") {
     const out: Record<string, unknown> = {};
@@ -54,9 +60,17 @@ function outcome(lib: Lib, container: any, run: Scenario["run"]): unknown {
   const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
   try {
     const result = run(lib, container);
-    return { result: normalize(result), logs: log.mock.calls.map((c) => c.join(" ")) };
+    return {
+      result: normalize(result),
+      logs: log.mock.calls.map((c) => c.join(" ")),
+      warnings: warn.mock.calls.slice(),
+    };
   } catch (e: any) {
-    return { error: { name: e?.name, message: e?.message }, logs: log.mock.calls.map((c) => c.join(" ")) };
+    return {
+      error: { name: e?.name, message: e?.message },
+      logs: log.mock.calls.map((c) => c.join(" ")),
+      warnings: warn.mock.calls.slice(),
+    };
   } finally {
     log.mockRestore();
     warn.mockRestore();
@@ -96,9 +110,18 @@ const FORM = `
   </form>
 `;
 
-describe("ByText", () => {
+describe("ByText — https://github.com/testing-library/dom-testing-library/blob/main/src/queries/text.ts", () => {
   differential([
     { name: "exact match", html: FORM, run: (l, c) => l.getByText(c, "Home link") },
+    {
+      name: "queries a Document container with and without a selector",
+      html: "<p>hello</p>",
+      run: (l, c) => [
+        l.queryAllByText(c.ownerDocument, "hello"),
+        l.queryAllByText(c.ownerDocument, "not here"),
+        l.queryAllByText(c.ownerDocument, "hello", { selector: "span" }),
+      ],
+    },
     { name: "regex, multiple", html: FORM, run: (l, c) => l.getAllByText(c, /o/) },
     { name: "fuzzy", html: FORM, run: (l, c) => l.getAllByText(c, "ONE", { exact: false }) },
     // `{ exact = true }` defaults only undefined: null is falsy, so the match is fuzzy.
@@ -259,7 +282,7 @@ describe("ByLabelText", () => {
   ]);
 });
 
-describe("ByRole", () => {
+describe("ByRole — https://github.com/testing-library/dom-testing-library/blob/main/src/queries/role.ts", () => {
   differential([
     { name: "button by name", html: FORM, run: (l, c) => l.getByRole(c, "button", { name: "Create" }) },
     {
@@ -270,8 +293,12 @@ describe("ByRole", () => {
         const before = roles();
         c.querySelector("input").type = "checkbox";
         c.querySelector("button").setAttribute("role", "");
-        c.querySelector("a").setAttribute("href", "#");
-        return [before, roles()];
+        c.querySelector("#a").setAttribute("href", "#");
+        const svgAnchor = c.querySelector("#s");
+        svgAnchor.removeAttribute("href");
+        const withoutSvgLink = roles();
+        svgAnchor.setAttribute("href", "#");
+        return [before, withoutSvgLink, roles()];
       },
     },
     { name: "all buttons (hidden excluded)", html: FORM, run: (l, c) => l.getAllByRole(c, "button") },
@@ -326,11 +353,16 @@ describe("ByRole", () => {
       run: (l, c) => [l.getByRole(c, "link", { current: "page" }), l.getByRole(c, "link", { current: false })],
     },
     {
-      name: "value",
-      html: `<div role="slider" aria-valuenow="5" aria-valuemin="0" aria-valuemax="10" aria-valuetext="five"></div>`,
+      name: "value filters sliders by now, min, max, and text",
+      html: `
+        <div role="slider" aria-valuenow="5" aria-valuemin="0" aria-valuemax="10" aria-valuetext="five"></div>
+        <div role="slider" aria-valuenow="6" aria-valuemin="0" aria-valuemax="10" aria-valuetext="five"></div>
+        <div role="slider" aria-valuenow="5" aria-valuemin="1" aria-valuemax="10" aria-valuetext="five"></div>
+        <div role="slider" aria-valuenow="5" aria-valuemin="0" aria-valuemax="11" aria-valuetext="five"></div>
+        <div role="slider" aria-valuenow="5" aria-valuemin="0" aria-valuemax="10" aria-valuetext="middle"></div>`,
       run: (l, c) => [
-        l.getByRole(c, "slider", { value: { now: 5, min: 0, max: 10 } }),
-        l.getByRole(c, "slider", { value: { text: /fi/ } }),
+        l.getByRole(c, "slider", { value: { now: 5, min: 0, max: 10, text: /fi/ } }),
+        l.getAllByRole(c, "slider", { value: { text: /fi/ } }),
       ],
     },
     {
@@ -395,7 +427,7 @@ describe("other queries", () => {
   ]);
 });
 
-describe("suggestions", () => {
+describe("suggestions — https://github.com/testing-library/dom-testing-library/blob/main/src/suggestions.js", () => {
   differential([
     { name: "getSuggestedQuery button", html: FORM, run: (l, c) => l.getSuggestedQuery(c.querySelector("button")) },
     {
@@ -415,7 +447,7 @@ describe("suggestions", () => {
     },
     { name: "throw suggestions", html: FORM, run: (l, c) => l.getByTestId(c, "submit", { suggest: true } as any) },
     {
-      name: "suggest hidden",
+      name: "suggesting a hidden role exposes and emits an accessibility warning",
       html: `<div aria-hidden="true"><button>x</button></div>`,
       run: (l, c) => l.getSuggestedQuery(c.querySelector("button")),
     },

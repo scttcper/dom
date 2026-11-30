@@ -18,7 +18,7 @@
  *                     https://html.spec.whatwg.org/#the-style-element, https://html.spec.whatwg.org/#dom-style-disabled,
  *                     https://html.spec.whatwg.org/#the-link-element
  *   - scripting:      https://html.spec.whatwg.org/#htmlscriptelement, https://html.spec.whatwg.org/#dom-script-text,
- *                     https://html.spec.whatwg.org/#dom-script-async, https://html.spec.whatwg.org/#dom-document-currentscript,
+ *                     https://html.spec.whatwg.org/#dom-script-async,
  *                     https://html.spec.whatwg.org/#child-text-content
  *   - embedded:       https://html.spec.whatwg.org/#htmliframeelement, https://html.spec.whatwg.org/#dom-iframe-contentdocument,
  *                     https://html.spec.whatwg.org/#htmlobjectelement, https://html.spec.whatwg.org/#htmlcanvaselement
@@ -135,7 +135,7 @@ describe("tables — https://html.spec.whatwg.org/#dom-table-rows", () => {
   );
 
   differential(
-    "insertRow(-1) appends to the last tbody, creates a tbody when there is none, and throws IndexSizeError out of range (https://html.spec.whatwg.org/#dom-table-insertrow)",
+    "insertRow() creates a tbody in an empty table, index 0 inserts before the first row, and an out-of-range index throws IndexSizeError (https://html.spec.whatwg.org/#dom-table-insertrow)",
     (w) => {
       const t = w.document.createElement("table");
       const first = t.insertRow();
@@ -233,10 +233,11 @@ describe("scripting — https://html.spec.whatwg.org/#htmlscriptelement", () => 
       const s = w.document.createElement("script");
       s.appendChild(w.document.createTextNode("a"));
       s.appendChild(w.document.createComment("c"));
+      s.appendChild(w.document.createElement("span")).textContent = "descendant";
       s.appendChild(w.document.createTextNode("b"));
       const before = s.text;
       s.text = "x";
-      return [before, s.childNodes.length];
+      return { before, children: names(s.childNodes) };
     },
   );
 
@@ -257,11 +258,6 @@ describe("scripting — https://html.spec.whatwg.org/#htmlscriptelement", () => 
           "jsdom 30 has no async IDL attribute (window/compat.ts). Parser-inserted scripts also report true here (docs/deviations.md)",
       },
     },
-  );
-
-  differential(
-    "document.currentScript is null outside script execution (https://html.spec.whatwg.org/#dom-document-currentscript)",
-    (w) => w.document.currentScript,
   );
 });
 

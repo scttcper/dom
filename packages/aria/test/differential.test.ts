@@ -18,15 +18,31 @@
  * Every element of every fixture (test/fixtures.ts) is evaluated by both stacks; any
  * difference fails with a per-element diff.
  */
-import { describe, expect, test } from "vitest";
-import { createWindow, type Element } from "@ctrl/dom";
+import { describe, expect, test, vi } from "vitest";
+import { currentWindowOrNull, type Element } from "@ctrl/dom";
 import * as ctrlDom from "@ctrl/dom/aria";
 import { comboFixtures, fixtures, type Fixture } from "./fixtures.ts";
-import { jestDomImplicitRoles, loadOracle } from "./helpers.ts";
+import { both, jestDomImplicitRoles, loadOracle, withCtrlDom, withJsdom } from "./helpers.ts";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const O = loadOracle();
 const jdImplicit = jestDomImplicitRoles(O.ariaQuery);
+
+test("differential probes close both fixture windows", () => {
+  const probes = both("<button>Fixture</button>", (_api, doc) => {
+    const window = doc.defaultView;
+    const listener = vi.fn();
+    window.addEventListener("fixture", listener);
+    window.dispatchEvent(new window.Event("fixture"));
+    expect(listener).toHaveBeenCalledTimes(1);
+    return { window, listener };
+  });
+  expect(probes["ctrl-dom"].window.closed).toBe(true);
+  expect(currentWindowOrNull()).toBeNull();
+  const { window, listener } = probes.upstream;
+  window.dispatchEvent(new window.Event("fixture"));
+  expect(listener).toHaveBeenCalledTimes(1);
+});
 
 function describeEl(el: any, i: number): string {
   const attrs = Array.from(el.attributes as ArrayLike<{ name: string; value: string }>)
@@ -42,85 +58,85 @@ function rolesIndex(roles: Record<string, any[]>, all: any[]): Record<string, nu
 }
 
 function oracleResults(fx: Fixture) {
-  const dom = new O.JSDOM(`<!doctype html><html><head></head><body>${fx.html}</body></html>`);
-  const doc = dom.window.document;
-  fx.setup?.(doc);
-  const all = [doc.body, ...Array.from(doc.body.querySelectorAll("*"))] as any[];
-  const RH = O.roleHelpers;
-  const perElement = all.map((el, i) => ({
-    el: describeEl(el, i),
-    tlImplicit: RH.getImplicitAriaRoles(el),
-    jestDomImplicit: jdImplicit(el),
-    daa05Role: O.daa05.getRole(el),
-    daa06Role: O.daa06.getRole(el),
-    name05: O.daa05.computeAccessibleName(el),
-    name06: O.daa06.computeAccessibleName(el),
-    nameHidden: O.daa05.computeAccessibleName(el, { hidden: true }),
-    desc05: O.daa05.computeAccessibleDescription(el),
-    desc06: O.daa06.computeAccessibleDescription(el),
-    tlInaccessible: RH.isInaccessible(el),
-    daaInaccessible: O.daa05.isInaccessible(el),
-    daaSubtreeInaccessible: O.daa05.isSubtreeInaccessible(el),
-    disabled06: O.daa06.isDisabled(el),
-    selected: RH.computeAriaSelected(el),
-    busy: RH.computeAriaBusy(el),
-    checked: RH.computeAriaChecked(el),
-    pressed: RH.computeAriaPressed(el),
-    current: RH.computeAriaCurrent(el),
-    expanded: RH.computeAriaExpanded(el),
-    level: RH.computeHeadingLevel(el),
-    valueNow: RH.computeAriaValueNow(el),
-    valueMax: RH.computeAriaValueMax(el),
-    valueMin: RH.computeAriaValueMin(el),
-    valueText: RH.computeAriaValueText(el),
-  }));
-  return {
-    structure: all.map((el) => el.localName),
-    perElement,
-    roles: rolesIndex(RH.getRoles(doc.body), all),
-    rolesHidden: rolesIndex(RH.getRoles(doc.body, { hidden: true }), all),
-  };
+  return withJsdom(fx.html, ({ document: doc }) => {
+    fx.setup?.(doc);
+    const all = [doc.body, ...Array.from(doc.body.querySelectorAll("*"))] as any[];
+    const RH = O.roleHelpers;
+    const perElement = all.map((el, i) => ({
+      el: describeEl(el, i),
+      tlImplicit: RH.getImplicitAriaRoles(el),
+      jestDomImplicit: jdImplicit(el),
+      daa05Role: O.daa05.getRole(el),
+      daa06Role: O.daa06.getRole(el),
+      name05: O.daa05.computeAccessibleName(el),
+      name06: O.daa06.computeAccessibleName(el),
+      nameHidden: O.daa05.computeAccessibleName(el, { hidden: true }),
+      desc05: O.daa05.computeAccessibleDescription(el),
+      desc06: O.daa06.computeAccessibleDescription(el),
+      tlInaccessible: RH.isInaccessible(el),
+      daaInaccessible: O.daa05.isInaccessible(el),
+      daaSubtreeInaccessible: O.daa05.isSubtreeInaccessible(el),
+      disabled06: O.daa06.isDisabled(el),
+      selected: RH.computeAriaSelected(el),
+      busy: RH.computeAriaBusy(el),
+      checked: RH.computeAriaChecked(el),
+      pressed: RH.computeAriaPressed(el),
+      current: RH.computeAriaCurrent(el),
+      expanded: RH.computeAriaExpanded(el),
+      level: RH.computeHeadingLevel(el),
+      valueNow: RH.computeAriaValueNow(el),
+      valueMax: RH.computeAriaValueMax(el),
+      valueMin: RH.computeAriaValueMin(el),
+      valueText: RH.computeAriaValueText(el),
+    }));
+    return {
+      structure: all.map((el) => el.localName),
+      perElement,
+      roles: rolesIndex(RH.getRoles(doc.body), all),
+      rolesHidden: rolesIndex(RH.getRoles(doc.body, { hidden: true }), all),
+    };
+  });
 }
 
 function ctrlDomResults(fx: Fixture) {
-  const doc = createWindow().document;
-  doc.body!.innerHTML = fx.html;
-  fx.setup?.(doc);
-  const body = doc.body!;
-  const all = [body, ...Array.from(body.querySelectorAll("*"))] as Element[];
-  const perElement = all.map((el, i) => ({
-    el: describeEl(el, i),
-    tlImplicit: ctrlDom.getImplicitAriaRoles(el),
-    jestDomImplicit: ctrlDom.getImplicitAriaRolesJestDom(el),
-    daa05Role: ctrlDom.getRole(el),
-    daa06Role: ctrlDom.daa06.getRole(el),
-    name05: ctrlDom.computeAccessibleName(el),
-    name06: ctrlDom.daa06.computeAccessibleName(el),
-    nameHidden: ctrlDom.computeAccessibleName(el, { hidden: true }),
-    desc05: ctrlDom.computeAccessibleDescription(el),
-    desc06: ctrlDom.daa06.computeAccessibleDescription(el),
-    tlInaccessible: ctrlDom.isInaccessible(el),
-    daaInaccessible: ctrlDom.isInaccessible(el),
-    daaSubtreeInaccessible: ctrlDom.isSubtreeInaccessible(el),
-    disabled06: ctrlDom.isDisabled(el),
-    selected: ctrlDom.computeAriaSelected(el),
-    busy: ctrlDom.computeAriaBusy(el),
-    checked: ctrlDom.computeAriaChecked(el),
-    pressed: ctrlDom.computeAriaPressed(el),
-    current: ctrlDom.computeAriaCurrent(el),
-    expanded: ctrlDom.computeAriaExpanded(el),
-    level: ctrlDom.computeHeadingLevel(el),
-    valueNow: ctrlDom.computeAriaValueNow(el),
-    valueMax: ctrlDom.computeAriaValueMax(el),
-    valueMin: ctrlDom.computeAriaValueMin(el),
-    valueText: ctrlDom.computeAriaValueText(el),
-  }));
-  return {
-    structure: all.map((el) => el.localName),
-    perElement,
-    roles: rolesIndex(ctrlDom.getRoles(body), all),
-    rolesHidden: rolesIndex(ctrlDom.getRoles(body, { hidden: true }), all),
-  };
+  return withCtrlDom(fx.html, ({ document: doc }) => {
+    fx.setup?.(doc);
+    const body = doc.body!;
+    const all = [body, ...Array.from(body.querySelectorAll("*"))] as Element[];
+    const perElement = all.map((el, i) => ({
+      el: describeEl(el, i),
+      tlImplicit: ctrlDom.getImplicitAriaRoles(el),
+      jestDomImplicit: ctrlDom.getImplicitAriaRolesJestDom(el),
+      daa05Role: ctrlDom.getRole(el),
+      daa06Role: ctrlDom.daa06.getRole(el),
+      name05: ctrlDom.computeAccessibleName(el),
+      name06: ctrlDom.daa06.computeAccessibleName(el),
+      nameHidden: ctrlDom.computeAccessibleName(el, { hidden: true }),
+      desc05: ctrlDom.computeAccessibleDescription(el),
+      desc06: ctrlDom.daa06.computeAccessibleDescription(el),
+      tlInaccessible: ctrlDom.isInaccessible(el),
+      daaInaccessible: ctrlDom.isInaccessible(el),
+      daaSubtreeInaccessible: ctrlDom.isSubtreeInaccessible(el),
+      disabled06: ctrlDom.isDisabled(el),
+      selected: ctrlDom.computeAriaSelected(el),
+      busy: ctrlDom.computeAriaBusy(el),
+      checked: ctrlDom.computeAriaChecked(el),
+      pressed: ctrlDom.computeAriaPressed(el),
+      current: ctrlDom.computeAriaCurrent(el),
+      expanded: ctrlDom.computeAriaExpanded(el),
+      level: ctrlDom.computeHeadingLevel(el),
+      valueNow: ctrlDom.computeAriaValueNow(el),
+      valueMax: ctrlDom.computeAriaValueMax(el),
+      valueMin: ctrlDom.computeAriaValueMin(el),
+      valueText: ctrlDom.computeAriaValueText(el),
+    }));
+    return {
+      structure: all.map((el) => el.localName),
+      perElement,
+      roles: rolesIndex(ctrlDom.getRoles(body), all),
+      rolesHidden: rolesIndex(ctrlDom.getRoles(body, { hidden: true }), all),
+    };
+  });
 }
 
 /**
@@ -237,9 +253,9 @@ describe("differential: aria-query data surface — https://www.w3.org/TR/wai-ar
   });
 
   test("forEach and iteration follow aria-query's TLookup interface", () => {
-    const seen: string[] = [];
-    ctrlDom.roles.forEach((_value, key) => seen.push(key));
-    expect(seen).toEqual(O.ariaQuery.roles.keys());
-    expect([...ctrlDom.roles].length).toBe(O.ariaQuery.roles.keys().length);
+    const seen: ReturnType<typeof ctrlDom.roles.entries> = [];
+    ctrlDom.roles.forEach((value, key) => seen.push([key, value]));
+    expect(seen, "forEach entries").toEqual(O.ariaQuery.roles.entries());
+    expect([...ctrlDom.roles], "iterator entries").toEqual([...O.ariaQuery.roles]);
   });
 });

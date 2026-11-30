@@ -16,7 +16,7 @@
  * valueMode.html, selection.html, input-stepup.html) and jsdom's test/to-upstream forms tests;
  * original assertions are kept.
  */
-import { beforeEach, describe, expect, test } from "vitest";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 import { createWindow, type Document } from "@ctrl/dom";
 
 let document: Document;
@@ -104,6 +104,7 @@ describe("value sanitization — https://html.spec.whatwg.org/#value-sanitizatio
     ["datetime-local", "2024-01-02 03:04", "2024-01-02T03:04"],
     ["datetime-local", "2024-01-02T03:04:00", "2024-01-02T03:04"],
     ["color", "#ABCDEF", "#abcdef"],
+    // jsdom compatibility: only simple colors are accepted (../../../../../docs/deviations.md#in-every-profile).
     ["color", "red", "#000000"],
     ["range", "", "50"],
     ["range", "200", "100"],
@@ -191,11 +192,15 @@ describe("checkedness — https://html.spec.whatwg.org/#concept-fe-checked", () 
     el.checked = true;
     const copy = el.cloneNode() as any;
     expect(copy.checked).toBe(true);
+    copy.setAttribute("checked", "");
     copy.removeAttribute("checked");
     expect(copy.checked).toBe(true);
     const t = input({ value: "a" });
     t.value = "b";
-    expect((t.cloneNode() as any).value).toBe("b");
+    const textCopy = t.cloneNode() as any;
+    expect(textCopy.value).toBe("b");
+    textCopy.setAttribute("value", "c");
+    expect(textCopy.value).toBe("b");
   });
 });
 
@@ -257,25 +262,33 @@ describe("selection — https://html.spec.whatwg.org/#textFieldSelection", () =>
     }
   });
 
-  test("select() / setSelectionRange queue a bubbling select event only when the selection changed", async () => {
-    const el = input({ value: "abc" });
-    const fired: boolean[] = [];
-    el.addEventListener("select", (e: any) => fired.push(e.bubbles));
-    el.select();
-    expect([el.selectionStart, el.selectionEnd, fired]).toEqual([0, 3, []]); // queued, not sync
-    await new Promise((r) => setTimeout(r, 0));
-    expect(fired).toEqual([true]);
-    el.setSelectionRange(0, 3); // unchanged
-    el.select(); // unchanged
-    await new Promise((r) => setTimeout(r, 0));
-    expect(fired).toEqual([true]);
-    el.setSelectionRange(1, 2);
-    await new Promise((r) => setTimeout(r, 0));
-    expect(fired).toEqual([true, true]);
-    expect(() => input({ type: "email" }).select()).not.toThrow();
+  test("select() / setSelectionRange queue a bubbling select event only when the selection changed", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const el = input({ value: "abc" });
+      const fired: boolean[] = [];
+      el.addEventListener("select", (e: any) => fired.push(e.bubbles));
+      el.select();
+      expect([el.selectionStart, el.selectionEnd, fired]).toEqual([0, 3, []]);
+      vi.runAllTimers();
+      expect(fired).toEqual([true]);
+      el.setSelectionRange(0, 3);
+      el.select();
+      vi.runAllTimers();
+      expect(fired).toEqual([true]);
+      el.setSelectionRange(1, 2);
+      expect(fired).toEqual([true]);
+      vi.runAllTimers();
+      expect(fired).toEqual([true, true]);
+      expect(() => input({ type: "email" }).select()).not.toThrow();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
-  test("setRangeText modes (WPT textfieldselection/textfieldselection-setRangeText.html)", () => {
+  // Local regression inspired by WPT, exercising successive edits on the same input.
+  // https://github.com/web-platform-tests/wpt/blob/master/html/semantics/forms/textfieldselection/textfieldselection-setRangeText.html
+  test("setRangeText applies each selection mode during successive replacements", () => {
     const el = input({ value: "foobar" });
     el.setSelectionRange(1, 4);
     el.setRangeText("X");
@@ -283,10 +296,10 @@ describe("selection — https://html.spec.whatwg.org/#textFieldSelection", () =>
     expect([el.selectionStart, el.selectionEnd]).toEqual([1, 2]);
     el.setRangeText("YY", 0, 1, "select");
     expect([el.value, el.selectionStart, el.selectionEnd]).toEqual(["YYXar", 0, 2]);
-    el.setRangeText("Z", 5, 5, "end");
-    expect([el.value, el.selectionStart]).toEqual(["YYXarZ", 6]);
+    el.setRangeText("Z", 4, 4, "end");
+    expect([el.value, el.selectionStart, el.selectionEnd]).toEqual(["YYXaZr", 5, 5]);
     el.setRangeText("", 0, 2, "start");
-    expect([el.value, el.selectionStart, el.selectionEnd]).toEqual(["XarZ", 0, 0]);
+    expect([el.value, el.selectionStart, el.selectionEnd]).toEqual(["XaZr", 0, 0]);
     expect(() => el.setRangeText("q", 3, 1)).toThrow(expect.objectContaining({ name: "IndexSizeError" }));
   });
 });

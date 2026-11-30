@@ -117,6 +117,7 @@ describe('throw error when clear is impossible', () => {
 
   // divergence: this patches the instance's `setSelectionRange`, which user-event only calls on
   // DOMs without native UI selection state; on @ctrl/dom it writes the UI selection directly.
+  // A contenteditable fixture covers the rejection in test/event/selection-interactions.test.ts.
   test.skipIf(isCtrlDomEnv())(
     'abort if selecting content is prevented',
     async () => {

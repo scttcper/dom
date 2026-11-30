@@ -11,6 +11,8 @@
  */
 import { defineWPT, defineWPTDirectory } from "../wpt/harness.ts";
 
+// MutationObserver-xml-parser.xhtml is outside the harness's HTML discovery. It needs scripts
+// interleaved with XML parsing so an observer installed by the first script sees later insertions.
 defineWPTDirectory(
   "dom/nodes",
   {

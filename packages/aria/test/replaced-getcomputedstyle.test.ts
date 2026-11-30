@@ -15,9 +15,8 @@
  *        https://drafts.csswg.org/cssom/#dom-window-getcomputedstyle
  */
 import { describe, expect, test } from "vitest";
-import { createWindow } from "@ctrl/dom";
 import * as ctrlDom from "@ctrl/dom/aria";
-import { loadOracle } from "./helpers.ts";
+import { loadOracle, withCtrlDom, withJsdom } from "./helpers.ts";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const O = loadOracle();
@@ -56,28 +55,25 @@ function evaluate(doc: any, aria: { daa05: any; daa06: any; getRoles: (c: any) =
 }
 
 function oracle(): unknown {
-  const dom = new O.JSDOM(`<!doctype html><html><head></head><body>${HTML}</body></html>`);
-  dom.window.getComputedStyle = replaced;
-  const g = globalThis as any;
-  const before = Object.getOwnPropertyDescriptor(g, "window");
-  g.window = dom.window; // dom-accessibility-api's accname default reads the global window
-  try {
-    return evaluate(dom.window.document, { daa05: O.daa05, daa06: O.daa06, getRoles: O.roleHelpers.getRoles });
-  } finally {
-    if (before === undefined) delete g.window;
-    else Object.defineProperty(g, "window", before);
-  }
+  return withJsdom(HTML, (window) => {
+    window.getComputedStyle = replaced;
+    const g = globalThis as any;
+    const before = Object.getOwnPropertyDescriptor(g, "window");
+    g.window = window; // dom-accessibility-api's accname default reads the global window
+    try {
+      return evaluate(window.document, { daa05: O.daa05, daa06: O.daa06, getRoles: O.roleHelpers.getRoles });
+    } finally {
+      if (before === undefined) delete g.window;
+      else Object.defineProperty(g, "window", before);
+    }
+  });
 }
 
 function ours(): unknown {
-  const window = createWindow();
-  window.document.body!.innerHTML = HTML;
-  (window as any).getComputedStyle = replaced;
-  try {
+  return withCtrlDom(HTML, (window) => {
+    (window as any).getComputedStyle = replaced;
     return evaluate(window.document, { daa05: ctrlDom, daa06: ctrlDom.daa06, getRoles: ctrlDom.getRoles as never });
-  } finally {
-    window.close();
-  }
+  });
 }
 
 describe("user-replaced getComputedStyle — https://drafts.csswg.org/cssom/#dom-window-getcomputedstyle", () => {
@@ -89,26 +85,24 @@ describe("user-replaced getComputedStyle — https://drafts.csswg.org/cssom/#dom
   });
 
   test("without a replacement the cascade applies (stylesheet rules hide)", () => {
-    const window = createWindow();
-    window.document.body!.innerHTML = HTML;
-    const tabs = ctrlDom.getRoles(window.document.body as never).tab ?? [];
-    expect(tabs.map((t: any) => t.textContent)).toEqual(["Details"]);
-    const save = window.document.querySelector("button:not([aria-describedby])") as never;
-    expect(ctrlDom.computeAccessibleName(save)).toBe("Save");
-    window.close();
+    withCtrlDom(HTML, ({ document }) => {
+      const tabs = ctrlDom.getRoles(document.body!).tab ?? [];
+      expect(tabs.map((tab) => tab.textContent)).toEqual(["Details"]);
+      const save = document.querySelector("button:not([aria-describedby])")!;
+      expect(ctrlDom.computeAccessibleName(save)).toBe("Save");
+    });
   });
 
   test("an explicit getComputedStyle option still wins over the window's", () => {
-    const window = createWindow();
-    window.document.body!.innerHTML = HTML;
-    (window as any).getComputedStyle = () => ({
-      display: "none",
-      visibility: "visible",
-      getPropertyValue: (p: string) => (p === "display" ? "none" : ""),
+    withCtrlDom(HTML, (window) => {
+      (window as any).getComputedStyle = () => ({
+        display: "none",
+        visibility: "visible",
+        getPropertyValue: (p: string) => (p === "display" ? "none" : ""),
+      });
+      const tab = window.document.querySelector(".gone")!;
+      expect(ctrlDom.isInaccessible(tab, { getComputedStyle: replaced })).toBe(false);
+      expect(ctrlDom.isInaccessible(tab)).toBe(true);
     });
-    const tab = window.document.querySelector(".gone") as never;
-    expect(ctrlDom.isInaccessible(tab, { getComputedStyle: replaced as never })).toBe(false);
-    expect(ctrlDom.isInaccessible(tab)).toBe(true);
-    window.close();
   });
 });

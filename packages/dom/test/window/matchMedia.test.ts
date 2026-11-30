@@ -42,9 +42,12 @@ describe("matchMedia — https://drafts.csswg.org/cssom-view/#dom-window-matchme
     expect(() => (window.matchMedia as unknown as () => void)()).toThrow(TypeError);
   });
 
-  test("the evaluator receives the window's viewport and mediaFeatures overrides in its environment", () => {
+  test("the evaluator receives the window's viewport and mediaFeatures overrides in its environment", ({
+    onTestFinished,
+  }) => {
     expect(mediaEnvironment(window)).toEqual({ ...env, features: null });
     const dark = createWindow({ width: 800, height: 600, mediaFeatures: { "prefers-color-scheme": "dark" } });
+    onTestFinished(() => dark.close());
     expect(mediaEnvironment(dark)).toEqual({
       width: 800,
       height: 600,
@@ -52,11 +55,13 @@ describe("matchMedia — https://drafts.csswg.org/cssom-view/#dom-window-matchme
       mediaType: "screen",
       features: { "prefers-color-scheme": "dark" },
     });
-    dark.close();
   });
 
-  test("mediaFeatures window option overrides discrete features (matchMedia and @media rules)", () => {
+  test("mediaFeatures window option overrides discrete features (matchMedia and @media rules)", ({
+    onTestFinished,
+  }) => {
     const dark = createWindow({ mediaFeatures: { "prefers-color-scheme": "dark" } });
+    onTestFinished(() => dark.close());
     expect(dark.matchMedia("(prefers-color-scheme: dark)").matches).toBe(true);
     expect(window.matchMedia("(prefers-color-scheme: dark)").matches).toBe(false);
     const doc = dark.document;

@@ -7,14 +7,34 @@
  * checks invalid options throw pretty-format 27's exact errors.
  */
 
+import { createRequire } from "node:module";
 import { Window as HappyWindow } from "happy-dom";
 import { JSDOM } from "jsdom";
+import { format, plugins } from "pretty-format";
 import { describe, expect, test } from "vitest";
-import {
-  formatWithFastPrinter,
-  formatWithPrettyFormat,
-  filterCommentsAndDefaultIgnoreTagsTags,
-} from "../../src/pretty-dom.ts";
+import { formatWithFastPrinter } from "../../src/pretty-dom.ts";
+
+type Filter = (node: any) => boolean;
+const require = createRequire(import.meta.url);
+const { default: createDOMElementFilter } = require("@testing-library/dom/dist/DOMElementFilter.js") as {
+  default: (filter: Filter) => typeof plugins.DOMElement;
+};
+
+const defaultFilter: Filter = (node) => node.nodeType !== 8 && (node.nodeType !== 1 || !node.matches("script, style"));
+
+function formatUpstream(node: unknown, options: Record<string, unknown>, filter: Filter = defaultFilter): string {
+  return format(node, { plugins: [createDOMElementFilter(filter), plugins.DOMCollection], ...options });
+}
+
+function thrownMessage(run: () => unknown): string {
+  try {
+    run();
+  } catch (error) {
+    expect(error).toBeInstanceOf(Error);
+    return (error as Error).message;
+  }
+  throw new Error("expected the printer to throw");
+}
 
 const FIXTURES: Record<string, string> = {
   empty: "",
@@ -60,7 +80,7 @@ describe("fast DOM printer ≡ pretty-format + DOMElementFilter", () => {
           const container = document.createElement("div");
           container.innerHTML = html;
           const fast = formatWithFastPrinter(container, filter, options);
-          const oracle = formatWithPrettyFormat(container, filter ?? filterCommentsAndDefaultIgnoreTagsTags, options);
+          const oracle = formatUpstream(container, options, filter);
           expect(fast).not.toBeNull();
           expect(fast).toBe(oracle);
         });
@@ -73,9 +93,7 @@ describe("fast DOM printer ≡ pretty-format + DOMElementFilter", () => {
     fragment.appendChild(document.createElement("b")).textContent = "x";
     fragment.appendChild(document.createTextNode("y"));
     const options = { printFunctionName: false, highlight: false };
-    expect(formatWithFastPrinter(fragment, undefined, options)).toBe(
-      formatWithPrettyFormat(fragment, filterCommentsAndDefaultIgnoreTagsTags, options),
-    );
+    expect(formatWithFastPrinter(fragment, undefined, options)).toBe(formatUpstream(fragment, options));
   });
 
   test("only a custom plugins option still needs pretty-format (it replaces the DOM plugins)", () => {
@@ -98,9 +116,7 @@ describe("themes ≡ pretty-format 27's getColorsHighlight (ansi-styles 5 names)
         container.innerHTML = THEMED;
         const options = { printFunctionName: false, highlight, theme };
         const filter = () => true;
-        expect(formatWithFastPrinter(container, filter, options)).toBe(
-          formatWithPrettyFormat(container, filter, options),
-        );
+        expect(formatWithFastPrinter(container, filter, options)).toBe(formatUpstream(container, options, filter));
       });
     }
   }
@@ -119,35 +135,30 @@ describe("invalid options throw pretty-format 27's validateOptions / theme error
   for (const [name, options] of Object.entries(INVALID)) {
     test(name, () => {
       const div = document.createElement("div");
-      let expected = "";
-      try {
-        formatWithPrettyFormat(div, filterCommentsAndDefaultIgnoreTagsTags, options);
-      } catch (error) {
-        expected = (error as Error).message;
-      }
+      const expected = thrownMessage(() => formatUpstream(div, options));
       expect(expected).toMatch(/^pretty-format: /);
-      expect(() => formatWithFastPrinter(div, undefined, options)).toThrow(expected);
+      expect(thrownMessage(() => formatWithFastPrinter(div, undefined, options))).toBe(expected);
     });
   }
 });
 
 // Another DOM's nodes (a jsdom or happy-dom file under the ctrlDom() plugin) print through the
 // public DOM API.
-const FOREIGN: Record<string, () => { document: any; close(): void }> = {
+const FOREIGN: Record<string, () => { document: any; close(): void | Promise<void> }> = {
   jsdom: () => {
     const dom = new JSDOM("<!doctype html><body></body>");
     return { document: dom.window.document, close: () => dom.window.close() };
   },
   "happy-dom": () => {
     const window = new HappyWindow();
-    return { document: window.document, close: () => void window.happyDOM.close() };
+    return { document: window.document, close: () => window.happyDOM.close() };
   },
 };
 
 for (const [domName, open] of Object.entries(FOREIGN)) {
   describe(`${domName} nodes: printer ≡ pretty-format + DOMElementFilter`, () => {
     for (const [fixture, html] of Object.entries(FIXTURES)) {
-      test(fixture, () => {
+      test(fixture, async () => {
         const { document: foreign, close } = open();
         try {
           const container = foreign.createElement("div");
@@ -156,13 +167,11 @@ for (const [domName, open] of Object.entries(FOREIGN)) {
             for (const filter of Object.values(FILTERS)) {
               const fast = formatWithFastPrinter(container, filter, options);
               expect(fast).not.toBeNull();
-              expect(fast).toBe(
-                formatWithPrettyFormat(container, filter ?? filterCommentsAndDefaultIgnoreTagsTags, options),
-              );
+              expect(fast).toBe(formatUpstream(container, options, filter));
             }
           }
         } finally {
-          close();
+          await close();
         }
       });
     }

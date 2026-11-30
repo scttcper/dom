@@ -309,7 +309,7 @@ describe("tree-structural pseudo-classes — https://drafts.csswg.org/selectors-
     expect(document.getElementById("r3")!.matches(":nth-child(2)")).toBe(true);
   });
 
-  test(":nth-of-type and friends compare local name and namespace", () => {
+  test(":nth-of-type and related pseudo-classes count siblings of the same local name in HTML", () => {
     document.body!.innerHTML = `<div id=d><p id=p1></p><span id=s1></span><p id=p2></p><span id=s2></span><p id=p3></p></div>`;
     expect($$("p:nth-of-type(2)")).toEqual(["p2"]);
     expect($$("span:last-of-type")).toEqual(["s2"]);

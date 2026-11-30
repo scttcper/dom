@@ -113,6 +113,7 @@ function normalize(tokens: Expected[]): Expected[] {
       if (st === null) return [type, raw, s, e, null];
       const copy: Record<string, unknown> = { ...st };
       if (type === "percentage-token") delete copy.type;
+      // The fixture stores signed zero as 0. The comparison still checks signCharacter.
       if (typeof copy.value === "number" && Object.is(copy.value, -0)) copy.value = 0;
       return [type, raw, s, e, copy];
     });

@@ -32,6 +32,8 @@ describe('window retrieval throws when given something other than a node', () =>
       `It looks like you passed an Array instead of a DOM node. Did you do something like \`fireEvent.click(screen.getAllBy...\` when you meant to use a \`getBy\` query \`fireEvent.click(screen.getBy...\`?`,
     )
   })
+  // DIVERGENCE(ctrl-dom): test/setup.ts restores the environment's defaultView
+  // accessor after this fixture overwrites it.
   test('window is not available for node', () => {
     const elem = document.createElement('div')
     Object.defineProperty(elem.ownerDocument, 'defaultView', {

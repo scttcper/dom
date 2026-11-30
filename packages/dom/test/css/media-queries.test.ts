@@ -189,7 +189,10 @@ describe("MediaQueryList — https://drafts.csswg.org/cssom-view/#the-mediaquery
   test.fails("media is the serialized query list (https://drafts.csswg.org/cssom/#serialize-a-media-query-list)", () => {
     const w = createWindow() as any;
     expect(w.matchMedia("SCREEN  AND (MIN-WIDTH:100PX),PRINT").media).toBe("screen and (min-width: 100px), print");
-    expect(w.matchMedia("not all and (monochrome)").media).toBe("not all and (monochrome)");
+  });
+
+  test('media preserves the valid query "not all and (monochrome)"', () => {
+    expect((createWindow() as any).matchMedia("not all and (monochrome)").media).toBe("not all and (monochrome)");
   });
 
   test.fails('an invalid query serializes as "not all" (TODO(window): see above)', () => {

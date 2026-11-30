@@ -68,6 +68,7 @@ async function runAgainstSentry(
       SENTRY_DSN: `http://public@127.0.0.1:${port}/1`,
       SENTRY_RELEASE: "r1",
       SENTRY_SPOTLIGHT: "",
+      SENTRY_TRACES_SAMPLE_RATE: "1",
       VITEST: undefined,
       VITEST_WORKER_ID: undefined,
       VITEST_POOL_ID: undefined,
@@ -118,7 +119,10 @@ function expectCartReport(run: Awaited<ReturnType<typeof runAgainstSentry>>, fil
   expect(query.data).toEqual({ rows: 1 });
 
   const events = run.envelopes.filter((e) => e[0].header.type === "event");
-  const failure = events.find((e) => e[0].payload.fingerprint[0] === "sentry-tests.test-failure")!;
+  const failure = events.find((e) => {
+    const [kind, , name] = e[0].payload.fingerprint;
+    return kind === "sentry-tests.test-failure" && name === "Cart > checks out";
+  })!;
   expect(failure[0].payload).toMatchObject({
     fingerprint: ["sentry-tests.test-failure", file, "Cart > checks out"],
     level: "error",
@@ -189,7 +193,18 @@ describe("Jest: the reporter and test runner", () => {
         "--testRunner",
         require.resolve("jest-circus/runner"),
       ]);
-      expect(run.envelopes.flat().some((i) => i.header.type === "transaction")).toBe(false);
+      const items = run.envelopes.flat();
+      expect(items.some((i) => i.header.type === "transaction")).toBe(false);
+      expect(
+        items
+          .filter((i) => i.header.type === "event")
+          .map((i) => i.payload.fingerprint)
+          .sort(),
+      ).toEqual([
+        ["sentry-tests.flaky-test", "cart.jest.cjs", "eventually passes"],
+        ["sentry-tests.test-failure", "cart.jest.cjs", "Cart > checks out"],
+        ["sentry-tests.test-failure", "cart.jest.cjs", "Coupons > applies a coupon"],
+      ]);
       expect(run.output).toContain(
         `@ctrl/sentry-tests: 0 traces, 2 failed tests, 1 flaky test → 127.0.0.1:${run.port} (no traces: add testRunner: "@ctrl/sentry-tests/jest-runner")`,
       );

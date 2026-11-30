@@ -72,7 +72,7 @@ describe("form-associated custom elements — https://html.spec.whatwg.org/#form
     expect([...$("f").elements]).toEqual([c]);
   });
 
-  test("setFormValue contributes to FormData (string value, FormData value, null)", () => {
+  test("setFormValue contributes strings and entries to FormData and clears an existing contribution with null", () => {
     const { name } = defineFace();
     document.body.innerHTML = `<form id=f><${name} id=a name=a></${name}><${name} id=b></${name}><${name} id=c name=c></${name}></form>`;
     $("a").i.setFormValue("1");
@@ -80,6 +80,8 @@ describe("form-associated custom elements — https://html.spec.whatwg.org/#form
     fd.append("x", "2");
     fd.append("y", "3");
     $("b").i.setFormValue(fd);
+    $("c").i.setFormValue("pending");
+    expect(new window.FormData($("f")).get("c")).toBe("pending");
     $("c").i.setFormValue(null);
     expect([...new window.FormData($("f"))]).toEqual([
       ["a", "1"],
@@ -176,10 +178,11 @@ describe("parser form association — https://html.spec.whatwg.org/#association-
     window = createWindow({ html: "<div id=d><form id=g></div><input id=j>" });
     document = window.document;
     const g = $("g");
+    const input = $("j");
+    expect(input.form).toBe(g);
     g.remove();
-    expect($("j").form).toBeNull();
     $("d").appendChild(g);
-    expect($("j").form).toBeNull();
+    expect(input.form).toBeNull();
   });
 
   test("innerHTML (fragment parsing) never uses the form element pointer", () => {

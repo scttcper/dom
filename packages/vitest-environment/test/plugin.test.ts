@@ -224,8 +224,10 @@ describe("ctrlDom({ jsxRuntime }) — React's JSX runtime as an ES module withou
 
   test("the project's react/jsx-runtime and react/jsx-dev-runtime resolve to the copies next to the plugin", async () => {
     const { resolve } = resolver({}, react);
-    expect(await resolve("react/jsx-runtime")).toMatch(/[\\/]jsx-runtime\.[jt]s$/);
-    expect(await resolve("react/jsx-dev-runtime")).toMatch(/[\\/]jsx-dev-runtime\.[jt]s$/);
+    expect(await resolve("react/jsx-runtime")).toBe(fileURLToPath(new URL("../src/jsx-runtime.ts", import.meta.url)));
+    expect(await resolve("react/jsx-dev-runtime")).toBe(
+      fileURLToPath(new URL("../src/jsx-dev-runtime.ts", import.meta.url)),
+    );
     expect(await resolve("react")).toBeNull();
     expect(await resolve("react-dom/client")).toBeNull();
   });

@@ -15,7 +15,7 @@
  *   form owner scope       https://html.spec.whatwg.org/#form-owner
  *   disabled               https://html.spec.whatwg.org/#concept-fe-disabled
  */
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { createWindow, type Document } from "@ctrl/dom";
 import { implicitSubmission } from "../../../src/html/forms/index.ts";
 import { isActuallyDisabled } from "../../../src/html/forms/form-associated.ts";
@@ -31,6 +31,8 @@ beforeEach(() => {
   window = createWindow();
   document = window.document;
 });
+
+afterEach(() => window.close());
 
 describe("form owner — https://html.spec.whatwg.org/#reset-the-form-owner", () => {
   test("nearest ancestor form", () => {
@@ -533,15 +535,24 @@ describe("requestSubmit / submit — https://html.spec.whatwg.org/#concept-form-
     expect(events).toEqual(["invalid", "invalid", "invalid"]);
   });
 
-  test("submit() fires no events; disconnected forms never submit", () => {
-    document.body!.innerHTML = "<form id=f><input required></form>";
-    let n = 0;
-    $("f").addEventListener("submit", () => n++);
+  test("submit() closes a method=dialog form's dialog without firing invalid or submit", () => {
+    document.body!.innerHTML = "<dialog id=d open><form id=f method=dialog><input id=i required></form></dialog>";
+    const events: string[] = [];
+    $("i").addEventListener("invalid", () => events.push("invalid"));
+    $("f").addEventListener("submit", () => events.push("submit"));
+    expect($("i").validity.valueMissing).toBe(true);
+    expect($("d").open).toBe(true);
     $("f").submit();
+    expect(events).toEqual([]);
+    expect($("d").open).toBe(false);
+  });
+
+  test("requestSubmit() on a disconnected form does not fire submit", () => {
     const detached = document.createElement("form") as any;
-    detached.addEventListener("submit", () => n++);
+    const submit = vi.fn();
+    detached.addEventListener("submit", submit);
     detached.requestSubmit();
-    expect(n).toBe(0);
+    expect(submit).not.toHaveBeenCalled();
   });
 
   test("implicit submission clicks the default button, or submits when only one field blocks", () => {

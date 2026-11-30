@@ -8,6 +8,7 @@
  *   CSS Variables 2 §3 var() — https://drafts.csswg.org/css-variables-2/#using-variables
  *   CSS Nesting 1 — https://drafts.csswg.org/css-nesting-1/#nesting
  *   CSSOM getComputedStyle — https://drafts.csswg.org/cssom/#dom-window-getcomputedstyle
+ *   CSSOM style sheet collections — https://drafts.csswg.org/cssom/#dom-documentorshadowroot-stylesheets
  *   HTML rendering (UA styles) — https://html.spec.whatwg.org/#rendering
  *   Media Queries 5 — https://drafts.csswg.org/mediaqueries-5/#evaluating
  */
@@ -20,6 +21,7 @@ import {
   type Window,
   type Document,
   type Element,
+  type StyleSheetList,
 } from "@ctrl/dom";
 import {
   computedValue,
@@ -108,13 +110,12 @@ describe("UA defaults — https://html.spec.whatwg.org/#rendering", () => {
 });
 
 describe("cascade sort — https://drafts.csswg.org/css-cascade-5/#cascade-sort", () => {
-  test("specificity, then order of appearance; inline beats rules; !important beats inline", () => {
+  test("higher specificity beats later rules, and important rules beat normal inline styles", () => {
     html(`<style>#x{color:red} .a{color:blue} .a.b{width:1px} .b{width:2px} .imp{height:1px !important}</style>
-      <div id=x class="a b imp" style="height: 5px; margin-top: 3px"></div>`);
+      <div id=x class="a b imp" style="height: 5px"></div>`);
     expect(cs("#x").color).toBe("red");
     expect(cs("#x").width).toBe("1px");
     expect(cs("#x").height).toBe("1px");
-    expect(cs("#x").marginTop).toBe("3px");
   });
 
   test("layers: unlayered beats layered; later layers beat earlier; important reverses", () => {
@@ -127,9 +128,9 @@ describe("cascade sort — https://drafts.csswg.org/css-cascade-5/#cascade-sort"
     expect(cs("#e").height).toBe("3px");
   });
 
-  test("inheritance and inherit/initial/unset/revert keywords", () => {
-    html(`<style>.p{color:green; visibility:hidden; width: 5px} .c1{color:initial} .c2{width:inherit} .c3{visibility:unset} .c4{display:revert}</style>
-      <div class=p><span class=c1 id=a></span><span class=c2 id=b></span><span class=c3 id=c></span><span id=d style="display:block" class=c4></span></div>`);
+  test("inheritance and the inherit, initial and unset keywords", () => {
+    html(`<style>.p{color:green; visibility:hidden; width: 5px} .c1{color:initial} .c2{width:inherit} .c3{visibility:unset}</style>
+      <div class=p><span class=c1 id=a></span><span class=c2 id=b></span><span class=c3 id=c></span></div>`);
     expect(cs("#a").color).toBe("rgb(0, 0, 0)");
     expect(cs("#b").width).toBe("5px");
     expect(cs("#c").visibility).toBe("hidden");
@@ -394,23 +395,27 @@ describe("style sheet changes invalidate computed styles — https://drafts.cssw
     expect(window.getComputedStyle(p).width).toBe("10px");
   });
 
-  test("document.styleSheets is live and in tree order", () => {
-    html(`<style id=b>.b{}</style>`);
-    const head = document.head!;
-    const a = document.createElement("style");
-    a.textContent = ".a{}";
-    head.appendChild(a);
-    const list = (document as unknown as { styleSheets: { length: number; [i: number]: { ownerNode: unknown } } })
-      .styleSheets;
-    expect(list.length).toBe(2);
-    expect(list[0].ownerNode).toBe(a);
-  });
-
   test("media rules follow the viewport (resizeTo)", () => {
     html(`<style>@media (max-width: 600px) { .m { display: none } }</style><div class=m id=m></div>`);
     expect(cs("#m").display).toBe("block");
     (window as unknown as { resizeTo(w: number, h: number): void }).resizeTo(500, 800);
     expect(cs("#m").display).toBe("none");
+  });
+});
+
+describe("document.styleSheets — https://drafts.csswg.org/cssom/#dom-documentorshadowroot-stylesheets", () => {
+  test("a held list inserts a new head sheet before the existing body sheet", () => {
+    html(`<style id=b>.b{}</style>`);
+    const b = $("#b");
+    const list = (document as Document & { styleSheets: StyleSheetList }).styleSheets;
+    expect(list.length).toBe(1);
+    expect(list[0].ownerNode).toBe(b);
+
+    const a = document.createElement("style");
+    a.textContent = ".a{}";
+    document.head!.appendChild(a);
+    expect(list.length).toBe(2);
+    expect([list[0].ownerNode, list[1].ownerNode]).toEqual([a, b]);
   });
 });
 

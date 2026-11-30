@@ -122,9 +122,10 @@ describe("form IDL — https://html.spec.whatwg.org/#dom-form-length", () => {
       a.value = "changed";
       c.checked = false;
       f.reset();
+      const afterReset = { value: a.value, checked: c.checked };
       a.value = "";
       f.submit();
-      return { log, value: a.value, checked: c.checked };
+      return { log, afterReset };
     },
   );
 });
@@ -351,10 +352,29 @@ describe("select — https://html.spec.whatwg.org/#dom-select-type", () => {
   );
 
   differential(
-    "the list of options: option children and options in optgroup children only (https://html.spec.whatwg.org/#concept-select-option-list)",
+    "the list of options includes options in ordinary wrappers and skips nested optgroups",
     (w) => {
-      w.document.body.innerHTML = `<select id=s><option id=a>A</option><optgroup><option id=b>B</option><optgroup><option id=deep>D</option></optgroup></optgroup><hr><option id=c>C</option></select>`;
-      return names(w.document.getElementById("s").options);
+      const d = w.document;
+      d.body.innerHTML = `<select multiple><option id=a>A</option><optgroup><option id=b>B</option></optgroup><hr><option id=c>C</option></select>`;
+      const s = d.querySelector("select");
+      const nested = d.createElement("optgroup");
+      const deep = d.createElement("option");
+      deep.id = "deep";
+      nested.append(deep);
+      s.querySelector("optgroup").append(nested);
+      const wrapped = d.createElement("option");
+      wrapped.id = "wrapped";
+      const wrapper = d.createElement("div");
+      wrapper.append(wrapped);
+      s.append(wrapper);
+      return Array.from(s.options as ArrayLike<AnyWindow>, (option) => option.id);
+    },
+    {
+      jsdomFix: {
+        spec: "https://html.spec.whatwg.org/#concept-select-option-list",
+        reason: "jsdom omits the option under the div wrapper",
+        fix: (ids: string[]) => (ids.includes("wrapped") ? ids : [...ids, "wrapped"]),
+      },
     },
   );
 
@@ -431,6 +451,7 @@ describe("option — https://html.spec.whatwg.org/#dom-option-value", () => {
       const one = a.selected;
       a.removeAttribute("selected");
       const two = a.selected;
+      a.setAttribute("selected", "");
       a.selected = true;
       a.removeAttribute("selected");
       return [one, two, a.selected];

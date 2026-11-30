@@ -12,7 +12,9 @@
  * The clock is installed on a scratch object standing in for a test file's global, so the
  * Vitest worker's own timers are never replaced.
  */
-import { afterEach, describe, expect, test } from "vitest";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { VirtualClock, installClock, type InstalledClock } from "@ctrl/dom/internal";
 import {
   canSkipZeroDelayWait,
@@ -46,9 +48,11 @@ function setup(skip: boolean): G {
 afterEach(() => {
   installed?.uninstall();
   installed = null;
+  vi.restoreAllMocks();
 });
 
 const sleep = (g: G, ms: number) => new Promise<void>((resolve) => g.setTimeout(() => resolve(), ms));
+const runNode = promisify(execFile);
 
 describe("real-time mode (timeSkip: false) — https://html.spec.whatwg.org/#timers", () => {
   test("timers fire in due order, then creation order, at real time", async () => {
@@ -96,17 +100,26 @@ describe("real-time mode (timeSkip: false) — https://html.spec.whatwg.org/#tim
     }
   });
 
-  test("Timeout handle API: hasRef/unref/ref/refresh; arguments are passed through", async () => {
+  test("Timeout hasRef/unref/ref and refresh restarts a pending timeout with its original arguments", () => {
     const g = setup(false);
-    const h = g.setTimeout(() => {}, 5);
+    const clock = installed!.clock;
+    const now = vi.spyOn(clock, "now").mockReturnValue(0);
+    const callback = vi.fn();
+    const h = g.setTimeout(callback, 20, "x", "y");
     expect(h.hasRef()).toBe(true);
     h.unref();
     expect(h.hasRef()).toBe(false);
     h.ref();
     expect(h.hasRef()).toBe(true);
-    g.clearTimeout(h);
-    const got = await new Promise((resolve) => g.setTimeout((x: unknown, y: unknown) => resolve([x, y]), 1, "x", "y"));
-    expect(got).toEqual(["x", "y"]);
+
+    now.mockReturnValue(10);
+    h.refresh();
+    now.mockReturnValue(20);
+    clock.fireNext();
+    expect(callback).not.toHaveBeenCalled();
+    now.mockReturnValue(30);
+    clock.fireNext();
+    expect(callback.mock.calls).toEqual([["x", "y"]]);
   });
 
   test("Date and performance are not replaced", () => {
@@ -180,12 +193,14 @@ describe("idle time skipping (timeSkip: true)", () => {
   test("skipIdle(ms) lets idle time pass at once, but not past a timer that falls due in it (user-event's waits between actions)", () => {
     const g = setup(true);
     const clock = installed!.clock;
+    vi.spyOn(clock, "now").mockImplementation(() => clock.skipped);
     const start = g.performance.now();
     expect(clock.skipIdle(1)).toBe(true);
-    expect(g.performance.now() - start).toBeGreaterThanOrEqual(1);
+    expect(g.performance.now() - start).toBe(1);
     g.setTimeout(() => {}, 3);
     expect(clock.skipIdle(1)).toBe(true);
-    expect(clock.skipIdle(5)).toBe(false);
+    expect(clock.skipIdle(2)).toBe(false);
+    expect(g.performance.now() - start).toBe(2);
   });
 
   test("only the earliest timer is skipped to: awaiting 50 ms resumes before a 300 ms debounce fires", async () => {
@@ -518,17 +533,14 @@ describe("idle time skipping: robustness", () => {
       await new Promise((resolve) => g.setTimeout(resolve, 5000));
       console.log(Math.round(performance.now() - start));
       installed.uninstall();
-      process.exit(0);
     `;
-    const { spawn } = await import("node:child_process");
-    const child = spawn(process.execPath, ["--input-type=module", "-e", script], {
-      stdio: ["pipe", "pipe", "inherit"],
+    const { stdout } = await runNode(process.execPath, ["--input-type=module", "-e", script], {
+      timeout: 8_000,
     });
-    let out = "";
-    child.stdout.on("data", (chunk) => (out += chunk));
-    await new Promise((resolve) => child.on("exit", resolve));
-    expect(Number(out.trim())).toBeLessThan(1_000);
-  });
+    const elapsed = stdout.trim();
+    expect(elapsed).toMatch(/^\d+$/);
+    expect(Number(elapsed)).toBeLessThan(1_000);
+  }, 10_000);
 
   test("dispose() without uninstall (VM pools) leaves no active clock behind", async () => {
     const { clockSkipping } = await import("../../src/window/clock.ts");
@@ -656,18 +668,45 @@ describe("loopTurn: a macrotask boundary without an event-loop turn when the loo
   });
 
   test("a timer of the clock that falls due while the pending microtasks run takes a real turn", async () => {
-    const g = setup(true);
-    await realTurn();
-    let turned = false;
-    onNextTurn(() => (turned = true));
-    // Due in 1 ms (Node's minimum); a microtask queued before the yield runs past that.
-    g.setTimeout(() => {}, 0);
-    queueMicrotask(() => {
-      const start = performance.now();
-      while (performance.now() - start < 2);
+    // Load the clock with a controlled performance.now() in a fresh process so Vitest's
+    // monotonic clock stays real. The module captures the function on import.
+    const clockUrl = new URL("../../src/window/clock.ts", import.meta.url).href;
+    const script = `
+      let now = 100;
+      const descriptor = Object.getOwnPropertyDescriptor(performance, "now");
+      Object.defineProperty(performance, "now", { configurable: true, value: () => now });
+      const { VirtualClock, installClock, loopTurn } = await import(${JSON.stringify(clockUrl)});
+      if (descriptor === undefined) delete performance.now;
+      else Object.defineProperty(performance, "now", descriptor);
+      const turn = () => new Promise((resolve) => loopTurn(resolve));
+
+      async function run(delay) {
+        // With no clock installed, loopTurn takes a real turn and records its time.
+        await turn();
+        const clock = new VirtualClock({ skip: true });
+        const g = { Date, performance };
+        const installed = installClock(clock, g);
+        try {
+          let turned = false;
+          setImmediate(() => { turned = true; }).unref();
+          g.setTimeout(() => {}, delay);
+          // Put virtual time half a millisecond ahead of real time without reaching either timer.
+          clock.skipIdle(0.5);
+          queueMicrotask(() => { now += 0.75; });
+          await turn();
+          return turned;
+        } finally {
+          installed.uninstall();
+        }
+      }
+
+      // Both runs use less than the 1 ms real-time allowance. Only the shorter timer falls due.
+      console.log(JSON.stringify([await run(2), await run(1)]));
+    `;
+    const { stdout } = await runNode(process.execPath, ["--input-type=module", "-e", script], {
+      timeout: 4_000,
     });
-    await turn();
-    expect(turned).toBe(true);
+    expect(JSON.parse(stdout)).toEqual([false, true]);
   });
 
   test("after 1 ms of real time without an event-loop turn the next one is real, so Node's own timers are not starved", async () => {

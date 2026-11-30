@@ -15,7 +15,7 @@
  *     https://dom.spec.whatwg.org/#dom-element-removeattributenode, https://dom.spec.whatwg.org/#dom-element-getattributenodens
  *   - NamedNodeMap getNamedItem: https://dom.spec.whatwg.org/#dom-namednodemap-getnameditem
  */
-import { beforeEach, describe, expect, test } from "vitest";
+import { beforeEach, describe, expect, onTestFinished, test } from "vitest";
 import { createWindow, type Document } from "@ctrl/dom";
 import {
   $impl,
@@ -39,6 +39,7 @@ const attrRecords = (mo: AnyWindow) =>
 
 function watch(w: AnyWindow, el: AnyWindow) {
   const mo = new w.MutationObserver(() => {});
+  onTestFinished(() => mo.disconnect());
   mo.observe(el, { attributes: true, attributeOldValue: true });
   return mo;
 }
@@ -139,10 +140,25 @@ describe("attribute list algorithms — https://dom.spec.whatwg.org/#concept-ele
       const el = d.createElement("div");
       el.setAttribute("x", "1");
       const attr = el.getAttributeNode("x");
-      const other = d.createAttribute("x");
+      const otherElement = d.createElement("div");
+      otherElement.setAttribute("x", "2");
+      const other = otherElement.getAttributeNode("x");
       const error = tryName(() => el.removeAttributeNode(other));
+      const afterRejection = {
+        receiver: list(el),
+        receiverKeepsAttr: el.getAttributeNode("x") === attr,
+        otherElement: list(otherElement),
+        otherKeepsAttr: otherElement.getAttributeNode("x") === other && other.ownerElement === otherElement,
+      };
       const removed = el.removeAttributeNode(attr);
-      return { error, same: removed === attr, owner: attr.ownerElement, value: attr.value, has: el.hasAttribute("x") };
+      return {
+        error,
+        afterRejection,
+        same: removed === attr,
+        owner: attr.ownerElement,
+        value: attr.value,
+        has: el.hasAttribute("x"),
+      };
     },
   );
 });

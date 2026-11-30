@@ -18,10 +18,19 @@
  * React Router / TanStack Router / wouter drive pushState and listen for popstate; tests of
  * routed components call `history.back()` and `window.location.hash = ...`.
  */
-import { describe } from "vitest";
+import { describe, vi } from "vitest";
 import { differential, differentialAsync, type AnyWindow } from "../../src/harness.ts";
 
-const tick = (w: AnyWindow, ms = 10) => new Promise<void>((resolve) => w.setTimeout(resolve, ms));
+async function drainHistoryTasks(action: () => void): Promise<void> {
+  // jsdom queues history tasks with setImmediate; @ctrl/dom uses setTimeout.
+  vi.useFakeTimers({ toFake: ["setImmediate", "clearImmediate", "setTimeout", "clearTimeout"] });
+  try {
+    action();
+    await vi.runAllTimersAsync();
+  } finally {
+    vi.useRealTimers();
+  }
+}
 
 /**
  * The window's next `type` event, or nothing after 1 s (the comparison then shows it missing).
@@ -177,9 +186,10 @@ describe("traversal — https://html.spec.whatwg.org/#update-document-for-histor
   differentialAsync("out-of-range deltas do nothing", async (w) => {
     const log = recordNavigationEvents(w);
     w.history.pushState("a", "", "/a");
-    w.history.go(5);
-    w.history.forward();
-    await tick(w);
+    await drainHistoryTasks(() => {
+      w.history.go(5);
+      w.history.forward();
+    });
     return { log, ...where(w) };
   });
 
@@ -190,9 +200,9 @@ describe("traversal — https://html.spec.whatwg.org/#update-document-for-histor
     await next(w, "popstate");
     w.history.pushState(3, "", "/3");
     const after = where(w);
-    w.history.forward();
-    await tick(w);
-    return { after, forwardIsNoop: where(w) };
+    const log = recordNavigationEvents(w);
+    await drainHistoryTasks(() => w.history.forward());
+    return { after, forwardIsNoop: where(w), log };
   });
 
   differentialAsync(
@@ -212,10 +222,21 @@ describe("navigate to a fragment — https://html.spec.whatwg.org/#navigate-frag
     "location.hash setter: popstate (null state) before the setter returns, hashchange in a later task",
     async (w) => {
       const log = recordNavigationEvents(w);
+      let hashchangeFired = false;
+      w.addEventListener(
+        "hashchange",
+        () => {
+          hashchangeFired = true;
+        },
+        { once: true },
+      );
+      const hashchange = next(w, "hashchange");
       w.location.hash = "section";
       const sync = { log: log.length, ...where(w) };
-      await next(w, "hashchange");
-      return { sync, log, after: where(w) };
+      await Promise.resolve();
+      const hashchangeByMicrotask = hashchangeFired;
+      await hashchange;
+      return { sync, hashchangeByMicrotask, log, after: where(w) };
     },
     {
       jsdomFix: {
@@ -233,8 +254,9 @@ describe("navigate to a fragment — https://html.spec.whatwg.org/#navigate-frag
       w.location.hash = "same";
       await next(w, "hashchange");
       const log = recordNavigationEvents(w);
-      w.location.hash = "#same";
-      await tick(w);
+      await drainHistoryTasks(() => {
+        w.location.hash = "#same";
+      });
       return { log, ...where(w) };
     },
     { jsdomFix: FRAGMENT_STATE },
@@ -262,13 +284,17 @@ describe("navigate to a fragment — https://html.spec.whatwg.org/#navigate-frag
     { jsdomFix: FRAGMENT_STATE },
   );
 
-  differentialAsync("pushState never fires popstate or hashchange, even when only the fragment changes", async (w) => {
-    const log = recordNavigationEvents(w);
-    w.history.pushState(null, "", "#p");
-    w.history.replaceState(null, "", "#q");
-    await tick(w);
-    return { log, ...where(w) };
-  });
+  differentialAsync(
+    "pushState and replaceState fire neither popstate nor hashchange for fragment changes",
+    async (w) => {
+      const log = recordNavigationEvents(w);
+      await drainHistoryTasks(() => {
+        w.history.pushState(null, "", "#p");
+        w.history.replaceState(null, "", "#q");
+      });
+      return { log, ...where(w) };
+    },
+  );
 });
 
 describe("Location URL components — https://html.spec.whatwg.org/#the-location-interface", () => {

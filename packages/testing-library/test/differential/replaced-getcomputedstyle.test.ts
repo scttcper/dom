@@ -128,9 +128,9 @@ describe("role-helpers isInaccessible reads window.getComputedStyle — https://
       run: (l, c) => l.queryAllByRole(c, "tab", { hidden: true }),
     },
     {
-      name: "getRoles",
+      name: "getRoles returns the accessible elements for each role in document order",
       html: TABS,
-      run: (l, c) => Object.fromEntries(Object.entries(l.getRoles(c)).map(([r, els]) => [r, els.length])),
+      run: (l, c) => l.getRoles(c),
     },
     {
       name: "isInaccessible (default and custom subtree check)",

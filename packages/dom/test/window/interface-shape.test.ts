@@ -56,15 +56,20 @@ describe("class strings — https://webidl.spec.whatwg.org/#dfn-class-string", (
 });
 
 describe("constants on the prototype — https://webidl.spec.whatwg.org/#es-constants", () => {
-  test("media, track and MediaError constants are on instances, read-only and non-configurable", () => {
+  test("media, track and MediaError constants are on instances, read-only and non-configurable", ({
+    onTestFinished,
+  }) => {
     const window = createWindow();
+    onTestFinished(() => window.close());
     const video = window.document.createElement("video") as unknown as Record<string, number>;
     expect(video.HAVE_ENOUGH_DATA).toBe(4);
     expect(video.NETWORK_NO_SOURCE).toBe(3);
+    expect(video.HAVE_CURRENT_DATA).toBe(2);
     expect(video.readyState >= video.HAVE_CURRENT_DATA).toBe(false);
     expect((window.document.createElement("track") as unknown as Record<string, number>).ERROR).toBe(3);
     for (const [C, name] of [
       [dom.HTMLMediaElement, "HAVE_NOTHING"],
+      [dom.HTMLMediaElement, "HAVE_CURRENT_DATA"],
       [dom.HTMLTrackElement, "LOADED"],
       [dom.MediaError, "MEDIA_ERR_DECODE"],
     ] as const) {
@@ -76,7 +81,6 @@ describe("constants on the prototype — https://webidl.spec.whatwg.org/#es-cons
         });
       }
     }
-    window.close();
   });
 });
 

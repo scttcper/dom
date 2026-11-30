@@ -12,8 +12,9 @@
  *   InputEventInit https://w3c.github.io/uievents/#dictdef-inputeventinit
  * - Pointer Events: PointerEventInit https://w3c.github.io/pointerevents/#dom-pointereventinit
  */
-import {describe, expect, test} from 'vitest'
-import {createWindow} from '@ctrl/dom'
+import {beforeEach, describe, expect, test} from 'vitest'
+import {DataTransfer, PointerEvent, type Window} from '@ctrl/dom'
+import {createTestWindow} from '../../../dom/test/create-test-window.ts'
 import {
   createEvent,
   inputEventDict,
@@ -23,7 +24,12 @@ import {
 } from '../../src/event/createEvent.ts'
 
 type Ctor = new (type: string, init: object) => object
-const window = createWindow() as unknown as Record<string, Ctor>
+let window: Window
+let constructors: Record<string, Ctor>
+beforeEach(() => {
+  window = createTestWindow()
+  constructors = window as unknown as Record<string, Ctor>
+})
 const eventInit = {bubbles: true, cancelable: true, composed: true}
 
 /** The members a constructor reads from its init dictionary. */
@@ -68,14 +74,16 @@ describe('init dictionaries — https://webidl.spec.whatwg.org/#es-dictionary', 
   test.each(builders)(
     '%s: the builder supplies exactly the members the @ctrl/dom constructor reads',
     (name, build) => {
-      expect(Object.keys(build({})).sort()).toEqual(membersRead(window[name]))
+      expect(Object.keys(build({})).sort()).toEqual(
+        membersRead(constructors[name]),
+      )
     },
   )
 
   test.each(builders)(
     '%s: every member is passed through from init, as a spread of init would',
     (name, build) => {
-      const members = membersRead(window[name])
+      const members = membersRead(constructors[name])
       const init: Record<string, unknown> = {}
       for (const [i, key] of members.entries()) init[key] = sample(key, i)
       const dict = build(init) as Record<string, unknown>
@@ -110,7 +118,7 @@ describe('EventModifierInit — https://w3c.github.io/uievents/#dictdef-eventmod
       modifierHyper: true,
       modifierSuper: true,
     }
-    const event = new window.KeyboardEvent(
+    const event = new constructors.KeyboardEvent(
       'keydown',
       keyboardEventDict(init, eventInit, flags),
     ) as unknown as {
@@ -161,9 +169,6 @@ describe('defaults user-event applies — https://w3c.github.io/pointerevents/#d
 // functions, which repeat the builders' member lists): an event must get exactly what its own
 // init gives, whatever the event before it set.
 describe('the dictionaries createEvent reuses — https://webidl.spec.whatwg.org/#es-dictionary', () => {
-  const document = (window as unknown as {document: {body: object}}).document
-  const target = document.body as never
-
   /** Every attribute of `event` (its prototype chain's getters), read now. */
   function attributes(event: object): Map<string, unknown> {
     const values = new Map<string, unknown>()
@@ -189,6 +194,21 @@ describe('the dictionaries createEvent reuses — https://webidl.spec.whatwg.org
     const e = attributes(expected)
     expect([...a.keys()]).toEqual([...e.keys()])
     for (const [key, value] of e) expect(a.get(key), key).toBe(value)
+    if (expected instanceof PointerEvent) {
+      expect(actual).toBeInstanceOf(PointerEvent)
+      const pointer = actual as PointerEvent
+      for (const getter of [
+        'getCoalescedEvents',
+        'getPredictedEvents',
+      ] as const) {
+        const events = pointer[getter]()
+        const expectedEvents = expected[getter]()
+        expect(events).toHaveLength(expectedEvents.length)
+        for (const [index, event] of expectedEvents.entries()) {
+          expect(events[index]).toBe(event)
+        }
+      }
+    }
   }
 
   test.each([
@@ -199,12 +219,13 @@ describe('the dictionaries createEvent reuses — https://webidl.spec.whatwg.org
   ] as const)(
     '%s: an event after one that set every member has the attributes its own init gives, as one built from the builder',
     (name, type, build) => {
-      const members = membersRead(window[name])
+      const members = membersRead(constructors[name])
       const full: Record<string, unknown> = {}
       for (const [i, key] of members.entries()) full[key] = sample(key, i)
+      const target = window.document.body as never
       // An object where `sample` gives null, so a stale reference would show.
       if ('relatedTarget' in full) full.relatedTarget = target
-      const Ctor = window[name]
+      const Ctor = constructors[name]
       /** The event the builder's dictionary gives for `init`, with the event map's bubbles/cancelable/composed. */
       const expected = (
         init: Record<string, unknown>,
@@ -238,12 +259,12 @@ describe('the dictionaries createEvent reuses — https://webidl.spec.whatwg.org
 function sample(key: string, i: number): unknown {
   switch (key) {
     case 'view':
-      return window as unknown
+      return window
     case 'relatedTarget':
       return null
     case 'coalescedEvents':
     case 'predictedEvents':
-      return []
+      return [new PointerEvent(key, {pointerId: i})]
     case 'key':
     case 'code':
     case 'pointerType':
@@ -251,7 +272,7 @@ function sample(key: string, i: number): unknown {
     case 'inputType':
       return `${key}-${i}`
     case 'dataTransfer':
-      return null
+      return new DataTransfer()
     default:
       return i
   }

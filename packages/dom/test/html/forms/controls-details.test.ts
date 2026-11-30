@@ -20,7 +20,7 @@
  *   - iframes:                https://html.spec.whatwg.org/#the-iframe-element:html-element-insertion-steps,
  *                             https://html.spec.whatwg.org/#the-iframe-element:html-element-removing-steps
  */
-import { beforeEach, describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { createWindow } from "@ctrl/dom";
 import { implicitSubmission, $impl } from "@ctrl/dom/internal";
 
@@ -28,15 +28,19 @@ import { implicitSubmission, $impl } from "@ctrl/dom/internal";
 let win: any;
 let doc: any;
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   win = createWindow();
   doc = win.document;
 });
+afterEach(() => {
+  win.close();
+  vi.useRealTimers();
+});
 
 const $ = (id: string) => doc.getElementById(id);
-const nextTask = () => new Promise((r) => setTimeout(r, 1));
 
 describe("set the selection range — https://html.spec.whatwg.org/#set-the-selection-range", () => {
-  test("end before start collapses to end; the direction is kept; a select event is queued per change, none for a no-op", async () => {
+  test("end before start collapses to end; the direction is kept; a select event is queued per change, none for a no-op", () => {
     doc.body.innerHTML = `<input id=i value="hello world">`;
     const i = $("i");
     let selects = 0;
@@ -45,9 +49,9 @@ describe("set the selection range — https://html.spec.whatwg.org/#set-the-sele
     const collapsed = [i.selectionStart, i.selectionEnd, i.selectionDirection];
     i.setSelectionRange(0, 99);
     const clamped = [i.selectionStart, i.selectionEnd, i.selectionDirection];
-    await nextTask();
+    vi.runAllTimers();
     i.setSelectionRange(0, 11);
-    await nextTask();
+    vi.runAllTimers();
     // Two changes (collapse, then the clamped range with direction none) queue two select events; the no-op call queues none.
     expect([collapsed, clamped, selects]).toEqual([[2, 2, "backward"], [0, 11, "none"], 2]);
   });
@@ -82,18 +86,18 @@ describe("input.files — https://html.spec.whatwg.org/#dom-input-files", () => 
     doc.body.innerHTML = `<input id=f type=file><input id=t>`;
     const f = $("f");
     const list = f.files;
+    expect(list).toHaveLength(0);
+    expect(f.files).toBe(list);
     const dt = new win.DataTransfer();
     dt.items.add(new win.File(["x"], "x.txt"));
     f.files = dt.files;
-    const afterSet = [f.files.length, f.files[0].name, f.value];
+    const populated = f.files;
+    expect([populated.length, populated[0].name, f.value]).toEqual([1, "x.txt", "C:\\fakepath\\x.txt"]);
     f.files = null;
+    expect(f.files).toBe(populated);
+    expect(f.files).toHaveLength(1);
     $("t").files = dt.files;
-    expect([list === f.files || list.length === 0, afterSet, f.files.length, $("t").files]).toEqual([
-      true,
-      [1, "x.txt", "C:\\fakepath\\x.txt"],
-      1,
-      null,
-    ]);
+    expect($("t").files).toBeNull();
   });
 });
 
@@ -141,13 +145,16 @@ describe("implicit submission — https://html.spec.whatwg.org/#field-that-block
 });
 
 describe("button type Auto state — https://html.spec.whatwg.org/#attr-button-type-auto-state", () => {
-  test("a button with commandfor or command and no type is a plain button: it does not submit and is not the default button", () => {
-    doc.body.innerHTML = `<form id=f><button id=cmd commandfor=x command=--go>c</button><button id=sub>s</button></form><div id=x></div>`;
-    const log: string[] = [];
-    $("f").addEventListener("submit", (e: any) => (e.preventDefault(), log.push("submit")));
-    $("cmd").click();
-    expect([log, $("cmd").matches(":default"), $("sub").matches(":default")]).toEqual([[], false, true]);
-  });
+  test.each(["commandfor=x", "command=--go"])(
+    "an Auto-state button with only %s neither submits nor matches :default",
+    (attribute) => {
+      doc.body.innerHTML = `<form id=f><button id=cmd ${attribute}>c</button><button id=sub>s</button></form><div id=x></div>`;
+      const log: string[] = [];
+      $("f").addEventListener("submit", (e: any) => (e.preventDefault(), log.push("submit")));
+      $("cmd").click();
+      expect([log, $("cmd").matches(":default"), $("sub").matches(":default")]).toEqual([[], false, true]);
+    },
+  );
 });
 
 describe("selectedcontent — https://html.spec.whatwg.org/#clone-an-option-into-a-selectedcontent", () => {

@@ -9,7 +9,7 @@
  * Written from the spec (WPT html/editing/dnd needs real drag operations), plus the usage
  * patterns of @testing-library/user-event (setData/getData, items.add(file), files, types).
  */
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { DataTransfer, DataTransferItem, DataTransferItemList } from "@ctrl/dom";
 
 describe("DataTransfer — https://html.spec.whatwg.org/#the-datatransfer-interface", () => {
@@ -166,19 +166,22 @@ describe("DataTransferItem — https://html.spec.whatwg.org/#the-datatransferite
     dt.setData("text/plain", "payload");
     const item = dt.items[0];
     let sync = true;
-    const value = await new Promise<string>((resolve) => {
-      item.getAsString((s) => {
-        expect(sync).toBe(false);
-        resolve(s);
-      });
-      sync = false;
+    const pending = new Promise<{ value: string; sync: boolean }>((resolve) => {
+      item.getAsString((value) => resolve({ value, sync }));
     });
-    expect(value).toBe("payload");
+    sync = false;
+    expect(await pending).toEqual({ value: "payload", sync: false });
     expect(item.getAsFile()).toBeNull();
-    let called = false;
-    dt.items.add(new File([""], "f"));
-    dt.items[1].getAsString(() => (called = true));
-    await Promise.resolve();
-    expect(called).toBe(false);
+
+    vi.useFakeTimers({ toFake: ["setImmediate", "setTimeout"] });
+    try {
+      const callback = vi.fn();
+      const fileItem = dt.items.add(new File([""], "f"))!;
+      fileItem.getAsString(callback);
+      await vi.runAllTimersAsync();
+      expect(callback).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

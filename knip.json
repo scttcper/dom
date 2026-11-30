@@ -9,7 +9,7 @@
     "packages/dom/test/**/wpt/**/*.js",
     "packages/dom/test/selectors/wpt/selectors.data.d.ts"
   ],
-  "ignoreDependencies": ["vitest-environment-ctrl-dom", "ctrl-dom", "jest-environment-node"],
+  "ignoreDependencies": ["vitest-environment-ctrl-dom", "ctrl-dom"],
   "ignoreExportsUsedInFile": true,
   "workspaces": {
     ".": {
@@ -60,7 +60,7 @@
     "packages/testing-library": {
       "entry": ["test/**/*.test.{ts,tsx,js}", "test/types/*.ts"],
       "project": ["**/*.{ts,tsx,js,cjs,mjs}"],
-      "ignoreDependencies": ["@babel/code-frame", "pretty-format"]
+      "ignoreDependencies": ["@babel/code-frame"]
     },
     "packages/user-event": {
       "entry": ["test/**/*.test.{ts,tsx,js}"],

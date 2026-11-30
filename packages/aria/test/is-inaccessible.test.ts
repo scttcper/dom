@@ -48,15 +48,25 @@ describe("isInaccessible — https://www.w3.org/TR/wai-aria-1.2/#tree_exclusion"
   });
 
   test("window.getComputedStyle implementation can be injected", () => {
+    const windowStyle = vi.spyOn(document.defaultView!, "getComputedStyle");
     const testNode = testNodeOf(`<button data-test style="display: none;" />`);
     // accessible since we ignored styles: mock `getComputedStyle` with an empty declaration
     const fake = vi.fn(() => ({ getPropertyValue: () => "" }));
     expect(isInaccessible(testNode, { getComputedStyle: fake })).toBe(false);
     expect(fake).toHaveBeenCalled();
+    expect(windowStyle).toHaveBeenCalledTimes(0);
+  });
+
+  test("throws if the getComputedStyle option is null", () => {
+    expect(() => isInaccessible(document.createElement("div"), { getComputedStyle: null })).toThrowError(
+      "Owner document of the element needs to have an associated window.",
+    );
   });
 
   test("throws if ownerDocument is not associated to a window", () => {
-    expect(() => isInaccessible(document.createElement("div"), { getComputedStyle: null })).toThrowError(
+    const detached = document.implementation.createHTMLDocument();
+    expect(detached.defaultView).toBeNull();
+    expect(() => isInaccessible(detached.createElement("div"))).toThrowError(
       "Owner document of the element needs to have an associated window.",
     );
   });
@@ -92,12 +102,24 @@ describe("isSubtreeInaccessible — https://www.w3.org/TR/wai-aria-1.2/#tree_exc
   });
 
   test("window.getComputedStyle implementation can be injected", () => {
+    const windowStyle = vi.spyOn(document.defaultView!, "getComputedStyle");
     const testNode = testNodeOf(`<button data-test style="display: none;" />`);
-    expect(isSubtreeInaccessible(testNode, { getComputedStyle: () => ({ getPropertyValue: () => "" }) })).toBe(false);
+    const fake = vi.fn(() => ({ getPropertyValue: () => "" }));
+    expect(isSubtreeInaccessible(testNode, { getComputedStyle: fake })).toBe(false);
+    expect(fake).toHaveBeenCalled();
+    expect(windowStyle).toHaveBeenCalledTimes(0);
+  });
+
+  test("throws if the getComputedStyle option is null", () => {
+    expect(() => isSubtreeInaccessible(document.createElement("div"), { getComputedStyle: null })).toThrowError(
+      "Owner document of the element needs to have an associated window.",
+    );
   });
 
   test("throws if ownerDocument is not associated to a window", () => {
-    expect(() => isSubtreeInaccessible(document.createElement("div"), { getComputedStyle: null })).toThrowError(
+    const detached = document.implementation.createHTMLDocument();
+    expect(detached.defaultView).toBeNull();
+    expect(() => isSubtreeInaccessible(detached.createElement("div"))).toThrowError(
       "Owner document of the element needs to have an associated window.",
     );
   });

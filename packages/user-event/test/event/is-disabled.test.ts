@@ -8,7 +8,7 @@
  * Upstream: https://github.com/testing-library/user-event/blob/v14.6.8/src/utils/misc/isDisabled.ts
  */
 import {describe, expect, test} from 'vitest'
-import {createWindow} from '@ctrl/dom'
+import {createTestWindow} from '../../../dom/test/create-test-window.ts'
 import {isDisabled} from '../../src/utils/misc/isDisabled.ts'
 
 /** Upstream's function, verbatim, on the public API. */
@@ -37,7 +37,7 @@ function upstream(element: any): boolean {
 describe('isDisabled — https://html.spec.whatwg.org/#enabling-and-disabling-form-controls:-the-disabled-attribute', () => {
   test('every element of a tree of forms, fieldsets, legends, controls and foreign elements answers as upstream', () => {
     // The window's members are typed loosely here: this package declares its own DOM types.
-    const window = createWindow() as any
+    const window = createTestWindow() as any
     const document = window.document
     window.customElements.define(
       'fa-control',

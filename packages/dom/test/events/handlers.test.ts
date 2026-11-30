@@ -107,16 +107,25 @@ describe("event handler IDL attributes — https://html.spec.whatwg.org/#event-h
     expect(arg).toBe(ev);
   });
 
-  test("body/frameset reflect WindowEventHandlers and blur/error/focus/load/resize/scroll from the Window", () => {
-    const body = document.body as unknown as WithHandlers;
-    const fn = () => {};
-    body.onload = fn;
-    expect((window as unknown as WithHandlers).onload).toBe(fn);
-    body.onhashchange = fn;
-    expect((window as unknown as WithHandlers).onhashchange).toBe(fn);
-    body.onclick = fn;
-    expect((window as unknown as WithHandlers).onclick).toBeNull();
-  });
+  test.each(["body", "frameset"])(
+    "%s reflects blur, error, focus, load, resize, scroll and hashchange from Window",
+    (tag) => {
+      const element = document.createElement(tag) as unknown as WithHandlers;
+      const w = window as unknown as WithHandlers;
+      for (const handler of ["onblur", "onerror", "onfocus", "onload", "onresize", "onscroll", "onhashchange"]) {
+        const elementHandler = () => {};
+        element[handler] = elementHandler;
+        expect(w[handler], handler).toBe(elementHandler);
+        const windowHandler = () => {};
+        w[handler] = windowHandler;
+        expect(element[handler], handler).toBe(windowHandler);
+      }
+      const click = () => {};
+      element.onclick = click;
+      expect(element.onclick).toBe(click);
+      expect(w.onclick).toBeNull();
+    },
+  );
 
   test("handlers exist on HTMLElement, SVGElement, Document and Window prototypes", () => {
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");

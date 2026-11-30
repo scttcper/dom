@@ -178,7 +178,9 @@ describe("canceled flag — https://dom.spec.whatwg.org/#set-the-canceled-flag",
 
   test("initEvent unsets the canceled flag", () => {
     const ev = document.createEvent("Event");
+    ev.initEvent("foo", false, true);
     ev.returnValue = false;
+    expect(ev.defaultPrevented).toBe(true);
     ev.initEvent("foo", true, true);
     expect(ev.bubbles).toBe(true);
     expect(ev.cancelable).toBe(true);
@@ -187,7 +189,7 @@ describe("canceled flag — https://dom.spec.whatwg.org/#set-the-canceled-flag",
 
   test("defaultPrevented stays true after dispatch (Event-defaultPrevented-after-dispatch)", () => {
     const target = document.createElement("div");
-    target.addEventListener("foo", (e) => e.preventDefault());
+    target.addEventListener("foo", (e) => e.preventDefault(), { once: true });
     const ev = new Event("foo", { cancelable: true });
     expect(target.dispatchEvent(ev)).toBe(false);
     expect(ev.defaultPrevented).toBe(true);
@@ -360,11 +362,12 @@ describe("initEvent — https://dom.spec.whatwg.org/#dom-event-initevent", () =>
       e[stop]();
       e.initEvent("type", false, false);
       const target = document.createElement("div");
-      let called = false;
-      target.addEventListener("type", () => (called = true));
+      const calls: string[] = [];
+      target.addEventListener("type", () => calls.push("first"));
+      target.addEventListener("type", () => calls.push("second"));
       expect(e.cancelBubble).toBe(false);
       expect(target.dispatchEvent(e)).toBe(true);
-      expect(called).toBe(true);
+      expect(calls).toEqual(["first", "second"]);
     }
   });
 

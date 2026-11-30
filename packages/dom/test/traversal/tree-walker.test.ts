@@ -235,10 +235,18 @@ describe("NodeIterator — https://dom.spec.whatwg.org/#concept-nodeiterator-tra
     const root = setup(w);
     const it = w.document.createNodeIterator(w.document.getElementById("a"), w.NodeFilter.SHOW_ELEMENT);
     it.nextNode();
-    it.nextNode();
+    const reference = it.nextNode();
+    const position = () => [
+      it.referenceNode === reference,
+      describeNode(it.referenceNode),
+      it.pointerBeforeReferenceNode,
+    ];
     w.document.getElementById("c").remove();
+    const afterSiblingRemoval = position();
     root.remove();
-    return [describeNode(it.referenceNode), it.pointerBeforeReferenceNode];
+    const afterAncestorRemoval = position();
+    it.root.remove();
+    return { afterSiblingRemoval, afterAncestorRemoval, afterRootRemoval: position() };
   });
 
   differential(

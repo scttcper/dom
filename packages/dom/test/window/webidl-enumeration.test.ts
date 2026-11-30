@@ -8,7 +8,7 @@
  * Libraries copy these objects with `for...in` (Radix copies `control.validity` key by key), so
  * the loop must yield the attribute names and nothing from our internals.
  */
-import { beforeEach, describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { createWindow, type Document } from "@ctrl/dom";
 
 let window: ReturnType<typeof createWindow>;
@@ -18,6 +18,7 @@ beforeEach(() => {
   window = createWindow();
   document = window.document;
 });
+afterEach(() => window.close());
 
 const keysOf = (o: object) => {
   const keys: string[] = [];
@@ -53,10 +54,12 @@ describe("DOMRect / DOMPoint / DOMMatrix — https://drafts.fxtf.org/geometry/",
     expect({ ...rect }).toEqual({});
   });
 
-  test("internal state is not an own enumerable property", () => {
+  test("DOMPoint and DOMMatrix have no enumerable own string or symbol keys", () => {
     const W = window as unknown as { DOMPoint: new (x?: number, y?: number) => object; DOMMatrix: new () => object };
-    expect(Object.keys(new W.DOMPoint(1, 2))).toEqual([]);
-    expect(Object.keys(new W.DOMMatrix())).toEqual([]);
+    const enumerableOwnKeys = (instance: object) =>
+      Reflect.ownKeys(instance).filter((key) => Object.prototype.propertyIsEnumerable.call(instance, key));
+    expect(enumerableOwnKeys(new W.DOMPoint(1, 2))).toEqual([]);
+    expect(enumerableOwnKeys(new W.DOMMatrix())).toEqual([]);
   });
 
   test("writable variants still update through their setters", () => {

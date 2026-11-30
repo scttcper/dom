@@ -1,5 +1,6 @@
 // What each fixture file records about the process it runs in (one JSON line, FIXTURE_OUT).
 import { appendFileSync } from "node:fs";
+import { Event as CtrlDomEvent } from "@ctrl/dom";
 import { expect, test } from "vitest";
 
 declare global {
@@ -22,7 +23,7 @@ export function record(file: string): void {
         pid: process.pid,
         fromGlobalSetup: process.env.FIXTURE_FROM_GLOBAL_SETUP ?? null,
         formData: typeof FormData,
-        ownEvent: new Event("x") instanceof window.Event,
+        ownEvent: new Event("x") instanceof CtrlDomEvent,
       })}\n`,
     );
   });

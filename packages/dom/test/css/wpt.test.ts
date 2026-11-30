@@ -11,25 +11,45 @@
  *
  * The .html files in ./wpt are unmodified copies from web-platform-tests/wpt@5203cae
  * (https://github.com/web-platform-tests/wpt/tree/master/css/cssom, 3-clause BSD), run through
- * a small testharness.js stand-in (./wpt-harness.ts). Every subtest becomes a vitest test;
- * subtests that fail for documented reasons are listed in EXPECTED_FAILURES with the reason
- * and asserted to still fail (so fixes show up).
+ * the shared WPT harness for the fixtures with named-element globals and ./wpt-harness.ts
+ * for the rest. Every subtest becomes a Vitest test. EXPECTED_FAILURES documents the known
+ * failures and the runner checks that they still fail.
  */
 import { readdirSync, readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
-import { runWPT, type SubtestResult } from "./wpt-harness.ts";
+import { runWPT, type SubtestResult } from "../wpt/harness.ts";
+import { runWPT as runLegacyWPT } from "./wpt-harness.ts";
 
 const dir = new URL("./wpt/", import.meta.url);
 
+const CONSTRUCTABLE = "CSSStyleSheet-constructable.html";
+const DETACHED_SUBTREE = "getComputedStyle-detached-subtree.html";
+const NO_IMPORT_LOAD = "CSSStyleSheet.replaceSync should not trigger any loads from @import rules";
+// These subtests were previously lost when a script aborted on a named element global.
+const REQUIRED_SUBTESTS: Record<string, string[]> = {
+  [CONSTRUCTABLE]: [
+    "Adding non-constructed stylesheet to AdoptedStyleSheets is not allowed when the owner document of the stylesheet is in the same document tree as the AdoptedStyleSheets",
+    "Adding non-constructed stylesheet to AdoptedStyleSheets is not allowed when the owner document of the stylesheet and the AdoptedStyleSheets are in different document trees",
+  ],
+  [DETACHED_SUBTREE]: [
+    "getComputedStyle returns no style for element outside the flat tree",
+    "getComputedStyle returns no style for descendant outside the flat tree",
+    "getComputedStyle returns no style for shadow tree outside of flattened tree",
+  ],
+};
+
 /** file → subtest name → reason. */
 const DETACHED = "jsdom-compatible: detached elements still get computed values (docs/deviations.md)";
-const NO_IFRAMES = "iframes have no content documents here";
+const NO_FLAT_TREE_CHECK = "computed style still returns values for elements outside the flat tree";
 const EXPECTED_FAILURES: Record<string, Record<string, string>> = {
-  "CSSStyleSheet-constructable.html": {
-    "(harness: script error)": NO_IFRAMES,
+  [CONSTRUCTABLE]: {
     "Re-attaching shadow host with adopted stylesheets work": DETACHED,
-    "Stylesheets constructed on the main Document cannot be used in iframes": NO_IFRAMES,
-    "Stylesheet constructed on iframe cannot be used in the main Document": NO_IFRAMES,
+    "Stylesheet constructed on iframe cannot be used in the main Document":
+      "the shared CSSStyleSheet constructor uses the current document when called from iframe.contentWindow",
+    [NO_IMPORT_LOAD]: "the comparison stylesheet link never loads because fetching is disabled",
+    "Constructing a sheet with the default base URL uses the constructor document's base URL for CSS rules":
+      "url() values are not resolved against the constructor document's base URL",
   },
   "cssstyledeclaration-csstext.html": {
     "Shorthands aren't serialized if there are other properties with different logical groups in between":
@@ -45,12 +65,14 @@ const EXPECTED_FAILURES: Record<string, Record<string, string>> = {
     "Single value flex with non-CSS-wide value should serialize correctly.":
       "jsdom-compatible: `flex: 0` serializes as `0 1 0%`",
   },
-  "getComputedStyle-detached-subtree.html": {
+  [DETACHED_SUBTREE]: {
     "getComputedStyle returns no style for detached element": DETACHED,
     "getComputedStyle returns no style for element in non-rendered iframe (display: none)": DETACHED,
     "getComputedStyle returns no style for element in non-rendered iframe (display: none) from iframe's window":
       DETACHED,
-    "(harness: script error)": NO_IFRAMES,
+    "getComputedStyle returns no style for element outside the flat tree": NO_FLAT_TREE_CHECK,
+    "getComputedStyle returns no style for descendant outside the flat tree": NO_FLAT_TREE_CHECK,
+    "getComputedStyle returns no style for shadow tree outside of flattened tree": DETACHED,
   },
   "getComputedStyle-display-none-001.html": {
     "getComputedStyle gets invalidated in display: none subtrees due to inherited changes to an ancestor":
@@ -75,7 +97,24 @@ const files = readdirSync(dir)
   .sort();
 
 const results = new Map<string, SubtestResult[]>();
-for (const f of files) results.set(f, await runWPT(readFileSync(new URL(f, dir), "utf8")));
+for (const f of files) {
+  const fixture = new URL(f, dir);
+  if (Object.hasOwn(REQUIRED_SUBTESTS, f)) {
+    results.set(
+      f,
+      await runWPT(`css/cssom/${f}`, {
+        fixturePath: fileURLToPath(fixture),
+        promiseTestTimeout: f === CONSTRUCTABLE ? 1000 : undefined,
+      }),
+    );
+  } else {
+    const subtests = await runLegacyWPT(readFileSync(fixture, "utf8"));
+    results.set(
+      f,
+      subtests.map((r) => ({ ...r, status: r.status === "pass" ? "PASS" : "FAIL" })),
+    );
+  }
+}
 
 for (const f of files) {
   describe(`WPT css/cssom/${f} — https://github.com/web-platform-tests/wpt/blob/master/css/cssom/${f}`, () => {
@@ -83,21 +122,35 @@ for (const f of files) {
     test("file produced subtests", () => {
       expect(subtests.length).toBeGreaterThan(0);
     });
+    const required = REQUIRED_SUBTESTS[f];
+    if (required !== undefined) {
+      test("subtests after named-element setup are registered", () => {
+        for (const name of required) {
+          expect(
+            subtests.filter((r) => r.name === name),
+            name,
+          ).toHaveLength(1);
+        }
+      });
+    }
     const seen = new Map<string, number>();
     for (const r of subtests) {
       const n = (seen.get(r.name) ?? 0) + 1;
       seen.set(r.name, n);
       const name = n === 1 ? r.name : `${r.name} (#${n})`;
       const reason = EXPECTED_FAILURES[f]?.[r.name];
-      if (reason !== undefined) {
-        test(`[expected failure: ${reason}] ${name}`, () => {
-          expect(r.status).toBe("fail");
-        });
-      } else {
-        test(name, () => {
-          if (r.status === "fail") throw new Error(r.message);
-        });
-      }
+      test(name, () => {
+        if (reason !== undefined) {
+          if (r.name === NO_IMPORT_LOAD) {
+            expect(r).toMatchObject({ status: "TIMEOUT", message: "promise_test timed out" });
+          } else {
+            expect(r.status, reason).toBe("FAIL");
+            if (required !== undefined) expect(r.message, reason).toMatch(/^AssertionError:/);
+          }
+        } else if (r.status !== "PASS") {
+          throw new Error(`${r.status}: ${r.message}`);
+        }
+      });
     }
   });
 }

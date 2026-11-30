@@ -16,7 +16,7 @@ import { beforeEach, describe, expect, test } from "vitest";
 import { createWindow } from "../../src/index.ts";
 import { Document } from "../../src/nodes/Document.ts";
 import type { Element } from "../../src/nodes/Element.ts";
-import { getHTML, serializeXML } from "../../src/serializer/index.ts";
+import { getHTML, serializeChildren, serializeXML } from "../../src/serializer/index.ts";
 import { parseDocument, parseFragment, parseXML, PARSERERROR_NS, setHTMLUnsafe } from "../../src/parser/index.ts";
 import { $contentType, $impl } from "../../src/keys.ts";
 
@@ -44,14 +44,21 @@ describe("HTML fragment serialization — https://html.spec.whatwg.org/#serialis
   });
 
   test("elements that serialize as void get no end tag and no children", () => {
-    expect(div("<br><img src=x><input><hr><wbr>").innerHTML).toBe('<br><img src="x"><input><hr><wbr>');
+    const el = div("<br><img src=x><input><hr><wbr>");
+    const br = el.firstElementChild!;
+    br.append("omitted text");
+    expect(br.innerHTML).toBe("");
+    expect(el.innerHTML).toBe('<br><img src="x"><input><hr><wbr>');
   });
 
-  test("text in raw text parents (script, style, xmp, iframe, noembed, noframes, plaintext) is literal", () => {
-    expect(div("<script>a < b && c</script><style>p > a {}</style>").innerHTML).toBe(
-      "<script>a < b && c</script><style>p > a {}</style>",
-    );
-  });
+  test.each(["script", "style", "xmp", "iframe", "noembed", "noframes", "plaintext"])(
+    "text under a %s element is serialized literally",
+    (tag) => {
+      const el = document.createElement(tag);
+      el.append("a < b && c > d");
+      expect(el.outerHTML).toBe(`<${tag}>a < b && c > d</${tag}>`);
+    },
+  );
 
   test("noscript text is escaped: scripting is disabled for the node", () => {
     const el = document.createElement("noscript");
@@ -74,15 +81,17 @@ describe("HTML fragment serialization — https://html.spec.whatwg.org/#serialis
     el.appendChild(document.createProcessingInstruction("t", "d"));
     expect(el.innerHTML).toBe("<!--c--><?t d?>");
     const doc = document.implementation.createHTMLDocument("x");
-    expect(
-      (doc as unknown as Document)[$impl].first?.node &&
-        (doc.documentElement as Element).outerHTML.startsWith("<html>"),
-    ).toBe(true);
+    expect(serializeChildren(doc[$impl])).toBe(
+      "<!DOCTYPE html><html><head><title>x</title></head><body></body></html>",
+    );
   });
 
-  test("no extra U+000A is serialized for pre/textarea/listing (the parser dropped it)", () => {
-    expect(div("<pre>\n\nx</pre>").innerHTML).toBe("<pre>\nx</pre>");
-  });
+  test.each(["pre", "textarea", "listing"])(
+    "parsing drops the first newline in %s and serialization keeps the second",
+    (tag) => {
+      expect(div(`<${tag}>\n\nx</${tag}>`).innerHTML).toBe(`<${tag}>\nx</${tag}>`);
+    },
+  );
 
   test("outerHTML of an element includes the element itself", () => {
     expect(div("<span id=a>x</span>").firstElementChild!.outerHTML).toBe('<span id="a">x</span>');

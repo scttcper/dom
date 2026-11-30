@@ -19,7 +19,7 @@
  * Where jsdom's engine (@asamuzakjp/dom-selector) implements a pseudo-class, the same markup is
  * queried on it too, since suites were written against it.
  */
-import { beforeEach, describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { JSDOM } from "jsdom";
 import { createWindow } from "@ctrl/dom";
 
@@ -29,6 +29,9 @@ let doc: any;
 beforeEach(() => {
   win = createWindow({ url: "https://example.com/page" } as any);
   doc = win.document;
+});
+afterEach(() => {
+  win.close();
 });
 
 const ids = (list: ArrayLike<any>) => Array.from(list, (e: any) => e.id);
@@ -101,12 +104,9 @@ describe("media playback state — https://html.spec.whatwg.org/#selector-playin
 describe(":dir() with dir=auto — https://html.spec.whatwg.org/#auto-directionality", () => {
   test("the first strong character of the contained text decides; neutral text inherits from the parent (https://html.spec.whatwg.org/#contained-text-auto-directionality)", () => {
     doc.body.innerHTML = `<div dir=rtl><p id=n dir=auto>123 ...</p></div><p id=h dir=auto>1 שלום abc</p><p id=l dir=auto><bdi>שלום</bdi>abc</p><p id=s dir=auto><script>שלום</script>abc</p>`;
-    expect(["n", "h", "l", "s"].map((id) => ($(id).matches(":dir(rtl)") ? "rtl" : "ltr"))).toEqual([
-      "rtl",
-      "rtl",
-      "ltr",
-      "ltr",
-    ]);
+    const paragraphs = ["n", "h", "l", "s"].map($);
+    expect(ids(paragraphs.filter((p) => p.matches(":dir(rtl)")))).toEqual(["n", "h"]);
+    expect(ids(paragraphs.filter((p) => p.matches(":dir(ltr)")))).toEqual(["l", "s"]);
   });
 
   test("text controls with dir=auto use their value (https://html.spec.whatwg.org/#auto-directionality-form-associated-elements)", () => {

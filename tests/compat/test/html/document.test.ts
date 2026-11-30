@@ -11,11 +11,12 @@
  *                                         https://html.spec.whatwg.org/#dom-document-hidden
  *   - DOM tree accessors (head, body, images, links, forms, scripts, getElementsByName, currentScript):
  *                                         https://html.spec.whatwg.org/#dom-tree-accessors
+ *   - document.currentScript:             https://html.spec.whatwg.org/#dom-document-currentscript
  *   - document.location:                  https://html.spec.whatwg.org/#dom-document-location
  *
  * Analytics, visibility-aware polling hooks and tab-focus logic read these.
  */
-import { describe } from "vitest";
+import { beforeEach, describe, vi } from "vitest";
 import { describeNode, differential, type AnyWindow } from "../../src/harness.ts";
 
 const names = (list: ArrayLike<AnyWindow>) => Array.from(list).map(describeNode);
@@ -38,14 +39,28 @@ describe("resource metadata — https://html.spec.whatwg.org/#resource-metadata-
     };
   });
 
-  differential("lastModified is the current local time as MM/DD/YYYY hh:mm:ss", (w) => {
-    return /^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}:\d{2}$/.test(w.document.lastModified);
-  });
-
   differential("documents without a browsing context: location is null", (w) => {
     const other = w.document.implementation.createHTMLDocument("t");
     return { location: other.location, readyState: other.readyState, title: other.title };
   });
+});
+
+describe("lastModified — https://html.spec.whatwg.org/#dom-document-lastmodified", () => {
+  beforeEach(() => {
+    // Keep local time distinct from UTC even when the runner starts in UTC.
+    vi.stubEnv("TZ", "Etc/GMT+8");
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2025-01-02T03:04:05Z"));
+    return () => {
+      vi.useRealTimers();
+      vi.unstubAllEnvs();
+    };
+  });
+
+  differential(
+    "with no modification date, returns the current local time as MM/DD/YYYY hh:mm:ss",
+    (w) => w.document.lastModified,
+  );
 });
 
 describe("DOM tree accessors — https://html.spec.whatwg.org/#dom-tree-accessors", () => {
@@ -83,18 +98,21 @@ describe("DOM tree accessors — https://html.spec.whatwg.org/#dom-tree-accessor
   differential("images, embeds/plugins, links, forms and scripts are live collections in tree order", (w) => {
     const d = w.document;
     d.body.innerHTML = `<img id=i1><a href=x id=a1></a><a id=noHref></a><area href=y id=ar><form id=f></form><embed id=e><script id=s></script><img id=i2>`;
-    const images = d.images;
-    const snapshot = {
+    const { images, links, forms, scripts, embeds, plugins } = d;
+    const snapshot = () => ({
       images: names(images),
-      links: names(d.links),
-      forms: names(d.forms),
-      scripts: names(d.scripts),
-      embeds: names(d.embeds),
-      plugins: names(d.plugins),
-      sameObject: d.images === images,
-    };
-    d.body.appendChild(d.createElement("img")).id = "i3";
-    return { ...snapshot, liveImages: images.length };
+      links: names(links),
+      forms: names(forms),
+      scripts: names(scripts),
+      embeds: names(embeds),
+      plugins: names(plugins),
+    });
+    const before = snapshot();
+    d.body.insertAdjacentHTML(
+      "afterbegin",
+      "<img id=i0><a href=z id=a0></a><form id=f0></form><embed id=e0><script id=s0></script>",
+    );
+    return { before, after: snapshot(), sameObject: d.images === images };
   });
 
   differential("getElementsByName matches the name attribute on any HTML element, live", (w) => {

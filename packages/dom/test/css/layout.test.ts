@@ -247,11 +247,18 @@ describe("flex containers — https://drafts.csswg.org/css-flexbox-1/#layout-alg
     expect(rect($("#c"))).toEqual([280, 0, 320, 100]);
   });
 
-  test("row: flex-shrink shrinks overflowing items in proportion to their base size", () => {
+  test("row: an item with flex-shrink: 0 keeps its base size when the row overflows", () => {
     const { $ } = lite(
       `<div style="display:flex;width:300px"><div id=a style="width:200px;height:1px"></div><div id=b style="width:200px;height:1px;flex-shrink:0"></div></div>`,
     );
     expect([$("#a").offsetWidth, $("#b").offsetWidth]).toEqual([100, 200]);
+  });
+
+  test("row: two items with equal flex-shrink absorb negative free space in proportion to their base sizes", () => {
+    const { $ } = lite(
+      `<div style="display:flex;width:300px"><div id=a style="flex:0 1 300px;height:1px"></div><div id=b style="flex:0 1 150px;height:1px"></div></div>`,
+    );
+    expect([$("#a").offsetWidth, $("#b").offsetWidth]).toEqual([200, 100]);
   });
 
   test("row with indefinite height: the line is as tall as the tallest item and auto-height items stretch to it", () => {
@@ -488,12 +495,25 @@ describe("ResizeObserver — https://drafts.csswg.org/resize-observer/#broadcast
         e.devicePixelContentBoxSize[0].inlineSize,
       ]);
     });
-    ro.observe($("#a") as never);
-    expect(calls).toEqual([]); // delivered after the current task's microtasks, not synchronously
-    await Promise.resolve();
-    expect(calls).toEqual([
-      [true, true, { x: 5, y: 5, width: 100, height: 40, top: 5, right: 105, bottom: 45, left: 5 }, 112, 52, 100, 200],
-    ]);
+    try {
+      ro.observe($("#a") as never);
+      expect(calls).toEqual([]); // delivered in a microtask
+      await Promise.resolve();
+      expect(calls).toEqual([
+        [
+          true,
+          true,
+          { x: 5, y: 5, width: 100, height: 40, top: 5, right: 105, bottom: 45, left: 5 },
+          112,
+          52,
+          100,
+          200,
+        ],
+      ]);
+    } finally {
+      ro.disconnect();
+      window.close();
+    }
   });
 
   test("no entry while the observed box size is unchanged; a change is delivered after the next layout", async () => {
@@ -515,14 +535,43 @@ describe("ResizeObserver — https://drafts.csswg.org/resize-observer/#broadcast
     ro.disconnect();
   });
 
-  test("unobserve()/disconnect() stop delivery", async () => {
-    const { $ } = lite(`<div id=a style="height:40px"></div>`);
+  test("unobserve() cancels a pending initial entry", async () => {
+    const { window, $ } = lite(`<div id=a style="height:40px"></div>`);
     let calls = 0;
     const ro = new ResizeObserver(() => calls++);
-    ro.observe($("#a") as never);
-    ro.unobserve($("#a") as never);
-    await Promise.resolve();
-    expect(calls).toBe(0);
+    try {
+      ro.observe($("#a") as never);
+      ro.unobserve($("#a") as never);
+      await Promise.resolve();
+      expect(calls).toBe(0);
+    } finally {
+      ro.disconnect();
+      window.close();
+    }
+  });
+
+  test.each(["unobserve", "disconnect"] as const)("%s() stops delivery after an initial entry", async (method) => {
+    const { window, $ } = lite(`<div id=a style="height:40px"></div>`);
+    const target = $("#a");
+    const heights: number[] = [];
+    const ro = new ResizeObserver((entries) => {
+      for (const entry of entries) heights.push((entry as { contentRect: Rect }).contentRect.height);
+    });
+    try {
+      ro.observe(target as never);
+      await Promise.resolve();
+      expect(heights).toEqual([40]);
+
+      if (method === "unobserve") ro.unobserve(target as never);
+      else ro.disconnect();
+      target.style.height = "60px";
+      expect(target.offsetHeight).toBe(60);
+      await Promise.resolve();
+      expect(heights).toEqual([40]);
+    } finally {
+      ro.disconnect();
+      window.close();
+    }
   });
 
   test("an observer shared by two documents keeps delivering for the remaining document", async () => {
@@ -534,16 +583,22 @@ describe("ResizeObserver — https://drafts.csswg.org/resize-observer/#broadcast
     const ro = new ResizeObserver((entries) => {
       for (const e of entries) sizes.push((e as { contentRect: Rect }).contentRect.height);
     });
-    ro.observe(a as never);
-    ro.observe(b as never);
-    await Promise.resolve();
-    ro.unobserve(a as never);
-    b.style.height = "30px";
-    void b.offsetHeight;
-    await Promise.resolve();
-    ro.disconnect();
-    ro.observe(a as never);
-    await Promise.resolve();
-    expect(sizes).toEqual([10, 20, 30, 10]);
+    try {
+      ro.observe(a as never);
+      ro.observe(b as never);
+      await Promise.resolve();
+      ro.unobserve(a as never);
+      b.style.height = "30px";
+      void b.offsetHeight;
+      await Promise.resolve();
+      ro.disconnect();
+      ro.observe(a as never);
+      await Promise.resolve();
+      expect(sizes).toEqual([10, 20, 30, 10]);
+    } finally {
+      ro.disconnect();
+      second.window.close();
+      first.window.close();
+    }
   });
 });

@@ -2,7 +2,7 @@
  * @ctrl/dom/jest-dom's toHaveStyle reads each expected property straight from the cascade
  * (src/matchers/style.ts `isSubsetImpl`) instead of through a computed style declaration, so it
  * maps the spelling the expectation uses to a property name itself. Every spelling a
- * CSSStyleDeclaration accepts has to answer as stock @testing-library/jest-dom@7.0.1 does on the
+ * CSSStyleDeclaration accepts has to answer as stock @testing-library/jest-dom@8.0.0 does on the
  * same element, which looks the name up on `getComputedStyle(element)`.
  *
  * Upstream: https://github.com/testing-library/jest-dom/blob/v7.0.1/src/to-have-style.js
@@ -11,6 +11,8 @@
  *   CSSOM IDL attribute to CSS property — https://drafts.csswg.org/cssom/#idl-attribute-to-css-property
  *   CSSOM getPropertyValue (ASCII lowercases the name) — https://drafts.csswg.org/cssom/#dom-cssstyledeclaration-getpropertyvalue
  *   Compat: -webkit- property aliases — https://compat.spec.whatwg.org/#css-simple-aliases
+ *
+ * @vitest-environment ctrl-dom
  */
 import { describe, expect, test } from "vitest";
 import * as stock from "@testing-library/jest-dom/matchers";

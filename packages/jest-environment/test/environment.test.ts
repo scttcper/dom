@@ -22,7 +22,8 @@
  */
 import { channel } from "node:diagnostics_channel";
 import { createServer } from "node:http";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
+import { HTMLElement } from "@ctrl/dom";
 import CtrlDomEnvironment from "../src/index.ts";
 
 type AnyGlobal = Record<string, any>;
@@ -214,33 +215,42 @@ describe("compat profiles — @ctrl/dom src/window/compat.ts", () => {
     });
   });
 
+  const proto = HTMLElement.prototype;
+  const descriptors = () => ["inert", "onpointerdown"].map((name) => Object.getOwnPropertyDescriptor(proto, name));
+
   test("files with different profiles in one worker each see their own prototypes (teardown restores the baseline)", async () => {
-    await withEnvironment({ compat: "modern" }, (_env, global) => {
-      expect("inert" in global.HTMLElement.prototype).toBe(true);
-    });
     await withEnvironment({}, (_env, global) => {
-      expect("inert" in global.HTMLElement.prototype).toBe(false);
-      expect("onpointerdown" in global.HTMLElement.prototype).toBe(false);
+      expect(global.HTMLElement.prototype).toBe(proto);
+      expect("inert" in proto).toBe(false);
+      expect("onpointerdown" in proto).toBe(false);
     });
+    const baseline = descriptors();
+    await withEnvironment({ compat: "modern" }, (_env, global) => {
+      expect(global.HTMLElement.prototype).toBe(proto);
+      expect("inert" in proto).toBe(true);
+    });
+    expect(descriptors()).toEqual(baseline);
     await withEnvironment({ compat: "jsdom-30" }, (_env, global) => {
-      expect("inert" in global.HTMLElement.prototype).toBe(false);
-      expect("onpointerdown" in global.HTMLElement.prototype).toBe(true);
+      expect(global.HTMLElement.prototype).toBe(proto);
+      expect("inert" in proto).toBe(false);
+      expect("onpointerdown" in proto).toBe(true);
     });
+    expect(descriptors()).toEqual(baseline);
   });
 
   test("a later file's profile adds back members an earlier jsdom-26 file removed, and its teardown takes them off again", async () => {
     await withEnvironment({}, (_env, global) => {
-      expect("onpointerdown" in global.HTMLElement.prototype).toBe(false);
+      expect(global.HTMLElement.prototype).toBe(proto);
+      expect("onpointerdown" in proto).toBe(false);
     });
+    const baseline = descriptors();
     await withEnvironment({ compat: "modern" }, (_env, global) => {
-      expect("inert" in global.HTMLElement.prototype).toBe(true);
-      expect("onpointerdown" in global.HTMLElement.prototype).toBe(true);
+      expect(global.HTMLElement.prototype).toBe(proto);
+      expect("inert" in proto).toBe(true);
+      expect("onpointerdown" in proto).toBe(true);
       expect(typeof global.document.body.onpointerdown).toBe("object");
     });
-    await withEnvironment({}, (_env, global) => {
-      expect("inert" in global.HTMLElement.prototype).toBe(false);
-      expect("onpointerdown" in global.HTMLElement.prototype).toBe(false);
-    });
+    expect(descriptors()).toEqual(baseline);
   });
 });
 
@@ -257,13 +267,16 @@ describe("interface isolation — definitions on shared interface objects stay u
 });
 
 describe('@ctrl/sentry-tests\' failure reports (its "sentry-tests:failure" channel)', () => {
-  test("a failure in this environment's document gets the accessibility snapshot and the clock; another document's, and any after teardown, get nothing", async () => {
-    const env = environment();
-    await env.setup();
-    const global = env.global as AnyGlobal;
-    // As the Testing Library a test file loads does, against the environment's DOM instance.
-    await import("@ctrl/dom/testing-library");
-    global.document.body.innerHTML = "<button>Save</button>";
+  test("attaches diagnostics only for its own document and unsubscribes at teardown", async ({ onTestFinished }) => {
+    const failures = channel("sentry-tests:failure");
+    // Node swaps the channel's prototype as the first subscriber joins or the last leaves.
+    const keepActive = () => {};
+    failures.subscribe(keepActive);
+    onTestFinished(() => {
+      failures.unsubscribe(keepActive);
+    });
+    using subscribe = vi.spyOn(failures, "subscribe");
+    using unsubscribe = vi.spyOn(failures, "unsubscribe");
     const publish = (document: unknown) => {
       const message = {
         test: "saves",
@@ -273,16 +286,27 @@ describe('@ctrl/sentry-tests\' failure reports (its "sentry-tests:failure" chann
         contexts: {} as Record<string, unknown>,
         waitUntil() {},
       };
-      channel("sentry-tests:failure").publish(message);
+      failures.publish(message);
       return message;
     };
-    const ours = publish(global.document);
-    expect(ours.attachments.map((a) => a.filename)).toEqual(["accessibility-snapshot.txt"]);
-    expect(ours.attachments[0].data).toContain('button "Save"');
-    expect(ours.contexts.clock).toEqual({ skipped_ms: 0, pending_timers: 0 });
-    expect(publish({ body: {} }).attachments).toEqual([]);
-    const document = global.document;
-    await env.teardown();
-    expect(publish(document).attachments).toEqual([]);
+    let document: unknown;
+    try {
+      await withEnvironment({}, async (_env, global) => {
+        document = global.document;
+        // As the Testing Library a test file loads does, against the environment's DOM instance.
+        await import("@ctrl/dom/testing-library");
+        global.document.body.innerHTML = "<button>Save</button>";
+        const ours = publish(document);
+        expect(ours.attachments.map((a) => a.filename)).toEqual(["accessibility-snapshot.txt"]);
+        expect(ours.attachments[0].data).toContain('button "Save"');
+        expect(ours.contexts.clock).toEqual({ skipped_ms: 0, pending_timers: 0 });
+        expect(publish({ body: {} }).attachments).toEqual([]);
+      });
+      expect(subscribe).toHaveBeenCalledTimes(1);
+      expect(unsubscribe).toHaveBeenCalledExactlyOnceWith(subscribe.mock.calls[0][0]);
+      expect(publish(document).attachments).toEqual([]);
+    } finally {
+      for (const [listener] of subscribe.mock.calls) failures.unsubscribe(listener);
+    }
   });
 });

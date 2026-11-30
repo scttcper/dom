@@ -12,6 +12,10 @@
  * (https://github.com/web-platform-tests/wpt/tree/master/css/selectors/parsing) into
  * wpt/css-selectors-parsing.json: test_valid_selector → must parse and serialize to the expected
  * form; test_invalid_selector → must fail to parse.
+ * This extraction exercises the internal parser and serializer directly. The original WPT
+ * fixtures in wpt-selectors.test.ts exercise stylesheet insertion, querySelector and
+ * CSS.supports("selector(...)"). The extracted forgivingOnly flag describes CSS.supports
+ * behavior in the upstream helper.
  */
 import { describe, expect, test } from "vitest";
 import { parseSelectorList, tokenize, SelectorParser, type Simple } from "../../src/selectors/parser.ts";
@@ -33,7 +37,6 @@ interface ParsingCase {
   valid: boolean;
   selector: string;
   serialized?: string | string[];
-  forgivingOnly?: boolean;
 }
 
 // Intentional skips (each with the reason):
@@ -42,7 +45,7 @@ const SKIP_FILES = new Set([
   "parse-has-slotted.tentative.html",
 ]);
 
-describe("WPT css/selectors/parsing — https://drafts.csswg.org/selectors-4/#grammar", () => {
+describe("internal parsing and serialization with WPT css/selectors/parsing cases — https://drafts.csswg.org/selectors-4/#grammar", () => {
   for (const c of cases as ParsingCase[]) {
     if (SKIP_FILES.has(c.file)) continue;
     if (c.valid) {

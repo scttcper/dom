@@ -73,8 +73,12 @@ describe("non-HTML namespaces — https://dom.spec.whatwg.org/#concept-create-el
   test("SVG elements get their SVG interface, unknown SVG names SVGElement", () => {
     const svg = "http://www.w3.org/2000/svg";
     expect(document.createElementNS(svg, "svg")).toBeInstanceOf(window.SVGSVGElement);
-    expect(document.createElementNS(svg, "rect")).toBeInstanceOf(window.SVGGeometryElement);
-    expect(document.createElementNS(svg, "g")).toBeInstanceOf(window.SVGGraphicsElement);
+    const rect = document.createElementNS(svg, "rect");
+    expect(rect).toBeInstanceOf(window.SVGRectElement);
+    expect(rect).toBeInstanceOf(window.SVGGeometryElement);
+    const group = document.createElementNS(svg, "g");
+    expect(group).toBeInstanceOf(window.SVGGElement);
+    expect(group).toBeInstanceOf(window.SVGGraphicsElement);
     expect(Object.prototype.toString.call(document.createElementNS(svg, "nope"))).toBe("[object SVGElement]");
   });
 

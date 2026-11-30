@@ -44,7 +44,7 @@ describeCtrlDom("canonicalColor — https://drafts.csswg.org/css-color-4/#color-
   });
 });
 
-describeCtrlDom("toHaveStyle color serialization independence", () => {
+describeCtrlDom("toHaveStyle color serialization — https://drafts.csswg.org/css-color-4/#color-syntax", () => {
   const ctx = {
     isNot: false,
     equals: Object.is,
@@ -63,11 +63,16 @@ describeCtrlDom("toHaveStyle color serialization independence", () => {
 
   test("failure messages print the raw (unconverted) values", () => {
     const el = document.body.appendChild(document.createElement("div"));
-    el.style.color = "green";
-    const result = (matchers.toHaveStyle as any).call(ctx, el, { color: "red" });
-    expect(result.pass).toBe(false);
-    expect(result.message()).toContain("color: red;");
-    expect(result.message()).not.toContain("255");
-    el.remove();
+    try {
+      el.style.color = "green";
+      const received = el.ownerDocument.defaultView.getComputedStyle(el).getPropertyValue("color");
+      const result = (matchers.toHaveStyle as any).call(ctx, el, { color: "red" });
+      expect(result.pass).toBe(false);
+      const message = result.message();
+      expect(message).toContain("- color: red;");
+      expect(message).toContain(`+ color: ${received};`);
+    } finally {
+      el.remove();
+    }
   });
 });

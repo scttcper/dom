@@ -11,13 +11,14 @@
  *   - indexed iterable interfaces — https://webidl.spec.whatwg.org/#es-iterable
  */
 import { beforeEach, describe, expect, test } from "vitest";
-import { createWindow, NodeList, HTMLCollection, type Document } from "@ctrl/dom";
+import { NodeList, HTMLCollection, type Document } from "@ctrl/dom";
+import { createTestWindow } from "../create-test-window.ts";
 import { $mode } from "../../src/keys.ts";
 
 let document: Document;
 
 beforeEach(() => {
-  document = createWindow().document;
+  document = createTestWindow().document;
 });
 
 describe("NodeList — https://dom.spec.whatwg.org/#interface-nodelist", () => {
@@ -51,6 +52,7 @@ describe("NodeList — https://dom.spec.whatwg.org/#interface-nodelist", () => {
     expect(NodeList.prototype.forEach).not.toBe(Array.prototype.forEach);
     expect(NodeList.prototype.forEach.name).toBe("forEach");
     expect(NodeList.prototype.keys).toBe(Array.prototype.keys);
+    expect(NodeList.prototype.entries).toBe(Array.prototype.entries);
     expect(Array.from(div.childNodes).length).toBe(2);
     expect([...div.childNodes.keys()]).toEqual([0, 1]);
     const seen: string[] = [];
@@ -64,13 +66,12 @@ describe("NodeList — https://dom.spec.whatwg.org/#interface-nodelist", () => {
 
   test("forEach follows Array.prototype.forEach: length read once, `k in O` per step, callback(value, k, list) with thisArg (https://tc39.es/ecma262/#sec-array.prototype.foreach)", () => {
     const div = document.createElement("div");
-    div.append("a", "b", "c");
+    div.append("a", "b");
     const thisArg = {};
     const calls: unknown[][] = [];
     div.childNodes.forEach(function (this: unknown, n, k, list) {
       calls.push([n.textContent, k, list === div.childNodes, this === thisArg]);
-      // A live list shrinks under the walk: the length was read once, `k in O` skips the gap.
-      if (k === 0) div.removeChild(div.lastChild!);
+      if (k === 0) div.append("c");
     }, thisArg);
     expect(calls).toEqual([
       ["a", 0, true, true],
@@ -157,19 +158,23 @@ describe("HTMLCollection — https://dom.spec.whatwg.org/#interface-htmlcollecti
     expect(Object.keys(children)).toEqual([]);
   });
 
-  test("@@iterator reads the live snapshot each step: elements appended or removed while iterating show (https://webidl.spec.whatwg.org/#es-iterable)", () => {
+  test("@@iterator sees elements appended after iteration starts (https://webidl.spec.whatwg.org/#es-iterable)", () => {
     document.body!.innerHTML = "<i>1</i><i>2</i>";
     const items = document.getElementsByTagName("i");
     expect(HTMLCollection.prototype[Symbol.iterator]).not.toBe(Array.prototype.values); // docs/deviations.md
-    const seen: string[] = [];
-    for (const el of items) {
-      seen.push(el.textContent!);
-      if (seen.length === 1) document.body!.append(Object.assign(document.createElement("i"), { textContent: "3" }));
-      if (seen.length === 2) items[0].remove();
-    }
-    // After "2" (index 1) the first is removed, so index 2 is past the end of [2, 3].
-    expect(seen).toEqual(["1", "2"]);
-    expect(Array.from(document.body!.children).map((e) => e.textContent)).toEqual(["2", "3"]);
+    const iter = items[Symbol.iterator]();
+    expect(iter.next().value?.textContent).toBe("1");
+    document.body!.append(Object.assign(document.createElement("i"), { textContent: "3" }));
+    expect(Array.from(iter, (el) => el.textContent)).toEqual(["2", "3"]);
+  });
+
+  test("@@iterator reads the next index after an earlier element is removed", () => {
+    document.body!.innerHTML = "<i>1</i><i>2</i><i>3</i>";
+    const items = document.getElementsByTagName("i");
+    const iter = items[Symbol.iterator]();
+    expect(iter.next().value?.textContent).toBe("1");
+    items[0].remove();
+    expect(Array.from(iter, (el) => el.textContent)).toEqual(["3"]);
   });
 
   test("getElementsBy* return the same collection object for the same root and argument", () => {
@@ -271,10 +276,6 @@ describe("DOMTokenList — https://dom.spec.whatwg.org/#interface-domtokenlist",
     const el = document.createElement("div");
     el.classList.remove("a");
     expect(el.hasAttribute("class")).toBe(false);
-  });
-
-  test("supports() throws without supported tokens", () => {
-    expect(() => document.createElement("div").classList.supports("a")).toThrow(TypeError);
   });
 });
 

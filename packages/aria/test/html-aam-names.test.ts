@@ -14,8 +14,11 @@
 import { describe, expect, test } from "vitest";
 import { both, testNode } from "./helpers.ts";
 
-function expectName(html: string, expected: string): void {
-  expect(both(html, (api, doc) => api.name(testNode(doc)))).toEqual({ "ctrl-dom": expected, upstream: expected });
+function expectName(html: string, expected: string, options?: { hidden?: boolean }): void {
+  expect(both(html, (api, doc) => api.name(testNode(doc), options))).toEqual({
+    "ctrl-dom": expected,
+    upstream: expected,
+  });
 }
 
 function expectDescription(html: string, expected: string): void {
@@ -133,7 +136,10 @@ describe(`4.1.7 other form elements — ${AAM}#other-form-elements-accessible-na
   });
 
   test("a hidden input is not labelable and has no name from <label>", () => {
-    expectName(`<label for="h">Token</label><input data-test id="h" type="hidden">`, "");
+    const html = `<label for="h">Token</label><input data-test id="h" type="hidden">`;
+    expectName(html, "");
+    // Include hidden nodes so name computation reaches the native label lookup.
+    expectName(html, "", { hidden: true });
   });
 });
 
@@ -145,8 +151,8 @@ describe(`4.1.8 summary element — ${AAM}#summary-element-accessible-name-compu
 });
 
 describe(`4.1.9 figure element — ${AAM}#figure-element-accessible-name-computation`, () => {
-  test("oracle: figcaption is not a name source", () => {
-    // HTML-AAM names a figure from its first figcaption child.
+  test("a figure's name ignores an unreferenced figcaption", () => {
+    // HTML-AAM includes figcaption in the computation only when explicitly referenced.
     expectName(`<figure data-test><img alt="x"><figcaption>Caption</figcaption></figure>`, "");
     expectName(`<figure data-test aria-label="Fig 1"><figcaption>Caption</figcaption></figure>`, "Fig 1");
   });

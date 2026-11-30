@@ -85,7 +85,7 @@ describe("DOMStringMap — https://html.spec.whatwg.org/#domstringmap", () => {
     return { same: ds === el.dataset, late: ds.late, has: "late" in ds };
   });
 
-  differential("dataset works on SVG and MathML elements (HTMLOrSVGElement)", (w) => {
+  differential("SVG dataset writes and reads data attributes", (w) => {
     const svg = w.document.createElementNS("http://www.w3.org/2000/svg", "svg");
     svg.dataset.k = "v";
     return { attr: svg.getAttribute("data-k"), read: svg.dataset.k };

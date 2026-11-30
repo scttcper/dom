@@ -151,10 +151,12 @@ line2</textarea>
     formData(w, "<form><output name=o>out</output><object name=ob></object><input name=a value=1></form>"),
   );
 
-  differential("textarea newlines and CR are normalized in the entry list", (w) => {
-    w.document.body.innerHTML = "<form><textarea name=t></textarea><input name=i></form>";
-    w.document.querySelector("textarea").value = "a\r\nb\rc";
-    return entries(new w.FormData(w.document.querySelector("form")));
+  differential("hard wrapping inserts line breaks in the textarea entry and preserves its API value", (w) => {
+    w.document.body.innerHTML = "<form><textarea name=t wrap=hard cols=3></textarea></form>";
+    const textarea = w.document.querySelector("textarea");
+    textarea.value = "abcdefg";
+    const formEntries = entries(new w.FormData(w.document.querySelector("form")));
+    return { formEntries, value: textarea.value };
   });
 });
 

@@ -21,7 +21,7 @@
  *   CSS UI 4 pointer-events — https://drafts.csswg.org/css-ui-4/#pointer-events-control
  *   HTML §15.3 rendering, the UA style sheet — https://html.spec.whatwg.org/#rendering
  */
-import { describe, expect, test } from "vitest";
+import { describe, expect, onTestFinished, test } from "vitest";
 import { JSDOM } from "jsdom";
 import { createWindow } from "@ctrl/dom";
 import {
@@ -174,12 +174,9 @@ describe("answers without a style record equal the full cascade's — https://dr
     mutate: boolean;
   }
 
-  /**
-   * The answers for every element of BODY (and one in a shadow tree) as `#id question: answer`
-   * lines, under the author sheet `css`, with FULL_CASCADE in a second sheet when `fullCascade`.
-   */
-  function answers(css: string, options: Variant, fullCascade = false): string[] {
+  function fixture(css: string, options: Variant, fullCascade: boolean) {
     const window: any = createWindow();
+    onTestFinished(() => window.close());
     const document = window.document;
     if (css !== "") document.head.appendChild(document.createElement("style")).textContent = css;
     if (fullCascade) document.head.appendChild(document.createElement("style")).textContent = FULL_CASCADE;
@@ -202,6 +199,15 @@ describe("answers without a style record equal the full cascade's — https://dr
         if (first?.style !== undefined) first.style.setProperty("pointer-events", "none");
       }
     }
+    return { window, document, shadow };
+  }
+
+  /**
+   * The answers for every element of BODY (and one in a shadow tree) as `#id question: answer`
+   * lines, under the author sheet `css`, with FULL_CASCADE in a second sheet when `fullCascade`.
+   */
+  function answers(css: string, options: Variant, fullCascade = false): string[] {
+    const { window, document, shadow } = fixture(css, options, fullCascade);
     const out: string[] = [];
     const elements = [...document.body.querySelectorAll("[id]"), shadow.getElementById("in-shadow")];
     for (const el of elements) {
@@ -227,35 +233,67 @@ describe("answers without a style record equal the full cascade's — https://dr
   }
 
   /** The lines of `answers` that differ once the full cascade is forced: `line (full cascade: answer)`. */
-  function shortcutsThatDiffer(css: string, variant: Variant): string[] {
-    const fast = answers(css, variant);
-    const full = answers(css, variant, true);
+  function differencesWithFullCascade(actual: string[], full: string[]): string[] {
     const differing: string[] = [];
+    expect(actual).toHaveLength(full.length);
     for (let i = 0; i < full.length; i++) {
-      if (fast[i] !== full[i]) differing.push(`${fast[i]} (full cascade: ${full[i]})`);
+      if (actual[i] !== full[i]) differing.push(`${actual[i]} (full cascade: ${full[i]})`);
     }
-    expect(fast).toHaveLength(full.length);
     return differing;
   }
 
-  const VARIANTS: Variant[] = [
+  const SHORTCUT_VARIANTS: Variant[] = [
     { shadowSheet: false, mutate: false },
     { shadowSheet: false, mutate: true },
-    { shadowSheet: true, mutate: false },
-    { shadowSheet: true, mutate: true },
   ];
 
   test.each(Object.keys(SHEETS))(
     "%s: every element answers as it does once unmatched rules force the full cascade",
     (name) => {
-      for (const variant of VARIANTS) {
-        expect(shortcutsThatDiffer(SHEETS[name], variant), JSON.stringify(variant)).toEqual([]);
+      for (const variant of SHORTCUT_VARIANTS) {
+        const fast = answers(SHEETS[name], variant);
+        const full = answers(SHEETS[name], variant, true);
+        expect(differencesWithFullCascade(fast, full), `CSSOM edits: ${variant.mutate}`).toEqual([]);
+      }
+    },
+  );
+
+  test("a fresh visibility read allocates a style record only when rules require the full cascade", () => {
+    const css = SHEETS["rules for other properties"];
+    const variant = SHORTCUT_VARIANTS[0];
+    const fast = fixture(css, variant, false).document.getElementById("hide")[$impl];
+    const full = fixture(css, variant, true).document.getElementById("hide")[$impl];
+    expect(computedVisibility(fast)).toBe("visible");
+    expect(fast.cache?.style ?? null).toBeNull();
+    expect(computedVisibility(full)).toBe("visible");
+    expect(full.cache?.style).toBeDefined();
+    expect(full.cache?.style).not.toBeNull();
+  });
+
+  test("a shadow sheet sends a fresh visibility read through the cascade and applies its rule inside the shadow tree", () => {
+    const { shadow } = fixture("", { shadowSheet: true, mutate: false }, false);
+    const inner = shadow.getElementById("in-shadow")[$impl];
+    expect(computedVisibility(inner)).toBe("hidden");
+    expect(inner.cache?.style).toBeDefined();
+    expect(inner.cache?.style).not.toBeNull();
+  });
+
+  test.each(Object.keys(SHEETS))(
+    "%s: shadow-sheet fallback agrees with the cascade forced by unmatched rules",
+    (name) => {
+      for (const mutate of [false, true]) {
+        const variant = { shadowSheet: true, mutate };
+        const actual = answers(SHEETS[name], variant);
+        const full = answers(SHEETS[name], variant, true);
+        expect(differencesWithFullCascade(actual, full), `CSSOM edits: ${mutate}`).toEqual([]);
+        expect(actual).toContain("#in-shadow isDisplayNone: true");
+        expect(actual).toContain("#in-shadow computedVisibility: hidden");
       }
     },
   );
 
   test("the answers are not all defaults: the sheets above change what the hidden element computes to", () => {
-    const hide = (name: string): string[] => answers(SHEETS[name], VARIANTS[0]);
+    const hide = (name: string): string[] => answers(SHEETS[name], SHORTCUT_VARIANTS[0]);
     expect(hide("display: none")).toContain("#hide isDisplayNone: true");
     expect(hide("no sheet")).toContain("#hide isDisplayNone: false");
     expect(hide("minified, display: none after a nested rule")).toContain("#hide isDisplayNone: true");
@@ -265,7 +303,7 @@ describe("answers without a style record equal the full cascade's — https://dr
     expect(hide("opacity")).toContain("#hide computedValue(OPACITY): 0.5");
     expect(hide("@media that does not apply")).toContain("#hide isDisplayNone: false");
     // The CSSOM writes of the `mutate` variant are seen too.
-    const mutated = answers(SHEETS["rules for other properties"], VARIANTS[1]);
+    const mutated = answers(SHEETS["rules for other properties"], SHORTCUT_VARIANTS[1]);
     expect(mutated).toContain("#italic isDisplayNone: true");
     expect(mutated).toContain("#legend isDisplayNone: true");
     expect(mutated).toContain("#heading computedValue(OPACITY): 0.3");
@@ -274,7 +312,7 @@ describe("answers without a style record equal the full cascade's — https://dr
 
   test("tr[hidden] and its cells compute visibility: collapse with or without an author sheet (https://html.spec.whatwg.org/#tables-2)", () => {
     for (const name of ["no sheet", "rules for other properties"]) {
-      const a = answers(SHEETS[name], VARIANTS[0]);
+      const a = answers(SHEETS[name], SHORTCUT_VARIANTS[0]);
       expect(a, name).toContain("#hidden-row computedVisibility: collapse");
       expect(a, name).toContain("#hidden-row-cell visibility: collapse");
     }

@@ -113,10 +113,11 @@ describe("requestAnimationFrame — https://html.spec.whatwg.org/#dom-animationf
     vi.useFakeTimers();
     const spy = vi.fn();
     window.requestAnimationFrame(spy);
+    expect(vi.getTimerCount()).toBe(1);
     window.close();
+    expect(vi.getTimerCount()).toBe(0);
     vi.runAllTimers();
     expect(spy).not.toHaveBeenCalled();
-    expect(vi.getTimerCount()).toBe(0);
   });
 
   test("a throwing callback is reported and does not stop the frame", () => {
@@ -147,12 +148,12 @@ describe("requestAnimationFrame on the idle-skipping clock — https://html.spec
   });
 
   /** The window installed on a scratch global whose timers, Date and performance are a skipping clock (as in the environments). */
-  function onSkippingClock(): Host {
+  function onSkippingClock(clock = new VirtualClock({ skip: true })): Host {
     const g = { Date, performance } as unknown as Record<PropertyKey, unknown>;
     const uninstallGlobals = installGlobals(window, g);
-    const clock = installClock(new VirtualClock({ skip: true }), g);
+    const installedClock = installClock(clock, g);
     restore = () => {
-      clock.uninstall();
+      installedClock.uninstall();
       uninstallGlobals();
     };
     return g as unknown as Host;
@@ -176,7 +177,9 @@ describe("requestAnimationFrame on the idle-skipping clock — https://html.spec
   });
 
   test("a frame requested by a frame callback (an animation loop) runs one 16 ms frame later", async () => {
-    onSkippingClock();
+    const clock = new VirtualClock({ skip: true });
+    using schedule = vi.spyOn(clock, "schedule");
+    onSkippingClock(clock);
     const times: number[] = [];
     await new Promise<void>((resolve) => {
       const loop = (t: number) => {
@@ -186,6 +189,7 @@ describe("requestAnimationFrame on the idle-skipping clock — https://html.spec
       };
       window.requestAnimationFrame(loop);
     });
+    expect(schedule.mock.calls.slice(1).map(([, delay]) => delay)).toEqual([16, 16, 16]);
     for (let i = 1; i < times.length; i++) expect(times[i] - times[i - 1]).toBeGreaterThanOrEqual(16);
   });
 });
@@ -265,8 +269,13 @@ describe("setTimeout / setInterval — https://html.spec.whatwg.org/#timers", ()
   test("handles are the host's (Node Timeout objects; deviation, docs/deviations.md)", () => {
     const w = window as unknown as Record<string, (...a: unknown[]) => unknown>;
     const handle = w.setTimeout(() => {}, 1000);
-    expect(handle).toBeInstanceOf((setTimeout(() => {}, 0) as object).constructor);
-    w.clearTimeout(handle);
+    const hostHandle = setTimeout(() => {}, 0);
+    try {
+      expect(handle).toBeInstanceOf(hostHandle.constructor);
+    } finally {
+      clearTimeout(hostHandle);
+      w.clearTimeout(handle);
+    }
     expect(w.clearTimeout).toBe(globalThis.clearTimeout);
     expect(w.queueMicrotask).toBe(globalThis.queueMicrotask);
     expect(w.URL).toBe(URL);
@@ -346,7 +355,9 @@ describe("setTimeout / setInterval — https://html.spec.whatwg.org/#timers", ()
     const { setTimeout: st } = window as unknown as { setTimeout: (cb: () => void, ms: number) => unknown };
     const spy = vi.fn();
     st(spy, 1);
+    expect(vi.getTimerCount()).toBe(1);
     window.close();
+    expect(vi.getTimerCount()).toBe(0);
     vi.advanceTimersByTime(10);
     expect(spy).not.toHaveBeenCalled();
   });

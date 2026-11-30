@@ -146,7 +146,7 @@ describe("custom element reactions — https://html.spec.whatwg.org/#custom-elem
   );
 
   differential(
-    "a reaction that triggers more reactions on another element is processed in the same element queue (https://html.spec.whatwg.org/#enqueue-an-element-on-the-appropriate-element-queue)",
+    "a parent's connectedCallback can set an attribute that the child reports during upgrade (https://html.spec.whatwg.org/#concept-upgrade-an-element)",
     (w) => {
       const log: string[] = [];
       logging(w, "x-o", log);
@@ -208,8 +208,10 @@ describe("ElementInternals — https://html.spec.whatwg.org/#elementinternals", 
     class D extends w.HTMLElement {
       static disabledFeatures = ["internals"];
     }
+    class B extends w.HTMLButtonElement {}
     w.customElements.define("x-ai", A);
     w.customElements.define("x-ad", D);
+    w.customElements.define("x-button", B, { extends: "button" });
     const out: string[] = [];
     const tryAttach = (el: AnyWindow) => {
       try {
@@ -220,13 +222,15 @@ describe("ElementInternals — https://html.spec.whatwg.org/#elementinternals", 
       }
     };
     const a = new A();
+    const button = w.document.createElement("button", { is: "x-button" });
     out.push(
       tryAttach(a),
       tryAttach(a),
       tryAttach(new D()),
       tryAttach(w.document.createElement("div")),
       tryAttach(w.document.createElement("x-undefined")),
+      tryAttach(button),
     );
-    return out;
+    return { results: out, customized: button instanceof B };
   });
 });

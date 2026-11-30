@@ -1,10 +1,11 @@
-import {createWindow, type MouseEvent} from '@ctrl/dom'
+import type {MouseEvent} from '@ctrl/dom'
+import {createTestWindow} from '../../../dom/test/create-test-window.ts'
 import {expect, test} from 'vitest'
 import type {Document, Element} from '../../src/dom-types.ts'
 import userEvent from '../../src/index.ts'
 
 test('custom key codes stay held across keyboard and pointer calls', async () => {
-  const win = createWindow({html: '<button>Go</button>'})
+  const win = createTestWindow({html: '<button>Go</button>'})
   const button = win.document.querySelector('button')!
   const modifiers: boolean[] = []
   button.addEventListener('click', event => {

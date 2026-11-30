@@ -312,7 +312,7 @@ describe("label activation — https://html.spec.whatwg.org/#the-label-element:a
     return { log, checked: $("c").checked };
   });
 
-  differential("label click focuses a text input (no click forwarded side effects on value)", (w) => {
+  differential("label click forwards a click to the text input and leaves focus on the body", (w) => {
     const { log, $ } = setup(w, "<label id=l for=t>L</label><input id=t>");
     $("l").click();
     return { log, active: w.document.activeElement };

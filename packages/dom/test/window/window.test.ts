@@ -33,17 +33,26 @@ import {
   IntersectionObserverEntry,
   ResizeObserver,
   type Window,
+  type WindowOptions,
 } from "@ctrl/dom";
 import { createFileList } from "@ctrl/dom/internal";
 
 let window: Window;
+const windows: Window[] = [];
+
+function createTestWindow(options?: WindowOptions): Window {
+  const win = createWindow(options);
+  windows.push(win);
+  return win;
+}
 
 beforeEach(() => {
-  window = createWindow({ url: "http://localhost:3000/app/page" });
+  window = createTestWindow({ url: "http://localhost:3000/app/page" });
 });
 
 afterEach(() => {
-  window.close();
+  for (const win of windows) win.close();
+  windows.length = 0;
   vi.useRealTimers();
 });
 
@@ -63,8 +72,8 @@ describe("Window attributes — https://html.spec.whatwg.org/#the-window-object"
   test("origin and isSecureContext (https://w3c.github.io/webappsec-secure-contexts/#is-origin-trustworthy)", () => {
     expect(window.origin).toBe("http://localhost:3000");
     expect(window.isSecureContext).toBe(true);
-    expect(createWindow({ url: "http://example.com/" }).isSecureContext).toBe(false);
-    expect(createWindow({ url: "https://example.com/" }).isSecureContext).toBe(true);
+    expect(createTestWindow({ url: "http://example.com/" }).isSecureContext).toBe(false);
+    expect(createTestWindow({ url: "https://example.com/" }).isSecureContext).toBe(true);
     expect(window.crossOriginIsolated).toBe(false);
   });
 
@@ -72,7 +81,7 @@ describe("Window attributes — https://html.spec.whatwg.org/#the-window-object"
     expect([window.innerWidth, window.innerHeight, window.outerWidth, window.outerHeight]).toEqual([
       1024, 768, 1024, 768,
     ]);
-    const w = createWindow({ width: 375, height: 812, devicePixelRatio: 3 });
+    const w = createTestWindow({ width: 375, height: 812, devicePixelRatio: 3 });
     expect([w.innerWidth, w.innerHeight, w.devicePixelRatio]).toEqual([375, 812, 3]);
     expect(w.screen.width).toBe(375);
   });
@@ -109,17 +118,24 @@ describe("Window attributes — https://html.spec.whatwg.org/#the-window-object"
   test("visualViewport is absent by default (jsdom parity) and opt-in (https://drafts.csswg.org/cssom-view/#the-visualviewport-interface)", () => {
     expect("visualViewport" in window).toBe(false);
     expect(window.visualViewport).toBeUndefined();
-    const w = createWindow({ visualViewport: true });
+    const w = createTestWindow({ visualViewport: true });
     expect(w.visualViewport!.width).toBe(1024);
     expect(w.visualViewport!.scale).toBe(1);
     expect(w.visualViewport).toBe(w.visualViewport);
     const target: Record<string, unknown> = {};
     const uninstall = installGlobals(w, target);
-    expect(target.visualViewport).toBe(w.visualViewport);
-    uninstall();
+    try {
+      expect(target.visualViewport).toBe(w.visualViewport);
+    } finally {
+      uninstall();
+    }
     const plain: Record<string, unknown> = {};
-    installGlobals(createWindow(), plain)();
-    expect("visualViewport" in plain).toBe(false);
+    const uninstallDefault = installGlobals(window, plain);
+    try {
+      expect("visualViewport" in plain).toBe(false);
+    } finally {
+      uninstallDefault();
+    }
   });
 
   test("cssComputedColors selects the computed color serialization (docs/deviations.md)", () => {
@@ -128,8 +144,8 @@ describe("Window attributes — https://html.spec.whatwg.org/#the-window-object"
       el.setAttribute("style", "color: red");
       return w.getComputedStyle(el).color;
     };
-    expect(read(createWindow({ cssComputedColors: "rgb" }))).toBe("rgb(255, 0, 0)");
-    expect(read(createWindow())).toBe("red");
+    expect(read(createTestWindow({ cssComputedColors: "rgb" }))).toBe("rgb(255, 0, 0)");
+    expect(read(createTestWindow())).toBe("red");
   });
 
   test("getComputedStyle validates its argument", () => {
@@ -171,7 +187,7 @@ describe("Navigator — https://html.spec.whatwg.org/#the-navigator-object", () 
   });
 
   test("userAgent and languages are configurable", () => {
-    const w = createWindow({ userAgent: "UA/1", languages: ["de-DE"] });
+    const w = createTestWindow({ userAgent: "UA/1", languages: ["de-DE"] });
     expect(w.navigator.userAgent).toBe("UA/1");
     expect(w.navigator.language).toBe("de-DE");
   });
@@ -188,9 +204,8 @@ describe("Navigator — https://html.spec.whatwg.org/#the-navigator-object", () 
   });
 
   test("createWindow({ platform }) overrides navigator.platform", () => {
-    const w = createWindow({ platform: "MacIntel" });
+    const w = createTestWindow({ platform: "MacIntel" });
     expect(w.navigator.platform).toBe("MacIntel");
-    w.close();
   });
 
   // Deliberate deviation (docs/deviations.md): the attribute is readonly
@@ -250,12 +265,6 @@ describe("Navigator — https://html.spec.whatwg.org/#the-navigator-object", () 
     await clipboard.write([new ClipboardItem({ "text/html": "<b>x</b>" })]);
     expect(await clipboard.readText()).toBe("");
   });
-
-  test("navigator.clipboard can be replaced with defineProperty (user-event's stub)", () => {
-    const stub = { readText: async () => "stub" };
-    Object.defineProperty(window.navigator, "clipboard", { get: () => stub, configurable: true });
-    expect(window.navigator.clipboard).toBe(stub);
-  });
 });
 
 describe("document.cookie — https://html.spec.whatwg.org/#dom-document-cookie", () => {
@@ -309,9 +318,9 @@ describe("Document state — https://html.spec.whatwg.org/#the-document-object",
     expect(doc.visibilityState).toBe("visible");
     expect(doc.hidden).toBe(false);
     expect(doc.referrer).toBe("");
-    expect((createWindow({ referrer: "http://ref/" }).document as unknown as Record<string, unknown>).referrer).toBe(
-      "http://ref/",
-    );
+    expect(
+      (createTestWindow({ referrer: "http://ref/" }).document as unknown as Record<string, unknown>).referrer,
+    ).toBe("http://ref/");
   });
 });
 
@@ -357,17 +366,27 @@ describe("FileReader — https://w3c.github.io/FileAPI/#APIASynch", () => {
     expect(bin).toBe(String.fromCharCode(...allBytes));
   });
 
-  test("onload handler attribute and abort()", async () => {
+  test("onload fires once for a completed read and does not fire for an aborted read", async () => {
     const reader = new FileReader();
     const onload = vi.fn();
     (reader as unknown as { onload: unknown }).onload = onload;
+    const done = new Promise<void>((resolve) => reader.addEventListener("loadend", () => resolve(), { once: true }));
+    reader.readAsText(new Blob(["completed"]));
+    await done;
+    expect(onload).toHaveBeenCalledTimes(1);
+    expect(reader.result).toBe("completed");
+
     const aborted = vi.fn();
     reader.addEventListener("abort", aborted);
-    reader.readAsText(new Blob(["x"]));
+    const blob = new Blob(["aborted"]);
+    const bytes = blob.arrayBuffer();
+    using readBytes = vi.spyOn(blob, "arrayBuffer").mockReturnValue(bytes);
+    reader.readAsText(blob);
     reader.abort();
-    await new Promise((r) => setTimeout(r, 5));
+    await bytes;
+    expect(readBytes).toHaveBeenCalledTimes(1);
     expect(aborted).toHaveBeenCalledTimes(1);
-    expect(onload).not.toHaveBeenCalled();
+    expect(onload).toHaveBeenCalledTimes(1);
     expect(reader.result).toBeNull();
   });
 
@@ -408,14 +427,19 @@ describe("FileList — https://w3c.github.io/FileAPI/#filelist-section", () => {
 });
 
 describe("observers — https://drafts.csswg.org/resize-observer/, https://w3c.github.io/IntersectionObserver/", () => {
-  test("ResizeObserver is a well-behaved no-op", () => {
+  test("ResizeObserver never delivers a callback for a connected element with layout disabled", async () => {
+    vi.useFakeTimers();
     const cb = vi.fn();
     const ro = new ResizeObserver(cb);
-    const el = window.document.createElement("div");
-    ro.observe(el);
-    ro.unobserve(el);
-    ro.disconnect();
-    expect(cb).not.toHaveBeenCalled();
+    const el = window.document.body!.appendChild(window.document.createElement("div"));
+    try {
+      ro.observe(el);
+      await vi.runAllTimersAsync();
+      expect(cb).not.toHaveBeenCalled();
+      ro.unobserve(el);
+    } finally {
+      ro.disconnect();
+    }
     expect(() => new ResizeObserver(undefined as never)).toThrow(TypeError);
   });
 

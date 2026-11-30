@@ -27,7 +27,7 @@ describe("CSS.supports(property, value) — https://drafts.csswg.org/css-conditi
     expect(CSS.supports("color", "red !important")).toBe(false);
   });
 
-  test("custom properties accept any value (and keep case)", () => {
+  test("custom properties accept a balanced block and a dimension", () => {
     expect([CSS.supports("--Any", "{ not: css }"), CSS.supports("--x", "1px")]).toEqual([true, true]);
   });
 });
@@ -82,7 +82,7 @@ describe("selector() — https://drafts.csswg.org/css-conditional-4/#at-supports
 });
 
 describe("font-tech() / font-format() — https://drafts.csswg.org/css-conditional-5/#at-supports-ext", () => {
-  test("parse, and evaluate to false (no font loading)", () => {
+  test("font capability queries evaluate as unsupported", () => {
     expect([CSS.supports("font-format(woff2)"), CSS.supports("not font-tech(color-COLRv1)")]).toEqual([false, true]);
   });
 });

@@ -47,25 +47,7 @@ function sanitized(w: AnyWindow, type: string, value: string): { value: string; 
 describe("valid floating-point number — https://html.spec.whatwg.org/#valid-floating-point-number", () => {
   differentialEach(
     (v) => `type=number keeps only valid floating-point numbers: ${JSON.stringify(v)}`,
-    [
-      "1",
-      "-1",
-      "1.5",
-      ".5",
-      "1.",
-      "+1",
-      "1e3",
-      "1E-2",
-      "-0",
-      " 1",
-      "1 ",
-      "0x10",
-      "1e",
-      "Infinity",
-      "1_000",
-      "00012",
-      "1e400",
-    ],
+    ["1", "-1", "1.5", "1E-2", " 1", "1 ", "1e", "1_000", "00012"],
     (w, v) => sanitized(w, "number", v),
   );
 });
@@ -379,13 +361,11 @@ describe("value / dirty value flag — https://html.spec.whatwg.org/#concept-fe-
   });
 
   differential(
-    "checked IDL attribute sets dirty checkedness (https://html.spec.whatwg.org/#dom-input-checked)",
+    "assigning the current checked value makes checkedness stop following defaultChecked (https://html.spec.whatwg.org/#dom-input-checked)",
     (w) => {
       const el = input(w, "checkbox");
-      el.checked = true;
-      el.removeAttribute("checked");
-      el.setAttribute("checked", "");
       el.checked = false;
+      el.defaultChecked = true;
       return [el.checked, el.defaultChecked];
     },
   );

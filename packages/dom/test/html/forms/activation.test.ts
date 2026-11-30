@@ -23,16 +23,22 @@ beforeEach(() => {
   document = window.document;
 });
 
-function record(el: any, types: string[], log: string[]): void {
-  for (const t of types) el.addEventListener(t, () => log.push(`${t}:${el.checked}`));
+function record(el: any, types: string[], log: string[], listenerTarget = el): void {
+  for (const t of types) {
+    listenerTarget.addEventListener(t, (event: Event) => {
+      if (event.target === el) log.push(`${t}:${el.checked}`);
+    });
+  }
 }
 
 describe("checkbox and radio — https://html.spec.whatwg.org/#the-input-element:activation-behaviour", () => {
   test("click(): toggled before listeners, then input and change bubble", () => {
     document.body!.innerHTML = "<input type=checkbox id=c>";
     const log: string[] = [];
-    record($("c"), ["click", "input", "change"], log);
-    $("c").click();
+    const c = $("c");
+    record(c, ["click"], log);
+    record(c, ["input", "change"], log, document.body);
+    c.click();
     expect(log).toEqual(["click:true", "input:true", "change:true"]);
   });
 
@@ -47,14 +53,15 @@ describe("checkbox and radio — https://html.spec.whatwg.org/#the-input-element
     expect([c.checked, c.indeterminate, log]).toEqual([false, true, []]);
   });
 
-  test("radio: clicking an unchecked radio fires input/change; an already checked one fires nothing", () => {
+  test("radio: clicking an unchecked radio fires input then change; an already checked one fires neither event", () => {
     document.body!.innerHTML = "<input type=radio name=r id=a checked><input type=radio name=r id=b>";
     const log: string[] = [];
-    record($("b"), ["change"], log);
+    record($("b"), ["input", "change"], log);
     $("b").click();
     expect([$("a").checked, $("b").checked]).toEqual([false, true]);
+    expect(log).toEqual(["input:true", "change:true"]);
     $("b").click();
-    expect(log).toEqual(["change:true"]);
+    expect(log).toEqual(["input:true", "change:true"]);
   });
 
   test("a canceled radio click restores the previously checked radio", () => {

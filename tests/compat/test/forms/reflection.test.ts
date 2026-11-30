@@ -155,10 +155,11 @@ const probes: Probe[] = [
   {
     tag: "input",
     prop: "height",
+    init: { type: "image" },
     values: [10, -5, "20"],
     spec: {
-      // Getter returns the rendered/natural image height, 0 when no image (always, here); setter reflects as unsigned long.
-      expected: [{ default: 0 }, row(10, 0, "10", 0), row(-5, 0, "0", 0), row("20", 0, "20", 0)],
+      // With no rendered image, the getter uses the dimension attribute and falls back to 0.
+      expected: [{ default: 0 }, row(10, 10, "10", 0), row(-5, 0, "0", 0), row("20", 20, "20", 20)],
       link: "https://html.spec.whatwg.org/#dom-input-height",
       reason: JSDOM_MISSING,
     },
@@ -166,9 +167,10 @@ const probes: Probe[] = [
   {
     tag: "input",
     prop: "width",
-    values: [10, "x"],
+    init: { type: "image" },
+    values: [10, "20", "x"],
     spec: {
-      expected: [{ default: 0 }, row(10, 0, "10", 0), row("x", 0, "0", 0)],
+      expected: [{ default: 0 }, row(10, 10, "10", 0), row("20", 20, "20", 20), row("x", 0, "0", 0)],
       link: "https://html.spec.whatwg.org/#dom-input-width",
       reason: JSDOM_MISSING,
     },

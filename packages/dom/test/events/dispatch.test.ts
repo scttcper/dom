@@ -14,7 +14,7 @@
  */
 import { beforeEach, describe, expect, test } from "vitest";
 import { CustomEvent, Event, EventTarget, MouseEvent, TransitionEvent, type Document, type Window } from "@ctrl/dom";
-import { dispatchTrusted, fireAnEvent, getCurrentEvent } from "@ctrl/dom/internal";
+import { dispatchTrusted, fireAnEvent } from "@ctrl/dom/internal";
 import { buildTable, setup } from "./helpers.ts";
 
 let window: Window;
@@ -492,15 +492,15 @@ describe("window.event — https://html.spec.whatwg.org/#dom-window-event", () =
     const inner = new CustomEvent("inner");
     const seen: unknown[] = [];
     el.addEventListener("outer", () => {
-      seen.push(getCurrentEvent());
+      seen.push(window.event);
       el.dispatchEvent(inner);
-      seen.push(getCurrentEvent());
+      seen.push(window.event);
     });
-    el.addEventListener("inner", () => seen.push(getCurrentEvent()));
-    expect(getCurrentEvent()).toBeUndefined();
+    el.addEventListener("inner", () => seen.push(window.event));
+    expect(window.event).toBeUndefined();
     el.dispatchEvent(outer);
     expect(seen).toEqual([outer, inner, outer]);
-    expect(getCurrentEvent()).toBeUndefined();
+    expect(window.event).toBeUndefined();
   });
 });
 

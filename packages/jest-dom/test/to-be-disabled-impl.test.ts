@@ -1,13 +1,15 @@
 /**
  * @ctrl/dom/jest-dom's toBeDisabled / toBeEnabled walk @ctrl/dom's node records
  * (src/matchers/state.ts `isElementOrAncestorDisabledImpl`). They must answer what stock
- * @testing-library/jest-dom@7.0.1 answers on the same elements: random trees of fieldsets with
+ * @testing-library/jest-dom@8.0.0 answers on the same elements: random trees of fieldsets with
  * and without (first) legends, disableable controls, custom elements, and names whose tagName
  * lowercases into a disableable tag without being an HTML control (SVG, prefixed, uppercase).
  *
  * Upstream: https://github.com/testing-library/jest-dom/blob/v7.0.1/src/to-be-disabled.js
  * Specs: HTML disabled elements — https://html.spec.whatwg.org/#concept-element-disabled;
  *   fieldset — https://html.spec.whatwg.org/#concept-fieldset-disabled
+ *
+ * @vitest-environment ctrl-dom
  */
 import { describe, expect, test } from "vitest";
 import * as stock from "@testing-library/jest-dom/matchers";
@@ -64,6 +66,7 @@ describeCtrlDom("toBeDisabled — https://html.spec.whatwg.org/#concept-element-
         if (depth < 4) build(el, depth + 1);
       }
     };
+    let compared = 0;
     for (let round = 0; round < 200; round++) {
       document.body.innerHTML = "";
       build(document.body, 0);
@@ -74,7 +77,9 @@ describeCtrlDom("toBeDisabled — https://html.spec.whatwg.org/#concept-element-
           (stock.toBeDisabled as any).call(ctx, el).pass,
           (stock.toBeEnabled as any).call(ctx, el).pass,
         ]);
+        compared++;
       }
     }
+    expect(compared).toBeGreaterThan(0);
   });
 });

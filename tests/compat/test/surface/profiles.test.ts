@@ -28,7 +28,7 @@
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { runInNewContext } from "node:vm";
-import { describe, expect, test } from "vitest";
+import { afterAll, describe, expect, test } from "vitest";
 import { createWindow, installGlobals, type CompatProfile } from "@ctrl/dom";
 import { COMPAT, deferredCompatMembers } from "@ctrl/dom/internal";
 import { DEVIATIONS, renderDeviations } from "../../../../scripts/compat-doc.ts";
@@ -46,8 +46,7 @@ interface Surface {
   globals: Set<string>;
   /** "Interface.member" / "Interface.static.member" → the object that owns it. */
   members: Map<string, object>;
-  /** Interface name → its interface object. */
-  interfaces: Map<string, AnyRecord>;
+  interfaces: Set<string>;
 }
 
 function isInterface(value: unknown): value is AnyRecord {
@@ -90,18 +89,15 @@ function ours(profile: CompatProfile): Surface {
   const window = createWindow({ compat: profile });
   const uninstall = installGlobals(window, target);
   try {
-    const surface: Surface = { globals: new Set(), members: new Map(), interfaces: new Map() };
+    const surface: Surface = { globals: new Set(), members: new Map(), interfaces: new Set() };
     for (const name of Object.getOwnPropertyNames(target)) {
       if (name.startsWith("_") || BUILTINS.has(name)) continue;
       surface.globals.add(name);
       if (/^[A-Z]/.test(name) && isInterface(target[name]) && ownsPrototype(target[name], name)) {
-        surface.interfaces.set(name, target[name]);
+        surface.interfaces.add(name);
         ownMembers(name, target[name], surface.members);
       }
     }
-    // Snapshot "has member" now: members gated by the profile change back at uninstall.
-    for (const [key, owner] of surface.members)
-      surface.members.set(key, Object.hasOwn(owner, key.split(".").at(-1)!) ? owner : (undefined as never));
     return surface;
   } finally {
     uninstall();
@@ -135,6 +131,7 @@ describe.each(Object.keys(ORACLES) as Array<Exclude<CompatProfile, "modern">>)(
   (profile) => {
     const surface = ours(profile);
     const jsdom = oracle(profile);
+    afterAll(() => jsdom.window.close());
 
     test("every window global it exposes beyond jsdom is registered for it", () => {
       const extra = [...surface.globals].filter((name) => !jsdom.globals.has(name));
@@ -147,20 +144,20 @@ describe.each(Object.keys(ORACLES) as Array<Exclude<CompatProfile, "modern">>)(
 
     test("every interface member it exposes beyond jsdom is registered for it", () => {
       const unregistered: string[] = [];
-      for (const [name, iface] of surface.interfaces) {
+      const knownByInterface = new Map<string, Set<string>>();
+      for (const name of surface.interfaces) {
         const theirs = jsdom.window[name];
         if (!isInterface(theirs) || UNFORGEABLE_HOSTS.has(name) || (profile === "jsdom-26" && isJsdom26Cssom(name)))
           continue;
         const known = reachable(theirs);
         if (name === "Document") for (const m of Object.getOwnPropertyNames(jsdom.window.document)) known.add(m);
-        const own = new Map<string, object>();
-        ownMembers(name, iface, own);
-        for (const key of own.keys()) {
-          if (surface.members.get(key) === undefined) continue; // hidden by the profile while installed
-          const member = key.slice(name.length + 1);
-          if (known.has(member)) continue;
-          if (!registered.get(key)?.includes(profile)) unregistered.push(key);
-        }
+        knownByInterface.set(name, known);
+      }
+      for (const key of surface.members.keys()) {
+        const dot = key.indexOf(".");
+        const known = knownByInterface.get(key.slice(0, dot));
+        if (known === undefined || known.has(key.slice(dot + 1))) continue;
+        if (!registered.get(key)?.includes(profile)) unregistered.push(key);
       }
       expect(
         unregistered.sort(),
@@ -173,7 +170,7 @@ describe.each(Object.keys(ORACLES) as Array<Exclude<CompatProfile, "modern">>)(
       for (const entry of COMPAT) {
         if (entry.profiles.includes(profile)) continue;
         for (const name of entry.globals ?? []) if (surface.globals.has(name)) leaked.push(name);
-        for (const key of entry.members ?? []) if (surface.members.get(key) !== undefined) leaked.push(key);
+        for (const key of entry.members ?? []) if (surface.members.has(key)) leaked.push(key);
       }
       expect(leaked).toEqual([]);
     });
@@ -184,10 +181,12 @@ describe("the modern profile and the registry itself", () => {
   const modern = ours("modern");
   const j26 = oracle("jsdom-26");
   const j30 = oracle("jsdom-30");
+  afterAll(() => j26.window.close());
+  afterAll(() => j30.window.close());
 
   test("modern installs every registered API", () => {
     const missing = [...registered.keys()].filter((name) =>
-      name.includes(".") ? modern.members.get(name) === undefined : !modern.globals.has(name),
+      name.includes(".") ? !modern.members.has(name) : !modern.globals.has(name),
     );
     expect(missing, `registered in ${where} but not implemented (or not at that interface)`).toEqual([]);
   });
@@ -211,9 +210,18 @@ describe("the modern profile and the registry itself", () => {
     expect(renderDeviations(doc) === doc, "docs/deviations.md is stale: run `pnpm docs:compat`").toBe(true);
   });
 
-  test("members only modern exposes are held back from the shared prototypes outside modern installations", () => {
-    for (const [key, { owner }] of deferredCompatMembers()) {
-      expect(registered.get(key), key).toEqual(["modern"]);
+  test("modern-only members deferred at module load are absent from the uninstalled prototypes", () => {
+    // The hit-test methods are gated on installation. Bare windows can opt into layout.
+    const installationGated = new Set(["Document.elementFromPoint", "Document.elementsFromPoint"]);
+    const expected = [...registered]
+      .filter(([key, profiles]) => key.includes(".") && profiles.length === 1 && profiles[0] === "modern")
+      .map(([key]) => key)
+      .filter((key) => !installationGated.has(key));
+    const deferred = deferredCompatMembers();
+    expect([...deferred.keys()].sort()).toEqual(expected.sort());
+    for (const key of expected) {
+      const owner = modern.members.get(key)!;
+      expect(deferred.get(key)?.owner, key).toBe(owner);
       expect(Object.hasOwn(owner, key.split(".").at(-1)!), key).toBe(false);
     }
   });

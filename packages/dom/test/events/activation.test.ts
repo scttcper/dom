@@ -15,8 +15,7 @@
  * dom/events/legacy-pre-activation-behavior.window.js.
  */
 import { beforeEach, describe, expect, test } from "vitest";
-import { Event, MouseEvent, PointerEvent, type Document, type Element } from "@ctrl/dom";
-import { fireSyntheticPointerEvent } from "@ctrl/dom/internal";
+import { Event, MouseEvent, PointerEvent, type Document, type Element, type HTMLElement } from "@ctrl/dom";
 import { setup } from "./helpers.ts";
 
 let document: Document;
@@ -117,10 +116,10 @@ describe("activation target — https://dom.spec.whatwg.org/#concept-event-dispa
 
 describe("fire a synthetic pointer event — https://html.spec.whatwg.org/#fire-a-synthetic-pointer-event", () => {
   test("click(): untrusted PointerEvent, bubbles/cancelable/composed, view = window, pointerId -1", () => {
-    const el = document.body!.appendChild(document.createElement("div"));
+    const el = document.body!.appendChild(document.createElement("div") as HTMLElement);
     let seen: PointerEvent | null = null;
     document.addEventListener("click", (e) => (seen = e as PointerEvent));
-    expect(fireSyntheticPointerEvent("click", el, true)).toBe(true);
+    el.click();
     const e = seen! as PointerEvent;
     expect(e).toBeInstanceOf(PointerEvent);
     expect([e.bubbles, e.cancelable, e.composed, e.isTrusted]).toEqual([true, true, true, false]);

@@ -28,9 +28,24 @@ describe("ctrl-dom debug with Vitest", () => {
     expect(out).toMatch(
       /^ctrl-dom debug: vitest test\/failure-snapshot\/checkout\.fixture\.tsx \(CTRL_DOM_DEBUG=aria\)\n\n/,
     );
-    expect(out).toContain(
+    const blocks = out
+      .split(/^FAIL  /m)
+      .slice(1)
+      .sort();
+    expect(blocks.map((block) => block.split("\n")[0])).toEqual([
+      "a failed expect",
+      "a failed query that printed the snapshot already",
+      "a thrown error",
+      "what changed since the previous snapshot",
+    ]);
+    const [failedExpect, failedQuery, thrownError, changedSnapshot] = blocks;
+    expect(failedExpect).toContain('  Expected: "Cart"\n  Received: "Checkout"');
+    expect(failedExpect).toContain('    - heading "Checkout" [level=1]');
+    expect(changedSnapshot).toContain("  Changes since the previous snapshot in this test:");
+    expect(changedSnapshot).toContain('+     - button "Gift wrap"');
+    expect(thrownError).toContain(
       [
-        "FAIL  a thrown error",
+        "a thrown error",
         "  Error: boom",
         "",
         "  Accessibility snapshot of <body> when the test failed (CTRL_DOM_DEBUG=aria):",
@@ -43,10 +58,10 @@ describe("ctrl-dom debug with Vitest", () => {
         "  at test/failure-snapshot/checkout.fixture.tsx:35:9",
       ].join("\n"),
     );
-    expect(out).toContain(
-      "FAIL  a failed query that printed the snapshot already\n  TestingLibraryElementError: Unable to find an accessible element",
+    expect(failedQuery).toContain(
+      "a failed query that printed the snapshot already\n  TestingLibraryElementError: Unable to find an accessible element",
     );
-    expect(out).toContain('Closest matches:\n  - button "Options" [expanded=false]  # same role, other name');
+    expect(failedQuery).toContain('Closest matches:\n  - button "Options" [expanded=false]  # same role, other name');
     expect(out).toContain("Console output:\nstdout | passes\n  rendered the checkout\n");
     expect(out).toMatch(/\n4 failed, 1 passed · vitest · test\/failure-snapshot\/checkout\.fixture\.tsx · [\d.]+ s\n$/);
     // No ANSI colors, no stack traces beyond the one frame.

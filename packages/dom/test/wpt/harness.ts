@@ -26,6 +26,7 @@ import { fireAnEvent } from "../../src/events/fire.ts";
 import { setUncaughtExceptionHandler } from "../../src/events/report.ts";
 import { setNotImplementedHandler } from "../../src/window/not-implemented.ts";
 import { VirtualClock, installClock } from "../../src/window/clock.ts";
+import { domExceptionMismatch } from "./dom-exception.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 /** Vendored fixtures; `WPT_ROOT=<wpt checkout>` points surveys at a full upstream checkout instead. */
@@ -77,59 +78,6 @@ export interface SubtestResult {
   message: string;
 }
 
-const DOM_CODES: Record<string, number> = {
-  IndexSizeError: 1,
-  HierarchyRequestError: 3,
-  WrongDocumentError: 4,
-  InvalidCharacterError: 5,
-  NoModificationAllowedError: 7,
-  NotFoundError: 8,
-  NotSupportedError: 9,
-  InUseAttributeError: 10,
-  InvalidStateError: 11,
-  SyntaxError: 12,
-  InvalidModificationError: 13,
-  NamespaceError: 14,
-  InvalidAccessError: 15,
-  TypeMismatchError: 17,
-  SecurityError: 18,
-  NetworkError: 19,
-  AbortError: 20,
-  URLMismatchError: 21,
-  QuotaExceededError: 22,
-  TimeoutError: 23,
-  InvalidNodeTypeError: 24,
-  DataCloneError: 25,
-  EncodingError: 0,
-  NotReadableError: 0,
-  UnknownError: 0,
-  ConstraintError: 0,
-  DataError: 0,
-  TransactionInactiveError: 0,
-  ReadOnlyError: 0,
-  VersionError: 0,
-  OperationError: 0,
-  NotAllowedError: 0,
-};
-const CODE_NAMES: Record<number, string> = {};
-for (const [k, v] of Object.entries(DOM_CODES)) if (v !== 0 && !(v in CODE_NAMES)) CODE_NAMES[v] = k;
-const LEGACY_CONSTANTS: Record<string, string> = {
-  INDEX_SIZE_ERR: "IndexSizeError",
-  HIERARCHY_REQUEST_ERR: "HierarchyRequestError",
-  WRONG_DOCUMENT_ERR: "WrongDocumentError",
-  INVALID_CHARACTER_ERR: "InvalidCharacterError",
-  NO_MODIFICATION_ALLOWED_ERR: "NoModificationAllowedError",
-  NOT_FOUND_ERR: "NotFoundError",
-  NOT_SUPPORTED_ERR: "NotSupportedError",
-  INUSE_ATTRIBUTE_ERR: "InUseAttributeError",
-  INVALID_STATE_ERR: "InvalidStateError",
-  SYNTAX_ERR: "SyntaxError",
-  INVALID_MODIFICATION_ERR: "InvalidModificationError",
-  NAMESPACE_ERR: "NamespaceError",
-  INVALID_ACCESS_ERR: "InvalidAccessError",
-  INVALID_NODE_TYPE_ERR: "InvalidNodeTypeError",
-};
-
 class AssertionError extends Error {
   constructor(message: string) {
     super(message);
@@ -179,7 +127,7 @@ interface Test {
 }
 
 /** Build the harness functions bound to one run. */
-function createHarness(results: Test[], pending: Promise<void>[]) {
+function createHarness(results: Test[], pending: Promise<void>[], promiseTestTimeout?: number) {
   let current: Test | null = null;
   let explicitDone = false;
   let singleTest: Test | null = null;
@@ -325,12 +273,26 @@ function createHarness(results: Test[], pending: Promise<void>[]) {
     const obj = makeTestObject(t);
     pending.push(t.promise);
     promiseChain = promiseChain.then(async () => {
+      let timer: ReturnType<typeof setTimeout> | undefined;
       try {
         if (promiseSetupError !== undefined) throw promiseSetupError;
-        await fn(obj);
+        const result = fn(obj);
+        if (promiseTestTimeout === undefined) {
+          await result;
+        } else {
+          const timeout = new Promise<void>((resolve) => {
+            timer = setTimeout(() => {
+              finish(t, "TIMEOUT", "promise_test timed out");
+              resolve();
+            }, promiseTestTimeout);
+          });
+          await Promise.race([result, timeout]);
+        }
         finish(t, "PASS");
       } catch (e) {
         fail(t, e);
+      } finally {
+        clearTimeout(timer);
       }
     });
   }
@@ -340,19 +302,8 @@ function createHarness(results: Test[], pending: Promise<void>[]) {
   }
 
   function checkDOMException(e: unknown, type: string | number, desc?: string): void {
-    assert(typeof e === "object" && e !== null, "assert_throws_dom", desc, `${formatValue(e)} is not an object`);
-    let name: string;
-    if (typeof type === "number") name = CODE_NAMES[type];
-    else name = LEGACY_CONSTANTS[type] ?? type;
-    const err = e as { name: string; code: number; constructor: unknown };
-    assert(
-      err.name === name,
-      "assert_throws_dom",
-      desc,
-      `expected ${name} but got ${err.name} (${(e as Error).message})`,
-    );
-    assert(err.code === (DOM_CODES[name] ?? 0), "assert_throws_dom", desc, `code ${err.code} !== ${DOM_CODES[name]}`);
-    assert(e instanceof DOMException, "assert_throws_dom", desc, "not a DOMException");
+    const mismatch = domExceptionMismatch(e, type);
+    if (mismatch !== null) assert(false, "assert_throws_dom", desc, mismatch);
   }
 
   const asserts = {
@@ -834,8 +785,12 @@ function textOf(n: P5Node): string {
 }
 
 export interface RunOptions {
+  /** Local path for a top-level fixture vendored separately from the shared WPT tree. */
+  fixturePath?: string;
   /** Extra source evaluated before the test scripts (e.g. polyfills for missing pieces). */
   prelude?: string;
+  /** Capture shared state before the fixture runs and restore it on exit. */
+  setup?: () => Disposable;
   /**
    * `test_driver` (https://web-platform-tests.org/writing-tests/testdriver.html) for tests that
    * use it, e.g. one backed by @ctrl/dom/aria (`get_computed_role`/`get_computed_label`) or
@@ -844,6 +799,10 @@ export interface RunOptions {
   testdriver?: (window: dom.Window, document: dom.Document) => Record<string, unknown>;
   /** Milliseconds to wait for async tests. */
   timeout?: number;
+  /** Bound each promise_test so a fixture waiting on an unavailable event cannot block later tests. */
+  promiseTestTimeout?: number;
+  /** Disconnect observers left registered by the top-level fixture. Enable for fixtures that do not test observer lifetime. */
+  disconnectMutationObservers?: boolean;
   /**
    * Iframes whose `src` is never set (srcdoc / about:blank, e.g. custom-elements' `test_with_window`)
    * use @ctrl/dom's own nested windows instead of the fixture-loading emulation. Default true
@@ -852,6 +811,8 @@ export interface RunOptions {
   nativeFrames?: boolean;
   /** Extra createWindow options for the top-level test window, e.g. `{ layout: "lite" }`. */
   windowOptions?: dom.WindowOptions;
+  /** Shared interface properties a fixture redefines in its window. */
+  restoreProperties?: readonly (readonly [target: object, key: PropertyKey])[];
 }
 
 interface LoadedDocument {
@@ -869,13 +830,12 @@ interface LoadedDocument {
 function loadDocument(
   fileWithQuery: string,
   harness: Record<string, unknown> | null,
-  prelude?: string,
-  testdriver?: RunOptions["testdriver"],
+  options: RunOptions = {},
   parent?: FrameOwner,
-  windowOptions?: dom.WindowOptions,
+  observers?: Set<dom.MutationObserver>,
 ): LoadedDocument {
   const file = fileWithQuery.replace(/[?#].*$/, "");
-  const path = join(FIXTURES, file);
+  const path = options.fixturePath ?? join(FIXTURES, file);
   const html = JS_TEST.test(file) ? jsTestPage(path) : readFileSync(path, "utf8");
   const tree = parse5.parse(html);
   // WPT asserts spec serialization of computed colors (`rgb(255, 0, 0)`), not the
@@ -885,7 +845,7 @@ function loadDocument(
   // of the same top-level window, `parent`), like @ctrl/dom's own iframes.
   const window =
     parent === undefined
-      ? dom.createWindow({ ...windowOptions, url, cssComputedColors: "rgb" })
+      ? dom.createWindow({ ...options.windowOptions, url, cssComputedColors: "rgb" })
       : new (dom.Window as unknown as new (o: object, n: object) => dom.Window)(
           { url },
           { parent: parent.window, frameElement: parent.frame, srcdoc: null },
@@ -898,7 +858,7 @@ function loadDocument(
   build(doc, doc, tree.childNodes ?? [], false);
 
   const sources: string[] = [];
-  if (prelude) sources.push(prelude);
+  if (options.prelude) sources.push(options.prelude);
   for (const s of findAll(tree, "script")) {
     const src = s.attrs?.find((a) => a.name === "src")?.value;
     if (src === undefined) {
@@ -926,6 +886,7 @@ function loadDocument(
     get(t, k) {
       // `window.window`/`window.self` are the WindowProxy itself (UIEvent `view` checks rely on it).
       if (k === "window" || k === "self") return windowProxy;
+      if (k === "MutationObserver" && observers !== undefined) return sandbox.MutationObserver;
       if (k === "parent" && parent !== undefined) return parent.proxy;
       // Indexed access to child browsing contexts (https://html.spec.whatwg.org/#windowproxy-getownproperty),
       // which @ctrl/dom's Window (not a Proxy) lacks: `frames[0]`, `self[0]`.
@@ -966,7 +927,16 @@ function loadDocument(
     "setTimeout" | "clearTimeout" | "setInterval" | "clearInterval",
     (...args: unknown[]) => unknown
   >;
-  sandbox.test_driver = testdriver?.(window, doc) ?? unsupportedTestDriver();
+  if (observers !== undefined) {
+    sandbox.MutationObserver = new Proxy(dom.MutationObserver, {
+      construct(target, args, newTarget) {
+        const observer = Reflect.construct(target, args, newTarget) as dom.MutationObserver;
+        observers.add(observer);
+        return observer;
+      },
+    });
+  }
+  sandbox.test_driver = options.testdriver?.(window, doc) ?? unsupportedTestDriver();
   Object.assign(sandbox, {
     window: windowProxy,
     self: windowProxy,
@@ -1144,7 +1114,7 @@ function instrumentIframes(doc: dom.Document, file: string, owner?: FrameOwner):
       // and no emulated load fires (those subtests are expected failures), instead of throwing
       // an uncaught ENOENT from this timer after the test has finished.
       if (!existsSync(join(FIXTURES, target.replace(/[?#].*$/, "")))) return;
-      loaded = loadDocument(target, null, undefined, undefined, owner && { ...owner, frame: el });
+      loaded = loadDocument(target, null, {}, owner && { ...owner, frame: el });
       setTimeout(() => {
         ours = true;
         el.dispatchEvent(new dom.Event("load"));
@@ -1203,27 +1173,41 @@ function instrumentIframes(doc: dom.Document, file: string, owner?: FrameOwner):
  * cost no wall time; timers still fire in order and performance.now() advances with them.
  */
 export async function runWPT(file: string, options: RunOptions = {}): Promise<SubtestResult[]> {
+  const properties = options.restoreProperties?.map(([target, key]) => ({
+    target,
+    key,
+    descriptor: Object.getOwnPropertyDescriptor(target, key),
+  }));
   const clock = installClock(new VirtualClock({ skip: true }), globalThis as never);
+  const observers = options.disconnectMutationObservers ? new Set<dom.MutationObserver>() : undefined;
   try {
-    return await runOnClock(file, options);
+    using _setup = options.setup?.();
+    return await runOnClock(file, options, observers);
   } finally {
-    clock.uninstall();
+    try {
+      if (observers !== undefined) {
+        for (const observer of observers) dom.MutationObserver.prototype.disconnect.call(observer);
+      }
+    } finally {
+      clock.uninstall();
+      for (const { target, key, descriptor } of properties ?? []) {
+        if (descriptor === undefined) Reflect.deleteProperty(target, key);
+        else Object.defineProperty(target, key, descriptor);
+      }
+    }
   }
 }
 
-async function runOnClock(file: string, options: RunOptions): Promise<SubtestResult[]> {
+async function runOnClock(
+  file: string,
+  options: RunOptions,
+  observers?: Set<dom.MutationObserver>,
+): Promise<SubtestResult[]> {
   const results: Test[] = [];
   const pending: Promise<void>[] = [];
-  const harness = createHarness(results, pending);
+  const harness = createHarness(results, pending, options.promiseTestTimeout);
   nativeFrames = options.nativeFrames ?? process.env.WPT_NATIVE_FRAMES !== "0";
-  const loaded = loadDocument(
-    file,
-    harness as unknown as Record<string, unknown>,
-    options.prelude,
-    options.testdriver,
-    undefined,
-    options.windowOptions,
-  );
+  const loaded = loadDocument(file, harness as unknown as Record<string, unknown>, options, undefined, observers);
   const fail = (message: string) =>
     results.push({
       name: "(harness error)",

@@ -6,6 +6,7 @@
  *   Reporting exceptions https://html.spec.whatwg.org/#report-an-exception
  */
 import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -93,6 +94,12 @@ describe("failure snapshots under CTRL_DOM_DEBUG (handleTestEvent, test_fn_failu
 
   test("`ctrl-dom debug` runs the file with Jest and prints the compact report", { timeout: 60_000 }, () => {
     const cli = fileURLToPath(new URL("../../cli/src/ctrl-dom.ts", import.meta.url));
+    const fixture = "jest/failure-snapshot.fixture.cjs";
+    const source = readFileSync(join(pkg, fixture), "utf8").split("\n");
+    const errorExpression = 'new Error("boom")';
+    const line = source.findIndex((text) => text.trimStart().startsWith(`throw ${errorExpression}`));
+    expect(line).toBeGreaterThanOrEqual(0);
+    const column = source[line].indexOf(errorExpression) + 1;
     const env: Record<string, string | undefined> = { ...process.env };
     delete env.CTRL_DOM_DEBUG;
     const run = spawnSync(
@@ -100,7 +107,7 @@ describe("failure snapshots under CTRL_DOM_DEBUG (handleTestEvent, test_fn_failu
       [
         cli,
         "debug",
-        "jest/failure-snapshot.fixture.cjs",
+        fixture,
         "--config",
         "jest/jest.config.cjs",
         "--",
@@ -111,7 +118,7 @@ describe("failure snapshots under CTRL_DOM_DEBUG (handleTestEvent, test_fn_failu
     );
     expect(run.status).toBe(1);
     expect(run.stdout).toContain(
-      `FAIL  a thrown error\n  Error: boom\n\n${SNAPSHOT.replace(/^/gm, "  ")}\n\n  at jest/failure-snapshot.fixture.cjs:28:9\n`,
+      `FAIL  a thrown error\n  Error: boom\n\n${SNAPSHOT.replace(/^/gm, "  ")}\n\n  at ${fixture}:${line + 1}:${column}\n`,
     );
     expect(run.stdout).toMatch(/\n2 failed, 1 passed · jest · jest\/failure-snapshot\.fixture\.cjs · [\d.]+ s\n$/);
   });

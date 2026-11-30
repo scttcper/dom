@@ -202,13 +202,12 @@ describe("user validity — https://html.spec.whatwg.org/#user-validity", () => 
     expect($$(":user-invalid")).toEqual(["a"]);
   });
 
-  test("form.submit() skips step 5 and leaves it false", () => {
-    document.body!.innerHTML = `<form id=f><input id=a required></form>`;
-    try {
-      byId("f").submit();
-    } catch {
-      // not-implemented navigation reports are irrelevant here
-    }
+  test("form.submit() closes a method=dialog form's dialog and skips setting user validity in step 5", () => {
+    document.body!.innerHTML = `<dialog id=d open><form id=f method=dialog><input id=a required></form></dialog>`;
+    const dialog = byId("d");
+    expect(dialog.open).toBe(true);
+    byId("f").submit();
+    expect(dialog.open).toBe(false);
     expect($$(":user-invalid")).toEqual([]);
   });
 

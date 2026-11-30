@@ -14,7 +14,7 @@
  */
 import { inspect } from "node:util";
 import { beforeEach, describe, expect, test } from "vitest";
-import { createWindow, MutationObserver, Node, type Document, type Element } from "@ctrl/dom";
+import { createWindow, MutationObserver, Node, type Document, type HTMLTemplateElement } from "@ctrl/dom";
 
 let document: Document;
 const XHTML = "http://www.w3.org/1999/xhtml";
@@ -123,14 +123,16 @@ describe("replace — https://dom.spec.whatwg.org/#concept-node-replace", () => 
 
 describe("markup and CSSOM View stubs", () => {
   test("innerHTML on a template replaces its content's children (https://html.spec.whatwg.org/#dom-element-innerhtml)", () => {
-    const template = document.createElement("template") as Element & { content?: Node };
+    const template = document.createElement("template") as HTMLTemplateElement;
+    const content = template.content;
+    const old = content.appendChild(document.createElement("i"));
+    old.textContent = "old";
     template.innerHTML = "<b>x</b>";
-    if (template.content !== undefined) {
-      expect(template.childNodes.length).toBe(0);
-      expect(template.content.childNodes.length).toBe(1);
-    } else {
-      expect(template.childNodes.length).toBe(1);
-    }
+    expect(template.content).toBe(content);
+    expect(old.parentNode).toBeNull();
+    expect(content.childNodes.length).toBe(1);
+    expect(content.firstElementChild?.outerHTML).toBe("<b>x</b>");
+    expect(template.childNodes.length).toBe(0);
   });
 
   test("geometry is zero and scrolling is a no-op (no layout)", () => {

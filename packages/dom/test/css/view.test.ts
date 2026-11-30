@@ -10,8 +10,8 @@
  *   CSSOM View hit testing — https://drafts.csswg.org/cssom-view/#dom-document-elementfrompoint
  *   WebIDL namespaces (CSS) — https://webidl.spec.whatwg.org/#es-namespaces
  *
- * Deviation pinned here (docs/deviations.md): without layout, assigned scroll offsets are
- * stored (clamped at 0, no maximum) and read back, matching jsdom.
+ * Without layout, jsdom reads back assigned scroll offsets. @ctrl/dom also reads them back
+ * and clamps negative offsets to zero (docs/deviations.md).
  */
 import { beforeEach, describe, expect, test } from "vitest";
 import { createWindow, CSS, type Window, type Document } from "@ctrl/dom";
@@ -135,10 +135,11 @@ describe("offsetParent — https://drafts.csswg.org/cssom-view/#dom-htmlelement-
   });
 
   test("step 1: null for body, html, position:fixed, display:none (self or ancestor), disconnected", () => {
-    document.body!.innerHTML = `<div id=f style="position:fixed"></div><div style="display:none"><i id=h></i></div><style>.abs{position:absolute}</style><div class=abs><u id=u></u></div>`;
+    document.body!.innerHTML = `<div id=f style="position:fixed"></div><div id=hidden style="display:none"><i id=h></i></div><style>.abs{position:absolute}</style><div class=abs><u id=u></u></div>`;
     expect(op("body")).toBe(null);
     expect((document.documentElement as unknown as { offsetParent: unknown }).offsetParent).toBe(null);
     expect(op("#f")).toBe(null);
+    expect(op("#hidden")).toBe(null);
     expect(op("#h")).toBe(null);
     expect(op("#u")).toBe(document.querySelector(".abs"));
     expect((document.createElement("div") as unknown as { offsetParent: unknown }).offsetParent).toBe(null);

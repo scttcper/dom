@@ -18,7 +18,7 @@
  *     (splitText: https://dom.spec.whatwg.org/#dom-text-splittext)
  *   - Comment constructor: https://dom.spec.whatwg.org/#interface-comment
  */
-import { beforeEach, describe, expect, test } from "vitest";
+import { beforeEach, describe, expect, onTestFinished, test } from "vitest";
 import { createWindow, type Document } from "@ctrl/dom";
 import { describeNode, differential, type AnyWindow } from "../../../../tests/compat/src/harness.ts";
 
@@ -316,6 +316,7 @@ describe("normalize — https://dom.spec.whatwg.org/#dom-node-normalize", () => 
       const p = d.createElement("p");
       p.append("a", "b", "");
       const mo = new w.MutationObserver(() => {});
+      onTestFinished(() => mo.disconnect());
       mo.observe(p, { childList: true, characterData: true, subtree: true });
       p.normalize();
       return mo.takeRecords().map((r: AnyWindow) => [r.type, describeNode(r.target), r.removedNodes.length]);
@@ -347,6 +348,7 @@ describe("textContent — https://dom.spec.whatwg.org/#concept-descendant-text-c
       const div = d.createElement("div");
       div.innerHTML = "<b>x</b>y";
       const mo = new w.MutationObserver(() => {});
+      onTestFinished(() => mo.disconnect());
       mo.observe(div, { childList: true });
       div.textContent = "new";
       const afterSet = [div.childNodes.length, div.firstChild.nodeType];
@@ -443,6 +445,7 @@ describe("CharacterData — https://dom.spec.whatwg.org/#interface-characterdata
     const t = w.document.createTextNode("a");
     const r = w.document.createRange();
     const observer = new w.MutationObserver(() => {});
+    onTestFinished(() => observer.disconnect());
     observer.observe(t, { characterData: true, characterDataOldValue: true });
     t.appendData({
       toString() {
@@ -477,6 +480,7 @@ describe("CharacterData — https://dom.spec.whatwg.org/#interface-characterdata
       const d = w.document;
       const c = d.createComment("old");
       const mo = new w.MutationObserver(() => {});
+      onTestFinished(() => mo.disconnect());
       mo.observe(c, { characterData: true, characterDataOldValue: true });
       c.data = "a";
       c.nodeValue = "b";

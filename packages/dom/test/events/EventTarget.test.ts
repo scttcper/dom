@@ -15,6 +15,7 @@ import { beforeEach, describe, expect, test } from "vitest";
 import { CustomEvent, Event, EventTarget, type Document, type HTMLElement, type Window } from "@ctrl/dom";
 import { setup } from "./helpers.ts";
 import { $listeners } from "../../src/keys.ts";
+import { typeIdOf } from "../../src/events/listeners.ts";
 
 let window: Window;
 let document: Document;
@@ -827,6 +828,10 @@ describe("listener storage: compact for a few event types, indexed by type after
     input.dispatchEvent(new Event("invalid"));
     input.click();
     expect(calls).toEqual(["listener", "handler"]);
-    expect(isCompact(input)).toBe(true);
+    const slots = input[$listeners];
+    expect(slots).toHaveLength(2);
+    expect(Array.isArray(slots) && new Set(slots.map((head) => head?.id))).toEqual(
+      new Set([typeIdOf("invalid"), typeIdOf("click")]),
+    );
   });
 });

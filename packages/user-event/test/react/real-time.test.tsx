@@ -31,23 +31,34 @@ describe.each(impls)('%s', (_name, userEvent) => {
     const button = document.createElement('button')
     document.body.append(button)
     let pending: ReturnType<typeof setTimeout> | undefined
+    let commit: ReturnType<typeof setTimeout> | undefined
     let committed = ''
     button.addEventListener('keydown', e => {
       clearTimeout(pending)
-      setTimeout(() => (committed = (e as unknown as {key: string}).key), 0)
+      commit = setTimeout(
+        () => (committed = (e as unknown as {key: string}).key),
+        0,
+      )
     })
-    button.focus()
-    const user = userEvent.setup()
-    let stale = 0
-    for (let i = 0; i < 30; i++) {
-      committed = ''
-      pending = setTimeout(() => {}, 10_000)
-      await user.keyboard('a')
-      if (committed !== 'a') stale++
+    try {
+      button.focus()
+      const user = userEvent.setup()
+      let stale = 0
+      for (let i = 0; i < 30; i++) {
+        committed = ''
+        pending = setTimeout(() => {}, 10_000)
+        try {
+          await user.keyboard('a')
+          if (committed !== 'a') stale++
+        } finally {
+          clearTimeout(pending)
+          clearTimeout(commit)
+        }
+      }
+      expect(stale).toBe(0)
+    } finally {
+      button.remove()
     }
-    clearTimeout(pending)
-    button.remove()
-    expect(stale).toBe(0)
   })
 
   test('a 0 ms timer scheduled before the API call runs before its first action', async () => {
@@ -59,14 +70,21 @@ describe.each(impls)('%s', (_name, userEvent) => {
     let ready = false
     const seen: boolean[] = []
     button.addEventListener('keydown', () => seen.push(ready))
-    button.focus()
-    const user = userEvent.setup()
-    for (let i = 0; i < 20; i++) {
-      ready = false
-      setTimeout(() => (ready = true), 0)
-      await user.keyboard('a')
+    try {
+      button.focus()
+      const user = userEvent.setup()
+      for (let i = 0; i < 20; i++) {
+        ready = false
+        const pending = setTimeout(() => (ready = true), 0)
+        try {
+          await user.keyboard('a')
+        } finally {
+          clearTimeout(pending)
+        }
+      }
+      expect(seen).toEqual(Array(20).fill(true))
+    } finally {
+      button.remove()
     }
-    button.remove()
-    expect(seen).toEqual(Array(20).fill(true))
   })
 })

@@ -44,7 +44,15 @@ describe("display: none — https://www.w3.org/TR/wai-aria-1.2/#tree_exclusion",
 
   test("an author display value overrides the UA [hidden] rule only for display, not for the hidden check", () => {
     // isSubtreeInaccessible tests `element.hidden` directly, so display:block does not reveal it.
-    expectInaccessible(`<div hidden style="display:block"><button data-test>x</button></div>`, true);
+    const result = both(`<div hidden style="display:block"><button data-test>x</button></div>`, (api, doc) => {
+      const button = testNode(doc);
+      return {
+        display: doc.defaultView.getComputedStyle(button.parentElement).display,
+        inaccessible: api.inaccessible(button),
+      };
+    });
+    const expected = { display: "block", inaccessible: true };
+    expect(result).toEqual({ "ctrl-dom": expected, upstream: expected });
   });
 });
 

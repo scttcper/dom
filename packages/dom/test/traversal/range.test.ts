@@ -175,13 +175,17 @@ describe("comparisons — https://dom.spec.whatwg.org/#dom-range-compareboundary
       const s = d.createRange();
       s.selectNode(b);
       const R = w.Range;
-      const out = [R.START_TO_START, R.START_TO_END, R.END_TO_END, R.END_TO_START].map((how) =>
-        r.compareBoundaryPoints(how, s),
-      );
+      const compare = () =>
+        [R.START_TO_START, R.START_TO_END, R.END_TO_END, R.END_TO_START].map((how) => r.compareBoundaryPoints(how, s));
+      const endsAfter = compare();
+      // Put r.end strictly between s.start and s.end to distinguish START_TO_END from END_TO_END.
+      r.setEnd(b.firstChild, 1);
+      const endsInside = compare();
       const detached = d.createRange();
       detached.selectNodeContents(d.createElement("div"));
       return {
-        out,
+        endsAfter,
+        endsInside,
         bad: tryName(() => r.compareBoundaryPoints(4, s)),
         wrapsTo0: r.compareBoundaryPoints(65536, s),
         otherRoot: tryName(() => r.compareBoundaryPoints(0, detached)),
@@ -246,11 +250,19 @@ describe("contained and partially contained — https://dom.spec.whatwg.org/#con
   differential(
     "extractContents: partially contained ancestors are cloned shallow into the fragment, contained nodes moved (https://dom.spec.whatwg.org/#dom-range-extractcontents)",
     (w) => {
-      const { d, root, b, c, r } = setup(w);
+      const { d, root, a, b, c, r } = setup(w);
+      const containedText = a.lastChild;
       r.setStart(b.firstChild, 1);
       r.setEnd(c.firstChild, 1);
       const frag = r.extractContents();
-      return { extracted: html(d, frag), left: root.innerHTML, bounds: bounds(r), bStillInTree: root.contains(b) };
+      const movedContainedText = frag.firstChild.lastChild === containedText;
+      return {
+        extracted: html(d, frag),
+        left: root.innerHTML,
+        bounds: bounds(r),
+        bStillInTree: root.contains(b),
+        movedContainedText,
+      };
     },
   );
 
@@ -379,7 +391,9 @@ describe("cloneRange / detach — https://dom.spec.whatwg.org/#dom-range-clonera
     const clone = r.cloneRange();
     r.collapse(true);
     clone.detach();
-    return { clone: bounds(clone), original: bounds(r), distinct: clone !== r };
+    const beforeInsert = bounds(clone);
+    b.firstChild.insertData(0, "X");
+    return { beforeInsert, clone: bounds(clone), original: bounds(r), distinct: clone !== r };
   });
 });
 

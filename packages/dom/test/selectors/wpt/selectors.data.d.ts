@@ -7,6 +7,7 @@ export interface ValidSelector {
   name: string;
   selector: string;
   expect: string[];
+  unexpected?: string[];
   exclude?: string[];
   level?: number;
   testType: number;

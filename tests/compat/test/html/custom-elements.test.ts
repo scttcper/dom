@@ -96,10 +96,11 @@ describe("define — https://html.spec.whatwg.org/#dom-customelementregistry-def
         }
       },
     );
+    const readsAfterDefine = reads;
     const el = w.document.createElement("x-reads");
     el.setAttribute("a", "1");
     el.setAttribute("b", "1");
-    return { reads, log };
+    return { readsAfterDefine, reads, log };
   });
 });
 

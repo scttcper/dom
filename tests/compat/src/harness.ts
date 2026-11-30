@@ -14,10 +14,10 @@ import { JSDOM, VirtualConsole } from "jsdom";
 
 // Loaded lazily so a broken @ctrl/dom (other areas are mid-edit) fails each test with the
 // load error instead of failing the whole file, and oracle mode keeps working.
-let ctrlDomCreateWindow: ((options?: { url?: string }) => unknown) | null = null;
+let ctrlDom: typeof import("@ctrl/dom") | undefined;
 let ctrlDomLoadError: unknown = null;
 try {
-  ({ createWindow: ctrlDomCreateWindow } = await import("@ctrl/dom"));
+  ctrlDom = await import("@ctrl/dom");
 } catch (error) {
   ctrlDomLoadError = error;
 }
@@ -57,9 +57,9 @@ export function makeJsdomWindow(body = "", url = "http://localhost/"): AnyWindow
 }
 
 export function makeCtrlDomWindow(body = "", url = "http://localhost/"): AnyWindow {
-  if (ctrlDomCreateWindow === null) throw ctrlDomLoadError;
-  const window = ctrlDomCreateWindow({ url }) as AnyWindow;
-  if (body !== "") window.document.body.innerHTML = body;
+  if (ctrlDom === undefined) throw ctrlDomLoadError;
+  const window = ctrlDom.createWindow({ url });
+  if (body !== "") window.document.body!.innerHTML = body;
   return window;
 }
 
@@ -129,6 +129,8 @@ export function observe(scenario: Scenario, window: AnyWindow): unknown {
   } catch (error) {
     const e = error as { name?: string; constructor?: { name?: string } };
     return { threw: e?.name ?? e?.constructor?.name ?? String(error) };
+  } finally {
+    window.close();
   }
 }
 
@@ -154,8 +156,13 @@ export function differential(name: string, scenario: Scenario, options: Differen
     return;
   }
   const run = () => {
-    const actual = observe(scenario, makeCtrlDomWindow(options.body));
-    expect(actual).toEqual(expectedObservation(scenario, options));
+    const previous = ctrlDom?.currentWindowOrNull() ?? null;
+    try {
+      const actual = observe(scenario, makeCtrlDomWindow(options.body));
+      expect(actual).toEqual(expectedObservation(scenario, options));
+    } finally {
+      ctrlDom?.setCurrentWindow(previous);
+    }
   };
   if (options.knownGap) test.fails(`${name} [known gap: ${options.knownGap}]`, run);
   else test(name, run);
@@ -196,7 +203,12 @@ export function differentialAsync(
   }
   const run = async () => {
     const want = await expected();
-    expect(await observeAsync(scenario, makeCtrlDomWindow(options.body, url()))).toEqual(want);
+    const previous = ctrlDom?.currentWindowOrNull() ?? null;
+    try {
+      expect(await observeAsync(scenario, makeCtrlDomWindow(options.body, url()))).toEqual(want);
+    } finally {
+      ctrlDom?.setCurrentWindow(previous);
+    }
   };
   if (options.knownGap) test.fails(`${name} [known gap: ${options.knownGap}]`, run);
   else test(name, run);

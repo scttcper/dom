@@ -24,7 +24,7 @@
  *   <slot>: https://html.spec.whatwg.org/#the-slot-element
  *   tables: https://html.spec.whatwg.org/#the-table-element
  */
-import { beforeEach, describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { createWindow } from "@ctrl/dom";
 import { styleSheetHooks } from "../../src/html/resources.ts";
 
@@ -32,11 +32,15 @@ let window: any;
 let document: any;
 
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   window = createWindow({ url: "http://localhost/dir/page.html" });
   document = window.document;
 });
 
-const nextTask = () => new Promise((r) => setTimeout(r, 1));
+afterEach(() => {
+  window.close();
+  vi.useRealTimers();
+});
 
 describe("global attributes — https://html.spec.whatwg.org/#global-attributes", () => {
   // Deviation (docs/deviations.md): the getter returns true for until-found, like jsdom/happy-dom.
@@ -216,7 +220,7 @@ describe("HTMLHyperlinkElementUtils — https://html.spec.whatwg.org/#htmlhyperl
 });
 
 describe("<details> and <summary> — https://html.spec.whatwg.org/#the-details-element", () => {
-  test("activating the summary toggles open; toggle fires asynchronously with states", async () => {
+  test("activating the summary toggles open; toggle fires asynchronously with states", () => {
     document.body.innerHTML = "<details><summary>s</summary>body</details>";
     const details = document.body.firstChild;
     const events: string[] = [];
@@ -224,17 +228,17 @@ describe("<details> and <summary> — https://html.spec.whatwg.org/#the-details-
     details.firstChild.click();
     expect(details.open).toBe(true);
     expect(events).toEqual([]);
-    await nextTask();
+    vi.runAllTimers();
     expect(events).toEqual(["closed->open"]);
   });
 
-  test("toggle tasks coalesce: open then close before the task runs fires once with the original old state", async () => {
+  test("toggle tasks coalesce: open then close before the task runs fires once with the original old state", () => {
     const details = document.body.appendChild(document.createElement("details"));
     const events: string[] = [];
     details.addEventListener("toggle", (e: any) => events.push(`${e.oldState}->${e.newState}`));
     details.open = true;
     details.open = false;
-    await nextTask();
+    vi.runAllTimers();
     expect(events).toEqual(["closed->closed"]);
   });
 
@@ -277,7 +281,7 @@ describe("<dialog> — https://html.spec.whatwg.org/#the-dialog-element", () => 
     expect(d.matches(":modal")).toBe(true);
   });
 
-  test("close(value) sets returnValue, fires close asynchronously and restores focus", async () => {
+  test("close(value) sets returnValue, fires close asynchronously and restores focus", () => {
     document.body.innerHTML = "<button id=opener>o</button><dialog><input id=i></dialog>";
     const opener = document.getElementById("opener");
     opener.focus();
@@ -291,7 +295,7 @@ describe("<dialog> — https://html.spec.whatwg.org/#the-dialog-element", () => 
     expect(d.returnValue).toBe("done");
     expect(document.activeElement).toBe(opener);
     expect(closed).toBe(false);
-    await nextTask();
+    vi.runAllTimers();
     expect(closed).toBe(true);
   });
 
@@ -331,7 +335,7 @@ describe("popover — https://html.spec.whatwg.org/#the-popover-attribute", () =
     expect(d.popover).toBe("manual");
   });
 
-  test("showPopover/hidePopover toggle :popover-open and fire beforetoggle + async toggle", async () => {
+  test("showPopover/hidePopover toggle :popover-open and fire beforetoggle + async toggle", () => {
     document.body.innerHTML = "<div popover id=p>x</div>";
     const p = document.getElementById("p");
     const log: string[] = [];
@@ -339,10 +343,10 @@ describe("popover — https://html.spec.whatwg.org/#the-popover-attribute", () =
     p.addEventListener("toggle", (e: any) => log.push(`toggle ${e.oldState}->${e.newState}`));
     p.showPopover();
     expect(p.matches(":popover-open")).toBe(true);
-    await nextTask();
+    vi.runAllTimers();
     p.hidePopover();
     expect(p.matches(":popover-open")).toBe(false);
-    await nextTask();
+    vi.runAllTimers();
     expect(log).toEqual(["before closed->open", "toggle closed->open", "before open->closed", "toggle open->closed"]);
   });
 
@@ -466,7 +470,7 @@ describe("embedded content — https://html.spec.whatwg.org/#embedded-content", 
     expect(v.paused).toBe(false);
     v.pause();
     expect(v.paused).toBe(true);
-    await nextTask();
+    vi.runAllTimers();
     expect(log).toEqual(["play", "playing", "pause"]);
   });
 
@@ -543,11 +547,18 @@ describe("document metadata — https://html.spec.whatwg.org/#document-metadata"
     }
   });
 
-  test("script is inert and reflects src/text", () => {
-    document.body.innerHTML = "<script>window.ran = true</script>";
-    const s = document.body.firstChild;
+  // Script execution is intentionally disabled (docs/deviations.md).
+  test("a dynamically appended inline script is inert; scripts expose text, resolve src and support modules", () => {
+    const s = document.createElement("script");
+    s.textContent = "window.ran = true";
+    document.body.appendChild(s);
+    vi.runAllTimers();
     expect(window.ran).toBeUndefined();
     expect(s.text).toBe("window.ran = true");
+    const external = document.createElement("script");
+    external.src = "../script.js";
+    expect(external.getAttribute("src")).toBe("../script.js");
+    expect(external.src).toBe("http://localhost/script.js");
     expect(window.HTMLScriptElement.supports("module")).toBe(true);
   });
 });

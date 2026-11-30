@@ -18,16 +18,26 @@
  * The constructors read `new.target.name` only to build an error message, so the messages are
  * pinned for subclasses too.
  */
-import { describe, expect, test } from "vitest";
+import { beforeAll, describe, expect, test } from "vitest";
 import { JSDOM } from "jsdom";
 import * as ctrlDom from "@ctrl/dom";
-import { setup } from "./helpers.ts";
 
 type Ctor = new (type: string, init?: object) => object;
 type Win = Record<string, Ctor>;
 
-const ours = setup().window as unknown as Win;
-const theirs = new JSDOM("").window as unknown as Win;
+let ours: Win;
+let theirs: Win;
+
+beforeAll(() => {
+  const window = ctrlDom.createWindow();
+  const dom = new JSDOM("");
+  ours = window as unknown as Win;
+  theirs = dom.window as unknown as Win;
+  return () => {
+    window.close();
+    dom.window.close();
+  };
+});
 
 /** The member names a constructor reads from its init dictionary, in order (repeats collapsed). */
 function readOrder(Ctor: Ctor): string[] {
@@ -55,26 +65,28 @@ function thrownBy(fn: () => unknown): string {
 }
 
 describe("dictionary member order (differential vs jsdom) — https://webidl.spec.whatwg.org/#es-dictionary", () => {
-  // jsdom lacks DragEvent and ClipboardEvent; InputEvent.dataTransfer is a spec addition
-  // (docs/deviations.md), read in its lexicographic place.
-  const cases: [name: string, extras?: string[]][] = [
-    ["Event"],
-    ["CustomEvent"],
-    ["UIEvent"],
-    ["FocusEvent"],
-    ["MouseEvent"],
-    ["PointerEvent"],
-    ["WheelEvent"],
-    ["KeyboardEvent"],
-    ["InputEvent", ["dataTransfer"]],
-    ["CompositionEvent"],
-    ["TouchEvent"],
+  const cases = [
+    "Event",
+    "CustomEvent",
+    "UIEvent",
+    "FocusEvent",
+    "MouseEvent",
+    "PointerEvent",
+    "WheelEvent",
+    "KeyboardEvent",
+    "InputEvent",
+    "CompositionEvent",
+    "TouchEvent",
   ];
-  for (const [name, extras = []] of cases) {
+  for (const name of cases) {
     test(`${name}: base dictionary first, then each dictionary's members in lexicographic order`, () => {
       const expected = readOrder(theirs[name]);
       expect(expected.length).toBeGreaterThan(2);
-      expect(readOrder(ours[name]).filter((k) => !extras.includes(k))).toEqual(expected);
+      // jsdom lacks InputEventInit.dataTransfer, whose lexicographic position is just before inputType.
+      if (name === "InputEvent" && !expected.includes("dataTransfer")) {
+        expected.splice(expected.indexOf("inputType"), 0, "dataTransfer");
+      }
+      expect(readOrder(ours[name])).toEqual(expected);
     });
   }
 

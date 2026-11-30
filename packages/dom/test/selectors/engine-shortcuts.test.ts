@@ -17,7 +17,7 @@
  */
 import { beforeEach, describe, expect, test } from "vitest";
 import { JSDOM } from "jsdom";
-import { createWindow, type Document } from "@ctrl/dom";
+import { createWindow, type Document, type Element } from "@ctrl/dom";
 import { compileSelectorList } from "../../src/selectors/internal.ts";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -98,8 +98,11 @@ describe("id-rooted querySelectorAll (WebKit SelectorQuery) — https://dom.spec
   });
 
   test("the id element outside the root's tree path: nothing", () => {
-    document.body!.innerHTML = markup + `<p id=other><li id=l5></li></p>`;
-    expect($$("#a li", document.getElementById("other"))).toEqual([]);
+    document.body!.innerHTML = markup + `<ul id=other><li id=l5></li></ul>`;
+    const other = document.getElementById("other")!;
+    expect(other.querySelector("li")?.id).toBe("l5");
+    expect(other.querySelector("#a li")).toBeNull();
+    expect($$("#a li", other)).toEqual([]);
   });
 
   test("duplicate ids fall back to the full walk", () => {
@@ -216,19 +219,26 @@ describe("[id=…] from the id index — https://drafts.csswg.org/selectors-4/#a
     });
   }
 
-  test("a lookup during connection sees later siblings before their IDs are indexed", () => {
+  test("#id and [id=…] lookups during connection see a later sibling before its ID is indexed", () => {
     const container = document.createElement("section");
     const input = document.createElement("input");
     const target = document.createElement("span");
     target.id = "later";
     container.append(input, target);
     const connected = input._connectedSteps.bind(input);
+    const lookups: (Element | null)[][] = [];
     input._connectedSteps = () => {
       connected();
-      expect(container.querySelector("#later")).toBe(target);
-      expect(document.querySelector("#later")).toBe(target);
+      lookups.push([
+        container.querySelector("#later"),
+        document.querySelector("#later"),
+        container.querySelector('[id="later"]'),
+        document.querySelector('[id="later"]'),
+      ]);
     };
     document.body!.append(container);
+    expect(lookups).toHaveLength(1);
+    for (const found of lookups[0]) expect(found).toBe(target);
   });
 
   test("a detached root and a shadow root resolve their own descendants", () => {

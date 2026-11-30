@@ -218,13 +218,38 @@ describe("CSSStyleRule — declarations parsed when first asked for, https://dra
     expect(window.getComputedStyle(document.body.firstChild).color).toBe("green");
   });
 
-  test("a sheet's cssText round trip is the same whichever way its blocks were parsed", () => {
+  test("cssText serializes the same before or after accessing style and preserves declarations when reparsed", () => {
     const css =
       '.a{color:red;margin:0 auto!important}.b{content:"}";border:1px solid}@media (min-width:1px){.c{padding:1px}}';
     const text = (sheet: Any) => [...sheet.cssRules].map((r: Any) => r.cssText).join("\n");
     const lazy = sheetOf(css);
     const touched = sheetOf(css);
-    for (const rule of touched.cssRules) void (rule.style ?? rule.cssRules[0].style).length;
-    expect(text(lazy)).toBe(text(touched));
+    const styleRules = (sheet: Any) => {
+      const [a, b, media] = sheet.cssRules;
+      return [a, b, media.cssRules[0]];
+    };
+    expect(styleRules(lazy).map(pending)).toEqual([true, true, true]);
+    const touchedRules = styleRules(touched);
+    for (const rule of touchedRules) void rule.style.length;
+    expect(touchedRules.map(pending)).toEqual([false, false, false]);
+    const serialized = text(lazy);
+    expect(serialized).toBe(`.a { color: red; margin: 0px auto !important; }
+.b { content: "}"; border: 1px solid; }
+@media (min-width: 1px) {
+  .c { padding: 1px; }
+}`);
+    expect(text(touched)).toBe(serialized);
+
+    const reparsed = sheetOf(serialized);
+    const [a, b, media] = reparsed.cssRules;
+    const [c] = media.cssRules;
+    expect([a.selectorText, b.selectorText, c.selectorText]).toEqual([".a", ".b", ".c"]);
+    expect(media.conditionText).toBe("(min-width: 1px)");
+    expect(a.style.color).toBe("red");
+    expect(a.style.margin).toBe("0px auto");
+    expect(a.style.getPropertyPriority("margin")).toBe("important");
+    expect(b.style.content).toBe('"}"');
+    expect(b.style.border).toBe("1px solid");
+    expect(c.style.padding).toBe("1px");
   });
 });

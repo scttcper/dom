@@ -24,18 +24,22 @@
  * Modal/drawer/menu components (Radix Dialog, React Aria Popover, Headless UI Disclosure) are
  * built on exactly these transitions.
  */
-import { beforeEach, describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { createWindow } from "@ctrl/dom";
 
 let win: any;
 let doc: any;
 
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   win = createWindow();
   doc = win.document;
 });
 
-const nextTask = () => new Promise((r) => setTimeout(r, 1));
+afterEach(() => {
+  win.close();
+  vi.useRealTimers();
+});
 
 function escape(target: any): void {
   target.dispatchEvent(new win.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
@@ -76,41 +80,41 @@ describe("returnValue and close the dialog — https://html.spec.whatwg.org/#clo
     expect(d.returnValue).toBe("");
   });
 
-  test("step 1: closing a dialog without the open attribute does nothing (no events)", async () => {
+  test("step 1: closing a dialog without the open attribute does nothing (no events)", () => {
     const d = dialog();
     const log = recordToggles(d);
     let closes = 0;
     d.addEventListener("close", () => closes++);
     d.close("x");
-    await nextTask();
+    vi.runAllTimers();
     expect(log).toEqual([]);
     expect(closes).toBe(0);
     expect(d.returnValue).toBe("");
   });
 
-  test("step 2: beforetoggle on close is not cancelable; step 13: close fires in a later task, once", async () => {
+  test("step 2: beforetoggle on close is not cancelable; step 13: close fires in a later task, once", () => {
     const d = dialog();
     d.show();
-    await nextTask();
+    vi.runAllTimers();
     const log = recordToggles(d);
     let closes = 0;
     d.addEventListener("close", () => closes++);
     d.close();
     expect(log).toEqual(["beforetoggle:open->closed"]);
     expect(closes).toBe(0);
-    await nextTask();
+    vi.runAllTimers();
     expect(log).toEqual(["beforetoggle:open->closed", "toggle:open->closed"]);
     expect(closes).toBe(1);
   });
 });
 
 describe("queue a dialog toggle event task — https://html.spec.whatwg.org/#queue-a-dialog-toggle-event-task", () => {
-  test("step 1: show() then close() in one task fires one toggle with the original old state", async () => {
+  test("step 1: show() then close() in one task fires one toggle with the original old state", () => {
     const d = dialog();
     const log = recordToggles(d);
     d.show();
     d.close();
-    await nextTask();
+    vi.runAllTimers();
     expect(log).toEqual([
       "beforetoggle:closed->open (cancelable)",
       "beforetoggle:open->closed",
@@ -118,12 +122,12 @@ describe("queue a dialog toggle event task — https://html.spec.whatwg.org/#que
     ]);
   });
 
-  test("showModal() fires a cancelable beforetoggle; canceling leaves the dialog closed and queues no toggle", async () => {
+  test("showModal() fires a cancelable beforetoggle; canceling leaves the dialog closed and queues no toggle", () => {
     const d = dialog();
     const log = recordToggles(d);
     d.addEventListener("beforetoggle", (e: any) => e.preventDefault(), { once: true });
     d.showModal();
-    await nextTask();
+    vi.runAllTimers();
     expect(d.open).toBe(false);
     expect(log).toEqual(["beforetoggle:closed->open (cancelable)"]);
   });
@@ -246,7 +250,7 @@ describe("dialog setup and cleanup steps — https://html.spec.whatwg.org/#dialo
     expect(d.open).toBe(false);
   });
 
-  test("attribute change step 3: removing open runs the cleanup steps (no close event, close requests ignored)", async () => {
+  test("attribute change step 3: removing open runs the cleanup steps (no close event, close requests ignored)", () => {
     const d = dialog();
     d.setAttribute("closedby", "any");
     d.show();
@@ -255,7 +259,7 @@ describe("dialog setup and cleanup steps — https://html.spec.whatwg.org/#dialo
     d.addEventListener("close", () => events++);
     d.removeAttribute("open");
     escape(d);
-    await nextTask();
+    vi.runAllTimers();
     expect(events).toBe(0);
     // Re-opening establishes a fresh close watcher.
     d.show();
@@ -372,13 +376,13 @@ describe("check popover validity — https://html.spec.whatwg.org/#check-popover
 });
 
 describe("queue a popover toggle event task — https://html.spec.whatwg.org/#queue-a-popover-toggle-event-task", () => {
-  test("show then hide in one task coalesces into one toggle with the original old state", async () => {
+  test("show then hide in one task coalesces into one toggle with the original old state", () => {
     doc.body.innerHTML = "<div popover id=p></div>";
     const p = doc.getElementById("p");
     const log = recordToggles(p);
     p.showPopover();
     p.hidePopover();
-    await nextTask();
+    vi.runAllTimers();
     expect(log).toEqual([
       "beforetoggle:closed->open (cancelable)",
       "beforetoggle:open->closed",
@@ -525,7 +529,7 @@ describe("details name groups — https://html.spec.whatwg.org/#details-name-gro
     expect(doc.getElementById("a").open).toBe(true);
   });
 
-  test("attribute change: setting open fires toggle in a later task, coalesced", async () => {
+  test("attribute change: setting open fires toggle in a later task, coalesced", () => {
     doc.body.innerHTML = "<details id=d></details>";
     const d = doc.getElementById("d");
     const log = recordToggles(d);
@@ -533,7 +537,7 @@ describe("details name groups — https://html.spec.whatwg.org/#details-name-gro
     d.open = false;
     d.open = true;
     expect(log).toEqual([]);
-    await nextTask();
+    vi.runAllTimers();
     expect(log).toEqual(["toggle:closed->open"]);
   });
 });

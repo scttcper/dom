@@ -116,6 +116,7 @@ describe("resetWindowBetweenFiles — what belongs to one test file", () => {
     document.addEventListener("keydown", () => calls.push("document"));
     window.addEventListener("resize", () => calls.push("window"));
     document.__marker = true;
+    window.__marker = "window";
 
     resetWindowBetweenFiles(window);
 
@@ -124,6 +125,7 @@ describe("resetWindowBetweenFiles — what belongs to one test file", () => {
     window.dispatchEvent(new window.Event("resize"));
     expect(calls).toEqual(["document", "window"]);
     expect(document.__marker).toBe(true);
+    expect(window.__marker).toBe("window");
   });
 });
 

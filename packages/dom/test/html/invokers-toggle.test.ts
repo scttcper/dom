@@ -39,19 +39,30 @@
  * jsdom implements none of these (no popovers, invokers or dialog methods), so they assert the
  * spec directly. Radix, React Aria and Headless UI menus, dialogs and disclosures sit on them.
  */
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { createWindow } from "@ctrl/dom";
+import { $impl } from "@ctrl/dom/internal";
+import { popoverTargetElement } from "../../src/html/invokers.ts";
+import { isInTopLayer } from "../../src/html/top-layer.ts";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 let win: any;
 let doc: any;
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   win = createWindow();
   doc = win.document;
 });
 
+afterEach(() => {
+  try {
+    win.close();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 const $ = (id: string) => doc.getElementById(id);
-const nextTask = () => new Promise((r) => setTimeout(r, 1));
 const escape = (target: any) =>
   target.dispatchEvent(new win.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
 
@@ -72,10 +83,13 @@ describe("the popover attribute — https://html.spec.whatwg.org/#attr-popover",
 
   test("popover visibility state starts hidden; showing sets :popover-open and puts it in the top layer (https://html.spec.whatwg.org/#popover-visibility-state, https://html.spec.whatwg.org/#top-layer)", () => {
     doc.body.innerHTML = `<div id=p popover>p</div>`;
-    expect($("p").matches(":popover-open")).toBe(false);
-    $("p").showPopover();
-    expect($("p").matches(":popover-open")).toBe(true);
-    expect(win.getComputedStyle($("p")).display).not.toBe("none");
+    const p = $("p");
+    expect(p.matches(":popover-open")).toBe(false);
+    expect(isInTopLayer(p[$impl])).toBe(false);
+    p.showPopover();
+    expect(p.matches(":popover-open")).toBe(true);
+    expect(isInTopLayer(p[$impl])).toBe(true);
+    expect(win.getComputedStyle(p).display).not.toBe("none");
   });
 });
 
@@ -102,7 +116,7 @@ describe("showPopover / hidePopover / togglePopover — https://html.spec.whatwg
     expect(() => p.showPopover()).toThrow(expect.objectContaining({ name: "InvalidStateError" }));
   });
 
-  test("beforetoggle on show is cancelable and canceling keeps it hidden; toggle is queued (https://html.spec.whatwg.org/#popover-toggle-task-tracker)", async () => {
+  test("beforetoggle on show is cancelable and canceling keeps it hidden; toggle is queued (https://html.spec.whatwg.org/#popover-toggle-task-tracker)", () => {
     doc.body.innerHTML = `<div id=p popover>p</div>`;
     const p = $("p");
     const log = toggles(p);
@@ -111,7 +125,7 @@ describe("showPopover / hidePopover / togglePopover — https://html.spec.whatwg
     expect(p.matches(":popover-open")).toBe(false);
     p.showPopover();
     expect(log).toEqual(["beforetoggle:closed->open", "beforetoggle:closed->open"]);
-    await nextTask();
+    vi.runAllTimers();
     expect(log).toEqual(["beforetoggle:closed->open", "beforetoggle:closed->open", "toggle:closed->open"]);
   });
 });
@@ -152,14 +166,14 @@ describe("popover stacks — https://html.spec.whatwg.org/#showing-auto-popover-
 });
 
 describe("popover hiding and removal — https://html.spec.whatwg.org/#the-popover-attribute:html-element-removing-steps", () => {
-  test("removing a showing popover hides it without firing beforetoggle/toggle (https://html.spec.whatwg.org/#popover-hiding)", async () => {
+  test("removing a showing popover hides it without firing beforetoggle/toggle (https://html.spec.whatwg.org/#popover-hiding)", () => {
     doc.body.innerHTML = `<div id=p popover>p</div>`;
     const p = $("p");
     p.showPopover();
-    await nextTask();
+    vi.runAllTimers();
     const log = toggles(p);
     p.remove();
-    await nextTask();
+    vi.runAllTimers();
     expect([p.matches(":popover-open"), log]).toEqual([false, []]);
   });
 
@@ -174,18 +188,22 @@ describe("popover hiding and removal — https://html.spec.whatwg.org/#the-popov
 });
 
 describe("popover target attributes — https://html.spec.whatwg.org/#popover-target-element", () => {
-  test("popoverTargetElement is null for a non-popover target, a disabled button, or a submit button with a form owner", () => {
-    doc.body.innerHTML = `<div id=p popover></div><div id=np></div>
+  const targets = `<div id=p popover></div><div id=np></div>
       <button id=ok popovertarget=p></button><button id=bad popovertarget=np></button><button id=dis disabled popovertarget=p></button>
       <form><button id=sub popovertarget=p></button><button id=plain type=button popovertarget=p></button></form><input id=inp type=button popovertarget=p>`;
-    const get = (id: string) => $(id).popoverTargetElement?.id ?? null;
-    // popoverTargetElement reflects the attr-associated element; the activation behavior's
-    // "popover target element" adds the disabled / form-submit checks.
+
+  test("popoverTargetElement reflects the associated element regardless of activation eligibility", () => {
+    doc.body.innerHTML = targets;
+    const get = (id: string) => $(id).popoverTargetElement?.id;
     expect(["ok", "bad", "dis", "sub", "plain", "inp"].map(get)).toEqual(["p", "np", "p", "p", "p", "p"]);
-    $("dis").click();
-    $("sub").addEventListener("click", (e: any) => e.preventDefault());
-    $("sub").click();
-    expect($("p").matches(":popover-open")).toBe(false);
+  });
+
+  test("activation target resolution excludes a non-popover target, a disabled button, and a submit button with a form owner", () => {
+    doc.body.innerHTML = targets;
+    expect(popoverTargetElement($("bad")[$impl])).toBeNull();
+    expect(popoverTargetElement($("dis")[$impl])).toBeNull();
+    expect(popoverTargetElement($("sub")[$impl])).toBeNull();
+    expect(popoverTargetElement($("plain")[$impl])).toBe($("p")[$impl]);
     $("plain").click();
     expect($("p").matches(":popover-open")).toBe(true);
   });
@@ -205,11 +223,16 @@ describe("popover target attributes — https://html.spec.whatwg.org/#popover-ta
     expect([a, b, c, open()]).toEqual([false, true, false, false]);
   });
 
-  test("clicking the invoker from inside the popover it controls does nothing (https://html.spec.whatwg.org/#nearest-inclusive-target-popover)", () => {
-    doc.body.innerHTML = `<div id=p popover><button id=inner popovertarget=p popovertargetaction=show>x</button></div>`;
-    $("p").showPopover();
-    $("inner").click();
-    expect($("p").matches(":popover-open")).toBe(true);
+  test("a click inside a popover nested in its invoker leaves it open, while clicking the invoker directly hides it", () => {
+    doc.body.innerHTML = `<button id=invoker popovertarget=p popovertargetaction=hide>
+      <span id=p popover=manual><span id=inside>x</span></span>
+    </button>`;
+    const p = $("p");
+    p.showPopover();
+    $("inside").click();
+    expect(p.matches(":popover-open")).toBe(true);
+    $("invoker").click();
+    expect(p.matches(":popover-open")).toBe(false);
   });
 
   test("ID-based invokers follow tree order and stay within their current root", () => {
@@ -329,13 +352,8 @@ describe("ToggleEvent — https://html.spec.whatwg.org/#the-toggleevent-interfac
   test("oldState / newState default to '', source to null", () => {
     const e = new win.ToggleEvent("toggle", { oldState: "closed", newState: "open" });
     const d = new win.ToggleEvent("toggle");
-    expect([e.oldState, e.newState, d.oldState, d.newState, d.source ?? null]).toEqual([
-      "closed",
-      "open",
-      "",
-      "",
-      null,
-    ]);
+    expect([e.oldState, e.newState, d.oldState, d.newState]).toEqual(["closed", "open", "", ""]);
+    expect(d.source).toBeNull();
   });
 });
 
@@ -355,7 +373,8 @@ describe("close watchers — https://html.spec.whatwg.org/#close-requests-and-cl
       $("d").addEventListener(t, (e: any) => log.push(`${t} cancelable=${e.cancelable}`));
     $("d").showModal();
     escape(doc.body);
-    return nextTask().then(() => expect(log).toEqual(["cancel cancelable=true", "close cancelable=false"]));
+    vi.runAllTimers();
+    expect(log).toEqual(["cancel cancelable=true", "close cancelable=false"]);
   });
 
   test("changing closedby on an open dialog updates its close watcher (https://html.spec.whatwg.org/#set-the-dialog-close-watcher, https://html.spec.whatwg.org/#dom-dialog-closedby)", () => {
@@ -394,12 +413,12 @@ describe("dialog IDL — https://html.spec.whatwg.org/#dom-dialog-close", () => 
     expect([$("a").matches(":modal"), $("b").matches(":modal")]).toEqual([false, true]);
   });
 
-  test("show() then close() in one task queues one toggle (https://html.spec.whatwg.org/#dialog-toggle-task-tracker)", async () => {
+  test("show() then close() in one task queues one toggle (https://html.spec.whatwg.org/#dialog-toggle-task-tracker)", () => {
     doc.body.innerHTML = `<dialog id=d>d</dialog>`;
     const log = toggles($("d"));
     $("d").show();
     $("d").close();
-    await nextTask();
+    vi.runAllTimers();
     expect(log.filter((l) => l.startsWith("toggle"))).toEqual(["toggle:closed->closed"]);
   });
 
@@ -412,42 +431,37 @@ describe("dialog IDL — https://html.spec.whatwg.org/#dom-dialog-close", () => 
     expect([d.open, d.matches(":modal")]).toEqual([true, false]);
   });
 
-  test("removing the open attribute directly closes without a close event (https://html.spec.whatwg.org/#the-dialog-element:concept-element-attributes-change-ext)", async () => {
+  test("removing the open attribute directly closes without a close event (https://html.spec.whatwg.org/#the-dialog-element:concept-element-attributes-change-ext)", () => {
     doc.body.innerHTML = `<dialog id=d>d</dialog>`;
     const log: string[] = [];
     $("d").addEventListener("close", () => log.push("close"));
     $("d").show();
     $("d").removeAttribute("open");
-    await nextTask();
+    vi.runAllTimers();
     expect([$("d").open, log]).toEqual([false, []]);
   });
 });
 
 describe("details — https://html.spec.whatwg.org/#the-details-element:concept-element-attributes-change-ext", () => {
   test("replacing a toggle moves it behind intervening tasks and keeps only the final timer", () => {
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-    try {
-      const el = doc.body.appendChild(doc.createElement("details"));
-      const events: string[] = [];
-      el.ontoggle = (e: any) => events.push(`${e.oldState}->${e.newState}`);
-      el.open = true;
-      setTimeout(() => events.push("timer"), 0);
-      el.open = false;
-      expect(vi.getTimerCount()).toBe(2);
-      vi.runAllTimers();
-      expect(events).toEqual(["timer", "closed->closed"]);
-    } finally {
-      vi.useRealTimers();
-    }
+    const el = doc.body.appendChild(doc.createElement("details"));
+    const events: string[] = [];
+    el.ontoggle = (e: any) => events.push(`${e.oldState}->${e.newState}`);
+    el.open = true;
+    setTimeout(() => events.push("timer"), 0);
+    el.open = false;
+    expect(vi.getTimerCount()).toBe(2);
+    vi.runAllTimers();
+    expect(events).toEqual(["timer", "closed->closed"]);
   });
 
-  test("opening one details of a name group closes the open one, with toggle events for both", async () => {
+  test("opening one details of a name group closes the open one, with toggle events for both", () => {
     doc.body.innerHTML = `<details id=a name=g open><summary>a</summary></details><details id=b name=g><summary>b</summary></details>`;
-    await nextTask();
+    vi.runAllTimers();
     const la = toggles($("a"));
     const lb = toggles($("b"));
     $("b").open = true;
-    await nextTask();
+    vi.runAllTimers();
     expect([$("a").open, $("b").open, la, lb]).toEqual([false, true, ["toggle:open->closed"], ["toggle:closed->open"]]);
   });
 
@@ -460,7 +474,7 @@ describe("details — https://html.spec.whatwg.org/#the-details-element:concept-
     expect([$("a").open, b.open]).toEqual([true, false]);
   });
 
-  test("clicking the summary toggles its details (summary activation behavior)", async () => {
+  test("clicking the summary toggles its details (summary activation behavior)", () => {
     doc.body.innerHTML = `<details id=d><summary id=s>s</summary>x</details>`;
     $("s").click();
     const opened = $("d").open;

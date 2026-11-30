@@ -7,6 +7,7 @@
  *   CSSOM §6.6.1 CSS property to IDL attribute — https://drafts.csswg.org/cssom/#css-property-to-idl-attribute
  *   CSSOM shorthands preferred order — https://drafts.csswg.org/cssom/#concept-shorthands-preferred-order
  *   CSS Cascade 5 §1.2 shorthand properties — https://drafts.csswg.org/css-cascade-5/#shorthand
+ *   CSS Backgrounds and Borders 3 border shorthand — https://drafts.csswg.org/css-backgrounds-3/#propdef-border
  *   Flexbox §7.1 flex, §5.3 flex-flow — https://drafts.csswg.org/css-flexbox-1/#flex-property, #flex-flow-property
  *   Box Alignment §8.4 gap — https://drafts.csswg.org/css-align-3/#gap-shorthand
  *   Positioning §3.1 inset — https://drafts.csswg.org/css-position-3/#inset-shorthands
@@ -19,7 +20,7 @@
  */
 import { beforeEach, describe, expect, test } from "vitest";
 import { JSDOM } from "jsdom";
-import { createWindow, type Document, type Window } from "@ctrl/dom";
+import { createWindow, MutationObserver, type Document, type Window } from "@ctrl/dom";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 let window: Window;
@@ -138,11 +139,17 @@ describe("setProperty — https://drafts.csswg.org/cssom/#dom-cssstyledeclaratio
   test("step 9: setting the same value does not rewrite the style attribute (no mutation record)", () => {
     const el = document.body!.appendChild(document.createElement("div")) as any;
     el.style.color = "red";
-    const records: unknown[] = [];
-    const mo = new (window as any).MutationObserver((r: unknown[]) => records.push(...r));
+    const mo = new MutationObserver(() => {});
     mo.observe(el, { attributes: true });
-    el.style.setProperty("color", "red");
-    expect(mo.takeRecords()).toHaveLength(0);
+    try {
+      el.style.setProperty("color", "red");
+      expect(mo.takeRecords()).toHaveLength(0);
+
+      el.style.setProperty("color", "blue");
+      expect(mo.takeRecords().map(({ attributeName }) => attributeName)).toEqual(["style"]);
+    } finally {
+      mo.disconnect();
+    }
   });
 });
 
@@ -312,13 +319,28 @@ describe("expanded shorthands — https://drafts.csswg.org/cssom/#concept-shorth
   });
 
   test("border: sets width/style/color on four sides and resets border-image", () => {
+    const image = 'url("frame.png")';
+    const side = ["1px", "solid", "red"];
+    const expected = { before: image, borderImage: "none", border: "1px solid red", sides: [side, side, side, side] };
     expect(
-      onBoth(
-        (s) => ((s.border = "1px solid red"), [s.borderLeftWidth, s.borderTopStyle, s.borderBottomColor, s.border]),
-      ),
+      onBoth((s) => {
+        s.borderImage = image;
+        const before = s.borderImage;
+        s.border = "1px solid red";
+        return {
+          before,
+          borderImage: s.borderImage,
+          border: s.border,
+          sides: ["Top", "Right", "Bottom", "Left"].map((side) => [
+            s[`border${side}Width`],
+            s[`border${side}Style`],
+            s[`border${side}Color`],
+          ]),
+        };
+      }),
     ).toEqual({
-      "ctrl-dom": ["1px", "solid", "red", "1px solid red"],
-      jsdom: ["1px", "solid", "red", "1px solid red"],
+      "ctrl-dom": expected,
+      jsdom: expected,
     });
   });
 

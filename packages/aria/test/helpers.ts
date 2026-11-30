@@ -3,7 +3,8 @@
 // exact versions @testing-library/dom@10.4.2 and @testing-library/jest-dom@7 resolve).
 
 import { createRequire } from "node:module";
-import { createWindow, type Document, type Element } from "@ctrl/dom";
+import { afterAll } from "vitest";
+import { createWindow, type Document, type Element, type Window } from "@ctrl/dom";
 import * as ctrlDom from "@ctrl/dom/aria";
 
 /** dom-accessibility-api test-utils `render`/`renderIntoDocument`/`cleanup`, on @ctrl/dom. */
@@ -14,6 +15,7 @@ export function makeDocument(): {
   cleanup(): void;
 } {
   const window = createWindow();
+  afterAll(() => window.close());
   const document = window.document;
   return {
     document,
@@ -58,6 +60,26 @@ export function loadOracle(): Oracle {
     roleHelpers: require(tlDir + "dist/role-helpers.js"),
   };
   return oracle;
+}
+
+export function withCtrlDom<R>(html: string, probe: (window: Window) => R): R {
+  const window = createWindow();
+  try {
+    window.document.body!.innerHTML = html;
+    return probe(window);
+  } finally {
+    window.close();
+  }
+}
+
+export function withJsdom<R>(html: string, probe: (window: any) => R): R {
+  const { JSDOM } = loadOracle();
+  const { window } = new JSDOM(`<!doctype html><html><head></head><body>${html}</body></html>`);
+  try {
+    return probe(window);
+  } finally {
+    window.close();
+  }
 }
 
 /**
@@ -132,13 +154,6 @@ export interface AriaApi {
   disabled(el: any): boolean;
 }
 
-export interface Engine {
-  engine: string;
-  api: AriaApi;
-  /** Parses `html` into a fresh body and returns the document. */
-  load(html: string): any;
-}
-
 function roleIds(roles: Record<string, any[]>): Record<string, string[]> {
   const out: Record<string, string[]> = {};
   for (const [role, els] of Object.entries(roles)) {
@@ -148,7 +163,10 @@ function roleIds(roles: Record<string, any[]>): Record<string, string[]> {
   return out;
 }
 
-export function engines(): Engine[] {
+/**
+ * Runs `probe(api, doc)` on both engines and returns both results for a single comparison.
+ */
+export function both<R>(html: string, probe: (api: AriaApi, doc: any) => R): { "ctrl-dom": R; upstream: R } {
   const O = loadOracle();
   const RH = O.roleHelpers;
   const ctrlDomApi: AriaApi = {
@@ -187,39 +205,10 @@ export function engines(): Engine[] {
     valueNow: (el) => RH.computeAriaValueNow(el),
     disabled: (el) => O.daa06.isDisabled(el),
   };
-  const ctrlDomDoc = createWindow().document;
-  return [
-    {
-      engine: "@ctrl/dom/aria on @ctrl/dom",
-      api: ctrlDomApi,
-      load(html) {
-        ctrlDomDoc.body!.innerHTML = html;
-        return ctrlDomDoc;
-      },
-    },
-    {
-      engine: "upstream on jsdom",
-      api: oracleApi,
-      load(html) {
-        return new O.JSDOM(`<!doctype html><html><head></head><body>${html}</body></html>`).window.document;
-      },
-    },
-  ];
-}
-
-/**
- * Runs `probe(api, doc)` on both engines and returns `[ctrl-dom, oracle]` results; the caller
- * asserts the spec value against both (`expectBoth`).
- */
-export function onBoth<R>(html: string, probe: (api: AriaApi, doc: any) => R): [R, R] {
-  const [a, b] = engines();
-  return [probe(a.api, a.load(html)), probe(b.api, b.load(html))];
-}
-
-/** `{ ctrl-dom, upstream }` from `onBoth`, for one `toEqual` that shows both sides on failure. */
-export function both<R>(html: string, probe: (api: AriaApi, doc: any) => R): { "ctrl-dom": R; upstream: R } {
-  const [ctrlDomResult, upstream] = onBoth(html, probe);
-  return { "ctrl-dom": ctrlDomResult, upstream };
+  return {
+    "ctrl-dom": withCtrlDom(html, ({ document }) => probe(ctrlDomApi, document)),
+    upstream: withJsdom(html, ({ document }) => probe(oracleApi, document)),
+  };
 }
 
 /** `[data-test]` of a loaded document. */

@@ -8,7 +8,7 @@
  * DOM remove (https://dom.spec.whatwg.org/#concept-node-remove); CSSOM adoptedStyleSheets
  * (https://drafts.csswg.org/cssom/#dom-documentorshadowroot-adoptedstylesheets).
  */
-import { describe, expect, test, vi } from "vitest";
+import { assert, describe, expect, test, vi } from "vitest";
 import {
   createWindow,
   currentWindowOrNull,
@@ -23,6 +23,7 @@ import {
   type Element,
   type HTMLDialogElement,
   type HTMLFormElement,
+  type HTMLIFrameElement,
   type HTMLInputElement,
   type HTMLSlotElement,
   type HTMLTemplateElement,
@@ -40,8 +41,8 @@ const HTML = `<!doctype html><html><head><style>.a { color: red } @media (min-wi
 
 let ceCounter = 0;
 
-/** Build a window and exercise most subsystems; returns nothing (all references stay local). */
-function exercise(tracker: Tracker, { close = true, install = false } = {}): void {
+/** Build a window and exercise most subsystems. */
+function exercise(tracker: Tracker, { close = true, install = false } = {}): Window {
   const w = createWindow({ html: HTML });
   const uninstall = install ? installGlobals(w) : null;
   const win = w as unknown as Record<string, any>;
@@ -50,11 +51,12 @@ function exercise(tracker: Tracker, { close = true, install = false } = {}): voi
   tracker.track("document", d);
   const root = d.getElementById("root")!;
   tracker.track("root", root);
-  const iframe = d.querySelector("iframe") as unknown as { contentWindow: object | null };
-  d.body!.append(d.createElement("iframe"));
-  const nested = (d.body!.lastChild as unknown as { contentWindow: object | null }).contentWindow;
-  if (nested !== null) tracker.track("iframe window", nested);
-  if (iframe.contentWindow !== null) tracker.track("srcdoc window", iframe.contentWindow);
+  const srcdoc = (d.querySelector("iframe") as HTMLIFrameElement).contentWindow;
+  const nested = (d.body!.appendChild(d.createElement("iframe")) as HTMLIFrameElement).contentWindow;
+  assert(srcdoc !== null, "the srcdoc iframe has a nested window");
+  assert(nested !== null, "the appended iframe has a nested window");
+  tracker.track("srcdoc window", srcdoc);
+  tracker.track("iframe window", nested);
 
   const mo = new win.MutationObserver(() => {});
   mo.observe(root, { subtree: true, childList: true, attributes: true, characterData: true });
@@ -120,6 +122,7 @@ function exercise(tracker: Tracker, { close = true, install = false } = {}): voi
   mo.takeRecords();
   if (close) w.close();
   uninstall?.();
+  return w;
 }
 
 function localStorageTouch(w: Window): void {
@@ -223,12 +226,17 @@ describe("window.close() — https://html.spec.whatwg.org/#dom-window-close", ()
 
   test("without close(), only the current window (the most recently created) stays reachable", async () => {
     const tracker = new Tracker();
-    for (let i = 0; i < 5; i++) exercise(tracker, { close: false });
-    // Pending animation frames / idle callbacks / posted messages run within ~20 ms.
-    await new Promise((r) => setTimeout(r, 40));
-    const alive = await tracker.alive();
-    expect(alive.window).toBe(1);
-    currentWindowOrNull()!.close();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      for (let i = 0; i < 4; i++) exercise(tracker, { close: false });
+      const latest = new WeakRef(exercise(tracker, { close: false }));
+      await vi.runAllTimersAsync();
+      expect((await tracker.alive()).window).toBe(1);
+      expect(currentWindowOrNull() === latest.deref(), "the most recently created window is current").toBe(true);
+    } finally {
+      currentWindowOrNull()?.close();
+      vi.useRealTimers();
+    }
     expect(await tracker.alive()).toEqual({});
   });
 });
@@ -892,8 +900,9 @@ describe("adoptedStyleSheets — https://drafts.csswg.org/cssom/#dom-documentors
     shared.replaceSync(".x { color: red }");
     const indexed = () =>
       (d as unknown as Record<symbol, { shadows: { refs: Set<unknown> } | null }>)[$css].shadows?.refs.size ?? 0;
+    const batchSize = 200;
     const churn = () => {
-      for (let i = 0; i < 200; i++) {
+      for (let i = 0; i < batchSize; i++) {
         const host = d.createElement("div");
         const root = host.attachShadow({ mode: "open" }) as unknown as { adoptedStyleSheets: object[] };
         root.adoptedStyleSheets = [shared];
@@ -901,12 +910,16 @@ describe("adoptedStyleSheets — https://drafts.csswg.org/cssom/#dom-documentors
         host.remove();
       }
     };
-    churn();
-    await collectGarbage();
-    churn();
-    // Adding prunes collected entries whenever the index doubles: well under 2 × 200 entries.
-    expect(indexed()).toBeLessThanOrEqual(264);
-    w.close();
+    try {
+      churn();
+      expect(indexed()).toBe(batchSize);
+      await collectGarbage();
+      churn();
+      // Adding prunes collected entries whenever the index doubles: well under 2 × 200 entries.
+      expect(indexed()).toBeLessThanOrEqual(264);
+    } finally {
+      w.close();
+    }
   });
 });
 
@@ -1023,11 +1036,12 @@ describe("heap slope", () => {
   test("createWindow → exercise → close cycles keep heap-after-GC flat", async () => {
     // A tracker that keeps nothing (WeakRefs themselves would grow the heap).
     const untracked = { track: <T>(_label: string, target: T) => target } as unknown as Tracker;
-    const { bytesPerCycle, points } = await heapSlope(() => exercise(untracked), {
-      warmup: 400,
-      samples: 6,
-      every: 80,
-    });
+    const { bytesPerCycle, points } = await heapSlope(
+      () => {
+        exercise(untracked);
+      },
+      { warmup: 400, samples: 6, every: 80 },
+    );
     if (process.env.LEAK_DEBUG)
       console.log(points.map(([x, y]) => `${x}:${(y / 1024).toFixed(0)}K`).join(" "), bytesPerCycle);
     // One exercised window is ~100+ KB; anything retained per cycle shows up immediately. The

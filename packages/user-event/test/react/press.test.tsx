@@ -36,7 +36,15 @@ function isVirtualClick(e: MouseEvent & {pointerType?: string}) {
   return e.detail === 0 && !e.pointerType
 }
 
-function PressCheckbox({onPress, log}: {onPress: () => void; log: string[]}) {
+function PressCheckbox({
+  onPress,
+  log,
+  signal,
+}: {
+  onPress: () => void
+  log: string[]
+  signal: AbortSignal
+}) {
   const state = useRef({isPressed: false})
   return (
     <label
@@ -50,7 +58,7 @@ function PressCheckbox({onPress, log}: {onPress: () => void; log: string[]}) {
           onPress()
           document.removeEventListener('keyup', up, true)
         }
-        document.addEventListener('keyup', up, true)
+        document.addEventListener('keyup', up, {capture: true, signal})
       }}
       onClick={e => {
         const n = e.nativeEvent as MouseEvent & {pointerType?: string}
@@ -74,14 +82,21 @@ async function run([, userEvent, {render, screen, cleanup}]: [
 ]) {
   const onPress = vi.fn()
   const log: string[] = []
-  render(<PressCheckbox onPress={onPress} log={log} />)
-  const user = userEvent.setup({delay: null})
-  await user.tab()
-  await user.keyboard('[Space>]')
-  await user.keyboard('[/Space]')
-  const checked = (screen.getByRole('checkbox') as HTMLInputElement).checked
-  cleanup()
-  return {log, presses: onPress.mock.calls.length, checked}
+  const controller = new AbortController()
+  try {
+    render(
+      <PressCheckbox onPress={onPress} log={log} signal={controller.signal} />,
+    )
+    const user = userEvent.setup({delay: null})
+    await user.tab()
+    await user.keyboard('[Space>]')
+    await user.keyboard('[/Space]')
+    const checked = (screen.getByRole('checkbox') as HTMLInputElement).checked
+    return {log, presses: onPress.mock.calls.length, checked}
+  } finally {
+    controller.abort()
+    cleanup()
+  }
 }
 
 describe('Space press on a checkbox inside a usePress-like label (React)', () => {

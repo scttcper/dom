@@ -128,9 +128,13 @@ describe("ancestor filter (WebKit SelectorFilter) — https://drafts.csswg.org/s
   test("shadow trees: descendant rules do not reach outer ancestors; :host rules still apply", () => {
     document.body!.innerHTML = `<div class=outer><div id=host></div></div>`;
     const sr = (document.getElementById("host") as AnyEl).attachShadow({ mode: "open" });
-    sr.innerHTML = `<style>${filler}\n.outer span { color: rgb(1, 1, 1) } :host span { color: rgb(2, 2, 2) } .in span { color: rgb(3, 3, 3) }</style><span id=a></span><div class=in><span id=b></span></div>`;
-    expect(window.getComputedStyle(sr.getElementById("a")).color).toBe("rgb(2, 2, 2)");
-    expect(window.getComputedStyle(sr.getElementById("b")).color).toBe("rgb(3, 3, 3)");
+    sr.innerHTML = `<style>${filler}
+      .outer span { width: 11px } :host span { color: rgb(2, 2, 2) } .in span { color: rgb(3, 3, 3) }
+      </style><span id=a></span><div class=in><span id=b></span></div><div class=outer><span id=c></span></div>`;
+    const a = window.getComputedStyle(sr.getElementById("a"));
+    const b = window.getComputedStyle(sr.getElementById("b"));
+    expect([a.width, b.width, window.getComputedStyle(sr.getElementById("c")).width]).toEqual(["auto", "auto", "11px"]);
+    expect([a.color, b.color]).toEqual(["rgb(2, 2, 2)", "rgb(3, 3, 3)"]);
   });
 });
 

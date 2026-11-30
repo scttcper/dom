@@ -1,10 +1,10 @@
-import {createWindow} from '@ctrl/dom'
+import {createTestWindow} from '../../../dom/test/create-test-window.ts'
 import {expect, test} from 'vitest'
 import {selectAll} from '../../src/event/selection/selectAll.ts'
 import type {Element} from '../../src/dom-types.ts'
 
 test('selectAll prefers an empty contenteditable ancestor and sees attribute edits', () => {
-  const {document} = createWindow({
+  const {document} = createTestWindow({
     html: '<div contenteditable><section contenteditable="true"><b>hello</b></section></div>',
   })
   const outer = document.querySelector('div')!

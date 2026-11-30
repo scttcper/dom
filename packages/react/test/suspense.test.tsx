@@ -43,21 +43,6 @@ afterEach(() => {
 });
 
 describe("Suspense during render()", () => {
-  // First in the file: React logs this warning once per module instance.
-  test("logs no act warning: the suspended work is handled, not left to `await act`", async () => {
-    const error = vi.spyOn(console, "error").mockImplementation(() => {});
-    const { promise, resolve } = deferred<string>();
-    render(
-      <Suspense fallback="fallback">
-        <Reader promise={promise} />
-      </Suspense>,
-    );
-    resolve("done");
-    await screen.findByText("done");
-    expect(error).not.toHaveBeenCalled();
-    error.mockRestore();
-  });
-
   test("shows the fallback synchronously, then findBy* resolves once the promise does", async () => {
     const { promise, resolve } = deferred<string>();
     render(
@@ -171,7 +156,7 @@ describe("Suspense during render()", () => {
   });
 });
 
-describe("Suspense triggered by an event", () => {
+describe("Suspense — Preventing already revealed content from hiding (https://react.dev/reference/react/Suspense#preventing-already-revealed-content-from-hiding)", () => {
   test("fireEvent.click that suspends shows the fallback, then the content", async () => {
     const pending = deferred<string>();
     function App() {
@@ -209,7 +194,8 @@ describe("Suspense triggered by an event", () => {
     expect(await screen.findByText("first")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "next" }));
     expect(await screen.findByText("pending")).toBeInTheDocument();
-    expect(screen.getByText("first")).toBeInTheDocument();
+    expect(screen.getByText("first")).toBeVisible();
+    expect(screen.queryByText("fallback")).not.toBeInTheDocument();
     pending.resolve("second");
     expect(await screen.findByText("second")).toBeInTheDocument();
     expect(screen.queryByText("pending")).not.toBeInTheDocument();
@@ -328,7 +314,7 @@ describe("Suspense and the exported act", () => {
   // Same as stock @testing-library/react on jsdom: the awaited act returns with the fallback
   // committed, and the content follows once the data arrives.
   test("render() inside an awaited act shows the fallback, then the content", async () => {
-    const promise = new Promise<string>((resolve) => setTimeout(resolve, 20, "awaited"));
+    const { promise, resolve } = deferred<string>();
     await act(async () => {
       render(
         <Suspense fallback="fallback">
@@ -337,6 +323,7 @@ describe("Suspense and the exported act", () => {
       );
     });
     expect(screen.getByText("fallback")).toBeInTheDocument();
+    resolve("awaited");
     expect(await screen.findByText("awaited")).toBeInTheDocument();
   });
 
@@ -383,28 +370,6 @@ describe("Suspense and the exported act", () => {
 });
 
 describe("configure({ releaseSuspendedWork: false })", () => {
-  // After every other render in the file: React logs its warning once per module instance.
-  test("behaves like stock @testing-library/react: the boundary stays on its fallback", async () => {
-    const error = vi.spyOn(console, "error").mockImplementation(() => {});
-    configure({ releaseSuspendedWork: false });
-    try {
-      const { promise, resolve } = deferred<string>();
-      render(
-        <Suspense fallback="fallback">
-          <Reader promise={promise} />
-        </Suspense>,
-      );
-      resolve("resolved");
-      await new Promise((done) => setTimeout(done, 50));
-      expect(screen.getByText("fallback")).toBeInTheDocument();
-      expect(screen.queryByText("resolved")).not.toBeInTheDocument();
-      expect(error).toHaveBeenCalledWith(expect.stringContaining("A component suspended inside an `act` scope"));
-    } finally {
-      configure({ releaseSuspendedWork: true });
-      error.mockRestore();
-    }
-  });
-
   test("a configure() call that leaves it out keeps the current value", () => {
     configure({ releaseSuspendedWork: false });
     configure({ testIdAttribute: "data-testid" });

@@ -204,9 +204,9 @@ describe("the textarea element — https://html.spec.whatwg.org/#the-textarea-el
 
   test("the API value normalizes CRLF/CR to LF; textLength counts code units", () => {
     const t = document.createElement("textarea") as any;
-    t.value = "a\r\nb\rc";
-    expect(t.value).toBe("a\nb\nc");
-    expect(t.textLength).toBe(5);
+    t.value = "a\r\n😀\rc";
+    expect(t.value).toBe("a\n😀\nc");
+    expect(t.textLength).toBe(6);
     expect(t.type).toBe("textarea");
   });
 

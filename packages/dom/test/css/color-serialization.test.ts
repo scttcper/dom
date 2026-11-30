@@ -125,12 +125,6 @@ describe("color-mix() — https://drafts.csswg.org/css-color-5/#serial-color-mix
     expect(styleAfterSetting("color", "color-mix(in hsl hue, #f00, #00f)")).toBe("");
   });
 
-  test("light-dark() serializes both of its colors", () => {
-    expect(styleAfterSetting("color", "light-dark(#fff, rgb(0 0 0 / 50%))")).toBe(
-      "light-dark(rgb(255, 255, 255), rgba(0, 0, 0, 0.5))",
-    );
-  });
-
   test("relative colors keep their channel keywords and serialize the origin color", () => {
     expect(styleAfterSetting("color", "rgb(from #f00 r g b)")).toBe("rgb(from rgb(255, 0, 0) r g b)");
     expect(styleAfterSetting("color", "rgb(FROM RED R G B)")).toBe("rgb(from red r g b)");

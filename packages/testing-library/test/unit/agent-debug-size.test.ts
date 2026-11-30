@@ -7,7 +7,7 @@
  * - Accessible name computation — https://w3c.github.io/accname/#mapping_additional_nd_name
  * - HTML element role mappings — https://www.w3.org/TR/html-aam-1.0/#html-element-role-mappings
  */
-import { afterEach, describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { PAGE } from "../../../../comparison/fixtures/page.ts";
 import { ariaSnapshot, getByRole, prettyDOM } from "../../src/index.ts";
 
@@ -43,13 +43,13 @@ interface Sizes {
 }
 
 function measure(html: string): Sizes {
-  // Upstream's default DOM limit in errors (7000 characters), whatever the shell sets.
-  const limit = process.env.DEBUG_PRINT_LIMIT;
-  delete process.env.DEBUG_PRINT_LIMIT;
+  vi.stubEnv("DEBUG_PRINT_LIMIT", undefined);
+  vi.stubEnv("CTRL_DOM_DEBUG", undefined);
+  vi.stubEnv("CTRL_DOM_DEBUG_LINES", undefined);
   try {
     return measureWithDefaults(html);
   } finally {
-    if (limit !== undefined) process.env.DEBUG_PRINT_LIMIT = limit;
+    vi.unstubAllEnvs();
   }
 }
 
@@ -65,9 +65,9 @@ function measureWithDefaults(html: string): Sizes {
     throw new Error("did not throw");
   };
   const errorUpstream = error();
-  process.env.CTRL_DOM_DEBUG = "aria";
+  vi.stubEnv("CTRL_DOM_DEBUG", "aria");
   const errorAria = error();
-  delete process.env.CTRL_DOM_DEBUG;
+  vi.stubEnv("CTRL_DOM_DEBUG", undefined);
   return {
     // what an agent reads: no ANSI colors (they would add ~40% more to prettyDOM)
     prettyFull: prettyDOM(body, Infinity, { highlight: false }).length,
@@ -79,10 +79,6 @@ function measureWithDefaults(html: string): Sizes {
     errorAria,
   };
 }
-
-afterEach(() => {
-  delete process.env.CTRL_DOM_DEBUG;
-});
 
 describe("size of agent debug output vs prettyDOM", () => {
   test("Tailwind checkout form: the full aria snapshot is a small fraction of the full prettyDOM", () => {

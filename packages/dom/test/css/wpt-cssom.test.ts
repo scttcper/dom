@@ -19,8 +19,12 @@
  * (@import, <link> loads), real iframes, and cssom-view geometry. The older subset in
  * ./wpt.test.ts stays.
  */
-import { describe } from "vitest";
-import { defineWPT } from "../wpt/harness.ts";
+import { describe, expect, test } from "vitest";
+import type { MutationObserver } from "@ctrl/dom";
+import { $nodes } from "../../src/keys.ts";
+import { defineWPT, runWPT } from "../wpt/harness.ts";
+
+const OBSERVER_FIXTURE = "css/cssom/MutationObserver-style.html";
 
 describe("CSSOM (https://drafts.csswg.org/cssom/)", () => {
   defineWPT("css/cssom/CSS-escape-numeric-id.html");
@@ -57,7 +61,32 @@ describe("CSSOM (https://drafts.csswg.org/cssom/)", () => {
   defineWPT("css/cssom/CSSStyleSheet-replace-parse-errors.html");
   defineWPT("css/cssom/MediaList-parsing.html");
   defineWPT("css/cssom/MediaList.html");
-  defineWPT("css/cssom/MutationObserver-style.html");
+  defineWPT(OBSERVER_FIXTURE, "", { disconnectMutationObservers: true });
+  test("the WPT harness disconnects fixture observers even after a script error", async () => {
+    const observers: MutationObserver[] = [];
+    const results = await runWPT(OBSERVER_FIXTURE, {
+      disconnectMutationObservers: true,
+      testdriver: () => ({
+        recordObserver(observer: MutationObserver) {
+          expect(observer[$nodes].size).toBe(1);
+          observers.push(observer);
+        },
+      }),
+      prelude: `
+        for (const Observer of [MutationObserver, window.MutationObserver]) {
+          const observer = new Observer(() => {});
+          observer.observe(document.body, { attributes: true });
+          test_driver.recordObserver(observer);
+        }
+        throw new Error("observer cleanup probe");
+      `,
+    });
+    expect(results.filter((result) => result.status === "PASS")).toHaveLength(2);
+    expect(results.filter((result) => result.status !== "PASS")).toEqual([
+      { name: "(harness error)", status: "FAIL", message: expect.stringContaining("observer cleanup probe") },
+    ]);
+    expect(observers.map((observer) => observer[$nodes].size)).toEqual([0, 0]);
+  });
   defineWPT("css/cssom/StyleSheet-properties.html", "@import / <link> style sheets are not fetched (no network)");
   defineWPT("css/cssom/StyleSheetList-constructable-shadow-with-style-recalc.html");
   defineWPT("css/cssom/StyleSheetList-constructable-shadow.html");
@@ -269,6 +298,9 @@ describe("CSSOM View: MediaQueryList, screen, scrolling arguments (https://draft
   defineWPT("css/cssom-view/scroll-offsets-fractional-zoom.html");
   defineWPT("css/cssom-view/scroll-overflow-clip-quirks-002.html");
   defineWPT("css/cssom-view/scroll-position-root-child-ib-split-insertion.html");
+  // The nine writing-mode fixtures derive their expected offsets from geometry. The default
+  // layout-free mode gives them zero offsets. With layout-lite, those fixtures require floats
+  // and writing-mode-dependent scrolling that the layout engine does not currently model.
   defineWPT("css/cssom-view/scrollIntoView-horizontal-tb-writing-mode-and-rtl-direction.html");
   defineWPT("css/cssom-view/scrollIntoView-horizontal-tb-writing-mode.html");
   defineWPT("css/cssom-view/scrollIntoView-inline-image.html");

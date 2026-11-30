@@ -131,13 +131,16 @@ describe("viewBox — https://svgwg.org/svg2-draft/types.html#InterfaceSVGAnimat
     }
   });
 
-  test("animVal is a read-only DOMRectReadOnly view of the same attribute", () => {
+  test("animVal is a live read-only rectangle with stable identity across viewBox changes", () => {
     const root = svg(`<svg viewBox="1 2 3 4"/>`) as any;
     const anim = root.viewBox.animVal;
     expect(anim).toBeInstanceOf(DOMRectReadOnly);
     expect(anim).not.toBeInstanceOf(DOMRect);
     expect(anim.width).toBe(3);
     expect(Object.keys(anim)).toEqual([]);
+    root.setAttribute("viewBox", "5 6 7 8");
+    expect([anim.x, anim.y, anim.width, anim.height]).toEqual([5, 6, 7, 8]);
+    expect(root.viewBox.animVal).toBe(anim);
   });
 
   test("the SVGFitToViewBox hosts are svg, symbol, marker, pattern and view (https://svgwg.org/svg2-draft/coords.html#InterfaceSVGFitToViewBox)", () => {

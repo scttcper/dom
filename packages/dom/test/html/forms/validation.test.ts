@@ -60,7 +60,7 @@ describe("ValidityState — https://html.spec.whatwg.org/#validitystate", () => 
     expect(input("<input type=url value=x>").validity.typeMismatch).toBe(true);
   });
 
-  test("patternMismatch anchors the pattern and compiles it with the v flag; invalid patterns are ignored", () => {
+  test("patternMismatch requires a whole-value match and ignores invalid patterns", () => {
     expect(input("<input pattern='[a-z]+' value=abc>").validity.patternMismatch).toBe(false);
     expect(input("<input pattern='[a-z]+' value=abc1>").validity.patternMismatch).toBe(true);
     expect(input("<input pattern='a|b' value=ab>").validity.patternMismatch).toBe(true);

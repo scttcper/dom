@@ -12,12 +12,15 @@
  */
 import { Suspense, createContext, lazy, use, useContext, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { describe, expect, test, vi } from "vitest";
+import { afterEach, assert, describe, expect, test, vi } from "vitest";
 import { cleanup, render, renderHook, screen, waitFor, act, fireEvent } from "@ctrl/dom/react";
 import { PointerEventsCheckLevel, userEvent } from "@ctrl/dom/user-event";
 import { collectGarbage, Tracker, heapSlope } from "./gc.ts";
 import { getByRole, prettyDOM } from "@ctrl/dom/testing-library";
 import { createWindow, currentWindowOrNull, setCurrentWindow } from "@ctrl/dom";
+import { activeObservers } from "../../../../packages/dom/src/observers/queue.ts";
+
+afterEach(cleanup);
 
 // @ctrl/dom/user-event declares its own structural DOM types; @ctrl/dom/react returns @ctrl/dom's.
 type User = Record<
@@ -155,7 +158,12 @@ describe("render → interact → cleanup — https://testing-library.com/docs/r
         return user.selectOptions(select, option);
       })();
       try {
-        await Promise.race([paused.promise, selecting]);
+        await Promise.race([
+          paused.promise,
+          selecting.then(() => {
+            throw new Error("Selection finished before the final delay paused");
+          }),
+        ]);
         expect(removed).toBe(true);
         expect(await tracker.alive()).toEqual({});
       } finally {
@@ -454,11 +462,19 @@ describe("render → interact → cleanup — https://testing-library.com/docs/r
 
   test("rendered elements, containers, React roots, portals and Suspense trees are collectable after cleanup()", async () => {
     const tracker = new Tracker();
+    const trackRootFiber = (container: object) => {
+      const keys = Object.getOwnPropertyNames(container).filter((key) => key.startsWith("__reactContainer$"));
+      expect(keys, "React root fiber marker on the render container").toHaveLength(1);
+      const fiber: unknown = Object.getOwnPropertyDescriptor(container, keys[0])?.value;
+      assert(typeof fiber === "object" && fiber !== null, "React root fiber marker must hold a fiber object");
+      tracker.track("fiber", fiber);
+    };
     for (let i = 0; i < 4; i++) {
       await (async () => {
         const user = setupUser();
         const view = render(<App />);
         tracker.track("container", view.container);
+        trackRootFiber(view.container);
         const first = screen.getByRole("textbox", { name: "First name" });
         tracker.track("input", first);
         tracker.track("form", screen.getByRole("form", { name: "Profile" }));
@@ -476,22 +492,17 @@ describe("render → interact → cleanup — https://testing-library.com/docs/r
         await user.hover(screen.getByRole("button", { name: "Close" }));
         fireEvent.click(screen.getByRole("button", { name: "Close" }));
         await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-        // React keeps its root on the container (_reactRootContainer / __reactContainer$*).
-        for (const key of Object.keys(view.container)) {
-          const value = (view.container as unknown as Record<string, unknown>)[key];
-          if (key.startsWith("__reactContainer") && typeof value === "object" && value !== null)
-            tracker.track("fiber", value);
-        }
         // Suspense: lazy component and use(promise).
         const Lazy = makeLazy();
         const promise = new Promise<string>((r) => (resolveData = r));
         await act(async () => {
-          render(
+          const suspended = render(
             <Suspense fallback={<p>loading</p>}>
               <Lazy />
               <Data promise={promise} />
             </Suspense>,
           );
+          trackRootFiber(suspended.container);
         });
         await act(async () => {
           resolveData(`#${i}`);
@@ -507,25 +518,34 @@ describe("render → interact → cleanup — https://testing-library.com/docs/r
 
   test("renderHook results and waitFor observers are collectable after cleanup()", async () => {
     const tracker = new Tracker();
-    for (let i = 0; i < 4; i++) {
-      await (async () => {
-        const { result } = renderHook(() => {
-          const [n, setN] = useState(0);
-          useEffect(() => {
-            const id = setTimeout(() => setN(1), 2);
-            return () => clearTimeout(id);
-          }, []);
-          return { n, box: { payload: new Array(100).fill(i) } };
-        });
-        tracker.track("hook-result", result.current.box);
-        await waitFor(() => expect(result.current.n).toBe(1));
-        const el = document.createElement("div");
-        document.body.append(el);
-        tracker.track("detached", el);
-        setTimeout(() => el.remove(), 3);
-        await waitFor(() => expect(el.isConnected).toBe(false));
-        cleanup();
-      })();
+    // Freeze polling while leaving waitFor's MutationObserver and timeout path available.
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    try {
+      for (let i = 0; i < 4; i++) {
+        await (async () => {
+          const { result } = renderHook(() => {
+            const [n, setN] = useState(0);
+            return { n, setN, box: { payload: new Array(100).fill(i) } };
+          });
+          tracker.track("initial hook payload", result.current.box);
+          act(() => result.current.setN(1));
+          expect(result.current.n).toBe(1);
+          tracker.track("committed hook result", result.current);
+          tracker.track("committed hook payload", result.current.box);
+
+          const el = tracker.track("detached", document.body.appendChild(document.createElement("div")));
+          const before = activeObservers;
+          const detached = waitFor(() => expect(el.isConnected).toBe(false));
+          el.remove();
+          const observing = activeObservers;
+          await detached;
+          expect(observing, "waitFor registered a mutation observer").toBe(before + 1);
+          expect(activeObservers, "waitFor disconnected its mutation observer").toBe(before);
+          cleanup();
+        })();
+      }
+    } finally {
+      vi.useRealTimers();
     }
     expect(await tracker.alive()).toEqual({});
   });

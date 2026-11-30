@@ -19,156 +19,147 @@
  *   HTML §4.10.4 the label element's activation behavior — https://html.spec.whatwg.org/#the-label-element
  */
 
-import {describe, expect, test} from 'vitest'
+import {describe, expect, test, vi} from 'vitest'
+import {createTestWindow} from '../../../dom/test/create-test-window.ts'
 import ctrlDomUserEvent from '../../src/index.ts'
 
-type CtrlDomDom = {
-  createWindow(options?: {html?: string}): {document: Document}
-}
-const ctrlDom = (await import('@ctrl/dom' as string).catch(
-  () => null,
-)) as CtrlDomDom | null
-
 function setup(body: string) {
-  const {document} = ctrlDom!.createWindow({
+  const {document} = createTestWindow({
     html: `<!doctype html><html><body>${body}</body></html>`,
   })
   const user = ctrlDomUserEvent.setup({document: document as never})
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const $ = (id: string) => document.getElementById(id) as any
-  return {document, user, $}
+  return {user, $}
 }
 
-describe.skipIf(ctrlDom === null)(
-  'canceled flag of dispatched events — https://dom.spec.whatwg.org/#canceled-flag',
-  () => {
-    test('defaultPrevented is false until a listener calls preventDefault(), then true for later listeners; the behavior is skipped', async () => {
-      const {user, $} = setup('<input id="i">')
-      const seen: boolean[] = []
-      $('i').addEventListener('keypress', (e: Event) => {
-        seen.push(e.defaultPrevented)
-        if ((e as KeyboardEvent).key === 'b') e.preventDefault()
-        seen.push(e.defaultPrevented)
-      })
-      $('i').addEventListener('keypress', (e: Event) => {
-        seen.push(e.defaultPrevented)
-      })
-      await user.type($('i'), 'abc')
-      // a: [false, false, false], b: [false, true, true], c: [false, false, false]
-      expect(seen).toEqual([
-        false,
-        false,
-        false,
-        false,
-        true,
-        true,
-        false,
-        false,
-        false,
-      ])
-      expect($('i').value).toBe('ac')
+describe('canceled flag of dispatched events — https://dom.spec.whatwg.org/#canceled-flag', () => {
+  test('defaultPrevented is false until a listener calls preventDefault(), then true for later listeners; the behavior is skipped', async () => {
+    const {user, $} = setup('<input id="i">')
+    const seen: boolean[] = []
+    $('i').addEventListener('keypress', (e: Event) => {
+      seen.push(e.defaultPrevented)
+      if ((e as KeyboardEvent).key === 'b') e.preventDefault()
+      seen.push(e.defaultPrevented)
     })
-
-    test('the events are not given own defaultPrevented / preventDefault properties', async () => {
-      const {user, $} = setup('<input id="i">')
-      const own: string[][] = []
-      $('i').addEventListener('keypress', (e: Event) => {
-        own.push(
-          Object.getOwnPropertyNames(e).filter(
-            name => name === 'defaultPrevented' || name === 'preventDefault',
-          ),
-        )
-      })
-      await user.type($('i'), 'a')
-      expect(own).toEqual([[]])
+    $('i').addEventListener('keypress', (e: Event) => {
+      seen.push(e.defaultPrevented)
     })
-  },
-)
+    await user.type($('i'), 'abc')
+    // a: [false, false, false], b: [false, true, true], c: [false, false, false]
+    expect(seen).toEqual([
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      false,
+      false,
+      false,
+    ])
+    expect($('i').value).toBe('ac')
+  })
 
-describe.skipIf(ctrlDom === null)(
-  'activation behavior — https://dom.spec.whatwg.org/#concept-event-dispatch',
-  () => {
-    test('a click on a label activates its control once: user-event dispatches the click at the control, the DOM does not', async () => {
-      const {user, $} = setup(
-        '<label id="l" for="c">label</label><input id="c" type="checkbox">',
+  test('the events are not given own defaultPrevented / preventDefault properties', async () => {
+    const {user, $} = setup('<input id="i">')
+    const own: string[][] = []
+    $('i').addEventListener('keypress', (e: Event) => {
+      own.push(
+        Object.getOwnPropertyNames(e).filter(
+          name => name === 'defaultPrevented' || name === 'preventDefault',
+        ),
       )
-      let clicks = 0
-      $('c').addEventListener('click', () => clicks++)
-      await user.click($('l'))
-      expect([clicks, $('c').checked]).toEqual([1, true])
     })
+    await user.type($('i'), 'a')
+    expect(own).toEqual([[]])
+  })
+})
 
-    test('a click listener on the label that calls preventDefault() keeps the control from being activated', async () => {
-      const {user, $} = setup(
-        '<label id="l" for="c">label</label><input id="c" type="checkbox">',
-      )
-      let clicks = 0
-      $('c').addEventListener('click', () => clicks++)
-      $('l').addEventListener('click', (e: Event) => e.preventDefault())
-      await user.click($('l'))
-      expect([clicks, $('c').checked]).toEqual([0, false])
-    })
-  },
-)
+describe('activation behavior — https://dom.spec.whatwg.org/#concept-event-dispatch', () => {
+  test('a click on a label activates its control once: user-event dispatches the click at the control, the DOM does not', async () => {
+    const {user, $} = setup(
+      '<label id="l" for="c">label</label><input id="c" type="checkbox">',
+    )
+    let clicks = 0
+    $('c').addEventListener('click', () => clicks++)
+    using nativeActivation = vi.spyOn($('l'), '_activationBehavior')
+    await user.click($('l'))
+    expect(nativeActivation).not.toHaveBeenCalled()
+    expect([clicks, $('c').checked]).toEqual([1, true])
+  })
+
+  test('a click listener on the label that calls preventDefault() keeps the control from being activated', async () => {
+    const {user, $} = setup(
+      '<label id="l" for="c">label</label><input id="c" type="checkbox">',
+    )
+    let clicks = 0
+    $('c').addEventListener('click', () => clicks++)
+    $('l').addEventListener('click', (e: Event) => e.preventDefault())
+    await user.click($('l'))
+    expect([clicks, $('c').checked]).toEqual([0, false])
+  })
+})
 
 // Where upstream's faked `preventDefault` differs from a browser, @ctrl/dom follows the browser
 // (docs/deviations.md, user-event): upstream counts only calls of its own `preventDefault`.
-describe.skipIf(ctrlDom === null)(
-  'other ways of setting or not setting the canceled flag (ours: as a browser, unlike upstream on jsdom)',
-  () => {
-    test('returnValue = false cancels the event (https://dom.spec.whatwg.org/#dom-event-returnvalue): the key is not typed', async () => {
-      const {user, $} = setup('<input id="i">')
-      $('i').addEventListener('keypress', (e: Event) => {
-        if ((e as KeyboardEvent).key === 'b') e.returnValue = false
-      })
-      await user.type($('i'), 'abc')
-      expect($('i').value).toBe('ac')
+describe('Event.returnValue — https://dom.spec.whatwg.org/#dom-event-returnvalue', () => {
+  test('returnValue = false cancels the event (https://dom.spec.whatwg.org/#dom-event-returnvalue): the key is not typed', async () => {
+    const {user, $} = setup('<input id="i">')
+    $('i').addEventListener('keypress', (e: Event) => {
+      if ((e as KeyboardEvent).key === 'b') e.returnValue = false
     })
+    await user.type($('i'), 'abc')
+    expect($('i').value).toBe('ac')
+  })
 
-    test('an event handler IDL attribute returning false cancels the event (event handler processing algorithm, step 5): the key is not typed', async () => {
-      const {user, $} = setup('<input id="i">')
-      $('i').onkeypress = (e: KeyboardEvent) => e.key !== 'b'
-      await user.type($('i'), 'abc')
-      expect($('i').value).toBe('ac')
+  test('returnValue reads true in a listener until the event is canceled (https://dom.spec.whatwg.org/#dom-event-returnvalue)', async () => {
+    const {user, $} = setup('<input id="i">')
+    const seen: boolean[] = []
+    $('i').addEventListener('keypress', (e: Event) => {
+      seen.push(e.returnValue)
+      e.preventDefault()
+      seen.push(e.returnValue)
     })
+    await user.type($('i'), 'a')
+    expect(seen).toEqual([true, false])
+  })
+})
 
-    test('an onclick handler on a label returning false keeps the control from being activated', async () => {
-      const {user, $} = setup(
-        '<label id="l" for="c">label</label><input id="c" type="checkbox">',
-      )
-      let clicks = 0
-      $('c').addEventListener('click', () => clicks++)
-      $('l').onclick = () => false
-      await user.click($('l'))
-      expect([clicks, $('c').checked]).toEqual([0, false])
-    })
-
-    test('returnValue reads true in a listener until the event is canceled (https://dom.spec.whatwg.org/#dom-event-returnvalue)', async () => {
-      const {user, $} = setup('<input id="i">')
-      const seen: boolean[] = []
-      $('i').addEventListener('keypress', (e: Event) => {
-        seen.push(e.returnValue)
+describe('Inner invoke (passive listeners) — https://dom.spec.whatwg.org/#concept-event-listener-inner-invoke', () => {
+  test('preventDefault() in a passive listener is ignored (inner invoke, step 10): the key is typed', async () => {
+    const {user, $} = setup('<input id="i">')
+    const seen: boolean[] = []
+    $('i').addEventListener(
+      'keypress',
+      (e: Event) => {
         e.preventDefault()
-        seen.push(e.returnValue)
-      })
-      await user.type($('i'), 'a')
-      expect(seen).toEqual([true, false])
-    })
+        seen.push(e.defaultPrevented)
+      },
+      {passive: true},
+    )
+    await user.type($('i'), 'a')
+    expect(seen).toEqual([false])
+    expect($('i').value).toBe('a')
+  })
+})
 
-    test('preventDefault() in a passive listener is ignored (inner invoke, step 10): the key is typed', async () => {
-      const {user, $} = setup('<input id="i">')
-      const seen: boolean[] = []
-      $('i').addEventListener(
-        'keypress',
-        (e: Event) => {
-          e.preventDefault()
-          seen.push(e.defaultPrevented)
-        },
-        {passive: true},
-      )
-      await user.type($('i'), 'a')
-      expect(seen).toEqual([false])
-      expect($('i').value).toBe('a')
-    })
-  },
-)
+describe('The event handler processing algorithm — https://html.spec.whatwg.org/#the-event-handler-processing-algorithm', () => {
+  test('an event handler IDL attribute returning false cancels the event (event handler processing algorithm, step 5): the key is not typed', async () => {
+    const {user, $} = setup('<input id="i">')
+    $('i').onkeypress = (e: KeyboardEvent) => e.key !== 'b'
+    await user.type($('i'), 'abc')
+    expect($('i').value).toBe('ac')
+  })
+
+  test('an onclick handler on a label returning false keeps the control from being activated', async () => {
+    const {user, $} = setup(
+      '<label id="l" for="c">label</label><input id="c" type="checkbox">',
+    )
+    let clicks = 0
+    $('c').addEventListener('click', () => clicks++)
+    $('l').onclick = () => false
+    await user.click($('l'))
+    expect([clicks, $('c').checked]).toEqual([0, false])
+  })
+})

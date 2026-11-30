@@ -9,12 +9,12 @@
  * Upstream: https://github.com/testing-library/user-event/blob/v14.6.8/src/event/createEvent.ts
  */
 import {describe, expect, test} from 'vitest'
-import {createWindow} from '@ctrl/dom'
+import {createTestWindow} from '../../../dom/test/create-test-window.ts'
 import {createEvent} from '../../src/event/createEvent.ts'
 
 describe('PointerEvent missing from the window — https://w3c.github.io/pointerevents/#pointerevent-interface', () => {
   test('pointer events are fallback-class instances with the PointerEventInit members set, like upstream', () => {
-    const window = createWindow()
+    const window = createTestWindow()
     Object.defineProperty(window, 'PointerEvent', {
       value: undefined,
       configurable: true,
@@ -37,6 +37,5 @@ describe('PointerEvent missing from the window — https://w3c.github.io/pointer
     expect(event.pressure).toBe(0.5)
     expect(event.isPrimary).toBe(true)
     expect(event.buttons).toBe(1)
-    window.close()
   })
 })

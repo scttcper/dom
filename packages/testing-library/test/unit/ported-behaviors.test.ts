@@ -1,0 +1,104 @@
+/**
+ * Testing Library compatibility checks for event data transfer, prettyDOM truncation,
+ * accessible-name matching, and query suggestions.
+ * Event data transfer — https://github.com/testing-library/dom-testing-library/blob/main/src/events.js
+ * prettyDOM — https://github.com/testing-library/dom-testing-library/blob/main/src/pretty-dom.js
+ * ByRole name — https://testing-library.com/docs/queries/byrole/#api
+ * Pseudo-elements — https://testing-library.com/docs/dom-testing-library/api-configuration/#computedstylesupportspseudoelements
+ * Query suggestions — https://testing-library.com/docs/dom-testing-library/api-configuration/#throwsuggestions-experimental
+ */
+import { describe, expect, test } from "vitest";
+import { configure, createEvent, getConfig, getSuggestedQuery, prettyDOM, within } from "../../src/index.ts";
+
+describe("event data transfer — https://github.com/testing-library/dom-testing-library/blob/main/src/events.js", () => {
+  test("copies a non-enumerable item onto a new DataTransfer", () => {
+    const dataTransfer = new DataTransfer();
+    const item = { kind: "string", type: "text/plain" };
+    Object.defineProperty(dataTransfer, "items", { value: [item], enumerable: false });
+
+    const event = createEvent.drop(document.createElement("div"), { dataTransfer });
+    expect(event.dataTransfer).toBeInstanceOf(DataTransfer);
+    expect(event.dataTransfer).not.toBe(dataTransfer);
+    expect(Object.getOwnPropertyDescriptor(event.dataTransfer, "items")?.enumerable).toBe(false);
+    expect(event.dataTransfer.items[0]).toBe(item);
+  });
+});
+
+describe("prettyDOM truncation — https://github.com/testing-library/dom-testing-library/blob/main/src/pretty-dom.js", () => {
+  test("a zero limit produces an empty string", () => {
+    const container = document.createElement("div");
+    container.textContent = "Hello World!";
+    expect(prettyDOM(container, 0)).toBe("");
+  });
+});
+
+describe("ByRole API — https://testing-library.com/docs/queries/byrole/#api", () => {
+  test("matches a string accessible name with the same case only", () => {
+    const container = document.createElement("div");
+    container.innerHTML = "<h1>Sign <em>up</em></h1>";
+    const { queryByRole } = within(container);
+    expect(queryByRole("heading", { name: "Sign up" })).toBe(container.firstElementChild);
+    expect(queryByRole("heading", { name: "sign up" })).toBeNull();
+  });
+});
+
+describe("computedStyleSupportsPseudoElements — https://testing-library.com/docs/dom-testing-library/api-configuration/#computedstylesupportspseudoelements", () => {
+  test("the computed-style setting includes both pseudo-elements in the accessible name", () => {
+    const { computedStyleSupportsPseudoElements } = getConfig();
+    const container = document.createElement("div");
+    container.innerHTML = `
+      <style>
+        button::before { content: "Before "; }
+        button::after { content: " After"; }
+      </style>
+      <button>Submit</button>
+    `;
+    document.body.append(container);
+    try {
+      const { queryByRole } = within(container);
+      const button = container.querySelector("button");
+
+      configure({ computedStyleSupportsPseudoElements: true });
+      expect(queryByRole("button", { name: "Before Submit After" })).toBe(button);
+      expect(queryByRole("button", { name: "Submit" })).toBeNull();
+
+      configure({ computedStyleSupportsPseudoElements: false });
+      expect(queryByRole("button", { name: "Submit" })).toBe(button);
+      expect(queryByRole("button", { name: "Before Submit After" })).toBeNull();
+    } finally {
+      configure({ computedStyleSupportsPseudoElements });
+      container.remove();
+    }
+  });
+});
+
+describe("query suggestions — https://testing-library.com/docs/dom-testing-library/api-configuration/#throwsuggestions-experimental", () => {
+  test("getAllByTestId returns both matches when only one has a better query", () => {
+    const { throwSuggestions } = getConfig();
+    const container = document.createElement("div");
+    container.innerHTML = '<input data-testid="foo"><span data-testid="foo"></span>';
+    try {
+      configure({ throwSuggestions: true });
+      expect(within(container).getAllByTestId("foo")).toEqual([...container.children]);
+    } finally {
+      configure({ throwSuggestions });
+    }
+  });
+
+  test("the suggested label regex includes all aria-labelledby references in order", () => {
+    const container = document.createElement("div");
+    container.innerHTML = `
+      <input id="first-label" value="First">
+      <input id="second-label" value="Second">
+      <label id="third-label">Third</label>
+      <input aria-labelledby="first-label second-label third-label">
+    `;
+    document.body.append(container);
+    try {
+      const element = container.querySelector("[aria-labelledby]");
+      expect(getSuggestedQuery(element, "get", "LabelText")?.queryArgs).toStrictEqual([/first second third/i]);
+    } finally {
+      container.remove();
+    }
+  });
+});

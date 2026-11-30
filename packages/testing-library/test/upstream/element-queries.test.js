@@ -1248,6 +1248,8 @@ test('return a proper error message when no label is found and there is an aria-
 
 // https://github.com/testing-library/dom-testing-library/issues/723
 it('gets form controls by label text on IE and other legacy browsers', () => {
+  // DIVERGENCE(ctrl-dom): label queries read the internal label map, so the
+  // mocked labels getter does not exercise upstream's legacy-browser fallback.
   // Simulate lack of support for HTMLInputElement.prototype.labels
   vi.spyOn(HTMLInputElement.prototype, 'labels', 'get').mockReturnValue(
     undefined,

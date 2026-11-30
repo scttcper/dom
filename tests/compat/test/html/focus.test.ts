@@ -78,7 +78,7 @@ describe("focusable area — https://html.spec.whatwg.org/#focusable-area", () =
 
 describe("tabIndex IDL attribute — https://html.spec.whatwg.org/#dom-tabindex", () => {
   differential(
-    "defaults: 0 for interactive elements, -1 otherwise; the attribute wins when valid",
+    "defaults: 0 for anchors with or without href and form controls, -1 for divs; a valid tabindex overrides the default",
     (w) => {
       w.document.body.innerHTML = `<a id=a></a><a id=ah href=x></a><button id=b></button><input id=i><select id=s></select><textarea id=t></textarea>
       <div id=d></div><div id=dt tabindex="3"></div><div id=dbad tabindex="x"></div><span id=neg tabindex="-5"></span>`;

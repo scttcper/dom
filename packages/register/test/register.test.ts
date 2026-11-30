@@ -74,7 +74,7 @@ describe("register(options) / unregister() — https://html.spec.whatwg.org/#the
   });
 });
 
-function run(cmd: string, args: string[], cwd: string, env: Record<string, string> = {}, timeout?: number) {
+function run(cmd: string, args: string[], cwd: string, env: Record<string, string | undefined> = {}, timeout?: number) {
   const result = spawnSync(cmd, args, {
     cwd,
     encoding: "utf8",
@@ -90,6 +90,7 @@ describe("node:test — https://nodejs.org/api/test.html", () => {
       process.execPath,
       ["--import", "@ctrl/dom/register", "--test", "node/signup.test.ts"],
       fixtures,
+      { CTRL_DOM_TIME_SKIP: undefined, EXPECT_TIME_SKIP: "1" },
     );
     expect(output).toMatch(/ℹ pass 3/);
     expect(status, output).toBe(0);
@@ -124,9 +125,14 @@ describe("node:test — https://nodejs.org/api/test.html", () => {
         "node/per-file.test.ts",
       ],
       fixtures,
+      { EXPECT_SHARED_REGISTRATION: "1" },
     );
-    expect(output).toMatch(/ℹ pass 5/);
     expect(status, output).toBe(0);
+    expect(output).toMatch(/ℹ pass 5/);
+    const reports = [...output.matchAll(/node registration (signup|per-file) pid=(\d+) document=(saved|shared)/g)];
+    expect(reports.map(([, fixture]) => fixture).sort()).toEqual(["per-file", "signup"]);
+    expect(new Set(reports.map(([, , pid]) => pid)).size).toBe(1);
+    expect(reports.map(([, , , result]) => result).sort()).toEqual(["saved", "shared"]);
   });
 
   test("after the last test the window closes and its timers are dropped, so a leftover interval does not keep the process alive", () => {

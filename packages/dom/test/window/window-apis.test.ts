@@ -40,28 +40,35 @@
  */
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { createWindow } from "@ctrl/dom";
-import { trackGlobalTimers } from "@ctrl/dom/internal";
+import { setNotImplementedHandler, trackGlobalTimers } from "@ctrl/dom/internal";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 let win: any;
 beforeEach(() => {
   win = createWindow({ url: "https://example.com/a/b?q#h" } as any);
 });
-afterEach(() => win.close());
+afterEach(() => {
+  win.close();
+  vi.useRealTimers();
+});
 
 const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 describe("timers — https://html.spec.whatwg.org/#timers", () => {
-  test("handles are positive integers shared by setTimeout and setInterval: clearTimeout cancels an interval (https://html.spec.whatwg.org/#dom-setinterval)", async () => {
-    let n = 0;
-    const id = win.setInterval(() => n++, 1);
-    const t = win.setTimeout(() => {}, 1);
-    expect(id > 0 && t > 0 && t !== id).toBe(true);
-    await delay(15);
-    win.clearTimeout(id);
-    const after = n;
-    await delay(15);
-    expect([after > 1, n]).toEqual([true, after]);
+  test("clearTimeout cancels a running interval and leaves a pending timeout active (https://html.spec.whatwg.org/#dom-setinterval)", () => {
+    vi.useFakeTimers();
+    const tick = vi.fn();
+    const fire = vi.fn();
+    const interval = win.setInterval(tick, 1);
+    const timeout = win.setTimeout(fire, 3);
+    expect(interval).not.toBe(timeout);
+    vi.advanceTimersByTime(2);
+    expect(tick).toHaveBeenCalledTimes(2);
+    expect(fire).not.toHaveBeenCalled();
+    win.clearTimeout(interval);
+    vi.advanceTimersByTime(3);
+    expect(tick).toHaveBeenCalledTimes(2);
+    expect(fire).toHaveBeenCalledTimes(1);
   });
 
   test("timers with the same timeout run in the order they were scheduled; microtasks run before any of them (https://html.spec.whatwg.org/#perform-a-microtask-checkpoint)", async () => {
@@ -90,21 +97,22 @@ describe("timers — https://html.spec.whatwg.org/#timers", () => {
     const warnings: string[] = [];
     const onWarning = (warning: Error) => warnings.push(warning.name);
     process.on("warning", onWarning);
-    const hostTimeout = vi.spyOn(globalThis, "setTimeout");
-    const hostInterval = vi.spyOn(globalThis, "setInterval");
-    for (const timeout of [-5, Number.NaN, 2 ** 32 + 5, 2 ** 31, -1.5, 2.9, "7", "x", Number.POSITIVE_INFINITY])
-      win.clearTimeout(win.setTimeout(() => {}, timeout));
-    win.clearInterval(win.setInterval(() => {}, -100));
-    const timeouts = hostTimeout.mock.calls.map((call) => call[1]);
-    const intervals = hostInterval.mock.calls.map((call) => call[1]);
-    hostTimeout.mockRestore();
-    hostInterval.mockRestore();
-    // Node emits its warnings on the next tick.
-    await new Promise((resolve) => process.nextTick(resolve));
-    process.off("warning", onWarning);
-    expect(timeouts).toEqual([0, 0, 5, 0, 0, 2, 7, 0, 0]);
-    expect(intervals).toEqual([0]);
-    expect(warnings).toEqual([]);
+    try {
+      using hostTimeout = vi.spyOn(globalThis, "setTimeout");
+      using hostInterval = vi.spyOn(globalThis, "setInterval");
+      for (const timeout of [-5, Number.NaN, 2 ** 32 + 5, 2 ** 31, -1.5, 2.9, "7", "x", Number.POSITIVE_INFINITY]) {
+        win.clearTimeout(win.setTimeout(() => {}, timeout));
+        win.clearInterval(win.setInterval(() => {}, timeout));
+      }
+      // Node emits its warnings on the next tick.
+      await new Promise((resolve) => process.nextTick(resolve));
+      const expected = [0, 0, 5, 0, 0, 2, 7, 0, 0];
+      expect(hostTimeout.mock.calls.map((call) => call[1])).toEqual(expected);
+      expect(hostInterval.mock.calls.map((call) => call[1])).toEqual(expected);
+      expect(warnings).toEqual([]);
+    } finally {
+      process.off("warning", onWarning);
+    }
   });
 
   test("a test file global's setTimeout/setInterval wrapped by trackGlobalTimers convert the timeout the same way", () => {
@@ -124,15 +132,21 @@ describe("timers — https://html.spec.whatwg.org/#timers", () => {
     expect(timeouts).toEqual([0, 5, 0, 0]);
   });
 
-  test("clearing an unknown, already-fired or non-numeric handle is a no-op", async () => {
-    const id = win.setTimeout(() => {}, 0);
-    await delay(5);
-    expect(() => [
-      win.clearTimeout(id),
-      win.clearTimeout(999_999),
-      win.clearInterval("x"),
-      win.clearTimeout(),
-    ]).not.toThrow();
+  test("clearing an unknown, already-fired or non-numeric handle leaves pending timers active", () => {
+    vi.useFakeTimers();
+    const first = vi.fn();
+    const later = vi.fn();
+    const id = win.setTimeout(first, 1);
+    win.setTimeout(later, 10);
+    vi.advanceTimersByTime(1);
+    expect(first).toHaveBeenCalledTimes(1);
+    expect(later).not.toHaveBeenCalled();
+    win.clearTimeout(id);
+    win.clearTimeout(999_999);
+    win.clearInterval("x");
+    win.clearTimeout();
+    vi.advanceTimersByTime(9);
+    expect(later).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -189,6 +203,7 @@ describe("structuredClone — https://html.spec.whatwg.org/#dom-structuredclone"
   test("Blob and File clone with their bytes and metadata", async () => {
     const f = new win.File(["hey"], "a.txt", { type: "text/plain", lastModified: 7 });
     const c = win.structuredClone(f);
+    expect(c).not.toBe(f);
     expect([c instanceof win.File || c instanceof File, c.name, c.type, c.lastModified, await c.text()]).toEqual([
       true,
       "a.txt",
@@ -196,6 +211,12 @@ describe("structuredClone — https://html.spec.whatwg.org/#dom-structuredclone"
       7,
       "hey",
     ]);
+    const blob = new win.Blob([Uint8Array.of(0, 127, 255)], { type: "application/octet-stream" });
+    const clonedBlob = win.structuredClone(blob);
+    expect(clonedBlob).not.toBe(blob);
+    expect(clonedBlob).toBeInstanceOf(win.Blob);
+    expect([clonedBlob.type, clonedBlob.size]).toEqual(["application/octet-stream", 3]);
+    expect(new Uint8Array(await clonedBlob.arrayBuffer())).toEqual(Uint8Array.of(0, 127, 255));
   });
 });
 
@@ -211,14 +232,17 @@ describe("animation frames — https://html.spec.whatwg.org/#list-of-animation-f
     expect(log[0][1]).toBe(log[1][1]);
   });
 
-  test("a callback requested during a frame runs in the next frame", async () => {
+  test("a callback requested during a frame runs after the rest of that frame, in the next frame", () => {
+    vi.useFakeTimers();
     const log: string[] = [];
     win.requestAnimationFrame(() => {
       log.push("a");
       win.requestAnimationFrame(() => log.push("nested"));
     });
     win.requestAnimationFrame(() => log.push("b"));
-    await delay(60);
+    vi.advanceTimersByTime(16);
+    expect(log).toEqual(["a", "b"]);
+    vi.advanceTimersByTime(16);
     expect(log).toEqual(["a", "b", "nested"]);
   });
 });
@@ -236,11 +260,12 @@ describe("requestIdleCallback — https://w3c.github.io/requestidlecallback/#the
 
 describe("Web Storage — https://html.spec.whatwg.org/#storage", () => {
   test("localStorage and sessionStorage are distinct Storage objects per window, the same on every access (https://html.spec.whatwg.org/#dom-localstorage, https://html.spec.whatwg.org/#dom-sessionstorage)", () => {
-    expect([
-      win.localStorage === win.localStorage,
-      win.localStorage === win.sessionStorage,
-      win.localStorage.constructor.name,
-    ]).toEqual([true, false, "Storage"]);
+    const { localStorage, sessionStorage } = win;
+    expect(localStorage).toBeInstanceOf(win.Storage);
+    expect(sessionStorage).toBeInstanceOf(win.Storage);
+    expect(localStorage).not.toBe(sessionStorage);
+    expect(win.localStorage).toBe(localStorage);
+    expect(win.sessionStorage).toBe(sessionStorage);
   });
 
   test("setItem stringifies; key(n) and length follow insertion; removeItem and clear (https://html.spec.whatwg.org/#dom-storage-setitem, https://html.spec.whatwg.org/#dom-storage-key, https://html.spec.whatwg.org/#dom-storage-length, https://html.spec.whatwg.org/#dom-storage-getitem, https://html.spec.whatwg.org/#dom-storage-removeitem, https://html.spec.whatwg.org/#dom-storage-clear)", () => {
@@ -391,8 +416,11 @@ describe("BarProp — https://html.spec.whatwg.org/#barprop", () => {
 });
 
 describe("origins — https://html.spec.whatwg.org/#dom-origin", () => {
-  test("window.origin and document origin serialize the document URL's origin (https://html.spec.whatwg.org/#determining-the-origin, https://html.spec.whatwg.org/#concept-settings-object-origin)", () => {
-    expect([win.origin, win.location.origin]).toEqual(["https://example.com", "https://example.com"]);
+  test("an initial about:blank iframe inherits window.origin and has an opaque location.origin (https://html.spec.whatwg.org/#determining-the-origin, https://html.spec.whatwg.org/#concept-settings-object-origin)", () => {
+    const iframe = win.document.body.appendChild(win.document.createElement("iframe"));
+    const inner = iframe.contentWindow;
+    expect(inner.location.href).toBe("about:blank");
+    expect([inner.origin, inner.location.origin]).toEqual(["https://example.com", "null"]);
   });
 
   test("isSecureContext: https, file, localhost names and loopback addresses are potentially trustworthy (https://html.spec.whatwg.org/#dom-issecurecontext)", () => {
@@ -420,10 +448,20 @@ describe("origins — https://html.spec.whatwg.org/#dom-origin", () => {
 });
 
 describe("window.open — https://html.spec.whatwg.org/#dom-open", () => {
-  test("returns null (nothing is opened) and reports not implemented like jsdom", () => {
-    const reports: string[] = [];
-    win.addEventListener("error", () => reports.push("error"));
-    expect(win.open("https://example.com/")).toBeNull();
+  test("returns null and reports a Not implemented diagnostic in the jsdom-26 profile", () => {
+    const compatWindow = createWindow({ compat: "jsdom-26" });
+    const report = vi.fn();
+    setNotImplementedHandler(report);
+    try {
+      expect(compatWindow.open("https://example.com/")).toBeNull();
+      expect(report).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ message: "Not implemented: window.open", type: "not implemented" }),
+        "jsdom-26",
+      );
+    } finally {
+      setNotImplementedHandler(null);
+      compatWindow.close();
+    }
   });
 });
 

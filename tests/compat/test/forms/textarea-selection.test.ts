@@ -48,10 +48,22 @@ describe("textarea value — https://html.spec.whatwg.org/#the-textarea-element"
   });
 
   differential("defaultValue setter replaces children with a text node", (w) => {
-    w.document.body.innerHTML = "<textarea><b>a</b></textarea>";
-    const t = w.document.querySelector("textarea");
+    const d = w.document;
+    const t = d.createElement("textarea");
+    const text = d.createTextNode("a");
+    const element = d.createElement("b");
+    element.textContent = "b";
+    t.append(text, element);
+    d.body.append(t);
     t.defaultValue = "new\ndefault";
-    return { childNodes: t.childNodes.length, html: t.innerHTML, value: t.value };
+    return {
+      detached: [text.parentNode === null, element.parentNode === null],
+      childNodes: t.childNodes.length,
+      nodeType: t.firstChild.nodeType,
+      data: t.firstChild.data,
+      html: t.innerHTML,
+      value: t.value,
+    };
   });
 
   differential("form.reset() restores the default value and clears dirtiness", (w) => {

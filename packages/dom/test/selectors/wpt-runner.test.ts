@@ -23,6 +23,7 @@ import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 import { createWindow } from "@ctrl/dom";
+import { domExceptionMismatch } from "../wpt/dom-exception.ts";
 
 const ROOT = fileURLToPath(new URL("./wpt/tree/", import.meta.url));
 
@@ -124,11 +125,21 @@ function makeHarness(results: Result[], singleTest: { on: boolean }) {
       results.push(r);
     },
     promise_test(fn: () => Promise<void>, name?: string) {
-      const t = { add_cleanup: () => {}, step_func: (f: (...a: unknown[]) => unknown) => f };
+      const cleanups: (() => void)[] = [];
+      const t = {
+        add_cleanup: (f: () => void) => cleanups.push(f),
+        step_func: (f: (...a: unknown[]) => unknown) => f,
+      };
       results.push({
         name: name ?? `promise_test ${results.length + 1}`,
         error: null,
-        run: () => (fn as (t: unknown) => Promise<void>).call(t, t),
+        run: async () => {
+          try {
+            await (fn as (t: unknown) => Promise<void>).call(t, t);
+          } finally {
+            for (const cleanup of cleanups) cleanup();
+          }
+        },
       });
     },
     async_test(fnOrName?: unknown, maybeName?: string) {
@@ -209,23 +220,17 @@ function makeHarness(results: Result[], singleTest: { on: boolean }) {
     assert_unreached(d?: string) {
       fail("reached unreachable code", d);
     },
-    assert_throws_dom(code: string | number, ctorOrFn: unknown, maybeFn?: () => void, d?: string) {
-      const fn = (typeof maybeFn === "function" ? maybeFn : ctorOrFn) as () => void;
-      const names: Record<number, string> = {
-        12: "SyntaxError",
-        8: "NotFoundError",
-        3: "HierarchyRequestError",
-        5: "InvalidCharacterError",
-      };
-      const want = typeof code === "number" ? names[code] : code === "SYNTAX_ERR" ? "SyntaxError" : code;
+    assert_throws_dom(code: string | number, ctorOrFn: unknown, fnOrDesc?: (() => void) | string, d?: string) {
+      const fn = (typeof fnOrDesc === "function" ? fnOrDesc : ctorOrFn) as () => void;
+      const desc = typeof fnOrDesc === "string" ? fnOrDesc : d;
       try {
         fn();
       } catch (e) {
-        if ((e as { name?: string }).name !== want)
-          fail(`expected ${want} got ${(e as Error).name}: ${(e as Error).message}`, d);
+        const mismatch = domExceptionMismatch(e, code);
+        if (mismatch !== null) fail(mismatch, desc);
         return;
       }
-      fail(`expected ${want} to be thrown`, d);
+      fail(`expected DOMException ${code} to be thrown`, desc);
     },
     assert_throws_js(ctor: { name: string }, fn: () => void, d?: string) {
       try {

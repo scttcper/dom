@@ -1,5 +1,6 @@
 // Shared fixtures for the events tests.
 import { createWindow, type Document, type Window } from "@ctrl/dom";
+import { onTestFinished } from "vitest";
 
 export interface Fixture {
   window: Window;
@@ -8,6 +9,7 @@ export interface Fixture {
 
 export function setup(): Fixture {
   const window = createWindow();
+  onTestFinished(() => window.close());
   return { window, document: window.document };
 }
 

@@ -19,5 +19,15 @@ import { describe } from "vitest";
 import { defineWPTDirectory } from "../wpt/harness.ts";
 
 describe("Selection API — https://w3c.github.io/selection-api/#selection-interface", () => {
-  defineWPTDirectory("selection", {}, {});
+  const reftest = "The WPT harness does not compare rendered output";
+  defineWPTDirectory(
+    "selection",
+    {},
+    {
+      "collapse-common-ancestor-1.html": reftest,
+      "collapse-common-ancestor-2.html": reftest,
+      "collapse-common-ancestor-3.html": reftest,
+      "collapse-common-ancestor-ref.html": reftest,
+    },
+  );
 });

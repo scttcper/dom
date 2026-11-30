@@ -9,7 +9,7 @@
  *   Compatibility §3.2 CSS simple aliases — https://compat.spec.whatwg.org/#css-simple-aliases
  *   CSSOM §6.6.1 CSS property to IDL attribute — https://drafts.csswg.org/cssom/#css-property-to-idl-attribute
  */
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import {
   allPropertyNames,
   canonicalPropertyName,
@@ -63,13 +63,22 @@ describe("§7.2 inheritance and §7.1 initial values — https://drafts.csswg.or
     ]);
   });
 
-  test("a -webkit- alias without data of its own borrows from the unprefixed property, whichever is asked first — https://compat.spec.whatwg.org/#css-simple-aliases", () => {
-    // Alias first: its record is built before the unprefixed one's.
+  test.each([
+    ["-webkit-text-size-adjust", "text-size-adjust"],
+    ["text-size-adjust", "-webkit-text-size-adjust"],
+  ])(
+    "the -webkit- alias borrows inheritance and initial value when %s is looked up first — https://compat.spec.whatwg.org/#css-simple-aliases",
+    async (first, second) => {
+      vi.resetModules();
+      const { propertyInfo } = await import("../../src/css/properties.ts");
+      expect(propertyInfo(first)).toMatchObject({ name: first, inherited: true, initial: "auto" });
+      expect(propertyInfo(second)).toMatchObject({ name: second, inherited: true, initial: "auto" });
+    },
+  );
+
+  test("legacy -webkit- properties with standard counterparts have initial values — https://compat.spec.whatwg.org/#css-simple-aliases", () => {
     const alias = propertyInfo("-webkit-user-select")!;
     expect(alias).toMatchObject({ name: "-webkit-user-select", initial: "auto" });
-    const prefixed = propertyInfo("-webkit-text-size-adjust")!;
-    const standard = propertyInfo("text-size-adjust")!;
-    expect([prefixed.inherited, prefixed.initial]).toEqual([standard.inherited, standard.initial]);
     for (const name of allPropertyNames()) {
       if (!name.startsWith("-webkit-")) continue;
       const p = propertyInfo(name)!;

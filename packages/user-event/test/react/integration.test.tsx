@@ -15,6 +15,7 @@
  */
 
 import React, {useEffect, useLayoutEffect, useRef, useState} from 'react'
+import {flushSync} from 'react-dom'
 import * as stockRTL from '@testing-library/react'
 import {userEvent as stockUserEvent} from '@testing-library/user-event'
 import {afterEach, describe, expect, test, vi} from 'vitest'
@@ -287,6 +288,7 @@ describe.each(impls)('%s', (name, userEvent, {render, screen, cleanup}) => {
 
       await user.tab()
       await user.keyboard(' ')
+      expect(onClick).toHaveBeenCalledTimes(1)
       await user.keyboard('{Enter}')
 
       expect(onClick).toHaveBeenCalledTimes(2)
@@ -710,39 +712,36 @@ describe.each(impls)('%s', (name, userEvent, {render, screen, cleanup}) => {
       expect(seenOnKeyDown).toEqual([0, 1, 2, 3])
     })
 
-    // Stock user-event waits `setTimeout(0)` (1 ms in Node) between actions. On a loaded machine a
-    // render that overruns React's 5 ms slice continues in a setImmediate, which Node runs after
-    // that due timer, so the next keystroke can come first (on jsdom too). The stock row is the
-    // oracle here, not the target, so it retries; @ctrl/dom/user-event yields until React's
-    // immediates settle (src/utils/misc/wait.ts) and does not.
-    test(
-      'state set in a promise callback is visible to the next keystroke',
-      {retry: name === '@testing-library/user-event' ? 3 : 0},
-      async () => {
-        const seen: string[] = []
-        function Input() {
-          const [value, setValue] = useState('')
-          const [echo, setEcho] = useState('')
-          return (
-            <input
-              value={value}
-              onKeyDown={() => seen.push(echo)}
-              onChange={e => {
-                const next = e.target.value
-                setValue(next)
-                void Promise.resolve().then(() => setEcho(next))
-              }}
-            />
-          )
-        }
-        render(<Input />)
-        const user = userEvent.setup()
+    test('state set in a promise callback is visible to the next keystroke', async () => {
+      const seen: string[] = []
+      function Input() {
+        const [value, setValue] = useState('')
+        const [echo, setEcho] = useState('')
+        return (
+          <input
+            value={value}
+            onKeyDown={() => seen.push(echo)}
+            onChange={e => {
+              const next = e.target.value
+              setValue(next)
+              void Promise.resolve().then(() => {
+                // Stock's timer can run before React's setImmediate continuation under load.
+                // Commit on the microtask in that row so it supplies a deterministic comparison.
+                if (name === '@testing-library/user-event')
+                  flushSync(() => setEcho(next))
+                else setEcho(next)
+              })
+            }}
+          />
+        )
+      }
+      render(<Input />)
+      const user = userEvent.setup()
 
-        await user.type(screen.getByRole('textbox'), 'xyz')
+      await user.type(screen.getByRole('textbox'), 'xyz')
 
-        expect(seen).toEqual(['', 'x', 'xy'])
-      },
-    )
+      expect(seen).toEqual(['', 'x', 'xy'])
+    })
 
     // Only @ctrl/dom/user-event promises this: stock's 1 ms wait loses to three chained
     // immediates often enough under load that retries don't cover it.
