@@ -23,6 +23,7 @@ import { T } from "../../nodes/tags.ts";
 import { attr, setAttribute } from "../../nodes/attributes.ts";
 import { isInclusiveAncestor, nextElementInTree, treeRoot } from "../../nodes/traverse.ts";
 import { connectingRoot } from "../../nodes/tree.ts";
+import { ceActive } from "../../nodes/create.ts";
 import {
   fireEvent,
   installDefaults,
@@ -956,12 +957,13 @@ export class HTMLInputElement extends HTMLElement {
     value: string | null,
     namespace: string | null,
   ): void {
-    super._attributeChangedSteps(localName, oldValue, value, namespace);
+    if (localName === "popover" || ceActive) super._attributeChangedSteps(localName, oldValue, value, namespace);
     if (namespace !== null) return;
     switch (localName) {
       case "type": {
         const oldType = inputTypeFromAttr(oldValue);
         const newType = inputTypeFromAttr(value);
+        this[$control].type = newType;
         if (oldType !== newType) {
           const impl = this[$impl];
           if ((impl.flags & F_CONNECTED) !== 0) {
@@ -976,17 +978,16 @@ export class HTMLInputElement extends HTMLElement {
         // https://html.spec.whatwg.org/#the-input-element:concept-input-checked-dirty-flag-2
         if (!this[$control].dirtyChecked) this._setCheckedness(value !== null, false);
         break;
-      // TODO(forms): `inputType(impl)` scans the attribute list twice per connected `name` write (here
-      // and in the "form" fall-through below); React sets `name` twice per input update. Measured
-      // ~8 ns of a 33 ns write (attribute-writes investigation, wf/attribute-writes/hooks.mjs).
       case "name": {
         const impl = this[$impl];
-        if ((impl.flags & F_CONNECTED) !== 0) {
-          const type = inputType(impl);
-          reindexRadio(impl, radioKey(type, oldValue), radioKey(type, value));
+        if (inputType(impl) === I_RADIO) {
+          if ((impl.flags & F_CONNECTED) !== 0) {
+            reindexRadio(impl, radioKey(I_RADIO, oldValue), radioKey(I_RADIO, value));
+          }
+          if (this._checkedness()) uncheckOtherRadios(impl);
         }
+        break;
       }
-      // falls through
       case "form":
         if (inputType(this[$impl]) === I_RADIO && this._checkedness()) uncheckOtherRadios(this[$impl]);
         break;
@@ -1046,18 +1047,17 @@ export class HTMLInputElement extends HTMLElement {
 
   /** Insertion steps (connected case): radio group rule on insertion. */
   override _connectedSteps(): void {
-    super._connectedSteps();
+    if (ceActive) super._connectedSteps();
     const impl = this[$impl];
-    const type = inputType(impl);
-    if (type !== I_RADIO) return;
-    reindexRadio(impl, null, radioKey(type, attr(impl, "name")));
+    if (inputType(impl) !== I_RADIO) return;
+    reindexRadio(impl, null, radioKey(I_RADIO, attr(impl, "name")));
     if (this._checkedness()) radioInserted(impl);
   }
 
   override _disconnectedSteps(): void {
     super._disconnectedSteps();
     const impl = this[$impl];
-    reindexRadio(impl, radioKey(inputType(impl), attr(impl, "name")), null);
+    if (inputType(impl) === I_RADIO) reindexRadio(impl, radioKey(I_RADIO, attr(impl, "name")), null);
   }
 
   /** https://html.spec.whatwg.org/#the-input-element:concept-node-clone-ext */

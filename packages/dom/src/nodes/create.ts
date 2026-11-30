@@ -9,6 +9,8 @@
 import type { Document } from "./Document.ts";
 import type { Element } from "./Element.ts";
 import type { NodeImpl } from "./NodeImpl.ts";
+import { HTML_NS } from "./constants.ts";
+import { setPendingTag } from "./tags.ts";
 import { $impl } from "../keys.ts";
 
 export type ElementConstructor = new (
@@ -19,9 +21,14 @@ export type ElementConstructor = new (
 ) => Element;
 
 let lookup: ((localName: string, ns: string | null) => ElementConstructor) | null = null;
+let htmlByTag: (ElementConstructor | undefined)[] | null = null;
 
 export function setElementClassLookup(fn: (localName: string, ns: string | null) => ElementConstructor): void {
   lookup = fn;
+}
+
+export function setHtmlTagLookup(table: (ElementConstructor | undefined)[]): void {
+  htmlByTag = table;
 }
 
 /** Create an element wrapper of the right interface for (namespace, localName) and return its impl. */
@@ -33,6 +40,16 @@ export function createElementImpl(
 ): NodeImpl {
   const Ctor = lookup!(localName, ns);
   return new Ctor(doc, localName, ns, prefix)[$impl];
+}
+
+/** Fast path for known HTML tags (`tag !== 0`): O(1) constructor lookup, skips re-hashing localName. */
+export function createHtmlElementByTag(doc: Document, localName: string, tag: number): NodeImpl {
+  const Ctor = htmlByTag![tag];
+  if (Ctor !== undefined) {
+    setPendingTag(tag);
+    return new Ctor(doc, localName, HTML_NS, null)[$impl];
+  }
+  return createElementImpl(doc, localName, HTML_NS, null);
 }
 
 // --- custom elements (installed by html/custom-elements.ts) --------------------------------

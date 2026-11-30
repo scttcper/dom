@@ -37,7 +37,7 @@ import type { Document } from "./Document.ts";
 import type { Element } from "./Element.ts";
 import type { NodeImpl } from "./NodeImpl.ts";
 import { nextInTree, snapshotChildren, treeRoot } from "./traverse.ts";
-import { ceReactionsPending, flushCEReactions } from "./create.ts";
+import { ceActive, ceReactionsPending, flushCEReactions } from "./create.ts";
 import { activeObservers, addTransientObservers, queueTreeMutationRecord } from "../observers/queue.ts";
 import { NodeList } from "../collections/NodeList.ts";
 import {
@@ -146,7 +146,11 @@ export function ensurePreInsertionValidity(
   if (pt !== DOCUMENT_NODE && pt !== DOCUMENT_FRAGMENT_NODE && pt !== ELEMENT_NODE) {
     throw hierarchyError("The parent is not a Document, DocumentFragment or Element.");
   }
-  if (isHostIncludingInclusiveAncestor(node, parent)) {
+  if (
+    node === parent ||
+    ((node.first !== null || (node.flags & F_HAS_SHADOW) !== 0 || node.tag === T.template) &&
+      isHostIncludingInclusiveAncestor(node, parent))
+  ) {
     throw hierarchyError("The new child is an ancestor of the parent.");
   }
   if (child !== null && child.parent !== parent) {
@@ -290,6 +294,41 @@ export function insert(node: NodeImpl, parent: NodeImpl, child: NodeImpl | null,
   const count = isFragment ? node.childCount : 1;
   if (count === 0) return;
 
+  // Fast path: detached DocumentFragment with no observers, ranges, iterators, slots, childNodes
+  // list, hooks, past-names, external form names, or custom elements (e.g. innerHTML / parseFragment).
+  if (
+    isFragment &&
+    activeObservers === 0 &&
+    liveRangeCount === 0 &&
+    nodeIteratorCount === 0 &&
+    slotAssignmentActive === 0 &&
+    !ceActive &&
+    (node.flags & (F_CHILD_LIST | F_CHILDREN_HOOK | F_PAST_NAMES)) === 0 &&
+    !parent.doc[$externalFormNames]?.groups.size
+  ) {
+    const doc = parent.doc;
+    const connected = (parent.flags & F_CONNECTED) !== 0;
+    const first = node.first;
+    node.first = null;
+    node.last = null;
+    node.childCount = 0;
+    for (let c = first; c !== null; c = c.next) c.parent = null;
+    const bit = count > 1 && child !== null ? suspendChildList(parent) : 0;
+    for (let c = first; c !== null;) {
+      const next = c.next;
+      c.prev = null;
+      c.next = null;
+      insertOne(c, parent, child, doc, connected);
+      c = next;
+    }
+    resumeChildList(parent, bit);
+    childrenChanged(parent);
+    doc[$version]++;
+    doc[$treeVersion]++;
+    if (ceReactionsPending) flushCEReactions();
+    return;
+  }
+
   let nodes: NodeImpl[] | null = null;
   if (isFragment) {
     nodes = snapshotChildren(node);
@@ -341,7 +380,14 @@ function insertOne(node: NodeImpl, parent: NodeImpl, child: NodeImpl | null, doc
   // Adopt (removes from the old parent, re-homes the subtree's node document).
   if (node.parent !== null || node.doc !== doc) adopt(node, doc);
   link(node, parent, child);
-  if (connected) connectSubtree(node, doc);
+  if (connected) {
+    if (node.first === null && (node.flags & (F_CONNECT_HOOK | F_HAS_SHADOW)) === 0) {
+      node.flags |= F_CONNECTED;
+      if (node.type === ELEMENT_NODE && node.id !== "") doc._idAdd(node);
+    } else {
+      connectSubtree(node, doc);
+    }
+  }
 }
 
 let connecting: NodeImpl | null = null;
@@ -440,7 +486,17 @@ export function remove(node: NodeImpl, suppressObservers: boolean): void {
   if (slotAssignmentActive !== 0) slotsAfterRemove(node, parent);
   // Steps 14-15 (+ this implementation's connectedness/id/focus bookkeeping).
   const wasConnected = (node.flags & F_CONNECTED) !== 0;
-  if (wasConnected) disconnectSubtree(node, doc);
+  if (wasConnected) {
+    if (node.first === null && (node.flags & (F_CONNECT_HOOK | F_HAS_SHADOW)) === 0) {
+      node.flags &= ~F_CONNECTED;
+      if (node.type === ELEMENT_NODE) {
+        if (node.id !== "") doc._idRemove(node);
+        if (doc[$focused] === node) doc[$focused] = null;
+      }
+    } else {
+      disconnectSubtree(node, doc);
+    }
+  }
   if ((node.flags & F_PAST_NAMES) !== 0) checkNamesInSubtree(node);
   if (activeObservers !== 0) {
     // Step 16: transient registered observers.
@@ -572,8 +628,63 @@ export function replaceAll(node: NodeImpl | null, parent: NodeImpl): void {
     if (node !== null) insert(node, parent, null, false);
     return;
   }
+  // Fast path: single existing child and no observers (e.g. `el.textContent = ...`).
+  if (first.next === null && activeObservers === 0) {
+    remove(first, true);
+    if (node !== null) insert(node, parent, null, true);
+    return;
+  }
+  // Fast path: multi-child bulk clear with no observers, ranges, iterators, slots, children hook,
+  // external form names, or custom elements (e.g. `container.innerHTML = ...` / `replaceChildren()`).
+  if (
+    activeObservers === 0 &&
+    liveRangeCount === 0 &&
+    nodeIteratorCount === 0 &&
+    slotAssignmentActive === 0 &&
+    !ceActive &&
+    (parent.flags & F_CHILDREN_HOOK) === 0 &&
+    !parent.doc[$externalFormNames]?.groups.size
+  ) {
+    const doc = parent.doc;
+    if (doc[$nameBlanked] !== null) {
+      doc[$nameBlanked] = null;
+      doc[$controlNamesVersion]++;
+    }
+    const bit = suspendChildList(parent);
+    const connected = (parent.flags & F_CONNECTED) !== 0;
+    while (parent.first !== null) {
+      const c = parent.first;
+      const next = c.next;
+      parent.first = next;
+      if (next !== null) next.prev = null;
+      else parent.last = null;
+      parent.childCount--;
+      c.parent = null;
+      c.prev = null;
+      c.next = null;
+      if (connected) {
+        if (c.first === null && (c.flags & (F_CONNECT_HOOK | F_HAS_SHADOW)) === 0) {
+          c.flags &= ~F_CONNECTED;
+          if (c.type === ELEMENT_NODE) {
+            if (c.id !== "") doc._idRemove(c);
+            if (doc[$focused] === c) doc[$focused] = null;
+          }
+        } else {
+          disconnectSubtree(c, doc);
+        }
+      }
+      if ((c.flags & F_PAST_NAMES) !== 0) checkNamesInSubtree(c);
+    }
+    doc[$version]++;
+    doc[$treeVersion]++;
+    doc[$derived] = null;
+    if (node !== null) insert(node, parent, null, true);
+    resumeChildList(parent, bit);
+    if (ceReactionsPending && connected) flushCEReactions();
+    return;
+  }
   const removed = snapshotChildren(parent);
-  const added = node?.type === DOCUMENT_FRAGMENT_NODE ? snapshotChildren(node) : node;
+  const added = activeObservers !== 0 && node?.type === DOCUMENT_FRAGMENT_NODE ? snapshotChildren(node) : node;
   const bit = suspendChildList(parent);
   for (let i = 0; i < removed.length; i++) remove(removed[i], true);
   if (node !== null) insert(node, parent, null, true);
@@ -647,12 +758,78 @@ function setNodeDocument(root: NodeImpl, doc: Document): void {
 }
 
 /**
+ * Fast path for `ParentNode.append(a, b, ...)` on an Element when every argument is already a
+ * detached same-document non-fragment/non-doctype Node that cannot be an ancestor of `parent`,
+ * and no observers/ranges/iterators/slots/external-forms/custom-elements are active.
+ * Returns true if handled directly without allocating an intermediate DocumentFragment.
+ */
+export function tryAppendElements(nodes: readonly unknown[], parent: NodeImpl): boolean {
+  if (
+    parent.type !== ELEMENT_NODE ||
+    activeObservers !== 0 ||
+    liveRangeCount !== 0 ||
+    nodeIteratorCount !== 0 ||
+    slotAssignmentActive !== 0 ||
+    ceActive
+  ) {
+    return false;
+  }
+  const doc = parent.doc;
+  if (doc[$externalFormNames]?.groups.size) return false;
+  const n = nodes.length;
+  for (let i = 0; i < n; i++) {
+    const raw = nodes[i];
+    if (typeof raw !== "object" || raw === null || !($impl in raw)) return false;
+    const c = (raw as { [$impl]: NodeImpl })[$impl];
+    if (
+      c === parent ||
+      c.parent !== null ||
+      c.doc !== doc ||
+      c.type === DOCUMENT_FRAGMENT_NODE ||
+      c.type === DOCUMENT_TYPE_NODE ||
+      c.type === DOCUMENT_NODE ||
+      ((c.first !== null || (c.flags & F_HAS_SHADOW) !== 0 || c.tag === T.template) &&
+        isHostIncludingInclusiveAncestor(c, parent))
+    ) {
+      return false;
+    }
+    // Duplicate arguments in the same append(a, a) call must fall back to spec fragment semantics.
+    for (let j = 0; j < i; j++) if (nodes[j] === raw) return false;
+  }
+  const connected = (parent.flags & F_CONNECTED) !== 0;
+  for (let i = 0; i < n; i++) {
+    const c = (nodes[i] as { [$impl]: NodeImpl })[$impl];
+    link(c, parent, null);
+    if (connected) {
+      if (c.first === null && (c.flags & (F_CONNECT_HOOK | F_HAS_SHADOW)) === 0) {
+        c.flags |= F_CONNECTED;
+        if (c.type === ELEMENT_NODE && c.id !== "") doc._idAdd(c);
+      } else {
+        connectSubtree(c, doc);
+      }
+    }
+  }
+  childrenChanged(parent);
+  doc[$version]++;
+  doc[$treeVersion]++;
+  if (ceReactionsPending) flushCEReactions();
+  return true;
+}
+
+/**
  * Fast append used by the HTML parser and cloning while building a DETACHED tree:
  * no validity checks, no mutation records, no hooks, no version bump.
  * `parent` must not be connected and `node` must be a fresh detached node of `parent.doc`.
  */
 export function appendDetached(node: NodeImpl, parent: NodeImpl): void {
-  link(node, parent, null);
+  node.parent = parent;
+  const last = parent.last;
+  node.prev = last;
+  node.next = null;
+  if (last === null) parent.first = node;
+  else last.next = node;
+  parent.last = node;
+  parent.childCount++;
 }
 
 /** Link `node` (detached, same document) into `parent` before `child` with no bookkeeping. Range/clone helpers only. */

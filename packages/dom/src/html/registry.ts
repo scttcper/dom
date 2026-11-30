@@ -13,7 +13,8 @@
 
 import { HTML_NS, MATHML_NS, SVG_NS } from "../nodes/constants.ts";
 import { Element } from "../nodes/Element.ts";
-import { setElementClassLookup, type ElementConstructor } from "../nodes/create.ts";
+import { setElementClassLookup, setHtmlTagLookup, type ElementConstructor } from "../nodes/create.ts";
+import { tagId, UPPER_TAG_NAMES } from "../nodes/tags.ts";
 import { HTMLElement } from "./HTMLElement.ts";
 import * as E from "./elements.ts";
 import { HTMLAnchorElement, HTMLAreaElement } from "./anchor.ts";
@@ -142,7 +143,14 @@ export function elementClassFor(localName: string, ns: string | null): Ctor {
   return Element;
 }
 
+const htmlByTag: (Ctor | undefined)[] = new Array(UPPER_TAG_NAMES.length);
+for (const [name, C] of html) {
+  const id = tagId(name);
+  if (id !== 0) htmlByTag[id] = C;
+}
+
 setElementClassLookup(elementClassFor);
+setHtmlTagLookup(htmlByTag);
 
 // --- interface queries for the custom element constructor steps -----------------------------
 

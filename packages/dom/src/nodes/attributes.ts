@@ -4,6 +4,7 @@
 import {
   F_ARIA_ATTRS,
   F_ATTR_HOOK,
+  F_CLASS_ATTR,
   F_CONNECTED,
   F_CONTENTEDITABLE_ATTR,
   F_DATA_ATTRS,
@@ -222,6 +223,7 @@ export function prefixFlag(localName: string): number {
       if (localName === "role") return F_ROLE_ATTR;
       break;
     case 5:
+      if (localName === "class") return F_CLASS_ATTR;
       if (localName === "inert") return F_INERT_ATTR;
       break;
     case 6:
@@ -430,9 +432,10 @@ export function findAttributeByLocalName(el: NodeImpl, localName: string): AttrR
  * it matches by namespace and local name, so a namespaced attribute with the same local name is
  * left alone (as in jsdom), and the name needs neither validation nor lowercasing.
  */
-export function setAttributeValue(el: NodeImpl, localName: string, value: string): void {
+export function setAttributeValue(el: NodeImpl, localName: string, value: string, flag?: number): void {
   const existing = findAttributeByLocalName(el, localName);
-  if (existing === null) appendAttribute(el, new AttrRecord(localName, value, null, null));
+  if (existing === null)
+    appendAttributeWithFlag(el, new AttrRecord(localName, value, null, null), flag ?? prefixFlag(localName));
   else changeAttribute(el, existing, value);
 }
 
@@ -569,6 +572,50 @@ export function appendAttributeDetached(
 }
 
 /**
+ * Parser bulk fast path with precomputed tokenizer attribute ids & prefix flags: avoids
+ * `prefixFlag()` and string comparisons for interned HTML attributes.
+ */
+export function setParsedAttributesDetached(
+  el: NodeImpl,
+  names: string[],
+  values: string[],
+  attrIds: number[],
+  attrFlags: Uint32Array,
+  idAttrId: number,
+  styleAttrId: number,
+  disabledAttrId: number,
+  count: number,
+): void {
+  const list: AttrRecord[] = new Array(count);
+  let flags = el.flags;
+  let formAttr = false;
+  for (let i = 0; i < count; i++) {
+    const localName = names[i];
+    const value = values[i];
+    list[i] = new AttrRecord(localName, value, null, null);
+    const aid = attrIds[i];
+    const flag = aid !== 0 ? attrFlags[aid] : prefixFlag(localName);
+    if (flag !== 0) {
+      flags |= flag;
+      if (flag === F_FORM_ATTR) formAttr = true;
+    }
+    if (aid === idAttrId) {
+      el.id = value;
+    } else if (aid === styleAttrId) {
+      if (value !== "" && (flags & F_HAS_STYLE_ATTR) === 0) {
+        flags |= F_HAS_STYLE_ATTR;
+        noteInlineStyle(el.doc, 1);
+      }
+    } else if (aid === disabledAttrId && el.tag === T.fieldset) {
+      el.doc[$disabledFieldsetSeen] = true;
+    }
+  }
+  el.flags = flags;
+  if (formAttr) el.doc[$formAttrSeen] = true;
+  el.attrs = list;
+}
+
+/**
  * Parser bulk fast path: populate `count` null-namespace attributes on a freshly created
  * detached element in one exact-length array allocation (avoids O(count^2) copies in `addRecord`).
  */
@@ -604,22 +651,27 @@ const classTokenCache = new Map<string, readonly string[]>();
 
 /** Class attribute split on ASCII whitespace, cached until the class attribute changes. */
 export function classTokens(el: NodeImpl): readonly string[] {
+  if ((el.flags & F_CLASS_ATTR) === 0) return EMPTY;
   let c = el.classes;
   if (c !== null) return c;
   const value = attr(el, "class");
   if (value === null || value === "") {
     c = EMPTY;
   } else {
-    let cached = classTokenCache.get(value);
-    if (cached === undefined) {
-      cached = splitOnAsciiWhitespace(value);
-      if (classTokenCache.size >= 2048) classTokenCache.clear();
-      classTokenCache.set(value, cached);
-    }
-    c = cached;
+    c = classTokensFromValue(value);
   }
   el.classes = c;
   return c;
+}
+
+export function classTokensFromValue(value: string): readonly string[] {
+  let cached = classTokenCache.get(value);
+  if (cached === undefined) {
+    cached = splitOnAsciiWhitespace(value);
+    if (classTokenCache.size >= 2048) classTokenCache.clear();
+    classTokenCache.set(value, cached);
+  }
+  return cached;
 }
 
 /** https://infra.spec.whatwg.org/#split-on-ascii-whitespace (ordered set semantics NOT applied). */

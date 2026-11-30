@@ -65,33 +65,26 @@ export function defineConstants(ctor: Ctor, constants: Readonly<Record<string, n
   }
 }
 
+const nativeDefineProperty = Object.defineProperty;
+
 function setLength(fn: Function, length: number): void {
-  if (fn.length !== length) Object.defineProperty(fn, "length", { value: length, configurable: true });
+  if (fn.length !== length) nativeDefineProperty(fn, "length", { value: length, configurable: true });
+}
+
+const NON_ENUM: PropertyDescriptor = { enumerable: false };
+
+/** Make one already-defined own property non-enumerable without scanning Reflect.ownKeys. */
+export function hideProperty(obj: object, key: symbol | string): void {
+  nativeDefineProperty(obj, key, NON_ENUM);
 }
 
 /**
- * Make an instance's internal own fields (`_`-prefixed or symbol-keyed, see keys.ts)
- * non-enumerable, so spreads and Jest's symbol-aware equality skip them too. Call at the end of
- * a constructor.
- */
-export function hideInternals(obj: object): void {
-  for (const key of Reflect.ownKeys(obj)) {
-    // Skip keys already hidden: redefining a property is the expensive part.
-    if ((typeof key === "symbol" || key.charCodeAt(0) === 95) /* _ */ && propertyIsEnumerable.call(obj, key))
-      Object.defineProperty(obj, key, { enumerable: false });
-  }
-}
-
-const propertyIsEnumerable = Object.prototype.propertyIsEnumerable;
-
-/**
- * Create an internal own field already hidden: what `hideInternals` would leave (writable,
- * configurable, not enumerable), without reconfiguring the property afterwards, which costs
- * several times more. Use with `declare`d class fields (a plain field declaration would create an
- * enumerable `undefined` property first).
+ * Create an internal own field already hidden (writable, configurable, not enumerable), without
+ * reconfiguring the property afterwards, which costs several times more. Use with `declare`d
+ * class fields (a plain field declaration would create an enumerable `undefined` property first).
  */
 export function defineHidden(obj: object, key: symbol | string, value: unknown): void {
-  Object.defineProperty(obj, key, { value, writable: true, configurable: true, enumerable: false });
+  nativeDefineProperty(obj, key, { value, writable: true, configurable: true, enumerable: false });
 }
 
 /**

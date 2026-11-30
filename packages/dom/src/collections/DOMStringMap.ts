@@ -5,6 +5,7 @@
 // is created lazily on the first `dataset` read; elements whose dataset is never touched pay
 // nothing.
 
+import { F_DATA_ATTRS } from "../nodes/constants.ts";
 import type { NodeImpl } from "../nodes/NodeImpl.ts";
 import { setToStringTag } from "../events/Event.ts";
 import {
@@ -45,24 +46,55 @@ function toPropertyName(localName: string): string | null {
   return out;
 }
 
+/** Cache of camelCase dataset key → `data-*` attribute name (null if key contains `-[a-z]`). */
+const propToDataAttr = new Map<string, string | null>();
+
+function toDataAttrForGet(name: string): string | null {
+  const cached = propToDataAttr.get(name);
+  if (cached !== undefined) return cached;
+  let hasUpper = false;
+  const len = name.length;
+  for (let i = 0; i < len; i++) {
+    const c = name.charCodeAt(i);
+    if (c === 0x2d && i + 1 < len) {
+      const d = name.charCodeAt(i + 1);
+      if (d >= 97 && d <= 122) {
+        if (propToDataAttr.size >= 1024) propToDataAttr.clear();
+        propToDataAttr.set(name, null);
+        return null;
+      }
+    } else if (c >= 65 && c <= 90) {
+      hasUpper = true;
+    }
+  }
+  const result = hasUpper ? toAttributeName(name) : "data-" + name;
+  if (propToDataAttr.size >= 1024) propToDataAttr.clear();
+  propToDataAttr.set(name, result);
+  return result;
+}
+
 /** https://html.spec.whatwg.org/#dom-domstringmap-nameditem — the value for `name`, or undefined. */
 function getNamed(el: NodeImpl, name: string): string | undefined {
+  if ((el.flags & F_DATA_ATTRS) === 0) return undefined;
   const attrs = el.attrs;
   if (attrs === null) return undefined;
+  const target = toDataAttrForGet(name);
+  if (target === null) return undefined;
   for (let i = 0; i < attrs.length; i++) {
     const a = attrs[i];
-    if (a.ns === null && toPropertyName(a.localName) === name) return a.value;
+    if (a.localName === target && (a.rare === null || a.rare.ns === null)) return a.value;
   }
   return undefined;
 }
 
 function supportedNames(el: NodeImpl): string[] {
   const out: string[] = [];
+  if ((el.flags & F_DATA_ATTRS) === 0) return out;
   const attrs = el.attrs;
   if (attrs === null) return out;
   for (let i = 0; i < attrs.length; i++) {
     const a = attrs[i];
-    if (a.ns !== null) continue;
+    if (a.rare !== null && a.rare.ns !== null) continue;
     const p = toPropertyName(a.localName);
     if (p !== null) out.push(p);
   }

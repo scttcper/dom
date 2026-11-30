@@ -19,7 +19,7 @@ import {
   nextElementSibling,
   previousElementSibling,
 } from "./traverse.ts";
-import { move, preInsert, remove, replace, replaceAll, ensureReplaceAllValidity } from "./tree.ts";
+import { move, preInsert, remove, replace, replaceAll, ensureReplaceAllValidity, tryAppendElements } from "./tree.ts";
 import { querySelector, querySelectorAll } from "../selectors/index.ts";
 import { HTMLCollection } from "../collections/HTMLCollection.ts";
 import type { NodeList } from "../collections/NodeList.ts";
@@ -115,15 +115,27 @@ const parentNode = {
     return count;
   },
   prepend(this: Node, ...nodes: (Node | string)[]): void {
+    if (nodes.length === 0) return;
     const impl = this[$impl];
     preInsert(convertNodesIntoNode(nodes, impl.doc), impl, impl.first);
   },
   append(this: Node, ...nodes: (Node | string)[]): void {
+    const len = nodes.length;
+    if (len === 0) return;
     const impl = this[$impl];
+    if (len === 1) {
+      preInsert(toNode(nodes[0], impl.doc)[$impl], impl, null);
+      return;
+    }
+    if (tryAppendElements(nodes, impl)) return;
     preInsert(convertNodesIntoNode(nodes, impl.doc), impl, null);
   },
   replaceChildren(this: Node, ...nodes: (Node | string)[]): void {
     const impl = this[$impl];
+    if (nodes.length === 0) {
+      replaceAll(null, impl);
+      return;
+    }
     const node = convertNodesIntoNode(nodes, impl.doc);
     ensureReplaceAllValidity(node, impl);
     replaceAll(node, impl);

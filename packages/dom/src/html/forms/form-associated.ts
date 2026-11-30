@@ -14,16 +14,26 @@ import {
   ELEMENT_NODE,
   F_CONNECTED,
   F_CONNECT_HOOK,
+  F_HAS_SHADOW,
   F_PARSER_FORM,
   F_FACE,
   DOCUMENT_NODE,
 } from "../../nodes/constants.ts";
+import type { Document } from "../../nodes/Document.ts";
+import type { Element } from "../../nodes/Element.ts";
 import type { NodeImpl } from "../../nodes/NodeImpl.ts";
 import { T } from "../../nodes/tags.ts";
-import { attr } from "../../nodes/attributes.ts";
+import { addToElementIndex, attr, type ElementIndex } from "../../nodes/attributes.ts";
 import { compareTreeOrder, nextElementInTree, treeRoot } from "../../nodes/traverse.ts";
 import { I_HIDDEN, I_IMAGE, inputType } from "./input-type.ts";
-import { $disabledFieldsetSeen, $forLabels, $formControlsVersion, $formAttrSeen } from "../../keys.ts";
+import {
+  $disabledFieldsetSeen,
+  $forLabels,
+  $formControlsVersion,
+  $formAttrSeen,
+  $impl,
+  $shadowRoot,
+} from "../../keys.ts";
 
 // --- categories ---------------------------------------------------------------------------
 
@@ -278,12 +288,32 @@ export function radioIndexRemove(index: Map<string, Set<NodeImpl>>, name: string
   else set.delete(el);
 }
 
+function indexForLabelsIn(root: NodeImpl, map: ElementIndex): void {
+  for (let n = nextElementInTree(root, root); n !== null; n = nextElementInTree(n, root)) {
+    if (n.tag === T.label) {
+      const f = attr(n, "for");
+      if (f !== null) addToElementIndex(map, f, n);
+    }
+    if ((n.flags & F_HAS_SHADOW) !== 0) indexForLabelsIn((n.node as Element)[$shadowRoot]![$impl], map);
+  }
+}
+
+function forLabelsIndex(doc: Document): ElementIndex {
+  let map = doc[$forLabels];
+  if (map === null) {
+    map = new Map();
+    doc[$forLabels] = map;
+    indexForLabelsIn(doc[$impl], map);
+  }
+  return map;
+}
+
 /**
  * Label elements whose labeled control is `el`, in tree order. https://html.spec.whatwg.org/#dom-lfe-labels
  *
  * A label names `el` by `for` (only when `el` has an ID), or is an ancestor without `for` whose
- * first labelable descendant is `el`. The ancestors are O(depth) and the document indexes its
- * connected labels by `for`, so only a detached control with an ID walks its tree.
+ * first labelable descendant is `el`. The ancestors are O(depth) and the document lazily indexes
+ * its connected labels by `for` on first lookup, so only a detached control with an ID walks its tree.
  */
 export function labelsFor(el: NodeImpl): NodeImpl[] {
   const out: NodeImpl[] = [];
@@ -300,7 +330,7 @@ export function labelsFor(el: NodeImpl): NodeImpl[] {
   }
   for (let p = el.parent; p !== null; p = p.parent)
     if (p.tag === T.label && attr(p, "for") === null && labeledControl(p) === el) out.unshift(p);
-  const named = el.id === "" ? undefined : el.doc[$forLabels]?.get(el.id);
+  const named = el.id === "" ? undefined : forLabelsIndex(el.doc).get(el.id);
   if (named === undefined) return out;
   // labeledControl resolves `for` in the label's own tree, so a match shares el's tree.
   if (Array.isArray(named)) {

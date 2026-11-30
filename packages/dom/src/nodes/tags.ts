@@ -55,3 +55,19 @@ TABLE_COLLAPSE[T.tr] = 1;
 export function isTableCollapseTag(tag: number): boolean {
   return TABLE_COLLAPSE[tag] === 1;
 }
+
+/** Pre-resolved HTML tag id passed from `createHtmlElementByTag` into `Element`'s constructor. */
+let pendingTag = -1;
+
+export function setPendingTag(tag: number): void {
+  pendingTag = tag;
+}
+
+export function consumePendingTag(localName: string): number {
+  const t = pendingTag;
+  if (t !== -1) {
+    pendingTag = -1;
+    return t;
+  }
+  return tagId(localName);
+}
