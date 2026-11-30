@@ -213,4 +213,35 @@ describe("slot assignment — https://dom.spec.whatwg.org/#assign-slotables", ()
     el.dispatchEvent(new Event("ping", { bubbles: true, composed: true }));
     expect(path).toEqual(["span", "slot", "#shadow-root", "div"]);
   });
+
+  test("lazy id index enforces shadow-tree upper-boundary encapsulation and detached host cycle checks", () => {
+    const host = document.createElement("div");
+    document.body!.append(host);
+    const sr = host.attachShadow({ mode: "open" });
+    const inner = document.createElement("span");
+    inner.id = "shadow-only";
+    inner.textContent = "inside";
+    sr.append(inner);
+
+    expect(document.getElementById("shadow-only")).toBeNull();
+    expect(document.querySelector("#shadow-only")).toBeNull();
+    expect(sr.getElementById("shadow-only")).toBe(inner);
+    expect(sr.querySelector("#shadow-only")).toBe(inner);
+
+    // Adding a light-DOM element with the same id resolves document.getElementById to light DOM only.
+    const light = document.createElement("div");
+    light.id = "shadow-only";
+    document.body!.append(light);
+    expect(document.getElementById("shadow-only")).toBe(light);
+    expect(sr.getElementById("shadow-only")).toBe(inner);
+
+    light.remove();
+    expect(document.getElementById("shadow-only")).toBeNull();
+    expect(sr.getElementById("shadow-only")).toBe(inner);
+
+    // Host-including ancestor cycle check on a detached shadow root.
+    const detachedHost = document.createElement("div");
+    const detachedSR = detachedHost.attachShadow({ mode: "open" });
+    expect(() => detachedSR.append(detachedHost)).toThrow(/ancestor|HierarchyRequestError/i);
+  });
 });

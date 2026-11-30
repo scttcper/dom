@@ -61,6 +61,8 @@ import {
   $focused,
   $formAttrSeen,
   $host,
+  $idScanSize,
+  $ids,
   $impl,
   $isHTML,
   $nameBlanked,
@@ -148,7 +150,8 @@ export function ensurePreInsertionValidity(
   }
   if (
     node === parent ||
-    ((node.first !== null || (node.flags & F_HAS_SHADOW) !== 0 || node.tag === T.template) &&
+    ((parent.parent !== null || pt === DOCUMENT_FRAGMENT_NODE) &&
+      (node.first !== null || (node.flags & F_HAS_SHADOW) !== 0 || node.tag === T.template) &&
       isHostIncludingInclusiveAncestor(node, parent))
   ) {
     throw hierarchyError("The new child is an ancestor of the parent.");
@@ -371,7 +374,10 @@ export function insert(node: NodeImpl, parent: NodeImpl, child: NodeImpl | null,
             parent.childCount++;
             if (c.first === null && (c.flags & (F_CONNECT_HOOK | F_HAS_SHADOW)) === 0) {
               c.flags |= F_CONNECTED;
-              if (c.type === ELEMENT_NODE && c.id !== "") doc._idAdd(c);
+              if (c.type === ELEMENT_NODE && doc[$ids] !== null) {
+                doc[$idScanSize]++;
+                if (c.id !== "") doc._idAdd(c);
+              }
             } else {
               connecting = c;
               connectNodes(c, doc);
@@ -415,8 +421,9 @@ export function insert(node: NodeImpl, parent: NodeImpl, child: NodeImpl | null,
   // Step 2: live range boundary points after the insertion point move right by count.
   if (liveRangeCount !== 0 && child !== null && (parent.flags & F_RANGE) !== 0) rangesAfterInsert(parent, child, count);
 
-  // Step 6: previousSibling.
-  const previousSibling = child === null ? parent.last : child.prev;
+  // Step 6: previousSibling (only needed when queuing a mutation record).
+  const previousSibling =
+    !suppressObservers && activeObservers !== 0 ? (child === null ? parent.last : child.prev) : null;
   const doc = parent.doc;
   const connected = (parent.flags & F_CONNECTED) !== 0;
 
@@ -455,7 +462,10 @@ function insertOne(node: NodeImpl, parent: NodeImpl, child: NodeImpl | null, doc
   if (connected) {
     if (node.first === null && (node.flags & (F_CONNECT_HOOK | F_HAS_SHADOW)) === 0) {
       node.flags |= F_CONNECTED;
-      if (node.type === ELEMENT_NODE && node.id !== "") doc._idAdd(node);
+      if (node.type === ELEMENT_NODE && doc[$ids] !== null) {
+        doc[$idScanSize]++;
+        if (node.id !== "") doc._idAdd(node);
+      }
     } else {
       connectSubtree(node, doc);
     }
@@ -488,7 +498,10 @@ function connectNodes(root: NodeImpl, doc: Document): void {
   for (let n: NodeImpl | null = root; n !== null; n = nextInTree(n, root)) {
     n.flags |= F_CONNECTED;
     if (n.type === ELEMENT_NODE) {
-      if (n.id !== "") doc._idAdd(n);
+      if (doc[$ids] !== null) {
+        doc[$idScanSize]++;
+        if (n.id !== "") doc._idAdd(n);
+      }
       if ((n.flags & F_CONNECT_HOOK) !== 0) (n.node as Element)._connectedSteps();
       if ((n.flags & F_HAS_SHADOW) !== 0) connectSubtree((n.node as Element)[$shadowRoot]![$impl], doc);
     }
@@ -513,7 +526,10 @@ function disconnectSubtree(root: NodeImpl, doc: Document): void {
   for (let n: NodeImpl | null = root; n !== null; n = nextInTree(n, root)) {
     n.flags &= ~F_CONNECTED;
     if (n.type === ELEMENT_NODE) {
-      if (n.id !== "") doc._idRemove(n);
+      if (doc[$ids] !== null) {
+        doc[$idScanSize]--;
+        if (n.id !== "") doc._idRemove(n);
+      }
       // Focus fixup rule: https://html.spec.whatwg.org/#focus-fixup-rule
       if (doc[$focused] === n) doc[$focused] = null;
       if ((n.flags & F_CONNECT_HOOK) !== 0) (n.node as Element)._disconnectedSteps();
@@ -562,7 +578,10 @@ export function remove(node: NodeImpl, suppressObservers: boolean): void {
     if (node.first === null && (node.flags & (F_CONNECT_HOOK | F_HAS_SHADOW)) === 0) {
       node.flags &= ~F_CONNECTED;
       if (node.type === ELEMENT_NODE) {
-        if (node.id !== "") doc._idRemove(node);
+        if (doc[$ids] !== null) {
+          doc[$idScanSize]--;
+          if (node.id !== "") doc._idRemove(node);
+        }
         if (doc[$focused] === node) doc[$focused] = null;
       }
     } else {
@@ -738,7 +757,10 @@ export function replaceAll(node: NodeImpl | null, parent: NodeImpl): void {
         if (c.first === null && (c.flags & (F_CONNECT_HOOK | F_HAS_SHADOW)) === 0) {
           c.flags &= ~F_CONNECTED;
           if (c.type === ELEMENT_NODE) {
-            if (c.id !== "") doc._idRemove(c);
+            if (doc[$ids] !== null) {
+              doc[$idScanSize]--;
+              if (c.id !== "") doc._idRemove(c);
+            }
             if (doc[$focused] === c) doc[$focused] = null;
           }
         } else {
@@ -865,7 +887,8 @@ export function tryAppendElements(nodes: readonly unknown[], parent: NodeImpl): 
       c.parent !== null ||
       c.doc !== doc ||
       (c.type !== ELEMENT_NODE && c.type !== TEXT_NODE && c.type !== COMMENT_NODE) ||
-      ((c.first !== null || (c.flags & F_HAS_SHADOW) !== 0 || c.tag === T.template) &&
+      (parent.parent !== null &&
+        (c.first !== null || (c.flags & F_HAS_SHADOW) !== 0 || c.tag === T.template) &&
         isHostIncludingInclusiveAncestor(c, parent))
     ) {
       return false;
@@ -889,7 +912,10 @@ export function tryAppendElements(nodes: readonly unknown[], parent: NodeImpl): 
     if (connected) {
       if (c.first === null && (c.flags & (F_CONNECT_HOOK | F_HAS_SHADOW)) === 0) {
         c.flags |= F_CONNECTED;
-        if (c.type === ELEMENT_NODE && c.id !== "") doc._idAdd(c);
+        if (c.type === ELEMENT_NODE && doc[$ids] !== null) {
+          doc[$idScanSize]++;
+          if (c.id !== "") doc._idAdd(c);
+        }
       } else {
         connectSubtree(c, doc);
       }

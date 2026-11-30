@@ -1340,9 +1340,7 @@
  "dom/nodes/live-collections-batched-mutations.window.js": [
   "children on Element instances remains live across batched mutations and supported access methods"
  ],
- "dom/nodes/moveBefore/moveBefore-id-map.html": [
-  "moveBefore() correctly updates window map when moving id-mapped element into shadow root"
- ],
+ "dom/nodes/moveBefore/moveBefore-id-map.html": [],
  "dom/nodes/namespaced-attribute-mutations.html": [],
  "dom/nodes/post-connection-steps-shadow-tree.html": [
   "Script post-connection steps run in a newly-connected shadow tree"

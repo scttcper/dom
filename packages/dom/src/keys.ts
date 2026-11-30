@@ -129,6 +129,10 @@ export const $id: unique symbol = key("id");
 export const $idleCallbacks: unique symbol = key("idleCallbacks");
 export const $idleId: unique symbol = key("idleId");
 export const $ids: unique symbol = key("ids");
+/** Document: id-index mutations since the last id lookup; drops `[$ids]` on bulk churn. */
+export const $idMutations: unique symbol = key("idMutations");
+/** Document: connected element count tracked while `[$ids]` is active (bounds rebuild cost). */
+export const $idScanSize: unique symbol = key("idScanSize");
 export const $impl: unique symbol = key("impl");
 export const $implementation: unique symbol = key("implementation");
 export const $index: unique symbol = key("index");

@@ -112,7 +112,6 @@
     "declarative shadow roots inside templates do *not* get cloned automatically"
   ],
   "shadow-dom/untriaged/shadow-trees/upper-boundary-encapsulation/dom-tree-accessors-001.html": [
-    "Elements in a shadow tree should not be accessible from owner document's \"all\" attribute.",
-    "Elements in a shadow tree should not be accessible from owner document's getElementById() method."
+    "Elements in a shadow tree should not be accessible from owner document's \"all\" attribute."
   ]
 }

@@ -545,4 +545,78 @@ describe("append, replace all and fragment insertion with nothing watching — h
     const third = [...input.labels].map((l: AnyWindow) => l.textContent);
     return { first, second, third };
   });
+
+  differential(
+    "lazy id index stays accurate across bulk churn, duplicate ids, dynamic mutations, and document adoption",
+    (w) => {
+      const d = w.document;
+      const box = d.createElement("div");
+      d.body.append(box);
+
+      // Build 80 elements with ids before any lookup (index stays unbuilt).
+      for (let i = 0; i < 80; i++) {
+        const el = d.createElement("div");
+        el.id = `item-${i}`;
+        el.textContent = String(i);
+        box.append(el);
+      }
+      const initial = [d.getElementById("item-0")?.textContent, d.getElementById("item-79")?.textContent];
+
+      // Bulk clear and rebuild exceeds the churn threshold so the index drops and rebuilds lazily.
+      box.replaceChildren();
+      const afterClear = [d.getElementById("item-0"), d.getElementById("item-79")];
+      for (let i = 0; i < 60; i++) {
+        const el = d.createElement("span");
+        el.id = `row-${i}`;
+        el.textContent = `r${i}`;
+        box.append(el);
+      }
+      const afterRebuild = [
+        d.getElementById("row-0")?.textContent,
+        d.getElementById("row-59")?.textContent,
+        d.getElementById("item-0"),
+      ];
+
+      // Duplicate ids resolve in tree order across prepend / remove / attribute updates.
+      const d1 = d.createElement("p");
+      d1.id = "dup";
+      d1.textContent = "first";
+      const d2 = d.createElement("p");
+      d2.id = "dup";
+      d2.textContent = "second";
+      box.append(d1, d2);
+      const dupInitial = d.getElementById("dup")?.textContent;
+      box.prepend(d2);
+      const dupReordered = d.getElementById("dup")?.textContent;
+      d2.setAttribute("id", "dup-renamed");
+      const dupAfterRename = [d.getElementById("dup")?.textContent, d.getElementById("dup-renamed")?.textContent];
+      // Namespaced id attributes are not document IDs.
+      const nsEl = d.createElement("div");
+      nsEl.setAttributeNS("http://example.com", "id", "ns-only");
+      box.append(nsEl);
+      const nsLookup = d.getElementById("ns-only");
+
+      // Document adoption removes from the old document's id index and registers in the new one.
+      const d2Doc = d.implementation.createHTMLDocument("other");
+      d2Doc.body.append(d1);
+      const afterAdopt = [d.getElementById("dup"), d2Doc.getElementById("dup")?.textContent];
+
+      return {
+        initial,
+        afterClear,
+        afterRebuild,
+        dupInitial,
+        dupReordered,
+        dupAfterRename,
+        nsLookup,
+        afterAdopt,
+      };
+    },
+  );
+
+  differential("ancestor cycle check still rejects template.content.append(template) on detached roots", (w) => {
+    const d = w.document;
+    const tpl = d.createElement("template");
+    return tryName(() => tpl.content.append(tpl));
+  });
 });

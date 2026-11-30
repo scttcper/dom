@@ -28,7 +28,14 @@ import {
 } from "../nodes/constants.ts";
 import type { NodeImpl } from "../nodes/NodeImpl.ts";
 import type { Document } from "../nodes/Document.ts";
-import { attr, classTokens, asciiLowercase, isAsciiWhitespace, syncStyleAttribute } from "../nodes/attributes.ts";
+import {
+  attr,
+  classTokens,
+  asciiLowercase,
+  isAsciiWhitespace,
+  prefixFlag,
+  syncStyleAttribute,
+} from "../nodes/attributes.ts";
 import { tagId } from "../nodes/tags.ts";
 import {
   type Complex,
@@ -247,6 +254,7 @@ export class CComplex {
   declare text: string;
   /** Matcher closure (built on first call). */
   declare fn: Matcher;
+  declare compiled: boolean;
 
   constructor() {
     this.comps = [];
@@ -257,11 +265,8 @@ export class CComplex {
     this.pseudoElement = "";
     this.specificity = 0;
     this.text = "";
-    this.fn = (el) => {
-      const fn = complexFn(this, 0);
-      this.fn = fn;
-      return fn(el);
-    };
+    this.compiled = false;
+    this.fn = (el) => compiledComplex(this)(el);
   }
 }
 
@@ -269,13 +274,11 @@ export class CList {
   declare items: CComplex[];
   /** Matches if any item matches (built on first call). */
   declare fn: Matcher;
+  declare compiled: boolean;
   constructor() {
     this.items = [];
-    this.fn = (el) => {
-      const fn = listFn(this);
-      this.fn = fn;
-      return fn(el);
-    };
+    this.compiled = false;
+    this.fn = (el) => compiledList(this)(el);
   }
 }
 
@@ -891,19 +894,40 @@ export function matchComplex(cx: CComplex, el: NodeImpl): boolean {
 const NEVER: Matcher = () => false;
 const ALWAYS: Matcher = () => true;
 
-function listFn(list: CList): Matcher {
-  const items = list.items;
-  if (items.length === 0) return NEVER;
-  if (items.length === 1) {
-    const cx = items[0];
-    return (el) => cx.fn(el);
+export function compiledList(list: CList): Matcher {
+  if (!list.compiled) {
+    list.compiled = true;
+    list.fn = listFn(list);
   }
-  const byTag = tagDispatch(items);
-  return byTag ?? ((el) => matchesAnyItem(items, el));
+  return list.fn;
 }
 
-function matchesAnyItem(items: CComplex[], el: NodeImpl): boolean {
-  for (let i = 0; i < items.length; i++) if (items[i].fn(el)) return true;
+function compiledComplex(cx: CComplex): Matcher {
+  if (!cx.compiled) {
+    cx.compiled = true;
+    cx.fn = complexFn(cx, 0);
+  }
+  return cx.fn;
+}
+
+function listFn(list: CList): Matcher {
+  const items = list.items;
+  const n = items.length;
+  if (n === 0) return NEVER;
+  if (n === 1) return compiledComplex(items[0]);
+  const byTag = tagDispatch(items);
+  if (byTag !== null) return byTag;
+  if (n === 2) {
+    const a = compiledComplex(items[0]);
+    const b = compiledComplex(items[1]);
+    return (el) => a(el) || b(el);
+  }
+  const fns = items.map(compiledComplex);
+  return (el) => matchesAnyFn(fns, el);
+}
+
+function matchesAnyFn(fns: Matcher[], el: NodeImpl): boolean {
+  for (let i = 0; i < fns.length; i++) if (fns[i](el)) return true;
   return false;
 }
 
@@ -943,30 +967,65 @@ function tagDispatch(items: CComplex[]): Matcher | null {
     }
   }
   if (keyed === 0) return null;
-  /** 1 = an item that is just this tag (`h1`): the element matches. */
+  const allFns = items.map(compiledComplex);
+  /** 1 = an item that is just this tag (`h1`): the element matches. `bare[0]` stays 0 (unknown tag). */
   const bare = new Uint8Array(maxTag + 1);
   if (bareCount === items.length) {
-    for (const cx of items) bare[cx.comps[0][0].a] = 1;
-    return (el) => ((el.flags & F_HTML) !== 0 ? bare[el.tag] === 1 : matchesAnyItem(items, el));
+    for (let i = 0; i < items.length; i++) bare[items[i].comps[0][0].a] = 1;
+    return (el) => ((el.flags & F_HTML) !== 0 ? el.tag <= maxTag && bare[el.tag] === 1 : matchesAnyFn(allFns, el));
   }
-  const buckets: (CComplex[] | undefined)[] = new Array(maxTag + 1).fill(undefined);
-  const rest: CComplex[] = [];
+  let hasBuckets = false;
+  const buckets: (Matcher[] | undefined)[] = new Array(maxTag + 1).fill(undefined);
+  const rest: Matcher[] = [];
   for (let i = 0; i < items.length; i++) {
     const cx = items[i];
     const t = subjectTagTest(cx);
-    if (t === null) rest.push(cx);
+    if (t === null) rest.push(allFns[i]);
     else if (cx.last === 0 && cx.comps[0].length === 1) bare[t.a] = 1;
-    else (buckets[t.a] ??= []).push(cx);
+    else {
+      hasBuckets = true;
+      (buckets[t.a] ??= []).push(allFns[i]);
+    }
+  }
+  if (!hasBuckets && rest.length === 1) {
+    const rest0 = rest[0];
+    return (el) => {
+      if ((el.flags & F_HTML) === 0) return matchesAnyFn(allFns, el);
+      const tag = el.tag;
+      return (tag <= maxTag && bare[tag] === 1) || rest0(el);
+    };
+  }
+  if (!hasBuckets) {
+    return (el) => {
+      if ((el.flags & F_HTML) === 0) return matchesAnyFn(allFns, el);
+      const tag = el.tag;
+      if (tag <= maxTag && bare[tag] === 1) return true;
+      for (let i = 0; i < rest.length; i++) if (rest[i](el)) return true;
+      return false;
+    };
+  }
+  if (rest.length === 1) {
+    const rest0 = rest[0];
+    return (el) => {
+      if ((el.flags & F_HTML) === 0) return matchesAnyFn(allFns, el);
+      const tag = el.tag;
+      if (tag <= maxTag) {
+        if (bare[tag] === 1) return true;
+        const b = buckets[tag];
+        if (b !== undefined) for (let i = 0; i < b.length; i++) if (b[i](el)) return true;
+      }
+      return rest0(el);
+    };
   }
   return (el) => {
-    if ((el.flags & F_HTML) === 0) return matchesAnyItem(items, el);
+    if ((el.flags & F_HTML) === 0) return matchesAnyFn(allFns, el);
     const tag = el.tag;
-    if (tag !== 0 && tag <= maxTag) {
+    if (tag <= maxTag) {
       if (bare[tag] === 1) return true;
       const b = buckets[tag];
-      if (b !== undefined) for (let i = 0; i < b.length; i++) if (b[i].fn(el)) return true;
+      if (b !== undefined) for (let i = 0; i < b.length; i++) if (b[i](el)) return true;
     }
-    for (let i = 0; i < rest.length; i++) if (rest[i].fn(el)) return true;
+    for (let i = 0; i < rest.length; i++) if (rest[i](el)) return true;
     return false;
   };
 }
@@ -999,37 +1058,8 @@ function testFn(t: Test): Matcher {
       const lower = t.lower;
       return (el) => el.id === name || (el.id !== "" && isQuirks(el.doc) && asciiLowercase(el.id) === lower);
     }
-    case O_ATTR: {
-      if (t.nsCheck || t.valueCase !== VC_SENSITIVE || (t.attrOp !== OP_EXISTS && t.attrOp !== OP_EQUALS))
-        return (el) => matchAttribute(t, el);
-      const lower = t.lower;
-      const name = t.name;
-      if (t.attrOp === OP_EXISTS) {
-        return (el) => {
-          const attrs = el.attrs;
-          if (attrs === null) return false;
-          const n = (el.flags & F_HTML) !== 0 ? lower : name;
-          for (let i = 0; i < attrs.length; i++) {
-            const a = attrs[i];
-            if (a.localName === n && (a.rare === null || a.rare.ns === null)) return true;
-          }
-          return false;
-        };
-      }
-      const value = t.value;
-      const mayBeStyle = lower === "style" || name === "style";
-      return (el) => {
-        const attrs = el.attrs;
-        if (attrs === null) return false;
-        const n = (el.flags & F_HTML) !== 0 ? lower : name;
-        if (mayBeStyle && (el.flags & F_STYLE_DIRTY) !== 0 && n === "style") syncStyleAttribute(el);
-        for (let i = 0; i < attrs.length; i++) {
-          const a = attrs[i];
-          if (a.localName === n && (a.rare === null || a.rare.ns === null)) return a.value === value;
-        }
-        return false;
-      };
-    }
+    case O_ATTR:
+      return attrTestFn(t);
     case O_UNIVERSAL_NS: {
       const ns = t.ns;
       return (el) => el.ns === ns;
@@ -1037,13 +1067,11 @@ function testFn(t: Test): Matcher {
     case O_PREDICATE:
       // Volatile predicates go through matchTest, which logs them for StateDeps.
       return t.volatileTest ? (el) => matchTest(t, el) : t.fn!;
-    case O_IS: {
-      const list = t.list!;
-      return (el) => list.fn(el);
-    }
+    case O_IS:
+      return compiledList(t.list!);
     case O_NOT: {
-      const list = t.list!;
-      return (el) => !list.fn(el);
+      const fn = compiledList(t.list!);
+      return (el) => !fn(el);
     }
     case O_HAS: {
       const list = t.list!;
@@ -1062,25 +1090,170 @@ function testFn(t: Test): Matcher {
   return (el) => matchTest(t, el);
 }
 
-function compoundFn(tests: Test[]): Matcher {
-  switch (tests.length) {
-    case 0:
-      return ALWAYS;
-    case 1:
-      return testFn(tests[0]);
-    case 2: {
-      const a = testFn(tests[0]);
-      const b = testFn(tests[1]);
-      return (el) => a(el) && b(el);
-    }
-    case 3: {
-      const a = testFn(tests[0]);
-      const b = testFn(tests[1]);
-      const c = testFn(tests[2]);
-      return (el) => a(el) && b(el) && c(el);
-    }
+function includesToken(v: string, want: string): boolean {
+  const len = v.length;
+  const wl = want.length;
+  let i = 0;
+  while (i < len) {
+    while (i < len && isAsciiWhitespace(v.charCodeAt(i))) i++;
+    const start = i;
+    while (i < len && !isAsciiWhitespace(v.charCodeAt(i))) i++;
+    if (i - start === wl && v.startsWith(want, start)) return true;
   }
-  const fns = tests.map(testFn);
+  return false;
+}
+
+function attrTestFn(t: Test): Matcher {
+  if (t.nsCheck) return (el) => matchAttribute(t, el);
+  const lower = t.lower;
+  const name = t.name;
+  const flag = prefixFlag(lower);
+  const sameName = lower === name;
+  let fn: Matcher;
+  if (t.attrOp === OP_EXISTS) {
+    fn = sameName
+      ? (el) => {
+          const attrs = el.attrs;
+          if (attrs === null) return false;
+          for (let i = 0; i < attrs.length; i++) {
+            const a = attrs[i];
+            if (a.localName === lower && (a.rare === null || a.rare.ns === null)) return true;
+          }
+          return false;
+        }
+      : (el) => {
+          const attrs = el.attrs;
+          if (attrs === null) return false;
+          const n = (el.flags & F_HTML) !== 0 ? lower : name;
+          for (let i = 0; i < attrs.length; i++) {
+            const a = attrs[i];
+            if (a.localName === n && (a.rare === null || a.rare.ns === null)) return true;
+          }
+          return false;
+        };
+  } else if (t.attrOp === OP_EQUALS) {
+    const value = t.value;
+    const mayBeStyle = lower === "style" || name === "style";
+    if (t.valueCase === VC_SENSITIVE) {
+      fn = (el) => {
+        const attrs = el.attrs;
+        if (attrs === null) return false;
+        const n = (el.flags & F_HTML) !== 0 ? lower : name;
+        if (mayBeStyle && (el.flags & F_STYLE_DIRTY) !== 0 && n === "style") syncStyleAttribute(el);
+        for (let i = 0; i < attrs.length; i++) {
+          const a = attrs[i];
+          if (a.localName === n && (a.rare === null || a.rare.ns === null)) return a.value === value;
+        }
+        return false;
+      };
+    } else if (t.valueCase === VC_HTML) {
+      const valueLower = t.valueLower;
+      const valueLen = valueLower.length;
+      fn = (el) => {
+        const attrs = el.attrs;
+        if (attrs === null) return false;
+        const html = (el.flags & F_HTML) !== 0;
+        const n = html ? lower : name;
+        for (let i = 0; i < attrs.length; i++) {
+          const a = attrs[i];
+          if (a.localName === n && (a.rare === null || a.rare.ns === null)) {
+            const v = a.value;
+            if (!html) return v === value;
+            return v === valueLower || (v.length === valueLen && asciiLowercase(v) === valueLower);
+          }
+        }
+        return false;
+      };
+    } else {
+      const valueLower = t.valueLower;
+      const valueLen = valueLower.length;
+      fn = (el) => {
+        const attrs = el.attrs;
+        if (attrs === null) return false;
+        const n = (el.flags & F_HTML) !== 0 ? lower : name;
+        if (mayBeStyle && (el.flags & F_STYLE_DIRTY) !== 0 && n === "style") syncStyleAttribute(el);
+        for (let i = 0; i < attrs.length; i++) {
+          const a = attrs[i];
+          if (a.localName === n && (a.rare === null || a.rare.ns === null)) {
+            const v = a.value;
+            return v === valueLower || (v.length === valueLen && asciiLowercase(v) === valueLower);
+          }
+        }
+        return false;
+      };
+    }
+  } else if (t.attrOp === OP_INCLUDES && t.valueCase === VC_SENSITIVE) {
+    const value = t.value;
+    const valueLen = value.length;
+    const mayBeStyle = lower === "style" || name === "style";
+    fn = (el) => {
+      const attrs = el.attrs;
+      if (attrs === null) return false;
+      const n = (el.flags & F_HTML) !== 0 ? lower : name;
+      if (mayBeStyle && (el.flags & F_STYLE_DIRTY) !== 0 && n === "style") syncStyleAttribute(el);
+      for (let i = 0; i < attrs.length; i++) {
+        const a = attrs[i];
+        if (a.localName === n && (a.rare === null || a.rare.ns === null)) {
+          const v = a.value;
+          if (v === value) return true;
+          return v.length > valueLen && includesToken(v, value);
+        }
+      }
+      return false;
+    };
+  } else {
+    fn = (el) => matchAttribute(t, el);
+  }
+  if (flag === 0) return fn;
+  return sameName
+    ? (el) => (el.flags & flag) !== 0 && fn(el)
+    : (el) => (el.flags & (F_HTML | flag)) !== F_HTML && fn(el);
+}
+
+/** Evaluation priority within one compound: cheap O(1) field checks first, nested/volatile tests last. */
+function testOrder(t: Test): number {
+  if (t.volatileTest) return 5;
+  switch (t.op) {
+    case O_NEVER:
+      return 0;
+    case O_TYPE:
+    case O_ID:
+    case O_UNIVERSAL_NS:
+    case O_ROOT:
+    case O_SCOPE:
+    case O_HOST:
+      return 1;
+    case O_CLASS:
+      return 2;
+    case O_ATTR:
+      return !t.nsCheck && prefixFlag(t.lower) !== 0 ? 2 : 3;
+    case O_PREDICATE:
+    case O_EMPTY:
+    case O_LANG:
+    case O_HEADING:
+      return 4;
+    default:
+      return 5;
+  }
+}
+
+function compoundFn(tests: Test[]): Matcher {
+  const len = tests.length;
+  if (len === 0) return ALWAYS;
+  if (len === 1) return testFn(tests[0]);
+  const ordered = tests.slice().sort((a, b) => testOrder(a) - testOrder(b));
+  if (len === 2) {
+    const a = testFn(ordered[0]);
+    const b = testFn(ordered[1]);
+    return (el) => a(el) && b(el);
+  }
+  if (len === 3) {
+    const a = testFn(ordered[0]);
+    const b = testFn(ordered[1]);
+    const c = testFn(ordered[2]);
+    return (el) => a(el) && b(el) && c(el);
+  }
+  const fns = ordered.map(testFn);
   return (el) => {
     for (let i = 0; i < fns.length; i++) if (!fns[i](el)) return false;
     return true;
@@ -1670,6 +1843,24 @@ export function attributeNamesIn(cx: CComplex, visit: (name: string) => void): v
       if (list !== null) for (let j = 0; j < list.items.length; j++) attributeNamesIn(list.items[j], visit);
     }
   }
+}
+
+/**
+ * Shared known HTML tagId required by every complex selector in `list`, or 0.
+ * Lets Element.matches() reject mismatched HTML elements in one compare before any closure call.
+ */
+export function commonSubjectTag(list: CList): number {
+  const items = list.items;
+  const n = items.length;
+  if (n === 0) return 0;
+  let tag = 0;
+  for (let i = 0; i < n; i++) {
+    const t = subjectTagTest(items[i]);
+    if (t === null) return 0;
+    if (i === 0) tag = t.a;
+    else if (t.a !== tag) return 0;
+  }
+  return tag;
 }
 
 /**

@@ -299,4 +299,32 @@ describe("shadow roots — https://dom.spec.whatwg.org/#valid-shadow-host-name",
     expect(earlyRoot).not.toBeNull();
     expect(lateInternals!.shadowRoot).toBeNull();
   });
+
+  test("popover removal and label popover attribute changes still run top-layer cleanup hooks", () => {
+    const window = createWindow() as unknown as Record<string, any>;
+    const document = window.document;
+    const label = document.createElement("label");
+    label.setAttribute("popover", "auto");
+    label.setAttribute("for", "target-input");
+    const input = document.createElement("input");
+    input.id = "target-input";
+    document.body.append(label, input);
+
+    label.showPopover();
+    expect(label.matches(":popover-open")).toBe(true);
+    expect(label.control).toBe(input);
+
+    // Removing the popover attribute on <label> hides the open popover via super._attributeChangedSteps.
+    label.removeAttribute("popover");
+    expect(label.matches(":popover-open")).toBe(false);
+
+    // Re-open on a plain div and verify disconnecting it hides it via topLayerActive guard.
+    const pop = document.createElement("div");
+    pop.setAttribute("popover", "auto");
+    document.body.append(pop);
+    pop.showPopover();
+    expect(pop.matches(":popover-open")).toBe(true);
+    pop.remove();
+    expect(pop.matches(":popover-open")).toBe(false);
+  });
 });

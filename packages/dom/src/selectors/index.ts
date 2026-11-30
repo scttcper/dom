@@ -16,16 +16,18 @@ import { derivedCache, peekDerivedCache } from "../nodes/derived.ts";
 import { DOCUMENT_NODE, ELEMENT_NODE, F_CLASS_ATTR, F_CONNECTED, F_HTML, F_STYLE_DIRTY } from "../nodes/constants.ts";
 import type { NodeImpl } from "../nodes/NodeImpl.ts";
 import { connectingRoot } from "../nodes/tree.ts";
-import { attr, classTokensFromValue, isAsciiWhitespace, syncStyleAttribute } from "../nodes/attributes.ts";
+import { attr, classTokensFromValue, isAsciiWhitespace, prefixFlag, syncStyleAttribute } from "../nodes/attributes.ts";
 import { NodeList } from "../collections/NodeList.ts";
 import { OP_EQUALS, SelectorParser } from "./parser.ts";
 import {
   type CList,
+  type Matcher,
   type Test,
   CompileInfo,
   compileList,
+  compiledList,
+  commonSubjectTag,
   CList as CListClass,
-  matchList,
   setScope,
   resetMemos,
   fastShape,
@@ -39,7 +41,7 @@ import {
   FAST_TAG,
   FAST_ATTR,
 } from "./compile.ts";
-import { $ids, $mode, $treeVersion, $version } from "../keys.ts";
+import { $mode, $treeVersion, $version } from "../keys.ts";
 
 /** A compiled selector string, cached by text. */
 class Query {
@@ -60,6 +62,12 @@ class Query {
    * (stock Testing Library's aria-labelledby lookup). An empty `[id=""]` is not indexed.
    */
   indexedId: string;
+  /** Shared known HTML tagId required by every item in `list`, or 0 (fast-reject in matches()). */
+  subjectTag: number;
+  /** Known HTML tagId when this selector is solely a bare tag (fast-accept/reject in matches()). */
+  bareTag: number;
+  /** Lazily compiled matcher for matches()/closest() when neither :scope nor :nth-* memos are used. */
+  matchFn: Matcher | null;
 
   constructor(list: CList, info: CompileInfo) {
     const domList = new CListClass();
@@ -81,6 +89,9 @@ class Query {
         : this.fast === FAST_ATTR && t!.attrOp === OP_EQUALS && t!.name === "id"
           ? t!.value
           : "";
+    this.subjectTag = commonSubjectTag(domList);
+    this.bareTag = this.fast === FAST_TAG ? t!.a : 0;
+    this.matchFn = null;
   }
 }
 
@@ -249,6 +260,16 @@ function run(root: NodeImpl, q: Query, first: boolean, out: NodeImpl[]): NodeImp
     case FAST_ATTR: {
       const t = q.fastT!;
       const exists = t.attrOp === 0;
+      const flag = prefixFlag(t.lower);
+      if (flag !== 0 && t.lower === t.name) {
+        for (let n = root.first; n !== null; n = next(n, root)) {
+          if ((n.flags & flag) !== 0 && attrMatch(n, t, exists)) {
+            if (first) return n;
+            out.push(n);
+          }
+        }
+        return null;
+      }
       for (let n = root.first; n !== null; n = next(n, root)) {
         if (n.type === ELEMENT_NODE && attrMatch(n, t, exists)) {
           if (first) return n;
@@ -266,13 +287,14 @@ function run(root: NodeImpl, q: Query, first: boolean, out: NodeImpl[]): NodeImp
     if (r === null) return null;
     walkRoot = r;
   }
+  const fn = compiledList(list);
   const prevScope = setScope(q.info.usesScope ? scopeFor(root) : null);
   try {
     if (q.subject !== null && walkRoot.type === DOCUMENT_NODE) {
       const candidates = elementsOfType(walkRoot, q.subject);
       for (let i = 0; i < candidates.length; i++) {
         const n = candidates[i];
-        if (matchList(list, n)) {
+        if (fn(n)) {
           if (first) return n;
           out.push(n);
         }
@@ -280,7 +302,7 @@ function run(root: NodeImpl, q: Query, first: boolean, out: NodeImpl[]): NodeImp
       return null;
     }
     for (let n = walkRoot.first; n !== null; n = next(n, walkRoot)) {
-      if (n.type === ELEMENT_NODE && matchList(list, n)) {
+      if (n.type === ELEMENT_NODE && fn(n)) {
         if (first) return n;
         out.push(n);
       }
@@ -299,8 +321,7 @@ function run(root: NodeImpl, q: Query, first: boolean, out: NodeImpl[]): NodeImp
  */
 export function indexedDescendantById(root: NodeImpl, id: string): NodeImpl | null | undefined {
   if ((root.flags & F_CONNECTED) === 0 || connectingRoot() !== null) return undefined;
-  const ids = root.doc[$ids];
-  if (ids === null) return null;
+  const ids = root.doc._idIndex();
   const found = ids.get(id);
   if (found === undefined) return null;
   if (Array.isArray(found)) return undefined;
@@ -316,14 +337,13 @@ export function indexedDescendantById(root: NodeImpl, id: string): NodeImpl | nu
  * unique id; otherwise `root` (the full walk).
  */
 function idRootFor(root: NodeImpl, id: string): NodeImpl | null {
-  if ((root.flags & F_CONNECTED) === 0 || isQuirks(root)) return root;
+  if ((root.flags & F_CONNECTED) === 0 || isQuirks(root) || connectingRoot() !== null) return root;
   if (root.type !== DOCUMENT_NODE) {
     let top = root;
     while (top.parent !== null) top = top.parent;
     if (top.type !== DOCUMENT_NODE) return root;
   }
-  const ids = root.doc[$ids];
-  if (ids === null) return null;
+  const ids = root.doc._idIndex();
   const found = ids.get(id);
   if (found === undefined) return null;
   if (Array.isArray(found)) return root;
@@ -476,15 +496,27 @@ function allImpls(root: NodeImpl, q: Query): NodeImpl[] {
 
 /** https://dom.spec.whatwg.org/#dom-element-matches */
 export function matches(el: NodeImpl, selectors: string): boolean {
-  const q = getQuery(selectors, "matches", el);
+  let q = cache.get(selectors);
+  if (q === undefined) q = getQuery(selectors, "matches", el);
+  else if (q === null) throw syntaxError(selectors, "matches", el);
+  // Fast tag check for HTML elements (stock Testing Library calls matches() ~113 times per
+  // element in getImplicitAriaRoles with per-tag selectors like `input[type="email"]:not([list])`).
+  if ((el.flags & F_HTML) !== 0) {
+    if (q.bareTag !== 0) return el.tag === q.bareTag;
+    if (q.subjectTag !== 0 && el.tag !== q.subjectTag) return false;
+  }
+  const fn = q.matchFn;
+  if (fn !== null) return fn(el);
   const list = q.list;
-  // No :scope and no :nth-* memos: nothing to set up or reset (stock Testing Library calls this
-  // ~80 times per element in getImplicitAriaRoles).
-  if (!q.info.usesScope && !q.hasMemos) return list.fn(el);
+  if (!q.info.usesScope && !q.hasMemos) {
+    const compiled = compiledList(list);
+    q.matchFn = compiled;
+    return compiled(el);
+  }
   if (list.items.length === 0) return false;
   const prevScope = setScope(el);
   try {
-    return matchList(list, el);
+    return compiledList(list)(el);
   } finally {
     setScope(prevScope);
     if (q.hasMemos) resetMemos(q.info);
@@ -493,22 +525,30 @@ export function matches(el: NodeImpl, selectors: string): boolean {
 
 /** https://dom.spec.whatwg.org/#dom-element-closest */
 export function closest(el: NodeImpl, selectors: string): NodeImpl | null {
-  const q = getQuery(selectors, "closest", el);
+  let q = cache.get(selectors);
+  if (q === undefined) q = getQuery(selectors, "closest", el);
+  else if (q === null) throw syntaxError(selectors, "closest", el);
+  const fn = q.matchFn;
+  if (fn !== null) return closestMatch(el, fn);
   const list = q.list;
   if (list.items.length === 0) return null;
-  if (!q.info.usesScope && !q.hasMemos) return closestMatch(el, list);
+  const compiled = compiledList(list);
+  if (!q.info.usesScope && !q.hasMemos) {
+    q.matchFn = compiled;
+    return closestMatch(el, compiled);
+  }
   const prevScope = setScope(el);
   try {
-    return closestMatch(el, list);
+    return closestMatch(el, compiled);
   } finally {
     setScope(prevScope);
     if (q.hasMemos) resetMemos(q.info);
   }
 }
 
-function closestMatch(el: NodeImpl, list: CList): NodeImpl | null {
+function closestMatch(el: NodeImpl, fn: Matcher): NodeImpl | null {
   for (let n: NodeImpl | null = el; n !== null && n.type === ELEMENT_NODE; n = n.parent) {
-    if (list.fn(n)) return n;
+    if (fn(n)) return n;
   }
   return null;
 }

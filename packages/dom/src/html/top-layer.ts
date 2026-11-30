@@ -66,10 +66,13 @@ export interface TopLayerState {
 }
 
 const states = new WeakMap<Document, TopLayerState>();
+/** True once any document or element in this process has used the top layer or a popover. */
+export let topLayerActive = false;
 
 function state(doc: Document): TopLayerState {
   let s = states.get(doc);
   if (s === undefined) {
+    topLayerActive = true;
     s = {
       layer: [],
       modals: [],
@@ -336,6 +339,7 @@ const popovers = new WeakMap<NodeImpl, PopoverRecord>();
 function record(el: NodeImpl): PopoverRecord {
   let r = popovers.get(el);
   if (r === undefined) {
+    topLayerActive = true;
     r = { showing: false, hiding: false, openedMode: P_NONE, toggleTracker: null, closeWatcher: null };
     popovers.set(el, r);
   }

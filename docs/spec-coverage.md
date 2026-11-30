@@ -128,7 +128,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | `dom/collections` | 13 | 13 | 21 | `expectations/dom-core.json` |
 | `dom/events` | 70 | 70 | 32 | `expectations/events.json` |
 | `dom/lists` | 5 | 5 | 3 | `expectations/dom-core.json` |
-| `dom/nodes` | 293 | 293 | 1376 | `expectations/dom-core.json` |
+| `dom/nodes` | 293 | 293 | 1375 | `expectations/dom-core.json` |
 | `dom/ranges` | 50 | 50 | 1 | `expectations.json` |
 | `dom/traversal` | 17 | 17 | 6 | `expectations.json`, `expectations/traversal-parsing.json` |
 | `domparsing` | 30 | 30 | 8 | `expectations/traversal-parsing.json` |
@@ -148,7 +148,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | `shadow-dom/declarative` | 9 | 9 | 8 | `expectations/components.json` |
 | `shadow-dom/focus` | 9 | 9 | 1 | `expectations/components.json` |
 | `shadow-dom/leaktests` | 2 | 2 | 1 | `expectations/components.json` |
-| `shadow-dom/untriaged` | 46 | 46 | 2 | `expectations/components.json` |
+| `shadow-dom/untriaged` | 46 | 46 | 1 | `expectations/components.json` |
 | `uievents` | 2 | 2 | 0 |  |
 | `uievents/constructors` | 2 | 2 | 0 |  |
 | `uievents/focusevents` | 1 | 1 | 0 |  |

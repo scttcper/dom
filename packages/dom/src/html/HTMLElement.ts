@@ -56,6 +56,7 @@ import {
   isPopoverShowing,
   popoverAttributeChanged,
   showPopover,
+  topLayerActive,
   topLayerRemovingSteps,
 } from "./top-layer.ts";
 import { ShadowRoot } from "../nodes/ShadowRoot.ts";
@@ -94,7 +95,7 @@ export class HTMLElement extends Element {
 
   override _disconnectedSteps(): void {
     const impl = this[$impl];
-    if (isPopoverShowing(impl) || isInTopLayer(impl)) topLayerRemovingSteps(impl);
+    if (topLayerActive && (isPopoverShowing(impl) || isInTopLayer(impl))) topLayerRemovingSteps(impl);
     if (ceActive && definitionOf(this) !== undefined) ceDisconnected(this);
     // The ancestor chain changed: a parser-made form association ends (html/forms).
     clearParserAssociation(impl);

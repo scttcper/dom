@@ -4,7 +4,15 @@ import type { ExternalNames } from "../html/forms/past-names.ts";
 
 import { argumentsRequired, defineHidden, hideProperty } from "../webidl-runtime.ts";
 import { installEventHandlers } from "../events/handlers.ts";
-import { DOCUMENT_NODE, ELEMENT_NODE, HTML_NS, SVG_NS, DOCUMENT_TYPE_NODE, F_CONNECTED } from "./constants.ts";
+import {
+  DOCUMENT_NODE,
+  ELEMENT_NODE,
+  HTML_NS,
+  SVG_NS,
+  DOCUMENT_TYPE_NODE,
+  F_CONNECTED,
+  F_HAS_SHADOW,
+} from "./constants.ts";
 import { Node } from "./Node.ts";
 import type { NodeImpl } from "./NodeImpl.ts";
 import type { Element } from "./Element.ts";
@@ -21,7 +29,8 @@ import {
   isValidAttributeLocalName,
   type ElementIndex,
 } from "./attributes.ts";
-import { firstElementChild, nextElementInTree } from "./traverse.ts";
+import { firstElementChild, nextElementInTree, treeRoot } from "./traverse.ts";
+import { slotAssignmentActive } from "./slots.ts";
 import { cloneNode } from "./clone.ts";
 import { adopt } from "./tree.ts";
 import {
@@ -68,6 +77,8 @@ import {
   $nameBlanked,
   $nameBlankedValue,
   $forms,
+  $idMutations,
+  $idScanSize,
   $ids,
   $impl,
   $implementation,
@@ -76,6 +87,7 @@ import {
   $radios,
   $ranges,
   $selection,
+  $shadowRoot,
   $styleVersion,
   $templateContentsOwner,
   $treeVersion,
@@ -99,8 +111,12 @@ export class Document extends Node {
   declare [$styleVersion]: number;
   /** Version bumps that left every computed style as it was (css/style-deps.ts). */
   declare [$benign]: number;
-  /** Connected elements by id. A value is an array only when several connected elements share an id. */
+  /** Connected elements by id (lazy: null until first id lookup, dropped on bulk id churn). */
   declare [$ids]: ElementIndex | null;
+  /** Number of `_idAdd` / `_idRemove` mutations since the last id lookup while `[$ids]` is active. */
+  declare [$idMutations]: number;
+  /** Connected element count (including shadow trees) while `[$ids]` is active. */
+  declare [$idScanSize]: number;
   /** Focused element (https://html.spec.whatwg.org/#focused-area-of-the-document), null = viewport/body. */
   declare [$focused]: NodeImpl | null;
   declare [$isHTML]: boolean;
@@ -179,6 +195,8 @@ export class Document extends Node {
     defineHidden(this, $styleVersion, 0);
     defineHidden(this, $benign, 0);
     defineHidden(this, $ids, null);
+    defineHidden(this, $idMutations, 0);
+    defineHidden(this, $idScanSize, 0);
     defineHidden(this, $focused, null);
     defineHidden(this, $isHTML, false);
     defineHidden(this, $contentType, "application/xml");
@@ -220,28 +238,57 @@ export class Document extends Node {
   }
 
   // --- id index ---------------------------------------------------------------------------
+  // Lazy: null until the first id lookup (`getElementById`, `#id` / `[id=...]` selector,
+  // `label.control`, ARIA idrefs, `:target`). Maintained incrementally while active, and dropped
+  // back to null when sustained id churn without a lookup exceeds a fraction of the tree size
+  // (e.g. clearing and rebuilding 1,000 rows between tests), keeping both bulk builds and
+  // interleaved mutate+lookup workloads amortized O(1).
+
+  /** @internal Ensure the connected id index is populated and return it. */
+  _idIndex(): ElementIndex {
+    let ids = this[$ids];
+    if (ids === null) {
+      ids = new Map();
+      this[$ids] = ids;
+      this[$idScanSize] = indexIdsIn(this[$impl], ids);
+    }
+    this[$idMutations] = 0;
+    return ids;
+  }
 
   /** @internal */
   _idAdd(el: NodeImpl): void {
-    let ids = this[$ids];
-    if (ids === null) ids = this[$ids] = new Map();
+    const ids = this[$ids];
+    if (ids === null) return;
+    const m = ++this[$idMutations];
+    if (m >= 32 && m * 8 >= this[$idScanSize]) {
+      this[$ids] = null;
+      return;
+    }
     addToElementIndex(ids, el.id, el);
   }
 
   /** @internal */
   _idRemove(el: NodeImpl): void {
     const ids = this[$ids];
-    if (ids !== null) removeFromElementIndex(ids, el.id, el);
+    if (ids === null) return;
+    const m = ++this[$idMutations];
+    if (m >= 32 && m * 8 >= this[$idScanSize]) {
+      this[$ids] = null;
+      return;
+    }
+    removeFromElementIndex(ids, el.id, el);
   }
 
-  /** @internal First connected element in tree order with this id. */
+  /** @internal First connected element in document tree order with this id. */
   _idLookup(id: string): NodeImpl | null {
-    const ids = this[$ids];
-    if (ids === null) return null;
+    const ids = this._idIndex();
     const found = ids.get(id);
     if (found === undefined) return null;
-    if (!Array.isArray(found)) return found;
-    // Duplicate ids: resolve tree order by walking (rare).
+    if (!Array.isArray(found)) {
+      return slotAssignmentActive === 0 || treeRoot(found) === this[$impl] ? found : null;
+    }
+    // Duplicate ids: resolve document tree order by walking (rare).
     const root = this[$impl];
     for (let n = nextElementInTree(root, root); n !== null; n = nextElementInTree(n, root)) {
       if (n.id === id) return n;
@@ -621,6 +668,21 @@ export interface Document extends ParentNode, NonElementParentNode {}
 installParentNode(Document);
 installNonElementParentNode(Document);
 installEventHandlers(Document.prototype, "document"); // GlobalEventHandlers + onreadystatechange/onvisibilitychange
+
+/** Populate `map` with every connected element in `root`'s shadow-including tree; returns connected element count. */
+function indexIdsIn(root: NodeImpl, map: ElementIndex): number {
+  let count = 0;
+  for (let n = nextElementInTree(root, root); n !== null; n = nextElementInTree(n, root)) {
+    // Connected elements only: a node in a subtree still being connected (a lookup from an
+    // earlier connected step) adds itself when connectNodes reaches it.
+    if ((n.flags & F_CONNECTED) !== 0) {
+      count++;
+      if (n.id !== "") addToElementIndex(map, n.id, n);
+    }
+    if ((n.flags & F_HAS_SHADOW) !== 0) count += indexIdsIn((n.node as Element)[$shadowRoot]![$impl], map);
+  }
+  return count;
+}
 
 /** https://html.spec.whatwg.org/#document-base-url */
 function documentBaseURL(doc: Document): string {
