@@ -22,11 +22,11 @@ spec, `wai-aria-1.2` is `aria`), and links without a fragment are ignored. Secti
 
 | Spec | Implemented | Tested | WPT only | Untested |
 | --- | --: | --: | --: | --: |
-| [HTML Standard](#html-standard) | 785 | 608 | 54 | 123 |
-| [DOM Standard](#dom-standard) | 275 | 240 | 26 | 9 |
+| [HTML Standard](#html-standard) | 786 | 609 | 54 | 123 |
+| [DOM Standard](#dom-standard) | 276 | 242 | 25 | 9 |
 | [CSS: cssom](#css-cssom) | 77 | 43 | 20 | 14 |
 | [CSS: geometry](#css-geometry) | 61 | 54 | 3 | 4 |
-| [Web IDL](#web-idl) | 39 | 29 | 1 | 9 |
+| [Web IDL](#web-idl) | 40 | 31 | 1 | 8 |
 | [CSS: cssom-view](#css-cssom-view) | 35 | 22 | 2 | 11 |
 | [XMLHttpRequest Standard](#xmlhttprequest-standard) | 34 | 4 | 0 | 30 |
 | [CSS: css-syntax](#css-css-syntax) | 33 | 14 | 0 | 19 |
@@ -96,7 +96,7 @@ spec, `wai-aria-1.2` is `aria`), and links without a fragment are ignored. Secti
 | [W3C: webappsec-secure-contexts](#w3c-webappsec-secure-contexts) | 1 | 1 | 0 | 0 |
 | [W3C: webdriver](#w3c-webdriver) | 1 | 0 | 0 | 1 |
 | [WebSockets Standard](#websockets-standard) | 1 | 0 | 0 | 1 |
-| **All** | 1693 | 1183 | 121 | 389 |
+| **All** | 1696 | 1188 | 120 | 388 |
 
 ## Web-platform-tests fixtures
 
@@ -163,7 +163,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 
 ## HTML Standard
 
-<https://html.spec.whatwg.org/> — 785 sections implemented, 608 tested, 54 by WPT only, 123 untested.
+<https://html.spec.whatwg.org/> — 786 sections implemented, 609 tested, 54 by WPT only, 123 untested.
 
 | Section | Implemented in | Tests |
 | --- | --- | --- |
@@ -536,6 +536,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [dom-storageevent-initstorageevent](https://html.spec.whatwg.org/#dom-storageevent-initstorageevent) | `dom/events/events.ts` | **untested** |
 | [dom-style-disabled](https://html.spec.whatwg.org/#dom-style-disabled) | `dom/html/resources.ts` | `compat/html/elements.test.ts` |
 | [dom-tabindex](https://html.spec.whatwg.org/#dom-tabindex) | `dom/html/focus.ts` | `dom/html/focus.test.ts`, `compat/html/focus.test.ts`; WPT: `html/interaction/focus/sequential-focus-navigation-and-the-tabindex-attribute/tabindex-getter-frame.html`, `html/interaction/focus/sequential-focus-navigation-and-the-tabindex-attribute/tabindex-getter.html` |
+| [dom-table-caption](https://html.spec.whatwg.org/#dom-table-caption) | `dom/html/elements.ts` | `dom/nodes/nullable-node-arguments.test.ts` |
 | [dom-table-insertrow](https://html.spec.whatwg.org/#dom-table-insertrow) | `dom/html/elements.ts` | `compat/html/elements.test.ts` |
 | [dom-table-rows](https://html.spec.whatwg.org/#dom-table-rows) | `dom/html/elements.ts` | `compat/html/elements.test.ts` |
 | [dom-template-content](https://html.spec.whatwg.org/#dom-template-content) | `dom/html/template.ts` | `dom/html/template.test.ts` |
@@ -955,7 +956,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 
 ## DOM Standard
 
-<https://dom.spec.whatwg.org/> — 275 sections implemented, 240 tested, 26 by WPT only, 9 untested.
+<https://dom.spec.whatwg.org/> — 276 sections implemented, 242 tested, 25 by WPT only, 9 untested.
 
 | Section | Implemented in | Tests |
 | --- | --- | --- |
@@ -1104,10 +1105,11 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [dom-namednodemap-item](https://dom.spec.whatwg.org/#dom-namednodemap-item) | `dom/collections/NamedNodeMap.ts` | `dom/nodes/attributes.test.ts` |
 | [dom-namednodemap-removenameditem](https://dom.spec.whatwg.org/#dom-namednodemap-removenameditem) | `dom/collections/NamedNodeMap.ts` | `dom/nodes/attributes.test.ts` |
 | [dom-node-comparedocumentposition](https://dom.spec.whatwg.org/#dom-node-comparedocumentposition) | `dom/nodes/Node.ts`, `dom/nodes/constants.ts` | `dom/nodes/node-methods.test.ts` |
-| [dom-node-contains](https://dom.spec.whatwg.org/#dom-node-contains) | `dom/nodes/Node.ts` | `dom/nodes/node-methods.test.ts` |
+| [dom-node-contains](https://dom.spec.whatwg.org/#dom-node-contains) | `dom/nodes/Node.ts` | `dom/nodes/node-methods.test.ts`, `dom/nodes/nullable-node-arguments.test.ts` |
 | [dom-node-document_position_disconnected](https://dom.spec.whatwg.org/#dom-node-document_position_disconnected) | `jest-dom/matchers/document.ts` | **untested** |
 | [dom-node-getrootnode](https://dom.spec.whatwg.org/#dom-node-getrootnode) | `dom/nodes/Node.ts` | `dom/nodes/shadow-dom.test.ts`; WPT: `dom/nodes/rootNode.html` |
 | [dom-node-isdefaultnamespace](https://dom.spec.whatwg.org/#dom-node-isdefaultnamespace) | `dom/nodes/Node.ts` | `dom/nodes/node-methods.test.ts` |
+| [dom-node-isequalnode](https://dom.spec.whatwg.org/#dom-node-isequalnode) | `dom/nodes/Node.ts` | `dom/nodes/nullable-node-arguments.test.ts`; WPT: `dom/nodes/Node-isEqualNode.html` |
 | [dom-node-lookupnamespaceuri](https://dom.spec.whatwg.org/#dom-node-lookupnamespaceuri) | `dom/nodes/Node.ts` | `dom/nodes/node-methods.test.ts` |
 | [dom-node-lookupprefix](https://dom.spec.whatwg.org/#dom-node-lookupprefix) | `dom/nodes/Node.ts` | `dom/nodes/element-node-misc.test.ts` |
 | [dom-node-nodename](https://dom.spec.whatwg.org/#dom-node-nodename) | `dom/nodes/Node.ts` | `dom/nodes/node-accessors.test.ts` |
@@ -1118,7 +1120,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [dom-nodeiterator-detach](https://dom.spec.whatwg.org/#dom-nodeiterator-detach) | `dom/traversal/TreeWalker.ts` | `dom/traversal/tree-walker.test.ts` |
 | [dom-nodelist-item](https://dom.spec.whatwg.org/#dom-nodelist-item) | `dom/collections/NodeList.ts` | `dom/collections/token-lists.test.ts` |
 | [dom-nonelementparentnode-getelementbyid](https://dom.spec.whatwg.org/#dom-nonelementparentnode-getelementbyid) | `aria/tree.ts` | WPT: `dom/nodes/DocumentFragment-getElementById.html`, `shadow-dom/getElementById-dynamic-001.html` +1 |
-| [dom-parentnode-movebefore](https://dom.spec.whatwg.org/#dom-parentnode-movebefore) | `dom/nodes/mixins.ts` | WPT: `dom/nodes/moveBefore/moveBefore-optgroup.html`, `dom/nodes/moveBefore/moveBefore-option-recalc-style.html` +1 |
+| [dom-parentnode-movebefore](https://dom.spec.whatwg.org/#dom-parentnode-movebefore) | `dom/nodes/mixins.ts` | `dom/nodes/nullable-node-arguments.test.ts`; WPT: `dom/nodes/moveBefore/moveBefore-optgroup.html`, `dom/nodes/moveBefore/moveBefore-option-recalc-style.html` +1 |
 | [dom-parentnode-queryselector](https://dom.spec.whatwg.org/#dom-parentnode-queryselector) | `dom/nodes/mixins.ts`, `dom/selectors/index.ts` | WPT: `dom/nodes/ParentNode-querySelector-argument-stringification.html`, `dom/nodes/ParentNode-querySelector-dupe-id.html` +2 |
 | [dom-parentnode-queryselectorall](https://dom.spec.whatwg.org/#dom-parentnode-queryselectorall) | `dom/nodes/mixins.ts`, `dom/selectors/index.ts` | `dom/selectors/engine-shortcuts.test.ts`, `dom/selectors/wpt-query-selector-all.test.ts`, `dom/selectors/wpt-runner.test.ts`; WPT: `dom/nodes/Element-querySelectorAll-context-element.html`, `dom/nodes/ParentNode-querySelector-argument-stringification.html` +3 |
 | [dom-range-clonecontents](https://dom.spec.whatwg.org/#dom-range-clonecontents) | `dom/traversal/Range.ts` | `dom/traversal/range.test.ts` |
@@ -1176,13 +1178,13 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [interface-mutationobserver](https://dom.spec.whatwg.org/#interface-mutationobserver) | `dom/observers/MutationObserver.ts` | `dom/observers/mutation-records.test.ts` |
 | [interface-mutationrecord](https://dom.spec.whatwg.org/#interface-mutationrecord) | `dom/observers/MutationRecord.ts` | `dom/observers/mutation-records.test.ts` |
 | [interface-namednodemap](https://dom.spec.whatwg.org/#interface-namednodemap) | `dom/collections/NamedNodeMap.ts` | `dom/collections/collections.test.ts`, `dom/collections/wpt-collections.test.ts`, `dom/css/lazy-style-attribute.test.ts`, `dom/nodes/attributes.test.ts`; WPT: `dom/nodes/attributes-namednodemap.html` |
-| [interface-node](https://dom.spec.whatwg.org/#interface-node) | `dom/nodes/Node.ts` | `dom/nodes/node-accessors.test.ts`, `dom/nodes/wpt-nodes.test.ts` |
+| [interface-node](https://dom.spec.whatwg.org/#interface-node) | `dom/nodes/Node.ts` | `dom/nodes/node-accessors.test.ts`, `dom/nodes/nullable-node-arguments.test.ts`, `dom/nodes/wpt-nodes.test.ts` |
 | [interface-nodefilter](https://dom.spec.whatwg.org/#interface-nodefilter) | `dom/traversal/TreeWalker.ts` | `dom/traversal/wpt-traversal.test.ts` |
 | [interface-nodeiterator](https://dom.spec.whatwg.org/#interface-nodeiterator) | `dom/traversal/TreeWalker.ts` | `dom/traversal/wpt-traversal.test.ts` |
 | [interface-nodelist](https://dom.spec.whatwg.org/#interface-nodelist) | `dom/collections/NodeList.ts` | `dom/collections/collections.test.ts`, `dom/nodes/wpt-nodelist-tampered.test.ts` |
 | [interface-nondocumenttypechildnode](https://dom.spec.whatwg.org/#interface-nondocumenttypechildnode) | `dom/nodes/mixins.ts` | WPT: `dom/nodes/NonDocumentTypeChildNode-sibling-element.html` |
 | [interface-nonelementparentnode](https://dom.spec.whatwg.org/#interface-nonelementparentnode) | `dom/nodes/mixins.ts` | `dom/nodes/mutation-methods.test.ts` |
-| [interface-parentnode](https://dom.spec.whatwg.org/#interface-parentnode) | `dom/nodes/mixins.ts` | `dom/nodes/mutation-methods.test.ts`, `dom/nodes/mutation-shortcuts.test.ts`; WPT: `dom/nodes/ParentNode-properties.html`, `dom/nodes/ParentNode-querySelector-attribute-change.html` +2 |
+| [interface-parentnode](https://dom.spec.whatwg.org/#interface-parentnode) | `dom/nodes/mixins.ts` | `dom/nodes/mutation-methods.test.ts`, `dom/nodes/mutation-shortcuts.test.ts`, `dom/nodes/nullable-node-arguments.test.ts`; WPT: `dom/nodes/ParentNode-properties.html`, `dom/nodes/ParentNode-querySelector-attribute-change.html` +2 |
 | [interface-range](https://dom.spec.whatwg.org/#interface-range) | `dom/traversal/Range.ts` | `dom/traversal/range.test.ts`; WPT: `dom/ranges/Range-attribute-nodes.html` |
 | [interface-shadowroot](https://dom.spec.whatwg.org/#interface-shadowroot) | `dom/nodes/ShadowRoot.ts` | `dom/nodes/shadow-dom.test.ts` |
 | [interface-staticrange](https://dom.spec.whatwg.org/#interface-staticrange) | `dom/traversal/Range.ts` | `dom/traversal/range.test.ts`, `dom/traversal/selection.test.ts`, `dom/traversal/wpt-ranges.test.ts` |
@@ -1389,7 +1391,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 
 ## Web IDL
 
-<https://webidl.spec.whatwg.org/> — 39 sections implemented, 29 tested, 1 by WPT only, 9 untested.
+<https://webidl.spec.whatwg.org/> — 40 sections implemented, 31 tested, 1 by WPT only, 8 untested.
 
 | Section | Implemented in | Tests |
 | --- | --- | --- |
@@ -1400,7 +1402,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [dfn-array-index-property-name](https://webidl.spec.whatwg.org/#dfn-array-index-property-name) | `dom/collections/NamedNodeMap.ts` | **untested** |
 | [dfn-class-string](https://webidl.spec.whatwg.org/#dfn-class-string) | `dom/events/Event.ts`, `dom/html/registry.ts`, `dom/webidl-runtime.ts` +1 | `dom/html/interfaces.wpt.test.ts`, `dom/window/dommatrix.test.ts`, `dom/window/geometry.test.ts`, `dom/window/interface-shape.test.ts` |
 | [dfn-create-operation-function](https://webidl.spec.whatwg.org/#dfn-create-operation-function) | `dom/window/Window.ts` | `dom/window/global-receiver.test.ts`, `dom/window/timers.test.ts` |
-| [dfn-overload-resolution-algorithm](https://webidl.spec.whatwg.org/#dfn-overload-resolution-algorithm) | `dom/nodes/Element.ts`, `dom/webidl-runtime.ts`, `dom/window/Storage.ts` | **untested** |
+| [dfn-overload-resolution-algorithm](https://webidl.spec.whatwg.org/#dfn-overload-resolution-algorithm) | `dom/nodes/Element.ts`, `dom/nodes/Node.ts`, `dom/webidl-runtime.ts` +1 | `dom/nodes/nullable-node-arguments.test.ts` |
 | [dfn-support-indexed-properties](https://webidl.spec.whatwg.org/#dfn-support-indexed-properties) | `dom/collections/indexed.ts` | `dom/collections/token-lists.test.ts`, `dom/window/geometry.test.ts` |
 | [es-DOMString](https://webidl.spec.whatwg.org/#es-DOMString) | `dom/webidl-convert.ts` | `dom/events/event-path.test.ts`; WPT: `html/dom/documents/dom-tree-accessors/document.getElementsByName/document.getElementsByName-null-undef.html`, `html/dom/elements/global-attributes/classlist-nonstring.html` |
 | [es-attributes](https://webidl.spec.whatwg.org/#es-attributes) | `dom/nodes/DocumentType.ts`, `dom/nodes/Node.ts`, `dom/webidl-runtime.ts` | `dom/events/shape.test.ts`, `dom/nodes/node-accessors.test.ts`, `dom/window/webidl-enumeration.test.ts` |
@@ -1423,6 +1425,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [js-DOMString](https://webidl.spec.whatwg.org/#js-DOMString) | `dom/css/CSSStyleDeclaration.ts` | **untested** |
 | [js-dictionary](https://webidl.spec.whatwg.org/#js-dictionary) | `dom/window/quad.ts` | `dom/window/geometry.test.ts` |
 | [js-interface](https://webidl.spec.whatwg.org/#js-interface) | `dom/events/events.ts` | **untested** |
+| [js-to-nullable](https://webidl.spec.whatwg.org/#js-to-nullable) | `dom/html/elements.ts`, `dom/nodes/Node.ts`, `dom/nodes/mixins.ts` +1 | `dom/nodes/nullable-node-arguments.test.ts` |
 | [legacy-callback-interface-object](https://webidl.spec.whatwg.org/#legacy-callback-interface-object) | `dom/window/interfaces.ts` | `dom/window/globals.test.ts` |
 | [legacy-platform-object-defineownproperty](https://webidl.spec.whatwg.org/#legacy-platform-object-defineownproperty) | `dom/html/forms/HTMLFormElement.ts`, `dom/window/Storage.ts` | `dom/html/forms/form.test.ts` |
 | [legacy-platform-object-delete](https://webidl.spec.whatwg.org/#legacy-platform-object-delete) | `dom/collections/DOMStringMap.ts`, `dom/html/forms/HTMLFormElement.ts`, `dom/window/Storage.ts` | `compat/html/global-attributes.test.ts` |
@@ -1635,7 +1638,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [dfn-selection](https://w3c.github.io/selection-api/#dfn-selection) | `dom/nodes/Document.ts` | **untested** |
 | [dom-document-getselection](https://w3c.github.io/selection-api/#dom-document-getselection) | `dom/nodes/Document.ts` | `dom/traversal/wpt-selection.test.ts` |
 | [dom-selection-addrange](https://w3c.github.io/selection-api/#dom-selection-addrange) | `dom/traversal/Selection.ts`, `user-event/event/selection/selectBoundaries.ts` | `dom/traversal/wpt-selection.test.ts`, `user-event/event/select-boundaries.test.ts` |
-| [dom-selection-collapse](https://w3c.github.io/selection-api/#dom-selection-collapse) | `dom/traversal/Selection.ts` | `dom/traversal/wpt-selection.test.ts` |
+| [dom-selection-collapse](https://w3c.github.io/selection-api/#dom-selection-collapse) | `dom/traversal/Selection.ts` | `dom/nodes/nullable-node-arguments.test.ts`, `dom/traversal/wpt-selection.test.ts` |
 | [dom-selection-containsnode](https://w3c.github.io/selection-api/#dom-selection-containsnode) | `dom/traversal/Selection.ts` | **untested** |
 | [dom-selection-deletefromdocument](https://w3c.github.io/selection-api/#dom-selection-deletefromdocument) | `dom/traversal/Selection.ts` | **untested** |
 | [dom-selection-direction](https://w3c.github.io/selection-api/#dom-selection-direction) | `dom/traversal/Selection.ts` | **untested** |
@@ -1650,7 +1653,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [extensions-to-globaleventhandlers-interface](https://w3c.github.io/selection-api/#extensions-to-globaleventhandlers-interface) | `dom/events/handler-names.ts` | **untested** |
 | [firing-selectionhange-event](https://w3c.github.io/selection-api/#firing-selectionhange-event) | `dom/traversal/Selection.ts` | **untested** |
 | [scheduling-selectionhange-event](https://w3c.github.io/selection-api/#scheduling-selectionhange-event) | `dom/traversal/Selection.ts` | `dom/traversal/selection.test.ts` |
-| [selection-interface](https://w3c.github.io/selection-api/#selection-interface) | `dom/traversal/Selection.ts` | `dom/traversal/range-mutations-fuzz.test.ts`, `dom/traversal/selection.test.ts`, `dom/traversal/wpt-selection.test.ts` |
+| [selection-interface](https://w3c.github.io/selection-api/#selection-interface) | `dom/traversal/Selection.ts` | `dom/nodes/nullable-node-arguments.test.ts`, `dom/traversal/range-mutations-fuzz.test.ts`, `dom/traversal/selection.test.ts`, `dom/traversal/wpt-selection.test.ts` |
 | [selectionchange-event](https://w3c.github.io/selection-api/#selectionchange-event) | `dom/traversal/Selection.ts` | `dom/traversal/selection.test.ts`, `dom/traversal/wpt-selection.test.ts`; WPT: `selection/document-selectionchange.html`, `selection/onselectionchange-on-document.html` |
 
 ## W3C: aria

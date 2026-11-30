@@ -155,8 +155,8 @@ const parentNode = {
   moveBefore(this: Node, node: Node, child: Node | null): void {
     if (arguments.length < 2) argumentsRequired("moveBefore", parentNodeInterface(this[$impl]), 2, arguments.length);
     const n = nodeArg(node, "moveBefore", 1, this[$impl]);
-    // Steps 1-2: referenceChild.
-    let reference = child === null ? null : nodeArg(child, "moveBefore", 2, this[$impl]);
+    // Steps 1-2: referenceChild (`Node?`: undefined is null, https://webidl.spec.whatwg.org/#js-to-nullable).
+    let reference = child == null ? null : nodeArg(child, "moveBefore", 2, this[$impl]);
     if (reference === n) reference = n.next;
     // Step 3.
     move(n, this[$impl], reference);
