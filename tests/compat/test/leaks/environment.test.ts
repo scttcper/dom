@@ -317,6 +317,39 @@ describe("@ctrl/dom-jest-environment constructor/setup/teardown ×N", () => {
     expect(await tracker.alive()).toEqual({});
     expect(live).not.toBeNull();
   });
+
+  test("shared window attribute accessors and guarded prototype mutations release every realm after teardown", async () => {
+    const tracker = new Tracker();
+    const cycle = async () => {
+      const env = await setupJestEnvironment();
+      try {
+        const global = env.global as AnyGlobal;
+        tracker.track("global", global);
+        tracker.track("window", env.ctrlDomWindow!);
+        const leakedClosure = tracker.track("closure", { global, payload: new Array(1000).fill(0) });
+        global.__leaked = leakedClosure;
+        runInContext(
+          `innerWidth = 640;
+          name = "realm-test";
+          onresize = () => __leaked;
+          void location.href;
+          Element.prototype.scrollIntoView = () => __leaked;
+          HTMLElement.prototype.__customRealmProp = __leaked;
+          Object.defineProperty(HTMLElement.prototype, "offsetWidth", {
+            configurable: true,
+            get: () => __leaked.payload.length,
+          });
+          document.body.scrollIntoView();
+          void document.body.offsetWidth;`,
+          env.getVmContext()!,
+        );
+      } finally {
+        await env.teardown();
+      }
+    };
+    for (let i = 0; i < 4; i++) await cycle();
+    expect(await tracker.alive()).toEqual({});
+  });
 });
 
 describe("@ctrl/dom/vitest-environment setupVM/teardown ×N (VM pools)", () => {
