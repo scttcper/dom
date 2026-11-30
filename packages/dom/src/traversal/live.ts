@@ -262,8 +262,14 @@ export function rangesBeforeRemove(node: NodeImpl, parent: NodeImpl): void {
     refs[w++] = refs[i];
     const start = r[$sc];
     const end = r[$ec];
-    const moveStart = start === node || (hasBoundaryBelow && isInclusiveAncestor(node, start));
-    const moveEnd = start === end ? moveStart : end === node || (hasBoundaryBelow && isInclusiveAncestor(node, end));
+    const moveStart =
+      start === node ||
+      (hasBoundaryBelow && start !== parent && start.parent !== parent && isInclusiveAncestor(node, start));
+    const moveEnd =
+      start === end
+        ? moveStart
+        : end === node ||
+          (hasBoundaryBelow && end !== parent && end.parent !== parent && isInclusiveAncestor(node, end));
     if (moveStart || moveEnd) markBoundary(parent);
     if (moveStart) {
       r[$sc] = parent;

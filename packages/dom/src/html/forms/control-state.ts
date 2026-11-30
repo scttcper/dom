@@ -38,6 +38,8 @@ export class ControlState {
   declare uiValue: string | null;
   /** The accessor React's value tracker defined on the element (window/shared-accessors.ts). */
   declare tracker: PropertyDescriptor | null;
+  /** Cached <input type> state id (-1 until first read; updated on `type` attribute changes). */
+  declare type: number;
   /** The last string a textarea normalized the newlines of, and the result (HTMLTextAreaElement.ts normalized). */
   declare rawText: string | null;
   declare apiText: string;
@@ -57,6 +59,7 @@ export class ControlState {
     this.badInput = false;
     this.uiValue = null;
     this.tracker = null;
+    this.type = -1;
     this.rawText = null;
     this.apiText = "";
   }

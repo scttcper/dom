@@ -661,4 +661,47 @@ describe("change an attribute to the same value — https://dom.spec.whatwg.org/
     el.removeAttribute("a");
     return calls;
   });
+
+  differential("DOMStringMap, class selector fast paths, and cached input type follow spec edge cases", (w) => {
+    const d = w.document;
+    const el = d.createElement("div");
+    el.setAttribute("data--foo", "1");
+    el.setAttribute("data---bar", "2");
+    el.setAttribute("data-a-", "3");
+    el.setAttribute("data-", "4");
+    el.setAttributeNS(null, "data-Upper", "5");
+    el.setAttribute("class", " row ");
+    d.body.append(el);
+    const clone = el.cloneNode(true);
+    d.body.append(clone);
+    const classMatches = [d.querySelectorAll(".row").length, d.querySelectorAll(".a\\ b").length, el.className];
+    el.setAttribute("class", "a b");
+    const afterUpdate = [d.querySelectorAll(".row").length, d.querySelectorAll(".b").length];
+    el.removeAttribute("class");
+    const afterRemove = [d.querySelectorAll(".b").length, el.className];
+
+    const inp = d.createElement("input");
+    inp.setAttribute("type", "checkbox");
+    inp.setAttribute("checked", "");
+    const inpClone = inp.cloneNode(false);
+    const typeBefore = [inp.type, inpClone.type, inpClone.checked];
+    inpClone.removeAttribute("type");
+    const typeAfter = [inpClone.type, inpClone.checked];
+
+    return {
+      dataset: {
+        Foo: el.dataset.Foo,
+        dashBar: el.dataset["-Bar"],
+        aDash: el.dataset["a-"],
+        empty: el.dataset[""],
+        upper: el.dataset.Upper,
+        badDash: el.dataset["-foo"],
+      },
+      classMatches,
+      afterUpdate,
+      afterRemove,
+      typeBefore,
+      typeAfter,
+    };
+  });
 });

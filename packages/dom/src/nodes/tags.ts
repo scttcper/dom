@@ -43,7 +43,7 @@ export const UPPER_TAG_NAMES: readonly string[] = NAMES.map((n) => n.toUpperCase
 /** `T.button === tagId("button")`, for readable switches: `case T.button:`. */
 export const T = Object.fromEntries(NAMES.map((n, i) => [n, i])) as { readonly [K in Exclude<TagName, "">]: number };
 
-const TABLE_COLLAPSE = new Uint8Array(NAMES.length);
+export const TABLE_COLLAPSE = new Uint8Array(NAMES.length);
 TABLE_COLLAPSE[T.colgroup] = 1;
 TABLE_COLLAPSE[T.col] = 1;
 TABLE_COLLAPSE[T.thead] = 1;
@@ -54,4 +54,20 @@ TABLE_COLLAPSE[T.tr] = 1;
 /** HTML elements subject to the UA table visibility: collapse rule when hidden. */
 export function isTableCollapseTag(tag: number): boolean {
   return TABLE_COLLAPSE[tag] === 1;
+}
+
+/** Pre-resolved HTML tag id passed from `createHtmlElementByTag` into `Element`'s constructor. */
+let pendingTag = -1;
+
+export function setPendingTag(tag: number): void {
+  pendingTag = tag;
+}
+
+export function consumePendingTag(localName: string): number {
+  const t = pendingTag;
+  if (t !== -1) {
+    pendingTag = -1;
+    return t;
+  }
+  return tagId(localName);
 }

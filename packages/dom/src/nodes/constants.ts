@@ -103,3 +103,5 @@ export const F_STYLE_DIRTY = 1 << 25;
 
 /** A hidden or popover attribute may affect UA display or visibility. */
 export const F_HIDDEN_OR_POPOVER = 1 << 26;
+/** Element has a `class` attribute (any namespace); skips class token / attribute scans when unset. */
+export const F_CLASS_ATTR = 1 << 27;

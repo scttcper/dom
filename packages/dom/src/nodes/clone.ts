@@ -8,10 +8,12 @@ import {
   DOCUMENT_NODE,
   DOCUMENT_TYPE_NODE,
   ELEMENT_NODE,
+  HTML_NS,
   PROCESSING_INSTRUCTION_NODE,
   TEXT_NODE,
   ATTRIBUTE_NODE,
   F_ARIA_ATTRS,
+  F_CLASS_ATTR,
   F_CONTENTEDITABLE_ATTR,
   F_DATA_ATTRS,
   F_FORM_ATTR,
@@ -29,7 +31,14 @@ import { AttrRecord, type NodeImpl } from "./NodeImpl.ts";
 import type { Document } from "./Document.ts";
 import type { Element } from "./Element.ts";
 import { appendDetached, connectDetachedChildren } from "./tree.ts";
-import { ceActive, ceReactionsPending, createCloneElementImpl, createElementImpl, flushCEReactions } from "./create.ts";
+import {
+  ceActive,
+  ceReactionsPending,
+  createCloneElementImpl,
+  createElementImpl,
+  createHtmlElementByTag,
+  flushCEReactions,
+} from "./create.ts";
 import {
   $clonable,
   $declarative,
@@ -87,7 +96,11 @@ function cloneOne(node: NodeImpl, doc: Document, deep: boolean): NodeImpl {
     case ELEMENT_NODE: {
       // With custom elements in use, the copy keeps the source's "is" value and a defined custom
       // element gets an upgrade reaction (html/custom-elements.ts).
-      const el = ceActive ? createCloneElementImpl(doc, node) : createElementImpl(doc, node.name, node.ns, node.prefix);
+      const el = ceActive
+        ? createCloneElementImpl(doc, node)
+        : node.ns === HTML_NS && node.prefix === null && node.tag !== 0
+          ? createHtmlElementByTag(doc, node.name, node.tag)
+          : createElementImpl(doc, node.name, node.ns, node.prefix);
       const attrs = node.attrs;
       if (attrs !== null) {
         if ((node.flags & F_STYLE_DIRTY) !== 0) syncStyleAttribute(node);
@@ -106,6 +119,7 @@ function cloneOne(node: NodeImpl, doc: Document, deep: boolean): NodeImpl {
           node.flags &
           (F_HAS_STYLE_ATTR |
             F_HIDDEN_OR_POPOVER |
+            F_CLASS_ATTR |
             F_ARIA_ATTRS |
             F_DATA_ATTRS |
             F_TABINDEX_ATTR |
