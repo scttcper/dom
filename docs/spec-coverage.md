@@ -29,7 +29,7 @@ spec, `wai-aria-1.2` is `aria`), and links without a fragment are ignored. Secti
 | [Web IDL](#web-idl) | 39 | 29 | 1 | 9 |
 | [CSS: cssom-view](#css-cssom-view) | 35 | 22 | 2 | 11 |
 | [XMLHttpRequest Standard](#xmlhttprequest-standard) | 34 | 4 | 0 | 30 |
-| [CSS: css-syntax](#css-css-syntax) | 33 | 13 | 0 | 20 |
+| [CSS: css-syntax](#css-css-syntax) | 33 | 14 | 0 | 19 |
 | [CSS: selectors](#css-selectors) | 29 | 14 | 4 | 11 |
 | [SVG 2](#svg-2) | 26 | 10 | 0 | 16 |
 | [W3C: selection-api](#w3c-selection-api) | 21 | 7 | 1 | 13 |
@@ -96,7 +96,7 @@ spec, `wai-aria-1.2` is `aria`), and links without a fragment are ignored. Secti
 | [W3C: webappsec-secure-contexts](#w3c-webappsec-secure-contexts) | 1 | 1 | 0 | 0 |
 | [W3C: webdriver](#w3c-webdriver) | 1 | 0 | 0 | 1 |
 | [WebSockets Standard](#websockets-standard) | 1 | 0 | 0 | 1 |
-| **All** | 1690 | 1178 | 122 | 390 |
+| **All** | 1690 | 1179 | 122 | 389 |
 
 ## Web-platform-tests fixtures
 
@@ -225,7 +225,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [check-popover-validity](https://html.spec.whatwg.org/#check-popover-validity) | `dom/html/top-layer.ts` | `dom/html/dialog-popover-details.test.ts`; WPT: `html/semantics/popovers/popover-removal-hides.html` |
 | [check-validity-steps](https://html.spec.whatwg.org/#check-validity-steps) | `dom/html/forms/validation.ts` | `compat/forms/form-algorithms.test.ts` |
 | [checkbox-state-(type=checkbox](https://html.spec.whatwg.org/#checkbox-state-(type=checkbox) | `dom/html/forms/HTMLInputElement.ts` | `dom/events/event-path.test.ts`, `compat/forms/submission-activation.test.ts`; WPT: `html/semantics/forms/the-input-element/checkbox-click-events.html`, `html/semantics/forms/the-input-element/checkbox.html` +1 |
-| [child-text-content](https://html.spec.whatwg.org/#child-text-content) | `dom/html/resources.ts` | `compat/html/elements.test.ts` |
+| [child-text-content](https://html.spec.whatwg.org/#child-text-content) | `dom/html/resources.ts` | `dom/css/style-element-appends.test.ts`, `compat/html/elements.test.ts` |
 | [clear-the-list-of-active-formatting-elements-up-to-the-last-marker](https://html.spec.whatwg.org/#clear-the-list-of-active-formatting-elements-up-to-the-last-marker) | `dom/parser/treebuilder.ts` | **untested** |
 | [clear-the-stack-back-to-a-table-context](https://html.spec.whatwg.org/#clear-the-stack-back-to-a-table-context) | `dom/parser/treebuilder.ts` | **untested** |
 | [click-in-progress-flag](https://html.spec.whatwg.org/#click-in-progress-flag) | `dom/html/HTMLElement.ts` | `compat/html/activation.test.ts` |
@@ -258,10 +258,10 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [concept-document-about-base-url](https://html.spec.whatwg.org/#concept-document-about-base-url) | `dom/nodes/Document.ts`, `dom/window/Window.ts` | `dom/nodes/wpt-nodes.test.ts`, `dom/window/iframe.test.ts` |
 | [concept-fe-api-value](https://html.spec.whatwg.org/#concept-fe-api-value) | `dom/html/forms/HTMLInputElement.ts`, `dom/html/forms/HTMLTextAreaElement.ts`, `dom/html/forms/selection.ts` | `compat/forms/form-algorithms.test.ts` |
 | [concept-fe-checked](https://html.spec.whatwg.org/#concept-fe-checked) | `dom/html/forms/HTMLInputElement.ts` | `dom/html/forms/input.test.ts`, `dom/html/forms/radio-groups.test.ts` |
-| [concept-fe-disabled](https://html.spec.whatwg.org/#concept-fe-disabled) | `dom/html/forms/form-associated.ts` | `aria/html-aam-roles.test.ts`, `dom/html/forms/form.test.ts`, `compat/forms/form-owner.test.ts`, `compat/html/focus.test.ts`; WPT: `custom-elements/form-associated/form-disabled-legend.html`, `html/semantics/forms/the-fieldset-element/disabled-nested-legend.html` |
+| [concept-fe-disabled](https://html.spec.whatwg.org/#concept-fe-disabled) | `dom/html/forms/form-associated.ts` | `aria/html-aam-roles.test.ts`, `dom/html/forms/disabled-fieldset.test.ts`, `dom/html/forms/form.test.ts`, `compat/forms/form-owner.test.ts` +1; WPT: `custom-elements/form-associated/form-disabled-legend.html`, `html/semantics/forms/the-fieldset-element/disabled-nested-legend.html` |
 | [concept-fe-mutable](https://html.spec.whatwg.org/#concept-fe-mutable) | `dom/html/forms/HTMLInputElement.ts`, `dom/html/forms/state.ts` | `compat/forms/input-microsyntaxes.test.ts` |
 | [concept-fe-value](https://html.spec.whatwg.org/#concept-fe-value) | `dom/html/forms/HTMLInputElement.ts` | `compat/forms/input-microsyntaxes.test.ts` |
-| [concept-fieldset-disabled](https://html.spec.whatwg.org/#concept-fieldset-disabled) | `jest-dom/matchers/state.ts` | `jest-dom/to-be-disabled-impl.test.ts` |
+| [concept-fieldset-disabled](https://html.spec.whatwg.org/#concept-fieldset-disabled) | `jest-dom/matchers/state.ts` | `dom/html/forms/disabled-fieldset.test.ts`, `jest-dom/to-be-disabled-impl.test.ts` |
 | [concept-form-reset](https://html.spec.whatwg.org/#concept-form-reset) | `dom/html/forms/form-submission.ts` | `dom/html/forms/form.test.ts`, `dom/selectors/pseudo-classes.test.ts`, `compat/forms/form-algorithms.test.ts`, `compat/forms/submission-activation.test.ts`; WPT: `html/semantics/forms/resetting-a-form/reset-form-2.html`, `html/semantics/forms/resetting-a-form/reset-form.html` |
 | [concept-form-submit](https://html.spec.whatwg.org/#concept-form-submit) | `dom/html/forms/form-submission.ts`, `dom/html/forms/user-validity.ts`, `dom/html/interactive.ts` | `dom/html/forms/form.test.ts`, `dom/html/wpt-dialog.test.ts`, `dom/selectors/pseudo-classes.test.ts`, `user-event/event/user-validity.test.ts` +3 |
 | [concept-fs-method](https://html.spec.whatwg.org/#concept-fs-method) | `dom/html/interactive.ts` | `dom/html/close-watchers-light-dismiss.test.ts` |
@@ -775,7 +775,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [selector-custom](https://html.spec.whatwg.org/#selector-custom) | `dom/selectors/state.ts` | `dom/html/forms/element-internals.test.ts`, `dom/selectors/pseudo-classes.test.ts` |
 | [selector-default](https://html.spec.whatwg.org/#selector-default) | `dom/html/forms/state.ts` | `dom/selectors/pseudo-classes.test.ts` |
 | [selector-defined](https://html.spec.whatwg.org/#selector-defined) | `dom/html/custom-elements.ts` | `dom/html/custom-elements.test.ts`, `dom/selectors/pseudo-classes.test.ts`, `compat/html/custom-element-reactions.test.ts`; WPT: `css/selectors/invalidation/defined-in-has.html`, `css/selectors/invalidation/defined.html` |
-| [selector-disabled](https://html.spec.whatwg.org/#selector-disabled) | `dom/html/forms/state.ts` | `dom/selectors/html-state.test.ts` |
+| [selector-disabled](https://html.spec.whatwg.org/#selector-disabled) | `dom/html/forms/state.ts` | `dom/html/forms/disabled-fieldset.test.ts`, `dom/selectors/html-state.test.ts` |
 | [selector-focus](https://html.spec.whatwg.org/#selector-focus) | `dom/html/focus.ts` | WPT: `shadow-dom/focus/focus-selector-delegatesFocus.html` |
 | [selector-in-range](https://html.spec.whatwg.org/#selector-in-range) | `dom/html/forms/state.ts` | `dom/selectors/pseudo-classes.test.ts`; WPT: `html/semantics/selectors/pseudo-classes/inrange-outofrange-time-reversed.html`, `html/semantics/selectors/pseudo-classes/inrange-outofrange.html` |
 | [selector-indeterminate](https://html.spec.whatwg.org/#selector-indeterminate) | `dom/html/forms/state.ts` | `dom/selectors/pseudo-classes.test.ts` |
@@ -931,7 +931,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [tree-construction-dispatcher](https://html.spec.whatwg.org/#tree-construction-dispatcher) | `dom/parser/treebuilder.ts` | **untested** |
 | [unfocusing-steps](https://html.spec.whatwg.org/#unfocusing-steps) | `dom/html/focus.ts` | `dom/html/focus.test.ts`, `compat/html/focus.test.ts` |
 | [update-a-select](https://html.spec.whatwg.org/#update-a-select) | `dom/html/forms/HTMLSelectElement.ts` | `dom/html/forms/face-parser-selectedcontent.test.ts` |
-| [update-a-style-block](https://html.spec.whatwg.org/#update-a-style-block) | `dom/css/stylesheets.ts`, `dom/html/resources.ts` | `dom/html/elements.test.ts`; WPT: `css/cssom/preferred-stylesheet-reversed-order.html` |
+| [update-a-style-block](https://html.spec.whatwg.org/#update-a-style-block) | `dom/css/stylesheets.ts`, `dom/html/resources.ts` | `dom/css/style-element-appends.test.ts`, `dom/html/elements.test.ts`; WPT: `css/cssom/preferred-stylesheet-reversed-order.html` |
 | [update-document-for-history-step-application](https://html.spec.whatwg.org/#update-document-for-history-step-application) | `dom/window/History.ts` | `dom/window/history.test.ts`, `compat/html/history-location.test.ts` |
 | [update-href](https://html.spec.whatwg.org/#update-href) | `dom/html/anchor.ts` | `compat/html/elements.test.ts` |
 | [update-the-rendering](https://html.spec.whatwg.org/#update-the-rendering) | `dom/html/focus.ts`, `dom/window/Window.ts` | `dom/html/top-layer.test.ts`, `dom/html/wpt-focus.test.ts` |
@@ -1276,7 +1276,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [dom-medialist-appendmedium](https://drafts.csswg.org/cssom/#dom-medialist-appendmedium) | `dom/css/cssom.ts` | WPT: `css/cssom/medialist-appendmedium-parse-single-and-dedup.html` |
 | [dom-medialist-deletemedium](https://drafts.csswg.org/cssom/#dom-medialist-deletemedium) | `dom/css/cssom.ts` | WPT: `css/cssom/medialist-deletemedium-parse-and-remove-all.html` |
 | [dom-stylesheet-title](https://drafts.csswg.org/cssom/#dom-stylesheet-title) | `dom/css/cssom.ts` | WPT: `css/cssom/link-element-stylesheet-title.html` |
-| [dom-window-getcomputedstyle](https://drafts.csswg.org/cssom/#dom-window-getcomputedstyle) | `dom/css/computed.ts`, `dom/window/Window.ts`, `dom/window/hooks.ts` | `aria/replaced-getcomputedstyle.test.ts`, `dom/css/cascade.test.ts`, `dom/css/computed-fast-paths.test.ts`, `dom/css/computed-style-override.test.ts` +6; WPT: `css/cssom/getComputedStyle-basic.html`, `css/cssom/getComputedStyle-display-none-002.html` +22 |
+| [dom-window-getcomputedstyle](https://drafts.csswg.org/cssom/#dom-window-getcomputedstyle) | `dom/css/computed.ts`, `dom/window/Window.ts`, `dom/window/hooks.ts` | `aria/replaced-getcomputedstyle.test.ts`, `dom/css/cascade.test.ts`, `dom/css/computed-fast-paths.test.ts`, `dom/css/computed-style-override.test.ts` +7; WPT: `css/cssom/getComputedStyle-basic.html`, `css/cssom/getComputedStyle-display-none-002.html` +22 |
 | [extensions-to-the-document-or-shadow-root-interface](https://drafts.csswg.org/cssom/#extensions-to-the-document-or-shadow-root-interface) | `dom/css/index.ts` | WPT: `css/cssom/CSSStyleSheet-constructable-cssRules.html`, `css/cssom/CSSStyleSheet-constructable-invalidation.html` +4 |
 | [idl-attribute-to-css-property](https://drafts.csswg.org/cssom/#idl-attribute-to-css-property) | `jest-dom/matchers/style.ts` | `jest-dom/to-have-style-names.test.ts` |
 | [insert-a-css-rule](https://drafts.csswg.org/cssom/#insert-a-css-rule) | `dom/css/cssom.ts` | `dom/css/cssom-stylesheet.test.ts`; WPT: `css/cssom/at-namespace.html` |
@@ -1518,7 +1518,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 
 ## CSS: css-syntax
 
-<https://drafts.csswg.org/css-syntax/> — 33 sections implemented, 13 tested, 0 by WPT only, 20 untested.
+<https://drafts.csswg.org/css-syntax/> — 33 sections implemented, 14 tested, 0 by WPT only, 19 untested.
 
 | Section | Implemented in | Tests |
 | --- | --- | --- |
@@ -1547,7 +1547,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [parse-block-contents](https://drafts.csswg.org/css-syntax/#parse-block-contents) | `dom/css/parser.ts` | **untested** |
 | [parse-rule](https://drafts.csswg.org/css-syntax/#parse-rule) | `dom/css/parser.ts` | **untested** |
 | [parse-stylesheet](https://drafts.csswg.org/css-syntax/#parse-stylesheet) | `dom/css/parser.ts` | **untested** |
-| [parsing](https://drafts.csswg.org/css-syntax/#parsing) | `dom/css/parser.ts` | **untested** |
+| [parsing](https://drafts.csswg.org/css-syntax/#parsing) | `dom/css/parser.ts` | `dom/css/style-element-appends.test.ts` |
 | [serializing-anb](https://drafts.csswg.org/css-syntax/#serializing-anb) | `dom/selectors/serialize.ts` | `dom/selectors/parser.test.ts` |
 | [starts-with-a-number](https://drafts.csswg.org/css-syntax/#starts-with-a-number) | `dom/css/tokenizer.ts` | **untested** |
 | [starts-with-a-valid-escape](https://drafts.csswg.org/css-syntax/#starts-with-a-valid-escape) | `dom/css/tokenizer.ts` | **untested** |
@@ -1763,7 +1763,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [defaulting-keywords](https://drafts.csswg.org/css-cascade/#defaulting-keywords) | `dom/css/cascade.ts` | `dom/css/computed-values.test.ts` |
 | [dom-cssscoperule-end](https://drafts.csswg.org/css-cascade/#dom-cssscoperule-end) | `dom/css/cssom.ts` | **untested** |
 | [dom-cssscoperule-start](https://drafts.csswg.org/css-cascade/#dom-cssscoperule-start) | `dom/css/cssom.ts` | **untested** |
-| [inheriting](https://drafts.csswg.org/css-cascade/#inheriting) | `dom/css/cascade.ts`, `dom/css/properties.ts` | `dom/css/cascade-matching-caches.test.ts`, `dom/css/computed-values.test.ts`, `dom/css/properties.test.ts` |
+| [inheriting](https://drafts.csswg.org/css-cascade/#inheriting) | `dom/css/cascade.ts`, `dom/css/properties.ts` | `dom/css/cascade-matching-caches.test.ts`, `dom/css/computed-values.test.ts`, `dom/css/inherited-memo.test.ts`, `dom/css/properties.test.ts` |
 | [layer-apis](https://drafts.csswg.org/css-cascade/#layer-apis) | `dom/css/cssom.ts` | `dom/css/cssom-stylesheet.test.ts` |
 | [legacy-name-alias](https://drafts.csswg.org/css-cascade/#legacy-name-alias) | `dom/css/properties.ts` | `dom/css/properties.test.ts` |
 | [revert-layer](https://drafts.csswg.org/css-cascade/#revert-layer) | `dom/css/cascade.ts` | `dom/css/computed-values.test.ts` |
@@ -1947,7 +1947,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [outer-role](https://drafts.csswg.org/css-display/#outer-role) | `dom/css/layout.ts` | **untested** |
 | [the-display-properties](https://drafts.csswg.org/css-display/#the-display-properties) | `aria/style.ts`, `dom/css/values.ts` | **untested** |
 | [valdef-display-none](https://drafts.csswg.org/css-display/#valdef-display-none) | `dom/css/cascade.ts` | `dom/css/computed-fast-paths.test.ts` |
-| [visibility](https://drafts.csswg.org/css-display/#visibility) | `aria/style.ts` | `aria/is-inaccessible.test.ts`, `aria/tree-exclusion.test.ts`, `dom/css/computed-fast-paths.test.ts` |
+| [visibility](https://drafts.csswg.org/css-display/#visibility) | `aria/style.ts` | `aria/is-inaccessible.test.ts`, `aria/tree-exclusion.test.ts`, `dom/css/computed-fast-paths.test.ts`, `dom/css/inherited-memo.test.ts` |
 
 ## CSS: css-fonts
 
