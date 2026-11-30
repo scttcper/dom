@@ -12,7 +12,7 @@ import { Text, Comment, CDATASection, ProcessingInstruction } from "./CharacterD
 import { DocumentFragment } from "./DocumentFragment.ts";
 import { DocumentType } from "./DocumentType.ts";
 import { Attr } from "./Attr.ts";
-import { ceReactionsPending, createElementImplSync, createHtmlElementByTag, flushCEReactions } from "./create.ts";
+import { ceReactionsPending, createElementImplSync, createHtmlWrapperByTag, flushCEReactions } from "./create.ts";
 import {
   addToElementIndex,
   removeFromElementIndex,
@@ -357,7 +357,7 @@ export class Document extends Node {
   createElement(localName: string, _options?: string | ElementCreationOptions): Element {
     if (this[$isHTML] && _options === undefined && typeof localName === "string") {
       const tag = tagId(localName);
-      if (tag !== 0) return createHtmlElementByTag(this, localName, tag).node as Element;
+      if (tag !== 0) return createHtmlWrapperByTag(this, localName, tag);
     }
     let name = String(localName);
     if (!isValidElementLocalName(name)) {

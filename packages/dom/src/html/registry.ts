@@ -12,9 +12,10 @@
 // wires the html area into the window (customElements).
 
 import { HTML_NS, MATHML_NS, SVG_NS } from "../nodes/constants.ts";
+import type { Document } from "../nodes/Document.ts";
 import { Element } from "../nodes/Element.ts";
-import { setElementClassLookup, setHtmlTagLookup, type ElementConstructor } from "../nodes/create.ts";
-import { tagId, UPPER_TAG_NAMES } from "../nodes/tags.ts";
+import { setElementClassLookup, setHtmlTagFactory, type ElementConstructor } from "../nodes/create.ts";
+import { T, tagId, UPPER_TAG_NAMES } from "../nodes/tags.ts";
 import { HTMLElement } from "./HTMLElement.ts";
 import * as E from "./elements.ts";
 import { HTMLAnchorElement, HTMLAreaElement } from "./anchor.ts";
@@ -33,7 +34,16 @@ import {
   svgElements,
 } from "./SVGElement.ts";
 import { MathMLElement } from "./MathMLElement.ts";
-import { formElementClasses } from "./forms/index.ts";
+import {
+  formElementClasses,
+  HTMLButtonElement,
+  HTMLFormElement,
+  HTMLInputElement,
+  HTMLLabelElement,
+  HTMLOptionElement,
+  HTMLSelectElement,
+  HTMLTextAreaElement,
+} from "./forms/index.ts";
 import { installCommandInvoker, installPopoverInvoker } from "./invokers.ts";
 import { customElementRegistryFor, isValidCustomElementName } from "./custom-elements.ts";
 import { windowHooks } from "../window/hooks.ts";
@@ -149,8 +159,74 @@ for (const [name, C] of html) {
   if (id !== 0) htmlByTag[id] = C;
 }
 
+/** Monomorphic factory for common HTML tags so V8 inlines constructors instead of megamorphic `new Ctor()`. */
+function createHtmlByTag(doc: Document, localName: string, tag: number): Element {
+  switch (tag) {
+    case T.div:
+      return new E.HTMLDivElement(doc, localName, HTML_NS, null);
+    case T.span:
+      return new E.HTMLSpanElement(doc, localName, HTML_NS, null);
+    case T.p:
+      return new E.HTMLParagraphElement(doc, localName, HTML_NS, null);
+    case T.a:
+      return new HTMLAnchorElement(doc, localName, HTML_NS, null);
+    case T.li:
+      return new E.HTMLLIElement(doc, localName, HTML_NS, null);
+    case T.ul:
+      return new E.HTMLUListElement(doc, localName, HTML_NS, null);
+    case T.button:
+      return new HTMLButtonElement(doc, localName, HTML_NS, null);
+    case T.input:
+      return new HTMLInputElement(doc, localName, HTML_NS, null);
+    case T.label:
+      return new HTMLLabelElement(doc, localName, HTML_NS, null);
+    case T.form:
+      return new HTMLFormElement(doc, localName, HTML_NS, null);
+    case T.select:
+      return new HTMLSelectElement(doc, localName, HTML_NS, null);
+    case T.option:
+      return new HTMLOptionElement(doc, localName, HTML_NS, null);
+    case T.textarea:
+      return new HTMLTextAreaElement(doc, localName, HTML_NS, null);
+    case T.tr:
+      return new E.HTMLTableRowElement(doc, localName, HTML_NS, null);
+    case T.td:
+    case T.th:
+      return new E.HTMLTableCellElement(doc, localName, HTML_NS, null);
+    case T.img:
+      return new E.HTMLImageElement(doc, localName, HTML_NS, null);
+    case T.br:
+      return new E.HTMLBRElement(doc, localName, HTML_NS, null);
+    case T.h1:
+    case T.h2:
+    case T.h3:
+    case T.h4:
+    case T.h5:
+    case T.h6:
+      return new E.HTMLHeadingElement(doc, localName, HTML_NS, null);
+    case T.section:
+    case T.main:
+    case T.header:
+    case T.footer:
+    case T.nav:
+    case T.article:
+    case T.aside:
+    case T.strong:
+    case T.em:
+    case T.small:
+    case T.b:
+    case T.i:
+    case T.code:
+      return new HTMLElement(doc, localName, HTML_NS, null);
+    default: {
+      const Ctor = htmlByTag[tag] ?? E.HTMLUnknownElement;
+      return new Ctor(doc, localName, HTML_NS, null);
+    }
+  }
+}
+
 setElementClassLookup(elementClassFor);
-setHtmlTagLookup(htmlByTag);
+setHtmlTagFactory(createHtmlByTag);
 
 // --- interface queries for the custom element constructor steps -----------------------------
 

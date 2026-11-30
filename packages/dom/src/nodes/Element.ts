@@ -4,7 +4,7 @@ import { ELEMENT_NODE, F_CLASS_ATTR, F_CUSTOM, F_HAS_SHADOW, F_HTML, HTML_NS } f
 import type { Document } from "./Document.ts";
 import { htmlUppercasedQualifiedName, Node } from "./Node.ts";
 import type { NodeImpl } from "./NodeImpl.ts";
-import { T, consumePendingTag, isTableCollapseTag } from "./tags.ts";
+import { T, TABLE_COLLAPSE, consumePendingTag } from "./tags.ts";
 import { argumentsRequired } from "../webidl-runtime.ts";
 import {
   asciiLowercase,
@@ -97,7 +97,7 @@ export class Element extends Node {
       if (doc[$isHTML]) impl.flags |= F_HTML;
       const tag = consumePendingTag(localName);
       impl.tag = tag;
-      if (isTableCollapseTag(tag)) doc[$tableCollapseTagSeen] = true;
+      if (TABLE_COLLAPSE[tag] === 1) doc[$tableCollapseTagSeen] = true;
       if (tag === 0 && isPotentialCustomElementName(localName)) impl.flags |= F_CUSTOM;
     }
   }
@@ -190,7 +190,7 @@ export class Element extends Node {
   }
 
   getAttribute(qualifiedName: string): string | null {
-    return getAttribute(this[$impl], String(qualifiedName));
+    return getAttribute(this[$impl], typeof qualifiedName === "string" ? qualifiedName : String(qualifiedName));
   }
 
   getAttributeNS(namespace: string | null, localName: string): string | null {
@@ -199,7 +199,11 @@ export class Element extends Node {
   }
 
   setAttribute(qualifiedName: string, value: string): void {
-    setAttribute(this[$impl], String(qualifiedName), String(value));
+    setAttribute(
+      this[$impl],
+      typeof qualifiedName === "string" ? qualifiedName : String(qualifiedName),
+      typeof value === "string" ? value : String(value),
+    );
   }
 
   /** https://dom.spec.whatwg.org/#dom-element-setattributens */

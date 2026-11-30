@@ -186,7 +186,7 @@ function isAsciiAlnum(c: number): boolean {
 }
 
 function isWs(c: number): boolean {
-  return c === 32 || c === 10 || c === 9 || c === 12;
+  return c <= 32 && (c === 32 || c === 10 || c === 9 || c === 12);
 }
 
 function lower(c: number): number {
@@ -414,7 +414,10 @@ export class Tokenizer {
         if (id === 0) break;
         if (tagHashes[id] === h) {
           const known = TAG_NAMES[id];
-          if (known.length === n && (n <= 4 || src.startsWith(known, start))) {
+          if (
+            known.length === n &&
+            (n <= 4 || (n === 5 ? src.charCodeAt(start) === known.charCodeAt(0) : src.startsWith(known, start)))
+          ) {
             this.name = known;
             this.tagId = id;
             return;
@@ -456,7 +459,10 @@ export class Tokenizer {
         if (id === 0) break;
         if (attrHashes[id] === h) {
           const known = ATTR_NAMES[id];
-          if (known.length === n && (n <= 4 || src.startsWith(known, start))) {
+          if (
+            known.length === n &&
+            (n <= 4 || (n === 5 ? src.charCodeAt(start) === known.charCodeAt(0) : src.startsWith(known, start)))
+          ) {
             name = known;
             attrId = id;
             break;
@@ -480,10 +486,12 @@ export class Tokenizer {
     }
     const names = this.attrNames;
     const count = this.attrCount;
-    for (let i = 0; i < count; i++) {
-      if (names[i] === name) {
-        this.dropAttr = true;
-        return;
+    if (count !== 0) {
+      for (let i = 0; i < count; i++) {
+        if (names[i] === name) {
+          this.dropAttr = true;
+          return;
+        }
       }
     }
     this.dropAttr = false;
@@ -721,28 +729,50 @@ export class Tokenizer {
               const p1 = pos + 1;
               if (p1 < len) {
                 const c1 = src.charCodeAt(p1);
-                if ((c1 >= 97 && c1 <= 122) || (c1 >= 65 && c1 <= 90)) {
+                if (c1 >= 97 && c1 <= 122) {
                   this.isEndTag = false;
                   this.selfClosing = false;
                   this.attrCount = 0;
                   this.nameStart = p1;
-                  this.nameHash = 0;
+                  this.nameHash = c1;
                   this.nameFix = false;
-                  this.pos = p1;
+                  this.pos = p1 + 1;
+                  this.state = S_TAG_NAME;
+                  break;
+                }
+                if (c1 >= 65 && c1 <= 90) {
+                  this.isEndTag = false;
+                  this.selfClosing = false;
+                  this.attrCount = 0;
+                  this.nameStart = p1;
+                  this.nameHash = c1 + 32;
+                  this.nameFix = true;
+                  this.pos = p1 + 1;
                   this.state = S_TAG_NAME;
                   break;
                 }
                 if (c1 === 47 && p1 + 1 < len) {
                   const p2 = p1 + 1;
                   const c2 = src.charCodeAt(p2);
-                  if ((c2 >= 97 && c2 <= 122) || (c2 >= 65 && c2 <= 90)) {
+                  if (c2 >= 97 && c2 <= 122) {
                     this.isEndTag = true;
                     this.selfClosing = false;
                     this.attrCount = 0;
                     this.nameStart = p2;
-                    this.nameHash = 0;
+                    this.nameHash = c2;
                     this.nameFix = false;
-                    this.pos = p2;
+                    this.pos = p2 + 1;
+                    this.state = S_TAG_NAME;
+                    break;
+                  }
+                  if (c2 >= 65 && c2 <= 90) {
+                    this.isEndTag = true;
+                    this.selfClosing = false;
+                    this.attrCount = 0;
+                    this.nameStart = p2;
+                    this.nameHash = c2 + 32;
+                    this.nameFix = true;
+                    this.pos = p2 + 1;
                     this.state = S_TAG_NAME;
                     break;
                   }
@@ -770,7 +800,7 @@ export class Tokenizer {
             // Fast scan of ordinary characters.
             while (pos < len) {
               const d = src.charCodeAt(pos);
-              if (d === 60 || d === 38 || d === 0) break;
+              if (d <= 60 && (d === 60 || d === 38 || d === 0)) break;
               pos++;
             }
           }
@@ -837,6 +867,11 @@ export class Tokenizer {
               break;
             }
             const c = src.charCodeAt(pos);
+            if (c >= 97 && c <= 122) {
+              h = (Math.imul(h, 131) + c) | 0;
+              pos++;
+              continue;
+            }
             if (c === 62 || c === 47 || isWs(c)) {
               this.nameHash = h;
               this.finishTagName(pos);
@@ -890,6 +925,11 @@ export class Tokenizer {
           let h = this.nameHash;
           for (;;) {
             const c = pos < len ? src.charCodeAt(pos) : -1;
+            if ((c >= 97 && c <= 122) || c === 45) {
+              h = (Math.imul(h, 131) + c) | 0;
+              pos++;
+              continue;
+            }
             if (c === 61) {
               this.nameHash = h;
               this.finishAttrName(pos);

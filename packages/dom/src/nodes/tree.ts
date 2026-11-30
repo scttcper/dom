@@ -307,21 +307,69 @@ export function insert(node: NodeImpl, parent: NodeImpl, child: NodeImpl | null,
     !parent.doc[$externalFormNames]?.groups.size
   ) {
     const doc = parent.doc;
+    if (doc[$nameBlanked] !== null) {
+      doc[$nameBlanked] = null;
+      doc[$controlNamesVersion]++;
+    }
     const connected = (parent.flags & F_CONNECTED) !== 0;
-    const first = node.first;
+    const first = node.first!;
+    const last = node.last!;
     node.first = null;
     node.last = null;
     node.childCount = 0;
-    for (let c = first; c !== null; c = c.next) c.parent = null;
-    const bit = count > 1 && child !== null ? suspendChildList(parent) : 0;
-    for (let c = first; c !== null;) {
-      const next = c.next;
-      c.prev = null;
-      c.next = null;
-      insertOne(c, parent, child, doc, connected);
-      c = next;
+    if (child === null && (parent.flags & F_CHILD_LIST) === 0 && node.doc === doc) {
+      if (!connected) {
+        // Detached parent: splice the entire sibling chain in O(1).
+        const prevLast = parent.last;
+        if (prevLast === null) {
+          parent.first = first;
+        } else {
+          prevLast.next = first;
+          first.prev = prevLast;
+        }
+        parent.last = last;
+        parent.childCount += count;
+        for (let c: NodeImpl | null = first; c !== null; c = c.next) c.parent = parent;
+      } else {
+        // Connected parent: link and connect each child in order so hooks (e.g. <details name>)
+        // never observe later fragment siblings before their turn, while sharing one try/finally.
+        const outer = connecting;
+        try {
+          for (let c: NodeImpl | null = first; c !== null;) {
+            const next: NodeImpl | null = c.next;
+            const prevLast = parent.last;
+            c.parent = parent;
+            c.prev = prevLast;
+            c.next = null;
+            if (prevLast === null) parent.first = c;
+            else prevLast.next = c;
+            parent.last = c;
+            parent.childCount++;
+            if (c.first === null && (c.flags & (F_CONNECT_HOOK | F_HAS_SHADOW)) === 0) {
+              c.flags |= F_CONNECTED;
+              if (c.type === ELEMENT_NODE && c.id !== "") doc._idAdd(c);
+            } else {
+              connecting = c;
+              connectNodes(c, doc);
+            }
+            c = next;
+          }
+        } finally {
+          connecting = outer;
+        }
+      }
+    } else {
+      for (let c: NodeImpl | null = first; c !== null; c = c.next) c.parent = null;
+      const bit = count > 1 && child !== null ? suspendChildList(parent) : 0;
+      for (let c: NodeImpl | null = first; c !== null;) {
+        const next: NodeImpl | null = c.next;
+        c.prev = null;
+        c.next = null;
+        insertOne(c, parent, child, doc, connected);
+        c = next;
+      }
+      resumeChildList(parent, bit);
     }
-    resumeChildList(parent, bit);
     childrenChanged(parent);
     doc[$version]++;
     doc[$treeVersion]++;
@@ -785,9 +833,7 @@ export function tryAppendElements(nodes: readonly unknown[], parent: NodeImpl): 
       c === parent ||
       c.parent !== null ||
       c.doc !== doc ||
-      c.type === DOCUMENT_FRAGMENT_NODE ||
-      c.type === DOCUMENT_TYPE_NODE ||
-      c.type === DOCUMENT_NODE ||
+      (c.type !== ELEMENT_NODE && c.type !== TEXT_NODE && c.type !== COMMENT_NODE) ||
       ((c.first !== null || (c.flags & F_HAS_SHADOW) !== 0 || c.tag === T.template) &&
         isHostIncludingInclusiveAncestor(c, parent))
     ) {

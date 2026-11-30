@@ -343,3 +343,79 @@ describe("DocumentFragment host — https://dom.spec.whatwg.org/#concept-documen
     },
   );
 });
+
+describe("fast-path spec edge cases (append, replaceAll, fragment splice, lazy labels)", () => {
+  differential("ParentNode.append rejects Attr and ancestors and handles duplicate arguments per spec", (w) => {
+    const d = w.document;
+    const p = d.createElement("div");
+    const a = d.createElement("a");
+    const b = d.createElement("b");
+    const attrNode = d.createAttribute("x");
+    const attrErr = tryName(() => p.append(a, attrNode));
+    const afterAttrErr = p.childNodes.length;
+    p.append(a, b);
+    const selfErr = tryName(() => a.append(b, p));
+    const p2 = d.createElement("div");
+    const c = d.createElement("i");
+    p2.append(c, c);
+    return {
+      attrErr,
+      afterAttrErr,
+      selfErr,
+      dupCount: p2.childNodes.length,
+      dupTag: p2.firstChild?.localName,
+    };
+  });
+
+  differential(
+    "replaceAll and spliced fragment insert preserve child reuse, live collections, and radio groups",
+    (w) => {
+      const d = w.document;
+      const host = d.createElement("div");
+      d.body.append(host);
+      const [a, b, c] = ["a", "b", "c"].map((t) => d.createElement(t));
+      host.append(a, b, c);
+      host.replaceChildren(b);
+      const afterReuse = [...host.children].map((n: AnyWindow) => n.localName);
+
+      const frag = d.createDocumentFragment();
+      const r1 = d.createElement("input");
+      r1.type = "radio";
+      r1.name = "g";
+      r1.setAttribute("checked", "");
+      const r2 = d.createElement("input");
+      r2.type = "radio";
+      r2.name = "g";
+      r2.setAttribute("checked", "");
+      frag.append(r1, r2);
+      const fragKids = frag.children;
+      const beforeFragLen = fragKids.length;
+      host.appendChild(frag);
+      return {
+        afterReuse,
+        beforeFragLen,
+        afterFragLen: fragKids.length,
+        radios: [r1.checked, r2.checked],
+        connected: [r1.isConnected, r2.isConnected],
+      };
+    },
+  );
+
+  differential("lazy label[for] index stays accurate across dynamic mutations and non-HTML labels", (w) => {
+    const d = w.document;
+    const wrap = d.createElement("div");
+    wrap.innerHTML = '<label for="t1">L1</label><input id="t1"><label for="t2">L2</label>';
+    d.body.append(wrap);
+    const svgLabel = d.createElementNS("http://www.w3.org/2000/svg", "label");
+    svgLabel.setAttribute("for", "t1");
+    wrap.append(svgLabel);
+    const input = d.getElementById("t1");
+    const first = [...input.labels].map((l: AnyWindow) => l.textContent);
+    const l2 = wrap.querySelector('label[for="t2"]');
+    l2.htmlFor = "t1";
+    const second = [...input.labels].map((l: AnyWindow) => l.textContent);
+    l2.remove();
+    const third = [...input.labels].map((l: AnyWindow) => l.textContent);
+    return { first, second, third };
+  });
+});

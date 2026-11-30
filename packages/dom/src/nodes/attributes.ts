@@ -278,10 +278,35 @@ export function hasAttr(el: NodeImpl, lowerName: string): boolean {
   return attr(el, lowerName) !== null;
 }
 
+const SP_ID = 1;
+const SP_CLASS = 2;
+const SP_STYLE = 4;
+const SP_NAME = 8;
+const SP_FORM = 16;
+
+function specialAttr(name: string): number {
+  switch (name) {
+    case "id":
+      return SP_ID;
+    case "class":
+      return SP_CLASS;
+    case "style":
+      return SP_STYLE;
+    case "name":
+      return SP_NAME;
+    case "form":
+      return SP_FORM;
+    default:
+      return 0;
+  }
+}
+
 interface AttrNameMeta {
   lower: string;
   lowerFlag: number;
   exactFlag: number;
+  lowerSpecial: number;
+  exactSpecial: number;
 }
 
 // Only strings are retained: repeated property setting reuses validated, normalized names and presence flags.
@@ -296,16 +321,59 @@ export function setAttribute(el: NodeImpl, qualifiedName: string, value: string)
     }
     const lower = asciiLowercase(qualifiedName);
     const lowerFlag = prefixFlag(lower);
-    meta = { lower, lowerFlag, exactFlag: lower === qualifiedName ? lowerFlag : prefixFlag(qualifiedName) };
+    const lowerSpecial = specialAttr(lower);
+    const same = lower === qualifiedName;
+    meta = {
+      lower,
+      lowerFlag,
+      exactFlag: same ? lowerFlag : prefixFlag(qualifiedName),
+      lowerSpecial,
+      exactSpecial: same ? lowerSpecial : specialAttr(qualifiedName),
+    };
     if (attributeNames.size === 1024) attributeNames.clear();
     attributeNames.set(qualifiedName, meta);
   }
   const html = (el.flags & F_HTML) !== 0;
   const name = html ? meta.lower : qualifiedName;
-  const existing = findAttributeByName(el, name);
-  if (existing === null)
+  const special = html ? meta.lowerSpecial : meta.exactSpecial;
+  const attrs = el.attrs;
+  let existing: AttrRecord | null = null;
+  if (attrs !== null) {
+    if (special === SP_STYLE && (el.flags & F_STYLE_DIRTY) !== 0) syncStyleAttribute(el);
+    for (let i = 0; i < attrs.length; i++) {
+      const a = attrs[i];
+      const r = a.rare;
+      if ((r === null ? a.localName : r.name) === name) {
+        existing = a;
+        break;
+      }
+    }
+  }
+  if (existing === null) {
     appendAttributeWithFlag(el, new AttrRecord(name, value, null, null), html ? meta.lowerFlag : meta.exactFlag);
-  else changeAttribute(el, existing, value);
+    return;
+  }
+  // Fast update path for plain / class attributes with no namespace, observers, slots, or element hooks.
+  if (
+    existing.rare === null &&
+    (special === 0 || special === SP_CLASS) &&
+    activeObservers === 0 &&
+    slotAssignmentActive === 0 &&
+    (el.flags & F_ATTR_HOOK) === 0 &&
+    !ceReactionsPending
+  ) {
+    existing.value = value;
+    if (special === SP_CLASS) {
+      el.classes = null;
+      el.doc[$version]++;
+    } else {
+      const doc = el.doc;
+      doc[$version]++;
+      if (styleRecordsCached && styleBlindAttribute(doc, name)) doc[$benign]++;
+    }
+    return;
+  }
+  changeAttribute(el, existing, value);
 }
 
 /** https://dom.spec.whatwg.org/#concept-element-attributes-change */

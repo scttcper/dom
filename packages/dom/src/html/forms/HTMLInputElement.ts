@@ -1062,13 +1062,16 @@ export class HTMLInputElement extends HTMLElement {
 
   /** https://html.spec.whatwg.org/#the-input-element:concept-node-clone-ext */
   override _cloningSteps(copy: Element): void {
-    const c = copy as HTMLInputElement;
-    c[$control].value = this[$control].value;
-    c[$control].dirtyValue = this[$control].dirtyValue;
-    c[$control].checked = this._checkedness();
-    c[$control].checkedSet = true;
-    c[$control].dirtyChecked = this[$control].dirtyChecked;
-    c[$control].indeterminate = this[$control].indeterminate;
+    const src = this[$control];
+    const dst = (copy as HTMLInputElement)[$control];
+    dst.value = src.value;
+    dst.dirtyValue = src.dirtyValue;
+    if (src.checkedSet || src.dirtyChecked) {
+      dst.checked = this._checkedness();
+      dst.checkedSet = true;
+      dst.dirtyChecked = src.dirtyChecked;
+    }
+    dst.indeterminate = src.indeterminate;
   }
 
   // --- activation behavior (https://dom.spec.whatwg.org/#concept-event-dispatch) --------------

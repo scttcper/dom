@@ -43,7 +43,7 @@ export const UPPER_TAG_NAMES: readonly string[] = NAMES.map((n) => n.toUpperCase
 /** `T.button === tagId("button")`, for readable switches: `case T.button:`. */
 export const T = Object.fromEntries(NAMES.map((n, i) => [n, i])) as { readonly [K in Exclude<TagName, "">]: number };
 
-const TABLE_COLLAPSE = new Uint8Array(NAMES.length);
+export const TABLE_COLLAPSE = new Uint8Array(NAMES.length);
 TABLE_COLLAPSE[T.colgroup] = 1;
 TABLE_COLLAPSE[T.col] = 1;
 TABLE_COLLAPSE[T.thead] = 1;
