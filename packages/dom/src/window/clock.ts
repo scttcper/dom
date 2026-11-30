@@ -220,6 +220,8 @@ export class VirtualClock {
   declare driverScheduled: boolean;
   /** The driver's next turn is a queued immediate (not the 1 ms timer it waits on during I/O). */
   declare driverImmediate: boolean;
+  /** Pending yieldZeroDelay immediate turns belonging to this clock. */
+  declare yieldImmediates: number;
   declare idleTurns: number;
   declare disposed: boolean;
   /**
@@ -245,6 +247,7 @@ export class VirtualClock {
     this.continuation = false;
     this.driverScheduled = false;
     this.driverImmediate = false;
+    this.yieldImmediates = 0;
     this.idleTurns = 0;
     this.disposed = false;
     this.ioTypes = [];
@@ -579,9 +582,9 @@ export class VirtualClock {
     hostSetImmediate(this.driverTurn);
   }
 
-  /** Immediates this clock has queued itself: the driver's next turn and a due-timer continuation. */
+  /** Immediates this clock has queued itself: the driver's next turn, a due-timer continuation, and yield turns. */
   get ownImmediates(): number {
-    return (this.driverImmediate ? 1 : 0) + (this.continuation ? 1 : 0);
+    return (this.driverImmediate ? 1 : 0) + (this.continuation ? 1 : 0) + this.yieldImmediates;
   }
 
   /**
@@ -625,7 +628,7 @@ export class VirtualClock {
       this.fireNext();
     } finally {
       // A throwing callback (an uncaught exception for Node) must not stop the skipping.
-      this.kickDriver();
+      if (this.heap.length > 0) this.kickDriver();
     }
   };
 
@@ -900,13 +903,29 @@ function realTurn(resolve: () => void): void {
   });
 }
 
+/** Bound on immediate turns yieldZeroDelay waits through before falling back to a real 0 ms timer. */
+const MAX_YIELD_IMMEDIATE_TURNS = 20;
+/** Wall-clock cap (ms) on waiting through foreign immediates in yieldZeroDelay before falling back. */
+const MAX_YIELD_IMMEDIATE_MS = 10;
+
+function yieldTurn(clock: VirtualClock, resolve: () => void): void {
+  clock.yieldImmediates++;
+  hostSetImmediate(() => {
+    clock.yieldImmediates--;
+    lastLoopTurn = realNow();
+    resolve();
+  });
+}
+
 /**
  * A 0 ms macrotask yield on the active skipping clock (user-event's `yieldBetweenActions` and
  * RTL's `finishAsyncWrapper`). Drains microtasks and nextTicks, flushes any earlier due
  * user-agent task (such as `selectionchange`) as its own macrotask, advances virtual time by
  * 1 ms, and avoids spinning libuv turns while the loop is idle. Takes one real `setImmediate`
- * turn every MAX_TURNLESS_MS so Node's timers and IPC are never starved, and falls back to
- * `onFallback` (or a clock 0 ms timer) when foreign immediates, I/O, or an app timer are due.
+ * turn every MAX_TURNLESS_MS so Node's timers and IPC are never starved, yields through queued
+ * foreign immediates (such as React's post-commit passive-effects turn) in the same check phase
+ * without scheduling a 0 ms timer and two extra idle driver turns, and falls back to `onFallback`
+ * (or a clock 0 ms timer) when I/O, an app timer, or a self-rescheduling immediate loop is active.
  */
 export function yieldZeroDelay(resolve: (tookRealTurn: boolean) => void, onFallback?: () => void): void {
   const clock = activeClock;
@@ -915,11 +934,13 @@ export function yieldZeroDelay(resolve: (tookRealTurn: boolean) => void, onFallb
     else realTurn(() => resolve(true));
     return;
   }
+  const startReal = realNow();
   const targetDue = clock.now() + 1;
   const cutoffSeq = clock.seq++;
   let advanced = false;
   // Whether the microtasks and ticks queued so far have had a second round to run (see step).
   let drained = false;
+  let immediateTurns = 0;
   const fallback = (): void => {
     if (onFallback !== undefined) onFallback();
     else if (activeClock === clock && !clock.disposed)
@@ -952,15 +973,25 @@ export function yieldZeroDelay(resolve: (tookRealTurn: boolean) => void, onFallb
       return;
     }
     if (realNow() - lastLoopTurn > MAX_TURNLESS_MS) {
-      realTurn(step);
+      yieldTurn(clock, step);
       return;
     }
-    if (clock.busy(clock.ownImmediates) !== null) {
+    const busy = clock.busy(clock.ownImmediates);
+    if (busy === "immediate") {
+      if (immediateTurns < MAX_YIELD_IMMEDIATE_TURNS && realNow() - startReal < MAX_YIELD_IMMEDIATE_MS) {
+        immediateTurns++;
+        yieldTurn(clock, step);
+        return;
+      }
+      fallback();
+      return;
+    }
+    if (busy !== null) {
       fallback();
       return;
     }
     if (!firstDueBeforeUs) {
-      if (!advanced) {
+      if (!advanced && (first === undefined || first.due > clock.now() + 1)) {
         clock.skipped += 1;
       } else {
         const gap = targetDue - clock.now();

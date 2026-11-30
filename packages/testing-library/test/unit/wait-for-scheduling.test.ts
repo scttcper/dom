@@ -36,6 +36,21 @@ describe("waitFor — https://testing-library.com/docs/dom-testing-library/api-a
     await expect(result).resolves.toBe("ready");
     expect(checksAfterFirstTick).toBe(2);
   });
+
+  test("when interval and timeout both clamp to the same 1 ms tick, the timeout still fires first", async () => {
+    controlPollingClock();
+    const callback = vi.fn<() => string>(() => {
+      throw new Error("not ready");
+    });
+    const outcome = waitFor(callback, { interval: 0, timeout: 0.5, onTimeout: (error) => error });
+    // Prevent unhandled rejection before the assertion attaches.
+    outcome.catch(() => {});
+
+    vi.advanceTimersByTime(1);
+
+    await expect(outcome).rejects.toThrow("not ready");
+    expect(callback).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("waitForElementToBeRemoved — https://testing-library.com/docs/dom-testing-library/api-async/#waitforelementtoberemoved", () => {

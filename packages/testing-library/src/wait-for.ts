@@ -104,9 +104,12 @@ function waitForImpl<T>(
     let finished = false;
     let promiseStatus = "idle";
 
-    const overallTimeoutTimer = setTimeout(handleTimeout, timeout);
+    let overallTimeoutTimer: ReturnType<typeof setTimeout>;
+    const intervalBeforeTimeout =
+      !usingJestFakeTimers && Math.max(1, Number(interval) || 0) < Math.max(1, Number(timeout) || 0);
 
     if (usingJestFakeTimers) {
+      overallTimeoutTimer = setTimeout(handleTimeout, timeout);
       const { unstable_advanceTimersWrapper: advanceTimersWrapper } = getConfig();
       if (firstPending !== undefined) {
         attachPending(firstPending);
@@ -153,7 +156,15 @@ function waitForImpl<T>(
       // context, so a traced query in the callback stays the waitFor/findBy span's child.
       const inSpan = span !== null ? AsyncLocalStorage.snapshot() : null;
       const onTick = inSpan === null ? checkRealTimersCallback : () => inSpan(checkRealTimersCallback);
-      intervalId = setInterval(onTick, interval);
+      // Schedule the shorter timer first so VirtualClock arms a single host timer instead of
+      // arming the timeout and immediately cancelling it for the shorter interval.
+      if (intervalBeforeTimeout) {
+        intervalId = setInterval(onTick, interval);
+        overallTimeoutTimer = setTimeout(handleTimeout, timeout);
+      } else {
+        overallTimeoutTimer = setTimeout(handleTimeout, timeout);
+        intervalId = setInterval(onTick, interval);
+      }
       const { MutationObserver } = getWindowFromNode(container);
       observer = new MutationObserver(onTick);
       observer.observe(container, mutationObserverOptions);
@@ -178,11 +189,19 @@ function waitForImpl<T>(
 
     function onDone(error: any, result: any) {
       finished = true;
-      clearTimeout(overallTimeoutTimer);
 
       if (!usingJestFakeTimers) {
-        clearInterval(intervalId);
+        // Clear the later timer first so VirtualClock only clears its host timer once.
+        if (intervalBeforeTimeout) {
+          clearTimeout(overallTimeoutTimer);
+          clearInterval(intervalId);
+        } else {
+          clearInterval(intervalId);
+          clearTimeout(overallTimeoutTimer);
+        }
         observer.disconnect();
+      } else {
+        clearTimeout(overallTimeoutTimer);
       }
 
       if (error) {

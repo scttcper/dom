@@ -427,6 +427,154 @@ describe("idle time skipping (timeSkip: true)", () => {
     expect(order).toEqual(["A", "wait over"]);
   });
 
+  test("yieldZeroDelay waits through queued foreign immediates (and immediates they queue) without falling back to a timer", async () => {
+    setup(true);
+    const clock = installed!.clock;
+    const order: string[] = [];
+    let skippedDuringImmediate = -1;
+    let fallbackCalled = false;
+    setImmediate(() => {
+      order.push("imm1");
+      skippedDuringImmediate = clock.skipped;
+      queueMicrotask(() => {
+        order.push("imm1-micro");
+        setImmediate(() => order.push("imm2"));
+      });
+    });
+    const tookFallback = await new Promise<boolean>((resolve) =>
+      yieldZeroDelay(resolve, () => {
+        fallbackCalled = true;
+        resolve(true);
+      }),
+    );
+    order.push("resolved");
+    expect(order).toEqual(["imm1", "imm1-micro", "imm2", "resolved"]);
+    expect(skippedDuringImmediate).toBe(0);
+    expect(fallbackCalled).toBe(false);
+    expect(tookFallback).toBe(false);
+    expect(clock.skipped).toBeGreaterThanOrEqual(1);
+    expect(clock.yieldImmediates).toBe(0);
+  });
+
+  test("yieldZeroDelay does not skip past a timer scheduled by a foreign immediate and resolves before that timer", async () => {
+    const g = setup(true);
+    const order: string[] = [];
+    let timerDueAtSchedule = 0;
+    let nowAtTimerFire = 0;
+    let fallbackCalled = false;
+    setImmediate(() => {
+      order.push("imm");
+      timerDueAtSchedule = g.performance.now() + 1;
+      g.setTimeout(() => {
+        nowAtTimerFire = g.performance.now();
+        order.push("later-timer");
+      }, 0);
+    });
+    await new Promise<void>((resolve) =>
+      yieldZeroDelay(
+        () => {
+          order.push("yield-done");
+          resolve();
+        },
+        () => {
+          fallbackCalled = true;
+          resolve();
+        },
+      ),
+    );
+    expect(fallbackCalled).toBe(false);
+    expect(order).toEqual(["imm", "yield-done"]);
+    await sleep(g, 5);
+    expect(order).toEqual(["imm", "yield-done", "later-timer"]);
+    expect(nowAtTimerFire).toBeGreaterThanOrEqual(timerDueAtSchedule);
+  });
+
+  test("concurrent yieldZeroDelay waits behind a foreign immediate settle without ping-ponging or falling back", async () => {
+    setup(true);
+    const clock = installed!.clock;
+    const order: string[] = [];
+    let fallbacks = 0;
+    setImmediate(() => order.push("imm"));
+    const waitOne = (label: string) =>
+      new Promise<boolean>((resolve) =>
+        yieldZeroDelay(
+          (tookFallback) => {
+            order.push(label);
+            resolve(tookFallback);
+          },
+          () => {
+            fallbacks++;
+            resolve(true);
+          },
+        ),
+      );
+    const results = await Promise.all([waitOne("w1"), waitOne("w2")]);
+    expect(order).toEqual(["imm", "w1", "w2"]);
+    expect(results).toEqual([false, false]);
+    expect(fallbacks).toBe(0);
+    expect(clock.yieldImmediates).toBe(0);
+  });
+
+  test("yieldZeroDelay still falls back when real I/O is active or opened by a foreign immediate", async () => {
+    setup(true);
+    const { createServer } = await import("node:net");
+    const server = createServer();
+    let fallbackCalled = false;
+    try {
+      setImmediate(() => {
+        server.listen(0);
+      });
+      await new Promise<void>((resolve) =>
+        yieldZeroDelay(
+          () => resolve(),
+          () => {
+            fallbackCalled = true;
+            resolve();
+          },
+        ),
+      );
+      expect(fallbackCalled).toBe(true);
+    } finally {
+      server.close();
+    }
+  });
+
+  test("yieldZeroDelay falls back instead of hanging when a foreign immediate self-reschedules indefinitely", async () => {
+    const g = setup(true);
+    let running = true;
+    let ticks = 0;
+    let fallbackCalled = false;
+    const spin = () => {
+      ticks++;
+      if (running) setImmediate(spin);
+    };
+    setImmediate(spin);
+    try {
+      await new Promise<void>((resolve) =>
+        yieldZeroDelay(
+          () => resolve(),
+          () => {
+            fallbackCalled = true;
+            g.setTimeout(() => resolve(), 0);
+          },
+        ),
+      );
+      expect(fallbackCalled).toBe(true);
+      expect(ticks).toBeGreaterThan(0);
+    } finally {
+      running = false;
+    }
+  });
+
+  test("driverTurn does not schedule another driver immediate after firing the last timer", async () => {
+    const g = setup(true);
+    const clock = installed!.clock;
+    await sleep(g, 50);
+    expect(clock.size).toBe(0);
+    expect(clock.driverScheduled).toBe(false);
+    expect(clock.driverImmediate).toBe(false);
+  });
+
   test("a finished user-agent task leaves the numeric timer index (clearTimeout by number), so it cannot keep its window", async () => {
     const g = setup(true);
     const clock = installed!.clock as unknown as { indexed: Map<number, unknown> | null };
