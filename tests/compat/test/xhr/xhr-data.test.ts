@@ -30,6 +30,10 @@ describe("Final encoding — https://xhr.spec.whatwg.org/#final-encoding", () =>
       };
     },
   );
+
+  differentialAsync("steps 3–4: an override MIME type without a charset keeps the response's charset", (w) =>
+    read(w, "data:text/plain;charset=windows-1251,caf%E9", "application/octet-stream"),
+  );
 });
 
 function getter(read: () => unknown): unknown {

@@ -15,9 +15,6 @@
  "html/dom/elements/global-attributes/custom-attrs.html": [
   "Setting an Element's dataset property should not interfere with namespaced attributes with same name"
  ],
- "html/dom/elements/global-attributes/dataset-delete.html": [
-  "Deleting element.dataset['-foo'] should not remove an attribute with name 'data--foo' should it exist."
- ],
  "html/dom/elements/global-attributes/dataset-prototype.html": [
   "Properties on Object.prototype should shine through."
  ],

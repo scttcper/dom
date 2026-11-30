@@ -60,7 +60,6 @@ describe("HTML §3.2.6 Global attributes (https://html.spec.whatwg.org/#global-a
     "html/dom/elements/global-attributes",
     {
       "custom-attrs.html": DATASET,
-      "dataset-delete.html": DATASET,
       "dataset-prototype.html": DATASET,
       "dataset.html": DATASET,
       "dir-auto-div-append-child.html": DIRECTIONALITY,

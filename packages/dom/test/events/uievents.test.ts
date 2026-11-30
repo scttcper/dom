@@ -27,6 +27,7 @@ import {
   ErrorEvent,
   Event,
   FocusEvent,
+  FormData,
   FormDataEvent,
   HashChangeEvent,
   InputEvent,
@@ -111,8 +112,13 @@ describe("subclass constructors — https://dom.spec.whatwg.org/#constructing-ev
     expect(() => new FormDataEvent("x", {} as never)).toThrow(TypeError);
     const p = Promise.resolve();
     expect(new PromiseRejectionEvent("x", { promise: p, reason: 1 }).promise).toBe(p);
-    const fd = {};
+  });
+
+  test("FormDataEventInit.formData must be a FormData (https://html.spec.whatwg.org/#the-formdataevent-interface)", () => {
+    const fd = new FormData();
     expect(new FormDataEvent("x", { formData: fd }).formData).toBe(fd);
+    expect(() => new FormDataEvent("x", { formData: {} as never })).toThrow(TypeError);
+    expect(() => new FormDataEvent("x", { formData: null as never })).toThrow(TypeError);
   });
 
   test("BeforeUnloadEvent and TouchList have no public constructor", () => {

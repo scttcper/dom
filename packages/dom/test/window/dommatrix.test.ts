@@ -372,10 +372,18 @@ describe("parse a string into an abstract matrix — https://drafts.csswg.org/ge
     expect(() => new DOMMatrix("scale(2)\u00a0")).toThrow(syntaxError);
   });
 
-  test("step 2: a function needs `(` right after its name and balanced parentheses", () => {
+  test("step 2: a function needs `(` right after its name, and `none` stands alone", () => {
     expect(() => new DOMMatrix("scale (2)")).toThrow(syntaxError);
-    expect(() => new DOMMatrix("scale(2")).toThrow(syntaxError);
     expect(() => new DOMMatrix("none scale(2)")).toThrow(syntaxError);
+  });
+
+  test("step 2: the end of input closes an open function (https://drafts.csswg.org/css-syntax-3/#consume-function)", () => {
+    expect(new DOMMatrix("scale(2").toString()).toBe(new DOMMatrix("scale(2)").toString());
+    expect(new DOMMatrix("translate(1px, 2px) rotate(90deg").toString()).toBe(
+      new DOMMatrix("translate(1px, 2px) rotate(90deg)").toString(),
+    );
+    // Only the last function can be open: a `)` missing earlier swallows what follows it.
+    expect(() => new DOMMatrix("scale(2 translate(1px)")).toThrow(syntaxError);
   });
 
   test("perspective(none) is the identity, and still makes the matrix 3D (https://drafts.csswg.org/css-transforms-2/#funcdef-perspective)", () => {

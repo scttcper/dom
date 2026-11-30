@@ -10,7 +10,7 @@
  * patterns of @testing-library/user-event (setData/getData, items.add(file), files, types).
  */
 import { describe, expect, test, vi } from "vitest";
-import { DataTransfer, DataTransferItem, DataTransferItemList } from "@ctrl/dom";
+import { createWindow, DataTransfer, DataTransferItem, DataTransferItemList } from "@ctrl/dom";
 
 describe("DataTransfer — https://html.spec.whatwg.org/#the-datatransfer-interface", () => {
   test("constructor: empty store, dropEffect none, effectAllowed uninitialized", () => {
@@ -89,8 +89,17 @@ describe("DataTransfer — https://html.spec.whatwg.org/#the-datatransfer-interf
     expect(dt.files).toEqual(["override"]);
   });
 
-  test("setDragImage is a no-op", () => {
-    expect(new DataTransfer().setDragImage({}, 0, 0)).toBeUndefined();
+  test("setDragImage(Element, long, long) converts its arguments and renders nothing (https://html.spec.whatwg.org/#dom-datatransfer-setdragimage)", () => {
+    const dt = new DataTransfer();
+    const image = createWindow().document.createElement("img");
+    expect(dt.setDragImage(image, 0, 0)).toBeUndefined();
+    expect(() => dt.setDragImage({} as never, 0, 0)).toThrow(
+      new TypeError("Failed to execute 'setDragImage' on 'DataTransfer': parameter 1 is not of type 'Element'."),
+    );
+    expect(() => dt.setDragImage(null as never, 0, 0)).toThrow(TypeError);
+    expect(() => (dt.setDragImage as (image: unknown) => void)(image)).toThrow(
+      new TypeError("Failed to execute 'setDragImage' on 'DataTransfer': 3 arguments required, but only 1 present."),
+    );
   });
 });
 

@@ -22,14 +22,14 @@ spec, `wai-aria-1.2` is `aria`), and links without a fragment are ignored. Secti
 
 | Spec | Implemented | Tested | WPT only | Untested |
 | --- | --: | --: | --: | --: |
-| [HTML Standard](#html-standard) | 785 | 607 | 54 | 124 |
-| [DOM Standard](#dom-standard) | 274 | 239 | 27 | 8 |
+| [HTML Standard](#html-standard) | 785 | 608 | 54 | 123 |
+| [DOM Standard](#dom-standard) | 275 | 239 | 27 | 9 |
 | [CSS: cssom](#css-cssom) | 77 | 43 | 20 | 14 |
 | [CSS: geometry](#css-geometry) | 61 | 54 | 3 | 4 |
-| [Web IDL](#web-idl) | 38 | 28 | 1 | 9 |
+| [Web IDL](#web-idl) | 39 | 29 | 1 | 9 |
 | [CSS: cssom-view](#css-cssom-view) | 35 | 22 | 2 | 11 |
-| [XMLHttpRequest Standard](#xmlhttprequest-standard) | 33 | 4 | 0 | 29 |
-| [CSS: css-syntax](#css-css-syntax) | 32 | 12 | 0 | 20 |
+| [XMLHttpRequest Standard](#xmlhttprequest-standard) | 34 | 4 | 0 | 30 |
+| [CSS: css-syntax](#css-css-syntax) | 33 | 13 | 0 | 20 |
 | [CSS: selectors](#css-selectors) | 29 | 14 | 4 | 11 |
 | [SVG 2](#svg-2) | 26 | 10 | 0 | 16 |
 | [W3C: selection-api](#w3c-selection-api) | 21 | 7 | 1 | 13 |
@@ -96,7 +96,7 @@ spec, `wai-aria-1.2` is `aria`), and links without a fragment are ignored. Secti
 | [W3C: webappsec-secure-contexts](#w3c-webappsec-secure-contexts) | 1 | 1 | 0 | 0 |
 | [W3C: webdriver](#w3c-webdriver) | 1 | 0 | 0 | 1 |
 | [WebSockets Standard](#websockets-standard) | 1 | 0 | 0 | 1 |
-| **All** | 1687 | 1176 | 122 | 389 |
+| **All** | 1691 | 1179 | 122 | 390 |
 
 ## Web-platform-tests fixtures
 
@@ -137,7 +137,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | `html-aam/accname-computation-by-element` | 16 | 16 | 40 | `expectations/aria.json` |
 | `html-aam/heading` | 1 | 1 | 0 |  |
 | `html/browsers` | 59 | 52 | 9 | `expectations/window.json` |
-| `html/dom` | 84 | 84 | 39 | `expectations/html-dom.json` |
+| `html/dom` | 84 | 84 | 38 | `expectations/html-dom.json` |
 | `html/editing` | 22 | 22 | 6 | `expectations/html-dom.json` |
 | `html/interaction` | 22 | 22 | 0 |  |
 | `html/semantics` | 365 | 364 | 246 | `expectations/css.json`, `expectations/html-forms.json`, `expectations/html-interaction.json` |
@@ -163,7 +163,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 
 ## HTML Standard
 
-<https://html.spec.whatwg.org/> — 785 sections implemented, 607 tested, 54 by WPT only, 124 untested.
+<https://html.spec.whatwg.org/> — 785 sections implemented, 608 tested, 54 by WPT only, 123 untested.
 
 | Section | Implemented in | Tests |
 | --- | --- | --- |
@@ -353,7 +353,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [dom-datatransfer-files](https://html.spec.whatwg.org/#dom-datatransfer-files) | `dom/events/DataTransfer.ts` | **untested** |
 | [dom-datatransfer-getdata](https://html.spec.whatwg.org/#dom-datatransfer-getdata) | `dom/events/DataTransfer.ts` | **untested** |
 | [dom-datatransfer-setdata](https://html.spec.whatwg.org/#dom-datatransfer-setdata) | `dom/events/DataTransfer.ts`, `user-event/utils/dataTransfer/DataTransfer.ts` | **untested** |
-| [dom-datatransfer-setdragimage](https://html.spec.whatwg.org/#dom-datatransfer-setdragimage) | `dom/events/DataTransfer.ts` | **untested** |
+| [dom-datatransfer-setdragimage](https://html.spec.whatwg.org/#dom-datatransfer-setdragimage) | `dom/events/DataTransfer.ts` | `dom/events/DataTransfer.test.ts` |
 | [dom-datatransfer-types](https://html.spec.whatwg.org/#dom-datatransfer-types) | `dom/events/DataTransfer.ts` | **untested** |
 | [dom-datatransferitem-getasfile](https://html.spec.whatwg.org/#dom-datatransferitem-getasfile) | `dom/events/DataTransfer.ts` | **untested** |
 | [dom-datatransferitem-getasstring](https://html.spec.whatwg.org/#dom-datatransferitem-getasstring) | `dom/events/DataTransfer.ts` | `user-event/event/data-transfer.test.ts` |
@@ -856,7 +856,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [the-fieldset-element](https://html.spec.whatwg.org/#the-fieldset-element) | `dom/html/forms/HTMLFieldSetElement.ts` | `user-event/event/is-disabled.test.ts`, `compat/forms/form-owner.test.ts`; WPT: `html/semantics/forms/the-fieldset-element/HTMLFieldSetElement.html`, `html/semantics/forms/the-fieldset-element/disabled-001.html` |
 | [the-form-element](https://html.spec.whatwg.org/#the-form-element) | `dom/html/forms/HTMLFormElement.ts` | WPT: `html/semantics/forms/the-form-element/form-autocomplete.html` |
 | [the-form-element:supported-property-names](https://html.spec.whatwg.org/#the-form-element:supported-property-names) | `dom/html/forms/HTMLFormElement.ts` | `dom/html/forms/form.test.ts`, `compat/forms/form-owner.test.ts` |
-| [the-formdataevent-interface](https://html.spec.whatwg.org/#the-formdataevent-interface) | `dom/events/events.ts` | `compat/forms/form-data.test.ts` |
+| [the-formdataevent-interface](https://html.spec.whatwg.org/#the-formdataevent-interface) | `dom/events/events.ts` | `dom/events/uievents.test.ts`, `compat/forms/form-data.test.ts` |
 | [the-hashchangeevent-interface](https://html.spec.whatwg.org/#the-hashchangeevent-interface) | `dom/events/events.ts` | **untested** |
 | [the-history-interface](https://html.spec.whatwg.org/#the-history-interface) | `dom/window/History.ts` | `dom/window/file-reset.test.ts`, `dom/window/history.test.ts`, `dom/window/wpt-history.test.ts`, `vitest-environment/storage-history.test.ts` +1 |
 | [the-iframe-element](https://html.spec.whatwg.org/#the-iframe-element) | `dom/window/browsing-context.ts` | `dom/html/elements.test.ts`, `dom/window/iframe.test.ts`, `vitest-environment/react.test.tsx` |
@@ -955,7 +955,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 
 ## DOM Standard
 
-<https://dom.spec.whatwg.org/> — 274 sections implemented, 239 tested, 27 by WPT only, 8 untested.
+<https://dom.spec.whatwg.org/> — 275 sections implemented, 239 tested, 27 by WPT only, 9 untested.
 
 | Section | Implemented in | Tests |
 | --- | --- | --- |
@@ -1071,7 +1071,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [dom-element-closest](https://dom.spec.whatwg.org/#dom-element-closest) | `dom/selectors/index.ts` | **untested** |
 | [dom-element-getattributenode](https://dom.spec.whatwg.org/#dom-element-getattributenode) | `dom/nodes/Element.ts` | `dom/nodes/attributes.test.ts` |
 | [dom-element-getattributenodens](https://dom.spec.whatwg.org/#dom-element-getattributenodens) | `dom/nodes/Element.ts` | `dom/nodes/attributes.test.ts` |
-| [dom-element-matches](https://dom.spec.whatwg.org/#dom-element-matches) | `dom/selectors/index.ts` | `dom/selectors/engine-shortcuts.test.ts`, `dom/selectors/wpt-query-selector-all.test.ts`, `dom/selectors/wpt-runner.test.ts`; WPT: `dom/nodes/ParentNode-querySelector-matches.html` |
+| [dom-element-matches](https://dom.spec.whatwg.org/#dom-element-matches) | `dom/nodes/Element.ts`, `dom/selectors/index.ts` | `dom/selectors/engine-shortcuts.test.ts`, `dom/selectors/matching.test.ts`, `dom/selectors/wpt-query-selector-all.test.ts`, `dom/selectors/wpt-runner.test.ts`; WPT: `dom/nodes/ParentNode-querySelector-matches.html` |
 | [dom-element-removeattributenode](https://dom.spec.whatwg.org/#dom-element-removeattributenode) | `dom/nodes/Element.ts`, `dom/nodes/attr-nodes.ts` | `dom/nodes/attributes.test.ts` |
 | [dom-element-setattribute](https://dom.spec.whatwg.org/#dom-element-setattribute) | `dom/nodes/attributes.ts` | WPT: `dom/nodes/Element-setAttribute.html`, `dom/nodes/attributes.html` +1 |
 | [dom-element-setattributenode](https://dom.spec.whatwg.org/#dom-element-setattributenode) | `dom/nodes/Element.ts` | `dom/nodes/attributes.test.ts` |
@@ -1079,6 +1079,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [dom-element-slot](https://dom.spec.whatwg.org/#dom-element-slot) | `dom/nodes/Element.ts` | `dom/nodes/slots.test.ts` |
 | [dom-element-tagname](https://dom.spec.whatwg.org/#dom-element-tagname) | `dom/nodes/Element.ts` | WPT: `dom/nodes/Document-createElement.html` |
 | [dom-element-toggleattribute](https://dom.spec.whatwg.org/#dom-element-toggleattribute) | `dom/nodes/Element.ts` | `dom/nodes/attributes.test.ts` |
+| [dom-element-webkitmatchesselector](https://dom.spec.whatwg.org/#dom-element-webkitmatchesselector) | `dom/nodes/Element.ts` | **untested** |
 | [dom-event-cancelbubble](https://dom.spec.whatwg.org/#dom-event-cancelbubble) | `dom/events/Event.ts` | WPT: `dom/events/Event-cancelBubble.html` |
 | [dom-event-composedpath](https://dom.spec.whatwg.org/#dom-event-composedpath) | `dom/events/Event.ts` | `dom/events/dispatch.test.ts`, `dom/events/event-path.test.ts`, `dom/events/retargeting.test.ts`, `dom/events/wpt-events.test.ts` |
 | [dom-event-event](https://dom.spec.whatwg.org/#dom-event-event) | `dom/events/Event.ts` | `dom/events/Event.test.ts` |
@@ -1388,7 +1389,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 
 ## Web IDL
 
-<https://webidl.spec.whatwg.org/> — 38 sections implemented, 28 tested, 1 by WPT only, 9 untested.
+<https://webidl.spec.whatwg.org/> — 39 sections implemented, 29 tested, 1 by WPT only, 9 untested.
 
 | Section | Implemented in | Tests |
 | --- | --- | --- |
@@ -1399,7 +1400,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [dfn-array-index-property-name](https://webidl.spec.whatwg.org/#dfn-array-index-property-name) | `dom/collections/NamedNodeMap.ts` | **untested** |
 | [dfn-class-string](https://webidl.spec.whatwg.org/#dfn-class-string) | `dom/events/Event.ts`, `dom/html/registry.ts`, `dom/webidl-runtime.ts` +1 | `dom/html/interfaces.wpt.test.ts`, `dom/window/dommatrix.test.ts`, `dom/window/geometry.test.ts`, `dom/window/interface-shape.test.ts` |
 | [dfn-create-operation-function](https://webidl.spec.whatwg.org/#dfn-create-operation-function) | `dom/window/Window.ts` | `dom/window/global-receiver.test.ts`, `dom/window/timers.test.ts` |
-| [dfn-overload-resolution-algorithm](https://webidl.spec.whatwg.org/#dfn-overload-resolution-algorithm) | `dom/webidl-runtime.ts`, `dom/window/Storage.ts` | **untested** |
+| [dfn-overload-resolution-algorithm](https://webidl.spec.whatwg.org/#dfn-overload-resolution-algorithm) | `dom/nodes/Element.ts`, `dom/webidl-runtime.ts`, `dom/window/Storage.ts` | **untested** |
 | [dfn-support-indexed-properties](https://webidl.spec.whatwg.org/#dfn-support-indexed-properties) | `dom/collections/indexed.ts` | `dom/collections/token-lists.test.ts`, `dom/window/geometry.test.ts` |
 | [es-DOMString](https://webidl.spec.whatwg.org/#es-DOMString) | `dom/webidl-convert.ts` | `dom/events/event-path.test.ts`; WPT: `html/dom/documents/dom-tree-accessors/document.getElementsByName/document.getElementsByName-null-undef.html`, `html/dom/elements/global-attributes/classlist-nonstring.html` |
 | [es-attributes](https://webidl.spec.whatwg.org/#es-attributes) | `dom/nodes/DocumentType.ts`, `dom/nodes/Node.ts`, `dom/webidl-runtime.ts` | `dom/events/shape.test.ts`, `dom/nodes/node-accessors.test.ts`, `dom/window/webidl-enumeration.test.ts` |
@@ -1421,10 +1422,11 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [es-unsigned-short](https://webidl.spec.whatwg.org/#es-unsigned-short) | `dom/html/svg-types.ts`, `dom/webidl-convert.ts` | `dom/events/event-path.test.ts` |
 | [js-DOMString](https://webidl.spec.whatwg.org/#js-DOMString) | `dom/css/CSSStyleDeclaration.ts` | **untested** |
 | [js-dictionary](https://webidl.spec.whatwg.org/#js-dictionary) | `dom/window/quad.ts` | `dom/window/geometry.test.ts` |
+| [js-interface](https://webidl.spec.whatwg.org/#js-interface) | `dom/events/events.ts` | **untested** |
 | [legacy-callback-interface-object](https://webidl.spec.whatwg.org/#legacy-callback-interface-object) | `dom/window/interfaces.ts` | `dom/window/globals.test.ts` |
 | [legacy-platform-object-defineownproperty](https://webidl.spec.whatwg.org/#legacy-platform-object-defineownproperty) | `dom/html/forms/HTMLFormElement.ts`, `dom/window/Storage.ts` | `dom/html/forms/form.test.ts` |
-| [legacy-platform-object-delete](https://webidl.spec.whatwg.org/#legacy-platform-object-delete) | `dom/html/forms/HTMLFormElement.ts`, `dom/window/Storage.ts` | **untested** |
-| [legacy-platform-object-getownproperty](https://webidl.spec.whatwg.org/#legacy-platform-object-getownproperty) | `dom/collections/HTMLCollection.ts`, `dom/collections/NamedNodeMap.ts`, `dom/html/forms/HTMLFormElement.ts` | `dom/html/forms/form.test.ts` |
+| [legacy-platform-object-delete](https://webidl.spec.whatwg.org/#legacy-platform-object-delete) | `dom/collections/DOMStringMap.ts`, `dom/html/forms/HTMLFormElement.ts`, `dom/window/Storage.ts` | `compat/html/global-attributes.test.ts` |
+| [legacy-platform-object-getownproperty](https://webidl.spec.whatwg.org/#legacy-platform-object-getownproperty) | `dom/collections/HTMLCollection.ts`, `dom/collections/NamedNodeMap.ts`, `dom/html/forms/HTMLFormElement.ts` +1 | `dom/html/forms/form.test.ts` |
 | [legacy-platform-object-ownpropertykeys](https://webidl.spec.whatwg.org/#legacy-platform-object-ownpropertykeys) | `dom/html/forms/HTMLFormElement.ts`, `dom/window/Storage.ts` | **untested** |
 | [legacy-platform-object-property-enumeration](https://webidl.spec.whatwg.org/#legacy-platform-object-property-enumeration) | `dom/collections/HTMLCollection.ts` | **untested** |
 | [legacy-platform-object-property-visibility](https://webidl.spec.whatwg.org/#legacy-platform-object-property-visibility) | `dom/window/Storage.ts` | **untested** |
@@ -1475,7 +1477,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 
 ## XMLHttpRequest Standard
 
-<https://xhr.spec.whatwg.org/> — 33 sections implemented, 4 tested, 0 by WPT only, 29 untested.
+<https://xhr.spec.whatwg.org/> — 34 sections implemented, 4 tested, 0 by WPT only, 30 untested.
 
 | Section | Implemented in | Tests |
 | --- | --- | --- |
@@ -1500,6 +1502,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [dom-xmlhttprequest-timeout](https://xhr.spec.whatwg.org/#dom-xmlhttprequest-timeout) | `dom/window/xhr.ts` | **untested** |
 | [dom-xmlhttprequest-upload](https://xhr.spec.whatwg.org/#dom-xmlhttprequest-upload) | `dom/window/xhr.ts` | **untested** |
 | [dom-xmlhttprequest-withcredentials](https://xhr.spec.whatwg.org/#dom-xmlhttprequest-withcredentials) | `dom/window/xhr.ts` | **untested** |
+| [final-charset](https://xhr.spec.whatwg.org/#final-charset) | `dom/window/xhr.ts` | **untested** |
 | [final-mime-type](https://xhr.spec.whatwg.org/#final-mime-type) | `dom/window/xhr.ts` | **untested** |
 | [handler-xhr-onloadstart](https://xhr.spec.whatwg.org/#handler-xhr-onloadstart) | `dom/window/xhr.ts` | **untested** |
 | [handler-xhr-onreadystatechange](https://xhr.spec.whatwg.org/#handler-xhr-onreadystatechange) | `dom/window/xhr.ts` | **untested** |
@@ -1515,7 +1518,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 
 ## CSS: css-syntax
 
-<https://drafts.csswg.org/css-syntax/> — 32 sections implemented, 12 tested, 0 by WPT only, 20 untested.
+<https://drafts.csswg.org/css-syntax/> — 33 sections implemented, 13 tested, 0 by WPT only, 20 untested.
 
 | Section | Implemented in | Tests |
 | --- | --- | --- |
@@ -1525,6 +1528,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [consume-comments](https://drafts.csswg.org/css-syntax/#consume-comments) | `dom/css/tokenizer.ts`, `dom/window/geometry.ts` | `dom/window/dommatrix.test.ts` |
 | [consume-declaration](https://drafts.csswg.org/css-syntax/#consume-declaration) | `dom/css/parser.ts` | **untested** |
 | [consume-escaped-code-point](https://drafts.csswg.org/css-syntax/#consume-escaped-code-point) | `dom/css/tokenizer.ts` | `dom/selectors/parser.test.ts`; WPT: `dom/nodes/ParentNode-querySelector-escapes.html` |
+| [consume-function](https://drafts.csswg.org/css-syntax/#consume-function) | `dom/window/geometry.ts` | `dom/window/dommatrix.test.ts` |
 | [consume-ident-like-token](https://drafts.csswg.org/css-syntax/#consume-ident-like-token) | `dom/css/tokenizer.ts` | **untested** |
 | [consume-name](https://drafts.csswg.org/css-syntax/#consume-name) | `dom/css/tokenizer.ts` | `dom/css/tokenizer.test.ts` |
 | [consume-number](https://drafts.csswg.org/css-syntax/#consume-number) | `dom/css/tokenizer.ts`, `dom/window/geometry.ts` | **untested** |

@@ -54,6 +54,17 @@ describe("DOMStringMap — https://html.spec.whatwg.org/#domstringmap", () => {
     return Array.from(el.attributes as ArrayLike<AnyWindow>).map((a) => `${a.name}=${a.value}`);
   });
 
+  differential(
+    "deleter: only a supported property name removes its attribute (https://webidl.spec.whatwg.org/#legacy-platform-object-delete)",
+    (w) => {
+      const el = w.document.createElement("div");
+      el.setAttribute("data-keep-it", "1");
+      el.setAttribute("data-gone", "2");
+      const results = [delete el.dataset["keep-it"], delete el.dataset.gone, delete el.dataset.never];
+      return { results, attributes: el.getAttributeNames() };
+    },
+  );
+
   differential("setter step 1: a hyphen followed by a lowercase ASCII letter throws SyntaxError", (w) => {
     const el = w.document.createElement("div");
     return {

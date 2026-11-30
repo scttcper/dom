@@ -8,10 +8,22 @@
 // so it also completes under fake timers (docs/deviations.md).
 
 import { createFileList, type FileList } from "../html/forms/FileList.ts";
-import { defineHidden, exposeMembers } from "../webidl-runtime.ts";
+import { argumentsRequired, defineHidden, exposeMembers } from "../webidl-runtime.ts";
 import { setToStringTag } from "./Event.ts";
 import { asciiLowercase } from "../nodes/attributes.ts";
-import { $data, $dropEffect, $effectAllowed, $file, $files, $items, $kind, $owner, $type, $types } from "../keys.ts";
+import {
+  $data,
+  $dropEffect,
+  $effectAllowed,
+  $file,
+  $files,
+  $impl,
+  $items,
+  $kind,
+  $owner,
+  $type,
+  $types,
+} from "../keys.ts";
 
 const DROP_EFFECTS = new Set(["none", "copy", "link", "move"]);
 const EFFECT_ALLOWED = new Set([
@@ -230,8 +242,17 @@ export class DataTransfer {
     return this[$items];
   }
 
-  /** https://html.spec.whatwg.org/#dom-datatransfer-setdragimage (no rendering: no-op). */
-  setDragImage(_image: unknown, _x: number, _y: number): void {}
+  /**
+   * https://html.spec.whatwg.org/#dom-datatransfer-setdragimage
+   * Nothing is rendered, so a valid call does nothing; the arguments are still converted
+   * (`undefined setDragImage(Element image, long x, long y)`).
+   */
+  setDragImage(image: unknown, _x: number, _y: number): void {
+    if (arguments.length < 3) argumentsRequired("setDragImage", "DataTransfer", 3, arguments.length);
+    if (image === null || typeof image !== "object" || (image as { [$impl]?: { type: number } })[$impl]?.type !== 1) {
+      throw new TypeError("Failed to execute 'setDragImage' on 'DataTransfer': parameter 1 is not of type 'Element'.");
+    }
+  }
 
   /** https://html.spec.whatwg.org/#dom-datatransfer-types */
   get types(): readonly string[] {

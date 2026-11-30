@@ -213,6 +213,9 @@ export class DOMRectList {
 
   constructor(rects: DOMRect[] = []) {
     this.#rects = rects;
+    // Plain data properties, so not configurable: Web IDL reports an indexed property as
+    // configurable (https://webidl.spec.whatwg.org/#legacy-platform-object-getownproperty) and
+    // still refuses to delete or redefine it, and an ordinary object can only do the refusing.
     for (let i = 0; i < rects.length; i++) Object.defineProperty(this, i, { value: rects[i], enumerable: true });
   }
   get length(): number {
@@ -1023,8 +1026,9 @@ function parseTransformList(input: string): number[] | null {
     if (pos === nameStart || text.charCodeAt(pos) !== 40 /* ( */) return null;
     const name = text.slice(nameStart, pos);
     const argsStart = ++pos;
-    for (let depth = 0; ; pos++) {
-      if (pos === len) return null;
+    // https://drafts.csswg.org/css-syntax-3/#consume-function: the end of input closes the
+    // function like `)` does (a parse error that still returns it), so `scale(2` is `scale(2)`.
+    for (let depth = 0; pos < len; pos++) {
       const c = text.charCodeAt(pos);
       if (c === 40) depth++;
       else if (c === 41 && depth-- === 0) break;
