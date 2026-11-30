@@ -237,14 +237,31 @@ export function textMatcher(
       const nLen = needle.length;
       const ascii = isPlainAscii(needle);
       if (normalizer === defaultNormalizer) {
-        const spaceless = !hasRegExpWhitespace(needle);
+        // Both shortcuts below hold for an ASCII needle only, because of what toLowerCase does
+        // to other text (https://tc39.es/ecma262/#sec-string.prototype.tolowercase):
+        // - Lowercasing gives at most one ASCII character per code unit of the text, so a text
+        //   shorter than an ASCII needle cannot contain it. U+0130 İ lowercases to two code
+        //   units, so a text can be shorter than a needle it contains ("İ" holds "i̇").
+        // - Normalizing changes whitespace only, and an ASCII needle without whitespace is in the
+        //   raw text exactly when it is in the normalized one. Σ lowercases to σ or ς depending on
+        //   what follows it, and U+FEFF is whitespace here but case-ignorable there, so the
+        //   lowercased raw and normalized texts can differ outside whitespace.
+        const searchRaw = ascii && !hasRegExpWhitespace(needle);
         return (textToMatch) => {
-          if (typeof textToMatch !== "string" || textToMatch.length < nLen) return false;
+          if (typeof textToMatch !== "string") return false;
           if (nLen === 0) return true;
+          if (ascii && textToMatch.length < nLen) return false;
           const kind = classifyDefault(textToMatch);
-          if (kind === 0)
-            return ascii ? asciiIncludesLowerKnown(textToMatch, needle) : textToMatch.toLowerCase().includes(needle);
-          const norm = kind === 2 && !spaceless ? textToMatch.trim().replace(WHITESPACE_RUN, " ") : textToMatch;
+          // ASCII text lowercases to ASCII text.
+          if (kind === 0) {
+            if (!ascii) return false;
+            // The scan restarts at every offset: fine for the short needles queries use, quadratic
+            // for a long needle that keeps almost matching, where the engine's search is not.
+            return nLen <= 32
+              ? asciiIncludesLowerKnown(textToMatch, needle)
+              : textToMatch.toLowerCase().includes(needle);
+          }
+          const norm = kind === 2 && !searchRaw ? textToMatch.trim().replace(WHITESPACE_RUN, " ") : textToMatch;
           return norm.toLowerCase().includes(needle);
         };
       }

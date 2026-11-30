@@ -1,6 +1,6 @@
 /**
- * @ctrl/dom/jest-dom's toHaveStyle remembers the normalized expectation of a style object
- * (src/matchers/style.ts `normalized`). Repeated calls must answer as the first does and as stock
+ * @ctrl/dom/jest-dom's toHaveStyle remembers the normalized expectation of a style object or
+ * CSS string (src/matchers/style.ts `normalizedByKey`, `normalizedByString`). Repeated calls must answer as the first does and as stock
  * @testing-library/jest-dom@8.0.0 does, including sequences whose read-back depends on order (a
  * shorthand then an invalid longhand reads back the shorthand's value).
  *
@@ -41,6 +41,26 @@ const CASES: Record<string, unknown>[] = [
   { width: 120 },
 ];
 
+/** Expectations written as CSS text: parsed and normalized once, then remembered by the text itself. */
+const STRINGS = [
+  "color: red",
+  "color: blue",
+  "COLOR: red",
+  "color:red;",
+  "color: red; color: blue",
+  "color: blue; color: red",
+  "display: none",
+  "display: block",
+  "margin: 1px",
+  "margin: 1px; margin-top: bogus",
+  "margin-top: 1px",
+  "--custom: 1",
+  "--Custom: 1",
+  "width: 120px",
+  "color: red; display: block",
+  "",
+];
+
 describeCtrlDom("toHaveStyle — https://github.com/testing-library/jest-dom/blob/v7.0.1/src/to-have-style.js", () => {
   test("repeated calls answer as the first and as stock jest-dom", () => {
     document.body.innerHTML = `<div style="display:block;margin:1px;opacity:0.5;color:red;--custom:1;width:120px;background:red"></div>`;
@@ -53,6 +73,22 @@ describeCtrlDom("toHaveStyle — https://github.com/testing-library/jest-dom/blo
         ]);
       }
     }
+  });
+
+  test("a remembered CSS string answers for each element and its current style, as stock jest-dom", () => {
+    document.body.innerHTML = `<div style="display:block;margin:1px;color:red;--custom:1;width:120px"></div><div style="display:none;color:blue"></div>`;
+    const [first, second] = document.body.children;
+    const answers = (lib: typeof stock) =>
+      [first, second].flatMap((el) =>
+        STRINGS.map(
+          (css) => `${el.getAttribute("style")} has ${css}: ${(lib.toHaveStyle as any).call(ctx, el, css).pass}`,
+        ),
+      );
+    expect(answers(ours as unknown as typeof stock)).toEqual(answers(stock));
+    expect(answers(ours as unknown as typeof stock)).toEqual(answers(stock));
+    first.style.color = "blue";
+    second.style.display = "block";
+    expect(answers(ours as unknown as typeof stock)).toEqual(answers(stock));
   });
 
   test("a value the setter would convert with user code is not remembered", () => {

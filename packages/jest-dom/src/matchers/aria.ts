@@ -84,9 +84,11 @@ function getImplicitAriaRoles(element: DOMNode): string[] {
   return []; // this does not get reached in practice, since elements have at least a 'generic' role
 }
 
-function hasSpaceToken(value: string, target: string): boolean {
-  if (target === "") return false;
-  if (value === target) return true;
+/** `value.split(" ").filter(Boolean).some((token) => token === target)` without the arrays. */
+function hasSpaceToken(value: string, target: unknown): boolean {
+  // Upstream compares with ===: only a string equals a token, and a token is never empty.
+  if (typeof target !== "string" || target === "") return false;
+  // No whole-value shortcut: role="switch button" has the tokens "switch" and "button", not itself.
   const tLen = target.length;
   let start = 0;
   const len = value.length;
@@ -100,13 +102,6 @@ function hasSpaceToken(value: string, target: string): boolean {
 }
 
 function getExplicitOrImplicitRoles(htmlElement: DOMNode): string[] {
-  const impl = htmlElement[$impl] as NodeImpl | undefined;
-  if (impl !== undefined) {
-    const roleValue = roleAttribute(impl);
-    if (roleValue !== null) return roleValue.split(" ").filter(Boolean);
-    const implicit = implicitRoleJestDom(impl);
-    return implicit === "" ? [] : [implicit];
-  }
   const roleValue: string | null = htmlElement.getAttribute("role");
   if (roleValue !== null) {
     // Handle fallback roles, such as role="switch button"
@@ -118,19 +113,24 @@ function getExplicitOrImplicitRoles(htmlElement: DOMNode): string[] {
 export function toHaveRole(this: MatcherContext, htmlElement: DOMNode, expectedRole: string): MatcherResult {
   checkHtmlElement(htmlElement, toHaveRole, this);
 
+  // Ours: on @ctrl/dom the roles stay two strings until a message needs the list upstream builds
+  // first. The message prints the roles the assertion saw, not the element's roles by then.
   const impl = htmlElement[$impl] as NodeImpl | undefined;
   let pass: boolean;
+  let explicit: string | null = null;
+  let implicit = "";
+  let foreignRoles: string[] | null = null;
   if (impl !== undefined) {
-    const roleValue = roleAttribute(impl);
-    if (roleValue !== null) {
-      pass = hasSpaceToken(roleValue, expectedRole);
+    explicit = roleAttribute(impl);
+    if (explicit !== null) {
+      pass = hasSpaceToken(explicit, expectedRole);
     } else {
-      const implicit = implicitRoleJestDom(impl);
+      implicit = implicitRoleJestDom(impl);
       pass = implicit !== "" && implicit === expectedRole;
     }
   } else {
-    const actualRoles = getExplicitOrImplicitRoles(htmlElement);
-    pass = actualRoles.some((el) => el === expectedRole);
+    foreignRoles = getExplicitOrImplicitRoles(htmlElement);
+    pass = foreignRoles.some((el) => el === expectedRole);
   }
 
   return {
@@ -138,7 +138,8 @@ export function toHaveRole(this: MatcherContext, htmlElement: DOMNode, expectedR
 
     message: () => {
       const to = this.isNot ? "not to" : "to";
-      const actualRoles = getExplicitOrImplicitRoles(htmlElement);
+      const actualRoles =
+        foreignRoles ?? (explicit !== null ? explicit.split(" ").filter(Boolean) : implicit === "" ? [] : [implicit]);
       return getMessage(
         this,
         this.utils.matcherHint(`${this.isNot ? ".not" : ""}.${toHaveRole.name}`, "element", ""),

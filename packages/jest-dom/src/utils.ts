@@ -86,7 +86,8 @@ function checkHasWindow(
 export function checkNode(node: DOMNode, matcherFn: MatcherFn, context: MatcherContext): void {
   if (node !== null && node !== undefined) {
     const impl = (node as { [$impl]?: NodeImpl })[$impl];
-    if (impl !== undefined) {
+    // `impl.node === node`: a copy of a node (`{ ...element }`) carries its $impl but is not a Node.
+    if (impl !== undefined && impl.node === node) {
       if (impl.type !== DOCUMENT_NODE && (impl.doc as unknown as { [$window]: unknown })[$window] !== null) return;
       throw new NodeTypeError(node, matcherFn, context);
     }
@@ -102,7 +103,7 @@ export function checkNode(node: DOMNode, matcherFn: MatcherFn, context: MatcherC
 export function checkHtmlElement(htmlElement: DOMNode, matcherFn: MatcherFn, context: MatcherContext): void {
   if (htmlElement !== null && htmlElement !== undefined) {
     const impl = (htmlElement as { [$impl]?: NodeImpl })[$impl];
-    if (impl !== undefined) {
+    if (impl !== undefined && impl.node === htmlElement) {
       if (
         impl.type === ELEMENT_NODE &&
         (impl.ns === HTML_NS || impl.ns === SVG_NS) &&

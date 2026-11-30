@@ -145,6 +145,9 @@ function queryAllByRole(
   const descMatch = description !== undefined ? exactIdentityMatcher(description as Matcher) : null;
   const checkVisible = hidden === false;
   const fastHidden = checkVisible && gcs === null;
+  // Skipping a hidden container's subtree leaves its elements out of the state filter, which
+  // upstream runs before the hidden one: fine unless the filter is user code or a stateful RegExp.
+  const pruneHidden = fastHidden && (valueText === undefined || isPureTextMatcher(valueText));
   const precheckLeafName =
     fastHidden && !pseudo && nameMatch !== null && isPureTextMatcher(name) && !nameMatch("", null);
   for (let el = root.first; el !== null;) {
@@ -155,7 +158,7 @@ function queryAllByRole(
     // Skip entire subtrees excluded by `hidden` or `aria-hidden="true"` on containers
     // (elements that actually hold child elements, so leaf controls pay no attribute scan).
     if (
-      fastHidden &&
+      pruneHidden &&
       el.attrs !== null &&
       el.first !== null &&
       (el.first.type === ELEMENT_NODE || el.first !== el.last) &&

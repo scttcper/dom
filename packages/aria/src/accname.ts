@@ -660,6 +660,9 @@ export function fastVisibleLeafNameImpl(root: NodeImpl, flavor: Flavor): string 
     )
       return null;
   }
+  // Step 2A gives "" to any element with a `hidden` attribute; the caller's accessibility check
+  // only covers HTML elements (`element.hidden === true`), so the rest take the full computation.
+  if (root.ns !== HTML_NS && attr(root, "hidden") !== null) return null;
   if (isLabelable(root)) {
     const labels = labelsOf(root);
     if (labels !== null && labels.length !== 0) return null;
@@ -698,7 +701,11 @@ function fastLeafTextName(root: NodeImpl, rootRole: string | null, knownVisible:
     )
       return null;
   }
-  if (!knownVisible && (attr(root, "hidden") !== null || isDisplayNone(root) || isVisibilityHidden(root))) return "";
+  // 2A (isHidden). `knownVisible` is Testing Library's isInaccessible having said no: that settles
+  // display, visibility, aria-hidden and, for HTML elements only, the `hidden` attribute.
+  if (knownVisible) {
+    if (root.ns !== HTML_NS && attr(root, "hidden") !== null) return "";
+  } else if (attr(root, "hidden") !== null || isDisplayNone(root) || isVisibilityHidden(root)) return "";
   if (isLabelable(root)) {
     const labels = labelsOf(root);
     if (labels !== null && labels.length !== 0) return null;

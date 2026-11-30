@@ -32,8 +32,10 @@ export function toHaveTextContent(
   checkNode(node, toHaveTextContent, this);
 
   const raw: string = node.textContent;
+  // Upstream's default is the whole options object (`options = {normalizeWhitespace: true}`), so
+  // `{}` does not normalize. Ours: read the same way without allocating the default.
   const textContent: string =
-    (options?.normalizeWhitespace ?? true)
+    options === undefined || options.normalizeWhitespace
       ? normalize(raw)
       : raw.indexOf("\u00a0") === -1
         ? raw
@@ -82,7 +84,8 @@ export function toHaveAttribute(
   const impl = (htmlElement as { [$impl]?: NodeImpl })[$impl];
   let receivedValue: string | null;
   let hasAttribute: boolean;
-  if (impl !== undefined) {
+  // A name that is not a string is converted by the DOM methods (`null` reads the "null" attribute).
+  if (impl !== undefined && typeof name === "string") {
     receivedValue = getAttribute(impl, name);
     hasAttribute = receivedValue !== null;
   } else {
@@ -127,6 +130,11 @@ function hasWhitespaceChar(s: string): boolean {
   return false;
 }
 
+// What `/\s/` matches beyond ASCII whitespace (https://tc39.es/ecma262/#sec-compiletocharset):
+// upstream splits the class attribute on `/\s+/`, the DOM's class tokens only on ASCII whitespace
+// (https://infra.spec.whatwg.org/#ascii-whitespace), so the two agree unless one of these is present.
+const NON_ASCII_WHITESPACE = /[\v\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]/;
+
 function splitClassNames(str: string | null | undefined | false): string[] {
   if (!str) return [];
   if (!hasWhitespaceChar(str)) return [str];
@@ -158,7 +166,8 @@ export function toHaveClass(this: MatcherContext, htmlElement: DOMNode, ...param
   let exact = false;
   if (argCount > 0) {
     const lastParam = params[argCount - 1];
-    if (typeof lastParam === "object" && lastParam !== null && !(lastParam instanceof RegExp)) {
+    // As upstream, a trailing null is taken for the options and throws when `exact` is read.
+    if (typeof lastParam === "object" && !(lastParam instanceof RegExp)) {
       exact = Boolean((lastParam as { exact?: boolean }).exact);
       argCount--;
     }
@@ -169,11 +178,7 @@ export function toHaveClass(this: MatcherContext, htmlElement: DOMNode, ...param
   if (impl !== undefined) {
     const raw = getAttribute(impl, "class");
     received =
-      raw === null || raw === ""
-        ? []
-        : raw.indexOf("\u00a0") === -1 && raw.indexOf("\v") === -1
-          ? classTokens(impl)
-          : splitClassNames(raw);
+      raw === null || raw === "" ? [] : NON_ASCII_WHITESPACE.test(raw) ? splitClassNames(raw) : classTokens(impl);
   } else {
     received = splitClassNames(htmlElement.getAttribute("class"));
   }
@@ -230,15 +235,12 @@ export function toHaveClass(this: MatcherContext, htmlElement: DOMNode, ...param
     }
   }
 
-  const expected: Array<string | RegExp> = [];
-  for (let i = 0; i < argCount; i++) {
-    const className = params[i] as ClassArg;
-    if (typeof className === "string" || !className) {
-      if (className) expected.push(...splitClassNames(className));
-    } else {
-      expected.push(className);
-    }
-  }
+  // Upstream's own expression: `concat` also flattens an array argument (`toHaveClass(["a"], "b")`).
+  const expected = (params.slice(0, argCount) as ClassArg[]).reduce<Array<string | RegExp>>(
+    (acc, className) =>
+      acc.concat(typeof className === "string" || !className ? splitClassNames(className as string) : className),
+    [],
+  );
 
   const hasRegExp = expected.some((className) => className instanceof RegExp);
   if (exact && hasRegExp) {

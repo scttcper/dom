@@ -39,6 +39,13 @@ function nodeNameIs(el: NodeImpl, lower: string, upper: string): boolean {
   return (el.flags & F_HTML) !== 0 ? asciiLowercase(el.name) === lower : el.name === upper;
 }
 
+/** `nodeNameIs` by tag id where the element has one (an HTML element with a known, unprefixed name). */
+function nodeIs(el: NodeImpl, tag: number, lower: string, upper: string): boolean {
+  return (el.flags & F_HTML) !== 0 && el.prefix === null && el.tag !== 0
+    ? el.tag === tag
+    : nodeNameIs(el, lower, upper);
+}
+
 function isElementVisibleImpl(element: NodeImpl): boolean {
   let previous: NodeImpl | null = null;
   // `parentElement`: the climb ends at a parent that is not an element (document, shadow root).
@@ -46,13 +53,11 @@ function isElementVisibleImpl(element: NodeImpl): boolean {
     // Cheap attribute checks first: skips CSS lookups when hidden or inside closed <details>.
     if (el.attrs !== null && getAttribute(el, "hidden") !== null) return false;
     if (
-      (el.flags & F_HTML) !== 0 && el.prefix === null
-        ? el.tag === T.details &&
-          (previous === null ||
-            !(previous.tag === T.summary && (previous.flags & F_HTML) !== 0 && previous.prefix === null))
-        : nodeNameIs(el, "details", "DETAILS") && (previous === null || !nodeNameIs(previous, "summary", "SUMMARY"))
+      nodeIs(el, T.details, "details", "DETAILS") &&
+      (previous === null || !nodeIs(previous, T.summary, "summary", "SUMMARY")) &&
+      getAttribute(el, "open") === null
     ) {
-      if (getAttribute(el, "open") === null) return false;
+      return false;
     }
     // isStyleVisible: the computed values getComputedStyle(el) would report.
     if (isDisplayNone(el)) return false;
@@ -166,6 +171,9 @@ function getNormalizedEntries(
     normalizedByString.set(css, entries);
     return entries;
   }
+  // Upstream: `typeof css === 'object' ? css : parseCSS(css, ...)`. A number, undefined or a
+  // function is parsed as CSS text (a syntax error), not read as a style object.
+  if (typeof css !== "object") return normalizeToEntries(document, parseCSS(css, matcherFn, context));
   const key = normalizedKey(css);
   if (key !== null) {
     const hit = normalizedByKey.get(key);

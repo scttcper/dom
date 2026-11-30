@@ -54,17 +54,13 @@ export function toBeChecked(this: MatcherContext, element: DOMNode): MatcherResu
   checkHtmlElement(element, toBeChecked, this);
 
   const impl = (element as { [$impl]?: NodeImpl })[$impl];
-  let validInput: boolean;
-  if (impl !== undefined) {
-    if (impl.tag === T.input && (impl.flags & F_HTML) !== 0 && impl.prefix === null) {
-      const t = element.type;
-      validInput = t === "checkbox" || t === "radio";
-    } else {
-      validInput = false;
-    }
-  } else {
-    validInput = element.tagName.toLowerCase() === "input" && (element.type === "checkbox" || element.type === "radio");
-  }
+  // Ours: a known HTML tag answers `tagName.toLowerCase() === "input"` by its id; anything else
+  // (another namespace, a prefix, an unknown name) is asked the way upstream asks.
+  const isInput =
+    impl !== undefined && (impl.flags & F_HTML) !== 0 && impl.prefix === null && impl.tag !== 0
+      ? impl.tag === T.input
+      : element.tagName.toLowerCase() === "input";
+  const validInput = isInput && (element.type === "checkbox" || element.type === "radio");
 
   let ariaChecked: string | null = null;
   if (!validInput) {
@@ -79,12 +75,16 @@ export function toBeChecked(this: MatcherContext, element: DOMNode): MatcherResu
     }
   }
 
-  const pass = validInput ? Boolean(element.checked) : ariaChecked === "true";
+  // Upstream's isChecked(), which the message calls again: it reports the state by then.
+  const isChecked = (): boolean =>
+    validInput
+      ? element.checked
+      : (impl !== undefined ? getAttribute(impl, "aria-checked") : element.getAttribute("aria-checked")) === "true";
 
   return {
-    pass,
+    pass: validInput ? element.checked : ariaChecked === "true",
     message: () => {
-      const is = pass ? "is" : "is not";
+      const is = isChecked() ? "is" : "is not";
       return [
         this.utils.matcherHint(`${this.isNot ? ".not" : ""}.toBeChecked`, "element", ""),
         "",
