@@ -1,4 +1,4 @@
-import type { ConfigName, Env } from "../lib/configs.ts";
+import type { ConfigName, DomEnv, Env } from "../lib/configs.ts";
 
 export interface Instance {
   /** Untimed per-iteration reset. */
@@ -14,16 +14,27 @@ export interface Instance {
   close?(): unknown;
 }
 
-export interface Workload {
+interface TimedWorkload {
   id: string;
   title: string;
-  /** dom: DOM-only (runs DOM_CONFIGS); react: React + testing-library (DEFAULT_CONFIGS). */
-  kind: "dom" | "react";
   iterations: number;
   warmup: number;
   configs?: ConfigName[];
+}
+
+/** DOM-only (runs DOM_CONFIGS): the process installs the DOM and loads no React or testing-library. */
+export interface DomWorkload extends TimedWorkload {
+  kind: "dom";
+  setup(env: DomEnv): Instance | Promise<Instance>;
+}
+
+/** React + testing-library (runs DEFAULT_CONFIGS). */
+export interface ReactWorkload extends TimedWorkload {
+  kind: "react";
   setup(env: Env): Instance | Promise<Instance>;
 }
+
+export type Workload = DomWorkload | ReactWorkload;
 
 export interface StartupWorkload {
   id: string;

@@ -8,6 +8,7 @@ import {
   isConfig,
   prepare,
   installDom,
+  loadDomEnv,
   loadEnv,
   domSpecifier,
   dynamicImport,
@@ -15,7 +16,7 @@ import {
   type ConfigName,
 } from "./lib/configs.ts";
 import { findWorkload } from "./workloads/index.ts";
-import type { Workload, StartupWorkload } from "./workloads/types.ts";
+import type { Instance, Workload, StartupWorkload } from "./workloads/types.ts";
 
 export interface SampleResult {
   ok: boolean;
@@ -136,8 +137,17 @@ function gcCosts(stats: GCStat[], usedStart: number, usedEnd: number) {
 }
 
 async function runWorkload(w: Workload, config: ConfigName, iterations: number, warmup: number) {
-  const env = await loadEnv(config);
-  const inst = await w.setup(env);
+  let setupPath: string;
+  let inst: Instance;
+  if (w.kind === "dom") {
+    const env = await loadDomEnv(config);
+    setupPath = env.setupPath;
+    inst = await w.setup(env);
+  } else {
+    const env = await loadEnv(config);
+    setupPath = env.setupPath;
+    inst = await w.setup(env);
+  }
   const times: number[] = [];
   const costs: ReturnType<typeof gcCosts>[] = [];
   for (let i = 0; i < warmup + iterations; i++) {
@@ -174,7 +184,7 @@ async function runWorkload(w: Workload, config: ConfigName, iterations: number, 
     medianMs: median(times),
     meanMs: times.reduce((a, b) => a + b, 0) / times.length,
     extra,
-    setupPath: env.setupPath,
+    setupPath,
     ...mem,
   };
 }

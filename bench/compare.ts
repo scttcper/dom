@@ -3,8 +3,8 @@
 // dependencies installed (and `pnpm build` run, for the startup rows): the main working tree
 // times ~10% differently from a fresh checkout of the same commit, so never compare against it.
 //
-//   node bench/compare.ts --base ../base --head .   [--samples 7] [--workloads react/,dom/]
-//        [--threshold 0.10] [--markdown summary.md] [--json results.json]
+//   node bench/compare.ts --base ../base --head .   [--samples 7] [--min-samples 7] [--jobs 1]
+//        [--workloads react/,dom/] [--threshold 0.10] [--markdown summary.md] [--json results.json]
 //
 // Every sample is a fresh process (bench/worker.ts of that checkout). For each sample index, each
 // workload runs base then head, or head then base on odd samples, so drift hits both sides
@@ -13,9 +13,14 @@
 // (sub-millisecond rows and tiny allocations are dominated by per-call overhead). Median time and
 // allocation per iteration (bench/worker.ts gcCosts) are checked; heap after GC and peak RSS are
 // reported next to them. Exits 1 on any regression or failed sample.
+//
+// With --min-samples below --samples, every row gets the minimum and only the rows that are then
+// anywhere near the gate (`near` below) get the rest: most rows of most changes are flat, and the
+// extra samples only ever mattered for the ones that are not.
 
 import { spawn } from "node:child_process";
-import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import type { SampleResult } from "./worker.ts";
@@ -26,6 +31,8 @@ const { values: flags } = parseArgs({
     base: { type: "string" },
     head: { type: "string", default: "." },
     samples: { type: "string", default: "7" },
+    "min-samples": { type: "string" },
+    jobs: { type: "string", default: "1" },
     workloads: { type: "string" },
     threshold: { type: "string", default: "0.10" },
     "min-ms": { type: "string", default: "0.5" },
@@ -109,10 +116,23 @@ const PLAN: Array<[workload: string, config: string]> = [
 const patterns = flags.workloads?.split(",").filter(Boolean);
 const plan = PLAN.filter(([w]) => !patterns || patterns.some((p) => w === p || w.startsWith(p)));
 const samples = Number(flags.samples);
+const minSamples = Math.min(samples, Number(flags["min-samples"] ?? samples));
+const jobs = Number(flags.jobs);
 const threshold = Number(flags.threshold);
 const minMs = Number(flags["min-ms"]);
 const minAllocMB = Number(flags["min-alloc-mb"]);
 const timeoutMs = Number(flags.timeout) * 1000;
+
+/**
+ * Node's compile cache (type-stripped sources and V8's code cache, keyed by path and content), one
+ * directory per checkout. A sample's timed iterations are a few percent of its process: the rest
+ * is importing several hundred modules, and reading them from the cache takes about a quarter off
+ * the process (390 → 300 ms for a DOM row) without touching what is timed. The first sample of a
+ * row fills the cache on both sides. Startup rows time those imports, so they run without it.
+ */
+const compileCache = mkdtempSync(join(tmpdir(), "ctrl-dom-bench-"));
+process.on("exit", () => rmSync(compileCache, { recursive: true, force: true }));
+const { NODE_COMPILE_CACHE: _inherited, ...coldEnv } = process.env;
 
 function runSample(side: Side, workload: string, config: string): Promise<SampleResult> {
   const dir = sides[side];
@@ -122,6 +142,7 @@ function runSample(side: Side, workload: string, config: string): Promise<Sample
       ["--expose-gc", "--no-warnings", join(dir, "bench/worker.ts"), workload, configOf(side, config)],
       {
         cwd: join(dir, "bench"),
+        env: workload.startsWith("startup/") ? coldEnv : { ...coldEnv, NODE_COMPILE_CACHE: join(compileCache, side) },
         stdio: ["ignore", "pipe", "pipe"],
       },
     );
@@ -152,23 +173,14 @@ interface Row {
 }
 const rows: Row[] = plan.map(([workload, config]) => ({ workload, config, base: [], head: [] }));
 
-const started = performance.now();
-for (let s = 0; s < samples; s++) {
-  for (const row of rows) {
-    if (row.base.some((r) => !r.ok) || row.head.some((r) => !r.ok)) continue;
-    const order: Side[] = s % 2 === 0 ? ["base", "head"] : ["head", "base"];
-    for (const side of order) row[side].push(await runSample(side, row.workload, row.config));
-  }
-  const elapsed = (performance.now() - started) / 1000;
-  console.error(`sample ${s + 1}/${samples} done (${elapsed.toFixed(0)} s)`);
-}
-
 interface Metric {
   base: number;
   head: number;
   /** Median of per-sample head/base ratios. */
   ratio: number;
   regressed: boolean;
+  /** Halfway to regressed on both conditions: worth the rest of the samples. */
+  near: boolean;
 }
 
 function metric(row: Row, read: (r: SampleResult) => number | undefined, floor: number | null): Metric | null {
@@ -183,7 +195,37 @@ function metric(row: Row, read: (r: SampleResult) => number | undefined, floor: 
   const head = median(pairs.map(([, h]) => h));
   const ratio = median(pairs.map(([b, h]) => (b === 0 ? (h === 0 ? 1 : Infinity) : h / b)));
   const regressed = floor !== null && ratio > 1 + threshold && head - base > floor;
-  return { base, head, ratio, regressed };
+  const near = floor !== null && ratio > 1 + threshold / 2 && head - base > floor / 2;
+  return { base, head, ratio, regressed, near };
+}
+const timeOf = (row: Row) => metric(row, (r) => r.medianMs, minMs);
+const allocOf = (row: Row) => metric(row, (r) => r.extra?.allocMB, minAllocMB);
+
+const errored = (row: Row) => row.base.some((r) => !r.ok) || row.head.some((r) => !r.ok);
+
+const started = performance.now();
+let sampling = rows;
+for (let s = 0; s < samples; s++) {
+  // Decided once, on the minimum: dropping a row whenever a later median looks fine would give a
+  // real regression a new chance to slip through at every sample.
+  if (s === minSamples) sampling = rows.filter((row) => timeOf(row)?.near || allocOf(row)?.near);
+  sampling = sampling.filter((row) => !errored(row));
+  if (sampling.length === 0) break;
+  const order: Side[] = s % 2 === 0 ? ["base", "head"] : ["head", "base"];
+  const queue = [...sampling];
+  const lane = async () => {
+    for (let row = queue.shift(); row; row = queue.shift()) {
+      if (jobs === 1) {
+        for (const side of order) row[side].push(await runSample(side, row.workload, row.config));
+      } else {
+        const pair = await Promise.all(order.map((side) => runSample(side, row.workload, row.config)));
+        order.forEach((side, i) => row[side].push(pair[i]));
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.max(1, jobs >> 1) }, lane));
+  const elapsed = (performance.now() - started) / 1000;
+  console.error(`sample ${s + 1}/${samples} done: ${sampling.length} rows (${elapsed.toFixed(0)} s)`);
 }
 
 const fmt = (x: number, digits = 2) => (Math.abs(x) >= 100 ? x.toFixed(0) : x.toFixed(digits));
@@ -194,10 +236,10 @@ const cell = (m: Metric | null, unit: string) =>
 const lines = [
   `## Benchmark: head vs base`,
   "",
-  `${samples} interleaved samples per side, fresh process each. Regression: median per-sample ratio > ${(1 + threshold).toFixed(2)} and a change above ${minMs} ms / ${minAllocMB} MB.`,
+  `${minSamples < samples ? `${minSamples} interleaved samples per side (${samples} for rows near the gate)` : `${samples} interleaved samples per side`}, fresh process each. Regression: median per-sample ratio > ${(1 + threshold).toFixed(2)} and a change above ${minMs} ms / ${minAllocMB} MB.`,
   "",
-  "| workload | config | median time | allocated / iteration | heap after GC | peak RSS |",
-  "| --- | --- | --- | --- | --- | --- |",
+  "| workload | config | median time | allocated / iteration | heap after GC | peak RSS | samples |",
+  "| --- | --- | --- | --- | --- | --- | --- |",
 ];
 const failures: string[] = [];
 const report: unknown[] = [];
@@ -206,15 +248,15 @@ for (const row of rows) {
   if (failed) {
     // A workload the base checkout does not have yet is not a failure.
     if (row.base.some((r) => !r.ok && /unknown workload/.test(r.error ?? ""))) {
-      lines.push(`| ${row.workload} | ${row.config} | new in head | | | |`);
+      lines.push(`| ${row.workload} | ${row.config} | new in head | | | | |`);
       continue;
     }
     failures.push(`${row.workload} (${row.config}): ${failed.error}`);
-    lines.push(`| ${row.workload} | ${row.config} | **failed** | | | |`);
+    lines.push(`| ${row.workload} | ${row.config} | **failed** | | | | |`);
     continue;
   }
-  const time = metric(row, (r) => r.medianMs, minMs);
-  const alloc = metric(row, (r) => r.extra?.allocMB, minAllocMB);
+  const time = timeOf(row);
+  const alloc = allocOf(row);
   const heap = metric(row, (r) => r.heapMB, null);
   const rss = metric(row, (r) => r.maxRssMB, null);
   for (const [name, m] of [
@@ -224,7 +266,7 @@ for (const row of rows) {
     if (m?.regressed) failures.push(`${row.workload} (${row.config}): ${name} ${pct(m)}`);
   }
   lines.push(
-    `| ${row.workload} | ${row.config} | ${cell(time, "ms")} | ${cell(alloc, "MB")} | ${cell(heap, "MB")} | ${cell(rss, "MB")} |`,
+    `| ${row.workload} | ${row.config} | ${cell(time, "ms")} | ${cell(alloc, "MB")} | ${cell(heap, "MB")} | ${cell(rss, "MB")} | ${row.head.length} |`,
   );
   report.push({ workload: row.workload, config: row.config, time, alloc, heap, rss, base: row.base, head: row.head });
 }
@@ -240,5 +282,5 @@ const markdown = lines.join("\n");
 console.log(markdown);
 if (flags.markdown) writeFileSync(flags.markdown, markdown);
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, markdown);
-if (flags.json) writeFileSync(flags.json, JSON.stringify({ samples, threshold, rows: report }, null, 2));
+if (flags.json) writeFileSync(flags.json, JSON.stringify({ samples, minSamples, threshold, rows: report }, null, 2));
 process.exitCode = failures.length ? 1 : 0;
