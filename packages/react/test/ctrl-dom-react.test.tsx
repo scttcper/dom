@@ -244,6 +244,29 @@ describe("act environment", () => {
     expect(order).toEqual(["scheduled work", "drained"]);
   });
 
+  test("asyncWrapper's drain: an immediate queued behind it still runs first when over 1 ms passes before the next event-loop turn", async () => {
+    // A 0 ms timer armed while the immediate is pending comes due in the timers phase of the
+    // next turn, ahead of the check phase, once 1 ms has passed: the drain takes the turn first.
+    const { getConfig } = await import("@ctrl/dom/testing-library");
+    for (let i = 0; i < 3; i++) await new Promise<void>((resolve) => setImmediate(resolve));
+    const order: string[] = [];
+    const stall = (): void => {
+      const end = performance.now() + 3;
+      while (performance.now() < end);
+    };
+    await getConfig().asyncWrapper(async () => {
+      queueMicrotask(() =>
+        queueMicrotask(() => {
+          setImmediate(() => order.push("scheduled work"));
+          // After the drain's own tick has looked at the loop.
+          queueMicrotask(() => process.nextTick(() => process.nextTick(stall)));
+        }),
+      );
+    });
+    order.push("drained");
+    expect(order).toEqual(["scheduled work", "drained"]);
+  });
+
   test("nested eventWrapper calls run inside a single act", () => {
     const spy = vi.fn();
     function Clicker() {

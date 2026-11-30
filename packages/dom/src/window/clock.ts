@@ -920,6 +920,8 @@ export function yieldZeroDelay(resolve: (tookRealTurn: boolean) => void, onFallb
   let advanced = false;
   // Whether the microtasks and ticks queued so far have had a second round to run (see step).
   let drained = false;
+  // Whether a real turn has been taken for foreign immediates (see step).
+  let turned = false;
   const fallback = (): void => {
     if (onFallback !== undefined) onFallback();
     else if (activeClock === clock && !clock.disposed)
@@ -955,8 +957,15 @@ export function yieldZeroDelay(resolve: (tookRealTurn: boolean) => void, onFallb
       realTurn(step);
       return;
     }
-    if (clock.busy(clock.ownImmediates) !== null) {
-      fallback();
+    const busy = clock.busy(clock.ownImmediates);
+    if (busy !== null) {
+      // Immediates someone else queued (React's scheduler) run before this wait is over. A
+      // fallback timer armed now comes due in the next turn's timers phase, ahead of them, once
+      // 1 ms has passed: take that turn first, once, and look again.
+      if (busy === "immediate" && !turned) {
+        turned = true;
+        realTurn(step);
+      } else fallback();
       return;
     }
     if (!firstDueBeforeUs) {
