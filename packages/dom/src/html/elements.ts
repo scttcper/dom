@@ -426,10 +426,14 @@ export class HTMLTableElement extends HTMLElement {
     const c = childOfType(this[$impl], T.caption);
     return c === null ? null : (c.node as Element);
   }
+  /**
+   * https://html.spec.whatwg.org/#dom-table-caption — these `Element?` setters, like tHead and
+   * tFoot, take undefined as null (https://webidl.spec.whatwg.org/#js-to-nullable step 3).
+   */
   set caption(value: Element | null) {
     const old = childOfType(this[$impl], T.caption);
     if (old !== null) this.removeChild(old.node);
-    if (value !== null) this.insertBefore(value, this.firstChild);
+    if (value != null) this.insertBefore(value, this.firstChild);
   }
   createCaption(): Element {
     const c = childOfType(this[$impl], T.caption);
@@ -447,10 +451,10 @@ export class HTMLTableElement extends HTMLElement {
     return c === null ? null : (c.node as Element);
   }
   set tHead(value: Element | null) {
-    if (value !== null && value[$impl].tag !== T.thead) throw hierarchyError("Not a thead element.");
+    if (value != null && value[$impl].tag !== T.thead) throw hierarchyError("Not a thead element.");
     const old = childOfType(this[$impl], T.thead);
     if (old !== null) this.removeChild(old.node);
-    if (value !== null) this.insertBefore(value, this._afterCaptionAndColgroups());
+    if (value != null) this.insertBefore(value, this._afterCaptionAndColgroups());
   }
   createTHead(): Element {
     const c = childOfType(this[$impl], T.thead);
@@ -468,10 +472,10 @@ export class HTMLTableElement extends HTMLElement {
     return c === null ? null : (c.node as Element);
   }
   set tFoot(value: Element | null) {
-    if (value !== null && value[$impl].tag !== T.tfoot) throw hierarchyError("Not a tfoot element.");
+    if (value != null && value[$impl].tag !== T.tfoot) throw hierarchyError("Not a tfoot element.");
     const old = childOfType(this[$impl], T.tfoot);
     if (old !== null) this.removeChild(old.node);
-    if (value !== null) this.appendChild(value);
+    if (value != null) this.appendChild(value);
   }
   createTFoot(): Element {
     const c = childOfType(this[$impl], T.tfoot);

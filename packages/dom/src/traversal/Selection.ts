@@ -215,7 +215,8 @@ export class Selection {
   /** https://w3c.github.io/selection-api/#dom-selection-collapse */
   collapse(node: Node | null, offset = 0): void {
     arity(arguments.length, 1, "collapse");
-    if (node === null) {
+    // Step 1 (`Node?`: undefined is null, https://webidl.spec.whatwg.org/#js-to-nullable).
+    if (node == null) {
       this.removeAllRanges();
       return;
     }
