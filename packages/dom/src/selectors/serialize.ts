@@ -42,67 +42,86 @@ import {
   PE_PART,
 } from "./parser.ts";
 
-function hex(c: number): string {
-  return c.toString(16);
+/** ASCII code units that need no escaping in CSS identifiers (except leading digits and lone "-"). */
+const IDENT_SAFE = new Uint8Array(128);
+/** Precomputed CSS identifier escape strings for every ASCII code unit (including leading digits). */
+const ESCAPED_ASCII: string[] = new Array(128);
+for (let c = 0; c < 128; c++) {
+  if (
+    c === 0x2d || // -
+    c === 0x5f || // _
+    (c >= 0x30 && c <= 0x39) || // 0-9
+    (c >= 0x41 && c <= 0x5a) || // A-Z
+    (c >= 0x61 && c <= 0x7a) // a-z
+  ) {
+    IDENT_SAFE[c] = 1;
+  }
+  if (c === 0) ESCAPED_ASCII[c] = "\ufffd";
+  else if (c <= 0x1f || c === 0x7f || (c >= 0x30 && c <= 0x39)) ESCAPED_ASCII[c] = "\\" + c.toString(16) + " ";
+  else ESCAPED_ASCII[c] = "\\" + String.fromCharCode(c);
 }
 
 /** https://drafts.csswg.org/cssom/#serialize-an-identifier */
 export function serializeIdentifier(s: string): string {
   const len = s.length;
+  if (len === 0) return "";
   const first = s.charCodeAt(0);
   // Most identifiers (keys, class names) need no escaping: find the first character that does
   // and return the string itself when there is none.
+  let out = "";
+  let chunkStart = 0;
   let start = 0;
-  for (; start < len; start++) {
-    const c = s.charCodeAt(start);
-    if ((c >= 0x30 && c <= 0x39 && (start === 0 || (start === 1 && first === 0x2d))) || (c === 0x2d && len === 1))
-      break;
-    if (
-      !(
-        c >= 0x80 ||
-        c === 0x2d ||
-        c === 0x5f ||
-        (c >= 0x30 && c <= 0x39) ||
-        (c >= 0x41 && c <= 0x5a) ||
-        (c >= 0x61 && c <= 0x7a)
-      )
-    )
-      break;
+  if (first === 0x2d) {
+    if (len === 1) return "\\-";
+    const second = s.charCodeAt(1);
+    if (second >= 0x30 && second <= 0x39) {
+      out = "-" + ESCAPED_ASCII[second];
+      chunkStart = 2;
+      start = 2;
+    } else {
+      start = 1;
+    }
+  } else if (first >= 0x30 && first <= 0x39) {
+    out = ESCAPED_ASCII[first];
+    chunkStart = 1;
+    start = 1;
   }
-  if (start === len) return s;
-  let out = s.slice(0, start);
+  if (chunkStart === 0) {
+    for (; start < len; start++) {
+      const c = s.charCodeAt(start);
+      if (c < 128 && IDENT_SAFE[c] === 0) break;
+    }
+    if (start === len) return s;
+  }
   for (let i = start; i < len; i++) {
     const c = s.charCodeAt(i);
-    if (c === 0) out += "\ufffd";
-    else if ((c >= 0x01 && c <= 0x1f) || c === 0x7f) out += "\\" + hex(c) + " ";
-    else if (i === 0 && c >= 0x30 && c <= 0x39) out += "\\" + hex(c) + " ";
-    else if (i === 1 && c >= 0x30 && c <= 0x39 && first === 0x2d) out += "\\" + hex(c) + " ";
-    else if (i === 0 && c === 0x2d && len === 1) out += "\\-";
-    else if (
-      c >= 0x80 ||
-      c === 0x2d ||
-      c === 0x5f ||
-      (c >= 0x30 && c <= 0x39) ||
-      (c >= 0x41 && c <= 0x5a) ||
-      (c >= 0x61 && c <= 0x7a)
-    )
-      out += s[i];
-    else out += "\\" + s[i];
+    if (c >= 128 || IDENT_SAFE[c] === 1) continue;
+    if (i > chunkStart) out += s.slice(chunkStart, i);
+    out += ESCAPED_ASCII[c];
+    chunkStart = i + 1;
   }
-  return out;
+  return chunkStart < len ? out + s.slice(chunkStart) : out;
 }
 
 /** https://drafts.csswg.org/cssom/#serialize-a-string */
 export function serializeString(s: string): string {
-  let out = '"';
-  for (let i = 0; i < s.length; i++) {
-    const c = s.charCodeAt(i);
-    if (c === 0) out += "�";
-    else if ((c >= 0x01 && c <= 0x1f) || c === 0x7f) out += "\\" + hex(c) + " ";
-    else if (c === 0x22 || c === 0x5c) out += "\\" + s[i];
-    else out += s[i];
+  const len = s.length;
+  let start = 0;
+  for (; start < len; start++) {
+    const c = s.charCodeAt(start);
+    if (c <= 0x1f || c === 0x7f || c === 0x22 || c === 0x5c) break;
   }
-  return out + '"';
+  if (start === len) return '"' + s + '"';
+  let out = '"' + s.slice(0, start);
+  let chunkStart = start;
+  for (let i = start; i < len; i++) {
+    const c = s.charCodeAt(i);
+    if (c > 0x1f && c !== 0x7f && c !== 0x22 && c !== 0x5c) continue;
+    if (i > chunkStart) out += s.slice(chunkStart, i);
+    out += ESCAPED_ASCII[c];
+    chunkStart = i + 1;
+  }
+  return (chunkStart < len ? out + s.slice(chunkStart) : out) + '"';
 }
 
 /** https://drafts.csswg.org/css-syntax-3/#serializing-anb */
