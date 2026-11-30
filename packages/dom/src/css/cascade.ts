@@ -202,13 +202,15 @@ export class Bucket {
   }
 }
 
-/** Rules bucketed by subject key. */
+/** Rules bucketed by subject key. Single-rule keys store the IndexedRule directly (zero Bucket/array alloc). */
 export class RuleBuckets {
-  declare ids: Map<string, Bucket>;
-  declare classes: Map<string, Bucket>;
-  declare tags: Map<string, Bucket>;
+  declare ids: Map<string, IndexedRule | Bucket>;
+  declare classes: Map<string, IndexedRule | Bucket>;
+  declare tags: Map<string, IndexedRule | Bucket>;
   declare universal: Bucket;
   declare size: number;
+  /** True when any rule in these buckets has a volatile selector (:hover, :focus, :checked, ...). */
+  declare volatile: boolean;
   /**
    * Quirks-mode document: id and class keys are ASCII-lowercased on both sides
    * (https://html.spec.whatwg.org/#case-sensitivity-of-selectors).
@@ -221,6 +223,7 @@ export class RuleBuckets {
     this.tags = new Map();
     this.universal = new Bucket();
     this.size = 0;
+    this.volatile = false;
     this.quirks = quirks;
   }
 
@@ -230,9 +233,10 @@ export class RuleBuckets {
    */
   add(r: IndexedRule, fresh = false): void {
     this.size++;
+    if (r.sel.volatile) this.volatile = true;
     const kind = r.sel.keyKind;
     const key = this.quirks && (kind === KEY_ID || kind === KEY_CLASS) ? asciiLowercase(r.sel.key) : r.sel.key;
-    let map: Map<string, Bucket> | null = null;
+    let map: Map<string, IndexedRule | Bucket> | null = null;
     if (kind === KEY_ID) map = this.ids;
     else if (kind === KEY_CLASS) map = this.classes;
     else if (kind === KEY_TAG) map = this.tags;
@@ -241,9 +245,20 @@ export class RuleBuckets {
       this.universal.push(r);
       return;
     }
-    let bucket = map.get(key);
-    if (bucket === undefined) map.set(key, (bucket = new Bucket()));
-    else if (fresh) map.set(key, (bucket = copyBucket(bucket)));
+    const existing = map.get(key);
+    if (existing === undefined) {
+      map.set(key, r);
+      return;
+    }
+    let bucket: Bucket;
+    if (existing instanceof Bucket) {
+      bucket = fresh ? copyBucket(existing) : existing;
+      if (fresh) map.set(key, bucket);
+    } else {
+      bucket = new Bucket();
+      bucket.push(existing);
+      map.set(key, bucket);
+    }
     bucket.push(r);
   }
 }
@@ -310,16 +325,19 @@ class MPCEntry {
   declare uaRules: IndexedRule[] | null;
   declare decls: Map<string, string> | null;
   declare ua: Map<string, string> | null;
+  declare customMask: number;
   constructor(
     rules: IndexedRule[],
     uaRules: IndexedRule[] | null,
     decls: Map<string, string> | null,
     ua: Map<string, string> | null,
+    customMask: number,
   ) {
     this.rules = rules;
     this.uaRules = uaRules;
     this.decls = decls;
     this.ua = ua;
+    this.customMask = customMask;
   }
 }
 
@@ -889,6 +907,8 @@ export class StyleRecord {
   declare computed: Map<string, string> | null;
   /** Lazily resolved own custom properties (`null` = invalid/initial, `CUSTOM_RESOLVING` = cycle guard). */
   declare custom: Map<string, string | null> | null;
+  /** 32-bit bloom mask of `--*` custom property names present in `decls` (0 = none). */
+  declare customMask: number;
   /** Computed display/visibility/pointer-events (hot for aria), "" = not computed yet. */
   declare display: string;
   declare visibility: string;
@@ -909,6 +929,8 @@ export class StyleRecord {
   declare inheritsVolatile: boolean;
   declare before: StyleRecord | null;
   declare after: StyleRecord | null;
+  /** Cached inheritance parent StyleRecord (undefined = not looked up yet; cleared in reusable()). */
+  declare parentRec: StyleRecord | null | undefined;
   /** Tree root styles this element belongs to (null when disconnected). */
   declare root: RootStyles | null;
 
@@ -920,6 +942,7 @@ export class StyleRecord {
     this.displayLocked = false;
     this.computed = null;
     this.custom = null;
+    this.customMask = 0;
     this.display = "";
     this.visibility = "";
     this.pointerEvents = "";
@@ -928,6 +951,7 @@ export class StyleRecord {
     this.inheritsVolatile = false;
     this.before = null;
     this.after = null;
+    this.parentRec = undefined;
     this.root = null;
   }
 }
@@ -1062,7 +1086,7 @@ function filterSurvivors(bucket: Bucket, el: NodeImpl, parent: NodeImpl): Indexe
 }
 
 function testRules(
-  bucket: Bucket | undefined,
+  entry: IndexedRule | Bucket | undefined,
   el: NodeImpl,
   pseudo: string,
   opts: MatchOptions | undefined,
@@ -1070,18 +1094,47 @@ function testRules(
   out: IndexedRule[],
   keyed = false,
 ): void {
-  if (bucket === undefined) return;
-  let list = bucket.rules;
-  if (filter && bucket.hashed >= SURVIVORS_MIN && el.parent !== null) {
-    list = filterSurvivors(bucket, el, el.parent);
+  if (entry === undefined) return;
+  const canTrivial = keyed && opts === undefined && pseudo === "";
+  if (!(entry instanceof Bucket)) {
+    if (canTrivial) {
+      if (entry.sel.trivial) {
+        out.push(entry);
+        return;
+      }
+      const kf = entry.sel.keyedFn;
+      if (kf !== null) {
+        if (kf(el)) out.push(entry);
+        return;
+      }
+    }
+    if (filter && entry.h0 >= 0) {
+      if (filterFor !== el && ++hashedSeen > FILTER_AFTER) buildFilter(el);
+      if (filterFor === el && !mayMatchAncestors(entry.h0, entry.h1, entry.h2, entry.h3)) return;
+    }
+    if (
+      opts === undefined ? matchesSelectorDirect(entry.sel, el, pseudo) : matchesSelector(entry.sel, el, pseudo, opts)
+    )
+      out.push(entry);
+    return;
+  }
+  let list = entry.rules;
+  if (filter && entry.hashed >= SURVIVORS_MIN && el.parent !== null) {
+    list = filterSurvivors(entry, el, el.parent);
     filter = false;
   }
-  const canTrivial = keyed && opts === undefined && pseudo === "";
   for (let i = 0; i < list.length; i++) {
     const r = list[i];
-    if (canTrivial && r.sel.trivial) {
-      out.push(r);
-      continue;
+    if (canTrivial) {
+      if (r.sel.trivial) {
+        out.push(r);
+        continue;
+      }
+      const kf = r.sel.keyedFn;
+      if (kf !== null) {
+        if (kf(el)) out.push(r);
+        continue;
+      }
     }
     if (filter && r.h0 >= 0) {
       // WebKit SelectorFilter fast reject (https://github.com/WebKit/WebKit/blob/main/Source/WebCore/css/SelectorFilter.h).
@@ -1158,6 +1211,13 @@ function applyBlock(map: Map<string, string>, block: DeclBlock, important: boole
   if (pendingState === -1) block.pendingState = sawPending ? 1 : 0;
 }
 
+/** 32-bit bloom bit for a `--*` custom property name; clusters prefixes like `--tw-*` into one bit. */
+function customPropBit(name: string): number {
+  const c2 = name.length > 2 ? name.charCodeAt(2) : 0;
+  const c3 = name.length > 3 ? name.charCodeAt(3) : 0;
+  return 1 << (((c2 * 31) ^ (c3 * 17)) & 31);
+}
+
 /** https://drafts.csswg.org/css-cascade-5/#cascade-sort over matched rules + inline style. */
 function cascade(
   rec: StyleRecord,
@@ -1187,6 +1247,13 @@ function cascade(
   }
   if (inline !== null && inline.important !== null && inline.important.includes(true)) applyBlock(map!, inline, true);
   rec.decls = map;
+  let mask = 0;
+  if (map !== null) {
+    for (const k of map.keys()) {
+      if (k.charCodeAt(0) === 0x2d && k.charCodeAt(1) === 0x2d) mask |= customPropBit(k);
+    }
+  }
+  rec.customMask = mask;
 }
 
 /** Applies `rules`' normal declarations in cascade order; returns whether any rule has an important one. */
@@ -1386,12 +1453,13 @@ function computeRecord(el: NodeImpl, pseudo: number, styleVersion: number): Styl
     if (hit !== undefined && sameRuleList(hit.rules, matched) && sameRuleList(hit.uaRules, uaMatched)) {
       rec.decls = hit.decls;
       rec.ua = hit.ua;
+      rec.customMask = hit.customMask;
     } else {
       const keyRules = matched.slice();
       const keyUa = uaMatched !== null ? uaMatched.slice() : null;
       cascade(rec, matched, hostMatched, inline, uaMatched);
       const cache = mpc ?? (idx.mpc = new Map());
-      if (cache.size < 512) cache.set(h, new MPCEntry(keyRules, keyUa, rec.decls, rec.ua));
+      if (cache.size < 512) cache.set(h, new MPCEntry(keyRules, keyUa, rec.decls, rec.ua, rec.customMask));
     }
   } else {
     cascade(rec, matched, hostMatched, inline, uaMatched);
@@ -1438,6 +1506,7 @@ function reusable(rec: StyleRecord): boolean {
   rec.pointerEvents = "";
   rec.before = null;
   rec.after = null;
+  rec.parentRec = undefined;
   return true;
 }
 
@@ -1483,121 +1552,194 @@ function dependOn(rec: StyleRecord, src: StyleRecord): StyleRecord {
 }
 
 function parentRecord(rec: StyleRecord): StyleRecord | null {
-  if (rec.pseudo !== PSEUDO_NONE) return dependOn(rec, styleRecord(rec.el));
-  const p = inheritanceParent(rec.el);
-  return p === null ? null : dependOn(rec, styleRecord(p));
+  const cached = rec.parentRec;
+  if (cached !== undefined) return cached;
+  let res: StyleRecord | null;
+  if (rec.pseudo !== PSEUDO_NONE) res = dependOn(rec, styleRecord(rec.el));
+  else {
+    const p = inheritanceParent(rec.el);
+    res = p === null ? null : dependOn(rec, styleRecord(p));
+  }
+  rec.parentRec = res;
+  return res;
 }
 
 const CUSTOM_RESOLVING = "\0";
 
 /**
  * Computed value of a single custom property on `rec` (or null if absent/initial/cyclic).
- * Resolves lazily per requested property and inherits via parent chain without cloning the
- * ancestor's entire custom property map (critical for Tailwind v4's ~100 `:root` theme vars
- * plus universal `*` `--tw-*` declarations).
+ * Resolves lazily per requested property and walks the cached parent chain iteratively without
+ * cloning ancestor maps or allocating `rec.custom` for plain literal values (critical for
+ * Tailwind v4's ~100 `:root` theme vars plus universal `*` `--tw-*` declarations).
  */
 function customPropValue(rec: StyleRecord, name: string): string | null {
-  const memo = rec.custom;
-  if (memo !== null) {
-    const cached = memo.get(name);
-    if (cached !== undefined) return cached === CUSTOM_RESOLVING ? null : cached;
-  }
-  const decls = rec.decls;
-  let raw = decls?.get(name);
-  if (raw === undefined) {
-    const parent = parentRecord(rec);
-    return parent === null ? null : customPropValue(parent, name);
-  }
-  const map = memo ?? (rec.custom = new Map());
-  map.set(name, CUSTOM_RESOLVING);
-  let lower = raw.toLowerCase();
-  if (lower === "revert-layer") {
-    // https://drafts.csswg.org/css-cascade-5/#revert-layer (no author value left: inherit below).
-    const prev = revertLayerValue(rec, name);
-    if (prev !== undefined) {
-      raw = prev;
-      lower = prev.toLowerCase();
+  const bit = customPropBit(name);
+  let cur: StyleRecord | null = rec;
+  let vol = false;
+  while (cur !== null) {
+    if ((cur.customMask & bit) !== 0) {
+      const memo = cur.custom;
+      if (memo !== null) {
+        const cached = memo.get(name);
+        if (cached !== undefined) {
+          if (vol || cur.volatile || cur.deps !== null || cur.inheritsVolatile) rec.inheritsVolatile = true;
+          return cached === CUSTOM_RESOLVING ? null : cached;
+        }
+      }
+      const raw = cur.decls!.get(name);
+      if (raw !== undefined) {
+        if (vol || cur.volatile || cur.deps !== null || cur.inheritsVolatile) rec.inheritsVolatile = true;
+        // Fast path: plain literal value (not CSS-wide keyword, no var()/env()) needs no toLowerCase().
+        // Cache on :root (<html>) so repeated reads skip containsVar("rgb(...)") scans; leave leaf
+        // elements unallocated to avoid a Map per element.
+        const len = raw.length;
+        const c0 = len > 0 ? raw.charCodeAt(0) | 0x20 : 0;
+        const maybeKeyword = len <= 12 && (c0 === 0x69 || c0 === 0x75 || c0 === 0x72);
+        if (!maybeKeyword && !containsVar(raw)) {
+          if (cur.el.parent === cur.el.doc[$impl]) (memo ?? (cur.custom = new Map())).set(name, raw);
+          return raw;
+        }
+        const map = memo ?? (cur.custom = new Map());
+        map.set(name, CUSTOM_RESOLVING);
+        let resolvedRaw = raw;
+        let lower = maybeKeyword ? raw.toLowerCase() : "";
+        if (lower === "revert-layer") {
+          // https://drafts.csswg.org/css-cascade-5/#revert-layer (no author value left: inherit below).
+          const prev = revertLayerValue(cur, name);
+          if (prev !== undefined) {
+            resolvedRaw = prev;
+            lower = prev.toLowerCase();
+          }
+        }
+        let value: string | null = resolvedRaw;
+        if (lower === "initial") value = null;
+        else if (lower === "inherit" || lower === "unset" || lower === "revert" || lower === "revert-layer") {
+          const parent = cur.parentRec !== undefined ? cur.parentRec : parentRecord(cur);
+          value = parent === null ? null : customPropValue(parent, name);
+        } else if (containsVar(resolvedRaw)) {
+          value = substituteForRecord(cur, resolvedRaw);
+        }
+        map.set(name, value);
+        if (cur.inheritsVolatile) rec.inheritsVolatile = true;
+        return value;
+      }
     }
+    if (cur.volatile || cur.deps !== null || cur.inheritsVolatile) vol = true;
+    cur = cur.parentRec !== undefined ? cur.parentRec : parentRecord(cur);
   }
-  let value: string | null = raw;
-  if (lower === "initial") value = null;
-  else if (lower === "inherit" || lower === "unset" || lower === "revert" || lower === "revert-layer") {
-    const parent = parentRecord(rec);
-    value = parent === null ? null : customPropValue(parent, name);
-  } else if (containsVar(raw)) {
-    value = substitute(raw, (n) => customPropValue(rec, n));
-  }
-  map.set(name, value);
-  return value;
+  if (vol) rec.inheritsVolatile = true;
+  return null;
 }
 
 /**
  * Fast path for `substitute` when `value` contains only simple `var(--ident)` calls (no fallback
  * commas, nested parens, quotes, escapes, comments, or `env()`), e.g. `var(--color-blue-600)` and
  * `calc(var(--spacing) * 4)`. Returns `undefined` to fall back to the full tokenizer.
+ * Passing `rec` avoids allocating a per-call lookup closure on the cascade hot path.
  */
-function substituteSimple(value: string, lookup: (name: string) => string | null): string | null | undefined {
+function substituteSimple(
+  value: string,
+  lookup: ((name: string) => string | null) | null,
+  rec: StyleRecord | null,
+): string | null | undefined {
   const len = value.length;
-  // Bail out if value contains quotes, escapes, comments, or `env(`.
+  // Exact single `var(--ident)` fast path (most Tailwind v4 token references).
+  if (
+    len > 6 &&
+    value.charCodeAt(len - 1) === 0x29 &&
+    (value.charCodeAt(0) | 0x20) === 0x76 &&
+    (value.charCodeAt(1) | 0x20) === 0x61 &&
+    (value.charCodeAt(2) | 0x20) === 0x72 &&
+    value.charCodeAt(3) === 0x28 &&
+    value.charCodeAt(4) === 0x2d &&
+    value.charCodeAt(5) === 0x2d
+  ) {
+    let ok = true;
+    for (let j = 6; j < len - 1; j++) {
+      const ch = value.charCodeAt(j);
+      if (
+        !(
+          (ch >= 0x61 && ch <= 0x7a) ||
+          (ch >= 0x41 && ch <= 0x5a) ||
+          (ch >= 0x30 && ch <= 0x39) ||
+          ch === 0x2d ||
+          ch === 0x5f
+        )
+      ) {
+        ok = false;
+        break;
+      }
+    }
+    if (ok) {
+      const name = value.slice(4, len - 1);
+      return rec !== null ? customPropValue(rec, name) : lookup!(name);
+    }
+  }
+  let out = "";
+  let last = 0;
   for (let i = 0; i < len; i++) {
     const c = value.charCodeAt(i);
     if (c === 0x22 || c === 0x27 || c === 0x5c) return undefined;
     if (c === 0x2f && i + 1 < len && value.charCodeAt(i + 1) === 0x2a) return undefined;
-    if (
-      c === 0x28 &&
-      i >= 3 &&
-      (value.charCodeAt(i - 1) | 0x20) === 0x76 &&
-      (value.charCodeAt(i - 2) | 0x20) === 0x6e &&
-      (value.charCodeAt(i - 3) | 0x20) === 0x65
-    )
-      return undefined;
-  }
-  let out = "";
-  let last = 0;
-  let pos = 0;
-  while (pos < len) {
-    const idx = value.indexOf("(", pos);
-    if (idx === -1) break;
-    if (
-      idx >= 3 &&
-      (value.charCodeAt(idx - 1) | 0x20) === 0x72 &&
-      (value.charCodeAt(idx - 2) | 0x20) === 0x61 &&
-      (value.charCodeAt(idx - 3) | 0x20) === 0x76
-    ) {
-      // Ensure `var` is not the suffix of another identifier like `myvar(`.
-      if (idx > 3) {
-        const prev = value.charCodeAt(idx - 4);
-        if (
-          (prev >= 0x61 && prev <= 0x7a) ||
-          (prev >= 0x41 && prev <= 0x5a) ||
-          (prev >= 0x30 && prev <= 0x39) ||
-          prev === 0x2d ||
-          prev === 0x5f ||
-          prev >= 0x80
-        ) {
-          pos = idx + 1;
-          continue;
-        }
-      }
-      const close = value.indexOf(")", idx + 1);
-      if (close === -1) return undefined;
-      // Reject fallback commas or nested parens/brackets inside var(...).
-      for (let j = idx + 1; j < close; j++) {
-        const ch = value.charCodeAt(j);
-        if (ch === 0x2c || ch === 0x28 || ch === 0x5b || ch === 0x5d) return undefined;
-      }
-      const name = value.slice(idx + 1, close).trim();
-      const rep = lookup(name);
-      if (rep === null) return null;
-      if (last === 0 && idx === 3 && close === len - 1) return rep;
-      out += value.slice(last, idx - 3) + rep;
-      last = close + 1;
-      pos = close + 1;
-    } else {
-      pos = idx + 1;
+    if (c !== 0x28 || i < 3) continue;
+    const c1 = value.charCodeAt(i - 1) | 0x20;
+    const c2 = value.charCodeAt(i - 2) | 0x20;
+    const c3 = value.charCodeAt(i - 3) | 0x20;
+    if (c1 === 0x76 && c2 === 0x6e && c3 === 0x65) return undefined; // env(
+    if (c1 !== 0x72 || c2 !== 0x61 || c3 !== 0x76) continue; // not var(
+    // Ensure `var` is not the suffix of another identifier like `myvar(`.
+    if (i > 3) {
+      const prev = value.charCodeAt(i - 4);
+      if (
+        (prev >= 0x61 && prev <= 0x7a) ||
+        (prev >= 0x41 && prev <= 0x5a) ||
+        (prev >= 0x30 && prev <= 0x39) ||
+        prev === 0x2d ||
+        prev === 0x5f ||
+        prev >= 0x80
+      )
+        continue;
     }
+    let j = i + 1;
+    let close = -1;
+    for (; j < len; j++) {
+      const ch = value.charCodeAt(j);
+      if (ch === 0x29) {
+        close = j;
+        break;
+      }
+      if (
+        ch === 0x2c ||
+        ch === 0x28 ||
+        ch === 0x5b ||
+        ch === 0x5d ||
+        ch === 0x22 ||
+        ch === 0x27 ||
+        ch === 0x5c ||
+        (ch === 0x2f && j + 1 < len && value.charCodeAt(j + 1) === 0x2a)
+      )
+        return undefined;
+    }
+    if (close === -1) return undefined;
+    let ns = i + 1;
+    let ne = close;
+    while (ns < ne && value.charCodeAt(ns) <= 0x20) ns++;
+    while (ne > ns && value.charCodeAt(ne - 1) <= 0x20) ne--;
+    const name = value.slice(ns, ne);
+    const rep = rec !== null ? customPropValue(rec, name) : lookup!(name);
+    if (rep === null) return null;
+    if (last === 0 && i === 3 && close === len - 1) return rep;
+    out += value.slice(last, i - 3) + rep;
+    last = close + 1;
+    i = close;
   }
   return last === 0 ? value : out + value.slice(last);
+}
+
+function substituteForRecord(rec: StyleRecord, value: string): string | null {
+  const fast = substituteSimple(value, null, rec);
+  if (fast !== undefined) return fast;
+  return substitute(value, (n) => customPropValue(rec, n));
 }
 
 /**
@@ -1605,7 +1747,7 @@ function substituteSimple(value: string, lookup: (name: string) => string | null
  * Returns null when a reference is invalid (value becomes invalid at computed-value time).
  */
 export function substitute(value: string, lookup: (name: string) => string | null): string | null {
-  const fast = substituteSimple(value, lookup);
+  const fast = substituteSimple(value, lookup, null);
   if (fast !== undefined) return fast;
   const t = new CSSTokenizer(value);
   let out = "";
@@ -1676,10 +1818,24 @@ function parentPx(rec: StyleRecord, prop: string, fallback: number): number {
 
 function rootFontSize(rec: StyleRecord): number {
   const doc = rec.el.doc;
+  const docImpl = doc[$impl];
+  if (rec.el.parent === docImpl) return 16;
+  const css = docCSS(doc);
+  const stamp = doc[$version] - doc[$benign];
+  const sv = currentStyleVersion(doc);
+  if (css.rootFsStamp === stamp && css.rootFsStyleVersion === sv) return css.rootFsValue;
   let root: NodeImpl | null = null;
-  for (let c = doc[$impl].first; c !== null; c = c.next) if (c.type === ELEMENT_NODE) root = c;
+  for (let c = docImpl.first; c !== null; c = c.next) if (c.type === ELEMENT_NODE) root = c;
   if (root === null || root === rec.el) return 16;
-  return parseFloat(computedValueOf(dependOn(rec, styleRecord(root)), "font-size")) || 16;
+  const rootRec = styleRecord(root);
+  dependOn(rec, rootRec);
+  const val = parseFloat(computedValueOf(rootRec, "font-size")) || 16;
+  if (!rootRec.volatile && rootRec.deps === null && !rootRec.inheritsVolatile) {
+    css.rootFsStamp = stamp;
+    css.rootFsStyleVersion = sv;
+    css.rootFsValue = val;
+  }
+  return val;
 }
 
 /** Length in px for a single dimension token, given font metrics (NaN for other relative units). */
@@ -1696,7 +1852,33 @@ function absLength(num: number, unit: string, em: number, rem: number): number {
   return absoluteLength(num, unit);
 }
 
+/** Parses a plain unsigned decimal (`0.875`, `14`, `1.5`) without invoking CSSTokenizer; NaN otherwise. */
+function parseSimpleNonNegNumber(s: string, end: number): number {
+  if (end <= 0) return Number.NaN;
+  let dots = 0;
+  let digits = 0;
+  for (let i = 0; i < end; i++) {
+    const c = s.charCodeAt(i);
+    if (c >= 0x30 && c <= 0x39) digits++;
+    else if (c === 0x2e && ++dots === 1) continue;
+    else return Number.NaN;
+  }
+  return digits === 0 ? Number.NaN : Number(s.slice(0, end));
+}
+
 function computeFontSize(rec: StyleRecord, v: string): string {
+  // Fast path for Tailwind/common font sizes (`0.875rem`, `1rem`, `14px`) without CSSTokenizer.
+  const len = v.length;
+  if (len >= 3) {
+    const last = v.charCodeAt(len - 1);
+    if (last === 0x6d && len >= 4 && v.charCodeAt(len - 2) === 0x65 && v.charCodeAt(len - 3) === 0x72) {
+      const n = parseSimpleNonNegNumber(v, len - 3);
+      if (!Number.isNaN(n)) return px(n * rootFontSize(rec));
+    } else if (last === 0x78 && v.charCodeAt(len - 2) === 0x70) {
+      const n = parseSimpleNonNegNumber(v, len - 2);
+      if (!Number.isNaN(n)) return px(n);
+    }
+  }
   const comps = splitComponents(v);
   if (comps === null || comps.length !== 1) return v;
   const c = comps[0];
@@ -1709,7 +1891,10 @@ function computeFontSize(rec: StyleRecord, v: string): string {
   }
   if (c.type === TK_PERCENTAGE) return px((parentPx(rec, "font-size", 16) * c.num) / 100);
   if (c.type === TK_DIMENSION) {
-    const n = absLength(c.num, c.lower, parentPx(rec, "font-size", 16), c.lower === "rem" ? rootFontSize(rec) : 16);
+    const unit = c.lower;
+    const em = unit === "em" || unit === "ex" || unit === "ch" ? parentPx(rec, "font-size", 16) : 16;
+    const rem = unit === "rem" ? rootFontSize(rec) : 16;
+    const n = absLength(c.num, unit, em, rem);
     return Number.isNaN(n) ? v : px(n);
   }
   return v;
@@ -1779,7 +1964,7 @@ function computeSpecified(rec: StyleRecord, prop: string, v: string): string {
       // Compat (docs/deviations.md): author colors keep their specified serialization like
       // jsdom <= 26 / happy-dom, so `toHaveStyle({ color: "red" })` keeps working. Only
       // `currentcolor` is resolved.
-      if (v.toLowerCase() !== "currentcolor") return v;
+      if (v.length !== 12 || (v.charCodeAt(0) | 0x20) !== 0x63 || v.toLowerCase() !== "currentcolor") return v;
       if (prop !== "color") return computedValueOf(rec, "color");
       const p = parentRecord(rec);
       return p === null ? "rgb(0, 0, 0)" : computedValueOf(p, "color");
@@ -1815,12 +2000,17 @@ function resolvePending(rec: StyleRecord, prop: string, pending: string): string
   const sep = pending.indexOf(PENDING, 1);
   const shorthand = pending.slice(1, sep);
   let raw: string | null = pending.slice(sep + 1);
-  if (containsVar(raw)) raw = substitute(raw, (n) => customPropValue(rec, n));
+  if (containsVar(raw)) raw = substituteForRecord(rec, raw);
   if (raw === null) return null;
-  const lower = raw.trim().toLowerCase();
-  if (isCSSWideKeyword(lower)) return lower;
+  const trimmed =
+    raw.length > 0 && raw.charCodeAt(0) > 0x20 && raw.charCodeAt(raw.length - 1) > 0x20 ? raw : raw.trim();
+  const c0 = trimmed.length > 0 ? trimmed.charCodeAt(0) | 0x20 : 0;
+  if (trimmed.length <= 12 && (c0 === 0x69 || c0 === 0x75 || c0 === 0x72)) {
+    const lower = trimmed.toLowerCase();
+    if (isCSSWideKeyword(lower)) return lower;
+  }
   const cascadeOnly = isCascadeOnlyShorthand(shorthand);
-  const vals = cascadeOnly ? expandCascadeShorthand(shorthand, raw) : expandShorthand(shorthand, raw);
+  const vals = cascadeOnly ? expandCascadeShorthand(shorthand, trimmed) : expandShorthand(shorthand, trimmed);
   if (vals === null || vals === MULTI_LAYER) return null;
   const i = cascadeLonghandsOf(shorthand)!.indexOf(prop);
   return i === -1 ? null : vals[i];
@@ -1869,10 +2059,15 @@ function cascadedToComputed(rec: StyleRecord, prop: string, v: string | undefine
     const r = resolvePending(rec, prop, v);
     v = r === null ? "unset" : r;
   } else if (v !== undefined && containsVar(v)) {
-    const r = substitute(v, (n) => customPropValue(rec, n));
+    const r = substituteForRecord(rec, v);
     // https://drafts.csswg.org/css-variables-2/#invalid-at-computed-value-time: a substituted
     // value the property's grammar rejects makes the declaration behave as `unset`.
-    v = r === null || normalizeLonghand(prop, r) === null ? "unset" : r.trim();
+    v =
+      r === null || normalizeLonghand(prop, r) === null
+        ? "unset"
+        : r.length > 0 && r.charCodeAt(0) > 0x20 && r.charCodeAt(r.length - 1) > 0x20
+          ? r
+          : r.trim();
   }
   if (v === undefined) {
     if (prop === "direction" && rec.pseudo === PSEUDO_NONE) {
@@ -2034,14 +2229,28 @@ export function computedPosition(el: NodeImpl): string {
   return computedValueOf(styleRecord(el), "position");
 }
 
-/** True when any rule in `bucket` matches `el` (allocation-free early-exit check for hot properties). */
-function bucketMayMatch(bucket: Bucket | undefined, el: NodeImpl, keyed = false): boolean {
-  if (bucket === undefined) return false;
-  const list = bucket.rules;
+/** True when any rule in `entry` matches `el` (allocation-free early-exit check for hot properties). */
+function bucketMayMatch(entry: IndexedRule | Bucket | undefined, el: NodeImpl, keyed = false): boolean {
+  if (entry === undefined) return false;
+  if (!(entry instanceof Bucket)) {
+    const sel = entry.sel;
+    if (keyed) {
+      if (sel.trivial) return true;
+      if (sel.keyedFn !== null) return sel.keyedFn(el);
+    }
+    return sel.direct ? matchesSelectorDirect(sel, el, "") : matchesSelector(sel, el, "");
+  }
+  const list = entry.rules;
   for (let i = 0; i < list.length; i++) {
     const sel = list[i].sel;
-    if ((keyed && sel.trivial) || (sel.direct ? matchesSelectorDirect(sel, el, "") : matchesSelector(sel, el, "")))
-      return true;
+    if (keyed) {
+      if (sel.trivial) return true;
+      if (sel.keyedFn !== null) {
+        if (sel.keyedFn(el)) return true;
+        continue;
+      }
+    }
+    if (sel.direct ? matchesSelectorDirect(sel, el, "") : matchesSelector(sel, el, "")) return true;
   }
   return false;
 }
@@ -2094,40 +2303,83 @@ function inDocumentTree(el: NodeImpl): boolean {
   return p.type === DOCUMENT_NODE;
 }
 
+function singleMatchIn(
+  entry: IndexedRule | Bucket | undefined,
+  el: NodeImpl,
+  keyed: boolean,
+  hit: IndexedRule | null,
+): IndexedRule | null | undefined {
+  if (entry === undefined) return hit;
+  if (!(entry instanceof Bucket)) {
+    const sel = entry.sel;
+    const matched = keyed
+      ? sel.trivial ||
+        (sel.keyedFn !== null
+          ? sel.keyedFn(el)
+          : sel.direct
+            ? matchesSelectorDirect(sel, el, "")
+            : matchesSelector(sel, el, ""))
+      : sel.direct
+        ? matchesSelectorDirect(sel, el, "")
+        : matchesSelector(sel, el, "");
+    if (matched) {
+      if (hit !== null && hit !== entry) return undefined;
+      return entry;
+    }
+    return hit;
+  }
+  const list = entry.rules;
+  for (let i = 0; i < list.length; i++) {
+    const r = list[i];
+    const sel = r.sel;
+    const matched = keyed
+      ? sel.trivial ||
+        (sel.keyedFn !== null
+          ? sel.keyedFn(el)
+          : sel.direct
+            ? matchesSelectorDirect(sel, el, "")
+            : matchesSelector(sel, el, ""))
+      : sel.direct
+        ? matchesSelectorDirect(sel, el, "")
+        : matchesSelector(sel, el, "");
+    if (matched) {
+      if (hit !== null && hit !== r) return undefined;
+      hit = r;
+    }
+  }
+  return hit;
+}
+
 /**
  * Finds the unique matching rule in `buckets` for `el`:
  * returns `null` if none match, the `IndexedRule` if exactly one matches, or `undefined` if 2+ match.
  */
 function bucketsSingleMatch(buckets: RuleBuckets, el: NodeImpl): IndexedRule | null | undefined {
-  let hit: IndexedRule | null = null;
+  let hit: IndexedRule | null | undefined = null;
   const quirks = buckets.quirks;
-  const check = (bucket: Bucket | undefined, keyed: boolean): boolean => {
-    if (bucket === undefined) return true;
-    const list = bucket.rules;
-    for (let i = 0; i < list.length; i++) {
-      const r = list[i];
-      const sel = r.sel;
-      if ((keyed && sel.trivial) || (sel.direct ? matchesSelectorDirect(sel, el, "") : matchesSelector(sel, el, ""))) {
-        if (hit !== null && hit !== r) return false;
-        hit = r;
-      }
-    }
-    return true;
-  };
-  if (el.id !== "" && buckets.ids.size !== 0 && !check(buckets.ids.get(quirks ? asciiLowercase(el.id) : el.id), true))
-    return undefined;
+  if (el.id !== "" && buckets.ids.size !== 0) {
+    hit = singleMatchIn(buckets.ids.get(quirks ? asciiLowercase(el.id) : el.id), el, true, hit);
+    if (hit === undefined) return undefined;
+  }
   if (buckets.classes.size !== 0 && el.attrs !== null) {
     const cls = classTokens(el);
     for (let i = 0; i < cls.length; i++) {
-      if (!check(buckets.classes.get(quirks ? asciiLowercase(cls[i]) : cls[i]), true)) return undefined;
+      hit = singleMatchIn(buckets.classes.get(quirks ? asciiLowercase(cls[i]) : cls[i]), el, true, hit);
+      if (hit === undefined) return undefined;
     }
   }
-  if (
-    buckets.tags.size !== 0 &&
-    !check(buckets.tags.get((el.flags & F_HTML) !== 0 ? el.name : asciiLowercase(el.name)), false)
-  )
-    return undefined;
-  if (buckets.universal.rules.length !== 0 && !check(buckets.universal, false)) return undefined;
+  if (buckets.tags.size !== 0) {
+    hit = singleMatchIn(
+      buckets.tags.get((el.flags & F_HTML) !== 0 ? el.name : asciiLowercase(el.name)),
+      el,
+      false,
+      hit,
+    );
+    if (hit === undefined) return undefined;
+  }
+  if (buckets.universal.rules.length !== 0) {
+    hit = singleMatchIn(buckets.universal, el, false, hit);
+  }
   return hit;
 }
 
@@ -2239,8 +2491,24 @@ export function computedVisibility(el: NodeImpl): string {
   const idx = mainRuleIndex(el);
   if (idx !== undefined) {
     const visBuckets = idx === null ? null : idx.visibilityBuckets;
-    const hasInline = inlineStyleCount(el.doc) > 0;
+    const doc = el.doc;
+    const canMemo = visBuckets === null || !visBuckets.volatile;
+    const ver = canMemo ? doc[$version] : -1;
+    const sv = canMemo ? (idx === null ? doc[$styleVersion] : idx.styleVersion) : -1;
+    if (canMemo && el.cache !== null) {
+      const ec = el.cache as NodeCache;
+      if (ec.fastVisVersion === ver && ec.fastVisStyleVersion === sv) return "visible";
+    }
+    const hasInline = inlineStyleCount(doc) > 0;
+    let stop: NodeImpl | null = null;
     for (let n: NodeImpl | null = el; n !== null; n = inheritanceParent(n)) {
+      if (canMemo && n !== el && n.cache !== null) {
+        const nc = n.cache as NodeCache;
+        if (nc.fastVisVersion === ver && nc.fastVisStyleVersion === sv) {
+          stop = n;
+          break;
+        }
+      }
       if (hasInline && (n.flags & F_HAS_STYLE_ATTR) !== 0 && inlineDeclares(n, "visibility")) {
         return computedValueOf(styleRecord(el), "visibility");
       }
@@ -2249,6 +2517,13 @@ export function computedVisibility(el: NodeImpl): string {
       }
       if (visBuckets !== null && bucketsMayMatch(visBuckets, n)) {
         return computedValueOf(styleRecord(el), "visibility");
+      }
+    }
+    if (canMemo) {
+      for (let m: NodeImpl | null = el; m !== null && m !== stop; m = inheritanceParent(m)) {
+        const mc = nodeCache(m);
+        mc.fastVisVersion = ver;
+        mc.fastVisStyleVersion = sv;
       }
     }
     return "visible";
@@ -2266,14 +2541,37 @@ export function pointerEvents(el: NodeImpl): string {
   const idx = mainRuleIndex(el);
   if (idx !== undefined) {
     const peBuckets = idx === null ? null : idx.pointerEventsBuckets;
-    const hasInline = inlineStyleCount(el.doc) > 0;
+    const doc = el.doc;
+    const hasInline = inlineStyleCount(doc) > 0;
     if (peBuckets === null && !hasInline) return "auto";
+    const canMemo = peBuckets === null || !peBuckets.volatile;
+    const ver = canMemo ? doc[$version] : -1;
+    const sv = canMemo ? (idx === null ? doc[$styleVersion] : idx.styleVersion) : -1;
+    if (canMemo && el.cache !== null) {
+      const ec = el.cache as NodeCache;
+      if (ec.fastPeVersion === ver && ec.fastPeStyleVersion === sv) return "auto";
+    }
+    let stop: NodeImpl | null = null;
     for (let n: NodeImpl | null = el; n !== null; n = inheritanceParent(n)) {
+      if (canMemo && n !== el && n.cache !== null) {
+        const nc = n.cache as NodeCache;
+        if (nc.fastPeVersion === ver && nc.fastPeStyleVersion === sv) {
+          stop = n;
+          break;
+        }
+      }
       if (hasInline && (n.flags & F_HAS_STYLE_ATTR) !== 0 && inlineDeclares(n, "pointer-events")) {
         return computedValueOf(styleRecord(el), "pointer-events");
       }
       if (peBuckets !== null && bucketsMayMatch(peBuckets, n)) {
         return computedValueOf(styleRecord(el), "pointer-events");
+      }
+    }
+    if (canMemo) {
+      for (let m: NodeImpl | null = el; m !== null && m !== stop; m = inheritanceParent(m)) {
+        const mc = nodeCache(m);
+        mc.fastPeVersion = ver;
+        mc.fastPeStyleVersion = sv;
       }
     }
     return "auto";

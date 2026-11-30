@@ -31,6 +31,7 @@ import {
   $externalFormNames,
   $benign,
   $controlNamesVersion,
+  $disabledFieldsetSeen,
   $formAttrSeen,
   $formControlsVersion,
   $labelsVersion,
@@ -39,6 +40,7 @@ import {
   $style,
   $version,
 } from "../keys.ts";
+import { T } from "./tags.ts";
 
 /** Connected elements keyed by an attribute value. Allocate a list only when a key is shared. */
 export type ElementIndex = Map<string, NodeImpl | NodeImpl[]>;
@@ -320,6 +322,9 @@ function addRecord(el: NodeImpl, a: AttrRecord, flag = prefixFlag(a.localName)):
     el.flags |= flag;
     if (flag === F_FORM_ATTR) el.doc[$formAttrSeen] = true;
   }
+  if (el.tag === T.fieldset && a.localName === "disabled" && (a.rare === null || a.rare.ns === null)) {
+    el.doc[$disabledFieldsetSeen] = true;
+  }
   const attrs = el.attrs;
   if (attrs === null) {
     const list: AttrRecord[] = new Array(1);
@@ -577,6 +582,8 @@ export function setAttributesDetached(el: NodeImpl, names: string[], values: str
     else if (localName === "style" && value !== "" && (flags & F_HAS_STYLE_ATTR) === 0) {
       flags |= F_HAS_STYLE_ATTR;
       noteInlineStyle(el.doc, 1);
+    } else if (el.tag === T.fieldset && localName === "disabled") {
+      el.doc[$disabledFieldsetSeen] = true;
     }
   }
   el.flags = flags;

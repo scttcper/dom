@@ -1734,7 +1734,7 @@ export function isTrivialSubjectKey(cx: CComplex): boolean {
   return op === O_CLASS || op === O_ID;
 }
 
-/** Fast-path CComplex for a plain ASCII `.className` selector without invoking SelectorParser. */
+/** Fast-path CComplex for a plain or escaped `.className` selector without invoking SelectorParser. */
 export function compileSingleClass(text: string, name: string): CComplex {
   const cx = new CComplex();
   const t = new Test(O_CLASS);
@@ -1744,4 +1744,33 @@ export function compileSingleClass(text: string, name: string): CComplex {
   cx.specificity = 1024; // (0, 1, 0)
   cx.text = text;
   return cx;
+}
+
+/** Fast-path CComplex for `.className:pseudo` (Tailwind hover/focus/disabled/checked variants). */
+export function compileClassWithPseudo(
+  text: string,
+  className: string,
+  pseudoName: string,
+  volatile: boolean,
+): CComplex | null {
+  const fn = predicates[pseudoName];
+  if (fn === undefined) return null;
+  const cx = new CComplex();
+  const ct = new Test(O_CLASS);
+  ct.name = className;
+  ct.lower = asciiLowercase(className);
+  const pt = new Test(O_PREDICATE);
+  pt.fn = fn;
+  pt.name = pseudoName;
+  pt.volatileTest = volatile;
+  cx.comps = [[ct, pt]];
+  cx.specificity = 2048; // (0, 2, 0)
+  cx.text = text;
+  return cx;
+}
+
+/** Predicate-only matcher for a `compileClassWithPseudo` selector when the class key was already matched by bucketing. */
+export function classPseudoKeyedFn(cx: CComplex): Matcher {
+  const pt = cx.comps[0][1];
+  return pt.volatileTest ? (el) => matchTest(pt, el) : pt.fn!;
 }

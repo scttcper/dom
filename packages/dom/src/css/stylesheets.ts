@@ -111,6 +111,10 @@ export class DocCSS {
   declare authorVersion: number;
   declare authorStyleVersion: number;
   declare authorResult: boolean;
+  /** Cache for non-volatile root font-size (rem unit resolution): (stamp, styleVersion) → px. */
+  declare rootFsStamp: number;
+  declare rootFsStyleVersion: number;
+  declare rootFsValue: number;
 
   constructor(doc: Document) {
     this.doc = doc;
@@ -122,6 +126,9 @@ export class DocCSS {
     this.authorVersion = -1;
     this.authorStyleVersion = -1;
     this.authorResult = false;
+    this.rootFsStamp = -1;
+    this.rootFsStyleVersion = -1;
+    this.rootFsValue = 16;
   }
 
   /** A shadow tree moved to a different node document. Its constructor-bound sheets stay behind. */

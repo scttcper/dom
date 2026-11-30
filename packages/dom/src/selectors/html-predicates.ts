@@ -30,6 +30,7 @@ import { customStatesOf } from "../html/HTMLElement.ts";
 import type { Element } from "../nodes/Element.ts";
 import { customStates, predicates } from "./state.ts";
 import { clearSelectorCaches } from "./index.ts";
+import { clearCompiledSelectorListCache } from "./internal.ts";
 
 Object.assign(predicates, {
   focus: matchesFocus,
@@ -59,3 +60,4 @@ Object.assign(predicates, {
 });
 customStates.of = (el) => customStatesOf(el.node as Element);
 clearSelectorCaches();
+clearCompiledSelectorListCache();

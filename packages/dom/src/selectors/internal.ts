@@ -16,6 +16,8 @@ import {
   ancestorHashes,
   attributeNamesIn,
   type CComplex,
+  classPseudoKeyedFn,
+  compileClassWithPseudo,
   compileComplex,
   CompileInfo,
   compileSingleClass,
@@ -24,6 +26,7 @@ import {
   KEY_ID,
   KEY_NONE,
   KEY_TAG,
+  type Matcher,
   matchComplex,
   matchFeaturelessHost,
   resetMemos,
@@ -65,25 +68,34 @@ export class CompiledSelector {
   declare readonly direct: boolean;
   /** Selector is solely its bucketed class or id key (no other tests/combinators/pseudo-element). */
   declare readonly trivial: boolean;
+  /** Remaining matcher when bucket lookup already proved the class key (e.g. `:hover` / `:disabled` for `.class:pseudo`). */
+  declare readonly keyedFn: Matcher | null;
   /** @internal */
   declare readonly [$cx]: CComplex;
   /** @internal */
   declare readonly [$info]: CompileInfo;
 
-  constructor(cx: CComplex, info: CompileInfo, singleClassName?: string) {
+  constructor(
+    cx: CComplex,
+    info: CompileInfo,
+    fastClass?: string,
+    fastVolatile?: boolean,
+    keyedFn: Matcher | null = null,
+  ) {
     this.text = cx.text;
     this.specificity = cx.specificity;
-    if (singleClassName !== undefined) {
+    if (fastClass !== undefined) {
       this.keyKind = KEY_CLASS;
-      this.key = singleClassName;
+      this.key = fastClass;
       this.pseudoElement = "";
-      this.volatile = false;
+      this.volatile = fastVolatile === true;
       this.h0 = -1;
       this.h1 = -1;
       this.h2 = -1;
       this.h3 = -1;
       this.direct = true;
-      this.trivial = true;
+      this.trivial = fastVolatile === undefined;
+      this.keyedFn = keyedFn;
     } else {
       const key = subjectKey(cx);
       this.keyKind = key.kind;
@@ -97,6 +109,7 @@ export class CompiledSelector {
       this.h3 = hashes.length > 3 ? hashes[3] : -1;
       this.direct = !info.usesScope && info.nthTests.length === 0;
       this.trivial = isTrivialSubjectKey(cx);
+      this.keyedFn = null;
     }
     this[$cx] = cx;
     this[$info] = info;
@@ -145,27 +158,144 @@ export interface CompileOptions {
 
 const SINGLE_CLASS_INFO = new CompileInfo();
 SINGLE_CLASS_INFO.treeOnly = false;
+const CLASS_PSEUDO_STABLE_INFO = new CompileInfo();
+CLASS_PSEUDO_STABLE_INFO.treeOnly = false;
+const CLASS_PSEUDO_VOLATILE_INFO = new CompileInfo();
+CLASS_PSEUDO_VOLATILE_INFO.treeOnly = false;
+CLASS_PSEUDO_VOLATILE_INFO.volatile = true;
 
-/** True when `text` is a plain unescaped ASCII single-class selector like `.css-1a2b` or `.bg-blue-600`. */
-function isPlainClassSelector(text: string): boolean {
+/**
+ * Common predicate pseudo-classes eligible for the `.class:pseudo` fast path (true = volatile,
+ * false = covered by Document._version, matching `STABLE_PREDICATES` in compile.ts).
+ */
+const FAST_PSEUDOS = new Map<string, boolean>([
+  ["hover", true],
+  ["focus", true],
+  ["focus-visible", true],
+  ["focus-within", true],
+  ["active", true],
+  ["checked", true],
+  ["indeterminate", true],
+  ["placeholder-shown", true],
+  ["valid", true],
+  ["invalid", true],
+  ["target", true],
+  ["disabled", false],
+  ["enabled", false],
+  ["required", false],
+  ["optional", false],
+  ["read-only", false],
+  ["read-write", false],
+  ["open", false],
+  ["link", false],
+  ["any-link", false],
+  ["visited", false],
+]);
+
+/** Printable ASCII non-hex character: `\c` unescapes literally to `c` under CSS Syntax 3 §4.3.7. */
+function isAsciiNonHexEscape(c: number): boolean {
+  return c >= 0x20 && c <= 0x7e && !((c >= 0x30 && c <= 0x39) || (c >= 0x41 && c <= 0x46) || (c >= 0x61 && c <= 0x66));
+}
+
+function isPlainIdentStart(c: number): boolean {
+  return (c >= 0x61 && c <= 0x7a) || (c >= 0x41 && c <= 0x5a) || c === 0x5f;
+}
+
+function isPlainIdentChar(c: number): boolean {
+  return (c >= 0x61 && c <= 0x7a) || (c >= 0x41 && c <= 0x5a) || (c >= 0x30 && c <= 0x39) || c === 0x2d || c === 0x5f;
+}
+
+/**
+ * Fast-path compiler for `.className`, Tailwind escaped `.sm\:p-4` / `.w-\[240px\]`, and
+ * `.hover\:bg-blue-700:hover` / `.disabled\:opacity-50:disabled`. Returns `undefined` to fall
+ * back to `SelectorParser` on anything more complex (or invalid).
+ */
+function compileFastClassSelector(text: string): CompiledSelectorList | undefined {
   const len = text.length;
-  if (len < 2 || text.charCodeAt(0) !== 0x2e) return false;
+  if (len < 2 || text.charCodeAt(0) !== 0x2e) return undefined;
+  let i = 1;
+  let segStart = 1;
+  let out = "";
   const c1 = text.charCodeAt(1);
-  let i = 2;
-  if (c1 === 0x2d) {
-    if (len < 3) return false;
-    const c2 = text.charCodeAt(2);
-    if (!((c2 >= 0x61 && c2 <= 0x7a) || (c2 >= 0x41 && c2 <= 0x5a) || c2 === 0x5f || c2 === 0x2d)) return false;
+  if (isPlainIdentStart(c1)) {
+    i = 2;
+  } else if (c1 === 0x5c) {
+    if (len < 3 || !isAsciiNonHexEscape(text.charCodeAt(2))) return undefined;
+    segStart = 2;
     i = 3;
-  } else if (!((c1 >= 0x61 && c1 <= 0x7a) || (c1 >= 0x41 && c1 <= 0x5a) || c1 === 0x5f)) {
-    return false;
+  } else if (c1 === 0x2d) {
+    if (len < 3) return undefined;
+    const c2 = text.charCodeAt(2);
+    if (isPlainIdentStart(c2) || c2 === 0x2d) {
+      i = 3;
+    } else if (c2 === 0x5c) {
+      if (len < 4 || !isAsciiNonHexEscape(text.charCodeAt(3))) return undefined;
+      out = "-";
+      segStart = 3;
+      i = 4;
+    } else {
+      return undefined;
+    }
+  } else {
+    return undefined;
   }
-  for (; i < len; i++) {
+  while (i < len) {
     const c = text.charCodeAt(i);
-    if (!((c >= 0x61 && c <= 0x7a) || (c >= 0x41 && c <= 0x5a) || (c >= 0x30 && c <= 0x39) || c === 0x2d || c === 0x5f))
-      return false;
+    if (isPlainIdentChar(c)) {
+      i++;
+    } else if (c === 0x5c) {
+      if (i + 1 >= len || !isAsciiNonHexEscape(text.charCodeAt(i + 1))) return undefined;
+      out += text.slice(segStart, i);
+      segStart = i + 1;
+      i += 2;
+    } else {
+      break;
+    }
   }
-  return true;
+  const escaped = segStart !== 1;
+  if (i === len) {
+    const name = escaped ? out + text.slice(segStart, len) : text.slice(1);
+    const sel = new CompiledSelector(compileSingleClass(text, name), SINGLE_CLASS_INFO, name);
+    return new LazyCompiledSelectorList(text, [sel], escaped ? null : text);
+  }
+  if (text.charCodeAt(i) === 0x3a) {
+    const pseudo = text.slice(i + 1);
+    const volatile = FAST_PSEUDOS.get(pseudo);
+    if (volatile !== undefined) {
+      const name = escaped ? out + text.slice(segStart, i) : text.slice(1, i);
+      const cx = compileClassWithPseudo(text, name, pseudo, volatile);
+      if (cx !== null) {
+        const info = volatile ? CLASS_PSEUDO_VOLATILE_INFO : CLASS_PSEUDO_STABLE_INFO;
+        const sel = new CompiledSelector(cx, info, name, volatile, classPseudoKeyedFn(cx));
+        return new LazyCompiledSelectorList(text, [sel]);
+      }
+    }
+  }
+  return undefined;
+}
+
+const MAX_COMPILED_CACHE = 8192;
+/** Max selector prelude length eligible for `compiledListCache` (bounds per-entry memory). */
+const MAX_CACHED_SELECTOR_LEN = 96;
+/** Compiled selector lists (no @namespace, no :nth-* memos) cached by prelude text. */
+const compiledListCache = new Map<string, CompiledSelectorList | null>();
+
+/** Drop cached compiled selector lists (called when pseudo-class predicates are installed/replaced). */
+export function clearCompiledSelectorListCache(): void {
+  compiledListCache.clear();
+}
+
+function cacheCompiledList(text: string, value: CompiledSelectorList | null): void {
+  if (text.length > MAX_CACHED_SELECTOR_LEN) return;
+  if (compiledListCache.size >= MAX_COMPILED_CACHE) {
+    // Evict oldest quarter to avoid thrashing on large (~4-5k rule) stylesheets.
+    let drop = MAX_COMPILED_CACHE >>> 2;
+    for (const k of compiledListCache.keys()) {
+      compiledListCache.delete(k);
+      if (--drop === 0) break;
+    }
+  }
+  compiledListCache.set(text, value);
 }
 
 /**
@@ -173,15 +303,25 @@ function isPlainClassSelector(text: string): boolean {
  * invalid (https://drafts.csswg.org/css-syntax-3/#style-rules — the whole rule is dropped).
  */
 export function compileSelectorList(text: string, options?: CompileOptions): CompiledSelectorList | null {
-  if (options?.defaultNamespace === undefined && isPlainClassSelector(text)) {
-    const name = text.slice(1);
-    const sel = new CompiledSelector(compileSingleClass(text, name), SINGLE_CLASS_INFO, name);
-    return new LazyCompiledSelectorList(text, [sel], text);
+  if (options === undefined && text.length <= MAX_CACHED_SELECTOR_LEN) {
+    const cached = compiledListCache.get(text);
+    if (cached !== undefined) return cached;
+  }
+  if (options?.defaultNamespace === undefined) {
+    const fast = compileFastClassSelector(text);
+    if (fast !== undefined) {
+      if (options === undefined) cacheCompiledList(text, fast);
+      return fast;
+    }
   }
   const parser = new SelectorParser(text);
   const ast = parser.parseSelectorList();
-  if (ast === null) return null;
+  if (ast === null) {
+    if (options === undefined) cacheCompiledList(text, null);
+    return null;
+  }
   const selectors: CompiledSelector[] = [];
+  let cacheable = options === undefined && text.length <= MAX_CACHED_SELECTOR_LEN && ast.items.length <= 4;
   for (let i = 0; i < ast.items.length; i++) {
     // One CompileInfo per complex so `volatile` is per selector.
     const info = new CompileInfo();
@@ -191,10 +331,16 @@ export function compileSelectorList(text: string, options?: CompileOptions): Com
     }
     if (options !== undefined && "defaultNamespace" in options) info.defaultNs = options.defaultNamespace;
     const cx = compileComplex(ast.items[i], info);
-    if (info.error !== "") return null;
+    if (info.error !== "") {
+      if (options === undefined) cacheCompiledList(text, null);
+      return null;
+    }
+    if (info.nthTests.length !== 0) cacheable = false;
     selectors.push(new CompiledSelector(cx, info));
   }
-  return new LazyCompiledSelectorList(text, selectors);
+  const list = new LazyCompiledSelectorList(text, selectors);
+  if (cacheable) cacheCompiledList(text, list);
+  return list;
 }
 
 /**

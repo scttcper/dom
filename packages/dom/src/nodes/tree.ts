@@ -51,6 +51,7 @@ import {
   $controlNamesVersion,
   $css,
   $derived,
+  $disabledFieldsetSeen,
   $externalFormNames,
   $focused,
   $formAttrSeen,
@@ -62,6 +63,7 @@ import {
   $treeVersion,
   $version,
 } from "../keys.ts";
+import { T } from "./tags.ts";
 import { checkExternalSubtree, checkNamesInSubtree, markNamedAncestors } from "../html/forms/past-names.ts";
 
 function hierarchyError(message: string): DOMException {
@@ -612,6 +614,7 @@ function setNodeDocument(root: NodeImpl, doc: Document): void {
       if (n.ns === HTML_NS && html) n.flags |= F_HTML;
       else n.flags &= ~F_HTML;
       if ((n.flags & F_FORM_ATTR) !== 0) doc[$formAttrSeen] = true;
+      if (n.tag === T.fieldset && n.attrs !== null) doc[$disabledFieldsetSeen] = true;
       const attrs = n.attrs;
       if (attrs !== null) {
         for (let i = 0; i < attrs.length; i++) {

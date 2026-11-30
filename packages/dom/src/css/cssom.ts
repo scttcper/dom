@@ -1028,7 +1028,19 @@ export class CSSStyleRule extends CSSGroupingRule implements DeclarationOwnerRul
 
   /** Compiled selector list for matching (null if the engine rejects it). */
   _compile(): CompiledSelectorList | null {
-    const resolved = this._resolvedSelectors().join(", ");
+    let parent: CSSRule | null = this[$parent];
+    while (parent !== null && !(parent instanceof CSSStyleRule)) parent = parent[$parent];
+    if (parent === null) {
+      if (this[$compiled] !== null && this[$compiledFor] === this[$selector]) return this[$compiled];
+      const resolved = containsNesting(this[$selector])
+        ? resolveNested(this[$selector], [":scope"]).join(", ")
+        : this[$selector];
+      if (this[$compiled] !== null && this[$compiledFor] === resolved) return this[$compiled];
+      this[$compiled] = compileSelectorList(resolved, namespaceOptions(this.parentStyleSheet));
+      this[$compiledFor] = resolved;
+      return this[$compiled];
+    }
+    const resolved = resolveNested(this[$selector], (parent as CSSStyleRule)._resolvedSelectors()).join(", ");
     if (this[$compiled] !== null && this[$compiledFor] === resolved) return this[$compiled];
     this[$compiled] = compileSelectorList(resolved, namespaceOptions(this.parentStyleSheet));
     this[$compiledFor] = resolved;

@@ -32,6 +32,7 @@ import {
   $clonable,
   $declarative,
   $delegatesFocus,
+  $disabledFieldsetSeen,
   $formAttrSeen,
   $impl,
   $mode,
@@ -39,6 +40,7 @@ import {
   $shadowRoot,
   $slotAssignment,
 } from "../keys.ts";
+import { T } from "./tags.ts";
 
 /** Clone `node` into `doc`. Deep clones build the copy detached and never fire hooks. */
 export function cloneNode(node: NodeImpl, doc: Document, deep: boolean): NodeImpl {
@@ -109,6 +111,7 @@ function cloneOne(node: NodeImpl, doc: Document, deep: boolean): NodeImpl {
             F_FORM_ATTR |
             F_ROLE_ATTR);
         if ((node.flags & F_FORM_ATTR) !== 0) el.doc[$formAttrSeen] = true;
+        if (el.tag === T.fieldset && node.doc[$disabledFieldsetSeen]) el.doc[$disabledFieldsetSeen] = true;
       }
       // Element-specific cloning steps (input value/checkedness, template contents, ...).
       (node.node as Element)._cloningSteps(el.node as Element, deep); // `deep` = the spec's subtree flag (template contents)
