@@ -20,6 +20,7 @@ import {
   registerTestHooks,
   resetWindowBetweenFiles,
   testHooks,
+  yieldZeroDelay,
   type InstalledClock,
 } from "@ctrl/dom/internal";
 
@@ -126,6 +127,58 @@ describe("resetWindowBetweenFiles — what belongs to one test file", () => {
     expect(calls).toEqual(["document", "window"]);
     expect(document.__marker).toBe(true);
     expect(window.__marker).toBe("window");
+  });
+});
+
+describe("resetWindowBetweenFiles: a 0 ms wait (yieldZeroDelay) the last file left — https://html.spec.whatwg.org/multipage/timers-and-user-prompts.html#timers", () => {
+  /** Busy-waits `ms` of real time. */
+  const stall = (ms: number) => {
+    const end = performance.now() + ms;
+    while (performance.now() < end);
+  };
+  /** A few event-loop turns and a timer of the next file: as long as the wait's timer could have taken. */
+  const settle = async () => {
+    for (let i = 0; i < 6; i++) await turn();
+    await new Promise<void>((resolve) => timers.setTimeout(resolve, 1));
+  };
+
+  test("never ends when the reset comes before its first step, as its 0 ms timer would never have run", async () => {
+    let ended = false;
+    yieldZeroDelay(() => (ended = true));
+    resetWindowBetweenFiles(window);
+    await settle();
+    expect(ended).toBe(false);
+  });
+
+  test("never ends when the reset comes while it is out on its turn behind someone else's immediate", async () => {
+    let ended = false;
+    let turnsQueued = -1;
+    setImmediate(() => {
+      turnsQueued = installed.clock.yieldImmediates;
+      resetWindowBetweenFiles(window);
+    });
+    yieldZeroDelay(() => (ended = true));
+    await settle();
+    expect(turnsQueued).toBe(1);
+    expect(ended).toBe(false);
+  });
+
+  test("never ends when the reset comes while it is out on the real turn taken after 1 ms without one", async () => {
+    let ended = false;
+    let turnsQueued = -1;
+    // Over 1 ms since the last event-loop turn the clock saw: the wait's first step takes a turn.
+    stall(2);
+    yieldZeroDelay(() => (ended = true));
+    // A tick queued behind the wait's first step.
+    queueMicrotask(() =>
+      process.nextTick(() => {
+        turnsQueued = installed.clock.yieldImmediates;
+        resetWindowBetweenFiles(window);
+      }),
+    );
+    await settle();
+    expect(turnsQueued).toBe(1);
+    expect(ended).toBe(false);
   });
 });
 
