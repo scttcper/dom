@@ -103,6 +103,8 @@ export class DocCSS {
    */
   declare shadows: RootRefs | null;
   shadowAttributeUses: ShadowAttributeUses | null = null;
+  /** Custom property names registered via CSS.registerProperty() on this document. */
+  registeredProperties: Set<string> | null = null;
   /** Viewport the rule index was last validated against. */
   declare envWidth: number;
   declare envHeight: number;

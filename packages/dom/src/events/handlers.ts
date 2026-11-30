@@ -35,15 +35,22 @@ const DOCUMENT_EVENTS: readonly string[] = ["readystatechange", "visibilitychang
 type Handler = ((...args: unknown[]) => unknown) | object;
 
 class HandlerEntry {
-  value: Handler | null;
-  listener: ((event: Event) => void) | null;
-  constructor() {
-    this.value = null;
-    this.listener = null;
+  type: string;
+  value: Handler;
+  listener: (event: Event) => void;
+  constructor(type: string, value: Handler) {
+    this.type = type;
+    this.value = value;
+    this.listener = makeProcessingListener(this);
   }
 }
 
-const handlerMaps = new WeakMap<EventTarget, Map<string, HandlerEntry>>();
+/**
+ * Most targets only ever receive a single IDL handler (React sets `node.onclick = noop` on
+ * clickable non-interactive elements). Store a lone HandlerEntry directly and upgrade to a Map
+ * on the second distinct type; deactivation removes the entry so cleared handlers retain nothing.
+ */
+const handlerMaps = new WeakMap<EventTarget, HandlerEntry | Map<string, HandlerEntry>>();
 
 /** https://html.spec.whatwg.org/#the-event-handler-processing-algorithm */
 function makeProcessingListener(entry: HandlerEntry): (event: Event) => void {
@@ -74,9 +81,10 @@ function makeProcessingListener(entry: HandlerEntry): (event: Event) => void {
 
 /** https://html.spec.whatwg.org/#getting-the-current-value-of-the-event-handler */
 export function getEventHandler(target: EventTarget, type: string): Handler | null {
-  const map = handlerMaps.get(target);
-  if (map === undefined) return null;
-  return map.get(type)?.value ?? null;
+  const stored = handlerMaps.get(target);
+  if (stored === undefined) return null;
+  if (stored instanceof HandlerEntry) return stored.type === type ? stored.value : null;
+  return stored.get(type)?.value ?? null;
 }
 
 /** https://html.spec.whatwg.org/#event-handler-idl-attributes (setter) */
@@ -84,27 +92,51 @@ export function setEventHandler(target: EventTarget, type: string, value: unknow
   // [LegacyTreatNonObjectAsNull]
   const handler =
     value !== null && (typeof value === "object" || typeof value === "function") ? (value as Handler) : null;
-  let map = handlerMaps.get(target);
+  const stored = handlerMaps.get(target);
   if (handler === null) {
     // Deactivate: https://html.spec.whatwg.org/#deactivate-an-event-handler
-    const entry = map?.get(type);
-    if (entry === undefined) return;
-    entry.value = null;
-    if (entry.listener !== null) {
-      removeEventListener(target, type, entry.listener, false);
-      entry.listener = null;
+    if (stored === undefined) return;
+    if (stored instanceof HandlerEntry) {
+      if (stored.type !== type) return;
+      handlerMaps.delete(target);
+      removeEventListener(target, type, stored.listener, false);
+      return;
     }
+    const entry = stored.get(type);
+    if (entry === undefined) return;
+    stored.delete(type);
+    if (stored.size === 0) handlerMaps.delete(target);
+    removeEventListener(target, type, entry.listener, false);
     return;
   }
-  if (map === undefined) handlerMaps.set(target, (map = new Map()));
-  let entry = map.get(type);
-  if (entry === undefined) map.set(type, (entry = new HandlerEntry()));
-  entry.value = handler;
-  // Activate: https://html.spec.whatwg.org/#activate-an-event-handler
-  if (entry.listener === null) {
-    entry.listener = makeProcessingListener(entry);
+  // Activate or replace: https://html.spec.whatwg.org/#activate-an-event-handler
+  if (stored === undefined) {
+    const entry = new HandlerEntry(type, handler);
+    handlerMaps.set(target, entry);
     addEventListener(target, type, entry.listener, false);
+    return;
   }
+  if (stored instanceof HandlerEntry) {
+    if (stored.type === type) {
+      stored.value = handler;
+      return;
+    }
+    const map = new Map<string, HandlerEntry>();
+    map.set(stored.type, stored);
+    const entry = new HandlerEntry(type, handler);
+    map.set(type, entry);
+    handlerMaps.set(target, map);
+    addEventListener(target, type, entry.listener, false);
+    return;
+  }
+  let entry = stored.get(type);
+  if (entry !== undefined) {
+    entry.value = handler;
+    return;
+  }
+  entry = new HandlerEntry(type, handler);
+  stored.set(type, entry);
+  addEventListener(target, type, entry.listener, false);
 }
 
 type HandlerAccessor = { get(this: EventTarget): unknown; set(this: EventTarget, value: unknown): void };

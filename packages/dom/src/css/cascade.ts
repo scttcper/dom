@@ -220,6 +220,8 @@ export class RuleBuckets {
    * (https://html.spec.whatwg.org/#case-sensitivity-of-selectors).
    */
   declare quirks: boolean;
+  /** Lazy ancestor-filter survivor cache per parent (at most one WeakMap per RuleBuckets). */
+  declare survivors: WeakMap<NodeImpl, Survivors> | null;
 
   constructor(quirks: boolean) {
     this.ids = new Map();
@@ -229,13 +231,10 @@ export class RuleBuckets {
     this.size = 0;
     this.volatile = false;
     this.quirks = quirks;
+    this.survivors = null;
   }
 
-  /**
-   * Survivor lists are keyed by bucket identity. Copy a pre-extension bucket on its first write.
-   * Subsequent writes see a rule whose order is already within this extension.
-   */
-  add(r: IndexedRule, firstOrder = -1): void {
+  add(r: IndexedRule): void {
     this.size++;
     if (r.sel.volatile) this.volatile = true;
     const kind = r.sel.keyKind;
@@ -245,8 +244,6 @@ export class RuleBuckets {
     else if (kind === KEY_CLASS) map = this.classes;
     else if (kind === KEY_TAG) map = this.tags;
     if (map === null) {
-      if (firstOrder >= 0 && this.universal.rules.length && this.universal.rules.at(-1)!.order < firstOrder)
-        this.universal = copyBucket(this.universal);
       this.universal.push(r);
       return;
     }
@@ -258,10 +255,6 @@ export class RuleBuckets {
     let bucket: Bucket;
     if (existing instanceof Bucket) {
       bucket = existing;
-      if (firstOrder >= 0 && bucket.rules.at(-1)!.order < firstOrder) {
-        bucket = copyBucket(existing);
-        map.set(key, bucket);
-      }
     } else {
       bucket = new Bucket();
       bucket.push(existing);
@@ -269,12 +262,6 @@ export class RuleBuckets {
     }
     bucket.push(r);
   }
-}
-
-function copyBucket(bucket: Bucket): Bucket {
-  const copy = new Bucket();
-  for (let i = 0; i < bucket.rules.length; i++) copy.push(bucket.rules[i]);
-  return copy;
 }
 
 class LayerNode {
@@ -397,8 +384,6 @@ class IndexBuilder {
   declare root: LayerNode;
   declare anon: number;
   declare all: IndexedRule[];
-  /** First rule order in this extension (-1 during initial indexing). */
-  declare firstOrder: number;
 
   declare readonly noteAttribute: (name: string) => void;
 
@@ -418,7 +403,6 @@ class IndexBuilder {
     this.root = new LayerNode("");
     this.anon = 0;
     this.all = [];
-    this.firstOrder = -1;
   }
 
   layer(parent: LayerNode, name: string): LayerNode {
@@ -488,7 +472,7 @@ class IndexBuilder {
       if (sel.volatile) this.index.volatile = true;
       const pe = sel.pseudoElement;
       if (pe === "") {
-        this.index.main.add(ir, this.firstOrder);
+        this.index.main.add(ir);
         if (hotMask !== 0) {
           this.index.hotProps |= hotMask;
           const quirks = this.index.main.quirks;
@@ -499,8 +483,8 @@ class IndexBuilder {
             (this.index.pointerEventsBuckets ??= new RuleBuckets(quirks)).add(ir);
           if ((hotMask & HOT_OPACITY) !== 0) (this.index.opacityBuckets ??= new RuleBuckets(quirks)).add(ir);
         }
-      } else if (pe === "before") this.index.before.add(ir, this.firstOrder);
-      else if (pe === "after") this.index.after.add(ir, this.firstOrder);
+      } else if (pe === "before") this.index.before.add(ir);
+      else if (pe === "after") this.index.after.add(ir);
       else continue;
       this.all.push(ir);
     }
@@ -623,7 +607,6 @@ function extendIndex(idx: RuleIndex, rs: RootStyles, env: MediaEnvironment, styl
     const rules = sheets[i][$rules];
     for (let k = 0; k < rules.length; k++) if (!appendableRule(rules[k])) return false;
   }
-  b.firstOrder = b.order;
   for (let i = 0; i < indexed.length; i++) {
     const r = indexed[i];
     const rules = r.sheet[$rules];
@@ -1022,32 +1005,44 @@ function buildFilter(el: NodeImpl): void {
   filterHashes = buildAncestorFilter(el);
   filterFor = el;
   survivors = null;
+  survivorsBuckets = null;
 }
 
 function resetFilter(): void {
   filterFor = null;
   survivors = null;
+  survivorsBuckets = null;
+}
+
+class SurvivorList {
+  declare checked: number;
+  declare rules: IndexedRule[];
+  constructor(checked: number, rules: IndexedRule[]) {
+    this.checked = checked;
+    this.rules = rules;
+  }
 }
 
 /**
  * The rules of one bucket that pass the ancestor filter, for the children of one parent: every
  * child has the same ancestors, so siblings, and the same element recomputed after a mutation
  * elsewhere, skip rejecting the same rules again. Valid while the parent's ancestor hashes (the
- * filter's whole input) are unchanged; survivors are still matched in full. Weak keys release
- * removed trees (parents) and replaced rule indexes (buckets).
+ * filter's whole input) are unchanged; survivors are still matched in full. Stored on RuleBuckets
+ * (one lazy WeakMap per RuleBuckets instead of one WeakMap per DOM parent) so discarding a rule
+ * index drops its whole survivor cache and detached parents collect via the single WeakMap.
  */
 class Survivors {
   declare hashes: number[];
-  declare lists: WeakMap<Bucket, IndexedRule[]>;
+  declare lists: Map<Bucket, SurvivorList>;
   constructor(hashes: number[]) {
     this.hashes = hashes;
-    this.lists = new WeakMap();
+    this.lists = new Map();
   }
 }
 
-const survivorsByParent = new WeakMap<NodeImpl, Survivors>();
-/** Survivors of `filterFor`'s parent, checked against its hashes in this computeRecord, or null. */
+/** Survivors of `filterFor`'s parent in `survivorsBuckets`, checked against its hashes in this computeRecord. */
 let survivors: Survivors | null = null;
+let survivorsBuckets: RuleBuckets | null = null;
 /** Buckets with fewer rules the filter can reject are filtered rule by rule: a lookup costs more. */
 const SURVIVORS_MIN = 16;
 
@@ -1057,31 +1052,46 @@ function sameHashes(a: number[], b: number[]): boolean {
   return true;
 }
 
-function filterSurvivors(bucket: Bucket, el: NodeImpl, parent: NodeImpl): IndexedRule[] {
+function filterSurvivors(buckets: RuleBuckets, bucket: Bucket, el: NodeImpl, parent: NodeImpl): IndexedRule[] {
   if (filterFor !== el) buildFilter(el);
   let s = survivors;
-  if (s === null) {
-    s = survivorsByParent.get(parent) ?? null;
+  if (s === null || survivorsBuckets !== buckets) {
+    let byParent = buckets.survivors;
+    if (byParent === null) buckets.survivors = byParent = new WeakMap();
+    s = byParent.get(parent) ?? null;
     if (s === null || !sameHashes(s.hashes, filterHashes)) {
       s = new Survivors(filterHashes.slice());
-      survivorsByParent.set(parent, s);
+      byParent.set(parent, s);
     }
     survivors = s;
+    survivorsBuckets = buckets;
   }
-  let out = s.lists.get(bucket);
-  if (out === undefined) {
-    out = [];
-    const rules = bucket.rules;
-    for (let i = 0; i < rules.length; i++) {
+  const rules = bucket.rules;
+  const len = rules.length;
+  let entry = s.lists.get(bucket);
+  if (entry === undefined) {
+    const out: IndexedRule[] = [];
+    for (let i = 0; i < len; i++) {
       const r = rules[i];
       if (mayMatchAncestors(r.h0, r.h1, r.h2, r.h3)) out.push(r);
     }
-    s.lists.set(bucket, out);
+    s.lists.set(bucket, new SurvivorList(len, out));
+    return out;
   }
-  return out;
+  // extendIndex only appends rules to an existing Bucket: incrementally filter newly added rules.
+  if (entry.checked < len) {
+    const out = entry.rules;
+    for (let i = entry.checked; i < len; i++) {
+      const r = rules[i];
+      if (mayMatchAncestors(r.h0, r.h1, r.h2, r.h3)) out.push(r);
+    }
+    entry.checked = len;
+  }
+  return entry.rules;
 }
 
 function testRules(
+  buckets: RuleBuckets,
   entry: IndexedRule | Bucket | undefined,
   el: NodeImpl,
   pseudo: string,
@@ -1116,7 +1126,7 @@ function testRules(
   }
   let list = entry.rules;
   if (filter && entry.hashed >= SURVIVORS_MIN && el.parent !== null) {
-    list = filterSurvivors(entry, el, el.parent);
+    list = filterSurvivors(buckets, entry, el, el.parent);
     filter = false;
   }
   for (let i = 0; i < list.length; i++) {
@@ -1149,14 +1159,24 @@ function collect(buckets: RuleBuckets, el: NodeImpl, pseudo: string, host: NodeI
   // Quirks mode matches ids and classes ASCII case-insensitively: the filter's exact hashes do not apply.
   const filter = !quirks;
   if (el.id !== "" && buckets.ids.size !== 0)
-    testRules(buckets.ids.get(quirks ? asciiLowercase(el.id) : el.id), el, pseudo, opts, filter, out, true);
+    testRules(buckets, buckets.ids.get(quirks ? asciiLowercase(el.id) : el.id), el, pseudo, opts, filter, out, true);
   if (buckets.classes.size !== 0 && el.attrs !== null) {
     const cls = classTokens(el);
     for (let i = 0; i < cls.length; i++)
-      testRules(buckets.classes.get(quirks ? asciiLowercase(cls[i]) : cls[i]), el, pseudo, opts, filter, out, true);
+      testRules(
+        buckets,
+        buckets.classes.get(quirks ? asciiLowercase(cls[i]) : cls[i]),
+        el,
+        pseudo,
+        opts,
+        filter,
+        out,
+        true,
+      );
   }
   if (buckets.tags.size !== 0)
     testRules(
+      buckets,
       buckets.tags.get((el.flags & F_HTML) !== 0 ? el.name : asciiLowercase(el.name)),
       el,
       pseudo,
@@ -1164,7 +1184,7 @@ function collect(buckets: RuleBuckets, el: NodeImpl, pseudo: string, host: NodeI
       filter,
       out,
     );
-  testRules(buckets.universal, el, pseudo, opts, filter, out);
+  testRules(buckets, buckets.universal, el, pseudo, opts, filter, out);
 }
 
 function bucketsFor(idx: RuleIndex, pseudo: number): RuleBuckets {
@@ -1434,10 +1454,11 @@ function computeRecord(el: NodeImpl, pseudo: number, styleVersion: number): Styl
   let uaMatched: IndexedRule[] | null = null;
   if (pseudo === PSEUDO_NONE && el.ns === HTML_NS) {
     // Every rule in UA_CSS is keyed by tag name (no id, class, or universal rules).
-    const uaBucket = uaRuleIndex().main.tags.get((el.flags & F_HTML) !== 0 ? el.name : asciiLowercase(el.name));
+    const uaMain = uaRuleIndex().main;
+    const uaBucket = uaMain.tags.get((el.flags & F_HTML) !== 0 ? el.name : asciiLowercase(el.name));
     if (uaBucket !== undefined) {
       uaMatched = [];
-      testRules(uaBucket, el, "", undefined, true, uaMatched);
+      testRules(uaMain, uaBucket, el, "", undefined, true, uaMatched);
     }
   }
   const inline = pseudo === PSEUDO_NONE ? inlineBlock(el) : null;

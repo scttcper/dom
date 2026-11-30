@@ -101,8 +101,11 @@ const definitions = new WeakMap<Element, CustomElementDefinition>();
 const failed = new WeakSet<Element>();
 /** Elements whose custom element state is "precustomized" (being upgraded). */
 const precustomized = new WeakSet<Element>();
-/** Constructor → its most recent definition in any registry (constructors called from another window's realm). */
-const anyRegistryDefinition = new WeakMap<Function, CustomElementDefinition>();
+/**
+ * Constructor → its most recent definition in any registry (constructors called from another
+ * window's realm). Held weakly so a long-lived constructor class cannot retain a closed window.
+ */
+const anyRegistryDefinition = new WeakMap<Function, WeakRef<CustomElementDefinition>>();
 /** Elements whose "is value" is set (customized built-ins). */
 const isValues = new WeakMap<Element, string>();
 /** Number of definitions across all registries; 0 = custom element hooks return immediately. */
@@ -288,7 +291,7 @@ export class CustomElementRegistry {
     // 13.
     this[$byName].set(name, def);
     this[$byCtor].set(constructor, def);
-    anyRegistryDefinition.set(constructor, def);
+    anyRegistryDefinition.set(constructor, new WeakRef(def));
     definedCount++;
     setCEActive();
     // 14–16. Upgrade candidates in the window's document, in shadow-including tree order.
@@ -484,7 +487,7 @@ export function htmlElementConstructorSteps(newTarget: Function): ConstructResul
   } catch {
     registry = undefined;
   }
-  const def = registry?.[$byCtor].get(newTarget) ?? anyRegistryDefinition.get(newTarget);
+  const def = registry?.[$byCtor].get(newTarget) ?? anyRegistryDefinition.get(newTarget)?.deref();
   if (def === undefined) throw new TypeError("Illegal constructor");
   // 2. NewTarget is the active function object itself (`new HTMLElement()` after defining HTMLElement).
   if (isBuiltinInterface(newTarget)) throw new TypeError("Illegal constructor");
@@ -937,7 +940,8 @@ export function flushReactions(): void {
     elementQueue = [];
     for (let i = 0; i < queue.length; i++) {
       const el = queue[i];
-      const reactions = reactionQueues.get(el)!;
+      const reactions = reactionQueues.get(el);
+      if (reactions === undefined) continue;
       while (reactions.length !== 0) {
         const r = reactions.shift()!;
         try {
@@ -947,6 +951,7 @@ export function flushReactions(): void {
           reportException(e);
         }
       }
+      reactionQueues.delete(el);
     }
   }
   setCEReactionsPending(deferredParsed.length !== 0);

@@ -1031,6 +1031,100 @@ describe("file lifetimes", () => {
     }
     expect(events).toEqual(["abort", "loadend"]);
   });
+
+  test("a long-lived custom element class does not retain a closed window or its registry", async () => {
+    const tracker = new Tracker();
+    // Stays alive past every window (like an imported Web Component class at module scope).
+    class SharedWidget extends HTMLElement {}
+    (() => {
+      const w = tracker.track("window", createWindow());
+      const doc = tracker.track("document", w.document);
+      const registry = tracker.track("registry", w.customElements as CustomElementRegistry);
+      registry.define("x-shared-widget", SharedWidget);
+      const el = tracker.track("element", doc.createElement("x-shared-widget"));
+      doc.body!.append(el);
+      w.close();
+    })();
+    expect(await tracker.alive()).toEqual({});
+    expect(SharedWidget).toBeTypeOf("function");
+  });
+
+  test("cleared IDL event handlers release their closures and do not retain entries", async () => {
+    const tracker = new Tracker();
+    const w = createWindow();
+    const el = w.document.body!.appendChild(w.document.createElement("div")) as unknown as {
+      onclick: (() => unknown) | null;
+      oninput: (() => unknown) | null;
+    };
+    (() => {
+      const capturedA = tracker.track("capturedA", { big: new Array(1000).fill(1) });
+      const capturedB = tracker.track("capturedB", { big: new Array(1000).fill(2) });
+      el.onclick = () => capturedA;
+      el.oninput = () => capturedB;
+      el.onclick = null;
+      el.oninput = null;
+    })();
+    try {
+      expect(await tracker.alive()).toEqual({});
+      expect(el.onclick).toBeNull();
+      expect(el.oninput).toBeNull();
+    } finally {
+      w.close();
+    }
+  });
+
+  test("CSS.registerProperty is scoped per document and released when the window closes", async () => {
+    type CssWithRegister = { CSS: { registerProperty(def: Record<string, unknown>): void } };
+    const tracker = new Tracker();
+    (() => {
+      const w1 = tracker.track("window1", createWindow());
+      const css1 = (w1 as unknown as CssWithRegister).CSS;
+      css1.registerProperty({ name: "--scoped-prop", syntax: "<color>", inherits: false, initialValue: "red" });
+      expect(() =>
+        css1.registerProperty({ name: "--scoped-prop", syntax: "<color>", inherits: false, initialValue: "blue" }),
+      ).toThrow();
+      w1.close();
+    })();
+    expect(await tracker.alive()).toEqual({});
+    const w2 = createWindow();
+    try {
+      const css2 = (w2 as unknown as CssWithRegister).CSS;
+      expect(() =>
+        css2.registerProperty({ name: "--scoped-prop", syntax: "<color>", inherits: false, initialValue: "green" }),
+      ).not.toThrow();
+    } finally {
+      w2.close();
+    }
+  });
+
+  test("cascade ancestor-filter survivors release detached parents and update on stylesheet append", async () => {
+    const tracker = new Tracker();
+    const w = createWindow();
+    const doc = w.document;
+    const style = doc.head!.appendChild(doc.createElement("style")) as unknown as Element & {
+      sheet: { cssRules: { length: number }; insertRule(rule: string, index: number): number };
+    };
+    const rules = Array.from({ length: 24 }, (_, i) => `.anc-${i} .leaf { color: rgb(${i}, 0, 0); }`).join("\n");
+    style.textContent = rules;
+    (() => {
+      const parent = tracker.track("parent", doc.createElement("div"));
+      parent.className = "anc-3";
+      const child = tracker.track("child", doc.createElement("span"));
+      child.className = "leaf";
+      parent.append(child);
+      doc.body!.append(parent);
+      expect(w.getComputedStyle(child).color).toBe("rgb(3, 0, 0)");
+      // Append a later matching rule via insertRule (extendIndex path) and confirm survivor cache updates.
+      style.sheet.insertRule(".anc-3 .leaf { color: rgb(99, 0, 0); }", style.sheet.cssRules.length);
+      expect(w.getComputedStyle(child).color).toBe("rgb(99, 0, 0)");
+      parent.remove();
+    })();
+    try {
+      expect(await tracker.alive()).toEqual({});
+    } finally {
+      w.close();
+    }
+  });
 });
 
 describe("heap slope", () => {
