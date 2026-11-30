@@ -63,7 +63,6 @@ import {
   $ownerNode,
   $ownerRule,
   $parent,
-  $pendingChunks,
   $prefix,
   $prelude,
   $queries,
@@ -370,8 +369,6 @@ export class CSSStyleSheet extends StyleSheet {
    * after any other change.
    */
   declare [$rebuildVersion]: number;
-  /** Unparsed <style> text chunks deferred until first CSSOM/cascade read (null once parsed). */
-  declare [$pendingChunks]: string[] | null;
   /** True when this sheet's last parse ended cleanly at top-level (safe for incremental text appends). */
   declare [$cleanEnd]: boolean;
   /** True once script has observed this sheet via `el.sheet` or `document.styleSheets`. */
@@ -390,7 +387,6 @@ export class CSSStyleSheet extends StyleSheet {
     this[$defaultNamespace] = undefined;
     this[$version] = 0;
     this[$rebuildVersion] = 0;
-    this[$pendingChunks] = null;
     this[$cleanEnd] = true;
     this[$exposed] = false;
     if (options?.disabled) this[$disabled] = true;
@@ -398,7 +394,7 @@ export class CSSStyleSheet extends StyleSheet {
     if (options?.baseURL !== undefined) this[$href] = null;
   }
 
-  /** @internal Create a non-constructed sheet for a <style>/<link> owner (parsing deferred until first read). */
+  /** @internal Create a non-constructed sheet for a <style>/<link> owner. */
   static _forOwner(owner: Element, text: string, media: string, href: string | null): CSSStyleSheet {
     const sheet = new CSSStyleSheet();
     sheet[$constructed] = false;
@@ -407,36 +403,17 @@ export class CSSStyleSheet extends StyleSheet {
     sheet[$href] = href;
     sheet[$title] = owner.getAttribute("title");
     if (media !== "") sheet[$media].mediaText = media;
-    if (text !== "") {
-      sheet[$pendingChunks] = [text];
-      sheet[$cleanEnd] = false;
-    }
+    if (text !== "") sheet._parseInto(text);
     return sheet;
-  }
-
-  /** @internal Parses deferred <style> text on first CSSOM or cascade access. */
-  _ensureParsed(): void {
-    const chunks = this[$pendingChunks];
-    if (chunks === null) return;
-    this[$pendingChunks] = null;
-    const text = chunks.length === 1 ? chunks[0] : chunks.join("");
-    this._parseInto(text);
   }
 
   /**
    * @internal Fast path for `<style>.appendChild(TextNode)` when script has never observed this
-   * sheet (`![$exposed]`, e.g. Emotion dev mode): buffers if still unparsed, or incrementally parses
-   * and indexes the new rules without reparsing earlier text.
+   * sheet (`![$exposed]`, e.g. Emotion dev mode): incrementally parses and indexes only the new
+   * rules without reparsing earlier text.
    */
   _appendChunk(chunk: string): boolean {
-    if (this[$exposed] || this[$disabled]) return false;
-    if (this[$pendingChunks] !== null) {
-      if (chunk !== "") this[$pendingChunks].push(chunk);
-      this[$version]++;
-      sheetChanged(this);
-      return true;
-    }
-    if (!this[$cleanEnd]) return false;
+    if (this[$exposed] || this[$disabled] || !this[$cleanEnd]) return false;
     if (chunk === "") return true;
     const { rules: raws, cleanEnd } = parseStylesheetClean(chunk);
     if (!cleanEnd) return false;
@@ -521,7 +498,6 @@ export class CSSStyleSheet extends StyleSheet {
   _setText(text: string): void {
     // https://drafts.csswg.org/cssom/#synchronously-replace-the-rules-of-a-cssstylesheet: the
     // old rules are detached (their parentStyleSheet becomes null).
-    this[$pendingChunks] = null;
     if (this[$rules].length !== 0) discardSheetRuleIndexes(this);
     for (const old of this[$rules]) old[$sheet] = null;
     this[$rules] = [];
@@ -548,7 +524,6 @@ export class CSSStyleSheet extends StyleSheet {
   /** https://drafts.csswg.org/cssom/#dom-cssstylesheet-cssrules */
   get cssRules(): CSSRuleList {
     this[$exposed] = true;
-    this._ensureParsed();
     return (this[$list] ??= new CSSRuleList(this[$rules]));
   }
 
@@ -560,7 +535,6 @@ export class CSSStyleSheet extends StyleSheet {
   insertRule(rule: string, index: number = 0): number {
     if (arguments.length === 0) argumentsRequired("insertRule", "CSSStyleSheet", 1, 0);
     checkModifiable(this, "insertRule");
-    this._ensureParsed();
     const text = String(rule);
     const i = ruleIndex(index, this[$rules], false, "insertRule", "CSSStyleSheet");
     const raw = parseRule(text);
@@ -616,7 +590,6 @@ export class CSSStyleSheet extends StyleSheet {
   deleteRule(index: number): void {
     if (arguments.length === 0) argumentsRequired("deleteRule", "CSSStyleSheet", 1, 0);
     checkModifiable(this, "deleteRule");
-    this._ensureParsed();
     const i = ruleIndex(index, this[$rules], true, "deleteRule", "CSSStyleSheet");
     const [removed] = this[$rules].splice(i, 1);
     discardSheetRuleIndexes(this);
@@ -627,7 +600,6 @@ export class CSSStyleSheet extends StyleSheet {
 
   /** https://drafts.csswg.org/cssom/#dom-cssstylesheet-addrule (legacy) */
   addRule(selector: string = "undefined", style: string = "undefined", index?: number): number {
-    this._ensureParsed();
     let rule = String(selector) + " { " + String(style) + " }";
     if (String(style) === "") rule = String(selector) + " { }";
     this.insertRule(rule, index === undefined ? this[$rules].length : index);

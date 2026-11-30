@@ -43,7 +43,15 @@ export const UPPER_TAG_NAMES: readonly string[] = NAMES.map((n) => n.toUpperCase
 /** `T.button === tagId("button")`, for readable switches: `case T.button:`. */
 export const T = Object.fromEntries(NAMES.map((n, i) => [n, i])) as { readonly [K in Exclude<TagName, "">]: number };
 
+const TABLE_COLLAPSE = new Uint8Array(NAMES.length);
+TABLE_COLLAPSE[T.colgroup] = 1;
+TABLE_COLLAPSE[T.col] = 1;
+TABLE_COLLAPSE[T.thead] = 1;
+TABLE_COLLAPSE[T.tbody] = 1;
+TABLE_COLLAPSE[T.tfoot] = 1;
+TABLE_COLLAPSE[T.tr] = 1;
+
 /** HTML elements subject to the UA table visibility: collapse rule when hidden. */
 export function isTableCollapseTag(tag: number): boolean {
-  return tag === T.colgroup || tag === T.col || tag === T.thead || tag === T.tbody || tag === T.tfoot || tag === T.tr;
+  return TABLE_COLLAPSE[tag] === 1;
 }

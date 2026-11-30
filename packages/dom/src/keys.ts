@@ -167,7 +167,6 @@ export const $parent: unique symbol = key("parent");
 export const $parentRule: unique symbol = key("parentRule");
 export const $parentWindow: unique symbol = key("parentWindow");
 export const $pastNames: unique symbol = key("pastNames");
-export const $pendingChunks: unique symbol = key("pendingChunks");
 export const $pointerBeforeReference: unique symbol = key("pointerBeforeReference");
 export const $prefix: unique symbol = key("prefix");
 export const $prelude: unique symbol = key("prelude");
