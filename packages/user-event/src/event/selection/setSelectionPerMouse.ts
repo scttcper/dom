@@ -1,12 +1,26 @@
 // Ported from @testing-library/user-event v14.6.8 (MIT)
 // https://github.com/testing-library/user-event/blob/v14.6.8/src/event/selection/setSelectionPerMouse.ts
 
+import {
+  compareBoundaryPoints,
+  implOf,
+  nodeLength,
+  treeRoot,
+} from '../../ctrl-dom.ts'
 import type {Document, Element, Node, Range} from '../../dom-types.ts'
 import {getUIValue, setUISelection} from '../../document/index.ts'
 import {hasNoSelection, hasOwnSelection} from '../../utils/index.ts'
 import {type SelectionRange} from './index.ts'
 import {resolveCaretPosition} from './resolveCaretPosition.ts'
 import {selectBoundaries} from './selectBoundaries.ts'
+
+/** Lightweight mouse-down anchor on @ctrl/dom: avoids registering a live Range per click. */
+export interface MouseSelectionAnchor {
+  startContainer: Node
+  startOffset: number
+  endContainer: Node
+  endOffset: number
+}
 
 export function setSelectionPerMouseDown({
   document,
@@ -20,7 +34,7 @@ export function setSelectionPerMouseDown({
   clickCount: number
   node?: Node
   offset?: number
-}): Range | SelectionRange | undefined {
+}): Range | SelectionRange | MouseSelectionAnchor | undefined {
   if (hasNoSelection(target)) {
     return
   }
@@ -58,6 +72,40 @@ export function setSelectionPerMouseDown({
       start === end
         ? startPosition
         : resolveCaretPosition({target, node, offset: end})
+
+    const startImpl = implOf(startPosition.node)
+    const endImpl =
+      startPosition === endPosition ? startImpl : implOf(endPosition.node)
+    if (startImpl !== null && endImpl !== null) {
+      let startContainer = startPosition.node
+      let startOffset = Number(startPosition.offset) >>> 0
+      const endContainer = endPosition.node
+      const endOffset = Number(endPosition.offset) >>> 0
+      if (
+        startImpl.type === 10 ||
+        startOffset > nodeLength(startImpl) ||
+        endImpl.type === 10 ||
+        endOffset > nodeLength(endImpl)
+      ) {
+        throw new Error('The given offset is out of bounds.')
+      }
+      if (
+        startPosition !== endPosition &&
+        (treeRoot(startImpl) !== treeRoot(endImpl) ||
+          compareBoundaryPoints(endImpl, endOffset, startImpl, startOffset) < 0)
+      ) {
+        startContainer = endContainer
+        startOffset = endOffset
+      }
+      selectBoundaries(
+        document,
+        startContainer,
+        startOffset,
+        endContainer,
+        endOffset,
+      )
+      return {startContainer, startOffset, endContainer, endOffset}
+    }
 
     const range = target.ownerDocument.createRange()
     try {

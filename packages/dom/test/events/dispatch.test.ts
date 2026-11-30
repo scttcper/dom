@@ -572,3 +572,39 @@ describe("listener invocation does not depend on event subclass", () => {
     expect(types).toEqual(["MouseEvent", "CustomEvent", "Event"]);
   });
 });
+
+describe("dispatch fast paths preserve WebIDL and dynamic listener semantics", () => {
+  test("dispatchEvent rejects an object with Event.prototype that lacks Event internal state (WebIDL brand check)", () => {
+    const el = document.createElement("div");
+    expect(() => el.dispatchEvent(Object.create(Event.prototype))).toThrow(TypeError);
+  });
+
+  test("bubbling single-listener jump still invokes an ancestor bubble listener added during dispatch", () => {
+    const outer = document.createElement("div");
+    const inner = document.createElement("button");
+    outer.append(inner);
+    document.body!.append(outer);
+    const seen: string[] = [];
+    inner.addEventListener("click", () => {
+      seen.push("inner");
+      outer.addEventListener("click", () => seen.push("outer-added"));
+    });
+    inner.dispatchEvent(new Event("click", { bubbles: true }));
+    expect(seen).toEqual(["inner", "outer-added"]);
+  });
+
+  test("non-bubbling composed shadow-DOM event invokes host AT_TARGET listener added by shadow target listener", () => {
+    const host = document.createElement("div");
+    document.body!.append(host);
+    const shadow = host.attachShadow({ mode: "open" });
+    const inner = document.createElement("button");
+    shadow.append(inner);
+    const seen: string[] = [];
+    inner.addEventListener("focus", () => {
+      seen.push("inner");
+      host.addEventListener("focus", (e) => seen.push(`host:${e.eventPhase}`));
+    });
+    inner.dispatchEvent(new Event("focus", { bubbles: false, composed: true }));
+    expect(seen).toEqual(["inner", `host:${Event.AT_TARGET}`]);
+  });
+});

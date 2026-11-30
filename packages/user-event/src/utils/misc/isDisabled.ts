@@ -60,7 +60,10 @@ function disables(el: Element, element: Element): boolean {
  * climb came through it), or nothing, since such a name has no "-". Any other element goes
  * through the loop body above.
  */
-function isDisabledImpl(start: NodeImpl, element: Element): boolean {
+export function isDisabledImpl(
+  start: NodeImpl,
+  element: Element = start.node as unknown as Element,
+): boolean {
   let child: NodeImpl | null = null
   // `parentElement`: the climb ends at a parent that is not an element (document, shadow root).
   for (

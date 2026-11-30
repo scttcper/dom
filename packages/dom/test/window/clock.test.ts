@@ -22,6 +22,7 @@ import {
   loopTurn,
   queueUserAgentTask,
   skipZeroDelayWait,
+  yieldZeroDelay,
 } from "../../src/window/clock.ts";
 
 type G = {
@@ -361,6 +362,34 @@ describe("idle time skipping (timeSkip: true)", () => {
       g.setTimeout(() => order.push("sibling"), 50);
     });
     expect(order).toEqual(["sibling", "task", "timer"]);
+  });
+
+  test("yieldZeroDelay flushes due user-agent tasks inline and falls back for due app timers", async () => {
+    const g = setup(true);
+    const order: string[] = [];
+    queueUserAgentTask(() => {
+      order.push("ua");
+      queueMicrotask(() => order.push("ua-micro"));
+    });
+    const skipped = await new Promise<boolean>((resolve) => yieldZeroDelay(resolve));
+    expect(skipped).toBe(true);
+    expect(order).toEqual(["ua", "ua-micro"]);
+
+    // With a due app setTimeout(0), yieldZeroDelay refuses to inline-flush and invokes onFallback.
+    let fallbackCalled = false;
+    let appTimerRan = false;
+    g.setTimeout(() => (appTimerRan = true), 0);
+    const skippedWithApp = await new Promise<boolean>((resolve) =>
+      yieldZeroDelay(resolve, () => {
+        fallbackCalled = true;
+        resolve(false);
+      }),
+    );
+    expect(skippedWithApp).toBe(false);
+    expect(fallbackCalled).toBe(true);
+    expect(appTimerRan).toBe(false);
+    await sleep(g, 1);
+    expect(appTimerRan).toBe(true);
   });
 
   test("microtasks drain between timers that become due together", async () => {

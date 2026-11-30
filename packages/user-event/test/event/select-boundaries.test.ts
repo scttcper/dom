@@ -9,7 +9,8 @@
  * Upstream: https://github.com/testing-library/user-event/blob/v14.6.8/src/event/selection/setSelectionPerMouse.ts
  *   and modifySelectionPerMouse.ts
  */
-import {describe, expect, test} from 'vitest'
+import {describe, expect, test, vi} from 'vitest'
+import userEvent from '../../src/index.ts'
 import {selectBoundaries} from '../../src/event/selection/selectBoundaries.ts'
 
 declare const document: any
@@ -78,5 +79,35 @@ describe('selectBoundaries — https://w3c.github.io/selection-api/#dom-selectio
       expect(snapshot()).toEqual(expected)
       expect(expected.rangeCount).toBe(0)
     }
+  })
+
+  test('repeated mouse clicks do not allocate live ranges via document.createRange', async () => {
+    document.body.innerHTML =
+      '<button>One</button><button>Two</button><p>Some text</p>'
+    const [first, second] = document.querySelectorAll('button')
+    const p = document.querySelector('p')
+    const user = userEvent.setup()
+
+    using createRangeSpy = vi.spyOn(document, 'createRange')
+    await user.click(first)
+    for (let i = 0; i < 5; i++) {
+      await user.click(i % 2 === 0 ? second : first)
+      await user.click(p)
+    }
+    expect(createRangeSpy).not.toHaveBeenCalled()
+  })
+
+  test('mid-drag text mutation clamps mouse selection anchor without throwing IndexSizeError', async () => {
+    document.body.innerHTML = '<p>abcdefghij</p>'
+    const p = document.querySelector('p')
+    const text = p.firstChild
+    const user = userEvent.setup()
+
+    await user.pointer({keys: '[MouseLeft>]', target: p, offset: 8})
+    text.data = 'hi'
+    await expect(
+      user.pointer([{target: p, offset: 1}, {keys: '[/MouseLeft]'}]),
+    ).resolves.toBeUndefined()
+    expect(document.getSelection().toString()).toBe('i')
   })
 })

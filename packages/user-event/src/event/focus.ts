@@ -1,8 +1,14 @@
 // Ported from @testing-library/user-event v14.6.8 (MIT)
 // https://github.com/testing-library/user-event/blob/v14.6.8/src/event/focus.ts
 
-import type {Element, HTMLElement} from '../dom-types.ts'
-import {findClosest, getActiveElement, isFocusable} from '../utils/index.ts'
+import {implOf} from '../ctrl-dom.ts'
+import type {Document, Element, HTMLElement} from '../dom-types.ts'
+import {
+  findClosest,
+  getActiveElement,
+  isFocusable,
+  isFocusableImpl,
+} from '../utils/index.ts'
 import {updateSelectionOnFocus} from './selection/index.ts'
 import {wrapEvent} from './wrapEvent.ts'
 
@@ -13,10 +19,31 @@ import {wrapEvent} from './wrapEvent.ts'
  * Focus closest focusable element.
  */
 export function focusElement(element: Element) {
-  const target = findClosest(element, isFocusable)
+  const impl = implOf(element)
+  let doc: Document
+  let body: HTMLElement
+  let target: HTMLElement | undefined
+  if (impl !== null) {
+    doc = impl.doc as unknown as Document
+    body = doc.body
+    const bodyImpl = implOf(body)
+    let cur = impl
+    do {
+      if (isFocusableImpl(cur)) {
+        target = cur.node as unknown as HTMLElement
+        break
+      }
+      const p = cur.parent
+      cur = p !== null && p.type === 1 ? p : null!
+    } while (cur !== null && cur !== bodyImpl)
+  } else {
+    doc = element.ownerDocument
+    body = doc.body
+    target = findClosest(element, isFocusable)
+  }
 
-  const activeElement = getActiveElement(element.ownerDocument)
-  if ((target ?? element.ownerDocument.body) === activeElement) {
+  const activeElement = getActiveElement(doc)
+  if ((target ?? body) === activeElement) {
     return
   } else if (target) {
     wrapEvent(() => target.focus(), element)
@@ -24,7 +51,7 @@ export function focusElement(element: Element) {
     wrapEvent(() => (activeElement as HTMLElement | null)?.blur(), element)
   }
 
-  updateSelectionOnFocus(target ?? element.ownerDocument.body)
+  updateSelectionOnFocus(target ?? body)
 }
 
 export function blurElement(element: Element) {

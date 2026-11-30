@@ -22,14 +22,25 @@
 import {
   $impl as importedImpl,
   NodeImpl as ImportedNodeImpl,
+  NativeInputEvent,
+  NativeKeyboardEvent,
+  NativeMouseEvent,
+  NativePointerEvent,
   T,
   attr,
   clearUIValue,
+  compareBoundaryPoints,
+  createFastInputEvent,
+  createFastKeyboardEvent,
+  createFastMouseEvent,
+  createFastPointerEvent,
   getUISelection,
   getUIValue,
+  nodeLength,
   setUISelection,
   setUIValue,
   suppressActivation as importedSuppressActivation,
+  treeRoot,
 } from '@ctrl/dom/internal'
 import type {NodeImpl} from '@ctrl/dom/internal'
 import type {Element, Node} from './dom-types.ts'
@@ -98,10 +109,10 @@ export {
    */
   foreignImmediatesPending as immediatesPending,
   /**
-   * `setImmediate(resolve)`; on @ctrl/dom's idle-skipping clock without the event-loop turn when
-   * that turn would run nothing else (src/window/clock.ts, loopTurn).
+   * 0 ms macrotask yield on @ctrl/dom's idle-skipping clock: flushes earlier due user-agent tasks
+   * (e.g. selectionchange) and advances virtual time by 1 ms without spinning libuv turns.
    */
-  loopTurn,
+  yieldZeroDelay,
 } from '@ctrl/dom/internal'
 
 /** The NodeImpl behind an @ctrl/dom wrapper, or null for nodes of other DOM implementations. */
@@ -114,6 +125,19 @@ export function implOf(node: Node | null | undefined): NodeImpl | null {
 /** `attr(el, lowercaseName)` and the tag ids of @ctrl/dom's node records (src/nodes), for walks that stay off the wrappers. */
 export const implAttr: (el: NodeImpl, lowerName: string) => string | null = attr
 export const TAGS: Record<string, number> = T
+export {
+  NativeInputEvent,
+  NativeKeyboardEvent,
+  NativeMouseEvent,
+  NativePointerEvent,
+  compareBoundaryPoints,
+  createFastInputEvent,
+  createFastKeyboardEvent,
+  createFastMouseEvent,
+  createFastPointerEvent,
+  nodeLength,
+  treeRoot,
+}
 
 /** Whether `el` is an @ctrl/dom element, whose UI value and selection ctrlDomUI keeps. */
 export function hasCtrlDomUI(el: Element): boolean {

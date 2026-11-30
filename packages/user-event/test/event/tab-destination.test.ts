@@ -11,6 +11,8 @@
 import {getTabDestination as upstream} from '@testing-library/user-event/dist/esm/utils/focus/getTabDestination.js'
 import {describe, expect, test, vi} from 'vitest'
 import {getTabDestination} from '../../src/utils/focus/getTabDestination.ts'
+import {isFocusable} from '../../src/utils/focus/isFocusable.ts'
+import {FOCUSABLE_SELECTOR} from '../../src/utils/focus/selector.ts'
 
 /** mulberry32: a seeded PRNG whose every output bit is usable (an LCG's low bits cycle). */
 function mulberry32(seed: number): (n: number) => number {
@@ -137,6 +139,55 @@ describe('getTabDestination — https://html.spec.whatwg.org/#sequential-focus-n
           )
         }
       }
+    }
+  })
+
+  test('isFocusable matches FOCUSABLE_SELECTOR across all HTML, SVG, case, and namespaced-attribute branches', () => {
+    document.body.innerHTML = `
+      <input>
+      <input type="text">
+      <input type="hidden">
+      <input type="HIDDEN">
+      <input type="hidden" tabindex="0">
+      <input type="hidden" contenteditable="">
+      <input disabled>
+      <input disabled tabindex="0">
+      <input disabled contenteditable="true">
+      <input disabled contenteditable="TRUE">
+      <button>b</button>
+      <button disabled>b</button>
+      <button disabled contenteditable="">b</button>
+      <select></select>
+      <select disabled></select>
+      <textarea></textarea>
+      <textarea disabled></textarea>
+      <a>no href</a>
+      <a href="">empty href</a>
+      <a href="#x">href</a>
+      <details><summary>s</summary></details>
+      <div><summary>orphan</summary></div>
+      <div tabindex="0">t</div>
+      <div tabindex="0" disabled>td</div>
+      <div contenteditable="">ce</div>
+      <div contenteditable="true">cet</div>
+      <div contenteditable="false">cef</div>
+      <fieldset disabled><legend><button>l</button></legend></fieldset>
+      <svg><g tabindex="0"></g></svg>
+    `
+    // Namespaced attributes must not satisfy unprefixed CSS attribute selectors.
+    const nsLink = document.createElement('a')
+    nsLink.setAttributeNS('http://www.w3.org/1999/xlink', 'xlink:href', '#ns')
+    document.body.append(nsLink)
+    const nsDisabledBtn = document.createElement('button')
+    nsDisabledBtn.setAttributeNS('http://example.com/ns', 'x:disabled', '')
+    document.body.append(nsDisabledBtn)
+
+    const all = Array.from(document.body.querySelectorAll('*'))
+    expect(all.length).toBeGreaterThan(25)
+    for (const el of all) {
+      expect(isFocusable(el as any), el.outerHTML).toBe(
+        el.matches(FOCUSABLE_SELECTOR),
+      )
     }
   })
 })

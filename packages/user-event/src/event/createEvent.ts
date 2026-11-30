@@ -23,7 +23,17 @@ import type {
   Window,
 } from '../dom-types.ts'
 import {getWindow} from '../utils/index.ts'
-import {implOf} from '../ctrl-dom.ts'
+import {
+  NativeInputEvent,
+  NativeKeyboardEvent,
+  NativeMouseEvent,
+  NativePointerEvent,
+  createFastInputEvent,
+  createFastKeyboardEvent,
+  createFastMouseEvent,
+  createFastPointerEvent,
+  implOf,
+} from '../ctrl-dom.ts'
 import {eventMap} from './eventMap.ts'
 import {
   type EventType,
@@ -91,14 +101,19 @@ export function createEvent<K extends EventType>(
   init?: EventTypeInit<K>,
   modifiers?: ModifierSource,
 ) {
-  const window = getWindow(target)
+  const impl = implOf(target)
+  const window =
+    impl !== null
+      ? ((impl.doc as unknown as {defaultView: Window | null}).defaultView ??
+        getWindow(target))
+      : getWindow(target)
   const {EventType, defaultInit} = eventMap[type]
-  const {fallbacks, constructors} = getEventConstructors(window)
+  const {hasFallbacks, fallbacks, constructors} = getEventConstructors(window)
 
   // A fallback class (the window lacks the interface, e.g. PointerEvent under
   // @ctrl/dom-jest-environment's jsdom 26 parity) takes upstream's path: its native superclass
   // constructor would drop the members only the initializers set (pointerType, width, ...).
-  if (implOf(target) !== null && !fallbacks.has(EventType)) {
+  if (impl !== null && (!hasFallbacks || !fallbacks.has(EventType))) {
     return createNativeEvent(
       constructors[EventType],
       EventType,
@@ -145,6 +160,23 @@ export function createEvent<K extends EventType>(
  */
 const EMPTY_INIT: NativeInit = Object.freeze({})
 
+function modsFromSystem(m: ModifierFlags): number {
+  let mask = 0
+  if (m.Control) mask |= 1 << 0
+  if (m.Shift) mask |= 1 << 1
+  if (m.Alt) mask |= 1 << 2
+  if (m.Meta) mask |= 1 << 3
+  if (m.AltGraph) mask |= 1 << 4
+  if (m.CapsLock) mask |= 1 << 5
+  if (m.Fn) mask |= 1 << 6
+  if (m.FnLock) mask |= 1 << 7
+  if (m.NumLock) mask |= 1 << 9
+  if (m.ScrollLock) mask |= 1 << 10
+  if (m.Symbol) mask |= 1 << 12
+  if (m.SymbolLock) mask |= 1 << 13
+  return mask
+}
+
 function createNativeEvent(
   Ctor: EventConstructor,
   eventInterface: string,
@@ -158,6 +190,36 @@ function createNativeEvent(
   let event: Event
   switch (eventInterface) {
     case 'KeyboardEvent': {
+      if (
+        (Ctor as unknown) === NativeKeyboardEvent &&
+        m !== undefined &&
+        i.view === undefined &&
+        i.detail === undefined &&
+        i.which === undefined &&
+        i.isComposing === undefined &&
+        i.modifierHyper === undefined &&
+        i.modifierSuper === undefined &&
+        (i.key === undefined || typeof i.key === 'string') &&
+        (i.code === undefined || typeof i.code === 'string') &&
+        (i.location === undefined || typeof i.location === 'number') &&
+        (i.charCode === undefined || typeof i.charCode === 'number') &&
+        (i.keyCode === undefined || typeof i.keyCode === 'number')
+      ) {
+        event = createFastKeyboardEvent(
+          type,
+          !!defaultInit.bubbles,
+          !!defaultInit.cancelable,
+          !!defaultInit.composed,
+          modsFromSystem(m),
+          i.key === undefined ? 'undefined' : i.key,
+          i.code === undefined ? 'undefined' : i.code,
+          i.location === undefined ? 0 : i.location >>> 0,
+          !!i.repeat,
+          i.charCode === undefined ? 0 : i.charCode >>> 0,
+          i.keyCode === undefined ? 0 : i.keyCode >>> 0,
+        ) as unknown as Event
+        break
+      }
       fillKeyboardEventDict(KB_DICT, i, defaultInit, m)
       try {
         event = new Ctor(type, KB_DICT)
@@ -167,6 +229,38 @@ function createNativeEvent(
       break
     }
     case 'MouseEvent': {
+      if (
+        (Ctor as unknown) === NativeMouseEvent &&
+        m !== undefined &&
+        i.view === undefined &&
+        i.which === undefined &&
+        i.relatedTarget === undefined &&
+        i.movementX === undefined &&
+        i.movementY === undefined &&
+        i.screenX === undefined &&
+        i.screenY === undefined &&
+        i.clientX === undefined &&
+        i.clientY === undefined &&
+        i.x === undefined &&
+        i.y === undefined &&
+        i.modifierHyper === undefined &&
+        i.modifierSuper === undefined &&
+        (i.detail === undefined || typeof i.detail === 'number') &&
+        (i.button === undefined || typeof i.button === 'number') &&
+        (i.buttons === undefined || typeof i.buttons === 'number')
+      ) {
+        event = createFastMouseEvent(
+          type,
+          !!defaultInit.bubbles,
+          !!defaultInit.cancelable,
+          !!defaultInit.composed,
+          modsFromSystem(m),
+          i.detail === undefined ? 0 : i.detail | 0,
+          i.button === undefined ? 0 : (i.button << 16) >> 16,
+          i.buttons === undefined ? 0 : i.buttons & 0xffff,
+        ) as unknown as Event
+        break
+      }
       fillMouseEventDict(MOUSE_DICT, i, defaultInit, m)
       try {
         event = new Ctor(type, MOUSE_DICT)
@@ -177,6 +271,56 @@ function createNativeEvent(
       break
     }
     case 'PointerEvent': {
+      if (
+        (Ctor as unknown) === NativePointerEvent &&
+        m !== undefined &&
+        i.view === undefined &&
+        i.detail === undefined &&
+        i.which === undefined &&
+        i.relatedTarget === undefined &&
+        i.movementX === undefined &&
+        i.movementY === undefined &&
+        i.screenX === undefined &&
+        i.screenY === undefined &&
+        i.clientX === undefined &&
+        i.clientY === undefined &&
+        i.x === undefined &&
+        i.y === undefined &&
+        i.width === undefined &&
+        i.height === undefined &&
+        i.pressure === undefined &&
+        i.tangentialPressure === undefined &&
+        i.tiltX === undefined &&
+        i.tiltY === undefined &&
+        i.altitudeAngle === undefined &&
+        i.azimuthAngle === undefined &&
+        i.twist === undefined &&
+        i.persistentDeviceId === undefined &&
+        i.coalescedEvents === undefined &&
+        i.predictedEvents === undefined &&
+        i.modifierHyper === undefined &&
+        i.modifierSuper === undefined &&
+        (i.button === undefined || typeof i.button === 'number') &&
+        (i.buttons === undefined || typeof i.buttons === 'number') &&
+        (i.pointerId === undefined || typeof i.pointerId === 'number') &&
+        (i.pointerType === undefined || typeof i.pointerType === 'string')
+      ) {
+        const buttons = i.buttons === undefined ? 0 : i.buttons & 0xffff
+        event = createFastPointerEvent(
+          type,
+          !!defaultInit.bubbles,
+          !!defaultInit.cancelable,
+          !!defaultInit.composed,
+          modsFromSystem(m),
+          i.button === undefined ? 0 : (i.button << 16) >> 16,
+          buttons,
+          i.pointerId === undefined ? 0 : i.pointerId | 0,
+          i.buttons ? 0.5 : 0,
+          i.pointerType === undefined ? '' : i.pointerType,
+          !!i.isPrimary,
+        ) as unknown as Event
+        break
+      }
       fillPointerEventDict(POINTER_DICT, i, defaultInit, m)
       try {
         event = new Ctor(type, POINTER_DICT)
@@ -189,6 +333,28 @@ function createNativeEvent(
       break
     }
     case 'InputEvent': {
+      if (
+        (Ctor as unknown) === NativeInputEvent &&
+        i.view === undefined &&
+        i.detail === undefined &&
+        i.which === undefined &&
+        i.isComposing === undefined &&
+        i.dataTransfer === undefined &&
+        (i.data === undefined ||
+          i.data === null ||
+          typeof i.data === 'string') &&
+        (i.inputType === undefined || typeof i.inputType === 'string')
+      ) {
+        event = createFastInputEvent(
+          type,
+          !!defaultInit.bubbles,
+          !!defaultInit.cancelable,
+          !!defaultInit.composed,
+          i.data === undefined || i.data === null ? null : i.data,
+          i.inputType === undefined ? 'undefined' : i.inputType,
+        ) as unknown as Event
+        break
+      }
       fillInputEventDict(INPUT_DICT, i, defaultInit)
       try {
         event = new Ctor(type, INPUT_DICT)
@@ -558,7 +724,7 @@ function buildEventConstructors(window: Window) {
     }
     constructors[name] = Ctor
   }
-  return {fallbacks, constructors}
+  return {hasFallbacks: fallbacks.size > 0, fallbacks, constructors}
 }
 
 function assignProps<T extends object>(obj: T, props: {[k in keyof T]?: T[k]}) {

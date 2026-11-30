@@ -3,6 +3,38 @@
 
 import {type keyboardKey} from '../system/keyboard.ts'
 import {readNextDescriptor} from '../utils/index.ts'
+import {defaultKeyMap} from './keyMap.ts'
+
+// O(1) lookup tables for the default keyboard map (used by 99.9% of calls); custom maps still
+// use linear search so mutations to a caller-supplied array are always observed.
+interface KeyIndex {
+  byKey: Map<string, keyboardKey>
+  byKeyLower: Map<string, keyboardKey>
+  byCodeLower: Map<string, keyboardKey>
+}
+let defaultKeyIndex: KeyIndex | undefined
+
+function getDefaultKeyIndex(): KeyIndex {
+  if (defaultKeyIndex === undefined) {
+    const byKey = new Map<string, keyboardKey>()
+    const byKeyLower = new Map<string, keyboardKey>()
+    const byCodeLower = new Map<string, keyboardKey>()
+    for (let i = 0; i < defaultKeyMap.length; i++) {
+      const def = defaultKeyMap[i]
+      if (def.key !== undefined) {
+        if (!byKey.has(def.key)) byKey.set(def.key, def)
+        const kl = def.key.toLowerCase()
+        if (!byKeyLower.has(kl)) byKeyLower.set(kl, def)
+      }
+      if (def.code !== undefined) {
+        const cl = def.code.toLowerCase()
+        if (!byCodeLower.has(cl)) byCodeLower.set(cl, def)
+      }
+    }
+    defaultKeyIndex = {byKey, byKeyLower, byCodeLower}
+  }
+  return defaultKeyIndex
+}
 
 /**
  * Parse key definitions per `keyboardMap`
@@ -52,6 +84,13 @@ function findKey(
   type: '' | '[' | '{',
   descriptor: string,
 ) {
+  if (keyboardMap === defaultKeyMap) {
+    const idx = getDefaultKeyIndex()
+    if (type === '') return idx.byKey.get(descriptor)
+    const lower = descriptor.toLowerCase()
+    return type === '[' ? idx.byCodeLower.get(lower) : idx.byKeyLower.get(lower)
+  }
+
   if (type === '') return keyboardMap.find(def => def.key === descriptor)
 
   const lower = descriptor.toLowerCase()

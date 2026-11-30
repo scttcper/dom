@@ -32,14 +32,13 @@ import act, {
   setReactActEnvironment,
 } from "./act-compat.ts";
 import {
-  canSkipZeroDelayWait,
+  isClockTimer,
   listenerCount,
-  loopTurn,
   registerTestHooks,
   reusableElement,
-  skipZeroDelayWait,
   traceSync,
   tracing,
+  yieldZeroDelay,
 } from "@ctrl/dom/internal";
 import { fireEvent } from "./fire-event.ts";
 import { getConfig, configure, reactStrictModeEnabled, type Config, type ConfigFn } from "./config.ts";
@@ -252,13 +251,22 @@ async function finishAsyncWrapper(pending: Promise<unknown>, previousActEnvironm
     // `waitFor` call. The caller would have no chance to wrap the in-flight Promises in
     // `act()`.
     await new Promise<void>((resolve) => {
-      // Ours: on @ctrl/dom's idle-skipping clock with real timers, an idle loop and nothing due
-      // within the timer's 1 ms, the same wait in one macrotask boundary instead of two turns
-      // (loopTurn: without the event-loop turn itself when it would run nothing). The check is
-      // repeated there, after the microtasks still queued now: work they schedule (React's,
-      // through setImmediate) gets the 0 ms timer's wait, as upstream.
-      if (canSkipZeroDelayWait(globalThis)) {
-        loopTurn(() => (skipZeroDelayWait(globalThis) ? resolve() : drainWithTimer(resolve)));
+      // Ours: on @ctrl/dom's idle-skipping clock with real timers, drain microtasks, any due
+      // earlier tasks (e.g. selectionchange), and advance virtual time by 1 ms without spinning
+      // libuv event-loop turns when the loop is idle.
+      const immediate = globalThis.setImmediate as
+        | (((...args: never[]) => unknown) & { clock?: unknown; _isMockFunction?: boolean })
+        | undefined;
+      if (
+        isClockTimer(globalThis.setTimeout) &&
+        typeof immediate === "function" &&
+        immediate.clock === undefined &&
+        immediate._isMockFunction !== true
+      ) {
+        yieldZeroDelay(
+          () => resolve(),
+          () => drainWithTimer(resolve),
+        );
         return;
       }
       drainWithTimer(resolve);

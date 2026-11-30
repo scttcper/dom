@@ -8,6 +8,7 @@
 // same selection: the anchor is the start and the focus the end, a range's start never follows
 // its end, and both leave the direction forwards.
 
+import {implOf, treeRoot} from '../../ctrl-dom.ts'
 import type {Document, Node} from '../../dom-types.ts'
 
 export function selectBoundaries(
@@ -19,12 +20,28 @@ export function selectBoundaries(
 ) {
   const selection = document.getSelection()
   if (!selection) return
-  selection.removeAllRanges()
-  if (startNode.getRootNode() === document) {
+  const startImpl = implOf(startNode)
+  const docImpl = startImpl !== null ? implOf(document) : null
+  let inDoc: boolean
+  if (startImpl !== null && docImpl !== null) {
+    const endImpl = endNode === startNode ? startImpl : implOf(endNode)
+    inDoc =
+      endImpl !== null &&
+      treeRoot(startImpl) === docImpl &&
+      (endImpl === startImpl || treeRoot(endImpl) === docImpl)
+  } else {
+    inDoc =
+      startNode.getRootNode() === document &&
+      (endNode === startNode || endNode.getRootNode() === document)
+  }
+  if (inDoc) {
+    // Calling setBaseAndExtent directly lets @ctrl/dom's Selection update its owned Range
+    // in place without retiring and reallocating a new live Range on every click/drag move.
     selection.setBaseAndExtent(startNode, startOffset, endNode, endOffset)
   } else {
     // In a shadow tree or outside the document addRange() ignores the range
     // (https://w3c.github.io/selection-api/#dom-selection-addrange); keep that to the DOM.
+    selection.removeAllRanges()
     const range = document.createRange()
     range.setStart(startNode, startOffset)
     range.setEnd(endNode, endOffset)

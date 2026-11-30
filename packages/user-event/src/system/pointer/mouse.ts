@@ -5,6 +5,7 @@ import type {Element, MouseEventInit, Range} from '../../dom-types.ts'
 import {
   type EventType,
   focusElement,
+  type MouseSelectionAnchor,
   modifySelectionPerMouseMove,
   type SelectionRange,
   setSelectionPerMouseDown,
@@ -12,11 +13,23 @@ import {
 import {type Instance} from '../../setup/index.ts'
 import {getTreeDiff, isDisabled} from '../../utils/index.ts'
 import {Buttons, getMouseEventButton, MouseButton} from './buttons.ts'
+import {type PointerMovePlan} from './pointer.ts'
 import {
   isDifferentPointerPosition,
   type pointerKey,
   PointerLocation,
 } from './shared.ts'
+
+export interface MouseMovePlan {
+  prevTarget: Element
+  nextTarget: Element
+  leave: readonly Element[]
+  enter: readonly Element[]
+  init: MouseEventInit
+  isPrevented: boolean
+}
+
+const EMPTY_ELEMENTS: readonly Element[] = Object.freeze([])
 
 /**
  * This object is the single "virtual" mouse that might be controlled by multiple different pointer devices.
@@ -56,7 +69,10 @@ export class Mouse {
   position = new PointerLocation({})
   private readonly buttons = new Buttons()
   private selecting?: WeakRef<Element>
-  private selections?: WeakMap<Element, Range | SelectionRange>
+  private selections?: WeakMap<
+    Element,
+    Range | SelectionRange | MouseSelectionAnchor
+  >
   private buttonDownTarget: Record<number, WeakRef<Element>> = {}
 
   // According to spec the `detail` on click events should be the number
@@ -76,45 +92,70 @@ export class Mouse {
     position: PointerLocation,
     /** Whether `preventDefault()` has been called on the `pointerdown` event */
     isPrevented: boolean,
-  ) {
+    sharedDiff?: PointerMovePlan,
+  ): MouseMovePlan | undefined {
     const prevPosition = this.position
-    const prevTarget = this.getTarget(instance)
+    if (prevPosition === position) {
+      return
+    }
+    const prevRaw = prevPosition.target
+    const nextRaw = position.target
 
     this.position = position
 
-    if (!isDifferentPointerPosition(prevPosition, position)) {
+    if (!isDifferentPointerPosition(prevPosition, position, prevRaw, nextRaw)) {
       return
     }
 
-    const nextTarget = this.getTarget(instance)
-
+    const body = instance.config.document.body
+    const prevTarget = prevRaw ?? body
+    const nextTarget = nextRaw ?? body
     const init = this.getEventInit('mousemove')
 
-    const [leave, enter] = getTreeDiff(prevTarget, nextTarget)
-
-    return {
-      leave: () => {
-        if (prevTarget !== nextTarget) {
-          instance.dispatchUIEvent(prevTarget, 'mouseout', init)
-          leave.forEach(el => instance.dispatchUIEvent(el, 'mouseleave', init))
-        }
-      },
-      enter: () => {
-        if (prevTarget !== nextTarget) {
-          instance.dispatchUIEvent(nextTarget, 'mouseover', init)
-          enter.forEach(el => instance.dispatchUIEvent(el, 'mouseenter', init))
-        }
-      },
-      move: () => {
-        if (isPrevented) {
-          return
-        }
-
-        instance.dispatchUIEvent(nextTarget, 'mousemove', init)
-
-        this.modifySelecting(instance)
-      },
+    let leave: readonly Element[] = EMPTY_ELEMENTS
+    let enter: readonly Element[] = EMPTY_ELEMENTS
+    if (prevTarget !== nextTarget) {
+      if (
+        sharedDiff !== undefined &&
+        sharedDiff.prevTarget === prevTarget &&
+        sharedDiff.nextTarget === nextTarget
+      ) {
+        leave = sharedDiff.leave
+        enter = sharedDiff.enter
+      } else {
+        ;[leave, enter] = getTreeDiff(prevTarget, nextTarget)
+      }
     }
+
+    return {prevTarget, nextTarget, leave, enter, init, isPrevented}
+  }
+
+  dispatchLeave(instance: Instance, plan: MouseMovePlan) {
+    if (plan.prevTarget !== plan.nextTarget) {
+      instance.dispatchUIEvent(plan.prevTarget, 'mouseout', plan.init)
+      const leave = plan.leave
+      for (let i = 0; i < leave.length; i++) {
+        instance.dispatchUIEvent(leave[i], 'mouseleave', plan.init)
+      }
+    }
+  }
+
+  dispatchEnter(instance: Instance, plan: MouseMovePlan) {
+    if (plan.prevTarget !== plan.nextTarget) {
+      instance.dispatchUIEvent(plan.nextTarget, 'mouseover', plan.init)
+      const enter = plan.enter
+      for (let i = 0; i < enter.length; i++) {
+        instance.dispatchUIEvent(enter[i], 'mouseenter', plan.init)
+      }
+    }
+  }
+
+  dispatchMove(instance: Instance, plan: MouseMovePlan) {
+    if (plan.isPrevented) {
+      return
+    }
+    instance.dispatchUIEvent(plan.nextTarget, 'mousemove', plan.init)
+    this.modifySelecting(instance)
   }
 
   down(
@@ -203,21 +244,25 @@ export class Mouse {
   }
 
   private getEventInit(type: EventType, button?: MouseButton) {
-    const init: MouseEventInit = {
-      ...this.position.coords,
-    }
-
-    init.button = getMouseEventButton(button)
-    init.buttons = this.buttons.getButtons()
-
+    const coords = this.position.coords
+    const btn = getMouseEventButton(button)
+    const buttons = this.buttons.getButtons()
+    let detail: number | undefined
     if (type === 'mousedown') {
-      init.detail = this.clickCount.getOnDown(init.button)
+      detail = this.clickCount.getOnDown(btn)
     } else if (type === 'mouseup') {
-      init.detail = this.clickCount.getOnUp(init.button)
+      detail = this.clickCount.getOnUp(btn)
     } else if (type === 'click' || type === 'auxclick') {
-      init.detail = this.clickCount.incOnClick(init.button)
+      detail = this.clickCount.incOnClick(btn)
     }
 
+    if (coords === undefined) {
+      return detail === undefined
+        ? {button: btn, buttons}
+        : {button: btn, buttons, detail}
+    }
+    const init: MouseEventInit = {...coords, button: btn, buttons}
+    if (detail !== undefined) init.detail = detail
     return init
   }
 

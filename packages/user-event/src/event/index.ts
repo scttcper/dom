@@ -15,6 +15,7 @@ export {input} from './input.ts'
 export type {SelectionRange} from './selection/index.ts'
 export {
   isAllSelected,
+  type MouseSelectionAnchor,
   modifySelectionPerMouseMove,
   setSelectionPerMouseDown,
   selectAll,
