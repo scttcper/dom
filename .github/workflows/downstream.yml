@@ -20,7 +20,9 @@ permissions:
 jobs:
   suite:
     name: ${{ matrix.suite }}
-    runs-on: ubuntu-latest
+    # arm64, like the machines this is developed and measured on. There is no `-latest` alias for
+    # arm runners: bump the version when a new Ubuntu image ships.
+    runs-on: ubuntu-26.04-arm
     timeout-minutes: 120
     strategy:
       fail-fast: false

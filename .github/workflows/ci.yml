@@ -15,7 +15,9 @@ permissions:
 
 jobs:
   check:
-    runs-on: ubuntu-latest
+    # arm64, like the machines this is developed and measured on. There is no `-latest` alias for
+    # arm runners: bump the version when a new Ubuntu image ships.
+    runs-on: ubuntu-26.04-arm
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -34,7 +36,7 @@ jobs:
           path: |
             node_modules/.vitest-cache
             ${{ runner.temp }}/node-compile-cache
-          key: test-${{ runner.os }}-node${{ steps.node.outputs.node-version }}-${{ hashFiles('pnpm-lock.yaml') }}
+          key: test-${{ runner.os }}-${{ runner.arch }}-node${{ steps.node.outputs.node-version }}-${{ hashFiles('pnpm-lock.yaml') }}
       - run: pnpm typecheck
       - run: pnpm lint
       # Unused files, exports and dependencies (knip.json).

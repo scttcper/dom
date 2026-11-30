@@ -56,7 +56,9 @@ jobs:
         (github.event_name == 'workflow_dispatch' && needs.verify.result == 'success') ||
         (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
       )
-    runs-on: ubuntu-latest
+    # arm64, like the machines this is developed and measured on. There is no `-latest` alias for
+    # arm runners: bump the version when a new Ubuntu image ships.
+    runs-on: ubuntu-26.04-arm
     timeout-minutes: 30
     permissions:
       contents: write # tags and GitHub releases
