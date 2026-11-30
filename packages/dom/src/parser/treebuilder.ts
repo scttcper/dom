@@ -628,6 +628,13 @@ export class TreeBuilder {
     }
     // https://html.spec.whatwg.org/#stop-parsing: pop all the nodes off the stack.
     this.stack.length = 0;
+    // The builder is reused: do not keep the handle arrays one very large document grew.
+    if (this.hNs.length > 16384) {
+      this.hNs = new Uint8Array(512);
+      this.hTag = new Uint16Array(512);
+      this.hIP = new Uint8Array(512);
+      this.hContents = new Int32Array(512);
+    }
     tok.release();
     this.chars = "";
     this.pendingTableText = "";

@@ -290,7 +290,9 @@ export function radioIndexRemove(index: Map<string, Set<NodeImpl>>, name: string
 
 function indexForLabelsIn(root: NodeImpl, map: ElementIndex): void {
   for (let n = nextElementInTree(root, root); n !== null; n = nextElementInTree(n, root)) {
-    if (n.tag === T.label) {
+    // Connected labels only: one that is in the tree but still being connected (a lookup from a
+    // connected step earlier in the same subtree) adds itself when its own steps run.
+    if (n.tag === T.label && (n.flags & F_CONNECTED) !== 0) {
       const f = attr(n, "for");
       if (f !== null) addToElementIndex(map, f, n);
     }

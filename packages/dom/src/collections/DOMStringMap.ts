@@ -59,8 +59,10 @@ function toDataAttrForGet(name: string): string | null {
     if (c === 0x2d && i + 1 < len) {
       const d = name.charCodeAt(i + 1);
       if (d >= 97 && d <= 122) {
-        if (propToDataAttr.size >= 1024) propToDataAttr.clear();
-        propToDataAttr.set(name, null);
+        if (len <= 64) {
+          if (propToDataAttr.size >= 1024) propToDataAttr.clear();
+          propToDataAttr.set(name, null);
+        }
         return null;
       }
     } else if (c >= 65 && c <= 90) {
@@ -68,8 +70,11 @@ function toDataAttrForGet(name: string): string | null {
     }
   }
   const result = hasUpper ? toAttributeName(name) : "data-" + name;
-  if (propToDataAttr.size >= 1024) propToDataAttr.clear();
-  propToDataAttr.set(name, result);
+  // The entry count bounds the cache only if the keys are short: a long name is not remembered.
+  if (len <= 64) {
+    if (propToDataAttr.size >= 1024) propToDataAttr.clear();
+    propToDataAttr.set(name, result);
+  }
   return result;
 }
 

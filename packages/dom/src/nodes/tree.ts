@@ -296,6 +296,9 @@ export function insert(node: NodeImpl, parent: NodeImpl, child: NodeImpl | null,
 
   // Fast path: detached DocumentFragment with no observers, ranges, iterators, slots, childNodes
   // list, hooks, past-names, external form names, or custom elements (e.g. innerHTML / parseFragment).
+  // F_RANGE_MARKS: the marks are sticky and link() is what carries them to a new parent, so a
+  // fragment that holds (or held) a node some live range once started or ended in takes the general
+  // path. With no live range now, a later one on that node relies on its ancestors being marked.
   if (
     isFragment &&
     activeObservers === 0 &&
@@ -303,7 +306,7 @@ export function insert(node: NodeImpl, parent: NodeImpl, child: NodeImpl | null,
     nodeIteratorCount === 0 &&
     slotAssignmentActive === 0 &&
     !ceActive &&
-    (node.flags & (F_CHILD_LIST | F_CHILDREN_HOOK | F_PAST_NAMES)) === 0 &&
+    (node.flags & (F_CHILD_LIST | F_CHILDREN_HOOK | F_PAST_NAMES | F_RANGE_MARKS)) === 0 &&
     !parent.doc[$externalFormNames]?.groups.size
   ) {
     const doc = parent.doc;
@@ -311,7 +314,28 @@ export function insert(node: NodeImpl, parent: NodeImpl, child: NodeImpl | null,
       doc[$nameBlanked] = null;
       doc[$controlNamesVersion]++;
     }
+    // What removing the children from the fragment (step 4.1) did for the fragment's document:
+    // its pending blanked name, its versions (a live `fragment.children` is stamped with them) and
+    // its derived caches, which may hold the children.
+    const source = node.doc;
+    if (source !== doc) {
+      if (source[$nameBlanked] !== null) {
+        source[$nameBlanked] = null;
+        source[$controlNamesVersion]++;
+      }
+      source[$version]++;
+      source[$treeVersion]++;
+    }
+    source[$derived] = null;
     const connected = (parent.flags & F_CONNECTED) !== 0;
+    // Connected steps read caches stamped with the document version (the base URL an <iframe>
+    // resolves its src against, after a <base> earlier in the same fragment): move it on before
+    // they run, as the removals from the fragment used to. The bump at the end covers what the
+    // steps cached themselves.
+    if (connected) {
+      doc[$version]++;
+      doc[$treeVersion]++;
+    }
     const first = node.first!;
     const last = node.last!;
     node.first = null;
@@ -825,11 +849,18 @@ export function tryAppendElements(nodes: readonly unknown[], parent: NodeImpl): 
   const doc = parent.doc;
   if (doc[$externalFormNames]?.groups.size) return false;
   const n = nodes.length;
+  // Duplicate arguments in the same append(a, a) call must fall back to spec fragment semantics.
+  // A scan of the earlier arguments finds them in the few a call usually has; a long list
+  // (`append(...rows)`) would make that quadratic, so it uses a set.
+  const seen: Set<unknown> | null = n > 8 ? new Set() : null;
   for (let i = 0; i < n; i++) {
     const raw = nodes[i];
     if (typeof raw !== "object" || raw === null || !($impl in raw)) return false;
     const c = (raw as { [$impl]: NodeImpl })[$impl];
     if (
+      // Not the node itself (a Proxy of one answers `$impl` too): two arguments can then be the
+      // same node without being the same object, and linking it twice makes it its own sibling.
+      c.node !== raw ||
       c === parent ||
       c.parent !== null ||
       c.doc !== doc ||
@@ -839,10 +870,19 @@ export function tryAppendElements(nodes: readonly unknown[], parent: NodeImpl): 
     ) {
       return false;
     }
-    // Duplicate arguments in the same append(a, a) call must fall back to spec fragment semantics.
-    for (let j = 0; j < i; j++) if (nodes[j] === raw) return false;
+    if (seen !== null) {
+      if (seen.has(raw)) return false;
+      seen.add(raw);
+    } else {
+      for (let j = 0; j < i; j++) if (nodes[j] === raw) return false;
+    }
   }
   const connected = (parent.flags & F_CONNECTED) !== 0;
+  // As in insert()'s fragment path: connected steps must not read caches from before this call.
+  if (connected) {
+    doc[$version]++;
+    doc[$treeVersion]++;
+  }
   for (let i = 0; i < n; i++) {
     const c = (nodes[i] as { [$impl]: NodeImpl })[$impl];
     link(c, parent, null);
@@ -876,6 +916,9 @@ export function appendDetached(node: NodeImpl, parent: NodeImpl): void {
   else last.next = node;
   parent.last = node;
   parent.childCount++;
+  // A custom element's constructor can read `this.childNodes` while its clone is being built
+  // (an upgrade flushed by cloning a <template> earlier in the subtree): keep that list current.
+  if ((parent.flags & F_CHILD_LIST) !== 0) NodeList._appended(parent.node[$childNodes]!, node.node);
 }
 
 /** Link `node` (detached, same document) into `parent` before `child` with no bookkeeping. Range/clone helpers only. */
