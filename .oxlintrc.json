@@ -12,7 +12,10 @@
     // a 17-slot backing store (docs/ARCHITECTURE.md).
     "unicorn/no-new-array": "off",
     // Tree walks start from `this` (`for (let n = this; n !== null; n = n.parent)`).
-    "typescript/no-this-alias": "off"
+    "typescript/no-this-alias": "off",
+    // Loose equality only as `== null` / `!= null`, the check WebIDL nullable conversion needs
+    // (undefined and null both become null: https://webidl.spec.whatwg.org/#js-to-nullable).
+    "eqeqeq": ["error", "always", { "null": "ignore" }]
   },
   "env": {
     "builtin": true

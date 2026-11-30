@@ -563,6 +563,8 @@ function createHarness(results: Test[], pending: Promise<void>[], promiseTestTim
             );
           else
             assert(
+              // Loose like upstream testharness.js (`e[prop] == expected`).
+              // eslint-disable-next-line eqeqeq
               prop in err && actual == expected,
               "assert_throws_quotaexceedederror",
               desc,
