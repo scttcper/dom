@@ -659,6 +659,34 @@ describe("idle time skipping: robustness", () => {
     expect(g2.performance.clearMarks).not.toBe(customClear);
     expect(() => g2.performance.clearMarks("nonexistent")).not.toThrow();
   });
+
+  test("virtualDate() caches ToDateString within a second and invalidates across second and TZ changes", async () => {
+    const g = setup(true);
+    const VDate = g.Date;
+    const prevTz = process.env.TZ;
+    try {
+      process.env.TZ = "UTC";
+      const s1 = VDate();
+      expect(s1).toContain("GMT+0000");
+      expect(VDate()).toBe(s1);
+      // Changing TZ within the same second invalidates the cached string immediately.
+      process.env.TZ = "America/Los_Angeles";
+      const s2 = VDate();
+      expect(s2).not.toBe(s1);
+      expect(s2).toMatch(/GMT-0[78]00/);
+      // Advancing the virtual clock into a later second updates Date().
+      await sleep(g, 2_000);
+      expect(VDate()).not.toBe(s2);
+      // 1-arg, 7-arg, and subclass construction stay spec-exact.
+      expect(new VDate(1700000000000).getTime()).toBe(1700000000000);
+      expect(new VDate(2026, 0, 15, 10, 20, 30, 456).getMilliseconds()).toBe(456);
+      class SubDate extends VDate {}
+      expect(new SubDate(1700000000000)).toBeInstanceOf(SubDate);
+    } finally {
+      if (prevTz === undefined) delete process.env.TZ;
+      else process.env.TZ = prevTz;
+    }
+  });
 });
 
 describe("async context — https://nodejs.org/api/async_context.html#class-asynclocalstorage", () => {

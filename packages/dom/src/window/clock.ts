@@ -1008,11 +1008,50 @@ export function clockStats(): { skippedMs: number; pendingTimers: number } | nul
 
 type Global = Record<PropertyKey, unknown>;
 
+const hostEnv: NodeJS.ProcessEnv | null =
+  typeof process === "object" && process !== null && typeof process.env === "object" && process.env !== null
+    ? process.env
+    : null;
+
 /** A Date constructor reading `clock` (new Date(), Date(), Date.now()); everything else is the native one's. */
 export function virtualDate(clock: VirtualClock, NativeDate: DateConstructor): DateConstructor {
+  // Date() (without `new`) formats ToDateString(now), which has 1-second resolution. Libraries
+  // such as mockdate invoke `_super.call(this)` (ES5 subclass boilerplate) on every `new Date(...)`
+  // and `Date.now()`, so caching the formatted string per whole second + TZ avoids re-running
+  // timezone formatting on every call.
+  const dateToString = NativeDate.prototype.toString;
+  let cachedSec = NaN;
+  let cachedTz: string | undefined;
+  let cachedStr = "";
   function Date(this: unknown, ...args: unknown[]): unknown {
-    if (new.target === undefined) return new NativeDate(clock.epochNow()).toString();
-    const date = args.length === 0 ? new NativeDate(clock.epochNow()) : Reflect.construct(NativeDate, args, NativeDate);
+    if (new.target === undefined) {
+      const ms = clock.epochNow();
+      const sec = Math.floor(ms / 1000);
+      const tz = hostEnv !== null ? hostEnv.TZ : undefined;
+      if (sec !== cachedSec || tz !== cachedTz) {
+        cachedSec = sec;
+        cachedTz = tz;
+        cachedStr = dateToString.call(new NativeDate(ms));
+      }
+      return cachedStr;
+    }
+    const len = args.length;
+    const date =
+      len === 0
+        ? new NativeDate(clock.epochNow())
+        : len === 1
+          ? new NativeDate(args[0] as string | number)
+          : len === 7
+            ? new NativeDate(
+                args[0] as number,
+                args[1] as number,
+                args[2] as number,
+                args[3] as number,
+                args[4] as number,
+                args[5] as number,
+                args[6] as number,
+              )
+            : Reflect.construct(NativeDate, args, NativeDate);
     if (new.target !== Date) Object.setPrototypeOf(date, new.target.prototype);
     return date;
   }
