@@ -294,11 +294,7 @@ configureDTL({
     }
     inEventWrapper = true;
     try {
-      let result: unknown;
-      actReleasingSuspendedWork(() => {
-        result = cb();
-      });
-      return result;
+      return actReleasingSuspendedWork(cb);
     } finally {
       inEventWrapper = false;
     }

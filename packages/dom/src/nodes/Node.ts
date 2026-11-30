@@ -45,7 +45,8 @@ import { nodeGetTheParent } from "../events/dispatch.ts";
 import { inspectNode } from "./inspect.ts";
 import { XML_NS, XMLNS_NS } from "./constants.ts";
 import { $childNodes, $host, $impl, $owner, $record } from "../keys.ts";
-import { changeAttribute } from "./attributes.ts";
+import { F_STYLE_DIRTY } from "./constants.ts";
+import { changeAttribute, syncStyleAttribute } from "./attributes.ts";
 import type { AttrRecord } from "./NodeImpl.ts";
 
 export abstract class Node extends EventTarget {
@@ -534,8 +535,14 @@ type AttrWrapper = { [$record]: AttrRecord | null; [$owner]: Element | null };
 
 /** An Attr's value: its record's value while attached, else its own (https://dom.spec.whatwg.org/#concept-attribute-value). */
 export function attrValue(attr: Node): string {
-  const r = (attr as unknown as AttrWrapper)[$record];
-  return r === null ? attr[$impl].data : r.value;
+  const w = attr as unknown as AttrWrapper;
+  const r = w[$record];
+  if (r === null) return attr[$impl].data;
+  const owner = w[$owner];
+  if (owner !== null && (owner[$impl].flags & F_STYLE_DIRTY) !== 0 && r.localName === "style") {
+    syncStyleAttribute(owner[$impl]);
+  }
+  return r.value;
 }
 
 /** https://dom.spec.whatwg.org/#set-an-existing-attribute-value */

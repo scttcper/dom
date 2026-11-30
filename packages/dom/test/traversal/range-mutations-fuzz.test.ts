@@ -36,10 +36,14 @@ const MARKUP =
 
 type Op = [kind: number, a: number, b: number, c: number];
 
-function ops(seed: number, count: number): Op[] {
+/** Operation kinds 0-12 mutate the tree and move ranges; 13-19 move the selection (see replay). */
+const TREE_OPS = 13;
+const ALL_OPS = 20;
+
+function ops(seed: number, count: number, kinds = TREE_OPS): Op[] {
   const rnd = mulberry32(seed);
   const out: Op[] = [];
-  for (let i = 0; i < count; i++) out.push([rnd(13), rnd(1000), rnd(1000), rnd(7)]);
+  for (let i = 0; i < count; i++) out.push([rnd(kinds), rnd(1000), rnd(1000), rnd(7)]);
   return out;
 }
 
@@ -59,6 +63,13 @@ function replay(win: any, steps: Op[]): string[] {
   const len = (n: any): number => (n.nodeType === 3 ? n.data.length : n.childNodes.length);
   const ranges: any[] = [];
   const log: string[] = [];
+  // jsdom compares the selection's old range with its new one when it moves, and throws an
+  // internal error ("Boundary points should have the same root!") when a range it handed out has
+  // since been moved to a removed subtree: the selection is only moved while its ends are connected.
+  const movable = (): boolean => {
+    const sel = win.getSelection();
+    return sel.rangeCount === 0 || (sel.anchorNode.isConnected && sel.focusNode.isConnected);
+  };
   for (const [op, a, b, c] of steps) {
     const x = nodes[a % nodes.length];
     const y = nodes[b % nodes.length];
@@ -107,10 +118,45 @@ function replay(win: any, steps: Op[]): string[] {
           if (ranges.length !== 0) ranges[c % ranges.length].selectNodeContents(x);
           break;
         case 11:
-          win.getSelection().setBaseAndExtent(x, 0, y, 0);
+          if (movable()) win.getSelection().setBaseAndExtent(x, 0, y, 0);
           break;
         case 12:
           if (ranges.length !== 0) ranges[c % ranges.length].insertNode(d.createTextNode("n" + c));
+          break;
+        // The selection's own moves. Its range is the selection's alone until getRangeAt() hands
+        // it out, and @ctrl/dom then moves that one range in place (traversal/Selection.ts
+        // #setNewRange) instead of making a new one per move as jsdom does.
+        case 13:
+          if (x.isConnected && movable()) win.getSelection().collapse(x, Math.min(c, len(x)));
+          break;
+        case 14:
+          if (y.isConnected && movable() && win.getSelection().rangeCount !== 0)
+            win.getSelection().extend(y, Math.min(c % 5, len(y)));
+          break;
+        case 15:
+          if (movable() && win.getSelection().rangeCount !== 0) {
+            if (c % 2 === 0) win.getSelection().collapseToStart();
+            else win.getSelection().collapseToEnd();
+          }
+          break;
+        case 16:
+          if (x.isConnected && movable()) win.getSelection().selectAllChildren(x);
+          break;
+        case 17: {
+          // Handed out: from here on it is the caller's range too, and later moves of the
+          // selection must leave it where it is.
+          const sel = win.getSelection();
+          if (sel.rangeCount !== 0 && !ranges.includes(sel.getRangeAt(0))) ranges.push(sel.getRangeAt(0));
+          break;
+        }
+        case 18:
+          win.getSelection().removeAllRanges();
+          break;
+        case 19:
+          if (ranges.length !== 0 && movable() && ranges[c % ranges.length].startContainer.isConnected) {
+            win.getSelection().removeAllRanges();
+            win.getSelection().addRange(ranges[c % ranges.length]);
+          }
           break;
       }
     } catch (e: any) {
@@ -122,6 +168,7 @@ function replay(win: any, steps: Op[]): string[] {
       .map((r) => `${at(r.startContainer)}:${r.startOffset}-${at(r.endContainer)}:${r.endOffset}`)
       .join(",");
     line += ` | ${at(sel.anchorNode)}:${sel.anchorOffset}-${at(sel.focusNode)}:${sel.focusOffset}`;
+    line += ` ${sel.rangeCount} ${sel.type}`;
     log.push(line);
   }
   return log;
@@ -133,6 +180,26 @@ describe("live ranges under mutation — https://dom.spec.whatwg.org/#concept-li
     const jsdom = new JSDOM("<!doctype html><body></body>").window;
     for (let seed = 1; seed <= 100; seed++) {
       const steps = ops(seed, 120);
+      const a = replay(ours, steps);
+      const b = replay(jsdom, steps);
+      const i = a.findIndex((line, k) => line !== b[k]);
+      if (i !== -1)
+        expect({ seed, step: i, op: steps[i], ours: a[i] }).toEqual({ seed, step: i, op: steps[i], ours: b[i] });
+    }
+    ours.close();
+    jsdom.close();
+  }, 30_000);
+
+  // The sequences above only move the selection with setBaseAndExtent, which always makes a new
+  // range. These also collapse, extend and select, which move the selection's own range in place
+  // while nobody else has it, and hand that range out with getRangeAt() at random points: a range
+  // moved in place has to take its boundary marks along (or a later removal misses it), and one
+  // that was handed out must not move with the selection any more.
+  test("with the selection collapsing, extending, selecting and handing out its range between the mutations: 150 random 120-step sequences match jsdom", () => {
+    const ours = createWindow();
+    const jsdom = new JSDOM("<!doctype html><body></body>").window;
+    for (let seed = 1001; seed <= 1150; seed++) {
+      const steps = ops(seed, 120, ALL_OPS);
       const a = replay(ours, steps);
       const b = replay(jsdom, steps);
       const i = a.findIndex((line, k) => line !== b[k]);

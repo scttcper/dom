@@ -102,10 +102,6 @@ function releaseCtx(ctx: Ctx): void {
 
 // --- role helpers (dom-accessibility-api's hasAnyConcreteRoles) ---------------------------
 
-function roleOf(ctx: Ctx, n: NodeImpl): string | null {
-  return n.type === ELEMENT_NODE ? daaGetRole(n, ctx.flavor) : null;
-}
-
 /** 2E: https://w3c.github.io/accname/#step2E — button, combobox, listbox, textbox, range. */
 function isControl(role: string | null): boolean {
   switch (role) {
@@ -285,7 +281,7 @@ function computeTooltipAttributeValue(ctx: Ctx, n: NodeImpl): string | null {
 }
 
 /** 2D: native host-language text alternatives (html-aam, svg-aam). */
-function computeElementTextAlternative(ctx: Ctx, node: NodeImpl): string | null {
+function computeElementTextAlternative(ctx: Ctx, node: NodeImpl, role: string | null): string | null {
   if (node.type !== ELEMENT_NODE) return null;
   const tag = anyTag(node);
 
@@ -346,7 +342,7 @@ function computeElementTextAlternative(ctx: Ctx, node: NodeImpl): string | null 
     return "Submit Query"; // TODO (upstream): l10n
   }
 
-  if (roleOf(ctx, node) === "button") {
+  if (role === "button") {
     // https://www.w3.org/TR/html-aam-1.0/#button-element
     const nameFromSubTree = computeMiscTextAlternative(ctx, node, false);
     if (nameFromSubTree !== "") return nameFromSubTree;
@@ -401,6 +397,7 @@ function computeTextAlternative(
   isEmbeddedInLabel: boolean,
   isReferenced: boolean,
   recursion: boolean,
+  knownRole?: string | null,
 ): string {
   const consulted = ctx.consulted;
   if (consulted.has(current)) return "";
@@ -433,7 +430,7 @@ function computeTextAlternative(
     }
   }
 
-  const role = isEl ? daaGetRole(current, ctx.flavor) : null;
+  const role = knownRole !== undefined ? knownRole : isEl ? daaGetRole(current, ctx.flavor) : null;
 
   // 2C: https://w3c.github.io/accname/#step2C
   // Changed from the spec in anticipation of https://github.com/w3c/accname/issues/64
@@ -446,7 +443,7 @@ function computeTextAlternative(
     }
     // 2D: https://w3c.github.io/accname/#step2D
     if (role !== "presentation" && role !== "none") {
-      const elementTextAlternative = computeElementTextAlternative(ctx, current);
+      const elementTextAlternative = computeElementTextAlternative(ctx, current, role);
       if (elementTextAlternative !== null) {
         consulted.add(current);
         return elementTextAlternative;
@@ -639,7 +636,8 @@ export function computeAccessibleNameImpl(
   options: ComputeTextAlternativeOptions | undefined,
   flavor: Flavor,
 ): string {
-  if (root.type === ELEMENT_NODE && prohibitsNaming(daaGetRole(root, flavor), flavor)) return "";
+  const rootRole = root.type === ELEMENT_NODE ? daaGetRole(root, flavor) : null;
+  if (rootRole !== null && prohibitsNaming(rootRole, flavor)) return "";
   const cacheable = flavor === 5 && root.type === ELEMENT_NODE && isDefaultOptions(options);
   const doc = root.doc;
   if (cacheable) {
@@ -650,7 +648,7 @@ export function computeAccessibleNameImpl(
   let name: string;
   let usedState: boolean;
   try {
-    name = asFlatString(computeTextAlternative(ctx, root, false, false, false));
+    name = asFlatString(computeTextAlternative(ctx, root, false, false, false, rootRole));
     usedState = ctx.usedState;
   } finally {
     releaseCtx(ctx);

@@ -19,6 +19,7 @@ import {
   ELEMENT_NODE,
   TEXT_NODE,
   serializeNode,
+  syncStyleAttribute,
   type NodeImpl,
 } from "@ctrl/dom/internal";
 import { getUserCodeFrame } from "./get-user-code-frame.ts";
@@ -261,6 +262,9 @@ function tagNameLower(impl: NodeImpl): string {
 function printProps(impl: NodeImpl, config: PrintConfig, indentation: string): string {
   const attrs = impl.attrs;
   if (attrs === null || attrs.length === 0) return "";
+  // The values are read off the records: an inline style written through `el.style` (React's
+  // `style` prop) is only serialized into its attribute on demand.
+  syncStyleAttribute(impl);
   const keys: string[] = [];
   const props = new Map<string, string>();
   for (let i = 0; i < attrs.length; i++) {

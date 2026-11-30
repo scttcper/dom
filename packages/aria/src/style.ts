@@ -22,6 +22,7 @@
 import {
   computedValue,
   computedVisibility,
+  isDisplayNone as domIsDisplayNone,
   pseudoContent,
   styledDisplay,
   uaDisplay,
@@ -30,7 +31,7 @@ import {
 
 /** Computed `display` is `none` (the element itself; `display` is not inherited). */
 export function isDisplayNone(impl: NodeImpl): boolean {
-  return (styledDisplay(impl) ?? uaDisplay(impl)) === "none";
+  return domIsDisplayNone(impl);
 }
 
 /** Computed `display` is exactly `inline` (accname: inline children are not space-separated). */

@@ -143,6 +143,8 @@ export function createEvent<K extends EventType>(
  * TODO(user-event): re-verify against the events agent's final constructors (charCode on
  * KeyboardEventInit, modifier* members on EventModifierInit, clipboardData on ClipboardEventInit).
  */
+const EMPTY_INIT: NativeInit = Object.freeze({})
+
 function createNativeEvent(
   Ctor: EventConstructor,
   eventInterface: string,
@@ -151,34 +153,62 @@ function createNativeEvent(
   init: object | undefined,
   modifiers: ModifierSource | undefined,
 ): Event {
-  const i = (init ?? {}) as NativeInit
+  const i = (init ?? EMPTY_INIT) as NativeInit
   const m = modifiers?.keyboard.modifiers
-  let dict: object
+  let event: Event
   switch (eventInterface) {
-    case 'KeyboardEvent':
-      dict = keyboardEventDict(i, defaultInit, m)
+    case 'KeyboardEvent': {
+      fillKeyboardEventDict(KB_DICT, i, defaultInit, m)
+      try {
+        event = new Ctor(type, KB_DICT)
+      } finally {
+        KB_DICT.view = undefined
+      }
       break
-    case 'MouseEvent':
-      dict = mouseEventDict(i, defaultInit, m)
+    }
+    case 'MouseEvent': {
+      fillMouseEventDict(MOUSE_DICT, i, defaultInit, m)
+      try {
+        event = new Ctor(type, MOUSE_DICT)
+      } finally {
+        MOUSE_DICT.view = undefined
+        MOUSE_DICT.relatedTarget = undefined
+      }
       break
-    case 'PointerEvent':
-      dict = pointerEventDict(i, defaultInit, m)
+    }
+    case 'PointerEvent': {
+      fillPointerEventDict(POINTER_DICT, i, defaultInit, m)
+      try {
+        event = new Ctor(type, POINTER_DICT)
+      } finally {
+        POINTER_DICT.view = undefined
+        POINTER_DICT.relatedTarget = undefined
+        POINTER_DICT.coalescedEvents = undefined
+        POINTER_DICT.predictedEvents = undefined
+      }
       break
-    case 'InputEvent':
-      dict = inputEventDict(i, defaultInit)
+    }
+    case 'InputEvent': {
+      fillInputEventDict(INPUT_DICT, i, defaultInit)
+      try {
+        event = new Ctor(type, INPUT_DICT)
+      } finally {
+        INPUT_DICT.view = undefined
+        INPUT_DICT.dataTransfer = undefined
+      }
       break
+    }
     default:
       // FocusEvent, ClipboardEvent, Event: dispatchUIEvent passes modifiers only for mouse and
       // keyboard events, and these constructors read no modifier, coordinate or pressure member.
-      dict = {
+      event = new Ctor(type, {
         ...i,
         bubbles: defaultInit.bubbles,
         cancelable: defaultInit.cancelable,
         composed: defaultInit.composed,
-      }
+      })
   }
-  const event = new Ctor(type, dict)
-  setLayoutMembers(event, i)
+  if (init !== undefined) setLayoutMembers(event, i)
   return event
 }
 
@@ -355,6 +385,129 @@ export function inputEventDict(i: NativeInit, d: EventInit) {
     inputType: i.inputType === undefined ? 'undefined' : i.inputType,
     dataTransfer: i.dataTransfer,
   }
+}
+
+// Module-level scratch dicts with the exact same shapes as the exported builders above so
+// createNativeEvent allocates zero intermediate 27-39 property objects per event. Object
+// references (view, relatedTarget, dataTransfer, coalesced/predictedEvents) are cleared in
+// finally so module state never retains a window or DOM node.
+const NO_EVENT_INIT: EventInit = {
+  bubbles: false,
+  cancelable: false,
+  composed: false,
+}
+const KB_DICT = keyboardEventDict(EMPTY_INIT, NO_EVENT_INIT, undefined)
+const MOUSE_DICT = mouseEventDict(EMPTY_INIT, NO_EVENT_INIT, undefined)
+const POINTER_DICT = pointerEventDict(EMPTY_INIT, NO_EVENT_INIT, undefined)
+const INPUT_DICT = inputEventDict(EMPTY_INIT, NO_EVENT_INIT)
+
+function fillKeyboardEventDict(
+  t: typeof KB_DICT,
+  i: NativeInit,
+  d: EventInit,
+  m: ModifierFlags | undefined,
+) {
+  t.bubbles = d.bubbles
+  t.cancelable = d.cancelable
+  t.composed = d.composed
+  t.view = i.view
+  t.detail = i.detail
+  t.which = i.which
+  t.ctrlKey = m === undefined ? i.ctrlKey : m.Control
+  t.shiftKey = m === undefined ? i.shiftKey : m.Shift
+  t.altKey = m === undefined ? i.altKey : m.Alt
+  t.metaKey = m === undefined ? i.metaKey : m.Meta
+  t.modifierAltGraph = m === undefined ? i.modifierAltGraph : m.AltGraph
+  t.modifierCapsLock = m === undefined ? i.modifierCapsLock : m.CapsLock
+  t.modifierFn = m === undefined ? i.modifierFn : m.Fn
+  t.modifierFnLock = m === undefined ? i.modifierFnLock : m.FnLock
+  t.modifierHyper = i.modifierHyper
+  t.modifierNumLock = m === undefined ? i.modifierNumLock : m.NumLock
+  t.modifierScrollLock = m === undefined ? i.modifierScrollLock : m.ScrollLock
+  t.modifierSuper = i.modifierSuper
+  t.modifierSymbol = m === undefined ? i.modifierSymbol : m.Symbol
+  t.modifierSymbolLock = m === undefined ? i.modifierSymbolLock : m.SymbolLock
+  t.key = i.key === undefined ? 'undefined' : i.key
+  t.code = i.code === undefined ? 'undefined' : i.code
+  t.location = i.location
+  t.repeat = i.repeat
+  t.isComposing = i.isComposing
+  t.charCode = i.charCode
+  t.keyCode = i.keyCode
+}
+
+function fillMouseEventDict(
+  t: typeof MOUSE_DICT,
+  i: NativeInit,
+  d: EventInit,
+  m: ModifierFlags | undefined,
+) {
+  t.bubbles = d.bubbles
+  t.cancelable = d.cancelable
+  t.composed = d.composed
+  t.view = i.view
+  t.detail = i.detail
+  t.which = i.which
+  t.screenX = i.screenX
+  t.screenY = i.screenY
+  t.clientX = i.clientX === undefined ? i.x : i.clientX
+  t.clientY = i.clientY === undefined ? i.y : i.clientY
+  t.ctrlKey = m === undefined ? i.ctrlKey : m.Control
+  t.shiftKey = m === undefined ? i.shiftKey : m.Shift
+  t.altKey = m === undefined ? i.altKey : m.Alt
+  t.metaKey = m === undefined ? i.metaKey : m.Meta
+  t.modifierAltGraph = m === undefined ? i.modifierAltGraph : m.AltGraph
+  t.modifierCapsLock = m === undefined ? i.modifierCapsLock : m.CapsLock
+  t.modifierFn = m === undefined ? i.modifierFn : m.Fn
+  t.modifierFnLock = m === undefined ? i.modifierFnLock : m.FnLock
+  t.modifierHyper = i.modifierHyper
+  t.modifierNumLock = m === undefined ? i.modifierNumLock : m.NumLock
+  t.modifierScrollLock = m === undefined ? i.modifierScrollLock : m.ScrollLock
+  t.modifierSuper = i.modifierSuper
+  t.modifierSymbol = m === undefined ? i.modifierSymbol : m.Symbol
+  t.modifierSymbolLock = m === undefined ? i.modifierSymbolLock : m.SymbolLock
+  t.button = i.button
+  t.buttons = i.buttons
+  t.movementX = i.movementX
+  t.movementY = i.movementY
+  t.relatedTarget = i.relatedTarget
+}
+
+function fillPointerEventDict(
+  t: typeof POINTER_DICT,
+  i: NativeInit,
+  d: EventInit,
+  m: ModifierFlags | undefined,
+) {
+  fillMouseEventDict(t, i, d, m)
+  t.pointerId = i.pointerId
+  t.width = i.width
+  t.height = i.height
+  t.pressure = i.pressure === undefined ? (i.buttons ? 0.5 : 0) : i.pressure
+  t.tangentialPressure = i.tangentialPressure
+  t.tiltX = i.tiltX
+  t.tiltY = i.tiltY
+  t.altitudeAngle = i.altitudeAngle
+  t.azimuthAngle = i.azimuthAngle
+  t.twist = i.twist
+  t.pointerType = i.pointerType
+  t.isPrimary = i.isPrimary
+  t.persistentDeviceId = i.persistentDeviceId
+  t.coalescedEvents = i.coalescedEvents
+  t.predictedEvents = i.predictedEvents
+}
+
+function fillInputEventDict(t: typeof INPUT_DICT, i: NativeInit, d: EventInit) {
+  t.bubbles = d.bubbles
+  t.cancelable = d.cancelable
+  t.composed = d.composed
+  t.view = i.view
+  t.detail = i.detail
+  t.which = i.which
+  t.data = i.data
+  t.isComposing = i.isComposing
+  t.inputType = i.inputType === undefined ? 'undefined' : i.inputType
+  t.dataTransfer = i.dataTransfer
 }
 
 const constructorCache = new WeakMap<

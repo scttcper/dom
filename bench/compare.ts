@@ -78,6 +78,8 @@ const PLAN: Array<[workload: string, config: string]> = [
     "react/findby-waitfor",
     "react/mount-unmount-churn",
     "react/styled-form-rerender",
+    // user-event's per-event work (event construction, dispatch, selection moves) around a re-render.
+    "react/click-remove",
   ].map((w): [string, string] => [w, "ctrl-dom-full"]),
   // The stock Testing Library path (getComputedStyle per element and ancestor) under author styles.
   ["react/styled-form-rerender", "ctrl-dom"],
@@ -90,6 +92,14 @@ const PLAN: Array<[workload: string, config: string]> = [
     "dom/selector-warm",
     "dom/mutation-query",
     "dom/role-selector-query",
+    // Inline style writes as React makes them (the style attribute is serialized on demand:
+    // CSSStyleDeclaration._changed) and computed style reads between mutations. Sub-millisecond
+    // rows: the allocation gate is the one that catches a write path that serializes again.
+    "dom/inline-style-mount",
+    "dom/inline-style-shorthand-mount",
+    "dom/inline-style-churn",
+    "dom/inline-style-positions",
+    "dom/computed-style-mutation",
     "dom/event-propagation-30",
     "dom/mutation-observer-50",
     "dom/window-churn",

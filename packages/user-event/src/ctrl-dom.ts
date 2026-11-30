@@ -29,6 +29,7 @@ import {
   getUIValue,
   setUISelection,
   setUIValue,
+  suppressActivation as importedSuppressActivation,
 } from '@ctrl/dom/internal'
 import type {NodeImpl} from '@ctrl/dom/internal'
 import type {Element, Node} from './dom-types.ts'
@@ -37,6 +38,8 @@ import type {Element, Node} from './dom-types.ts'
 // every access, and implOf runs for most events user-event creates (Sentry's suite profile).
 const $impl: typeof importedImpl = importedImpl
 const NodeImplClass: typeof ImportedNodeImpl = ImportedNodeImpl
+export const suppressActivation: (event: unknown) => boolean =
+  importedSuppressActivation
 
 /**
  * @ctrl/dom html-forms UI state (`src/html/forms/ui.ts`, re-exported from `@ctrl/dom/internal`).

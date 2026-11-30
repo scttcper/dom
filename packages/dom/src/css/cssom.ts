@@ -758,6 +758,89 @@ function removeChildRule(parent: CSSGroupingRule | CSSKeyframesRule, i: number):
   parent._changed();
 }
 
+/** Bitmask of hot layout/visibility properties a rule may declare (used by cascade.ts RuleIndex). */
+export const HOT_DISPLAY = 1;
+export const HOT_DISPLAY_NONE = 2;
+export const HOT_VISIBILITY = 4;
+export const HOT_POINTER_EVENTS = 8;
+export const HOT_OPACITY = 16;
+export const HOT_ALL = HOT_DISPLAY | HOT_DISPLAY_NONE | HOT_VISIBILITY | HOT_POINTER_EVENTS | HOT_OPACITY;
+
+const HOT_PROP_RE = /(?:^|[;\s{])(display|visibility|pointer-events|opacity|all)\s*:/gi;
+
+function displayValueMayBeNone(raw: string): boolean {
+  const v = raw.trim().toLowerCase();
+  switch (v) {
+    case "block":
+    case "inline":
+    case "inline-block":
+    case "flex":
+    case "inline-flex":
+    case "grid":
+    case "inline-grid":
+    case "contents":
+    case "table":
+    case "inline-table":
+    case "table-row":
+    case "table-cell":
+    case "table-row-group":
+    case "table-header-group":
+    case "table-footer-group":
+    case "table-column":
+    case "table-column-group":
+    case "table-caption":
+    case "list-item":
+    case "flow-root":
+    case "initial":
+      return false;
+    default:
+      return true;
+  }
+}
+
+export function blockHotPropMask(block: DeclBlock): number {
+  let mask = 0;
+  const names = block.names;
+  const values = block.values;
+  for (let i = 0; i < names.length; i++) {
+    const name = names[i];
+    if (name === "all") return HOT_ALL;
+    if (name === "display") {
+      mask |= HOT_DISPLAY;
+      if (displayValueMayBeNone(values[i])) mask |= HOT_DISPLAY_NONE;
+    } else if (name === "visibility") mask |= HOT_VISIBILITY;
+    else if (name === "pointer-events") mask |= HOT_POINTER_EVENTS;
+    else if (name === "opacity") mask |= HOT_OPACITY;
+  }
+  return mask;
+}
+
+function rawHotPropMask(text: string): number {
+  if (text.indexOf("\\") !== -1 || text.indexOf("/*") !== -1) return HOT_ALL;
+  let mask = 0;
+  HOT_PROP_RE.lastIndex = 0;
+  let m: RegExpExecArray | null;
+  while ((m = HOT_PROP_RE.exec(text)) !== null) {
+    const prop = m[1].toLowerCase();
+    if (prop === "all") return HOT_ALL;
+    if (prop === "display") {
+      mask |= HOT_DISPLAY;
+      if ((mask & HOT_DISPLAY_NONE) === 0) {
+        const start = m.index + m[0].length;
+        const semi = text.indexOf(";", start);
+        const end = semi === -1 ? text.length : semi;
+        let val = text.slice(start, end);
+        const bang = val.indexOf("!");
+        if (bang !== -1) val = val.slice(0, bang);
+        if (displayValueMayBeNone(val)) mask |= HOT_DISPLAY_NONE;
+      }
+    } else if (prop === "visibility") mask |= HOT_VISIBILITY;
+    else if (prop === "pointer-events") mask |= HOT_POINTER_EVENTS;
+    else if (prop === "opacity") mask |= HOT_OPACITY;
+  }
+  return mask;
+}
+
 /** https://drafts.csswg.org/cssom/#the-cssstylerule-interface (+ CSS Nesting: nested cssRules) */
 export class CSSStyleRule extends CSSGroupingRule implements DeclarationOwnerRule {
   declare [$selector]: string;
@@ -798,6 +881,12 @@ export class CSSStyleRule extends CSSGroupingRule implements DeclarationOwnerRul
   _mayDeclare(): boolean {
     const block = this[$blockParsed];
     return block !== null ? block.names.length !== 0 : /\S/.test(this[$blockText]!);
+  }
+
+  /** Bitmask of hot properties (display, visibility, pointer-events, opacity, all) this rule may declare. */
+  _hotPropMask(): number {
+    const block = this[$blockParsed];
+    return block !== null ? blockHotPropMask(block) : rawHotPropMask(this[$blockText]!);
   }
 
   /** https://drafts.csswg.org/cssom/#dom-cssstylerule-selectortext */

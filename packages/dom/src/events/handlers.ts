@@ -169,18 +169,33 @@ function bodyWindow(self: EventTarget): EventTarget | null {
 
 export type EventHandlersKind = "element" | "body" | "document" | "window";
 
+let globalDescriptors: PropertyDescriptorMap | null = null;
+let bodyDescriptors: PropertyDescriptorMap | null = null;
+
 /** Install the `on*` IDL attributes for an interface prototype (see the header comment). */
 export function installEventHandlers(proto: object, kind: EventHandlersKind): void {
-  // One defineProperties call per prototype (startup: about half the cost of one call per name).
-  const descriptors: PropertyDescriptorMap = {};
+  // One defineProperties call per prototype (startup: about half the cost of one call per name),
+  // reusing the descriptor maps across prototypes that share the same handler set.
   if (kind === "body") {
-    for (const type of WINDOW_REFLECTING_BODY_EVENTS) addHandler(descriptors, type, bodyWindow);
-    for (const type of WINDOW_EVENT_HANDLER_EVENTS) addHandler(descriptors, type, bodyWindow);
-  } else {
-    for (const type of GLOBAL_EVENT_HANDLER_EVENTS) addHandler(descriptors, type, null);
-    if (kind === "window") for (const type of WINDOW_EVENT_HANDLER_EVENTS) addHandler(descriptors, type, null);
-    if (kind === "document") for (const type of DOCUMENT_EVENTS) addHandler(descriptors, type, null);
+    if (bodyDescriptors === null) {
+      bodyDescriptors = {};
+      for (const type of WINDOW_REFLECTING_BODY_EVENTS) addHandler(bodyDescriptors, type, bodyWindow);
+      for (const type of WINDOW_EVENT_HANDLER_EVENTS) addHandler(bodyDescriptors, type, bodyWindow);
+    }
+    Object.defineProperties(proto, bodyDescriptors);
+    return;
   }
+  if (globalDescriptors === null) {
+    globalDescriptors = {};
+    for (const type of GLOBAL_EVENT_HANDLER_EVENTS) addHandler(globalDescriptors, type, null);
+  }
+  if (kind === "element") {
+    Object.defineProperties(proto, globalDescriptors);
+    return;
+  }
+  const descriptors: PropertyDescriptorMap = { ...globalDescriptors };
+  if (kind === "window") for (const type of WINDOW_EVENT_HANDLER_EVENTS) addHandler(descriptors, type, null);
+  else if (kind === "document") for (const type of DOCUMENT_EVENTS) addHandler(descriptors, type, null);
   Object.defineProperties(proto, descriptors);
 }
 

@@ -71,15 +71,21 @@ function data(): Data {
 function build(): Data {
   const {
     lists,
+    globalProps,
     roles: rawRoles,
     aria,
     dom: rawDom,
   } = JSON.parse(ARIA_QUERY_DATA) as {
     lists: unknown[][];
+    globalProps: number[];
     roles: RawRole[];
     aria: Data["aria"];
     dom: string[];
   };
+  let globalPropsJson = "";
+  for (let k = 0; k < globalProps.length; k++) {
+    globalPropsJson += `${k === 0 ? '"' : ',"'}${aria[globalProps[k]][0]}":null`;
+  }
   const propsTemplates: Array<Record<string, unknown>> = [];
   const roles: Data["roles"] = new Array(rawRoles.length);
   // https://github.com/A11yance/aria-query/blob/v5.3.0/src/elementRoleMap.js and
@@ -101,7 +107,11 @@ function build(): Data {
     } else {
       const keys = lists[r[4]] as number[];
       let json = "{";
-      for (let k = 0; k < keys.length; k++) json += `${k === 0 ? '"' : ',"'}${aria[keys[k]][0]}":null`;
+      for (let k = 0; k < keys.length; k++) {
+        const idx = keys[k];
+        if (idx === -1) json += k === 0 ? globalPropsJson : `,${globalPropsJson}`;
+        else json += `${k === 0 ? '"' : ',"'}${aria[idx][0]}":null`;
+      }
       props = JSON.parse(`${json}}`) as Record<string, unknown>;
       if (r[10] === undefined) propsTemplates[r[4]] = props;
     }

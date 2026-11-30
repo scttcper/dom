@@ -49,6 +49,51 @@ describe("Selection — https://w3c.github.io/selection-api/#selection-interface
     }
   });
 
+  test("selectionchange fires once per task for moves that change the boundary points, and not for a move to where the selection already is (https://w3c.github.io/selection-api/#selectionchange-event)", async () => {
+    const window = createWindow();
+    const g = { Date, performance } as unknown as Record<PropertyKey, unknown>;
+    const uninstallGlobals = installGlobals(window, g);
+    const clock = installClock(new VirtualClock({ skip: true }), g);
+    const setTimeout = g.setTimeout as (callback: () => void, ms: number) => unknown;
+    const tick = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+    try {
+      const doc = window.document;
+      doc.body!.innerHTML = "<p>hello</p><p>world</p>";
+      const text = (i: number) => doc.body!.childNodes[i]!.firstChild!;
+      const selection = doc.getSelection()!;
+      let events = 0;
+      doc.addEventListener("selectionchange", () => events++);
+      const fired = async (move: () => void): Promise<number> => {
+        events = 0;
+        move();
+        await tick();
+        return events;
+      };
+      expect(await fired(() => selection.collapse(text(0), 1))).toBe(1);
+      // The selection's own range moved in place: a change like any other.
+      expect(await fired(() => selection.collapse(text(1), 2))).toBe(1);
+      // Several moves in one task: one event.
+      expect(
+        await fired(() => {
+          selection.collapse(text(0), 0);
+          selection.extend(text(1), 3);
+          selection.collapseToEnd();
+        }),
+      ).toBe(1);
+      // To the same boundary points: not a change, in place or with a new range.
+      expect(await fired(() => selection.collapse(text(1), 3))).toBe(0);
+      expect(await fired(() => selection.setBaseAndExtent(text(1), 3, text(1), 3))).toBe(0);
+      selection.getRangeAt(0);
+      expect(await fired(() => selection.collapse(text(1), 3))).toBe(0);
+      expect(await fired(() => selection.collapse(text(1), 4))).toBe(1);
+      expect(await fired(() => selection.removeAllRanges())).toBe(1);
+    } finally {
+      clock.uninstall();
+      uninstallGlobals();
+      window.close();
+    }
+  });
+
   test("getSelection() returns one Selection per document, initially empty", () => {
     const sel = document.getSelection()!;
     expect(sel).toBe(document.getSelection());
@@ -142,6 +187,110 @@ describe("live ranges — https://dom.spec.whatwg.org/#concept-live-range", () =
     selection.collapse(text(2), 0);
     list.removeChild(list.firstChild!);
     expect([added.startContainer, added.startOffset]).toEqual([list, 0]);
+  });
+
+  // The selection moves its own range in place while nobody else can have it
+  // (Selection.ts #setNewRange), so a moving caret makes no Range, no WeakRef and no list entry.
+  test("moving the selection (collapse, extend, collapseToStart/End, selectAllChildren, setBaseAndExtent within a node) keeps one live range registered, with no mutation in between", () => {
+    document.body!.innerHTML = "<ul><li>row 0</li><li>row 1</li><li>row 2</li></ul>";
+    const list = document.body!.firstChild!;
+    const text = (i: number) => list.childNodes[i]!.firstChild!;
+    const selection = document.getSelection()!;
+    const before = liveRangeCount;
+    for (let i = 0; i < 300; i++) {
+      selection.collapse(text(i % 3), i % 4);
+      selection.extend(text((i + 1) % 3), 2);
+      if (i % 2 === 0) selection.collapseToStart();
+      else selection.collapseToEnd();
+      selection.selectAllChildren(list.childNodes[i % 3]!);
+      // Anchor and focus in one node or in siblings, as user-event sets a caret. (Across subtrees
+      // it builds a new range, which leaves the list at the next mutation: the first test above.)
+      selection.setBaseAndExtent(text(2), 1, text(2), 3);
+    }
+    expect(liveRangeCount - before).toBe(1);
+    // And that one range is where the last move put it, and still live.
+    expect([selection.anchorNode, selection.anchorOffset, selection.focusNode, selection.focusOffset]).toEqual([
+      text(2),
+      1,
+      text(2),
+      3,
+    ]);
+    list.removeChild(list.childNodes[2]!);
+    expect([selection.anchorNode, selection.anchorOffset, selection.focusNode, selection.focusOffset]).toEqual([
+      list,
+      2,
+      list,
+      2,
+    ]);
+  });
+
+  test("a move in place takes the boundary marks along: removing an ancestor of the new position moves the selection to the parent (https://dom.spec.whatwg.org/#concept-node-remove steps 4-5)", () => {
+    document.body!.innerHTML = "<p>first</p><div><section><b>deep</b></section></div><p>last</p>";
+    const [first, div, last] = [...document.body!.childNodes];
+    const deep = div!.firstChild!.firstChild!.firstChild!;
+    const selection = document.getSelection()!;
+    selection.collapse(first!.firstChild!, 2);
+    // In place, into a subtree that has had no boundary point so far.
+    selection.collapse(deep, 3);
+    div!.removeChild(div!.firstChild!);
+    expect([selection.anchorNode, selection.anchorOffset, selection.isCollapsed]).toEqual([div, 0, true]);
+    // In place again, as a range across two subtrees: both ends follow their own removal.
+    selection.collapse(first!.firstChild!, 1);
+    selection.extend(last!.firstChild!, 2);
+    document.body!.removeChild(last!);
+    expect([selection.anchorNode, selection.anchorOffset, selection.focusNode, selection.focusOffset]).toEqual([
+      first!.firstChild,
+      1,
+      document.body,
+      2,
+    ]);
+    document.body!.removeChild(first!);
+    expect([selection.anchorNode, selection.anchorOffset, selection.focusNode, selection.focusOffset]).toEqual([
+      document.body,
+      0,
+      document.body,
+      1,
+    ]);
+  });
+
+  test("a range handed out by getRangeAt() stays where it is when the selection moves, and the selection's next range is the selection's own again", () => {
+    document.body!.innerHTML = "<p>one</p><p>two</p><p>three</p>";
+    const text = (i: number) => document.body!.childNodes[i]!.firstChild!;
+    const selection = document.getSelection()!;
+    selection.collapse(text(0), 1);
+    selection.collapse(text(1), 2);
+    const handedOut = selection.getRangeAt(0);
+    expect(selection.getRangeAt(0)).toBe(handedOut);
+    selection.collapse(text(2), 3);
+    selection.extend(text(2), 5);
+    expect([handedOut.startContainer, handedOut.startOffset, handedOut.collapsed]).toEqual([text(1), 2, true]);
+    const next = selection.getRangeAt(0);
+    expect(next).not.toBe(handedOut);
+    expect([next.startOffset, next.endOffset]).toEqual([3, 5]);
+    // Both are live: each follows the removal of its own node.
+    document.body!.removeChild(document.body!.childNodes[1]!);
+    document.body!.removeChild(document.body!.childNodes[1]!);
+    expect([handedOut.startContainer, handedOut.startOffset]).toEqual([document.body, 1]);
+    expect([next.startContainer, next.startOffset, next.endOffset]).toEqual([document.body, 1, 1]);
+  });
+
+  test("after its node is adopted into another document, the selection's range moves back in place and follows this document's mutations again (https://dom.spec.whatwg.org/#concept-node-adopt)", () => {
+    document.body!.innerHTML = "<p>stays</p><p>leaves</p>";
+    const [stays, leaves] = [...document.body!.childNodes];
+    const selection = document.getSelection()!;
+    selection.collapse(leaves!.firstChild!, 2);
+    const other = createWindow().document;
+    // Adopting removes the node first: the caret moves to (body, 1) and stays in this document.
+    other.adoptNode(leaves!);
+    expect([selection.anchorNode, selection.anchorOffset]).toEqual([document.body, 1]);
+    const before = liveRangeCount;
+    selection.collapse(stays!.firstChild!, 3);
+    expect(liveRangeCount).toBe(before);
+    document.body!.removeChild(stays!);
+    expect([selection.anchorNode, selection.anchorOffset]).toEqual([document.body, 0]);
+    // The other document's mutations do not reach it.
+    other.body!.append(leaves!, "x");
+    expect([selection.anchorNode, selection.anchorOffset]).toEqual([document.body, 0]);
   });
 
   test("boundary points follow insertions, removals and data changes", () => {

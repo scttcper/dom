@@ -18,7 +18,7 @@ import { fireAnEvent } from "../events/fire.ts";
 // spies (user-event's "do not call setTimeout with delay `null`" relies on that).
 import { queueUserAgentTask } from "../window/clock.ts";
 import type { EventTarget } from "../events/EventTarget.ts";
-import { retireLiveRange } from "./live.ts";
+import { refileRange, retireLiveRange } from "./live.ts";
 import { Range, StaticRange, checkBoundary, compareBoundaryPoints, nodeLength, toNodeImpl } from "./Range.ts";
 import { $ec, $eo, $host, $impl, $sc, $so } from "../keys.ts";
 import { setToStringTag } from "../events/Event.ts";
@@ -67,6 +67,23 @@ export class Selection {
   }
 
   #setNewRange(sc: NodeImpl, so: number, ec: NodeImpl, eo: number, direction: number): void {
+    const r = this.#range;
+    // Fast path: when the current range was created here and never returned by getRangeAt(),
+    // nothing else holds a reference to it, so mutating it in place avoids allocating a new Range
+    // and WeakRef and keeps the document's live range list at length 1.
+    if (r !== null && this.#owned) {
+      const changed = r[$sc] !== sc || r[$so] !== so || r[$ec] !== ec || r[$eo] !== eo;
+      this.#direction = direction;
+      if (changed) {
+        r[$sc] = sc;
+        r[$so] = so;
+        r[$ec] = ec;
+        r[$eo] = eo;
+        refileRange(r);
+        this.#schedule();
+      }
+      return;
+    }
     this.#set(Range._create(this.#doc, sc, so, ec, eo), direction, true);
   }
 

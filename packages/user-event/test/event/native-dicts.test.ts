@@ -15,6 +15,7 @@
 import {describe, expect, test} from 'vitest'
 import {createWindow} from '@ctrl/dom'
 import {
+  createEvent,
   inputEventDict,
   keyboardEventDict,
   mouseEventDict,
@@ -153,6 +154,84 @@ describe('defaults user-event applies — https://w3c.github.io/pointerevents/#d
     expect([key.key, key.code]).toEqual(['undefined', 'undefined'])
     expect(inputEventDict({}, eventInit).inputType).toBe('undefined')
   })
+})
+
+// createEvent fills one dictionary object per interface again for every event instead of calling
+// the builders (createEvent.ts KB_DICT, MOUSE_DICT, POINTER_DICT, INPUT_DICT and the fill*
+// functions, which repeat the builders' member lists): an event must get exactly what its own
+// init gives, whatever the event before it set.
+describe('the dictionaries createEvent reuses — https://webidl.spec.whatwg.org/#es-dictionary', () => {
+  const document = (window as unknown as {document: {body: object}}).document
+  const target = document.body as never
+
+  /** Every attribute of `event` (its prototype chain's getters), read now. */
+  function attributes(event: object): Map<string, unknown> {
+    const values = new Map<string, unknown>()
+    for (
+      let proto = Object.getPrototypeOf(event) as object | null;
+      proto !== null && proto !== Object.prototype;
+      proto = Object.getPrototypeOf(proto) as object | null
+    ) {
+      for (const [key, descriptor] of Object.entries(
+        Object.getOwnPropertyDescriptors(proto),
+      )) {
+        if (descriptor.get === undefined || values.has(key)) continue
+        // Not IDL attributes of the event's init: creation time and @ctrl/dom's internal state.
+        if (key === 'timeStamp' || key.startsWith('_')) continue
+        values.set(key, (event as Record<string, unknown>)[key])
+      }
+    }
+    return values
+  }
+
+  function expectSameAttributes(actual: object, expected: object): void {
+    const a = attributes(actual)
+    const e = attributes(expected)
+    expect([...a.keys()]).toEqual([...e.keys()])
+    for (const [key, value] of e) expect(a.get(key), key).toBe(value)
+  }
+
+  test.each([
+    ['KeyboardEvent', 'keydown', builders[0][1]],
+    ['MouseEvent', 'mousedown', builders[1][1]],
+    ['PointerEvent', 'pointerdown', builders[2][1]],
+    ['InputEvent', 'input', builders[3][1]],
+  ] as const)(
+    '%s: an event after one that set every member has the attributes its own init gives, as one built from the builder',
+    (name, type, build) => {
+      const members = membersRead(window[name])
+      const full: Record<string, unknown> = {}
+      for (const [i, key] of members.entries()) full[key] = sample(key, i)
+      // An object where `sample` gives null, so a stale reference would show.
+      if ('relatedTarget' in full) full.relatedTarget = target
+      const Ctor = window[name]
+      /** The event the builder's dictionary gives for `init`, with the event map's bubbles/cancelable/composed. */
+      const expected = (
+        init: Record<string, unknown>,
+        like: {bubbles: boolean; cancelable: boolean; composed: boolean},
+      ) =>
+        new Ctor(type, {
+          ...build(init),
+          bubbles: like.bubbles,
+          cancelable: like.cancelable,
+          composed: like.composed,
+        })
+
+      const first = createEvent(type, target, full as never)
+      const second = createEvent(type, target, {} as never)
+      const third = createEvent(type, target)
+      const fourth = createEvent(type, target, full as never)
+
+      expectSameAttributes(first, expected(full, first))
+      expectSameAttributes(second, expected({}, second))
+      expectSameAttributes(third, expected({}, third))
+      expectSameAttributes(fourth, expected(full, fourth))
+      // And the members that differ between the two inits do differ.
+      expect(attributes(first).get('detail')).not.toBe(
+        attributes(second).get('detail'),
+      )
+    },
+  )
 })
 
 /** A distinct, valid value for a member. */

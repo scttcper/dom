@@ -38,11 +38,13 @@ export {
   asciiLowercase,
   splitOnAsciiWhitespace,
   isAsciiWhitespace,
+  syncStyleAttribute,
 } from "./nodes/attributes.ts";
 export { matches, closest, querySelector, querySelectorAll, indexedDescendantById } from "./selectors/index.ts";
 export { serializeIdentifier } from "./selectors/serialize.ts";
 export { serializeChildren, serializeNode } from "./serializer/index.ts";
 export { parseFragment } from "./parser/index.ts";
+export { suppressActivation } from "./events/Event.ts";
 
 // --- window area ---
 export { windowHooks, type WindowHooks, type MediaFeatureEnvironment } from "./window/hooks.ts";

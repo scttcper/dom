@@ -105,7 +105,18 @@ export function registerLiveRange(r: LiveBoundaries): void {
  * major GC to clear the WeakRef, so selections moved in a loop do not lengthen every mutation.
  */
 export function retireLiveRange(r: LiveBoundaries): void {
+  const home = r[$home] as RangeHome | null;
   r[$home] = null;
+  if (home === null) return;
+  const list = home[$ranges];
+  if (list === null) return;
+  const refs = list.refs;
+  const last = refs.length - 1;
+  if (last >= 0 && refs[last].deref() === r) {
+    refs.length = last;
+    liveRangeCount--;
+    if (last === 0) home[$ranges] = null;
+  }
 }
 
 /** Re-file `r` after its boundary points moved to another document. */
@@ -190,27 +201,54 @@ export function rangesAdopt(node: NodeImpl, oldDoc: object): void {
   if (w === 0) oldHome[$ranges] = null;
 }
 
-/** The two ends of a parent need no sibling walk; interior offsets share one lookup per mutation. */
-function offsetAfterChild(offset: number, parent: NodeImpl, getIndex: () => number): boolean {
-  return offset > 0 && (offset === parent.childCount || offset > getIndex());
+/** Finishes a live-range compaction pass: drops the list if empty, shrinks sweepAt if much smaller. */
+function finishRangesUpdate(home: RangeHome, list: RangeList): void {
+  const remaining = list.refs.length;
+  if (remaining === 0) home[$ranges] = null;
+  else if (list.sweepAt > SWEEP_MIN && remaining * 4 < list.sweepAt) list.sweepAt = Math.max(SWEEP_MIN, remaining * 2);
 }
 
 /** https://dom.spec.whatwg.org/#concept-node-insert step 2 */
 export function rangesAfterInsert(parent: NodeImpl, child: NodeImpl, count: number): void {
-  let index: number | undefined;
-  const getIndex = () => (index ??= indexOf(child));
-  updateLiveRanges(parent, (r) => {
-    if (r[$sc] === parent && offsetAfterChild(r[$so], parent, getIndex)) r[$so] += count;
-    if (r[$ec] === parent && offsetAfterChild(r[$eo], parent, getIndex)) r[$eo] += count;
-  });
+  const home = homeOf(parent);
+  const list = home[$ranges];
+  if (list === null) return;
+  const refs = list.refs;
+  const childCount = parent.childCount;
+  let index = -1;
+  let w = 0;
+  for (let i = 0; i < refs.length; i++) {
+    const r = refs[i].deref();
+    if (r === undefined || r[$home] !== home) continue;
+    refs[w++] = refs[i];
+    if (r[$sc] === parent) {
+      const so = r[$so];
+      if (so > 0 && (so === childCount || so > (index === -1 ? (index = indexOf(child)) : index))) r[$so] = so + count;
+    }
+    if (r[$ec] === parent) {
+      const eo = r[$eo];
+      if (eo > 0 && (eo === childCount || eo > (index === -1 ? (index = indexOf(child)) : index))) r[$eo] = eo + count;
+    }
+  }
+  liveRangeCount -= refs.length - w;
+  refs.length = w;
+  finishRangesUpdate(home, list);
 }
 
 /** https://dom.spec.whatwg.org/#concept-node-remove steps 4-7 */
 export function rangesBeforeRemove(node: NodeImpl, parent: NodeImpl): void {
-  let index: number | undefined;
-  const getIndex = () => (index ??= indexOf(node));
+  const home = homeOf(parent);
+  const list = home[$ranges];
+  if (list === null) return;
+  const refs = list.refs;
+  const childCount = parent.childCount;
   const hasBoundaryBelow = (node.flags & F_RANGE_BELOW) !== 0;
-  updateLiveRanges(parent, (r) => {
+  let index = -1;
+  let w = 0;
+  for (let i = 0; i < refs.length; i++) {
+    const r = refs[i].deref();
+    if (r === undefined || r[$home] !== home) continue;
+    refs[w++] = refs[i];
     const start = r[$sc];
     const end = r[$ec];
     const moveStart = start === node || (hasBoundaryBelow && isInclusiveAncestor(node, start));
@@ -218,13 +256,22 @@ export function rangesBeforeRemove(node: NodeImpl, parent: NodeImpl): void {
     if (moveStart || moveEnd) markBoundary(parent);
     if (moveStart) {
       r[$sc] = parent;
-      r[$so] = getIndex();
-    } else if (start === parent && offsetAfterChild(r[$so], parent, getIndex)) r[$so]--;
+      r[$so] = index === -1 ? (index = indexOf(node)) : index;
+    } else if (start === parent) {
+      const so = r[$so];
+      if (so > 0 && (so === childCount || so > (index === -1 ? (index = indexOf(node)) : index))) r[$so] = so - 1;
+    }
     if (moveEnd) {
       r[$ec] = parent;
-      r[$eo] = getIndex();
-    } else if (end === parent && offsetAfterChild(r[$eo], parent, getIndex)) r[$eo]--;
-  });
+      r[$eo] = index === -1 ? (index = indexOf(node)) : index;
+    } else if (end === parent) {
+      const eo = r[$eo];
+      if (eo > 0 && (eo === childCount || eo > (index === -1 ? (index = indexOf(node)) : index))) r[$eo] = eo - 1;
+    }
+  }
+  liveRangeCount -= refs.length - w;
+  refs.length = w;
+  finishRangesUpdate(home, list);
 }
 
 /** https://dom.spec.whatwg.org/#concept-cd-replace steps 8-11 */

@@ -13,10 +13,10 @@
 // `[attr="v"]`); everything else runs the generic matcher per element.
 
 import { derivedCache, peekDerivedCache } from "../nodes/derived.ts";
-import { DOCUMENT_NODE, ELEMENT_NODE, F_CONNECTED, F_HTML } from "../nodes/constants.ts";
+import { DOCUMENT_NODE, ELEMENT_NODE, F_CONNECTED, F_HTML, F_STYLE_DIRTY } from "../nodes/constants.ts";
 import type { NodeImpl } from "../nodes/NodeImpl.ts";
 import { connectingRoot } from "../nodes/tree.ts";
-import { classTokens } from "../nodes/attributes.ts";
+import { classTokens, syncStyleAttribute } from "../nodes/attributes.ts";
 import { NodeList } from "../collections/NodeList.ts";
 import { OP_EQUALS, SelectorParser } from "./parser.ts";
 import {
@@ -162,6 +162,7 @@ function attrMatch(el: NodeImpl, t: Test, exists: boolean): boolean {
   const attrs = el.attrs;
   if (attrs === null) return false;
   const name = (el.flags & F_HTML) !== 0 ? t.lower : t.name;
+  if (!exists && (el.flags & F_STYLE_DIRTY) !== 0 && name === "style") syncStyleAttribute(el);
   for (let i = 0; i < attrs.length; i++) {
     const a = attrs[i];
     if (a.localName === name && a.ns === null) return exists || a.value === t.value;

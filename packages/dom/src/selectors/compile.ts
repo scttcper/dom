@@ -22,12 +22,13 @@ import {
   ELEMENT_NODE,
   F_HTML,
   F_SHADOW_ROOT,
+  F_STYLE_DIRTY,
   TEXT_NODE,
   CDATA_SECTION_NODE,
 } from "../nodes/constants.ts";
 import type { NodeImpl } from "../nodes/NodeImpl.ts";
 import type { Document } from "../nodes/Document.ts";
-import { attr, classTokens, asciiLowercase, isAsciiWhitespace } from "../nodes/attributes.ts";
+import { attr, classTokens, asciiLowercase, isAsciiWhitespace, syncStyleAttribute } from "../nodes/attributes.ts";
 import { tagId } from "../nodes/tags.ts";
 import {
   type Complex,
@@ -1016,10 +1017,12 @@ function testFn(t: Test): Matcher {
         };
       }
       const value = t.value;
+      const mayBeStyle = lower === "style" || name === "style";
       return (el) => {
         const attrs = el.attrs;
         if (attrs === null) return false;
         const n = (el.flags & F_HTML) !== 0 ? lower : name;
+        if (mayBeStyle && (el.flags & F_STYLE_DIRTY) !== 0 && n === "style") syncStyleAttribute(el);
         for (let i = 0; i < attrs.length; i++) {
           const a = attrs[i];
           if (a.localName === n && (a.rare === null || a.rare.ns === null)) return a.value === value;
@@ -1407,6 +1410,7 @@ function matchAttribute(t: Test, el: NodeImpl): boolean {
       if (t.ns !== "*" && a.ns !== t.ns) continue;
     } else if (a.ns !== null) continue;
     if (t.attrOp === OP_EXISTS) return true;
+    if ((el.flags & F_STYLE_DIRTY) !== 0 && name === "style" && a.ns === null) syncStyleAttribute(el);
     // https://html.spec.whatwg.org/#case-sensitivity-of-selectors: the HTML list only covers
     // attributes in no namespace (`[*|lang=a]` against xml:lang stays case-sensitive).
     const ci = t.valueCase === VC_INSENSITIVE || (t.valueCase === VC_HTML && html && a.ns === null);

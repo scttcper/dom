@@ -1073,12 +1073,40 @@ const SPECIAL: Record<string, Special> = {
   "-webkit-mask-image": normalizeImageLoose,
 };
 
+/** One property's normalizeLonghand memo, with the grammar facts fastLonghand asks for on every miss. */
+interface PropNormCache {
+  values: Map<string, string | null>;
+  /** grammarFor(name).types and .keywords. */
+  types: number;
+  keywords: Set<string>;
+  /** The property has a SPECIAL normalizer. */
+  special: boolean;
+  /** The property is one of OPACITY_PROPERTIES. */
+  opacity: boolean;
+}
+
 /**
  * normalizeLonghand results per property, then per value: it is a pure function, and inline
  * styles set the same values over and over (React style props, positioning libraries writing
- * left/top on every update). A property's map is dropped once it holds 256 values.
+ * left/top on every update). A property's map is dropped once it holds 256 non-fast values.
  */
-const normalizedValues = new Map<string, Map<string, string | null>>();
+const normalizedValues = new Map<string, PropNormCache>();
+
+function propNormCache(name: string): PropNormCache {
+  let entry = normalizedValues.get(name);
+  if (entry === undefined) {
+    const g = grammarFor(name);
+    entry = {
+      values: new Map(),
+      types: g.types,
+      keywords: g.keywords,
+      special: SPECIAL[name] !== undefined,
+      opacity: OPACITY_PROPERTIES.has(name),
+    };
+    normalizedValues.set(name, entry);
+  }
+  return entry;
+}
 
 /**
  * Parses and normalizes a longhand value. Returns the specified-value serialization or null
@@ -1086,16 +1114,18 @@ const normalizedValues = new Map<string, Map<string, string | null>>();
  * custom property).
  */
 export function normalizeLonghand(name: string, value: string): string | null {
-  let byValue = normalizedValues.get(name);
-  if (byValue === undefined) normalizedValues.set(name, (byValue = new Map()));
-  else {
-    const hit = byValue.get(value);
-    if (hit !== undefined) return hit;
+  const entry = propNormCache(name);
+  const byValue = entry.values;
+  const hit = byValue.get(value);
+  if (hit !== undefined) return hit;
+  const fast = fastLonghandWithEntry(name, value, entry);
+  if (fast !== undefined) {
+    // Cache hot repeated values while the map is small; changing coordinates (left/top/width)
+    // skip Map.set so they never thrash or clear the cache.
+    if (byValue.size < 64) byValue.set(value, fast);
+    return fast;
   }
-  // Only on a miss: checked before the memo, fastLonghand's two property lookups cost more than a
-  // hit (dom/inline-style-churn 10% slower), while a miss costs a tokenizer pass.
-  const fast = fastLonghand(name, value);
-  const result = fast !== undefined ? fast : normalizeLonghandValue(name, value);
+  const result = normalizeLonghandValue(name, value);
   if (byValue.size === 256) byValue.clear();
   byValue.set(value, result);
   return result;
@@ -1113,6 +1143,11 @@ export function normalizeLonghand(name: string, value: string): string | null {
  * element's changing left/top miss it on every write.
  */
 export function fastLonghand(name: string, value: string): string | undefined {
+  return fastLonghandWithEntry(name, value, propNormCache(name));
+}
+
+/** fastLonghand with the property's grammar facts already looked up (PropNormCache). */
+function fastLonghandWithEntry(name: string, value: string, entry: PropNormCache): string | undefined {
   const n = value.length;
   if (n === 0) return undefined;
   let c = value.charCodeAt(0);
@@ -1123,9 +1158,8 @@ export function fastLonghand(name: string, value: string): string | undefined {
     }
     if (isCSSWideKeyword(value)) return value;
     if (name === "display") return DISPLAY_SINGLE.has(value) ? value : undefined;
-    if (SPECIAL[name] !== undefined) return undefined;
-    const g = grammarFor(name);
-    return g.types === G_ANY || g.keywords.has(value) ? value : undefined;
+    if (entry.special) return undefined;
+    return entry.types === G_ANY || entry.keywords.has(value) ? value : undefined;
   }
   const negative = c === 45;
   let i = negative ? 1 : 0;
@@ -1150,9 +1184,9 @@ export function fastLonghand(name: string, value: string): string | undefined {
   }
   if (digits > 15 || (negative && intIsZero && integer)) return undefined;
   // Opacity's plain numbers stay on the fast path (React writes them); its percentages do not.
-  const opacity = OPACITY_PROPERTIES.has(name);
-  if (SPECIAL[name] !== undefined && !opacity) return undefined;
-  const types = grammarFor(name).types;
+  const opacity = entry.opacity;
+  if (entry.special && !opacity) return undefined;
+  const types = entry.types;
   const unitStart = i;
   if (unitStart < n) {
     if (value.charCodeAt(i) === 37) {

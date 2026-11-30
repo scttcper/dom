@@ -7,6 +7,7 @@
  * (getElementError), https://github.com/testing-library/dom-testing-library/blob/main/src/wait-for.js
  * (checkCallback keeps the last error; onTimeout wraps its message with getElementError again).
  */
+import { inspect } from "node:util";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { findByText, getByText, getConfig, waitFor } from "../../src/index.ts";
 
@@ -59,6 +60,28 @@ describe("failed checks under real timers", () => {
       configurable: true,
     });
     expect(failed[1]!.stack!.split("\n")[0]).toBe(`TestingLibraryElementError: ${expected.split("\n")[0]}`);
+  });
+
+  test("carry nothing but an Error's own properties, before and after the message is read: what the message is built from stays off the object, where util.inspect and console.log would print it", async () => {
+    const container = form();
+    let failed: Error | undefined;
+    await waitFor(() => {
+      if (failed !== undefined) return;
+      try {
+        getByText(container, "Nope");
+      } catch (e) {
+        failed = e as Error;
+        throw e;
+      }
+    });
+    const eager = new Error("x");
+    eager.name = "TestingLibraryElementError";
+    const keys = Reflect.ownKeys(eager).map(String).sort();
+    expect(Reflect.ownKeys(failed!).map(String).sort()).toEqual(keys);
+    const message = missingMessage(container, "Nope");
+    const printed = inspect(failed).replace(/\n\s+at .*/g, "");
+    expect(printed).toBe(`Error [TestingLibraryElementError]: ${message}`);
+    expect(Reflect.ownKeys(failed!).map(String).sort()).toEqual(keys);
   });
 
   test("a findBy* timeout rejects with upstream's message: the last error's, wrapped by onTimeout", async () => {

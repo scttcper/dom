@@ -12,6 +12,7 @@ import {
   DOCUMENT_NODE,
   DOCUMENT_TYPE_NODE,
   ELEMENT_NODE,
+  F_STYLE_DIRTY,
   HTML_NS,
   MATHML_NS,
   PROCESSING_INSTRUCTION_NODE,
@@ -22,6 +23,7 @@ import {
   XML_NS,
 } from "../nodes/constants.ts";
 import type { NodeImpl } from "../nodes/NodeImpl.ts";
+import { syncStyleAttribute } from "../nodes/attributes.ts";
 import { T } from "../nodes/tags.ts";
 import {
   $clonable,
@@ -196,6 +198,7 @@ function htmlElement(el: NodeImpl): void {
   // TODO(html): customized built-in "is" value without an is attribute (custom-elements.ts isValueOf).
   const attrs = el.attrs;
   if (attrs !== null) {
+    if ((el.flags & F_STYLE_DIRTY) !== 0) syncStyleAttribute(el);
     for (let i = 0; i < attrs.length; i++) {
       const a = attrs[i];
       s +=
@@ -445,6 +448,7 @@ function serializeAttributes(
   let result = "";
   const attrs = el.attrs;
   if (attrs === null) return result;
+  if ((el.flags & F_STYLE_DIRTY) !== 0) syncStyleAttribute(el);
   const seen = rwf ? new Set<string>() : null;
   for (let i = 0; i < attrs.length; i++) {
     const a = attrs[i];

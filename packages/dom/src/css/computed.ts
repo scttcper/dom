@@ -7,7 +7,7 @@ import type { NodeImpl } from "../nodes/NodeImpl.ts";
 import { nodeCache } from "../nodes/cache.ts";
 import { DeclBlock } from "./declarations.ts";
 import { CSSStyleDeclaration } from "./CSSStyleDeclaration.ts";
-import { computedValue, customPropertyNames } from "./cascade.ts";
+import { computedValue, computedValueCanonical, customPropertyNames } from "./cascade.ts";
 import { computedPropertyNames } from "./properties.ts";
 import { indexGetterTable, ensureIndexGetters, type IndexGetterTable } from "../collections/indexed.ts";
 import { $el, $impl, $pseudo, $readonly } from "../keys.ts";
@@ -57,6 +57,11 @@ export class CSSComputedStyleDeclaration extends CSSStyleDeclaration {
   override getPropertyValue(property: string): string {
     if (this[$pseudo] === INVALID) return "";
     return computedValue(this[$el], String(property), this[$pseudo]);
+  }
+
+  override _getNamed(_name: string, canonical: string): string {
+    if (this[$pseudo] === INVALID) return "";
+    return computedValueCanonical(this[$el], canonical, this[$pseudo]);
   }
 
   override getPropertyPriority(_property: string): string {

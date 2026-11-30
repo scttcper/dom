@@ -27,6 +27,11 @@ export class AttrRare {
  * so the record holds only `localName`, `value` and a `rare` slot (48 B instead of 72 B
  * with six fields); `name`/`ns`/`prefix`/`attr` read through it. One class, so the
  * accessors stay monomorphic and inline.
+ *
+ * `value` of the `style` record lags behind `element.style` while the element has
+ * `F_STYLE_DIRTY` (inline style writes are serialized on demand): code that reads values off
+ * `NodeImpl.attrs` itself, instead of through nodes/attributes.ts, calls `syncStyleAttribute(el)`
+ * first. test/css/lazy-style-attribute.test.ts walks every reader.
  */
 export class AttrRecord {
   declare localName: string;

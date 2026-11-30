@@ -83,6 +83,29 @@ describe("render result", () => {
     expect(result.getByFoo()).toBe(result.container.firstChild);
   });
 
+  test("custom queries are read from the object at each render: a query replaced or added on the same object is the one bound next", () => {
+    const first = vi.fn(() => "first");
+    const second = vi.fn(() => "second");
+    const queries: Record<string, (container: any) => unknown> = { getByFoo: first };
+    const a: any = main.render(<i />, { queries: queries as any });
+    expect(a.getByFoo()).toBe("first");
+    // The same number of keys, another function (what vi.spyOn does to a query object).
+    queries.getByFoo = second;
+    const b: any = main.render(<i />, { queries: queries as any });
+    expect(b.getByFoo()).toBe("second");
+    queries.getByBar = first;
+    const c: any = main.render(<i />, { queries: queries as any });
+    expect([c.getByFoo(), c.getByBar()]).toEqual(["second", "first"]);
+    expect(Object.keys(c).slice(0, 6)).toEqual([
+      "container",
+      "baseElement",
+      "debug",
+      "unmount",
+      "rerender",
+      "asFragment",
+    ]);
+  });
+
   test("a different baseElement gets its own bound queries", () => {
     const host = document.body.appendChild(document.createElement("section"));
     const a = main.render(<b>in host</b>, { baseElement: host });
@@ -257,6 +280,87 @@ describe("act environment", () => {
     main.fireEvent.click(main.screen.getByRole("button"));
     expect(main.screen.getByRole("button")).toHaveTextContent("1");
     expect(spy).toHaveBeenCalledWith(0);
+  });
+
+  // render and fireEvent open React's own act scope: a scope opened by assigning React's act queue
+  // directly leaves React's scope depth at zero, and an act nested in it then closes the queue on
+  // its way out, so what the callback does afterwards runs outside act.
+  describe("an act nested in a render or event callback leaves the rest of the callback inside the outer act", () => {
+    function Counter({ nested }: { nested: (update: () => void) => void }) {
+      const [before, setBefore] = React.useState(0);
+      const [inside, setInside] = React.useState(0);
+      const [after, setAfter] = React.useState(0);
+      return (
+        <button
+          onClick={() => {
+            setBefore(1);
+            nested(() => setInside(1));
+            setAfter(1);
+          }}
+        >
+          {before}-{inside}-{after}
+        </button>
+      );
+    }
+
+    test.each([
+      ["React.act", (update: () => void) => void React.act(update)],
+      ["the exported act", (update: () => void) => void main.act(update)],
+      [
+        "render",
+        (update: () => void) => {
+          main.render(<i>nested</i>);
+          update();
+        },
+      ],
+    ])("%s in an event handler: updates after it are flushed by fireEvent, with no act warning", (_name, nested) => {
+      const error = vi.spyOn(console, "error").mockImplementation(() => {});
+      try {
+        main.render(<Counter nested={nested} />);
+        main.fireEvent.click(main.screen.getByRole("button"));
+        expect(main.screen.getByRole("button")).toHaveTextContent("1-1-1");
+        expect(error).not.toHaveBeenCalled();
+      } finally {
+        error.mockRestore();
+      }
+    });
+
+    test("fireEvent in a layout effect of the render: its update and the effect's own are flushed by render", () => {
+      const error = vi.spyOn(console, "error").mockImplementation(() => {});
+      function ClicksItself() {
+        const [clicks, setClicks] = React.useState(0);
+        const [effects, setEffects] = React.useState(0);
+        const ref = React.useRef<any>(null);
+        React.useLayoutEffect(() => {
+          if (clicks !== 0) return;
+          main.fireEvent.click(ref.current);
+          setEffects(1);
+        }, [clicks]);
+        return (
+          <button ref={ref} onClick={() => setClicks((n) => n + 1)}>
+            {clicks}-{effects}
+          </button>
+        );
+      }
+      try {
+        main.render(<ClicksItself />);
+        expect(main.screen.getByRole("button")).toHaveTextContent("1-1");
+        expect(error).not.toHaveBeenCalled();
+      } finally {
+        error.mockRestore();
+      }
+    });
+
+    test("the event wrapper returns what the callback returned (dispatchEvent's result)", () => {
+      main.render(<button onClick={(event) => event.preventDefault()}>prevents</button>);
+      const button = main.screen.getByRole("button");
+      expect(
+        main
+          .getConfig()
+          .eventWrapper(() => button.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }))),
+      ).toBe(false);
+      expect(main.getConfig().eventWrapper(() => "value")).toBe("value");
+    });
   });
 });
 

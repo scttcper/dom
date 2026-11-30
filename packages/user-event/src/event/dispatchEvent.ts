@@ -2,6 +2,7 @@
 // https://github.com/testing-library/user-event/blob/v14.6.8/src/event/dispatchEvent.ts
 
 import type {Element, Event} from '../dom-types.ts'
+import {suppressActivation} from '../ctrl-dom.ts'
 import {type Instance} from '../setup/index.ts'
 import {type EventType, type EventTypeInit} from './types.ts'
 import {behavior, type BehaviorPlugin} from './behavior/index.ts'
@@ -42,6 +43,20 @@ export function dispatchEvent(
       )
 
   if (behaviorImplementation) {
+    // On @ctrl/dom the event carries a flag that makes dispatch skip the DOM's own activation
+    // behavior, which upstream gets by canceling the event up front and faking
+    // `defaultPrevented`/`preventDefault` with two own properties per event (below, still used for
+    // another DOM's events). The canceled flag is then the listeners' own, and dispatchEvent's
+    // result says whether one of them set it (docs/deviations.md lists where that differs from
+    // upstream's count of `preventDefault()` calls; test/event/default-prevented.test.ts).
+    if (suppressActivation(event)) {
+      const notPrevented = wrapEvent(() => target.dispatchEvent(event), target)
+      if (notPrevented) {
+        behaviorImplementation()
+      }
+      return notPrevented
+    }
+
     event.preventDefault()
     let defaultPrevented = false
     Object.defineProperty(event, 'defaultPrevented', {

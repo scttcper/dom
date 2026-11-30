@@ -149,23 +149,33 @@ export default act;
 /**
  * `act` for RTL's own synchronous updates (render, rerender, hydrate, events): work that
  * suspends on data is handed back to React's normal scheduling instead of being dropped with the
- * act queue. The exported `act` keeps React's semantics.
+ * act queue. The exported `act` keeps React's semantics. Returns what `callback` returned.
+ *
+ * The scope is always React's own `act`. Opening one here by assigning `reactInternals.actQueue`
+ * (no closure, queue array or discarded thenable per event) leaves React's private scope depth at
+ * zero, so an `act` nested in the callback (an event handler or effect that calls `act`, `render`
+ * or `fireEvent`) takes itself for the outermost one: it flushes and clears the queue on its way
+ * out, and every update after it in the callback is scheduled outside act, with a "not wrapped in
+ * act(...)" error (test/ctrl-dom-react.test.tsx pins those cases).
  */
-export function actReleasingSuspendedWork(callback: () => void): void {
+export function actReleasingSuspendedWork<T>(callback: () => T): T {
   // RTL's render and event callbacks are synchronous, so the environment can be restored
   // as soon as React's act returns, including when the callback or the flush throws.
   const previousActEnvironment = getIsReactActEnvironment();
   setReactActEnvironment(true);
+  let result!: T;
   let errors: unknown[] | undefined;
   try {
     // Only the outermost act flushes. Nested ones and the opt-out keep React's own queue handling.
     if (reactInternals.actQueue !== null || !releaseSuspendedWorkEnabled()) {
-      reactAct(callback);
-      return;
+      reactAct(() => {
+        result = callback();
+      });
+      return result;
     }
     reactAct(() => {
       const queue = reactInternals.actQueue!;
-      callback();
+      result = callback();
       errors = flushReleasingSuspendedWork(queue);
     });
   } catch (actError) {
@@ -176,7 +186,9 @@ export function actReleasingSuspendedWork(callback: () => void): void {
     setReactActEnvironment(previousActEnvironment);
   }
   // As React's act: one error as is, several aggregated.
-  if (errors === undefined) return;
-  if (errors.length === 1) throw errors[0];
-  if (errors.length > 1) throw new AggregateError(errors);
+  if (errors !== undefined) {
+    if (errors.length === 1) throw errors[0];
+    if (errors.length > 1) throw new AggregateError(errors);
+  }
+  return result;
 }
