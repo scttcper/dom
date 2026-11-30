@@ -37,6 +37,18 @@ export function selectBoundaries(
   if (inDoc) {
     // Calling setBaseAndExtent directly lets @ctrl/dom's Selection update its owned Range
     // in place without retiring and reallocating a new live Range on every click/drag move.
+    // Upstream removes the ranges and adds a new one, which is a selection change even when the
+    // new range has the boundaries of the old: in that case alone, remove first, so a click where
+    // the caret already is still fires `selectionchange`.
+    if (
+      selection.rangeCount !== 0 &&
+      selection.anchorNode === startNode &&
+      selection.anchorOffset === startOffset &&
+      selection.focusNode === endNode &&
+      selection.focusOffset === endOffset
+    ) {
+      selection.removeAllRanges()
+    }
     selection.setBaseAndExtent(startNode, startOffset, endNode, endOffset)
   } else {
     // In a shadow tree or outside the document addRange() ignores the range

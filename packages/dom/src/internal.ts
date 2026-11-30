@@ -146,6 +146,7 @@ export {
 export { indexGetterTable, ensureIndexGetters, type IndexGetterTable } from "./collections/indexed.ts";
 export { notifyMutationObservers } from "./observers/queue.ts";
 export { compareBoundaryPoints, nodeLength } from "./traversal/Range.ts";
+export { liveRangeCount, retireLiveRange } from "./traversal/live.ts";
 export {
   findSlot,
   assignedNodes,

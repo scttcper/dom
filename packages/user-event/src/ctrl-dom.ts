@@ -29,14 +29,13 @@ import {
   T,
   attr,
   clearUIValue,
-  compareBoundaryPoints,
   createFastInputEvent,
   createFastKeyboardEvent,
   createFastMouseEvent,
   createFastPointerEvent,
   getUISelection,
   getUIValue,
-  nodeLength,
+  retireLiveRange,
   setUISelection,
   setUIValue,
   suppressActivation as importedSuppressActivation,
@@ -130,13 +129,19 @@ export {
   NativeKeyboardEvent,
   NativeMouseEvent,
   NativePointerEvent,
-  compareBoundaryPoints,
   createFastInputEvent,
   createFastKeyboardEvent,
   createFastMouseEvent,
   createFastPointerEvent,
-  nodeLength,
   treeRoot,
+}
+
+/**
+ * Take a Range user-event created and no longer reads out of @ctrl/dom's live ranges
+ * (src/traversal/live.ts retireLiveRange); a no-op for ranges of other DOM implementations.
+ */
+export function retireRange(range: {startContainer: Node}): void {
+  if (implOf(range.startContainer) !== null) retireLiveRange(range as never)
 }
 
 /** Whether `el` is an @ctrl/dom element, whose UI value and selection ctrlDomUI keeps. */

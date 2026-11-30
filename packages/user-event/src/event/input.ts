@@ -47,11 +47,9 @@ export function input(
   }
 
   const isInput = isElementType(element, 'input')
-  const elInputType = isInput ? (element as HTMLInputElement).type : ''
-  const dateOrTime = isInput && isDateOrTimeType(elInputType)
 
   // There is no `beforeinput` event on `date` and `time` input
-  if (!dateOrTime) {
+  if (!(isInput && isDateOrTimeType((element as HTMLInputElement).type))) {
     const unprevented = instance.dispatchUIEvent(element, 'beforeinput', {
       inputType,
       data,
@@ -61,6 +59,11 @@ export function input(
       return
     }
   }
+
+  // Read after `beforeinput`: a listener may have changed the type, and upstream asks the element
+  // again at each of the checks below.
+  const elInputType = isInput ? (element as HTMLInputElement).type : ''
+  const dateOrTime = isInput && isDateOrTimeType(elInputType)
 
   if ('startContainer' in inputRange) {
     editContenteditable(instance, element, inputRange, data, inputType)

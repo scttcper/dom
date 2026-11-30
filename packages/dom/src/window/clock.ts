@@ -423,10 +423,10 @@ export class VirtualClock {
   }
 
   private complete(record: TimerRecord): void {
-    if (record.handle !== null) {
-      this.indexed?.delete(record.id);
-      record.handle[timerFired](record, (this.fired ??= new FiredTimers()));
-    }
+    // The numeric index also lists internal tasks (byId builds it from the heap): drop every
+    // finished record from it, or it keeps the task's callback and, through it, a closed window.
+    this.indexed?.delete(record.id);
+    if (record.handle !== null) record.handle[timerFired](record, (this.fired ??= new FiredTimers()));
   }
 
   _refresh(record: TimerRecord): void {
@@ -918,12 +918,25 @@ export function yieldZeroDelay(resolve: (tookRealTurn: boolean) => void, onFallb
   const targetDue = clock.now() + 1;
   const cutoffSeq = clock.seq++;
   let advanced = false;
+  // Whether the microtasks and ticks queued so far have had a second round to run (see step).
+  let drained = false;
   const fallback = (): void => {
     if (onFallback !== undefined) onFallback();
     else if (activeClock === clock && !clock.disposed)
       clock.scheduleInternal(() => resolve(true), targetDue, cutoffSeq);
     else realTurn(() => resolve(true));
   };
+  // An application timer already due before this wait: fall back now, not after yielding. The
+  // caller's own 0 ms timer (RTL's drain timer) then takes its place in the queue here, ahead of
+  // any timer the microtasks still queued go on to set, as when the wait was a timer from the start.
+  const heap = clock.heap;
+  for (let i = 0; i < heap.length; i++) {
+    const record = heap[i]!;
+    if (record.handle !== null && (record.due < targetDue || (record.due === targetDue && record.seq < cutoffSeq))) {
+      fallback();
+      return;
+    }
+  }
   const step = (): void => {
     if (activeClock !== clock || clock.disposed) {
       fallback();
@@ -956,6 +969,16 @@ export function yieldZeroDelay(resolve: (tookRealTurn: boolean) => void, onFallb
       resolve(false);
       return;
     }
+    // A user-agent task is due. As a real task it would run after everything the current one
+    // queued: give that a second round of microtasks and ticks first, so a tick that queues a
+    // microtask (`queueMicrotask(() => process.nextTick(() => queueMicrotask(f)))`) still runs
+    // `f` before the task, as it did when this wait took a timer turn.
+    if (!drained) {
+      drained = true;
+      hostQueueMicrotask(() => hostNextTick(step));
+      return;
+    }
+    drained = false;
     advanced = true;
     try {
       clock.fireTop();

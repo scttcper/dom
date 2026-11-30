@@ -647,7 +647,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [image-button-state-(type=image](https://html.spec.whatwg.org/#image-button-state-(type=image) | `dom/html/forms/HTMLInputElement.ts`, `dom/html/forms/form-submission.ts` | `dom/html/forms/form.test.ts` |
 | [implicit-submission](https://html.spec.whatwg.org/#implicit-submission) | `dom/html/forms/form-submission.ts` | `dom/html/forms/form.test.ts`, `user-event/event/user-validity.test.ts` |
 | [inert](https://html.spec.whatwg.org/#inert) | `dom/html/focus.ts` | WPT: `inert/inert-canvas-fallback-content.html`, `inert/nested-inert-unfocusable.html` |
-| [input-type-change](https://html.spec.whatwg.org/#input-type-change) | `dom/html/forms/HTMLInputElement.ts` | `dom/html/forms/input.test.ts`, `compat/forms/input-value.test.ts`; WPT: `html/semantics/forms/the-input-element/input-type-change-value.html`, `html/semantics/forms/the-input-element/type-change-text-to-file-to-text.html` |
+| [input-type-change](https://html.spec.whatwg.org/#input-type-change) | `dom/html/forms/HTMLInputElement.ts` | `dom/html/forms/input.test.ts`, `user-event/event/beforeinput-type.test.ts`, `compat/forms/input-value.test.ts`; WPT: `html/semantics/forms/the-input-element/input-type-change-value.html`, `html/semantics/forms/the-input-element/type-change-text-to-file-to-text.html` |
 | [insert-a-character](https://html.spec.whatwg.org/#insert-a-character) | `dom/parser/treebuilder.ts` | **untested** |
 | [insert-a-comment](https://html.spec.whatwg.org/#insert-a-comment) | `dom/parser/treebuilder.ts` | **untested** |
 | [insert-a-foreign-element](https://html.spec.whatwg.org/#insert-a-foreign-element) | `dom/parser/treebuilder.ts` | **untested** |
@@ -966,7 +966,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [assign-slotables-for-a-tree](https://dom.spec.whatwg.org/#assign-slotables-for-a-tree) | `dom/nodes/slots.ts` | `dom/nodes/slots.test.ts` |
 | [concept-attach-a-shadow-root](https://dom.spec.whatwg.org/#concept-attach-a-shadow-root) | `dom/html/custom-elements.ts`, `dom/nodes/Element.ts`, `dom/nodes/ShadowRoot.ts` | `dom/nodes/shadow-dom.test.ts`, `dom/nodes/wpt-shadow-dom.test.ts`; WPT: `dom/nodes/attach-shadow-realm-after-adoption.html` |
 | [concept-attribute-value](https://dom.spec.whatwg.org/#concept-attribute-value) | `dom/nodes/Node.ts` | `dom/nodes/attributes.test.ts` |
-| [concept-cd-replace](https://dom.spec.whatwg.org/#concept-cd-replace) | `dom/nodes/character-data.ts`, `dom/traversal/live.ts` | `dom/nodes/node-methods.test.ts`, `dom/traversal/range-mutations-fuzz.test.ts` |
+| [concept-cd-replace](https://dom.spec.whatwg.org/#concept-cd-replace) | `dom/nodes/character-data.ts`, `dom/traversal/live.ts` | `dom/nodes/node-methods.test.ts`, `dom/traversal/range-mutations-fuzz.test.ts`, `user-event/event/select-boundaries.test.ts` |
 | [concept-child-text-content](https://dom.spec.whatwg.org/#concept-child-text-content) | `aria/forms.ts` | **untested** |
 | [concept-create-element](https://dom.spec.whatwg.org/#concept-create-element) | `dom/html/custom-elements.ts`, `dom/nodes/create.ts` | `dom/html/custom-elements.test.ts`, `dom/html/interfaces.wpt.test.ts`, `dom/html/wpt-custom-elements.test.ts`; WPT: `custom-elements/microtasks-and-constructors.html`, `custom-elements/parser/parser-constructs-custom-element-in-document-write.html` +7 |
 | [concept-descendant-text-content](https://dom.spec.whatwg.org/#concept-descendant-text-content) | `dom/nodes/Node.ts` | `dom/nodes/node-methods.test.ts` |
@@ -998,7 +998,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [concept-getelementsbyclassname](https://dom.spec.whatwg.org/#concept-getelementsbyclassname) | `dom/nodes/Element.ts` | WPT: `dom/nodes/getElementsByClassName-14.htm` |
 | [concept-getelementsbytagname](https://dom.spec.whatwg.org/#concept-getelementsbytagname) | `dom/nodes/Element.ts` | `dom/collections/collections.test.ts` |
 | [concept-getelementsbytagnamens](https://dom.spec.whatwg.org/#concept-getelementsbytagnamens) | `dom/nodes/Element.ts` | `dom/collections/token-lists.test.ts` |
-| [concept-live-range](https://dom.spec.whatwg.org/#concept-live-range) | `dom/traversal/live.ts` | `dom/traversal/range-mutations-fuzz.test.ts`, `dom/traversal/range.test.ts`, `dom/traversal/selection.test.ts`, `dom/traversal/wpt-ranges.test.ts` |
+| [concept-live-range](https://dom.spec.whatwg.org/#concept-live-range) | `dom/traversal/live.ts` | `dom/traversal/range-mutations-fuzz.test.ts`, `dom/traversal/range.test.ts`, `dom/traversal/selection.test.ts`, `dom/traversal/wpt-ranges.test.ts` +1 |
 | [concept-mo-callback](https://dom.spec.whatwg.org/#concept-mo-callback) | `dom/observers/MutationObserver.ts` | `dom/observers/mutation-records.test.ts` |
 | [concept-mo-queue](https://dom.spec.whatwg.org/#concept-mo-queue) | `dom/observers/MutationObserver.ts` | `dom/observers/mutation-records.test.ts` |
 | [concept-node-adopt](https://dom.spec.whatwg.org/#concept-node-adopt) | `dom/html/HTMLElement.ts`, `dom/html/custom-elements.ts`, `dom/nodes/tree.ts` | `aria/internal.test.ts`, `dom/css/stylesheet-updates.test.ts`, `dom/nodes/element-node-misc.test.ts`, `dom/traversal/selection.test.ts`; WPT: `dom/nodes/node-realm-adoption-after-frame-removal.html`, `dom/nodes/node-realm-mixed-across-adoption.html` +2 |
@@ -1015,7 +1015,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [concept-node-move-ext](https://dom.spec.whatwg.org/#concept-node-move-ext) | `dom/nodes/Element.ts` | `dom/nodes/interfaces-and-hooks.test.ts` |
 | [concept-node-pre-insert](https://dom.spec.whatwg.org/#concept-node-pre-insert) | `dom/nodes/tree.ts` | `dom/nodes/mutation-methods.test.ts` |
 | [concept-node-pre-remove](https://dom.spec.whatwg.org/#concept-node-pre-remove) | `dom/nodes/tree.ts` | `dom/nodes/tree.test.ts` |
-| [concept-node-remove](https://dom.spec.whatwg.org/#concept-node-remove) | `dom/nodes/slots.ts`, `dom/nodes/tree.ts`, `dom/observers/queue.ts` +1 | `dom/nodes/tree.test.ts`, `dom/observers/mutation-observer.test.ts`, `dom/traversal/range-mutations-fuzz.test.ts`, `dom/traversal/selection.test.ts` +2 |
+| [concept-node-remove](https://dom.spec.whatwg.org/#concept-node-remove) | `dom/nodes/slots.ts`, `dom/nodes/tree.ts`, `dom/observers/queue.ts` +1 | `dom/nodes/tree.test.ts`, `dom/observers/mutation-observer.test.ts`, `dom/traversal/range-mutations-fuzz.test.ts`, `dom/traversal/selection.test.ts` +3 |
 | [concept-node-replace](https://dom.spec.whatwg.org/#concept-node-replace) | `dom/nodes/tree.ts` | `dom/nodes/element-node-misc.test.ts`, `dom/nodes/tree.test.ts` |
 | [concept-node-replace-all](https://dom.spec.whatwg.org/#concept-node-replace-all) | `dom/nodes/tree.ts` | `dom/nodes/mutation-methods.test.ts` |
 | [concept-nodeiterator-traverse](https://dom.spec.whatwg.org/#concept-nodeiterator-traverse) | `dom/traversal/TreeWalker.ts` | `dom/traversal/tree-walker.test.ts`; WPT: `dom/traversal/NodeIterator-removal-during-filtering.html` |
@@ -1170,7 +1170,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [interface-domimplementation](https://dom.spec.whatwg.org/#interface-domimplementation) | `dom/nodes/Document.ts` | `dom/nodes/interfaces-and-hooks.test.ts` |
 | [interface-domtokenlist](https://dom.spec.whatwg.org/#interface-domtokenlist) | `dom/collections/DOMTokenList.ts` | `dom/collections/collections.test.ts`, `dom/collections/token-lists.test.ts`, `dom/collections/wpt-lists.test.ts` |
 | [interface-element](https://dom.spec.whatwg.org/#interface-element) | `dom/nodes/Element.ts` | `dom/nodes/interfaces-and-hooks.test.ts` |
-| [interface-event](https://dom.spec.whatwg.org/#interface-event) | `dom/events/Event.ts` | `dom/events/Event.test.ts` |
+| [interface-event](https://dom.spec.whatwg.org/#interface-event) | `dom/events/Event.ts` | `dom/events/Event.test.ts`, `dom/events/dispatch.test.ts` |
 | [interface-eventtarget](https://dom.spec.whatwg.org/#interface-eventtarget) | `dom/events/EventTarget.ts` | `dom/events/EventTarget.test.ts` |
 | [interface-htmlcollection](https://dom.spec.whatwg.org/#interface-htmlcollection) | `dom/collections/HTMLCollection.ts` | `dom/collections/collections.test.ts`, `dom/collections/token-lists.test.ts`, `dom/collections/wpt-collections.test.ts`; WPT: `dom/collections/HTMLCollection-iterator.html`, `dom/collections/HTMLCollection-supported-property-names.html` |
 | [interface-mutationobserver](https://dom.spec.whatwg.org/#interface-mutationobserver) | `dom/observers/MutationObserver.ts` | `dom/observers/mutation-records.test.ts` |
@@ -1651,7 +1651,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [firing-selectionhange-event](https://w3c.github.io/selection-api/#firing-selectionhange-event) | `dom/traversal/Selection.ts` | **untested** |
 | [scheduling-selectionhange-event](https://w3c.github.io/selection-api/#scheduling-selectionhange-event) | `dom/traversal/Selection.ts` | `dom/traversal/selection.test.ts` |
 | [selection-interface](https://w3c.github.io/selection-api/#selection-interface) | `dom/traversal/Selection.ts` | `dom/traversal/range-mutations-fuzz.test.ts`, `dom/traversal/selection.test.ts`, `dom/traversal/wpt-selection.test.ts` |
-| [selectionchange-event](https://w3c.github.io/selection-api/#selectionchange-event) | `dom/traversal/Selection.ts` | `dom/traversal/selection.test.ts`, `dom/traversal/wpt-selection.test.ts`; WPT: `selection/document-selectionchange.html`, `selection/onselectionchange-on-document.html` |
+| [selectionchange-event](https://w3c.github.io/selection-api/#selectionchange-event) | `dom/traversal/Selection.ts` | `dom/traversal/selection.test.ts`, `dom/traversal/wpt-selection.test.ts`, `user-event/event/select-boundaries.test.ts`; WPT: `selection/document-selectionchange.html`, `selection/onselectionchange-on-document.html` |
 
 ## W3C: aria
 

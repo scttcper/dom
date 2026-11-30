@@ -5,11 +5,11 @@ import type {Element, MouseEventInit, Range} from '../../dom-types.ts'
 import {
   type EventType,
   focusElement,
-  type MouseSelectionAnchor,
   modifySelectionPerMouseMove,
   type SelectionRange,
   setSelectionPerMouseDown,
 } from '../../event/index.ts'
+import {retireRange} from '../../ctrl-dom.ts'
 import {type Instance} from '../../setup/index.ts'
 import {getTreeDiff, isDisabled} from '../../utils/index.ts'
 import {Buttons, getMouseEventButton, MouseButton} from './buttons.ts'
@@ -69,10 +69,7 @@ export class Mouse {
   position = new PointerLocation({})
   private readonly buttons = new Buttons()
   private selecting?: WeakRef<Element>
-  private selections?: WeakMap<
-    Element,
-    Range | SelectionRange | MouseSelectionAnchor
-  >
+  private selections?: WeakMap<Element, Range | SelectionRange>
   private buttonDownTarget: Record<number, WeakRef<Element>> = {}
 
   // According to spec the `detail` on click events should be the number
@@ -311,7 +308,17 @@ export class Mouse {
 
   private endSelecting() {
     const target = this.selecting?.deref()
-    if (target) this.selections?.delete(target)
+    if (target) {
+      const selection = this.selections?.get(target)
+      // The anchor of a press is a live range, so that it follows what the page does to the DOM
+      // between mousedown and the moves after it. Nothing reads it once the press is over:
+      // unregister it now instead of leaving it to the garbage collector, which would have every
+      // mutation until then update it.
+      if (selection !== undefined && 'startContainer' in selection) {
+        retireRange(selection)
+      }
+      this.selections?.delete(target)
+    }
     this.selecting = undefined
   }
 }

@@ -6,10 +6,7 @@ import {type EditableInputOrTextarea} from '../../utils/index.ts'
 export {getInputRange} from './getInputRange.ts'
 export {modifySelection} from './modifySelection.ts'
 export {moveSelection} from './moveSelection.ts'
-export {
-  type MouseSelectionAnchor,
-  setSelectionPerMouseDown,
-} from './setSelectionPerMouse.ts'
+export {setSelectionPerMouseDown} from './setSelectionPerMouse.ts'
 export {modifySelectionPerMouseMove} from './modifySelectionPerMouse.ts'
 export {isAllSelected, selectAll} from './selectAll.ts'
 export {setSelectionRange} from './setSelectionRange.ts'

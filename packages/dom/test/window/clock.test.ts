@@ -392,6 +392,52 @@ describe("idle time skipping (timeSkip: true)", () => {
     expect(appTimerRan).toBe(true);
   });
 
+  test("yieldZeroDelay runs a due user-agent task after a microtask that a tick queued, as a task of its own would", async () => {
+    setup(true);
+    // The first wait on a clock takes a real event-loop turn; the one after it is the turnless kind.
+    await new Promise<boolean>((resolve) => yieldZeroDelay(resolve));
+    const order: string[] = [];
+    queueUserAgentTask(() => order.push("task"));
+    const waited = new Promise<boolean>((resolve) => yieldZeroDelay(resolve));
+    // Queued after the wait began, so its tick is behind the wait's own.
+    queueMicrotask(() => process.nextTick(() => queueMicrotask(() => order.push("microtask"))));
+    await waited;
+    expect(order).toEqual(["microtask", "task"]);
+  });
+
+  test("yieldZeroDelay falls back at once for an application timer already due, so the caller's timer queues ahead of later ones", async () => {
+    const g = setup(true);
+    const order: string[] = [];
+    g.setTimeout(() => order.push("A"), 0);
+    // Two microtasks from now, after the wait has started: a timer the wait must not let ahead.
+    void Promise.resolve()
+      .then(() => {})
+      .then(() => g.setTimeout(() => order.push("B"), 0));
+    await new Promise<void>((resolve) =>
+      yieldZeroDelay(
+        () => resolve(),
+        () =>
+          g.setTimeout(() => {
+            order.push("wait over");
+            resolve();
+          }, 0),
+      ),
+    );
+    expect(order).toEqual(["A", "wait over"]);
+  });
+
+  test("a finished user-agent task leaves the numeric timer index (clearTimeout by number), so it cannot keep its window", async () => {
+    const g = setup(true);
+    const clock = installed!.clock as unknown as { indexed: Map<number, unknown> | null };
+    const handle = g.setTimeout(() => {}, 1000);
+    let ran = false;
+    queueUserAgentTask(() => (ran = true));
+    // Clearing by number builds the index from every pending record, the task's included.
+    g.clearTimeout(Number(handle));
+    await sleep(g, 5);
+    expect([ran, clock.indexed?.size]).toEqual([true, 0]);
+  });
+
   test("microtasks drain between timers that become due together", async () => {
     const g = setup(true);
     const order: string[] = [];

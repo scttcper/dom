@@ -136,7 +136,7 @@ export function isInternalConstruct(): boolean {
  * for @ctrl/dom events, false for foreign DOM events.
  */
 export function suppressActivation(event: unknown): boolean {
-  const s = Event._stateOf(event);
+  const s = eventStateOf(event);
   if (s === null) return false;
   s.flags |= EF_SKIP_ACTIVATION;
   return true;
@@ -150,6 +150,14 @@ let fastEventFlags = 0;
 export function setFastEventFlags(flags: number): void {
   fastEventFlags = flags;
 }
+
+/**
+ * @internal The state record of an @ctrl/dom event, or null for anything else: an exact brand
+ * check (the private field) without a prototype chain walk or the `_s` getter. Assigned in a
+ * static block of Event, which is the only place that can see `#s`; a static method would be an
+ * own property of `window.Event`, which the interface object must not gain.
+ */
+export let eventStateOf: (event: unknown) => EventState | null;
 
 export class Event {
   static readonly NONE = NONE;
@@ -181,9 +189,8 @@ export class Event {
     return this.#s;
   }
 
-  /** @internal Exact brand check + state extraction without prototype chain walk or `_s` getter. */
-  static _stateOf(event: unknown): EventState | null {
-    return typeof event === "object" && event !== null && #s in event ? (event as Event).#s : null;
+  static {
+    eventStateOf = (event) => (typeof event === "object" && event !== null && #s in event ? event.#s : null);
   }
 
   /** https://dom.spec.whatwg.org/#dom-event-event */
@@ -359,7 +366,7 @@ export function setCanceledFlag(s: EventState): void {
 
 /** https://dom.spec.whatwg.org/#concept-event-initialize */
 export function initializeEvent(event: Event, type: string, bubbles: boolean, cancelable: boolean): void {
-  const s = Event._stateOf(event)!;
+  const s = eventStateOf(event)!;
   // Steps 1-4: set initialized; unset stop propagation, stop immediate, canceled; isTrusted false.
   let f =
     (s.flags | EF_INITIALIZED) &
@@ -379,7 +386,7 @@ export function initializeEvent(event: Event, type: string, bubbles: boolean, ca
  * The flag is what dispatch reads; the own property is what script reads.
  */
 export function setTrusted(event: Event, trusted = true): void {
-  const s = Event._stateOf(event)!;
+  const s = eventStateOf(event)!;
   if (trusted) s.flags |= EF_TRUSTED;
   else s.flags &= ~EF_TRUSTED;
   (event as { isTrusted: boolean }).isTrusted = trusted;

@@ -2,9 +2,11 @@
 // https://github.com/testing-library/user-event/blob/v14.6.8/src/utils/focus/getTabDestination.ts
 
 import {
+  $version,
   F_TABINDEX_ATTR,
   type NodeImpl,
   asciiLowercase,
+  derivedCache,
   inputChecked,
   nextElementInTree,
 } from '@ctrl/dom/internal'
@@ -107,19 +109,38 @@ export function getTabDestination(activeElement: Element, shift: boolean) {
   }
 }
 
-/**
- * @ctrl/dom NodeImpl fast path: walks the document once without building a NodeList or reading
- * wrapper getters (`type`, `name`, `checked` through React's shared value tracker).
- */
-function getTabDestinationImpl(activeImpl: NodeImpl, shift: boolean): Element {
-  const document = activeImpl.doc as unknown as Document
-  const docImpl = implOf(document)!
-  const body = document.body
-  const bodyImpl = implOf(body)!
+/** The document's focusable elements in tree order, as of `version`. */
+interface TabCandidates {
+  version: number
+  /** Elements matching FOCUSABLE_SELECTOR. */
+  focusable: NodeImpl[]
+  /** Their tabindex attribute values (`Number(attribute)`, 0 without one), or null when all are 0. */
+  tabIndexes: number[] | null
+  /** Whether any element of the document could make `isDisabledImpl` true for one of them. */
+  anyDisabled: boolean
+}
 
-  // Slot 0 is reserved for document.body (always the first stop, avoids unshift copy).
-  let elements: (NodeImpl | null)[] = [bodyImpl]
-  let tabIndexes: number[] | undefined
+const TAB_CANDIDATES = {}
+const newTabCandidates = (): TabCandidates => ({
+  version: -1,
+  focusable: [],
+  tabIndexes: null,
+  anyDisabled: false,
+})
+
+/**
+ * One walk of the document per document version: Tab pressed again in an unchanged document
+ * (focus moving does not change it) reads the list instead of visiting every element, as the
+ * selector query this replaces read its cached result. Kept with the document's other derived
+ * caches, which a removal drops, so it does not keep removed elements alive.
+ */
+function tabCandidates(document: Document, docImpl: NodeImpl): TabCandidates {
+  const doc = document as unknown as Parameters<typeof derivedCache>[0]
+  const cache = derivedCache(doc, TAB_CANDIDATES, newTabCandidates)
+  const version = doc[$version]
+  if (cache.version === version) return cache
+  const focusable: NodeImpl[] = []
+  let tabIndexes: number[] | null = null
   let anyDisabled = false
   for (
     let el = nextElementInTree(docImpl, docImpl);
@@ -130,12 +151,53 @@ function getTabDestinationImpl(activeImpl: NodeImpl, shift: boolean): Element {
     if ((status & 2) !== 0) anyDisabled = true
     if ((status & 1) === 0) continue
     const tabIndex = tabIndexAttrImpl(el)
-    if (el === activeImpl || !(tabIndex < 0)) {
-      if (tabIndex !== 0) {
-        tabIndexes ??= []
-        tabIndexes[elements.length] = tabIndex
+    if (tabIndex !== 0) {
+      if (tabIndexes === null) {
+        tabIndexes = new Array<number>(focusable.length).fill(0)
       }
-      elements.push(el)
+      tabIndexes.push(tabIndex)
+    } else if (tabIndexes !== null) {
+      tabIndexes.push(0)
+    }
+    focusable.push(el)
+  }
+  cache.version = version
+  cache.focusable = focusable
+  cache.tabIndexes = tabIndexes
+  cache.anyDisabled = anyDisabled
+  return cache
+}
+
+/**
+ * @ctrl/dom NodeImpl fast path: walks the document once without building a NodeList or reading
+ * wrapper getters (`type`, `name`, `checked` through React's shared value tracker).
+ */
+function getTabDestinationImpl(activeImpl: NodeImpl, shift: boolean): Element {
+  const document = activeImpl.doc as unknown as Document
+  const docImpl = implOf(document)!
+  const body = document.body
+  const bodyImpl = implOf(body)!
+
+  const candidates = tabCandidates(document, docImpl)
+  const anyDisabled = candidates.anyDisabled
+  const focusable = candidates.focusable
+  const candidateIndexes = candidates.tabIndexes
+  // Slot 0 is reserved for document.body (always the first stop, avoids unshift copy).
+  let elements: (NodeImpl | null)[] = [bodyImpl]
+  let tabIndexes: number[] | undefined
+  if (candidateIndexes === null) {
+    for (let k = 0; k < focusable.length; k++) elements.push(focusable[k])
+  } else {
+    for (let k = 0; k < focusable.length; k++) {
+      const el = focusable[k]
+      const tabIndex = candidateIndexes[k]
+      if (el === activeImpl || !(tabIndex < 0)) {
+        if (tabIndex !== 0) {
+          tabIndexes ??= []
+          tabIndexes[elements.length] = tabIndex
+        }
+        elements.push(el)
+      }
     }
   }
 

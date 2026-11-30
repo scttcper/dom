@@ -9,7 +9,16 @@
 // Listener storage is in listeners.ts, the dispatch algorithm in dispatch.ts.
 
 import { argumentsRequired, exposeMembers } from "../webidl-runtime.ts";
-import { EF_DISPATCH, EF_INITIALIZED, EF_TRUSTED, Event, NONE, setToStringTag, setTrusted } from "./Event.ts";
+import {
+  EF_DISPATCH,
+  EF_INITIALIZED,
+  EF_TRUSTED,
+  type Event,
+  NONE,
+  eventStateOf,
+  setToStringTag,
+  setTrusted,
+} from "./Event.ts";
 import type { AddEventListenerOptions, EventListenerOptions, EventListenerOrEventListenerObject } from "../webidl.ts";
 import { addEventListener, removeEventListener, type ListenerSlots } from "./listeners.ts";
 import { dispatchWithState } from "./dispatch.ts";
@@ -50,7 +59,7 @@ export class EventTarget {
 
   /** https://dom.spec.whatwg.org/#dom-eventtarget-dispatchevent */
   dispatchEvent(event: Event): boolean {
-    const s = Event._stateOf(event);
+    const s = eventStateOf(event);
     if (s === null) {
       throw new TypeError("Failed to execute 'dispatchEvent' on 'EventTarget': parameter 1 is not of type 'Event'.");
     }
@@ -72,6 +81,10 @@ export class EventTarget {
       }
       if ((flags & EF_TRUSTED) !== 0) setTrusted(event, false);
     }
+    // Step 2 also covers the own `isTrusted` property, which script can write (docs/deviations.md,
+    // Events): a listener must not see a value the event was given by hand. Reading it is cheaper
+    // than the write, which only a hand-set value needs.
+    if (event.isTrusted !== false) setTrusted(event, false);
     // Step 3.
     return dispatchWithState(event, s, this, false);
   }
