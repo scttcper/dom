@@ -37,7 +37,7 @@ import { installedWindowMethods, recordHostOriginal } from "./host-originals.ts"
 import { Window, windowInterfaces, HOST_DELEGATES, installedWindows } from "./Window.ts";
 import { currentWindowOrNull, setCurrentWindow } from "./current.ts";
 import { $globalObject, $host, $options } from "../keys.ts";
-import { hiddenGlobals, installCompatMembers } from "./compat.ts";
+import { type CompatProfile, hiddenGlobals, installCompatMembers } from "./compat.ts";
 import { hideDevtoolsConsole } from "./devtools-console.ts";
 import { optInInterfaces } from "./interfaces.ts";
 import { shareAccessors } from "./shared-accessors.ts";
@@ -80,14 +80,36 @@ const METHODS = [
 
 const HOST = new Set<string>(HOST_DELEGATES);
 
-let attributeKeys: string[] | null = null;
+type WindowAttr = { key: string; descriptor: PropertyDescriptor };
+
+function makeWindowAttrDescriptor(key: string, forwardSet: boolean): PropertyDescriptor {
+  return {
+    get(this: unknown) {
+      const win = (this != null ? installedWindows.get(this as object) : undefined) ?? currentWindowOrNull();
+      return (win as unknown as Record<string, unknown>)[key];
+    },
+    set: forwardSet
+      ? function (this: unknown, value: unknown) {
+          const win = (this != null ? installedWindows.get(this as object) : undefined) ?? currentWindowOrNull();
+          (win as unknown as Record<string, unknown>)[key] = value;
+        }
+      : function (this: unknown, value: unknown) {
+          const target = (this != null ? this : currentWindowOrNull()?.[$host]) as Record<PropertyKey, unknown>;
+          Object.defineProperty(target, key, { value, writable: true, enumerable: true, configurable: true });
+        },
+    enumerable: true,
+    configurable: true,
+  };
+}
+
+let attributeEntries: WindowAttr[] | null = null;
 
 /** Window attributes (accessors on Window.prototype that are not methods or interface objects). */
-function windowAttributes(): string[] {
-  if (attributeKeys !== null) return attributeKeys;
+function windowAttributes(): WindowAttr[] {
+  if (attributeEntries !== null) return attributeEntries;
   const interfaces = windowInterfaces();
   const skip = new Set<string>([...SELF_REFERENCES, ...METHODS, "document", "constructor"]);
-  const keys: string[] = [];
+  const entries: WindowAttr[] = [];
   for (
     let proto: object | null = Window.prototype;
     proto !== null && proto !== Object.prototype;
@@ -98,20 +120,67 @@ function windowAttributes(): string[] {
       const desc = Object.getOwnPropertyDescriptor(proto, key)!;
       if (desc.get === undefined) continue;
       skip.add(key);
-      keys.push(key);
+      entries.push({
+        key,
+        descriptor: makeWindowAttrDescriptor(key, desc.set !== undefined || desc.writable === true),
+      });
     }
   }
-  // Plain per-window fields that are part of the Window interface.
-  keys.push("name", "status", "opener");
-  return (attributeKeys = keys);
+  // Plain per-window fields that are part of the Window interface (all writable data properties).
+  entries.push(
+    { key: "name", descriptor: makeWindowAttrDescriptor("name", true) },
+    { key: "status", descriptor: makeWindowAttrDescriptor("status", true) },
+    { key: "opener", descriptor: makeWindowAttrDescriptor("opener", true) },
+  );
+  return (attributeEntries = entries);
 }
 
-function hasSetter(window: Window, key: string): boolean {
-  for (let o: object | null = window; o !== null; o = Object.getPrototypeOf(o)) {
-    const d = Object.getOwnPropertyDescriptor(o, key);
-    if (d !== undefined) return d.set !== undefined || d.writable === true;
+type ProfilePlan = {
+  interfaces: Array<[string, PropertyDescriptor]>;
+  methods: string[];
+  attributes: WindowAttr[];
+  hasVisualViewport: boolean;
+};
+
+const profilePlans = new Map<CompatProfile, ProfilePlan>();
+
+function profilePlan(profile: CompatProfile): ProfilePlan {
+  let plan = profilePlans.get(profile);
+  if (plan !== undefined) return plan;
+  const hidden = hiddenGlobals(profile);
+  const interfaces = windowInterfaces();
+  const optIn = optInInterfaces();
+  const ifaceEntries: Array<[string, PropertyDescriptor]> = [];
+  const seen = new Set<string>();
+  for (const name in interfaces) {
+    if (hidden.has(name) || seen.has(name)) continue;
+    seen.add(name);
+    ifaceEntries.push([name, { value: interfaces[name], writable: true, enumerable: false, configurable: true }]);
   }
-  return false;
+  for (const name in optIn) {
+    if (hidden.has(name) || seen.has(name)) continue;
+    seen.add(name);
+    ifaceEntries.push([name, { value: optIn[name], writable: true, enumerable: false, configurable: true }]);
+  }
+  const methods: string[] = [];
+  for (const key of METHODS) {
+    if (!hidden.has(key)) methods.push(key);
+  }
+  const attributes: WindowAttr[] = [];
+  let hasVisualViewport = false;
+  for (const entry of windowAttributes()) {
+    if (hidden.has(entry.key)) continue;
+    if (entry.key === "visualViewport") hasVisualViewport = true;
+    attributes.push(entry);
+  }
+  plan = { interfaces: ifaceEntries, methods, attributes, hasVisualViewport };
+  profilePlans.set(profile, plan);
+  return plan;
+}
+
+function hasOwnSetter(window: Window, key: string): boolean {
+  const d = Object.getOwnPropertyDescriptor(window, key);
+  return d !== undefined && (d.set !== undefined || d.writable === true);
 }
 
 /**
@@ -120,66 +189,57 @@ function hasSetter(window: Window, key: string): boolean {
  * profile-gated members and the previously current window.
  */
 export function installGlobals(window: Window, target: Record<PropertyKey, unknown> = globalThis as never): () => void {
-  const saved = new Map<string, PropertyDescriptor | undefined>();
+  const savedAdded: string[] = [];
+  const savedReplacedKeys: string[] = [];
+  const savedReplacedDescs: PropertyDescriptor[] = [];
   const previousWindow = currentWindowOrNull();
+  const isGlobalThis = target === (globalThis as never);
 
   const define = (key: string, descriptor: PropertyDescriptor): void => {
-    const existing = Object.getOwnPropertyDescriptor(target, key);
-    if (existing !== undefined && !existing.configurable) return;
-    if (!saved.has(key)) saved.set(key, existing);
-    if (existing !== undefined && "value" in existing && target === (globalThis as never))
-      recordHostOriginal(key, existing.value);
+    if (!Object.hasOwn(target, key)) {
+      savedAdded.push(key);
+      Object.defineProperty(target, key, descriptor);
+      return;
+    }
+    const existing = Object.getOwnPropertyDescriptor(target, key)!;
+    if (!existing.configurable) return;
+    savedReplacedKeys.push(key);
+    savedReplacedDescs.push(existing);
+    if (isGlobalThis && "value" in existing) recordHostOriginal(key, existing.value);
     Object.defineProperty(target, key, descriptor);
   };
 
-  for (const key of SELF_REFERENCES)
-    define(key, { value: target, writable: true, enumerable: true, configurable: true });
+  const selfDesc: PropertyDescriptor = { value: target, writable: true, enumerable: true, configurable: true };
+  for (let i = 0; i < SELF_REFERENCES.length; i++) define(SELF_REFERENCES[i], selfDesc);
 
   define("document", { value: window.document, writable: true, enumerable: true, configurable: true });
 
   const profile = window[$options].compat;
-  const hidden = hiddenGlobals(profile);
-  const interfaces = windowInterfaces();
-  for (const name in interfaces) {
-    if (hidden.has(name)) continue;
-    define(name, { value: interfaces[name], writable: true, enumerable: false, configurable: true });
+  const plan = profilePlan(profile);
+  const ifaceEntries = plan.interfaces;
+  for (let i = 0; i < ifaceEntries.length; i++) {
+    const entry = ifaceEntries[i];
+    define(entry[0], entry[1]);
   }
-  const optIn = optInInterfaces();
-  for (const name in optIn) {
-    if (hidden.has(name)) continue;
-    define(name, { value: optIn[name], writable: true, enumerable: false, configurable: true });
-  }
-  const restoreMembers = installCompatMembers(profile, interfaces);
+  const restoreMembers = installCompatMembers(profile, windowInterfaces());
 
   const w = window as unknown as Record<string, (...args: unknown[]) => unknown>;
-  for (const key of METHODS) {
-    if (hidden.has(key)) continue;
+  const methods = plan.methods;
+  for (let i = 0; i < methods.length; i++) {
+    const key = methods[i];
     const bound = w[key].bind(window);
     installedWindowMethods.add(bound);
     define(key, { value: bound, writable: true, enumerable: true, configurable: true });
   }
 
-  const attributes = windowAttributes();
-  // Opt-in own accessors (createWindow({ visualViewport: true })).
-  const keys = Object.hasOwn(window, "visualViewport") ? [...attributes, "visualViewport"] : attributes;
-  for (const key of keys) {
-    // An own accessor (createWindow({ visualViewport: true })) was asked for explicitly.
-    if (hidden.has(key) && !Object.hasOwn(window, key)) continue;
-    const forwardSet = hasSetter(window, key);
-    define(key, {
-      get() {
-        return (window as unknown as Record<string, unknown>)[key];
-      },
-      set: forwardSet
-        ? (value: unknown) => {
-            (window as unknown as Record<string, unknown>)[key] = value;
-          }
-        : (value: unknown) => {
-            Object.defineProperty(target, key, { value, writable: true, enumerable: true, configurable: true });
-          },
-      enumerable: true,
-      configurable: true,
-    });
+  const attributes = plan.attributes;
+  for (let i = 0; i < attributes.length; i++) {
+    const attr = attributes[i];
+    define(attr.key, attr.descriptor);
+  }
+  // Opt-in own accessor (createWindow({ visualViewport: true })) was asked for explicitly.
+  if (!plan.hasVisualViewport && Object.hasOwn(window, "visualViewport")) {
+    define("visualViewport", makeWindowAttrDescriptor("visualViewport", hasOwnSetter(window, "visualViewport")));
   }
 
   // https://html.spec.whatwg.org/#dom-document-defaultview — the WindowProxy is the host global.
@@ -207,11 +267,13 @@ export function installGlobals(window: Window, target: Record<PropertyKey, unkno
     if (!installed) return;
     installed = false;
     delete (doc as unknown as Record<string, unknown>).defaultView;
-    for (const [key, descriptor] of saved) {
-      if (descriptor === undefined) delete target[key];
-      else Object.defineProperty(target, key, descriptor);
+    for (let i = 0; i < savedAdded.length; i++) delete target[savedAdded[i]];
+    for (let i = 0; i < savedReplacedKeys.length; i++) {
+      Object.defineProperty(target, savedReplacedKeys[i], savedReplacedDescs[i]);
     }
-    saved.clear();
+    savedAdded.length = 0;
+    savedReplacedKeys.length = 0;
+    savedReplacedDescs.length = 0;
     restoreMembers();
     unshareAccessors?.();
     showDevtoolsConsole?.();

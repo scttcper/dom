@@ -23,6 +23,8 @@
 // defined at module load when jsdom-30 exposes them (the common default needs no prototype
 // changes); members only `modern` exposes are moved aside at load (deferCompatMember).
 
+import { markInterfaceTouched } from "./isolation.ts";
+
 export type CompatProfile = "jsdom-26" | "jsdom-30" | "modern";
 
 export const COMPAT_PROFILES: readonly CompatProfile[] = ["jsdom-26", "jsdom-30", "modern"];
@@ -378,13 +380,21 @@ export function installCompatMembers(profile: CompatProfile, interfaces: Record<
     if (want && !has) {
       const descriptor = deferred.get(g.key)?.descriptor ?? removed.get(g.key);
       if (descriptor === undefined) continue;
+      markInterfaceTouched(owner);
       Object.defineProperty(owner, g.member, descriptor);
-      undo.push(() => delete (owner as Record<string, unknown>)[g.member]);
+      undo.push(() => {
+        markInterfaceTouched(owner);
+        delete (owner as Record<string, unknown>)[g.member];
+      });
     } else if (!want && has) {
       const descriptor = Object.getOwnPropertyDescriptor(owner, g.member)!;
       removed.set(g.key, descriptor);
+      markInterfaceTouched(owner);
       delete (owner as Record<string, unknown>)[g.member];
-      undo.push(() => Object.defineProperty(owner, g.member, descriptor));
+      undo.push(() => {
+        markInterfaceTouched(owner);
+        Object.defineProperty(owner, g.member, descriptor);
+      });
     }
   }
   return () => {
