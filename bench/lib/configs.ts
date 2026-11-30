@@ -121,23 +121,10 @@ async function installCtrlDom(): Promise<string> {
   return "@ctrl/dom/vitest-environment";
 }
 
-/**
- * What a DOM-only workload gets: the installed DOM and nothing else. React and the testing-library
- * stack are a third of such a process's run time to import and none of what it measures.
- */
-export type DomEnv = Pick<Env, "config" | "window" | "document" | "setupPath">;
-
-/** Install the DOM. */
-export async function loadDomEnv(c: ConfigName): Promise<DomEnv> {
-  await prepare(c);
-  const { setupPath } = await installDom(c);
-  const g = globalThis as any;
-  return { config: c, window: g.window, document: g.document, setupPath };
-}
-
 /** Install the DOM and load React + the configuration's testing-library stack. */
 export async function loadEnv(c: ConfigName): Promise<Env> {
-  const env = await loadDomEnv(c);
+  await prepare(c);
+  const { setupPath } = await installDom(c);
   (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
   const React = await import("react");
   const { createRoot } = await import("react-dom/client");
@@ -148,8 +135,11 @@ export async function loadEnv(c: ConfigName): Promise<Env> {
     import(full ? "@ctrl/dom/user-event" : "@testing-library/user-event"),
     import(full ? "@ctrl/dom/jest-dom/matchers" : "@testing-library/jest-dom/matchers"),
   ]);
+  const g = globalThis as any;
   return {
-    ...env,
+    config: c,
+    window: g.window,
+    document: g.document,
     React,
     createRoot,
     act: React.act as any,
@@ -157,6 +147,7 @@ export async function loadEnv(c: ConfigName): Promise<Env> {
     rtl,
     userEvent: (ue as any).default ?? (ue as any).userEvent,
     matchers: matchers as any,
+    setupPath,
   };
 }
 
