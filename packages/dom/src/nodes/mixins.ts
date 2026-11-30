@@ -7,7 +7,7 @@
 // Implemented once here and copied onto each including prototype with `install*`.
 // TypeScript sees them through interface merging (`export interface Element extends ParentNode {}`).
 
-import { DOCUMENT_FRAGMENT_NODE, ELEMENT_NODE } from "./constants.ts";
+import { DOCUMENT_FRAGMENT_NODE, DOCUMENT_NODE, ELEMENT_NODE } from "./constants.ts";
 import type { Document } from "./Document.ts";
 import type { Element } from "./Element.ts";
 import type { Node } from "./Node.ts";
@@ -19,7 +19,7 @@ import {
   nextElementSibling,
   previousElementSibling,
 } from "./traverse.ts";
-import { move, preInsert, remove, replace, replaceAll, ensureReplaceAllValidity } from "./tree.ts";
+import { move, preInsert, remove, replace, replaceAll, ensureReplaceAllValidity, tryAppendElements } from "./tree.ts";
 import { querySelector, querySelectorAll } from "../selectors/index.ts";
 import { HTMLCollection } from "../collections/HTMLCollection.ts";
 import type { NodeList } from "../collections/NodeList.ts";
@@ -71,6 +71,17 @@ export function convertNodesIntoNode(nodes: (Node | string)[], doc: Document): N
   return fragment[$impl];
 }
 
+/**
+ * Whether a call with no nodes can return (or clear) without the general path: with any other
+ * receiver, that path is what throws (a TypeError for an object that is no node, pre-insertion
+ * validity's HierarchyRequestError for a node that cannot have children).
+ */
+function isParentNode(impl: NodeImpl | undefined): boolean {
+  if (impl === undefined) return false;
+  const type = impl.type;
+  return type === ELEMENT_NODE || type === DOCUMENT_NODE || type === DOCUMENT_FRAGMENT_NODE;
+}
+
 /** WebIDL `(Node or DOMString)`: anything that is not a Node is stringified. */
 function toNode(n: unknown, doc: Document): Node {
   if (typeof n === "object" && n !== null && $impl in n) return n as Node;
@@ -116,14 +127,26 @@ const parentNode = {
   },
   prepend(this: Node, ...nodes: (Node | string)[]): void {
     const impl = this[$impl];
+    if (nodes.length === 0 && isParentNode(impl)) return;
     preInsert(convertNodesIntoNode(nodes, impl.doc), impl, impl.first);
   },
   append(this: Node, ...nodes: (Node | string)[]): void {
+    const len = nodes.length;
     const impl = this[$impl];
+    if (len === 0 && isParentNode(impl)) return;
+    if (len === 1) {
+      preInsert(toNode(nodes[0], impl.doc)[$impl], impl, null);
+      return;
+    }
+    if (tryAppendElements(nodes, impl)) return;
     preInsert(convertNodesIntoNode(nodes, impl.doc), impl, null);
   },
   replaceChildren(this: Node, ...nodes: (Node | string)[]): void {
     const impl = this[$impl];
+    if (nodes.length === 0 && isParentNode(impl)) {
+      replaceAll(null, impl);
+      return;
+    }
     const node = convertNodesIntoNode(nodes, impl.doc);
     ensureReplaceAllValidity(node, impl);
     replaceAll(node, impl);

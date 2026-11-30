@@ -10,7 +10,7 @@
 // subsystem lazy. See installGlobals (globals.ts) for how a window becomes the test global.
 
 import { EventTarget } from "../events/EventTarget.ts";
-import { argumentsRequired, defineHidden, hideInternals } from "../webidl-runtime.ts";
+import { argumentsRequired, defineHidden } from "../webidl-runtime.ts";
 import { Event } from "../events/Event.ts";
 import { Document } from "../nodes/Document.ts";
 import { DocumentType } from "../nodes/DocumentType.ts";
@@ -281,7 +281,7 @@ export class Window extends EventTarget {
   declare [$customElements]: unknown;
   declare [$cookieJar]: CookieJar | null;
   /** MediaQueryLists with change listeners (https://drafts.csswg.org/cssom-view/#evaluate-media-queries-and-report-changes). */
-  declare [$mediaQueryLists]: Set<MediaQueryList>;
+  declare [$mediaQueryLists]: Set<MediaQueryList> | null;
   declare [$tasks]: Set<PendingTask> | null;
   /** Host timers created through setTimeout/setInterval of this window or its installed global (window/timers.ts). */
   declare [$timers]: TimerList | null;
@@ -349,7 +349,6 @@ export class Window extends EventTarget {
     // Join eagerly so storage events reach tabs and frames before their first storage access.
     const storageParent = nested?.parent ?? options.shareStorageWith;
     if (storageParent !== undefined) this[$shed] = new StoragePeer(this, storageParent._storageShed);
-    this[$mediaQueryLists] = new Set();
     this[$frameTime] = -1;
     this[$frameId] = 0;
     this[$idleId] = 0;
@@ -395,12 +394,6 @@ export class Window extends EventTarget {
       html.appendChild(doc.createElement("body"));
       doc.appendChild(html);
     }
-    // One window per test file, so hiding its internals costs nothing: Jest's diff printer walks
-    // enumerable own keys (symbols included) of failing expectations' values, and a walk that
-    // reached the window would continue into the host global and crash on `process`
-    // (read-only `versions`) instead of printing the diff. Nodes reach the window through their
-    // document, which hides its internals the same way.
-    hideInternals(this);
   }
 
   // --- WindowProxy self references (https://html.spec.whatwg.org/#dom-window) ---------------
@@ -525,14 +518,14 @@ export class Window extends EventTarget {
   }
   set innerWidth(value: number) {
     this[$innerWidth] = value;
-    if (this[$mediaQueryLists].size !== 0) reportMediaQueryChanges(this);
+    if (this[$mediaQueryLists]?.size) reportMediaQueryChanges(this);
   }
   get innerHeight(): number {
     return this[$innerHeight];
   }
   set innerHeight(value: number) {
     this[$innerHeight] = value;
-    if (this[$mediaQueryLists].size !== 0) reportMediaQueryChanges(this);
+    if (this[$mediaQueryLists]?.size) reportMediaQueryChanges(this);
   }
   get outerWidth(): number {
     return this[$innerWidth];
@@ -545,7 +538,7 @@ export class Window extends EventTarget {
   }
   set devicePixelRatio(value: number) {
     this[$devicePixelRatio] = value;
-    if (this[$mediaQueryLists].size !== 0) reportMediaQueryChanges(this);
+    if (this[$mediaQueryLists]?.size) reportMediaQueryChanges(this);
   }
   get screenX(): number {
     return 0;
@@ -890,7 +883,8 @@ export class Window extends EventTarget {
     this[$runningFrame] = null;
     this[$frameTask] = null;
     this[$idleCallbacks] = null;
-    this[$mediaQueryLists].clear();
+    this[$mediaQueryLists]?.clear();
+    this[$mediaQueryLists] = null;
     this[$shed]?.leave();
     if (this[$childWindows] !== null) {
       for (const child of this[$childWindows]) child.close();
@@ -1014,7 +1008,7 @@ function scrollWindow(self: Window, x?: number | { left?: number; top?: number; 
 function resizeWindow(self: Window, width: number, height: number): void {
   self[$innerWidth] = width;
   self[$innerHeight] = height;
-  if (self[$mediaQueryLists].size !== 0) reportMediaQueryChanges(self);
+  if (self[$mediaQueryLists]?.size) reportMediaQueryChanges(self);
   self.dispatchEvent(new Event("resize"));
 }
 

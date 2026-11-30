@@ -9,6 +9,7 @@
 import type { Document } from "./Document.ts";
 import type { Element } from "./Element.ts";
 import type { NodeImpl } from "./NodeImpl.ts";
+import { setPendingTag } from "./tags.ts";
 import { $impl } from "../keys.ts";
 
 export type ElementConstructor = new (
@@ -18,10 +19,17 @@ export type ElementConstructor = new (
   prefix: string | null,
 ) => Element;
 
+export type HtmlTagFactory = (doc: Document, localName: string, tag: number) => Element;
+
 let lookup: ((localName: string, ns: string | null) => ElementConstructor) | null = null;
+let htmlFactory: HtmlTagFactory | null = null;
 
 export function setElementClassLookup(fn: (localName: string, ns: string | null) => ElementConstructor): void {
   lookup = fn;
+}
+
+export function setHtmlTagFactory(fn: HtmlTagFactory): void {
+  htmlFactory = fn;
 }
 
 /** Create an element wrapper of the right interface for (namespace, localName) and return its impl. */
@@ -33,6 +41,18 @@ export function createElementImpl(
 ): NodeImpl {
   const Ctor = lookup!(localName, ns);
   return new Ctor(doc, localName, ns, prefix)[$impl];
+}
+
+/** Fast path for known HTML tags (`tag !== 0`) returning the wrapper directly (Document.createElement). */
+export function createHtmlWrapperByTag(doc: Document, localName: string, tag: number): Element {
+  setPendingTag(tag);
+  return htmlFactory!(doc, localName, tag);
+}
+
+/** Fast path for known HTML tags (`tag !== 0`) returning NodeImpl (parser and clone). */
+export function createHtmlElementByTag(doc: Document, localName: string, tag: number): NodeImpl {
+  setPendingTag(tag);
+  return htmlFactory!(doc, localName, tag)[$impl];
 }
 
 // --- custom elements (installed by html/custom-elements.ts) --------------------------------

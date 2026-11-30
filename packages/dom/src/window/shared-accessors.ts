@@ -106,7 +106,8 @@ export function shareAccessors(O: ObjectConstructor): () => void {
     // its own per call.
     const wrapper = {
       defineProperty<T>(o: T, key: PropertyKey, desc: PropertyDescriptor & ThisType<unknown>): T {
-        return defineProperty(o, key, sharedAccessor(o, key, desc));
+        if (key === "key" || key === "value" || key === "checked") desc = sharedAccessor(o, key, desc);
+        return defineProperty(o, key, desc);
       },
     }.defineProperty;
     Object.defineProperty(O, "defineProperty", { ...original, value: wrapper });

@@ -4,6 +4,7 @@
 import {
   F_ARIA_ATTRS,
   F_ATTR_HOOK,
+  F_CLASS_ATTR,
   F_CONNECTED,
   F_CONTENTEDITABLE_ATTR,
   F_DATA_ATTRS,
@@ -222,6 +223,7 @@ export function prefixFlag(localName: string): number {
       if (localName === "role") return F_ROLE_ATTR;
       break;
     case 5:
+      if (localName === "class") return F_CLASS_ATTR;
       if (localName === "inert") return F_INERT_ATTR;
       break;
     case 6:
@@ -276,10 +278,35 @@ export function hasAttr(el: NodeImpl, lowerName: string): boolean {
   return attr(el, lowerName) !== null;
 }
 
+const SP_ID = 1;
+const SP_CLASS = 2;
+const SP_STYLE = 4;
+const SP_NAME = 8;
+const SP_FORM = 16;
+
+function specialAttr(name: string): number {
+  switch (name) {
+    case "id":
+      return SP_ID;
+    case "class":
+      return SP_CLASS;
+    case "style":
+      return SP_STYLE;
+    case "name":
+      return SP_NAME;
+    case "form":
+      return SP_FORM;
+    default:
+      return 0;
+  }
+}
+
 interface AttrNameMeta {
   lower: string;
   lowerFlag: number;
   exactFlag: number;
+  lowerSpecial: number;
+  exactSpecial: number;
 }
 
 // Only strings are retained: repeated property setting reuses validated, normalized names and presence flags.
@@ -294,16 +321,59 @@ export function setAttribute(el: NodeImpl, qualifiedName: string, value: string)
     }
     const lower = asciiLowercase(qualifiedName);
     const lowerFlag = prefixFlag(lower);
-    meta = { lower, lowerFlag, exactFlag: lower === qualifiedName ? lowerFlag : prefixFlag(qualifiedName) };
+    const lowerSpecial = specialAttr(lower);
+    const same = lower === qualifiedName;
+    meta = {
+      lower,
+      lowerFlag,
+      exactFlag: same ? lowerFlag : prefixFlag(qualifiedName),
+      lowerSpecial,
+      exactSpecial: same ? lowerSpecial : specialAttr(qualifiedName),
+    };
     if (attributeNames.size === 1024) attributeNames.clear();
     attributeNames.set(qualifiedName, meta);
   }
   const html = (el.flags & F_HTML) !== 0;
   const name = html ? meta.lower : qualifiedName;
-  const existing = findAttributeByName(el, name);
-  if (existing === null)
+  const special = html ? meta.lowerSpecial : meta.exactSpecial;
+  const attrs = el.attrs;
+  let existing: AttrRecord | null = null;
+  if (attrs !== null) {
+    if (special === SP_STYLE && (el.flags & F_STYLE_DIRTY) !== 0) syncStyleAttribute(el);
+    for (let i = 0; i < attrs.length; i++) {
+      const a = attrs[i];
+      const r = a.rare;
+      if ((r === null ? a.localName : r.name) === name) {
+        existing = a;
+        break;
+      }
+    }
+  }
+  if (existing === null) {
     appendAttributeWithFlag(el, new AttrRecord(name, value, null, null), html ? meta.lowerFlag : meta.exactFlag);
-  else changeAttribute(el, existing, value);
+    return;
+  }
+  // Fast update path for plain / class attributes with no namespace, observers, slots, or element hooks.
+  if (
+    existing.rare === null &&
+    (special === 0 || special === SP_CLASS) &&
+    activeObservers === 0 &&
+    slotAssignmentActive === 0 &&
+    (el.flags & F_ATTR_HOOK) === 0 &&
+    !ceReactionsPending
+  ) {
+    existing.value = value;
+    if (special === SP_CLASS) {
+      el.classes = null;
+      el.doc[$version]++;
+    } else {
+      const doc = el.doc;
+      doc[$version]++;
+      if (styleRecordsCached && styleBlindAttribute(doc, name)) doc[$benign]++;
+    }
+    return;
+  }
+  changeAttribute(el, existing, value);
 }
 
 /** https://dom.spec.whatwg.org/#concept-element-attributes-change */
@@ -430,9 +500,10 @@ export function findAttributeByLocalName(el: NodeImpl, localName: string): AttrR
  * it matches by namespace and local name, so a namespaced attribute with the same local name is
  * left alone (as in jsdom), and the name needs neither validation nor lowercasing.
  */
-export function setAttributeValue(el: NodeImpl, localName: string, value: string): void {
+export function setAttributeValue(el: NodeImpl, localName: string, value: string, flag?: number): void {
   const existing = findAttributeByLocalName(el, localName);
-  if (existing === null) appendAttribute(el, new AttrRecord(localName, value, null, null));
+  if (existing === null)
+    appendAttributeWithFlag(el, new AttrRecord(localName, value, null, null), flag ?? prefixFlag(localName));
   else changeAttribute(el, existing, value);
 }
 
@@ -569,6 +640,50 @@ export function appendAttributeDetached(
 }
 
 /**
+ * Parser bulk fast path with precomputed tokenizer attribute ids & prefix flags: avoids
+ * `prefixFlag()` and string comparisons for interned HTML attributes.
+ */
+export function setParsedAttributesDetached(
+  el: NodeImpl,
+  names: string[],
+  values: string[],
+  attrIds: number[],
+  attrFlags: Uint32Array,
+  idAttrId: number,
+  styleAttrId: number,
+  disabledAttrId: number,
+  count: number,
+): void {
+  const list: AttrRecord[] = new Array(count);
+  let flags = el.flags;
+  let formAttr = false;
+  for (let i = 0; i < count; i++) {
+    const localName = names[i];
+    const value = values[i];
+    list[i] = new AttrRecord(localName, value, null, null);
+    const aid = attrIds[i];
+    const flag = aid !== 0 ? attrFlags[aid] : prefixFlag(localName);
+    if (flag !== 0) {
+      flags |= flag;
+      if (flag === F_FORM_ATTR) formAttr = true;
+    }
+    if (aid === idAttrId) {
+      el.id = value;
+    } else if (aid === styleAttrId) {
+      if (value !== "" && (flags & F_HAS_STYLE_ATTR) === 0) {
+        flags |= F_HAS_STYLE_ATTR;
+        noteInlineStyle(el.doc, 1);
+      }
+    } else if (aid === disabledAttrId && el.tag === T.fieldset) {
+      el.doc[$disabledFieldsetSeen] = true;
+    }
+  }
+  el.flags = flags;
+  if (formAttr) el.doc[$formAttrSeen] = true;
+  el.attrs = list;
+}
+
+/**
  * Parser bulk fast path: populate `count` null-namespace attributes on a freshly created
  * detached element in one exact-length array allocation (avoids O(count^2) copies in `addRecord`).
  */
@@ -604,22 +719,27 @@ const classTokenCache = new Map<string, readonly string[]>();
 
 /** Class attribute split on ASCII whitespace, cached until the class attribute changes. */
 export function classTokens(el: NodeImpl): readonly string[] {
+  if ((el.flags & F_CLASS_ATTR) === 0) return EMPTY;
   let c = el.classes;
   if (c !== null) return c;
   const value = attr(el, "class");
   if (value === null || value === "") {
     c = EMPTY;
   } else {
-    let cached = classTokenCache.get(value);
-    if (cached === undefined) {
-      cached = splitOnAsciiWhitespace(value);
-      if (classTokenCache.size >= 2048) classTokenCache.clear();
-      classTokenCache.set(value, cached);
-    }
-    c = cached;
+    c = classTokensFromValue(value);
   }
   el.classes = c;
   return c;
+}
+
+export function classTokensFromValue(value: string): readonly string[] {
+  let cached = classTokenCache.get(value);
+  if (cached === undefined) {
+    cached = splitOnAsciiWhitespace(value);
+    if (classTokenCache.size >= 2048) classTokenCache.clear();
+    classTokenCache.set(value, cached);
+  }
+  return cached;
 }
 
 /** https://infra.spec.whatwg.org/#split-on-ascii-whitespace (ordered set semantics NOT applied). */

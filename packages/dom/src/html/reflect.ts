@@ -21,7 +21,7 @@
 // Used by every element interface in src/html (including src/html/forms).
 
 import type { NodeImpl } from "../nodes/NodeImpl.ts";
-import { setAttributeValue, removeAttributeByLocalName, isAsciiWhitespace } from "../nodes/attributes.ts";
+import { setAttributeValue, removeAttributeByLocalName, isAsciiWhitespace, prefixFlag } from "../nodes/attributes.ts";
 import { DOMTokenList } from "../collections/DOMTokenList.ts";
 import {} from "../nodes/constants.ts";
 import { $impl } from "../keys.ts";
@@ -44,8 +44,8 @@ export function contentAttr(el: NodeImpl, localName: string): string | null {
 }
 
 /** https://dom.spec.whatwg.org/#concept-element-attributes-set-value (null namespace). */
-export function setContentAttr(el: NodeImpl, localName: string, value: string): void {
-  setAttributeValue(el, localName, value);
+export function setContentAttr(el: NodeImpl, localName: string, value: string, flag?: number): void {
+  setAttributeValue(el, localName, value, flag);
 }
 
 /** https://dom.spec.whatwg.org/#concept-element-attributes-remove-by-namespace (null namespace). */
@@ -144,6 +144,7 @@ function indexSizeError(message: string): DOMException {
 /** DOMString reflection. */
 export function str(C: Ctor, list: string): void {
   for (const [idl, content] of names(list)) {
+    const flag = prefixFlag(content);
     defineAccessor(
       C,
       idl,
@@ -151,7 +152,7 @@ export function str(C: Ctor, list: string): void {
         return contentAttr(this[$impl], content) ?? "";
       },
       function (v) {
-        setContentAttr(this[$impl], content, String(v));
+        setAttributeValue(this[$impl], content, String(v), flag);
       },
     );
   }
@@ -160,6 +161,7 @@ export function str(C: Ctor, list: string): void {
 /** `[LegacyNullToEmptyString] DOMString` reflection: setting null stores "". */
 export function strNullEmpty(C: Ctor, list: string): void {
   for (const [idl, content] of names(list)) {
+    const flag = prefixFlag(content);
     defineAccessor(
       C,
       idl,
@@ -167,7 +169,7 @@ export function strNullEmpty(C: Ctor, list: string): void {
         return contentAttr(this[$impl], content) ?? "";
       },
       function (v) {
-        setContentAttr(this[$impl], content, v === null ? "" : String(v));
+        setAttributeValue(this[$impl], content, v === null ? "" : String(v), flag);
       },
     );
   }
@@ -176,6 +178,7 @@ export function strNullEmpty(C: Ctor, list: string): void {
 /** Nullable DOMString reflection (`DOMString?`): null when absent; setting null removes. */
 export function nullableStr(C: Ctor, list: string): void {
   for (const [idl, content] of names(list)) {
+    const flag = prefixFlag(content);
     defineAccessor(
       C,
       idl,
@@ -184,7 +187,7 @@ export function nullableStr(C: Ctor, list: string): void {
       },
       function (v) {
         if (v === null || v === undefined) removeContentAttr(this[$impl], content);
-        else setContentAttr(this[$impl], content, String(v));
+        else setAttributeValue(this[$impl], content, String(v), flag);
       },
     );
   }
@@ -193,6 +196,7 @@ export function nullableStr(C: Ctor, list: string): void {
 /** boolean reflection: true iff the attribute is present. */
 export function bool(C: Ctor, list: string): void {
   for (const [idl, content] of names(list)) {
+    const flag = prefixFlag(content);
     defineAccessor(
       C,
       idl,
@@ -200,7 +204,7 @@ export function bool(C: Ctor, list: string): void {
         return contentAttr(this[$impl], content) !== null;
       },
       function (v) {
-        if (v) setContentAttr(this[$impl], content, "");
+        if (v) setAttributeValue(this[$impl], content, "", flag);
         else removeContentAttr(this[$impl], content);
       },
     );
@@ -210,6 +214,7 @@ export function bool(C: Ctor, list: string): void {
 /** USVString URL reflection: resolved against the document base URL, raw value on failure. */
 export function url(C: Ctor, list: string): void {
   for (const [idl, content] of names(list)) {
+    const flag = prefixFlag(content);
     defineAccessor(
       C,
       idl,
@@ -220,7 +225,7 @@ export function url(C: Ctor, list: string): void {
         return resolveURL(impl, v) ?? v;
       },
       function (v) {
-        setContentAttr(this[$impl], content, String(v));
+        setAttributeValue(this[$impl], content, String(v), flag);
       },
     );
   }

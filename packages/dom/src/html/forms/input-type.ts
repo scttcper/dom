@@ -6,6 +6,8 @@
 
 import type { NodeImpl } from "../../nodes/NodeImpl.ts";
 import { asciiLowercase, attr } from "../../nodes/attributes.ts";
+import { $control } from "../../keys.ts";
+import type { ControlState } from "./control-state.ts";
 
 export const I_HIDDEN = 0;
 export const I_TEXT = 1;
@@ -51,9 +53,16 @@ export function inputTypeFromAttr(value: string | null): number {
   return TYPE_IDS.get(asciiLowercase(value)) ?? I_TEXT;
 }
 
-/** The input element's current type state. */
+/** The input element's current type state, cached on ControlState and invalidated on `type` changes. */
 export function inputType(impl: NodeImpl): number {
-  return inputTypeFromAttr(attr(impl, "type"));
+  const ctrl = (impl.node as unknown as { [$control]?: ControlState })[$control];
+  if (ctrl === undefined) return inputTypeFromAttr(attr(impl, "type"));
+  let t = ctrl.type;
+  if (t === -1) {
+    t = inputTypeFromAttr(attr(impl, "type"));
+    ctrl.type = t;
+  }
+  return t;
 }
 
 // Value modes — https://html.spec.whatwg.org/#dom-input-value

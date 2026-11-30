@@ -115,12 +115,12 @@ const S_PI_QUESTIONABLE = 73;
 
 /** Attribute names interned by the tokenizer (no tree-builder meaning). */
 // oxfmt-ignore
-const ATTR_NAMES: string[] = [
+export const ATTR_NAMES: string[] = [
   "",
   "id", "class", "style", "type", "name", "value", "href", "src", "alt", "title", "role", "for",
   "placeholder", "disabled", "checked", "selected", "readonly", "required", "multiple", "hidden",
   "tabindex", "lang", "dir", "width", "height", "action", "method", "target", "rel", "content",
-  "charset", "colspan", "rowspan", "data-testid", "aria-label", "aria-labelledby",
+  "charset", "colspan", "rowspan", "data-testid", "data-id", "aria-label", "aria-labelledby",
   "aria-describedby", "aria-hidden", "aria-expanded", "aria-selected", "aria-checked",
   "aria-pressed", "aria-disabled", "aria-controls", "aria-live", "aria-current", "aria-haspopup",
   "aria-invalid", "aria-required", "aria-valuenow", "aria-valuemin", "aria-valuemax",
@@ -142,22 +142,28 @@ const ATTR_NAMES: string[] = [
 const TABLE_MASK = 1023;
 const tagTable = new Int32Array(TABLE_MASK + 1);
 const attrTable = new Int32Array(TABLE_MASK + 1);
+const tagHashes = new Int32Array(TAG_NAMES.length);
+const attrHashes = new Int32Array(ATTR_NAMES.length);
 
+// Base 131: every 1..4-char ASCII name (chars in 1..127) fits losslessly below 2^31
+// (127 * (131^3 + 131^2 + 131 + 1) = 287,703,768), so hash+length equality is exact without rescanning.
 function hashName(s: string): number {
   let h = 0;
-  for (let i = 0; i < s.length; i++) h = (Math.imul(h, 31) + s.charCodeAt(i)) | 0;
+  for (let i = 0; i < s.length; i++) h = (Math.imul(h, 131) + s.charCodeAt(i)) | 0;
   return h;
 }
 
-function fillTable(table: Int32Array, names: string[]): void {
+function fillTable(table: Int32Array, hashes: Int32Array, names: string[]): void {
   for (let i = 1; i < names.length; i++) {
-    let slot = hashName(names[i]) & TABLE_MASK;
+    const h = hashName(names[i]);
+    hashes[i] = h;
+    let slot = h & TABLE_MASK;
     while (table[slot] !== 0) slot = (slot + 1) & TABLE_MASK;
     table[slot] = i;
   }
 }
-fillTable(tagTable, TAG_NAMES);
-fillTable(attrTable, ATTR_NAMES);
+fillTable(tagTable, tagHashes, TAG_NAMES);
+fillTable(attrTable, attrHashes, ATTR_NAMES);
 
 /** ASCII lowercase (spec "ASCII lowercase": only A-Z change) with U+0000 → U+FFFD. */
 function fixName(s: string): string {
@@ -180,7 +186,7 @@ function isAsciiAlnum(c: number): boolean {
 }
 
 function isWs(c: number): boolean {
-  return c === 32 || c === 10 || c === 9 || c === 12;
+  return c <= 32 && (c === 32 || c === 10 || c === 9 || c === 12);
 }
 
 function lower(c: number): number {
@@ -238,6 +244,8 @@ export class Tokenizer {
   declare selfClosing: boolean;
   declare attrNames: string[];
   declare attrValues: string[];
+  /** Interned attribute id in ATTR_NAMES (0 if not interned). */
+  declare attrIds: number[];
   declare attrCount: number;
   /** Comment / PI data. */
   declare data: string;
@@ -278,6 +286,7 @@ export class Tokenizer {
     this.selfClosing = false;
     this.attrNames = [];
     this.attrValues = [];
+    this.attrIds = [];
     this.attrCount = 0;
     this.data = "";
     this.hasName = false;
@@ -325,6 +334,7 @@ export class Tokenizer {
     this.valueBuf = "";
     this.attrNames.length = 0;
     this.attrValues.length = 0;
+    this.attrIds.length = 0;
     this.attrCount = 0;
   }
 
@@ -352,21 +362,38 @@ export class Tokenizer {
    * first, as a separate TK_CHARS token).
    */
   private emit(type: number, textEnd: number): void {
-    this.flushRaw(textEnd);
-    if (this.textBuf.length !== 0) {
-      this.text = this.textBuf;
-      this.textBuf = "";
-      this.type = TK_CHARS;
-      this.pendingType = type;
-    } else {
-      this.type = type;
+    const start = this.textStart;
+    if (this.textBuf.length === 0) {
+      this.textStart = -1;
+      if (start >= 0 && textEnd > start) {
+        this.text = this.src.slice(start, textEnd);
+        this.type = TK_CHARS;
+        this.pendingType = type;
+      } else {
+        this.type = type;
+      }
+      return;
     }
+    this.flushRaw(textEnd);
+    this.text = this.textBuf;
+    this.textBuf = "";
+    this.type = TK_CHARS;
+    this.pendingType = type;
   }
 
   /** Emit the pending character run now (if any). Returns true if a token was emitted. */
   private emitTextNow(end: number): boolean {
+    const start = this.textStart;
+    if (this.textBuf.length === 0) {
+      this.textStart = -1;
+      if (start >= 0 && end > start) {
+        this.text = this.src.slice(start, end);
+        this.type = TK_CHARS;
+        return true;
+      }
+      return false;
+    }
     this.flushRaw(end);
-    if (this.textBuf.length === 0) return false;
     this.text = this.textBuf;
     this.textBuf = "";
     this.type = TK_CHARS;
@@ -376,26 +403,33 @@ export class Tokenizer {
   // --- names ---------------------------------------------------------------------------
 
   private finishTagName(end: number): void {
+    const src = this.src;
     const start = this.nameStart;
     const n = end - start;
-    let slot = this.nameHash & TABLE_MASK;
+    const h = this.nameHash;
+    let slot = h & TABLE_MASK;
     if (!this.nameFix) {
       for (;;) {
         const id = tagTable[slot];
         if (id === 0) break;
-        const known = TAG_NAMES[id];
-        if (known.length === n && this.src.startsWith(known, start)) {
-          this.name = known;
-          this.tagId = id;
-          return;
+        if (tagHashes[id] === h) {
+          const known = TAG_NAMES[id];
+          if (
+            known.length === n &&
+            (n <= 4 || (n === 5 ? src.charCodeAt(start) === known.charCodeAt(0) : src.startsWith(known, start)))
+          ) {
+            this.name = known;
+            this.tagId = id;
+            return;
+          }
         }
         slot = (slot + 1) & TABLE_MASK;
       }
-      this.name = this.src.slice(start, end);
+      this.name = src.slice(start, end);
       this.tagId = 0;
       return;
     }
-    const fixed = fixName(this.src.slice(start, end));
+    const fixed = fixName(src.slice(start, end));
     for (;;) {
       const id = tagTable[slot];
       if (id === 0) break;
@@ -412,42 +446,63 @@ export class Tokenizer {
 
   /** Commit the attribute name src[nameStart, end); drops duplicates (parse error). */
   private finishAttrName(end: number): void {
+    const src = this.src;
     const start = this.nameStart;
     const n = end - start;
     let name = "";
-    let slot = this.nameHash & TABLE_MASK;
-    let found = false;
+    let attrId = 0;
+    const h = this.nameHash;
+    let slot = h & TABLE_MASK;
     if (!this.nameFix) {
       for (;;) {
         const id = attrTable[slot];
         if (id === 0) break;
-        const known = ATTR_NAMES[id];
-        if (known.length === n && this.src.startsWith(known, start)) {
-          name = known;
-          found = true;
+        if (attrHashes[id] === h) {
+          const known = ATTR_NAMES[id];
+          if (
+            known.length === n &&
+            (n <= 4 || (n === 5 ? src.charCodeAt(start) === known.charCodeAt(0) : src.startsWith(known, start)))
+          ) {
+            name = known;
+            attrId = id;
+            break;
+          }
+        }
+        slot = (slot + 1) & TABLE_MASK;
+      }
+      if (attrId === 0) name = src.slice(start, end);
+    } else {
+      name = fixName(src.slice(start, end));
+      for (;;) {
+        const id = attrTable[slot];
+        if (id === 0) break;
+        if (ATTR_NAMES[id] === name) {
+          name = ATTR_NAMES[id];
+          attrId = id;
           break;
         }
         slot = (slot + 1) & TABLE_MASK;
       }
-      if (!found) name = this.src.slice(start, end);
-    } else {
-      name = fixName(this.src.slice(start, end));
     }
     const names = this.attrNames;
     const count = this.attrCount;
-    for (let i = 0; i < count; i++) {
-      if (names[i] === name) {
-        this.dropAttr = true;
-        return;
+    if (count !== 0) {
+      for (let i = 0; i < count; i++) {
+        if (names[i] === name) {
+          this.dropAttr = true;
+          return;
+        }
       }
     }
     this.dropAttr = false;
     if (count < names.length) {
       names[count] = name;
       this.attrValues[count] = "";
+      this.attrIds[count] = attrId;
     } else {
       names.push(name);
       this.attrValues.push("");
+      this.attrIds.push(attrId);
     }
     this.attrCount = count + 1;
   }
@@ -654,56 +709,478 @@ export class Tokenizer {
     if (this.type === TK_EOF) return TK_EOF;
     this.textHasNull = false;
     this.type = TK_NONE;
-    while (this.type === TK_NONE) this.step();
+    const src = this.src;
+    const len = this.len;
+    while (this.type === TK_NONE) {
+      switch (this.state) {
+        // https://html.spec.whatwg.org/#data-state
+        case S_DATA: {
+          let pos = this.pos;
+          for (;;) {
+            if (pos >= len) {
+              this.pos = pos;
+              this.emit(TK_EOF, len);
+              return this.type;
+            }
+            const c = src.charCodeAt(pos);
+            if (c === 60) {
+              if (this.textStart < 0) this.textStart = pos;
+              this.tagStart = pos;
+              const p1 = pos + 1;
+              if (p1 < len) {
+                const c1 = src.charCodeAt(p1);
+                if (c1 >= 97 && c1 <= 122) {
+                  this.isEndTag = false;
+                  this.selfClosing = false;
+                  this.attrCount = 0;
+                  this.nameStart = p1;
+                  this.nameHash = c1;
+                  this.nameFix = false;
+                  this.pos = p1 + 1;
+                  this.state = S_TAG_NAME;
+                  break;
+                }
+                if (c1 >= 65 && c1 <= 90) {
+                  this.isEndTag = false;
+                  this.selfClosing = false;
+                  this.attrCount = 0;
+                  this.nameStart = p1;
+                  this.nameHash = c1 + 32;
+                  this.nameFix = true;
+                  this.pos = p1 + 1;
+                  this.state = S_TAG_NAME;
+                  break;
+                }
+                if (c1 === 47 && p1 + 1 < len) {
+                  const p2 = p1 + 1;
+                  const c2 = src.charCodeAt(p2);
+                  if (c2 >= 97 && c2 <= 122) {
+                    this.isEndTag = true;
+                    this.selfClosing = false;
+                    this.attrCount = 0;
+                    this.nameStart = p2;
+                    this.nameHash = c2;
+                    this.nameFix = false;
+                    this.pos = p2 + 1;
+                    this.state = S_TAG_NAME;
+                    break;
+                  }
+                  if (c2 >= 65 && c2 <= 90) {
+                    this.isEndTag = true;
+                    this.selfClosing = false;
+                    this.attrCount = 0;
+                    this.nameStart = p2;
+                    this.nameHash = c2 + 32;
+                    this.nameFix = true;
+                    this.pos = p2 + 1;
+                    this.state = S_TAG_NAME;
+                    break;
+                  }
+                }
+              }
+              this.pos = p1;
+              this.state = S_TAG_OPEN;
+              break;
+            }
+            if (c === 38) {
+              this.pos = pos + 1;
+              const r = this.charRef(false);
+              if (r !== null) {
+                this.appendText(r, pos);
+                pos = this.pos;
+              } else {
+                if (this.textStart < 0) this.textStart = pos;
+                pos++;
+              }
+              continue;
+            }
+            if (this.textStart < 0) this.textStart = pos;
+            if (c === 0) this.textHasNull = true;
+            pos++;
+            // Fast scan of ordinary characters.
+            while (pos < len) {
+              const d = src.charCodeAt(pos);
+              if (d <= 60 && (d === 60 || d === 38 || d === 0)) break;
+              pos++;
+            }
+          }
+          break;
+        }
+
+        // https://html.spec.whatwg.org/#tag-open-state
+        case S_TAG_OPEN: {
+          const c = this.pos < len ? src.charCodeAt(this.pos) : -1;
+          if (c === 33) {
+            this.pos++;
+            this.state = S_MARKUP_DECLARATION_OPEN;
+          } else if (c === 47) {
+            this.pos++;
+            this.state = S_END_TAG_OPEN;
+          } else if (isAsciiAlpha(c)) {
+            this.newTag(false);
+            this.state = S_TAG_NAME;
+          } else if (c === 63) {
+            if (this.processingInstructions) {
+              this.tempBuf = "";
+              this.pos++;
+              this.state = S_PI_OPEN;
+            } else {
+              // unexpected-question-mark-instead-of-tag-name: bogus comment including the "?".
+              this.data = "";
+              this.state = S_BOGUS_COMMENT;
+            }
+          } else {
+            // eof-before-tag-name / invalid-first-character-of-tag-name: "<" is text.
+            this.state = S_DATA;
+          }
+          break;
+        }
+
+        // https://html.spec.whatwg.org/#end-tag-open-state
+        case S_END_TAG_OPEN: {
+          const c = this.pos < len ? src.charCodeAt(this.pos) : -1;
+          if (isAsciiAlpha(c)) {
+            this.newTag(true);
+            this.state = S_TAG_NAME;
+          } else if (c === 62) {
+            // missing-end-tag-name: "</>" is dropped.
+            this.flushRaw(this.tagStart);
+            this.pos++;
+            this.state = S_DATA;
+          } else if (c === -1) {
+            this.state = S_DATA; // "</" is text
+          } else {
+            this.data = "";
+            this.state = S_BOGUS_COMMENT;
+          }
+          break;
+        }
+
+        // https://html.spec.whatwg.org/#tag-name-state
+        case S_TAG_NAME: {
+          let pos = this.pos;
+          let h = this.nameHash;
+          for (;;) {
+            if (pos >= len) {
+              this.pos = pos;
+              this.eofInTag();
+              break;
+            }
+            const c = src.charCodeAt(pos);
+            if (c >= 97 && c <= 122) {
+              h = (Math.imul(h, 131) + c) | 0;
+              pos++;
+              continue;
+            }
+            if (c === 62 || c === 47 || isWs(c)) {
+              this.nameHash = h;
+              this.finishTagName(pos);
+              this.pos = pos + 1;
+              if (c === 62) {
+                this.emitTag();
+                return this.type;
+              }
+              this.state = c === 47 ? S_SELF_CLOSING_START_TAG : S_BEFORE_ATTR_NAME;
+              break;
+            }
+            if ((c >= 65 && c <= 90) || c === 0) {
+              this.nameFix = true;
+              h = (Math.imul(h, 131) + (c === 0 ? 0xfffd : c + 32)) | 0;
+            } else {
+              if (c >= 128) this.nameFix = true;
+              h = (Math.imul(h, 131) + c) | 0;
+            }
+            pos++;
+          }
+          break;
+        }
+
+        // https://html.spec.whatwg.org/#before-attribute-name-state
+        case S_BEFORE_ATTR_NAME: {
+          let pos = this.pos;
+          while (pos < len && isWs(src.charCodeAt(pos))) pos++;
+          this.pos = pos;
+          const c = pos < len ? src.charCodeAt(pos) : -1;
+          if (c === 47 || c === 62 || c === -1) {
+            this.state = S_AFTER_ATTR_NAME;
+            break;
+          }
+          // unexpected-equals-sign-before-attribute-name: "=" starts the name.
+          this.nameStart = pos;
+          if (c === 0 || (c >= 65 && c <= 90)) {
+            this.nameFix = true;
+            this.nameHash = c === 0 ? 0xfffd : c + 32;
+          } else {
+            this.nameFix = c >= 128;
+            this.nameHash = c;
+          }
+          this.pos = pos + 1;
+          this.state = S_ATTR_NAME;
+          break;
+        }
+
+        // https://html.spec.whatwg.org/#attribute-name-state
+        case S_ATTR_NAME: {
+          let pos = this.pos;
+          let h = this.nameHash;
+          for (;;) {
+            const c = pos < len ? src.charCodeAt(pos) : -1;
+            if ((c >= 97 && c <= 122) || c === 45) {
+              h = (Math.imul(h, 131) + c) | 0;
+              pos++;
+              continue;
+            }
+            if (c === 61) {
+              this.nameHash = h;
+              this.finishAttrName(pos);
+              pos++;
+              // Fast path for `="value"` / `='value'` without entities or NUL.
+              if (pos < len) {
+                const q = src.charCodeAt(pos);
+                if (q === 34 || q === 39) {
+                  const vStart = ++pos;
+                  for (;;) {
+                    if (pos >= len) {
+                      this.pos = pos;
+                      this.eofInTag();
+                      break;
+                    }
+                    const vc = src.charCodeAt(pos);
+                    if (vc === q) {
+                      if (!this.dropAttr && pos > vStart) this.attrValues[this.attrCount - 1] = src.slice(vStart, pos);
+                      pos++;
+                      const nc = pos < len ? src.charCodeAt(pos) : -1;
+                      if (nc === 62) {
+                        this.pos = pos + 1;
+                        this.emitTag();
+                        return this.type;
+                      }
+                      if (isWs(nc)) {
+                        this.pos = pos + 1;
+                        this.state = S_BEFORE_ATTR_NAME;
+                      } else {
+                        this.pos = pos;
+                        this.state = S_AFTER_ATTR_VALUE_QUOTED;
+                      }
+                      break;
+                    }
+                    if (vc === 38 || vc === 0) {
+                      this.valueStart = vStart;
+                      this.valueBuf = "";
+                      this.pos = pos;
+                      this.state = q === 34 ? S_ATTR_VALUE_DQ : S_ATTR_VALUE_SQ;
+                      break;
+                    }
+                    pos++;
+                  }
+                  break;
+                }
+              }
+              this.pos = pos;
+              this.state = S_BEFORE_ATTR_VALUE;
+              break;
+            }
+            if (c === -1 || isWs(c) || c === 47 || c === 62) {
+              this.nameHash = h;
+              this.finishAttrName(pos);
+              this.pos = pos;
+              this.state = S_AFTER_ATTR_NAME;
+              break;
+            }
+            if ((c >= 65 && c <= 90) || c === 0) {
+              this.nameFix = true;
+              h = (Math.imul(h, 131) + (c === 0 ? 0xfffd : c + 32)) | 0;
+            } else {
+              if (c >= 128) this.nameFix = true;
+              h = (Math.imul(h, 131) + c) | 0;
+            }
+            pos++;
+          }
+          break;
+        }
+
+        // https://html.spec.whatwg.org/#after-attribute-name-state
+        case S_AFTER_ATTR_NAME: {
+          let pos = this.pos;
+          while (pos < len && isWs(src.charCodeAt(pos))) pos++;
+          this.pos = pos;
+          if (pos >= len) {
+            this.eofInTag();
+            break;
+          }
+          const c = src.charCodeAt(pos);
+          if (c === 47) {
+            this.pos++;
+            this.state = S_SELF_CLOSING_START_TAG;
+          } else if (c === 61) {
+            this.pos++;
+            this.state = S_BEFORE_ATTR_VALUE;
+          } else if (c === 62) {
+            this.pos++;
+            this.emitTag();
+            return this.type;
+          } else {
+            this.state = S_BEFORE_ATTR_NAME;
+          }
+          break;
+        }
+
+        // https://html.spec.whatwg.org/#before-attribute-value-state
+        case S_BEFORE_ATTR_VALUE: {
+          let pos = this.pos;
+          while (pos < len && isWs(src.charCodeAt(pos))) pos++;
+          this.pos = pos;
+          const c = pos < len ? src.charCodeAt(pos) : -1;
+          if (c === 34) {
+            this.pos++;
+            this.startValue();
+            this.state = S_ATTR_VALUE_DQ;
+          } else if (c === 39) {
+            this.pos++;
+            this.startValue();
+            this.state = S_ATTR_VALUE_SQ;
+          } else if (c === 62) {
+            // missing-attribute-value
+            this.pos++;
+            this.emitTag();
+            return this.type;
+          } else {
+            this.startValue();
+            this.state = S_ATTR_VALUE_UNQUOTED;
+          }
+          break;
+        }
+
+        // https://html.spec.whatwg.org/#attribute-value-(double-quoted)-state (and single-quoted)
+        case S_ATTR_VALUE_DQ:
+        case S_ATTR_VALUE_SQ: {
+          const quote = this.state === S_ATTR_VALUE_DQ ? 34 : 39;
+          let pos = this.pos;
+          for (;;) {
+            if (pos >= len) {
+              this.pos = pos;
+              this.eofInTag();
+              break;
+            }
+            const c = src.charCodeAt(pos);
+            if (c === quote) {
+              this.finishValue(pos);
+              this.pos = pos + 1;
+              this.state = S_AFTER_ATTR_VALUE_QUOTED;
+              break;
+            }
+            if (c === 38) {
+              this.pos = pos + 1;
+              const r = this.charRef(true);
+              if (r !== null) {
+                this.appendValue(r, pos);
+                pos = this.pos;
+              } else {
+                pos++;
+              }
+              continue;
+            }
+            if (c === 0) {
+              this.pos = pos + 1;
+              this.appendValue("\uFFFD", pos);
+            }
+            pos++;
+          }
+          break;
+        }
+
+        // https://html.spec.whatwg.org/#attribute-value-(unquoted)-state
+        case S_ATTR_VALUE_UNQUOTED: {
+          let pos = this.pos;
+          for (;;) {
+            if (pos >= len) {
+              this.pos = pos;
+              this.eofInTag();
+              break;
+            }
+            const c = src.charCodeAt(pos);
+            if (isWs(c)) {
+              this.finishValue(pos);
+              this.pos = pos + 1;
+              this.state = S_BEFORE_ATTR_NAME;
+              break;
+            }
+            if (c === 62) {
+              this.finishValue(pos);
+              this.pos = pos + 1;
+              this.emitTag();
+              return this.type;
+            }
+            if (c === 38) {
+              this.pos = pos + 1;
+              const r = this.charRef(true);
+              if (r !== null) {
+                this.appendValue(r, pos);
+                pos = this.pos;
+              } else {
+                pos++;
+              }
+              continue;
+            }
+            if (c === 0) {
+              this.pos = pos + 1;
+              this.appendValue("\uFFFD", pos);
+            }
+            pos++;
+          }
+          break;
+        }
+
+        // https://html.spec.whatwg.org/#after-attribute-value-(quoted)-state
+        case S_AFTER_ATTR_VALUE_QUOTED: {
+          const c = this.pos < len ? src.charCodeAt(this.pos) : -1;
+          if (isWs(c)) {
+            this.pos++;
+            this.state = S_BEFORE_ATTR_NAME;
+          } else if (c === 47) {
+            this.pos++;
+            this.state = S_SELF_CLOSING_START_TAG;
+          } else if (c === 62) {
+            this.pos++;
+            this.emitTag();
+            return this.type;
+          } else if (c === -1) {
+            this.eofInTag();
+          } else {
+            this.state = S_BEFORE_ATTR_NAME;
+          }
+          break;
+        }
+
+        // https://html.spec.whatwg.org/#self-closing-start-tag-state
+        case S_SELF_CLOSING_START_TAG: {
+          const c = this.pos < len ? src.charCodeAt(this.pos) : -1;
+          if (c === 62) {
+            this.pos++;
+            this.selfClosing = true;
+            this.emitTag();
+            return this.type;
+          } else if (c === -1) {
+            this.eofInTag();
+          } else {
+            this.state = S_BEFORE_ATTR_NAME;
+          }
+          break;
+        }
+
+        default:
+          this.stepRare();
+          break;
+      }
+    }
     return this.type;
   }
 
-  /** One or more state machine transitions. */
-  private step(): void {
+  /** Rare state machine transitions (RCDATA/RAWTEXT/script/comments/DOCTYPE/CDATA/PI). */
+  private stepRare(): void {
     const src = this.src;
     const len = this.len;
     switch (this.state) {
-      // https://html.spec.whatwg.org/#data-state
-      case S_DATA: {
-        let pos = this.pos;
-        for (;;) {
-          if (pos >= len) {
-            this.pos = pos;
-            this.emit(TK_EOF, len);
-            return;
-          }
-          const c = src.charCodeAt(pos);
-          if (c === 60) {
-            if (this.textStart < 0) this.textStart = pos;
-            this.tagStart = pos;
-            this.pos = pos + 1;
-            this.state = S_TAG_OPEN;
-            return;
-          }
-          if (c === 38) {
-            this.pos = pos + 1;
-            const r = this.charRef(false);
-            if (r !== null) {
-              this.appendText(r, pos);
-              pos = this.pos;
-            } else {
-              if (this.textStart < 0) this.textStart = pos;
-              pos++;
-            }
-            continue;
-          }
-          if (this.textStart < 0) this.textStart = pos;
-          if (c === 0) this.textHasNull = true;
-          pos++;
-          // Fast scan of ordinary characters.
-          while (pos < len) {
-            const d = src.charCodeAt(pos);
-            if (d === 60 || d === 38 || d === 0) break;
-            pos++;
-          }
-        }
-      }
-
       // https://html.spec.whatwg.org/#rcdata-state
       case S_RCDATA: {
         let pos = this.pos;
@@ -771,84 +1248,6 @@ export class Tokenizer {
             continue;
           }
           if (this.textStart < 0) this.textStart = pos;
-          pos++;
-        }
-      }
-
-      // https://html.spec.whatwg.org/#tag-open-state
-      case S_TAG_OPEN: {
-        const c = this.pos < len ? src.charCodeAt(this.pos) : -1;
-        if (c === 33) {
-          this.pos++;
-          this.state = S_MARKUP_DECLARATION_OPEN;
-        } else if (c === 47) {
-          this.pos++;
-          this.state = S_END_TAG_OPEN;
-        } else if (isAsciiAlpha(c)) {
-          this.newTag(false);
-          this.state = S_TAG_NAME;
-        } else if (c === 63) {
-          if (this.processingInstructions) {
-            this.tempBuf = "";
-            this.pos++;
-            this.state = S_PI_OPEN;
-          } else {
-            // unexpected-question-mark-instead-of-tag-name: bogus comment including the "?".
-            this.data = "";
-            this.state = S_BOGUS_COMMENT;
-          }
-        } else {
-          // eof-before-tag-name / invalid-first-character-of-tag-name: "<" is text.
-          this.state = S_DATA;
-        }
-        return;
-      }
-
-      // https://html.spec.whatwg.org/#end-tag-open-state
-      case S_END_TAG_OPEN: {
-        const c = this.pos < len ? src.charCodeAt(this.pos) : -1;
-        if (isAsciiAlpha(c)) {
-          this.newTag(true);
-          this.state = S_TAG_NAME;
-        } else if (c === 62) {
-          // missing-end-tag-name: "</>" is dropped.
-          this.flushRaw(this.tagStart);
-          this.pos++;
-          this.state = S_DATA;
-        } else if (c === -1) {
-          this.state = S_DATA; // "</" is text
-        } else {
-          this.data = "";
-          this.state = S_BOGUS_COMMENT;
-        }
-        return;
-      }
-
-      // https://html.spec.whatwg.org/#tag-name-state
-      case S_TAG_NAME: {
-        let pos = this.pos;
-        let h = this.nameHash;
-        for (;;) {
-          if (pos >= len) {
-            this.pos = pos;
-            this.eofInTag();
-            return;
-          }
-          const c = src.charCodeAt(pos);
-          if (c === 62 || c === 47 || isWs(c)) {
-            this.nameHash = h;
-            this.finishTagName(pos);
-            this.pos = pos + 1;
-            if (c === 62) this.emitTag();
-            else this.state = c === 47 ? S_SELF_CLOSING_START_TAG : S_BEFORE_ATTR_NAME;
-            return;
-          }
-          if ((c >= 65 && c <= 90) || c === 0) {
-            this.nameFix = true;
-            h = (Math.imul(h, 31) + (c === 0 ? 0xfffd : c + 32)) | 0;
-          } else {
-            h = (Math.imul(h, 31) + c) | 0;
-          }
           pos++;
         }
       }
@@ -1034,219 +1433,6 @@ export class Tokenizer {
           this.state = S_SCRIPT_DOUBLE_ESCAPE_END;
         } else {
           this.state = S_SCRIPT_DOUBLE_ESCAPED;
-        }
-        return;
-      }
-
-      // https://html.spec.whatwg.org/#before-attribute-name-state
-      case S_BEFORE_ATTR_NAME: {
-        let pos = this.pos;
-        while (pos < len && isWs(src.charCodeAt(pos))) pos++;
-        this.pos = pos;
-        const c = pos < len ? src.charCodeAt(pos) : -1;
-        if (c === 47 || c === 62 || c === -1) {
-          this.state = S_AFTER_ATTR_NAME;
-          return;
-        }
-        // unexpected-equals-sign-before-attribute-name: "=" starts the name.
-        this.nameStart = pos;
-        this.nameHash = (Math.imul(0, 31) + c) | 0;
-        this.nameFix = c === 0 || (c >= 65 && c <= 90);
-        if (this.nameFix) this.nameHash = c === 0 ? 0xfffd : c + 32;
-        this.pos = pos + 1;
-        this.state = S_ATTR_NAME;
-        return;
-      }
-
-      // https://html.spec.whatwg.org/#attribute-name-state
-      case S_ATTR_NAME: {
-        let pos = this.pos;
-        let h = this.nameHash;
-        for (;;) {
-          const c = pos < len ? src.charCodeAt(pos) : -1;
-          if (c === -1 || isWs(c) || c === 47 || c === 62) {
-            this.nameHash = h;
-            this.finishAttrName(pos);
-            this.pos = pos;
-            this.state = S_AFTER_ATTR_NAME;
-            return;
-          }
-          if (c === 61) {
-            this.nameHash = h;
-            this.finishAttrName(pos);
-            this.pos = pos + 1;
-            this.state = S_BEFORE_ATTR_VALUE;
-            return;
-          }
-          if ((c >= 65 && c <= 90) || c === 0) {
-            this.nameFix = true;
-            h = (Math.imul(h, 31) + (c === 0 ? 0xfffd : c + 32)) | 0;
-          } else {
-            h = (Math.imul(h, 31) + c) | 0;
-          }
-          pos++;
-        }
-      }
-
-      // https://html.spec.whatwg.org/#after-attribute-name-state
-      case S_AFTER_ATTR_NAME: {
-        let pos = this.pos;
-        while (pos < len && isWs(src.charCodeAt(pos))) pos++;
-        this.pos = pos;
-        if (pos >= len) {
-          this.eofInTag();
-          return;
-        }
-        const c = src.charCodeAt(pos);
-        if (c === 47) {
-          this.pos++;
-          this.state = S_SELF_CLOSING_START_TAG;
-        } else if (c === 61) {
-          this.pos++;
-          this.state = S_BEFORE_ATTR_VALUE;
-        } else if (c === 62) {
-          this.pos++;
-          this.emitTag();
-        } else {
-          this.state = S_BEFORE_ATTR_NAME;
-        }
-        return;
-      }
-
-      // https://html.spec.whatwg.org/#before-attribute-value-state
-      case S_BEFORE_ATTR_VALUE: {
-        let pos = this.pos;
-        while (pos < len && isWs(src.charCodeAt(pos))) pos++;
-        this.pos = pos;
-        const c = pos < len ? src.charCodeAt(pos) : -1;
-        if (c === 34) {
-          this.pos++;
-          this.startValue();
-          this.state = S_ATTR_VALUE_DQ;
-        } else if (c === 39) {
-          this.pos++;
-          this.startValue();
-          this.state = S_ATTR_VALUE_SQ;
-        } else if (c === 62) {
-          // missing-attribute-value
-          this.pos++;
-          this.emitTag();
-        } else {
-          this.startValue();
-          this.state = S_ATTR_VALUE_UNQUOTED;
-        }
-        return;
-      }
-
-      // https://html.spec.whatwg.org/#attribute-value-(double-quoted)-state (and single-quoted)
-      case S_ATTR_VALUE_DQ:
-      case S_ATTR_VALUE_SQ: {
-        const quote = this.state === S_ATTR_VALUE_DQ ? 34 : 39;
-        let pos = this.pos;
-        for (;;) {
-          if (pos >= len) {
-            this.pos = pos;
-            this.eofInTag();
-            return;
-          }
-          const c = src.charCodeAt(pos);
-          if (c === quote) {
-            this.finishValue(pos);
-            this.pos = pos + 1;
-            this.state = S_AFTER_ATTR_VALUE_QUOTED;
-            return;
-          }
-          if (c === 38) {
-            this.pos = pos + 1;
-            const r = this.charRef(true);
-            if (r !== null) {
-              this.appendValue(r, pos);
-              pos = this.pos;
-            } else {
-              pos++;
-            }
-            continue;
-          }
-          if (c === 0) {
-            this.pos = pos + 1;
-            this.appendValue("�", pos);
-          }
-          pos++;
-        }
-      }
-
-      // https://html.spec.whatwg.org/#attribute-value-(unquoted)-state
-      case S_ATTR_VALUE_UNQUOTED: {
-        let pos = this.pos;
-        for (;;) {
-          if (pos >= len) {
-            this.pos = pos;
-            this.eofInTag();
-            return;
-          }
-          const c = src.charCodeAt(pos);
-          if (isWs(c)) {
-            this.finishValue(pos);
-            this.pos = pos + 1;
-            this.state = S_BEFORE_ATTR_NAME;
-            return;
-          }
-          if (c === 62) {
-            this.finishValue(pos);
-            this.pos = pos + 1;
-            this.emitTag();
-            return;
-          }
-          if (c === 38) {
-            this.pos = pos + 1;
-            const r = this.charRef(true);
-            if (r !== null) {
-              this.appendValue(r, pos);
-              pos = this.pos;
-            } else {
-              pos++;
-            }
-            continue;
-          }
-          if (c === 0) {
-            this.pos = pos + 1;
-            this.appendValue("�", pos);
-          }
-          pos++;
-        }
-      }
-
-      // https://html.spec.whatwg.org/#after-attribute-value-(quoted)-state
-      case S_AFTER_ATTR_VALUE_QUOTED: {
-        const c = this.pos < len ? src.charCodeAt(this.pos) : -1;
-        if (isWs(c)) {
-          this.pos++;
-          this.state = S_BEFORE_ATTR_NAME;
-        } else if (c === 47) {
-          this.pos++;
-          this.state = S_SELF_CLOSING_START_TAG;
-        } else if (c === 62) {
-          this.pos++;
-          this.emitTag();
-        } else if (c === -1) {
-          this.eofInTag();
-        } else {
-          this.state = S_BEFORE_ATTR_NAME;
-        }
-        return;
-      }
-
-      // https://html.spec.whatwg.org/#self-closing-start-tag-state
-      case S_SELF_CLOSING_START_TAG: {
-        const c = this.pos < len ? src.charCodeAt(this.pos) : -1;
-        if (c === 62) {
-          this.pos++;
-          this.selfClosing = true;
-          this.emitTag();
-        } else if (c === -1) {
-          this.eofInTag();
-        } else {
-          this.state = S_BEFORE_ATTR_NAME;
         }
         return;
       }

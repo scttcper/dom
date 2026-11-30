@@ -2,7 +2,7 @@ import type { ExternalNames } from "../html/forms/past-names.ts";
 // https://dom.spec.whatwg.org/#interface-document
 // https://html.spec.whatwg.org/#the-document-object
 
-import { argumentsRequired, defineHidden, hideInternals } from "../webidl-runtime.ts";
+import { argumentsRequired, defineHidden, hideProperty } from "../webidl-runtime.ts";
 import { installEventHandlers } from "../events/handlers.ts";
 import { DOCUMENT_NODE, ELEMENT_NODE, HTML_NS, SVG_NS, DOCUMENT_TYPE_NODE, F_CONNECTED } from "./constants.ts";
 import { Node } from "./Node.ts";
@@ -12,7 +12,7 @@ import { Text, Comment, CDATASection, ProcessingInstruction } from "./CharacterD
 import { DocumentFragment } from "./DocumentFragment.ts";
 import { DocumentType } from "./DocumentType.ts";
 import { Attr } from "./Attr.ts";
-import { ceReactionsPending, createElementImplSync, flushCEReactions } from "./create.ts";
+import { ceReactionsPending, createElementImplSync, createHtmlWrapperByTag, flushCEReactions } from "./create.ts";
 import {
   addToElementIndex,
   removeFromElementIndex,
@@ -37,7 +37,7 @@ import { TreeWalker, NodeIterator, type NodeFilterArg } from "../traversal/TreeW
 import { Selection } from "../traversal/Selection.ts";
 import { withNamedProperties, type HTMLCollection } from "../collections/HTMLCollection.ts";
 import type { Window } from "../window/Window.ts";
-import { T } from "./tags.ts";
+import { T, tagId } from "./tags.ts";
 import type { NodeList } from "../collections/NodeList.ts";
 import { NameNodeList } from "../html/forms/collections.ts";
 import type { ElementCreationOptions } from "../webidl.ts";
@@ -100,7 +100,7 @@ export class Document extends Node {
   /** Version bumps that left every computed style as it was (css/style-deps.ts). */
   declare [$benign]: number;
   /** Connected elements by id. A value is an array only when several connected elements share an id. */
-  declare [$ids]: ElementIndex;
+  declare [$ids]: ElementIndex | null;
   /** Focused element (https://html.spec.whatwg.org/#focused-area-of-the-document), null = viewport/body. */
   declare [$focused]: NodeImpl | null;
   declare [$isHTML]: boolean;
@@ -170,7 +170,7 @@ export class Document extends Node {
     // Node's fields are hidden after the fact; Document's own are defined hidden up front, which
     // is several times cheaper than reconfiguring them (the fields are `declare`d, so class
     // syntax does not create them as enumerable properties first).
-    hideInternals(this);
+    hideProperty(this, $impl);
     // A document is the root of its own tree, so it is always connected.
     this[$impl].flags |= F_CONNECTED;
     defineHidden(this, $window, null);
@@ -178,7 +178,7 @@ export class Document extends Node {
     defineHidden(this, $treeVersion, 0);
     defineHidden(this, $styleVersion, 0);
     defineHidden(this, $benign, 0);
-    defineHidden(this, $ids, new Map());
+    defineHidden(this, $ids, null);
     defineHidden(this, $focused, null);
     defineHidden(this, $isHTML, false);
     defineHidden(this, $contentType, "application/xml");
@@ -223,17 +223,22 @@ export class Document extends Node {
 
   /** @internal */
   _idAdd(el: NodeImpl): void {
-    addToElementIndex(this[$ids], el.id, el);
+    let ids = this[$ids];
+    if (ids === null) ids = this[$ids] = new Map();
+    addToElementIndex(ids, el.id, el);
   }
 
   /** @internal */
   _idRemove(el: NodeImpl): void {
-    removeFromElementIndex(this[$ids], el.id, el);
+    const ids = this[$ids];
+    if (ids !== null) removeFromElementIndex(ids, el.id, el);
   }
 
   /** @internal First connected element in tree order with this id. */
   _idLookup(id: string): NodeImpl | null {
-    const found = this[$ids].get(id);
+    const ids = this[$ids];
+    if (ids === null) return null;
+    const found = ids.get(id);
     if (found === undefined) return null;
     if (!Array.isArray(found)) return found;
     // Duplicate ids: resolve tree order by walking (rare).
@@ -350,6 +355,10 @@ export class Document extends Node {
 
   /** https://dom.spec.whatwg.org/#dom-document-createelement */
   createElement(localName: string, _options?: string | ElementCreationOptions): Element {
+    if (this[$isHTML] && _options === undefined && typeof localName === "string") {
+      const tag = tagId(localName);
+      if (tag !== 0) return createHtmlWrapperByTag(this, localName, tag);
+    }
     let name = String(localName);
     if (!isValidElementLocalName(name)) {
       throw new DOMException(`"${name}" is not a valid element name.`, "InvalidCharacterError");

@@ -13,10 +13,10 @@
 // `[attr="v"]`); everything else runs the generic matcher per element.
 
 import { derivedCache, peekDerivedCache } from "../nodes/derived.ts";
-import { DOCUMENT_NODE, ELEMENT_NODE, F_CONNECTED, F_HTML, F_STYLE_DIRTY } from "../nodes/constants.ts";
+import { DOCUMENT_NODE, ELEMENT_NODE, F_CLASS_ATTR, F_CONNECTED, F_HTML, F_STYLE_DIRTY } from "../nodes/constants.ts";
 import type { NodeImpl } from "../nodes/NodeImpl.ts";
 import { connectingRoot } from "../nodes/tree.ts";
-import { classTokens, syncStyleAttribute } from "../nodes/attributes.ts";
+import { attr, classTokensFromValue, isAsciiWhitespace, syncStyleAttribute } from "../nodes/attributes.ts";
 import { NodeList } from "../collections/NodeList.ts";
 import { OP_EQUALS, SelectorParser } from "./parser.ts";
 import {
@@ -152,8 +152,22 @@ function next(n: NodeImpl, root: NodeImpl): NodeImpl | null {
   return null;
 }
 
+function hasAsciiWhitespace(s: string): boolean {
+  for (let i = 0; i < s.length; i++) if (isAsciiWhitespace(s.charCodeAt(i))) return true;
+  return false;
+}
+
+/** Fast class match when `name` is known to contain no ASCII whitespace and `el` has F_CLASS_ATTR. */
 function hasClass(el: NodeImpl, name: string): boolean {
-  const tokens = classTokens(el);
+  let tokens = el.classes;
+  if (tokens === null) {
+    const val = attr(el, "class");
+    if (val === null || val === "") return false;
+    if (val === name) return true;
+    if (val.length <= name.length) return false;
+    tokens = classTokensFromValue(val);
+    el.classes = tokens;
+  }
   for (let i = 0; i < tokens.length; i++) if (tokens[i] === name) return true;
   return false;
 }
@@ -211,8 +225,9 @@ function run(root: NodeImpl, q: Query, first: boolean, out: NodeImpl[]): NodeImp
     case FAST_CLASS: {
       if (isQuirks(root)) break;
       const name = q.fastT!.name;
+      if (hasAsciiWhitespace(name)) return null;
       for (let n = root.first; n !== null; n = next(n, root)) {
-        if (n.type === ELEMENT_NODE && n.attrs !== null && hasClass(n, name)) {
+        if ((n.flags & F_CLASS_ATTR) !== 0 && hasClass(n, name)) {
           if (first) return n;
           out.push(n);
         }
@@ -284,7 +299,9 @@ function run(root: NodeImpl, q: Query, first: boolean, out: NodeImpl[]): NodeImp
  */
 export function indexedDescendantById(root: NodeImpl, id: string): NodeImpl | null | undefined {
   if ((root.flags & F_CONNECTED) === 0 || connectingRoot() !== null) return undefined;
-  const found = root.doc[$ids].get(id);
+  const ids = root.doc[$ids];
+  if (ids === null) return null;
+  const found = ids.get(id);
   if (found === undefined) return null;
   if (Array.isArray(found)) return undefined;
   for (let p = found.parent; p !== null; p = p.parent) if (p === root) return found;
@@ -305,7 +322,9 @@ function idRootFor(root: NodeImpl, id: string): NodeImpl | null {
     while (top.parent !== null) top = top.parent;
     if (top.type !== DOCUMENT_NODE) return root;
   }
-  const found = root.doc[$ids].get(id);
+  const ids = root.doc[$ids];
+  if (ids === null) return null;
+  const found = ids.get(id);
   if (found === undefined) return null;
   if (Array.isArray(found)) return root;
   if (found === root) return root;

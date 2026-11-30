@@ -1,10 +1,10 @@
 // https://dom.spec.whatwg.org/#interface-element
 
-import { ELEMENT_NODE, F_CUSTOM, F_HAS_SHADOW, F_HTML, HTML_NS } from "./constants.ts";
+import { ELEMENT_NODE, F_CLASS_ATTR, F_CUSTOM, F_HAS_SHADOW, F_HTML, HTML_NS } from "./constants.ts";
 import type { Document } from "./Document.ts";
 import { htmlUppercasedQualifiedName, Node } from "./Node.ts";
 import type { NodeImpl } from "./NodeImpl.ts";
-import { T, tagId, isTableCollapseTag } from "./tags.ts";
+import { T, TABLE_COLLAPSE, consumePendingTag } from "./tags.ts";
 import { argumentsRequired } from "../webidl-runtime.ts";
 import {
   asciiLowercase,
@@ -95,9 +95,10 @@ export class Element extends Node {
     impl.prefix = prefix;
     if (ns === HTML_NS) {
       if (doc[$isHTML]) impl.flags |= F_HTML;
-      impl.tag = tagId(localName);
-      if (isTableCollapseTag(impl.tag)) doc[$tableCollapseTagSeen] = true;
-      if (impl.tag === 0 && isPotentialCustomElementName(localName)) impl.flags |= F_CUSTOM;
+      const tag = consumePendingTag(localName);
+      impl.tag = tag;
+      if (TABLE_COLLAPSE[tag] === 1) doc[$tableCollapseTagSeen] = true;
+      if (tag === 0 && isPotentialCustomElementName(localName)) impl.flags |= F_CUSTOM;
     }
   }
 
@@ -125,15 +126,16 @@ export class Element extends Node {
 
   // Reflected setters: https://dom.spec.whatwg.org/#concept-element-attributes-set-value (null namespace).
   set id(value: string) {
-    setAttributeValue(this[$impl], "id", String(value));
+    setAttributeValue(this[$impl], "id", String(value), 0);
   }
 
   get className(): string {
-    return getAttribute(this[$impl], "class") ?? "";
+    const impl = this[$impl];
+    return (impl.flags & F_CLASS_ATTR) === 0 ? "" : (attr(impl, "class") ?? "");
   }
 
   set className(value: string) {
-    setAttributeValue(this[$impl], "class", String(value));
+    setAttributeValue(this[$impl], "class", String(value), F_CLASS_ATTR);
   }
 
   /** https://dom.spec.whatwg.org/#dom-element-classlist */
@@ -172,7 +174,7 @@ export class Element extends Node {
   }
 
   set slot(value: string) {
-    setAttributeValue(this[$impl], "slot", String(value));
+    setAttributeValue(this[$impl], "slot", String(value), 0);
   }
 
   // --- attributes -------------------------------------------------------------------------
@@ -188,7 +190,7 @@ export class Element extends Node {
   }
 
   getAttribute(qualifiedName: string): string | null {
-    return getAttribute(this[$impl], String(qualifiedName));
+    return getAttribute(this[$impl], typeof qualifiedName === "string" ? qualifiedName : String(qualifiedName));
   }
 
   getAttributeNS(namespace: string | null, localName: string): string | null {
@@ -197,7 +199,11 @@ export class Element extends Node {
   }
 
   setAttribute(qualifiedName: string, value: string): void {
-    setAttribute(this[$impl], String(qualifiedName), String(value));
+    setAttribute(
+      this[$impl],
+      typeof qualifiedName === "string" ? qualifiedName : String(qualifiedName),
+      typeof value === "string" ? value : String(value),
+    );
   }
 
   /** https://dom.spec.whatwg.org/#dom-element-setattributens */

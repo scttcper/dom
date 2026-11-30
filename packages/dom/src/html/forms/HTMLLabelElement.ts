@@ -47,21 +47,27 @@ export class HTMLLabelElement extends HTMLElement {
     this[$impl].flags |= F_ATTR_HOOK | F_CONNECT_HOOK;
   }
 
-  // The steps below keep the document's index of connected labels by `for` value
-  // (Document[$forLabels], read by form-associated.ts labelsFor).
+  // The steps below keep the document's lazy index of connected labels by `for` value
+  // (Document[$forLabels], initialized on first labelsFor() call in form-associated.ts).
 
   override _connectedSteps(): void {
     super._connectedSteps();
     const impl = this[$impl];
-    const forValue = attr(impl, "for");
-    if (forValue !== null) addToElementIndex((impl.doc[$forLabels] ??= new Map()), forValue, impl);
+    const map = impl.doc[$forLabels];
+    if (map !== null) {
+      const forValue = attr(impl, "for");
+      if (forValue !== null) addToElementIndex(map, forValue, impl);
+    }
   }
 
   override _disconnectedSteps(): void {
     super._disconnectedSteps();
     const impl = this[$impl];
-    const forValue = attr(impl, "for");
-    if (forValue !== null) removeFromElementIndex(impl.doc[$forLabels]!, forValue, impl);
+    const map = impl.doc[$forLabels];
+    if (map !== null) {
+      const forValue = attr(impl, "for");
+      if (forValue !== null) removeFromElementIndex(map, forValue, impl);
+    }
   }
 
   override _attributeChangedSteps(
@@ -75,8 +81,11 @@ export class HTMLLabelElement extends HTMLElement {
     if (localName !== "for" || namespace !== null || oldValue === value) return;
     impl.doc[$labelsVersion]++;
     if ((impl.flags & F_CONNECTED) === 0) return;
-    if (oldValue !== null) removeFromElementIndex(impl.doc[$forLabels]!, oldValue, impl);
-    if (value !== null) addToElementIndex((impl.doc[$forLabels] ??= new Map()), value, impl);
+    const map = impl.doc[$forLabels];
+    if (map !== null) {
+      if (oldValue !== null) removeFromElementIndex(map, oldValue, impl);
+      if (value !== null) addToElementIndex(map, value, impl);
+    }
   }
 
   /** https://html.spec.whatwg.org/#dom-label-control */

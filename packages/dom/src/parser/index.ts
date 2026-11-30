@@ -24,13 +24,22 @@ import {
 import type { Document } from "../nodes/Document.ts";
 import type { Element } from "../nodes/Element.ts";
 import type { NodeImpl } from "../nodes/NodeImpl.ts";
-import { ceActive, ceParserCreated, createElementImpl } from "../nodes/create.ts";
+import { ceActive, ceParserCreated, createElementImpl, createHtmlElementByTag } from "../nodes/create.ts";
 import { append, appendDetached, insertDetached, remove, adopt } from "../nodes/tree.ts";
-import { appendAttributeDetached, setAttributesDetached, findAttributeByName, attr } from "../nodes/attributes.ts";
+import {
+  appendAttributeDetached,
+  setAttributesDetached,
+  setParsedAttributesDetached,
+  findAttributeByName,
+  attr,
+  prefixFlag,
+} from "../nodes/attributes.ts";
 import { Comment, ProcessingInstruction, Text } from "../nodes/CharacterData.ts";
 import { DocumentFragment } from "../nodes/DocumentFragment.ts";
 import { DocumentType } from "../nodes/DocumentType.ts";
-import { T } from "../nodes/tags.ts";
+import { T, tagId } from "../nodes/tags.ts";
+import { TAG_NAMES as PARSER_TAG_NAMES } from "./tags.ts";
+import { ATTR_NAMES as PARSER_ATTR_NAMES } from "./tokenizer.ts";
 import {
   ANS_XLINK,
   ANS_XML,
@@ -61,6 +70,17 @@ export interface HTMLParseOptions {
   /** Parse `<?target data?>` as processing instructions (2026 HTML change; default off). */
   processingInstructions?: boolean;
 }
+
+/** Maps parser/tags.ts tag id → nodes/tags.ts tag id (0 if unknown). */
+const PARSER_TO_DOM_TAG = new Uint8Array(PARSER_TAG_NAMES.length);
+for (let i = 1; i < PARSER_TAG_NAMES.length; i++) PARSER_TO_DOM_TAG[i] = tagId(PARSER_TAG_NAMES[i]);
+
+/** Precomputed prefixFlag() for every interned attribute name in tokenizer.ts. */
+const PARSER_ATTR_FLAGS = new Uint32Array(PARSER_ATTR_NAMES.length);
+for (let i = 1; i < PARSER_ATTR_NAMES.length; i++) PARSER_ATTR_FLAGS[i] = prefixFlag(PARSER_ATTR_NAMES[i]);
+const ID_ATTR_ID = PARSER_ATTR_NAMES.indexOf("id");
+const STYLE_ATTR_ID = PARSER_ATTR_NAMES.indexOf("style");
+const DISABLED_ATTR_ID = PARSER_ATTR_NAMES.indexOf("disabled");
 
 /** The DOM side of the tree builder. Handles index `nodes`. */
 class DomSink extends TreeSink {
@@ -138,6 +158,42 @@ class DomSink extends TreeSink {
     if (ceActive && ns === NS_HTML) ceParserCreated(el);
     if ((el.flags & F_CHILDREN_HOOK) !== 0) this.hooked.push(el);
     return this.register(el);
+  }
+
+  override createAndInsertHtmlElement(
+    name: string,
+    tag: number,
+    parent: number,
+    ref: number,
+    names: string[],
+    values: string[],
+    attrIds: number[],
+    count: number,
+  ): number {
+    const p = parent >= 0 ? this.nodes[parent] : this.nodes[ref].parent!;
+    const domTag = tag < PARSER_TO_DOM_TAG.length ? PARSER_TO_DOM_TAG[tag] : 0;
+    const el =
+      domTag !== 0 ? createHtmlElementByTag(p.doc, name, domTag) : createElementImpl(p.doc, name, HTML_NS, null);
+    if (count !== 0) {
+      setParsedAttributesDetached(
+        el,
+        names,
+        values,
+        attrIds,
+        PARSER_ATTR_FLAGS,
+        ID_ATTR_ID,
+        STYLE_ATTR_ID,
+        DISABLED_ATTR_ID,
+        count,
+      );
+    }
+    if (ceActive) ceParserCreated(el);
+    if ((el.flags & F_CHILDREN_HOOK) !== 0) this.hooked.push(el);
+    if (ref < 0) appendDetached(el, p);
+    else insertDetached(el, p, this.nodes[ref]);
+    const nodes = this.nodes;
+    nodes.push(el);
+    return nodes.length - 1;
   }
 
   override insert(parent: number, ref: number, child: number): void {
