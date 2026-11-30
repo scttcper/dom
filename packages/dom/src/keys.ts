@@ -42,6 +42,7 @@ export const $childWindows: unique symbol = key("childWindows");
 export const $children: unique symbol = key("children");
 export const $classList: unique symbol = key("classList");
 export const $clipboard: unique symbol = key("clipboard");
+export const $cleanEnd: unique symbol = key("cleanEnd");
 export const $clonable: unique symbol = key("clonable");
 export const $closed: unique symbol = key("closed");
 export const $compiled: unique symbol = key("compiled");
@@ -83,6 +84,7 @@ export const $elements: unique symbol = key("elements");
 export const $entries: unique symbol = key("entries");
 export const $eo: unique symbol = key("eo");
 export const $error: unique symbol = key("error");
+export const $exposed: unique symbol = key("exposed");
 export const $externalFormNames: unique symbol = key("externalFormNames");
 export const $file: unique symbol = key("file");
 export const $files: unique symbol = key("files");
@@ -105,6 +107,10 @@ export const $nameBlanked: unique symbol = key("nameBlanked");
 export const $nameBlankedValue: unique symbol = key("nameBlankedValue");
 /** Document: an element of it has had a `form` attribute (sticky; html/forms/form-associated.ts formOwnerScope). */
 export const $formAttrSeen: unique symbol = key("formAttrSeen");
+/** Document: a `<fieldset>` in it has had a `disabled` attribute (sticky; html/forms/form-associated.ts inDisabledFieldset). */
+export const $inlineStyleCount: unique symbol = key("inlineStyleCount");
+export const $tableCollapseTagSeen: unique symbol = key("tableCollapseTagSeen");
+export const $disabledFieldsetSeen: unique symbol = key("disabledFieldsetSeen");
 export const $forLabels: unique symbol = key("forLabels");
 export const $forms: unique symbol = key("forms");
 export const $frameCallbacks: unique symbol = key("frameCallbacks");

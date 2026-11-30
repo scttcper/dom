@@ -1259,7 +1259,7 @@ function isQuirks(doc: Document): boolean {
 }
 
 /** https://html.spec.whatwg.org/#case-sensitivity-of-selectors — class names in quirks mode match ASCII case-insensitively. */
-function quirksClassMatch(tokens: string[], lower: string): boolean {
+function quirksClassMatch(tokens: readonly string[], lower: string): boolean {
   for (let i = 0; i < tokens.length; i++) if (asciiLowercase(tokens[i]) === lower) return true;
   return false;
 }
@@ -1720,4 +1720,57 @@ export function fastShape(list: CList): number {
 
 export function fastTest(list: CList): Test {
   return list.items[0].comps[0][0];
+}
+
+/**
+ * True when `cx` consists solely of its single class or id subject key (no combinators, no
+ * pseudo-element, no other tests): a bucket lookup by that key already proves the selector matches.
+ */
+export function isTrivialSubjectKey(cx: CComplex): boolean {
+  if (cx.last !== 0 || cx.pseudoElement !== "") return false;
+  const tests = cx.comps[0];
+  if (tests.length !== 1) return false;
+  const op = tests[0].op;
+  return op === O_CLASS || op === O_ID;
+}
+
+/** Fast-path CComplex for a plain or escaped `.className` selector without invoking SelectorParser. */
+export function compileSingleClass(text: string, name: string): CComplex {
+  const cx = new CComplex();
+  const t = new Test(O_CLASS);
+  t.name = name;
+  t.lower = asciiLowercase(name);
+  cx.comps = [[t]];
+  cx.specificity = 1024; // (0, 1, 0)
+  cx.text = text;
+  return cx;
+}
+
+/** Fast-path CComplex for `.className:pseudo` (Tailwind hover/focus/disabled/checked variants). */
+export function compileClassWithPseudo(
+  text: string,
+  className: string,
+  pseudoName: string,
+  volatile: boolean,
+): CComplex | null {
+  const fn = predicates[pseudoName];
+  if (fn === undefined) return null;
+  const cx = new CComplex();
+  const ct = new Test(O_CLASS);
+  ct.name = className;
+  ct.lower = asciiLowercase(className);
+  const pt = new Test(O_PREDICATE);
+  pt.fn = fn;
+  pt.name = pseudoName;
+  pt.volatileTest = volatile;
+  cx.comps = [[ct, pt]];
+  cx.specificity = 2048; // (0, 2, 0)
+  cx.text = text;
+  return cx;
+}
+
+/** Predicate-only matcher for a `compileClassWithPseudo` selector when the class key was already matched by bucketing. */
+export function classPseudoKeyedFn(cx: CComplex): Matcher {
+  const pt = cx.comps[0][1];
+  return pt.volatileTest ? (el) => matchTest(pt, el) : pt.fn!;
 }

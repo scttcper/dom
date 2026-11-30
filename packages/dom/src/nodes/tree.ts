@@ -17,6 +17,7 @@ import {
   F_CONNECT_HOOK,
   F_FORM_ATTR,
   F_HAS_SHADOW,
+  F_HAS_STYLE_ATTR,
   F_HTML,
   F_PAST_NAMES,
   F_RANGE,
@@ -28,6 +29,9 @@ import {
   COMMENT_NODE,
   PROCESSING_INSTRUCTION_NODE,
 } from "./constants.ts";
+import { noteInlineStyle } from "../css/inline-count.ts";
+import { findAttributeByNamespace } from "./attributes.ts";
+import type { NodeCache } from "./cache.ts";
 import type { DocCSS } from "../css/stylesheets.ts";
 import type { Document } from "./Document.ts";
 import type { Element } from "./Element.ts";
@@ -51,6 +55,8 @@ import {
   $controlNamesVersion,
   $css,
   $derived,
+  $disabledFieldsetSeen,
+  $tableCollapseTagSeen,
   $externalFormNames,
   $focused,
   $formAttrSeen,
@@ -62,6 +68,7 @@ import {
   $treeVersion,
   $version,
 } from "../keys.ts";
+import { T, isTableCollapseTag } from "./tags.ts";
 import { checkExternalSubtree, checkNamesInSubtree, markNamedAncestors } from "../html/forms/past-names.ts";
 
 function hierarchyError(message: string): DOMException {
@@ -606,12 +613,21 @@ function runAdoptingSteps(root: NodeImpl, oldDoc: Document): void {
 function setNodeDocument(root: NodeImpl, doc: Document): void {
   const html = doc[$isHTML];
   for (let n: NodeImpl | null = root; n !== null; n = nextInTree(n, root)) {
+    if ((n.flags & F_HAS_STYLE_ATTR) !== 0) {
+      noteInlineStyle(n.doc, -1);
+      noteInlineStyle(doc, 1);
+    }
+    // A record can also hold the old tree's sheet index and selector dependencies.
+    if (n.cache !== null) (n.cache as NodeCache).style = null;
     n.doc = doc;
     if (n.type === ELEMENT_NODE) {
       // F_HTML depends on the node document being an HTML document.
       if (n.ns === HTML_NS && html) n.flags |= F_HTML;
       else n.flags &= ~F_HTML;
       if ((n.flags & F_FORM_ATTR) !== 0) doc[$formAttrSeen] = true;
+      if (isTableCollapseTag(n.tag)) doc[$tableCollapseTagSeen] = true;
+      if (n.tag === T.fieldset && findAttributeByNamespace(n, null, "disabled") !== null)
+        doc[$disabledFieldsetSeen] = true;
       const attrs = n.attrs;
       if (attrs !== null) {
         for (let i = 0; i < attrs.length; i++) {

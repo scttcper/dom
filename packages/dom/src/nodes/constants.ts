@@ -100,3 +100,6 @@ export const F_PARSER_FORM = 1 << 24;
  * (CSSStyleDeclaration._changed defers the serialization; attributes.ts syncStyleAttribute lands it).
  */
 export const F_STYLE_DIRTY = 1 << 25;
+
+/** A hidden or popover attribute may affect UA display or visibility. */
+export const F_HIDDEN_OR_POPOVER = 1 << 26;

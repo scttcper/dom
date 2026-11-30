@@ -23,7 +23,7 @@ import { defineCollectionIterator } from "./iterator.ts";
 const EMPTY: string[] = [];
 
 /** https://infra.spec.whatwg.org/#ordered-set (dedupe, keeping first occurrences). */
-function orderedSet(tokens: string[]): string[] {
+function orderedSet(tokens: readonly string[]): readonly string[] {
   const n = tokens.length;
   if (n < 2) return tokens;
   // Every add() re-parses the attribute; past a few tokens a pairwise scan would be O(tokens²).
@@ -63,8 +63,8 @@ export class DOMTokenList {
   #attr: string;
   #supported: readonly string[] | null;
   /** Attribute value (or classes array for `class`) the cached set was parsed from. */
-  #source: string | string[] | null;
-  #tokens: string[];
+  #source: string | readonly string[] | null;
+  #tokens: readonly string[];
 
   /** @internal */
   constructor(el: NodeImpl, attributeName: string, supportedTokens: readonly string[] | null = null) {
@@ -79,7 +79,7 @@ export class DOMTokenList {
   }
 
   /** https://dom.spec.whatwg.org/#concept-dtl-tokens */
-  #set(): string[] {
+  #set(): readonly string[] {
     const el = this.#el;
     if (this.#attr === "class") {
       const classes = classTokens(el);

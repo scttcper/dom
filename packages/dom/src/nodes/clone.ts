@@ -17,11 +17,13 @@ import {
   F_FORM_ATTR,
   F_HAS_SHADOW,
   F_HAS_STYLE_ATTR,
+  F_HIDDEN_OR_POPOVER,
   F_INERT_ATTR,
   F_ROLE_ATTR,
   F_STYLE_DIRTY,
   F_TABINDEX_ATTR,
 } from "./constants.ts";
+import { noteInlineStyle } from "../css/inline-count.ts";
 import { findAttributeByNamespace, syncStyleAttribute } from "./attributes.ts";
 import { AttrRecord, type NodeImpl } from "./NodeImpl.ts";
 import type { Document } from "./Document.ts";
@@ -32,6 +34,7 @@ import {
   $clonable,
   $declarative,
   $delegatesFocus,
+  $disabledFieldsetSeen,
   $formAttrSeen,
   $impl,
   $mode,
@@ -39,6 +42,7 @@ import {
   $shadowRoot,
   $slotAssignment,
 } from "../keys.ts";
+import { T } from "./tags.ts";
 
 /** Clone `node` into `doc`. Deep clones build the copy detached and never fire hooks. */
 export function cloneNode(node: NodeImpl, doc: Document, deep: boolean): NodeImpl {
@@ -101,6 +105,7 @@ function cloneOne(node: NodeImpl, doc: Document, deep: boolean): NodeImpl {
         el.flags |=
           node.flags &
           (F_HAS_STYLE_ATTR |
+            F_HIDDEN_OR_POPOVER |
             F_ARIA_ATTRS |
             F_DATA_ATTRS |
             F_TABINDEX_ATTR |
@@ -108,7 +113,10 @@ function cloneOne(node: NodeImpl, doc: Document, deep: boolean): NodeImpl {
             F_INERT_ATTR |
             F_FORM_ATTR |
             F_ROLE_ATTR);
+        if ((el.flags & F_HAS_STYLE_ATTR) !== 0) noteInlineStyle(doc, 1);
         if ((node.flags & F_FORM_ATTR) !== 0) el.doc[$formAttrSeen] = true;
+        if (el.tag === T.fieldset && findAttributeByNamespace(el, null, "disabled") !== null)
+          el.doc[$disabledFieldsetSeen] = true;
       }
       // Element-specific cloning steps (input value/checkedness, template contents, ...).
       (node.node as Element)._cloningSteps(el.node as Element, deep); // `deep` = the spec's subtree flag (template contents)

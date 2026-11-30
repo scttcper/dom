@@ -478,11 +478,28 @@ function expandFont(value: string): string[] | null {
   return [style || "normal", variant || "normal", weight || "normal", size, lineHeight, family];
 }
 
+const expandCache = new Map<string, Map<string, string[] | null>>();
+const expandCascadeCache = new Map<string, Map<string, string[] | null>>();
+
 /**
  * Expands a shorthand value into longhand values aligned with `longhandsOf(name)`. Returns
  * null if invalid. (CSS-wide keywords and var() are handled by the caller.)
  */
 export function expandShorthand(name: string, value: string): string[] | null {
+  let byVal = expandCache.get(name);
+  if (byVal !== undefined) {
+    const hit = byVal.get(value);
+    if (hit !== undefined) return hit;
+  } else {
+    expandCache.set(name, (byVal = new Map()));
+  }
+  const result = expandShorthandUncached(name, value);
+  if (byVal.size >= 256) byVal.clear();
+  byVal.set(value, result);
+  return result;
+}
+
+function expandShorthandUncached(name: string, value: string): string[] | null {
   switch (name) {
     case "margin":
     case "padding":
@@ -584,6 +601,20 @@ const FLEX_WRAPS = new Set(["nowrap", "wrap", "wrap-reverse"]);
 
 /** Expands a cascade-only shorthand into values aligned with `cascadeLonghandsOf(name)`, or null if invalid. */
 export function expandCascadeShorthand(name: string, value: string): string[] | null {
+  let byVal = expandCascadeCache.get(name);
+  if (byVal !== undefined) {
+    const hit = byVal.get(value);
+    if (hit !== undefined) return hit;
+  } else {
+    expandCascadeCache.set(name, (byVal = new Map()));
+  }
+  const result = expandCascadeShorthandUncached(name, value);
+  if (byVal.size >= 256) byVal.clear();
+  byVal.set(value, result);
+  return result;
+}
+
+function expandCascadeShorthandUncached(name: string, value: string): string[] | null {
   switch (name) {
     case "outline": {
       // https://drafts.csswg.org/css-ui-4/#outline: <outline-color> || <outline-line-style> || <outline-line-width>

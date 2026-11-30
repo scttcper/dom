@@ -23,7 +23,7 @@ import { T } from "../../nodes/tags.ts";
 import { attr } from "../../nodes/attributes.ts";
 import { compareTreeOrder, nextElementInTree, treeRoot } from "../../nodes/traverse.ts";
 import { I_HIDDEN, I_IMAGE, inputType } from "./input-type.ts";
-import { $forLabels, $formControlsVersion, $formAttrSeen } from "../../keys.ts";
+import { $disabledFieldsetSeen, $forLabels, $formControlsVersion, $formAttrSeen } from "../../keys.ts";
 
 // --- categories ---------------------------------------------------------------------------
 
@@ -208,6 +208,7 @@ export function firstLegend(fieldset: NodeImpl): NodeImpl | null {
  * https://html.spec.whatwg.org/#concept-fe-disabled
  */
 export function inDisabledFieldset(el: NodeImpl): boolean {
+  if (!el.doc[$disabledFieldsetSeen]) return false;
   let child = el;
   for (let p = el.parent; p !== null; child = p, p = p.parent) {
     if (p.tag === T.fieldset && attr(p, "disabled") !== null) {

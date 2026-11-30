@@ -31,6 +31,12 @@ export class NodeCache {
   declare style: object | null;
   /** The live `getComputedStyle()` declaration for the element (src/css/computed.ts); never stale. */
   declare computedStyle: object | null;
+  /** `Document._version` / `_styleVersion` at which `el` and all ancestors were proven `visibility: visible`. */
+  declare fastVisVersion: number;
+  declare fastVisStyleVersion: number;
+  /** `Document._version` / `_styleVersion` at which `el` and all ancestors were proven `pointer-events: auto`. */
+  declare fastPeVersion: number;
+  declare fastPeStyleVersion: number;
 
   // --- @ctrl/dom/aria (appended by the aria agent) ---
   /** `Document._styleVersion` at which `name` was computed (paired with `nameVersion`). */
@@ -51,6 +57,10 @@ export class NodeCache {
     this.styleSheetVersion = -1;
     this.style = null;
     this.computedStyle = null;
+    this.fastVisVersion = -1;
+    this.fastVisStyleVersion = -1;
+    this.fastPeVersion = -1;
+    this.fastPeStyleVersion = -1;
     this.ariaNameStyleVersion = -1;
     this.ariaHiddenVersion = -1;
     this.ariaHiddenStyleVersion = -1;

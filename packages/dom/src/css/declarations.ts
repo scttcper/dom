@@ -53,6 +53,8 @@ export class DeclBlock {
   declare serializedPlain: boolean;
   /** Monotonic bitmask of shorthand families ever added since `clear()`. */
   declare families: number;
+  /** Cascade cache: -1 = unknown, 0 = no pending-substitution shorthands, 1 = has at least one. */
+  declare pendingState: number;
 
   constructor() {
     this.names = [];
@@ -65,6 +67,7 @@ export class DeclBlock {
     this.serializedFamilies = 0;
     this.serializedPlain = true;
     this.families = 0;
+    this.pendingState = 0;
   }
 
   get length(): number {
@@ -95,6 +98,7 @@ export class DeclBlock {
     this.serializedFamilies = 0;
     this.serializedPlain = true;
     this.families = 0;
+    this.pendingState = 0;
   }
 
   /** Low-level set: update in place, or append. */
@@ -105,6 +109,7 @@ export class DeclBlock {
       this.values.push(value);
       if (important) this.markImportant(this.names.length - 1);
       this.families |= shorthandFamily(name);
+      this.pendingState = -1;
       this.dirty = true;
     } else if (this.values[i] !== value || this.isImportant(i) !== important) {
       // A declaration outside every shorthand family is serialized on its own whatever its value,
@@ -159,6 +164,7 @@ export class DeclBlock {
     this.values.push(value);
     if (important) this.markImportant(this.names.length - 1);
     this.families |= shorthandFamily(name);
+    this.pendingState = -1;
   }
 
   /** Removes `name`; returns true if it was present. */
@@ -169,6 +175,7 @@ export class DeclBlock {
     this.values.splice(i, 1);
     this.important?.splice(i, 1);
     this.dirty = true;
+    this.pendingState = -1;
     if (i < this.namesSynced) this.namesSynced = i;
     this.serializedCount = -1;
     return true;
