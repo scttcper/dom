@@ -12,17 +12,25 @@
 // declarations use prototype getters instead, see computed.ts).
 
 import type { Element } from "../nodes/Element.ts";
-import { F_CE_CUSTOM, F_STYLE_DIRTY } from "../nodes/constants.ts";
-import { attr, findAttributeByLocalNameRaw, markStyleDirty, setAttributeValue } from "../nodes/attributes.ts";
+import { F_CE_CUSTOM, F_HAS_STYLE_ATTR, F_STYLE_DIRTY } from "../nodes/constants.ts";
+import {
+  asciiLowercase,
+  attr,
+  findAttributeByLocalNameRaw,
+  markStyleDirty,
+  setAttributeValue,
+} from "../nodes/attributes.ts";
 import { activeObservers } from "../observers/queue.ts";
-import { DeclBlock } from "./declarations.ts";
+import { DeclBlock, nameBit, shorthandCacheFor, type ShorthandCache } from "./declarations.ts";
 import {
   allPropertyNames,
   canonicalPropertyName,
   cssPropertyToIDLAttribute,
   isCustomPropertyName,
 } from "./properties.ts";
-import { $block, $impl, $indexed, $owner, $parentRule, $readonly, $updating } from "../keys.ts";
+import { longhandsOf, shorthandFamily } from "./shorthands.ts";
+import { normalizeCustom, normalizeLonghandWithEntry, propNormCache, type PropNormCache } from "./values.ts";
+import { $block, $impl, $indexed, $owner, $parentRule, $readonly, $updating, $version } from "../keys.ts";
 
 /** Parent rule interface needed here (avoids importing cssom.ts). */
 export interface DeclarationOwnerRule {
@@ -55,7 +63,7 @@ export class CSSStyleDeclaration {
     this[$readonly] = false;
     this[$updating] = false;
     this[$indexed] = 0;
-    if (owner !== null) {
+    if (owner !== null && (owner[$impl].flags & F_HAS_STYLE_ATTR) !== 0) {
       const text = attr(owner[$impl], "style");
       if (text !== null && text !== "") this[$block].parse(text);
     }
@@ -109,17 +117,26 @@ export class CSSStyleDeclaration {
    */
   _changed(): void {
     this._syncIndices();
-    const block = this[$block];
+    this._changedAfterSync();
+  }
+
+  _changedAfterSync(): void {
     const owner = this[$owner];
     if (owner !== null) {
       const impl = owner[$impl];
       if (activeObservers === 0 && (impl.flags & F_CE_CUSTOM) === 0) {
-        markStyleDirty(impl, block.names.length !== 0);
+        const nonEmpty = this[$block].names.length !== 0;
+        if (nonEmpty && (impl.flags & F_HAS_STYLE_ATTR) !== 0) {
+          impl.flags |= F_STYLE_DIRTY;
+          impl.doc[$version]++;
+          return;
+        }
+        markStyleDirty(impl, nonEmpty);
         return;
       }
       this[$updating] = true;
       try {
-        setAttributeValue(impl, "style", block.serialize());
+        setAttributeValue(impl, "style", this[$block].serialize());
       } finally {
         this[$updating] = false;
       }
@@ -188,25 +205,47 @@ export class CSSStyleDeclaration {
   /** https://drafts.csswg.org/cssom/#dom-cssstyledeclaration-setproperty */
   setProperty(property: string, value: string | null, priority: string = ""): void {
     this._checkWritable();
-    let p = String(property);
-    if (!isCustomPropertyName(p)) p = p.toLowerCase();
+    let p = typeof property === "string" ? property : String(property);
+    const isCustom = isCustomPropertyName(p);
+    if (!isCustom) p = asciiLowercase(p);
     // WebIDL: `[LegacyNullToEmptyString] CSSOMString value` (undefined → "undefined", which is
     // then an invalid value and ignored) and `[LegacyNullToEmptyString] optional priority = ""`.
-    const v = value === null ? "" : idlString(value);
+    const v = typeof value === "string" ? value : value === null ? "" : idlString(value);
     if (v === "") {
       this.removeProperty(p);
       return;
     }
-    const prio = priority === null ? "" : idlString(priority);
     let important = false;
-    if (prio !== "") {
-      if (prio.toLowerCase() !== "important") return;
-      important = true;
+    if (priority !== "" && priority !== null) {
+      const prio = typeof priority === "string" ? priority : idlString(priority);
+      if (prio !== "") {
+        if (prio.toLowerCase() !== "important") return;
+        important = true;
+      }
     }
     // https://drafts.csswg.org/cssom/#dom-cssstyledeclaration-setproperty step 9: only an
     // actual change updates the style attribute (no mutation record for the same value).
     const block = this[$block];
-    this._syncBeforeObservedMutation();
+    if (isCustom) {
+      const normV = normalizeCustom(v);
+      if (normV === null) return;
+      if (activeObservers !== 0) this._syncBeforeObservedMutation();
+      const change = block.putKnown(p, normV, important, 0, nameBit(p));
+      if (change === 0) return;
+      if (change === 2) {
+        const idx = block.names.length - 1;
+        if (block.namesSynced === idx && this[$indexed] === idx) {
+          (this as unknown as Record<number, string>)[idx] = p;
+          this[$indexed] = idx + 1;
+          block.namesSynced = idx + 1;
+        } else {
+          this._syncIndices();
+        }
+      }
+      this._changedAfterSync();
+      return;
+    }
+    if (activeObservers !== 0) this._syncBeforeObservedMutation();
     block.dirty = false;
     if (block.setValue(p, v, important, false) && block.dirty) this._changed();
   }
@@ -252,16 +291,61 @@ export class CSSStyleDeclaration {
     // Computed declarations ignore named assignments (jsdom-compatible; browsers throw).
     if (this[$readonly]) return;
     // `[LegacyNullToEmptyString] attribute CSSOMString` (https://drafts.csswg.org/cssom/#dom-cssstyledeclaration-camel-cased-attribute).
-    const v = value === null ? "" : idlString(value);
+    const v = typeof value === "string" ? value : value === null ? "" : idlString(value);
     if (v === "") {
-      this._syncBeforeObservedMutation();
+      if (activeObservers !== 0) this._syncBeforeObservedMutation();
       if (this[$block].remove(property)) this._changed();
       return;
     }
     const block = this[$block];
-    this._syncBeforeObservedMutation();
+    if (activeObservers !== 0) this._syncBeforeObservedMutation();
     block.dirty = false;
     if (block.setValue(property, v, false, false) && block.dirty) this._changed();
+  }
+
+  /** Fast `_setNamed` for non-expanded-shorthand properties with closure-cached metadata and norm cache. */
+  _setLonghand(canonical: string, value: unknown, family: number, bit: number, norm: PropNormCache): void {
+    if (this[$readonly]) return;
+    const v = typeof value === "string" ? value : value === null ? "" : idlString(value);
+    if (v === "") {
+      if (activeObservers !== 0) this._syncBeforeObservedMutation();
+      if (this[$block].removeOneKnown(canonical, family, bit)) this._changed();
+      return;
+    }
+    const normalized = normalizeLonghandWithEntry(canonical, v, norm);
+    if (normalized === null) return;
+    if (activeObservers !== 0) this._syncBeforeObservedMutation();
+    const block = this[$block];
+    const change = block.putKnown(canonical, normalized, false, family, bit);
+    if (change === 0) return;
+    if (change === 2) {
+      const idx = block.names.length - 1;
+      if (block.namesSynced === idx && this[$indexed] === idx) {
+        (this as unknown as Record<number, string>)[idx] = canonical;
+        this[$indexed] = idx + 1;
+        block.namesSynced = idx + 1;
+      } else {
+        this._syncIndices();
+      }
+    }
+    this._changedAfterSync();
+  }
+
+  /** Fast `_setNamed` for expanded shorthands with closure-cached longhands list and expansion memo. */
+  _setShorthand(canonical: string, value: unknown, longhands: string[], cache: ShorthandCache): void {
+    if (this[$readonly]) return;
+    const v = typeof value === "string" ? value : value === null ? "" : idlString(value);
+    if (v === "") {
+      if (activeObservers !== 0) this._syncBeforeObservedMutation();
+      if (this[$block].remove(canonical)) this._changed();
+      return;
+    }
+    const block = this[$block];
+    if (activeObservers !== 0) this._syncBeforeObservedMutation();
+    block.dirty = false;
+    if (block.setExpandedShorthand(canonical, v, false, false, longhands, cache) && block.dirty) {
+      this._changed();
+    }
   }
 
   *[Symbol.iterator](): IterableIterator<string> {
@@ -300,17 +384,36 @@ function installAccessors(): void {
   for (let i = 0; i < names.length; i++) {
     const name = names[i];
     const canonical = canonicalPropertyName(name);
+    const longhands = longhandsOf(canonical);
     // One getter/setter pair per property, shared by its dashed, camel-cased and webkit-cased names.
-    const descriptor: PropertyDescriptor = {
-      get(this: CSSStyleDeclaration): string {
-        return this._getNamed(name, canonical);
-      },
-      set(this: CSSStyleDeclaration, value: unknown) {
-        this._setNamed(name, value);
-      },
-      enumerable: true,
-      configurable: true,
-    };
+    let descriptor: PropertyDescriptor;
+    if (longhands !== undefined) {
+      let shCache: ShorthandCache | null = null;
+      descriptor = {
+        get(this: CSSStyleDeclaration): string {
+          return this._getNamed(name, canonical);
+        },
+        set(this: CSSStyleDeclaration, value: unknown) {
+          this._setShorthand(canonical, value, longhands, (shCache ??= shorthandCacheFor(canonical)));
+        },
+        enumerable: true,
+        configurable: true,
+      };
+    } else {
+      const family = shorthandFamily(canonical);
+      const bit = family === 0 ? nameBit(canonical) : 0;
+      let norm: PropNormCache | null = null;
+      descriptor = {
+        get(this: CSSStyleDeclaration): string {
+          return this._getNamed(name, canonical);
+        },
+        set(this: CSSStyleDeclaration, value: unknown) {
+          this._setLonghand(canonical, value, family, bit, (norm ??= propNormCache(canonical)));
+        },
+        enumerable: true,
+        configurable: true,
+      };
+    }
     define(name, descriptor);
     if (name.indexOf("-") === -1) continue;
     define(cssPropertyToIDLAttribute(name, false), descriptor);

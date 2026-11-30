@@ -132,8 +132,13 @@ export function syncStyleAttribute(el: NodeImpl): void {
  * declaration block into `AttrRecord.value` until the attribute is actually read (F_STYLE_DIRTY).
  */
 export function markStyleDirty(el: NodeImpl, nonEmpty: boolean): void {
+  if (nonEmpty && (el.flags & F_HAS_STYLE_ATTR) !== 0) {
+    el.flags |= F_STYLE_DIRTY;
+    el.doc[$version]++;
+    return;
+  }
   const existing = findAttributeByLocalNameRaw(el, "style");
-  if (existing === null) addRecord(el, new AttrRecord("style", "", null, null));
+  if (existing === null) addRecord(el, new AttrRecord("style", "", null, null), 0);
   else if (!nonEmpty) existing.value = "";
   const doc = el.doc;
   if (nonEmpty) {

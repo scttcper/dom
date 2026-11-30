@@ -1074,8 +1074,11 @@ const SPECIAL: Record<string, Special> = {
 };
 
 /** One property's normalizeLonghand memo, with the grammar facts fastLonghand asks for on every miss. */
-interface PropNormCache {
+export interface PropNormCache {
   values: Map<string, string | null>;
+  /** 1-entry MRU cache for consecutive repeated values (e.g. styling N list/table items identically). */
+  lastIn: string;
+  lastOut: string | null;
   /** grammarFor(name).types and .keywords. */
   types: number;
   keywords: Set<string>;
@@ -1092,12 +1095,14 @@ interface PropNormCache {
  */
 const normalizedValues = new Map<string, PropNormCache>();
 
-function propNormCache(name: string): PropNormCache {
+export function propNormCache(name: string): PropNormCache {
   let entry = normalizedValues.get(name);
   if (entry === undefined) {
     const g = grammarFor(name);
     entry = {
       values: new Map(),
+      lastIn: "",
+      lastOut: null,
       types: g.types,
       keywords: g.keywords,
       special: SPECIAL[name] !== undefined,
@@ -1114,20 +1119,57 @@ function propNormCache(name: string): PropNormCache {
  * custom property).
  */
 export function normalizeLonghand(name: string, value: string): string | null {
-  const entry = propNormCache(name);
+  return normalizeLonghandWithEntry(name, value, propNormCache(name));
+}
+
+/**
+ * normalizeLonghand with the property's PropNormCache already looked up (CSSStyleDeclaration's
+ * named setters cache it in their closure). Numeric/dimension/percentage inputs and pure-keyword
+ * properties go straight to fastLonghandWithEntry without hashing or probing `entry.values`, so
+ * changing coordinates (left/top/width) never pay Map misses or thrash the memo.
+ */
+export function normalizeLonghandWithEntry(name: string, value: string, entry: PropNormCache): string | null {
+  if (value === entry.lastIn) return entry.lastOut;
+  const n = value.length;
+  if (n === 0) return null;
+  const c0 = value.charCodeAt(0);
   const byValue = entry.values;
+  if ((c0 >= 48 && c0 <= 57) || c0 === 45 || (byValue.size === 0 && c0 >= 97 && c0 <= 122)) {
+    const fast = fastLonghandWithEntry(name, value, entry);
+    if (fast !== undefined) {
+      if (n <= 64) {
+        entry.lastIn = value;
+        entry.lastOut = fast;
+      }
+      return fast;
+    }
+  }
   const hit = byValue.get(value);
-  if (hit !== undefined) return hit;
-  const fast = fastLonghandWithEntry(name, value, entry);
-  if (fast !== undefined) {
-    // Cache hot repeated values while the map is small; changing coordinates (left/top/width)
-    // skip Map.set so they never thrash or clear the cache.
-    if (byValue.size < 64) byValue.set(value, fast);
-    return fast;
+  if (hit !== undefined) {
+    if (n <= 64) {
+      entry.lastIn = value;
+      entry.lastOut = hit;
+    }
+    return hit;
+  }
+  if (c0 >= 97 && c0 <= 122 && byValue.size !== 0) {
+    const fast = fastLonghandWithEntry(name, value, entry);
+    if (fast !== undefined) {
+      if (byValue.size < 64) byValue.set(value, fast);
+      if (n <= 64) {
+        entry.lastIn = value;
+        entry.lastOut = fast;
+      }
+      return fast;
+    }
   }
   const result = normalizeLonghandValue(name, value);
   if (byValue.size === 256) byValue.clear();
   byValue.set(value, result);
+  if (n <= 64) {
+    entry.lastIn = value;
+    entry.lastOut = result;
+  }
   return result;
 }
 
@@ -1163,14 +1205,17 @@ function fastLonghandWithEntry(name: string, value: string, entry: PropNormCache
   }
   const negative = c === 45;
   let i = negative ? 1 : 0;
-  const intStart = i;
+  if (i >= n) return undefined;
+  const firstDigit = negative ? value.charCodeAt(1) : c;
+  if (firstDigit < 48 || firstDigit > 57) return undefined;
+  const intStart = i++;
   while (i < n && (c = value.charCodeAt(i)) >= 48 && c <= 57) i++;
   const intDigits = i - intStart;
-  if (intDigits === 0 || (intDigits > 1 && value.charCodeAt(intStart) === 48)) return undefined;
-  const intIsZero = intDigits === 1 && value.charCodeAt(intStart) === 48;
+  const intIsZero = firstDigit === 48;
+  if (intIsZero && intDigits > 1) return undefined;
   let digits = intDigits;
   let integer = true;
-  if (i < n && value.charCodeAt(i) === 46) {
+  if (i < n && c === 46) {
     const fracStart = ++i;
     while (i < n && (c = value.charCodeAt(i)) >= 48 && c <= 57) i++;
     if (i === fracStart || value.charCodeAt(i - 1) === 48) return undefined;
@@ -1189,17 +1234,19 @@ function fastLonghandWithEntry(name: string, value: string, entry: PropNormCache
   const types = entry.types;
   const unitStart = i;
   if (unitStart < n) {
-    if (value.charCodeAt(i) === 37) {
-      if (i + 1 !== n || opacity) return undefined;
+    if (c === 37) {
+      if (unitStart + 1 !== n || opacity) return undefined;
       if (types === G_ANY) return value;
       return (types & G_PERCENT) !== 0 && !(negative && (types & G_NONNEG) !== 0) ? value : undefined;
+    }
+    if (unitStart + 2 === n && c === 112 && value.charCodeAt(unitStart + 1) === 120) {
+      if (types === G_ANY) return value;
+      return (types & G_LENGTH) !== 0 && !(negative && (types & G_NONNEG) !== 0) ? value : undefined;
     }
     while (i < n && (c = value.charCodeAt(i)) >= 97 && c <= 122) i++;
     if (i !== n) return undefined;
     if (types === G_ANY) return value;
     if (negative && (types & G_NONNEG) !== 0) return undefined;
-    const px = n - unitStart === 2 && value.charCodeAt(unitStart) === 112 && value.charCodeAt(unitStart + 1) === 120;
-    if (px) return (types & G_LENGTH) !== 0 ? value : undefined;
     const unit = value.slice(unitStart);
     if ((types & G_LENGTH) !== 0 && LENGTH_UNITS.has(unit)) return value;
     if ((types & G_TIME) !== 0 && TIME_UNITS.has(unit)) return value;
@@ -1253,12 +1300,15 @@ export function normalizeComps(comps: Comp[], g: Grammar): string | null {
 
 /** Custom property values are kept verbatim (trimmed) — https://drafts.csswg.org/css-variables-2/#serializing-custom-props */
 export function normalizeCustom(value: string): string | null {
-  const v = value.trim();
+  const n = value.length;
+  if (n === 0) return null;
+  const c0 = value.charCodeAt(0);
+  const cLast = value.charCodeAt(n - 1);
+  const v = c0 > 0x20 && c0 < 0x7f && cLast > 0x20 && cLast < 0x7f ? value : value.trim();
   if (v === "") return null;
-  if (splitComponents(v) === null) {
-    // Custom properties accept `!`/`;`-free arbitrary tokens, including blocks.
-    if (/[;!]/.test(v)) return null;
-  }
+  // Custom properties accept `!`/`;`-free arbitrary tokens (including blocks); only tokenize
+  // when `;` or `!` is present to distinguish top-level delimiters from strings/parens/urls.
+  if ((v.indexOf(";") !== -1 || v.indexOf("!") !== -1) && splitComponents(v) === null) return null;
   return v;
 }
 

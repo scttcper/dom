@@ -18,14 +18,16 @@
 import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, test } from "vitest";
 import { JSDOM } from "jsdom";
-import { createWindow, type Document } from "@ctrl/dom";
+import { createWindow, MutationObserver, type Document, type Element, type Node, type Window } from "@ctrl/dom";
 import { $block, type DeclBlock } from "@ctrl/dom/internal";
 import { fastLonghand, normalizeLonghandValue } from "../../src/css/values.ts";
 import { allPropertyNames } from "../../src/css/properties.ts";
 
+let window: Window;
 let document: Document;
 beforeEach(() => {
-  document = createWindow().document;
+  window = createWindow();
+  document = window.document;
 });
 
 function div(): HTMLElementLike {
@@ -44,7 +46,10 @@ interface HTMLElementLike {
     [Symbol.iterator](): Iterator<string>;
   };
   getAttribute(n: string): string | null;
+  getAttributeNS(ns: string | null, n: string): string | null;
+  hasAttribute(n: string): boolean;
   setAttribute(n: string, v: string): void;
+  setAttributeNS(ns: string | null, n: string, v: string): void;
   removeAttribute(n: string): void;
 }
 
@@ -463,5 +468,259 @@ describe("§6.6 setProperty with expanded shorthands — https://drafts.csswg.or
       expect(s.borderTopColor).toBe("inherit");
       expect(s.border).toBe("inherit");
     }
+  });
+});
+
+describe("§6.6–6.7 inline-style fast-path regressions — https://drafts.csswg.org/cssom/#the-cssstyledeclaration-interface", () => {
+  test("deferred single-declaration splice flushes across repeated same-property writes, priority flips, and invalidations", () => {
+    const el = div();
+    const s = el.style;
+    const block = (s as unknown as Record<symbol, DeclBlock>)[$block];
+    s.setProperty("color", "red", "important");
+    s.left = "10px";
+    s.setProperty("--gap", "4px");
+    expect(s.cssText).toBe("color: red !important; left: 10px; --gap: 4px;");
+
+    // Multiple writes to the same declaration before reading cssText keep the original splice span.
+    s.left = "200px";
+    s.left = "5px";
+    s.left = "10px";
+    expect(s.cssText).toBe(block.serializeAll());
+    expect(s.cssText).toBe("color: red !important; left: 10px; --gap: 4px;");
+
+    // Flipping !important on, then off, then on again before serializing.
+    s.setProperty("left", "15px", "important");
+    s.setProperty("left", "25px");
+    s.setProperty("left", "30px", "important");
+    expect(s.cssText).toBe(block.serializeAll());
+    expect(s.cssText).toBe("color: red !important; left: 30px !important; --gap: 4px;");
+
+    // Updating a second property invalidates the pending splice cleanly.
+    s.setProperty("left", "40px");
+    s.setProperty("--gap", "12px");
+    expect(s.cssText).toBe(block.serializeAll());
+    expect(s.cssText).toBe("color: red !important; left: 40px; --gap: 12px;");
+
+    // Appending a plain declaration or an expanded shorthand after a pending splice invalidates cleanly.
+    s.left = "50px";
+    s.top = "1px";
+    expect(s.cssText).toBe(block.serializeAll());
+    expect(s.cssText).toBe("color: red !important; left: 50px; --gap: 12px; top: 1px;");
+
+    s.left = "60px";
+    s.margin = "8px";
+    expect(s.cssText).toBe(block.serializeAll());
+    expect(s.cssText).toBe("color: red !important; left: 60px; --gap: 12px; top: 1px; margin: 8px;");
+  });
+
+  test("unexpanded shorthands (var(), multi-layer background) update in place and transition cleanly to expanded values", () => {
+    const el = div();
+    const s = el.style;
+    s.margin = "var(--m1)";
+    s.left = "1px";
+    expect(s.cssText).toBe("margin: var(--m1); left: 1px;");
+    s.margin = "var(--m2)";
+    expect(s.margin).toBe("var(--m2)");
+    expect(s.cssText).toBe("margin: var(--m2); left: 1px;");
+    s.margin = "4px 8px";
+    expect(s.margin).toBe("4px 8px");
+    expect(s.marginTop).toBe("4px");
+    expect(s.marginLeft).toBe("8px");
+    expect(s.cssText).toBe("left: 1px; margin: 4px 8px;");
+
+    const bg = div().style;
+    bg.background = "url(a.png), url(b.png)";
+    expect(bg.cssText).toBe("background: url(a.png), url(b.png);");
+    bg.background = "url(c.png), url(d.png)";
+    expect(bg.cssText).toBe("background: url(c.png), url(d.png);");
+    bg.background = "red";
+    expect(bg.backgroundColor).toBe("red");
+    expect(bg.cssText).toBe("background: red;");
+  });
+
+  test("indexed properties and WebIDL reflection stay exact across longhand, shorthand, custom, and legacy alias writes", () => {
+    const el = div();
+    const s = el.style;
+    expect(Object.keys(s)).toEqual([]);
+    expect(Object.getOwnPropertyNames(s)).toEqual([]);
+    expect("0" in s).toBe(false);
+    expect(Object.getOwnPropertyDescriptor(s, "0")).toBeUndefined();
+
+    s.left = "10px";
+    s.setProperty("--accent", "blue");
+    s.webkitTransform = "scale(2)";
+    s.margin = "4px";
+    s.webkitBackgroundClip = "text";
+
+    const expected = [
+      "left",
+      "--accent",
+      "transform",
+      "margin-top",
+      "margin-right",
+      "margin-bottom",
+      "margin-left",
+      "background-clip",
+    ];
+    expect(s.length).toBe(expected.length);
+    expect(Object.keys(s)).toEqual(expected.map((_, i) => String(i)));
+    expect(Object.getOwnPropertyNames(s)).toEqual(expected.map((_, i) => String(i)));
+    for (let i = 0; i < expected.length; i++) {
+      expect(s[i]).toBe(expected[i]);
+      expect(s.item(i)).toBe(expected[i]);
+      expect(String(i) in s).toBe(true);
+      expect(Object.getOwnPropertyDescriptor(s, String(i))).toEqual({
+        value: expected[i],
+        writable: true,
+        enumerable: true,
+        configurable: true,
+      });
+    }
+    expect(String(expected.length) in s).toBe(false);
+    expect(Object.getOwnPropertyDescriptor(s, String(expected.length))).toBeUndefined();
+    expect([...s]).toEqual(expected);
+
+    const seenInForIn: string[] = [];
+    for (const k in s) {
+      if (/^\d+$/.test(k)) seenInForIn.push(k);
+    }
+    expect(seenInForIn).toEqual(expected.map((_, i) => String(i)));
+
+    // WebIDL [LegacyNullToEmptyString] removes via null, and Symbol throws TypeError.
+    s.left = null;
+    s.margin = null;
+    s.setProperty("--accent", null);
+    expect(Object.keys(s)).toEqual(["0", "1"]);
+    expect([s[0], s[1], "2" in s]).toEqual(["transform", "background-clip", false]);
+    expect(() => {
+      s.left = Symbol("x");
+    }).toThrow(TypeError);
+    expect(() => {
+      s.margin = Symbol("x");
+    }).toThrow(TypeError);
+    expect(() => {
+      s.setProperty("--accent", Symbol("x") as unknown as string);
+    }).toThrow(TypeError);
+    expect(() => {
+      s.setProperty("--accent", "1", Symbol("x") as unknown as string);
+    }).toThrow(TypeError);
+  });
+
+  test("MutationObserver sees exact oldValue and skips no-op / invalid writes across all fast paths", () => {
+    const el = div();
+    el.style.color = "red";
+    const mo = new MutationObserver(() => {});
+    mo.observe(el as unknown as Node, { attributes: true, attributeOldValue: true, attributeFilter: ["style"] });
+    try {
+      // No-ops and invalid values must not emit mutation records (even when style was dirty).
+      el.style.color = "red";
+      el.style.color = "not-a-color";
+      el.style.margin = "not-a-margin";
+      el.style.left = "";
+      el.style.margin = "";
+      el.style.setProperty("--bad", "a; b");
+      el.style.setProperty("--missing", "");
+      expect(mo.takeRecords()).toHaveLength(0);
+
+      // First real mutation after dirty style gets the flushed pre-mutation oldValue.
+      el.style.color = "blue";
+      expect(mo.takeRecords().map((r) => [r.attributeName, r.oldValue])).toEqual([["style", "color: red;"]]);
+
+      // Custom property append, no-op repeat, update, and removal.
+      el.style.setProperty("--x", "1px");
+      el.style.setProperty("--x", "1px");
+      el.style.setProperty("--x", "2px", "important");
+      el.style.setProperty("--x", "");
+      expect(mo.takeRecords().map((r) => r.oldValue)).toEqual([
+        "color: blue;",
+        "color: blue; --x: 1px;",
+        "color: blue; --x: 2px !important;",
+      ]);
+
+      // Shorthand append, no-op repeat, update.
+      el.style.margin = "4px";
+      el.style.margin = "4px";
+      el.style.margin = "8px";
+      expect(mo.takeRecords().map((r) => r.oldValue)).toEqual(["color: blue;", "color: blue; margin: 4px;"]);
+    } finally {
+      mo.disconnect();
+    }
+  });
+
+  test("empty, whitespace-only, and namespaced style attributes preserve F_HAS_STYLE_ATTR invariants", () => {
+    const empty = div();
+    empty.setAttribute("style", "");
+    empty.style.color = "red";
+    expect(empty.getAttribute("style")).toBe("color: red;");
+    empty.style.color = "";
+    expect([empty.hasAttribute("style"), empty.getAttribute("style")]).toEqual([true, ""]);
+    empty.style.setProperty("--v", "1");
+    expect(empty.getAttribute("style")).toBe("--v: 1;");
+    empty.removeAttribute("style");
+    expect([empty.hasAttribute("style"), empty.getAttribute("style"), empty.style.length]).toEqual([false, null, 0]);
+
+    const ws = div();
+    ws.setAttribute("style", "   ");
+    ws.style.left = "2px";
+    expect(ws.getAttribute("style")).toBe("left: 2px;");
+
+    const ns = div();
+    ns.setAttributeNS("http://example.com/ns", "style", "foreign");
+    ns.style.color = "green";
+    expect(ns.getAttributeNS("http://example.com/ns", "style")).toBe("foreign");
+    expect(ns.getAttributeNS(null, "style")).toBe("color: green;");
+  });
+
+  test("custom property normalization and plainMask handle delimiters in strings/parens, non-ASCII trim, and hash collisions", () => {
+    const el = div();
+    const s = el.style;
+    s.setProperty("--str-semi", '"a;b"');
+    s.setProperty("--str-bang", '"a!b"');
+    s.setProperty("--fn-semi", "url(a;b)");
+    s.setProperty("--trimmed", "\u00a0hello\u00a0");
+    s.setProperty("--bad-semi", "a; b");
+    s.setProperty("--bad-bang", "a !b");
+    s.setProperty("--ws-only", "   ");
+    expect(s.getPropertyValue("--str-semi")).toBe('"a;b"');
+    expect(s.getPropertyValue("--str-bang")).toBe('"a!b"');
+    expect(s.getPropertyValue("--fn-semi")).toBe("url(a;b)");
+    expect(s.getPropertyValue("--trimmed")).toBe("hello");
+    expect(s.getPropertyValue("--bad-semi")).toBe("");
+    expect(s.getPropertyValue("--bad-bang")).toBe("");
+    expect(s.getPropertyValue("--ws-only")).toBe("");
+
+    // Populate > 40 distinct custom properties to guarantee 32-bit plainMask collisions.
+    for (let i = 0; i < 48; i++) s.setProperty(`--p${i}`, `${i}px`);
+    for (let i = 0; i < 48; i++) expect(s.getPropertyValue(`--p${i}`)).toBe(`${i}px`);
+    expect(s.getPropertyValue("--p999")).toBe("");
+    for (let i = 0; i < 48; i += 2) s.setProperty(`--p${i}`, `${i + 100}px`);
+    for (let i = 0; i < 48; i++) expect(s.getPropertyValue(`--p${i}`)).toBe(i % 2 === 0 ? `${i + 100}px` : `${i}px`);
+    for (let i = 0; i < 48; i += 3) expect(s.removeProperty(`--p${i}`)).toBe(i % 2 === 0 ? `${i + 100}px` : `${i}px`);
+    for (let i = 0; i < 48; i += 3) expect(s.getPropertyValue(`--p${i}`)).toBe("");
+
+    // Long values (> 64 chars) bypass 1-entry MRU cleanly while staying normalized.
+    const longTransform = "translate(" + "1px, ".repeat(16).slice(0, -2) + ")";
+    expect(longTransform.length).toBeGreaterThan(64);
+    s.transform = longTransform;
+    expect(s.transform).toBe(longTransform);
+  });
+
+  test("CSSStyleRule.style notifies its parentRule on longhand, shorthand, and custom property writes", () => {
+    document.head!.innerHTML = `<style>.target { color: red; }</style>`;
+    const el = div();
+    (el as unknown as { className: string }).className = "target";
+    const rule = (document as unknown as { styleSheets: { cssRules: { style: HTMLElementLike["style"] }[] }[] })
+      .styleSheets[0].cssRules[0];
+    expect(window.getComputedStyle(el as unknown as Element).color).toBe("red");
+
+    rule.style.color = "rgb(0, 128, 0)";
+    expect(window.getComputedStyle(el as unknown as Element).color).toBe("rgb(0, 128, 0)");
+
+    rule.style.margin = "12px";
+    expect(window.getComputedStyle(el as unknown as Element).marginTop).toBe("12px");
+
+    rule.style.setProperty("--bg", "rgb(1, 2, 3)");
+    rule.style.backgroundColor = "var(--bg)";
+    expect(window.getComputedStyle(el as unknown as Element).backgroundColor).toBe("rgb(1, 2, 3)");
   });
 });
