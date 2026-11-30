@@ -6,6 +6,7 @@
 // matcher has to parse a CSS string (toHaveStyle('...')), so it costs nothing otherwise.
 
 import { createRequire } from "node:module";
+import { $impl, $window, DOCUMENT_NODE, ELEMENT_NODE, HTML_NS, SVG_NS, type NodeImpl } from "@ctrl/dom/internal";
 
 /** The `this` of an expect matcher (jest's MatcherContext / vitest's MatcherState). */
 export interface MatcherContext {
@@ -83,6 +84,14 @@ function checkHasWindow(
 }
 
 export function checkNode(node: DOMNode, matcherFn: MatcherFn, context: MatcherContext): void {
+  if (node !== null && node !== undefined) {
+    const impl = (node as { [$impl]?: NodeImpl })[$impl];
+    // `impl.node === node`: a copy of a node (`{ ...element }`) carries its $impl but is not a Node.
+    if (impl !== undefined && impl.node === node) {
+      if (impl.type !== DOCUMENT_NODE && (impl.doc as unknown as { [$window]: unknown })[$window] !== null) return;
+      throw new NodeTypeError(node, matcherFn, context);
+    }
+  }
   checkHasWindow(node, NodeTypeError, matcherFn, context);
   const window = node.ownerDocument.defaultView;
 
@@ -92,6 +101,18 @@ export function checkNode(node: DOMNode, matcherFn: MatcherFn, context: MatcherC
 }
 
 export function checkHtmlElement(htmlElement: DOMNode, matcherFn: MatcherFn, context: MatcherContext): void {
+  if (htmlElement !== null && htmlElement !== undefined) {
+    const impl = (htmlElement as { [$impl]?: NodeImpl })[$impl];
+    if (impl !== undefined && impl.node === htmlElement) {
+      if (
+        impl.type === ELEMENT_NODE &&
+        (impl.ns === HTML_NS || impl.ns === SVG_NS) &&
+        (impl.doc as unknown as { [$window]: unknown })[$window] !== null
+      )
+        return;
+      throw new HtmlElementTypeError(htmlElement, matcherFn, context);
+    }
+  }
   checkHasWindow(htmlElement, HtmlElementTypeError, matcherFn, context);
   const window = htmlElement.ownerDocument.defaultView;
 
@@ -187,8 +208,46 @@ export function deprecate(name: string, replacementText?: string): void {
   console.warn(`Warning: ${name} has been deprecated and will be removed in future updates.`, replacementText);
 }
 
+function isWsCode(c: number): boolean {
+  if (c <= 0x20) return c === 0x20 || (c >= 0x09 && c <= 0x0d);
+  if (c < 0xa0) return false;
+  return (
+    c === 0xa0 ||
+    c === 0x1680 ||
+    (c >= 0x2000 && c <= 0x200a) ||
+    c === 0x2028 ||
+    c === 0x2029 ||
+    c === 0x202f ||
+    c === 0x205f ||
+    c === 0x3000 ||
+    c === 0xfeff
+  );
+}
+
 export function normalize(text: string): string {
-  return text.replace(/\s+/g, " ").trim();
+  const len = text.length;
+  if (len === 0) return "";
+  const c0 = text.charCodeAt(0);
+  if ((c0 <= 0x20 || c0 >= 0xa0) && isWsCode(c0)) return text.replace(/\s+/g, " ").trim();
+  const cl = text.charCodeAt(len - 1);
+  if ((cl <= 0x20 || cl >= 0xa0) && isWsCode(cl)) return text.replace(/\s+/g, " ").trim();
+  let prevSpace = false;
+  for (let i = 1; i < len - 1; i++) {
+    const c = text.charCodeAt(i);
+    if (c > 0x20 && c < 0xa0) {
+      prevSpace = false;
+      continue;
+    }
+    if (c === 0x20) {
+      if (prevSpace) return text.replace(/\s+/g, " ").trim();
+      prevSpace = true;
+    } else if (isWsCode(c)) {
+      return text.replace(/\s+/g, " ").trim();
+    } else {
+      prevSpace = false;
+    }
+  }
+  return text;
 }
 
 export function getTag(element: DOMNode): string {

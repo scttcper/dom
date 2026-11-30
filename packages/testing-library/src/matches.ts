@@ -114,12 +114,65 @@ function changedByNormalizing(s: string, trim: boolean, collapse: boolean): bool
   return false;
 }
 
+/**
+ * Classifies `s` for the default normalizer (`trim: true, collapseWhitespace: true`):
+ * 0 = pure printable ASCII (no chars >= 0x80) and already normalized
+ * 1 = contains non-ASCII chars, already normalized
+ * 2 = needs `.trim().replace(/\s+/g, " ")`
+ */
+function classifyDefault(s: string): number {
+  const len = s.length;
+  if (len === 0) return 0;
+  let nonAscii = false;
+  const c0 = s.charCodeAt(0);
+  if (c0 <= 0x20 || c0 >= 0x80) {
+    if (c0 <= 0x20 || c0 >= 0xa0) {
+      if (isRegExpWhitespace(c0)) return 2;
+    }
+    if (c0 >= 0x80) nonAscii = true;
+  }
+  const cl = s.charCodeAt(len - 1);
+  if (cl <= 0x20 || cl >= 0x80) {
+    if (cl <= 0x20 || cl >= 0xa0) {
+      if (isRegExpWhitespace(cl)) return 2;
+    }
+    if (cl >= 0x80) nonAscii = true;
+  }
+  let prevSpace = false;
+  for (let i = 1; i < len - 1; i++) {
+    const c = s.charCodeAt(i);
+    if (c > 0x20 && c < 0x80) {
+      prevSpace = false;
+      continue;
+    }
+    if (c === 0x20) {
+      if (prevSpace) return 2;
+      prevSpace = true;
+    } else if (c >= 0x80) {
+      if (c >= 0xa0 && isRegExpWhitespace(c)) return 2;
+      nonAscii = true;
+      prevSpace = false;
+    } else if (isRegExpWhitespace(c)) {
+      return 2;
+    } else {
+      prevSpace = false;
+    }
+  }
+  return nonAscii ? 1 : 0;
+}
+
 const WHITESPACE_RUN = /\s+/g;
 
 export function getDefaultNormalizer({
   trim = true,
   collapseWhitespace = true,
 }: DefaultNormalizerOptions = {}): NormalizerFn {
+  if (trim && collapseWhitespace) {
+    return (text) => {
+      if (classifyDefault(text) !== 2) return text;
+      return text.trim().replace(WHITESPACE_RUN, " ");
+    };
+  }
   return (text) => {
     if (!changedByNormalizing(text, trim, collapseWhitespace)) return text;
     let normalizedText = text;
@@ -131,49 +184,155 @@ export function getDefaultNormalizer({
 
 const defaultNormalizer = getDefaultNormalizer();
 
+function hasRegExpWhitespace(s: string): boolean {
+  for (let i = 0; i < s.length; i++) if (isRegExpWhitespace(s.charCodeAt(i))) return true;
+  return false;
+}
+
+function isPlainAscii(s: string): boolean {
+  for (let i = 0; i < s.length; i++) if (s.charCodeAt(i) >= 0x80) return false;
+  return true;
+}
+
+/** Allocation-free case-insensitive substring check when both `haystack` and lowercase `needle` are pure ASCII. */
+function asciiIncludesLowerKnown(haystack: string, needle: string): boolean {
+  const hLen = haystack.length;
+  const nLen = needle.length;
+  if (nLen === 0) return true;
+  if (hLen < nLen) return false;
+  const first = needle.charCodeAt(0);
+  const firstUpper = first >= 0x61 && first <= 0x7a ? first - 32 : first;
+  const lastIdx = nLen - 1;
+  const last = needle.charCodeAt(lastIdx);
+  const lastUpper = last >= 0x61 && last <= 0x7a ? last - 32 : last;
+  const limit = hLen - nLen;
+  outer: for (let i = 0; i <= limit; i++) {
+    const ch = haystack.charCodeAt(i);
+    if (ch !== first && ch !== firstUpper) continue;
+    const endCh = haystack.charCodeAt(i + lastIdx);
+    if (endCh !== last && endCh !== lastUpper) continue;
+    for (let j = 1; j < lastIdx; j++) {
+      let hc = haystack.charCodeAt(i + j);
+      if (hc >= 0x41 && hc <= 0x5a) hc += 32;
+      if (hc !== needle.charCodeAt(j)) continue outer;
+    }
+    return true;
+  }
+  return false;
+}
+
 /**
  * `matches` (or `fuzzyMatches` when not `exact`) bound to one query's matcher and normalizer.
- * Ours: queries call it for every candidate element, so the common case, an exact string matcher
- * with the default normalizer, rejects most candidates without normalizing them. Normalizing only
- * removes whitespace (trims, then collapses each run to one space), so a text shorter than the
- * matcher cannot match, nor one whose first or last character is not whitespace and differs from
- * the matcher's; and a matcher the normalizer would change matches nothing.
+ * Ours: queries call it for every candidate element, so the common cases pre-check the matcher
+ * once and reject most candidates without normalizing or lowercasing them.
  */
 export function textMatcher(
   exact: boolean,
   matcher: Matcher,
   normalizer: NormalizerFn,
 ): (textToMatch: string | null, node: any) => boolean {
-  if (!exact) return (textToMatch, node) => fuzzyMatches(textToMatch, node, matcher, normalizer);
-  if (normalizer === defaultNormalizer && isPlainRegExp(matcher)) {
-    // Ours: a plain RegExp (no `g`/`y`, RegExp.prototype's exec) tests without side effects, so
-    // the many candidates whose text is empty (rows, cells holding only elements, inputs) share
-    // one test of "" instead of a normalize and a test each.
-    let empty: boolean | undefined;
-    return (textToMatch) => {
-      if (typeof textToMatch !== "string") return false;
-      if (textToMatch.length === 0) return (empty ??= matcher.test(""));
-      return matcher.test(defaultNormalizer(textToMatch));
-    };
-  }
-  if (normalizer !== defaultNormalizer || (typeof matcher !== "string" && typeof matcher !== "number"))
-    return (textToMatch, node) => matches(textToMatch, node, matcher, normalizer);
-  const m = String(matcher);
-  if (changedByNormalizing(m, true, true)) return () => false;
-  const length = m.length;
-  const first = m.charCodeAt(0);
-  const last = m.charCodeAt(length - 1);
-  return (textToMatch) => {
-    if (typeof textToMatch !== "string" || textToMatch.length < length) return false;
-    if (length !== 0) {
-      const c0 = textToMatch.charCodeAt(0);
-      if (c0 !== first && !isRegExpWhitespace(c0)) return false;
-      const cl = textToMatch.charCodeAt(textToMatch.length - 1);
-      if (cl !== last && !isRegExpWhitespace(cl)) return false;
+  if (!exact) {
+    if (typeof matcher === "string" || typeof matcher === "number") {
+      const needle = String(matcher).toLowerCase();
+      const nLen = needle.length;
+      const ascii = isPlainAscii(needle);
+      if (normalizer === defaultNormalizer) {
+        // Both shortcuts below hold for an ASCII needle only, because of what toLowerCase does
+        // to other text (https://tc39.es/ecma262/#sec-string.prototype.tolowercase):
+        // - Lowercasing gives at most one ASCII character per code unit of the text, so a text
+        //   shorter than an ASCII needle cannot contain it. U+0130 İ lowercases to two code
+        //   units, so a text can be shorter than a needle it contains ("İ" holds "i̇").
+        // - Normalizing changes whitespace only, and an ASCII needle without whitespace is in the
+        //   raw text exactly when it is in the normalized one. Σ lowercases to σ or ς depending on
+        //   what follows it, and U+FEFF is whitespace here but case-ignorable there, so the
+        //   lowercased raw and normalized texts can differ outside whitespace.
+        const searchRaw = ascii && !hasRegExpWhitespace(needle);
+        return (textToMatch) => {
+          if (typeof textToMatch !== "string") return false;
+          if (nLen === 0) return true;
+          if (ascii && textToMatch.length < nLen) return false;
+          const kind = classifyDefault(textToMatch);
+          // ASCII text lowercases to ASCII text.
+          if (kind === 0) {
+            if (!ascii) return false;
+            // The scan restarts at every offset: fine for the short needles queries use, quadratic
+            // for a long needle that keeps almost matching, where the engine's search is not.
+            return nLen <= 32
+              ? asciiIncludesLowerKnown(textToMatch, needle)
+              : textToMatch.toLowerCase().includes(needle);
+          }
+          const norm = kind === 2 && !searchRaw ? textToMatch.trim().replace(WHITESPACE_RUN, " ") : textToMatch;
+          return norm.toLowerCase().includes(needle);
+        };
+      }
+      return (textToMatch) => {
+        if (typeof textToMatch !== "string") return false;
+        return normalizer(textToMatch).toLowerCase().includes(needle);
+      };
     }
-    return defaultNormalizer(textToMatch) === m;
-  };
+    return (textToMatch, node) => fuzzyMatches(textToMatch, node, matcher, normalizer);
+  }
+  if (normalizer === defaultNormalizer) {
+    if (isPlainRegExp(matcher)) {
+      // Ours: a plain RegExp (no `g`/`y`, RegExp.prototype's exec) tests without side effects, so
+      // the many candidates whose text is empty (rows, cells holding only elements, inputs) share
+      // one test of "" instead of a normalize and a test each.
+      let empty: boolean | undefined;
+      return (textToMatch) => {
+        if (typeof textToMatch !== "string") return false;
+        if (textToMatch.length === 0) return (empty ??= matcher.test(""));
+        return matcher.test(defaultNormalizer(textToMatch));
+      };
+    }
+    if (typeof matcher === "string" || typeof matcher === "number") {
+      const m = String(matcher);
+      if (classifyDefault(m) === 2) return () => false;
+      const length = m.length;
+      const first = m.charCodeAt(0);
+      const last = m.charCodeAt(length - 1);
+      const hasSpace = m.indexOf(" ") !== -1;
+      return (textToMatch) => {
+        if (typeof textToMatch !== "string") return false;
+        const tLen = textToMatch.length;
+        if (tLen < length) return false;
+        if (tLen === length) {
+          if (textToMatch === m) return true;
+          if (!hasSpace) return false;
+        }
+        if (length !== 0) {
+          const c0 = textToMatch.charCodeAt(0);
+          if (c0 !== first && !isRegExpWhitespace(c0)) return false;
+          const cl = textToMatch.charCodeAt(tLen - 1);
+          if (cl !== last && !isRegExpWhitespace(cl)) return false;
+        }
+        return defaultNormalizer(textToMatch) === m;
+      };
+    }
+  }
+  return (textToMatch, node) => matches(textToMatch, node, matcher, normalizer);
 }
+
+/** True when `matcher` is a pure string, number, or side-effect-free RegExp (safe to pre-test before visibility). */
+export function isPureTextMatcher(matcher: unknown): boolean {
+  return typeof matcher === "string" || typeof matcher === "number" || isPlainRegExp(matcher);
+}
+
+/** Exact matcher with no normalization (used by ByRole for `name` / `description`, already flat). */
+export function exactIdentityMatcher(matcher: Matcher): (textToMatch: string | null, node: any) => boolean {
+  if (typeof matcher === "string" || typeof matcher === "number") {
+    const m = String(matcher);
+    return (textToMatch) => textToMatch === m;
+  }
+  if (isPlainRegExp(matcher)) {
+    return (textToMatch) => typeof textToMatch === "string" && matcher.test(textToMatch);
+  }
+  if (typeof matcher === "function") {
+    return (textToMatch, node) => typeof textToMatch === "string" && matcher(textToMatch, node);
+  }
+  return (textToMatch, node) => matches(textToMatch, node, matcher, identityNormalizer);
+}
+
+const identityNormalizer: NormalizerFn = (text) => text;
 
 /** `makeNormalizer` taking the options positionally, so callers need no options object. */
 export function resolveNormalizer(

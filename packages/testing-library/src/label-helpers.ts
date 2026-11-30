@@ -77,8 +77,11 @@ export class LabelContext {
 const EMPTY: NodeImpl[] = [];
 
 function getTextContent(node: NodeImpl): string {
+  const first = node.first;
+  if (first === null) return "";
+  if (first === node.last && first.type === TEXT_NODE) return first.data;
   let text = "";
-  for (let c = node.first; c !== null; c = c.next) {
+  for (let c: NodeImpl | null = first; c !== null; c = c.next) {
     if (c.type === TEXT_NODE) text += c.data;
     else if (c.first !== null && (c.type !== ELEMENT_NODE || !isLabelledNodeName(c))) text += getTextContent(c);
   }
@@ -99,7 +102,9 @@ export interface LabelEntry {
 
 /** `label.querySelectorAll('button, input, meter, output, progress, select, textarea')` filtered by `selector`, first hit. */
 export function labelledFormControl(label: NodeImpl, selector: string): NodeImpl | undefined {
-  for (let n = label.first; n !== null; n = nextInTree(n, label)) {
+  const first = label.first;
+  if (first === null || (first === label.last && first.type === TEXT_NODE)) return undefined;
+  for (let n: NodeImpl | null = first; n !== null; n = nextInTree(n, label)) {
     if (n.type !== ELEMENT_NODE) continue;
     // Type selectors compare the local name (HTML names are already lowercase).
     if (!FORM_CONTROL_TAGS.has(n.name)) continue;

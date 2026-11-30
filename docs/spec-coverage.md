@@ -23,7 +23,7 @@ spec, `wai-aria-1.2` is `aria`), and links without a fragment are ignored. Secti
 | Spec | Implemented | Tested | WPT only | Untested |
 | --- | --: | --: | --: | --: |
 | [HTML Standard](#html-standard) | 785 | 608 | 54 | 123 |
-| [DOM Standard](#dom-standard) | 275 | 239 | 27 | 9 |
+| [DOM Standard](#dom-standard) | 275 | 240 | 26 | 9 |
 | [CSS: cssom](#css-cssom) | 77 | 43 | 20 | 14 |
 | [CSS: geometry](#css-geometry) | 61 | 54 | 3 | 4 |
 | [Web IDL](#web-idl) | 39 | 29 | 1 | 9 |
@@ -38,9 +38,9 @@ spec, `wai-aria-1.2` is `aria`), and links without a fragment are ignored. Secti
 | [W3C: uievents](#w3c-uievents) | 17 | 7 | 0 | 10 |
 | [W3C: html-aam](#w3c-html-aam) | 15 | 8 | 0 | 7 |
 | [CSS: css-cascade](#css-css-cascade) | 14 | 12 | 0 | 2 |
+| [Infra Standard](#infra-standard) | 11 | 1 | 0 | 10 |
 | [W3C: accname](#w3c-accname) | 11 | 7 | 0 | 4 |
 | [CSS: resize-observer](#css-resize-observer) | 10 | 2 | 0 | 8 |
-| [Infra Standard](#infra-standard) | 10 | 0 | 0 | 10 |
 | [CSS: css-conditional](#css-css-conditional) | 9 | 8 | 1 | 0 |
 | [W3C: DOM-Parsing](#w3c-dom-parsing) | 9 | 2 | 0 | 7 |
 | [CSS: css](#css-css) | 7 | 1 | 0 | 6 |
@@ -53,12 +53,12 @@ spec, `wai-aria-1.2` is `aria`), and links without a fragment are ignored. Secti
 | [CSS: css-fonts](#css-css-fonts) | 5 | 2 | 2 | 1 |
 | [CSS: css-values](#css-css-values) | 5 | 2 | 0 | 3 |
 | [Fetch Standard](#fetch-standard) | 5 | 3 | 0 | 2 |
+| [ECMAScript](#ecmascript) | 5 | 4 | 0 | 1 |
 | [W3C: xml](#w3c-xml) | 5 | 0 | 0 | 5 |
 | [CSS: css-nesting](#css-css-nesting) | 4 | 2 | 1 | 1 |
 | [CSS: css-position](#css-css-position) | 4 | 1 | 0 | 3 |
 | [CSS: css-transitions](#css-css-transitions) | 4 | 2 | 0 | 2 |
 | [CSS: css-variables](#css-css-variables) | 4 | 4 | 0 | 0 |
-| [ECMAScript](#ecmascript) | 4 | 3 | 0 | 1 |
 | [W3C: IntersectionObserver](#w3c-intersectionobserver) | 4 | 2 | 0 | 2 |
 | [W3C: touch-events](#w3c-touch-events) | 4 | 1 | 0 | 3 |
 | [CSS: css-flexbox](#css-css-flexbox) | 3 | 3 | 0 | 0 |
@@ -96,7 +96,7 @@ spec, `wai-aria-1.2` is `aria`), and links without a fragment are ignored. Secti
 | [W3C: webappsec-secure-contexts](#w3c-webappsec-secure-contexts) | 1 | 1 | 0 | 0 |
 | [W3C: webdriver](#w3c-webdriver) | 1 | 0 | 0 | 1 |
 | [WebSockets Standard](#websockets-standard) | 1 | 0 | 0 | 1 |
-| **All** | 1691 | 1180 | 122 | 389 |
+| **All** | 1693 | 1183 | 121 | 389 |
 
 ## Web-platform-tests fixtures
 
@@ -955,7 +955,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 
 ## DOM Standard
 
-<https://dom.spec.whatwg.org/> — 275 sections implemented, 239 tested, 27 by WPT only, 9 untested.
+<https://dom.spec.whatwg.org/> — 275 sections implemented, 240 tested, 26 by WPT only, 9 untested.
 
 | Section | Implemented in | Tests |
 | --- | --- | --- |
@@ -1077,7 +1077,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [dom-element-setattributenode](https://dom.spec.whatwg.org/#dom-element-setattributenode) | `dom/nodes/Element.ts` | `dom/nodes/attributes.test.ts` |
 | [dom-element-setattributens](https://dom.spec.whatwg.org/#dom-element-setattributens) | `dom/nodes/Element.ts` | WPT: `dom/nodes/attributes.html`, `dom/nodes/case.html` +1 |
 | [dom-element-slot](https://dom.spec.whatwg.org/#dom-element-slot) | `dom/nodes/Element.ts` | `dom/nodes/slots.test.ts` |
-| [dom-element-tagname](https://dom.spec.whatwg.org/#dom-element-tagname) | `dom/nodes/Element.ts` | WPT: `dom/nodes/Document-createElement.html` |
+| [dom-element-tagname](https://dom.spec.whatwg.org/#dom-element-tagname) | `dom/nodes/Element.ts` | `jest-dom/matcher-shortcuts.test.ts`; WPT: `dom/nodes/Document-createElement.html` |
 | [dom-element-toggleattribute](https://dom.spec.whatwg.org/#dom-element-toggleattribute) | `dom/nodes/Element.ts` | `dom/nodes/attributes.test.ts` |
 | [dom-element-webkitmatchesselector](https://dom.spec.whatwg.org/#dom-element-webkitmatchesselector) | `dom/nodes/Element.ts` | **untested** |
 | [dom-event-cancelbubble](https://dom.spec.whatwg.org/#dom-event-cancelbubble) | `dom/events/Event.ts` | WPT: `dom/events/Event-cancelBubble.html` |
@@ -1562,7 +1562,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 
 | Section | Implemented in | Tests |
 | --- | --- | --- |
-| [attribute-representation](https://drafts.csswg.org/selectors/#attribute-representation) | `dom/selectors/compile.ts` | `dom/selectors/engine-shortcuts.test.ts` |
+| [attribute-representation](https://drafts.csswg.org/selectors/#attribute-representation) | `aria/internal.ts`, `dom/selectors/compile.ts` | `dom/selectors/engine-shortcuts.test.ts` |
 | [attribute-selectors](https://drafts.csswg.org/selectors/#attribute-selectors) | `dom/selectors/parser.ts` | `dom/css/lazy-style-attribute.test.ts`, `dom/css/style-invalidation.test.ts`, `dom/selectors/matching.test.ts`; WPT: `css/selectors/attribute-selectors/style-attribute-selector.html`, `css/selectors/invalidation/attribute.html` +1 |
 | [attribute-substrings](https://drafts.csswg.org/selectors/#attribute-substrings) | `dom/selectors/compile.ts` | **untested** |
 | [child-index](https://drafts.csswg.org/selectors/#child-index) | `dom/selectors/compile.ts` | WPT: `css/selectors/invalidation/nth-child-whole-subtree.html`, `css/selectors/nth-last-child-invalid.html` |
@@ -1772,6 +1772,24 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [the-csslayerstatementrule-interface](https://drafts.csswg.org/css-cascade/#the-csslayerstatementrule-interface) | `dom/css/cssom.ts` | `dom/css/cssom-stylesheet.test.ts` |
 | [the-cssscoperule-interface](https://drafts.csswg.org/css-cascade/#the-cssscoperule-interface) | `dom/css/cssom.ts` | `dom/css/cssom-stylesheet.test.ts` |
 
+## Infra Standard
+
+<https://infra.spec.whatwg.org/> — 11 sections implemented, 1 tested, 0 by WPT only, 10 untested.
+
+| Section | Implemented in | Tests |
+| --- | --- | --- |
+| [ascii-case-insensitive](https://infra.spec.whatwg.org/#ascii-case-insensitive) | `dom/html/forms/input-type.ts` | **untested** |
+| [ascii-uppercase](https://infra.spec.whatwg.org/#ascii-uppercase) | `dom/nodes/Node.ts` | **untested** |
+| [ascii-whitespace](https://infra.spec.whatwg.org/#ascii-whitespace) | `aria/internal.ts`, `jest-dom/matchers/content.ts` | **untested** |
+| [namespaces](https://infra.spec.whatwg.org/#namespaces) | `dom/nodes/constants.ts` | **untested** |
+| [normalize-newlines](https://infra.spec.whatwg.org/#normalize-newlines) | `dom/html/forms/HTMLTextAreaElement.ts`, `dom/html/forms/common.ts` | **untested** |
+| [ordered-set](https://infra.spec.whatwg.org/#ordered-set) | `dom/collections/DOMTokenList.ts` | **untested** |
+| [set-replace](https://infra.spec.whatwg.org/#set-replace) | `dom/collections/DOMTokenList.ts` | **untested** |
+| [split-on-ascii-whitespace](https://infra.spec.whatwg.org/#split-on-ascii-whitespace) | `dom/nodes/attributes.ts` | `jest-dom/matcher-shortcuts.test.ts` |
+| [strip-and-collapse-ascii-whitespace](https://infra.spec.whatwg.org/#strip-and-collapse-ascii-whitespace) | `dom/html/forms/common.ts`, `dom/html/resources.ts` | **untested** |
+| [strip-leading-and-trailing-ascii-whitespace](https://infra.spec.whatwg.org/#strip-leading-and-trailing-ascii-whitespace) | `dom/html/forms/common.ts` | **untested** |
+| [strip-newlines](https://infra.spec.whatwg.org/#strip-newlines) | `dom/html/forms/common.ts` | **untested** |
+
 ## W3C: accname
 
 <https://w3c.github.io/accname/> — 11 sections implemented, 7 tested, 0 by WPT only, 4 untested.
@@ -1782,7 +1800,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [mapping_additional_nd_description](https://w3c.github.io/accname/#mapping_additional_nd_description) | `aria/accname.ts`, `aria/index.ts`, `jest-dom/matchers/aria.ts` | `aria/accessible-description.test.ts`, `aria/wpt-accname.test.ts` |
 | [mapping_additional_nd_name](https://w3c.github.io/accname/#mapping_additional_nd_name) | `aria/accname.ts`, `aria/index.ts`, `testing-library/aria-snapshot.ts` +1 | `testing-library/unit/agent-debug-size.test.ts`, `testing-library/unit/agent-debug.test.ts`, `testing-library/unit/aria-snapshot.test.ts` |
 | [mapping_additional_nd_te](https://w3c.github.io/accname/#mapping_additional_nd_te) | `aria/accname.ts` | `aria/wpt-testdriver.ts` |
-| [step2A](https://w3c.github.io/accname/#step2A) | `aria/accname.ts` | `aria/accessible-name.test.ts`, `aria/replaced-getcomputedstyle.test.ts`, `testing-library/differential/replaced-getcomputedstyle.test.ts` |
+| [step2A](https://w3c.github.io/accname/#step2A) | `aria/accname.ts` | `aria/accessible-name.test.ts`, `aria/replaced-getcomputedstyle.test.ts`, `testing-library/differential/hidden-name.test.ts`, `testing-library/differential/replaced-getcomputedstyle.test.ts` |
 | [step2B](https://w3c.github.io/accname/#step2B) | `aria/accname.ts` | `aria/accessible-name.test.ts` |
 | [step2C](https://w3c.github.io/accname/#step2C) | `aria/accname.ts` | **untested** |
 | [step2D](https://w3c.github.io/accname/#step2D) | `aria/accname.ts` | **untested** |
@@ -1806,23 +1824,6 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [resize-observer-interface](https://drafts.csswg.org/resize-observer/#resize-observer-interface) | `dom/window/observers.ts` | `dom/window/window.test.ts` |
 | [resizeobservation](https://drafts.csswg.org/resize-observer/#resizeobservation) | `dom/css/resize-observer.ts` | **untested** |
 | [resizeobserversize](https://drafts.csswg.org/resize-observer/#resizeobserversize) | `dom/css/resize-observer.ts` | **untested** |
-
-## Infra Standard
-
-<https://infra.spec.whatwg.org/> — 10 sections implemented, 0 tested, 0 by WPT only, 10 untested.
-
-| Section | Implemented in | Tests |
-| --- | --- | --- |
-| [ascii-case-insensitive](https://infra.spec.whatwg.org/#ascii-case-insensitive) | `dom/html/forms/input-type.ts` | **untested** |
-| [ascii-uppercase](https://infra.spec.whatwg.org/#ascii-uppercase) | `dom/nodes/Node.ts` | **untested** |
-| [namespaces](https://infra.spec.whatwg.org/#namespaces) | `dom/nodes/constants.ts` | **untested** |
-| [normalize-newlines](https://infra.spec.whatwg.org/#normalize-newlines) | `dom/html/forms/HTMLTextAreaElement.ts`, `dom/html/forms/common.ts` | **untested** |
-| [ordered-set](https://infra.spec.whatwg.org/#ordered-set) | `dom/collections/DOMTokenList.ts` | **untested** |
-| [set-replace](https://infra.spec.whatwg.org/#set-replace) | `dom/collections/DOMTokenList.ts` | **untested** |
-| [split-on-ascii-whitespace](https://infra.spec.whatwg.org/#split-on-ascii-whitespace) | `dom/nodes/attributes.ts` | **untested** |
-| [strip-and-collapse-ascii-whitespace](https://infra.spec.whatwg.org/#strip-and-collapse-ascii-whitespace) | `dom/html/forms/common.ts`, `dom/html/resources.ts` | **untested** |
-| [strip-leading-and-trailing-ascii-whitespace](https://infra.spec.whatwg.org/#strip-leading-and-trailing-ascii-whitespace) | `dom/html/forms/common.ts` | **untested** |
-| [strip-newlines](https://infra.spec.whatwg.org/#strip-newlines) | `dom/html/forms/common.ts` | **untested** |
 
 ## CSS: css-conditional
 
@@ -1985,6 +1986,18 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [http-redirect-fetch](https://fetch.spec.whatwg.org/#http-redirect-fetch) | `dom/window/xhr.ts` | `compat/xhr/xhr.test.ts` |
 | [request-body-header-name](https://fetch.spec.whatwg.org/#request-body-header-name) | `dom/window/xhr.ts` | **untested** |
 
+## ECMAScript
+
+<https://tc39.es/ecma262/> — 5 sections implemented, 4 tested, 0 by WPT only, 1 untested.
+
+| Section | Implemented in | Tests |
+| --- | --- | --- |
+| [array-index](https://tc39.es/ecma262/#array-index) | `dom/window/isolation.ts` | **untested** |
+| [sec-%arrayiteratorprototype%.next](https://tc39.es/ecma262/#sec-%25arrayiteratorprototype%25.next) | `dom/collections/iterator.ts` | `dom/collections/collections.test.ts` |
+| [sec-array.prototype.foreach](https://tc39.es/ecma262/#sec-array.prototype.foreach) | `dom/collections/iterator.ts` | `dom/collections/collections.test.ts` |
+| [sec-compiletocharset](https://tc39.es/ecma262/#sec-compiletocharset) | `jest-dom/matchers/content.ts`, `testing-library/matches.ts` | `jest-dom/matcher-shortcuts.test.ts`, `testing-library/unit/default-normalizer.test.ts` |
+| [sec-string.prototype.tolowercase](https://tc39.es/ecma262/#sec-string.prototype.tolowercase) | `testing-library/matches.ts` | `testing-library/differential/matching.test.ts` |
+
 ## W3C: xml
 
 <https://w3c.github.io/xml/> — 5 sections implemented, 0 tested, 0 by WPT only, 5 untested.
@@ -2040,17 +2053,6 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [invalid-at-computed-value-time](https://drafts.csswg.org/css-variables/#invalid-at-computed-value-time) | `dom/css/cascade.ts` | `dom/css/computed-values.test.ts` |
 | [serializing-custom-props](https://drafts.csswg.org/css-variables/#serializing-custom-props) | `dom/css/values.ts` | `dom/css/computed-values.test.ts`; WPT: `css/cssom/serialize-variable-reference.html`, `css/cssom/variable-names.html` |
 | [substitute-a-var](https://drafts.csswg.org/css-variables/#substitute-a-var) | `dom/css/cascade.ts` | `dom/css/computed-values.test.ts`, `dom/css/custom-property-resolution.test.ts` |
-
-## ECMAScript
-
-<https://tc39.es/ecma262/> — 4 sections implemented, 3 tested, 0 by WPT only, 1 untested.
-
-| Section | Implemented in | Tests |
-| --- | --- | --- |
-| [array-index](https://tc39.es/ecma262/#array-index) | `dom/window/isolation.ts` | **untested** |
-| [sec-%arrayiteratorprototype%.next](https://tc39.es/ecma262/#sec-%25arrayiteratorprototype%25.next) | `dom/collections/iterator.ts` | `dom/collections/collections.test.ts` |
-| [sec-array.prototype.foreach](https://tc39.es/ecma262/#sec-array.prototype.foreach) | `dom/collections/iterator.ts` | `dom/collections/collections.test.ts` |
-| [sec-compiletocharset](https://tc39.es/ecma262/#sec-compiletocharset) | `testing-library/matches.ts` | `testing-library/unit/default-normalizer.test.ts` |
 
 ## W3C: IntersectionObserver
 

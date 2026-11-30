@@ -6,7 +6,7 @@
 // https://github.com/testing-library/jest-dom/blob/v7.0.1/src/to-have-description.js
 // https://github.com/testing-library/jest-dom/blob/v7.0.1/src/to-have-errormessage.js
 
-import { getImplicitAriaRolesJestDom } from "@ctrl/dom/aria";
+import { implicitRoleJestDom, roleAttribute } from "@ctrl/dom/aria/internal";
 import { computeAccessibleDescription, computeAccessibleName } from "../aria.ts";
 import { ELEMENT_ROLE_RUNS } from "../element-roles.generated.ts";
 import {
@@ -18,7 +18,7 @@ import {
   type MatcherContext,
   type MatcherResult,
 } from "../utils.ts";
-import { $impl } from "@ctrl/dom/internal";
+import { $impl, type NodeImpl } from "@ctrl/dom/internal";
 
 // --- toHaveRole -------------------------------------------------------------------------
 //
@@ -84,27 +84,62 @@ function getImplicitAriaRoles(element: DOMNode): string[] {
   return []; // this does not get reached in practice, since elements have at least a 'generic' role
 }
 
+/** `value.split(" ").filter(Boolean).some((token) => token === target)` without the arrays. */
+function hasSpaceToken(value: string, target: unknown): boolean {
+  // Upstream compares with ===: only a string equals a token, and a token is never empty.
+  if (typeof target !== "string" || target === "") return false;
+  // No whole-value shortcut: role="switch button" has the tokens "switch" and "button", not itself.
+  const tLen = target.length;
+  let start = 0;
+  const len = value.length;
+  while (start < len) {
+    let end = value.indexOf(" ", start);
+    if (end === -1) end = len;
+    if (end - start === tLen && value.startsWith(target, start)) return true;
+    start = end + 1;
+  }
+  return false;
+}
+
 function getExplicitOrImplicitRoles(htmlElement: DOMNode): string[] {
   const roleValue: string | null = htmlElement.getAttribute("role");
   if (roleValue !== null) {
     // Handle fallback roles, such as role="switch button"
     return roleValue.split(" ").filter(Boolean);
   }
-  if (htmlElement[$impl] !== undefined) return getImplicitAriaRolesJestDom(htmlElement);
   return getImplicitAriaRoles(htmlElement);
 }
 
 export function toHaveRole(this: MatcherContext, htmlElement: DOMNode, expectedRole: string): MatcherResult {
   checkHtmlElement(htmlElement, toHaveRole, this);
 
-  const actualRoles = getExplicitOrImplicitRoles(htmlElement);
-  const pass = actualRoles.some((el) => el === expectedRole);
+  // Ours: on @ctrl/dom the roles stay two strings until a message needs the list upstream builds
+  // first. The message prints the roles the assertion saw, not the element's roles by then.
+  const impl = htmlElement[$impl] as NodeImpl | undefined;
+  let pass: boolean;
+  let explicit: string | null = null;
+  let implicit = "";
+  let foreignRoles: string[] | null = null;
+  if (impl !== undefined) {
+    explicit = roleAttribute(impl);
+    if (explicit !== null) {
+      pass = hasSpaceToken(explicit, expectedRole);
+    } else {
+      implicit = implicitRoleJestDom(impl);
+      pass = implicit !== "" && implicit === expectedRole;
+    }
+  } else {
+    foreignRoles = getExplicitOrImplicitRoles(htmlElement);
+    pass = foreignRoles.some((el) => el === expectedRole);
+  }
 
   return {
     pass,
 
     message: () => {
       const to = this.isNot ? "not to" : "to";
+      const actualRoles =
+        foreignRoles ?? (explicit !== null ? explicit.split(" ").filter(Boolean) : implicit === "" ? [] : [implicit]);
       return getMessage(
         this,
         this.utils.matcherHint(`${this.isNot ? ".not" : ""}.${toHaveRole.name}`, "element", ""),

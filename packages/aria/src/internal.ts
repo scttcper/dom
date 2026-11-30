@@ -14,6 +14,7 @@ export {
   implicitRole,
   implicitRoleJestDom,
   getImplicitRoles,
+  roleAttribute,
   tlRole,
   daaGetRole,
   daaExplicitRole,
@@ -25,6 +26,7 @@ export {
   computeAccessibleNameImpl,
   computeAccessibleDescriptionImpl,
   computeTextAlternativeImpl,
+  fastVisibleLeafNameImpl,
   withStyleOverride,
 } from "./accname.ts";
 export { isInaccessibleImpl, isSubtreeInaccessibleImpl, isInaccessibleWithStyle } from "./hidden.ts";
@@ -49,7 +51,7 @@ export { labelsOf, labelMapForTree, inputType, isLabelable } from "./forms.ts";
 export { isDisplayNone, isVisibilityHidden, isDisplayInline } from "./style.ts";
 export { implOf, queryIdRefs } from "./tree.ts";
 
-import { ELEMENT_NODE, T, tagId, type NodeImpl } from "@ctrl/dom/internal";
+import { attr, ELEMENT_NODE, F_ROLE_ATTR, tagId, type NodeImpl } from "@ctrl/dom/internal";
 import { ROLE_TAGS } from "./data/aria-query.generated.ts";
 import { implicitRole, roleAttribute, anyTag } from "./role.ts";
 
@@ -59,8 +61,6 @@ const FIXED = 1;
 const CONDITIONAL = 2;
 const tagsByRole = new Map<string, number[]>();
 const noTags: number[] = [];
-// The empty-string query also matches elements with no implicit role.
-tagsByRole.set("", new Array<number>(Object.keys(T).length).fill(CONDITIONAL));
 
 function implicitRoleTags(role: string): number[] {
   const cached = tagsByRole.get(role);
@@ -75,10 +75,64 @@ function implicitRoleTags(role: string): number[] {
   return tags;
 }
 
+/**
+ * Whether any element can have `role`. Upstream filters the elements matching
+ * `*[role~="${role}"]` or the tag of an element with that implicit role, and `~=` matches nothing
+ * for a value that is empty or contains whitespace
+ * (https://drafts.csswg.org/selectors-4/#attribute-representation), so a query for "", " button"
+ * or "button link" finds nothing, whatever the `role` attributes say.
+ * https://github.com/testing-library/dom-testing-library/blob/v10.4.1/src/queries/role.ts (makeRoleSelector)
+ */
+function isRoleToken(role: string): boolean {
+  // Upstream compares with ===, so a role that is not a string (a RegExp, undefined) equals none.
+  if (typeof role !== "string") return false;
+  const len = role.length;
+  for (let i = 0; i < len; i++) {
+    const c = role.charCodeAt(i);
+    // https://infra.spec.whatwg.org/#ascii-whitespace
+    if (c === 0x20 || c === 0x09 || c === 0x0a || c === 0x0c || c === 0x0d) return false;
+  }
+  return len !== 0;
+}
+
+const never = (): boolean => false;
+
 /** Resolve the tag table once for a query over element descendants. */
 export function tlRoleMatcher(role: string, queryFallbacks: boolean): (impl: NodeImpl) => boolean {
+  if (!isRoleToken(role)) return never;
   const tags = implicitRoleTags(role);
-  return (impl) => matchesElementRole(impl, role, queryFallbacks, tags);
+  if (tags.length === 0) {
+    // Purely explicit role (e.g. menuitem, tab, tabpanel, switch, treeitem, alert, tooltip):
+    // elements without a `role` attribute skip in a single bit check.
+    if (!queryFallbacks) {
+      const len = role.length;
+      return (impl) => {
+        if ((impl.flags & F_ROLE_ATTR) === 0) return false;
+        const value = attr(impl, "role");
+        if (value === null) return false;
+        return value === role || (value.length > len && value.charCodeAt(len) === 0x20 && value.startsWith(role));
+      };
+    }
+    return (impl) => {
+      if ((impl.flags & F_ROLE_ATTR) === 0) return false;
+      const value = attr(impl, "role");
+      return value !== null && explicitRoleMatches(value, role, true);
+    };
+  }
+  if (!queryFallbacks) {
+    const len = role.length;
+    return (impl) => {
+      if ((impl.flags & F_ROLE_ATTR) !== 0) {
+        const value = attr(impl, "role");
+        if (value !== null) {
+          return value === role || (value.length > len && value.charCodeAt(len) === 0x20 && value.startsWith(role));
+        }
+      }
+      const match = tags[impl.tag !== 0 ? impl.tag : tagId(impl.name)];
+      return match === FIXED || (match === CONDITIONAL && implicitRole(impl) === role);
+    };
+  }
+  return (impl) => matchesElementRole(impl, role, true, tags);
 }
 
 /**
@@ -87,7 +141,7 @@ export function tlRoleMatcher(role: string, queryFallbacks: boolean): (impl: Nod
  * role must.
  */
 export function tlRoleMatches(impl: NodeImpl, role: string, queryFallbacks: boolean): boolean {
-  if (impl.type !== ELEMENT_NODE) return role === "";
+  if (impl.type !== ELEMENT_NODE || !isRoleToken(role)) return false;
   return matchesElementRole(impl, role, queryFallbacks, implicitRoleTags(role));
 }
 
@@ -100,8 +154,8 @@ function matchesElementRole(impl: NodeImpl, role: string, queryFallbacks: boolea
 
 function explicitRoleMatches(value: string, role: string, queryFallbacks: boolean): boolean {
   if (!queryFallbacks) {
-    const sp = value.indexOf(" ");
-    return sp === -1 ? value === role : sp === role.length && value.startsWith(role);
+    const len = role.length;
+    return value === role || (value.length > len && value.charCodeAt(len) === 0x20 && value.startsWith(role));
   }
   let start = 0;
   const len = value.length;

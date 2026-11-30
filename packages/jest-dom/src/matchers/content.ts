@@ -7,6 +7,7 @@
 // https://github.com/testing-library/jest-dom/blob/v7.0.1/src/to-have-form-values.js
 // https://github.com/testing-library/jest-dom/blob/v7.0.1/src/to-have-selection.js
 
+import { $impl, classTokens, getAttribute, type NodeImpl } from "@ctrl/dom/internal";
 import {
   checkHtmlElement,
   checkNode,
@@ -26,13 +27,19 @@ export function toHaveTextContent(
   this: MatcherContext,
   node: DOMNode,
   checkWith: string | RegExp,
-  options: { normalizeWhitespace: boolean } = { normalizeWhitespace: true },
+  options?: { normalizeWhitespace?: boolean },
 ): MatcherResult {
   checkNode(node, toHaveTextContent, this);
 
-  const textContent: string = options.normalizeWhitespace
-    ? normalize(node.textContent)
-    : node.textContent.replace(/ /g, " "); // Replace &nbsp; with normal spaces
+  const raw: string = node.textContent;
+  // Upstream's default is the whole options object (`options = {normalizeWhitespace: true}`), so
+  // `{}` does not normalize. Ours: read the same way without allocating the default.
+  const textContent: string =
+    options === undefined || options.normalizeWhitespace
+      ? normalize(raw)
+      : raw.indexOf("\u00a0") === -1
+        ? raw
+        : raw.replace(/\u00a0/g, " "); // Replace &nbsp; with normal spaces
 
   const checkingWithEmptyString = textContent !== "" && checkWith === "";
 
@@ -74,8 +81,17 @@ export function toHaveAttribute(
 ): MatcherResult {
   checkHtmlElement(htmlElement, toHaveAttribute, this);
   const isExpectedValuePresent = expectedValue !== undefined;
-  const hasAttribute = htmlElement.hasAttribute(name);
-  const receivedValue = htmlElement.getAttribute(name);
+  const impl = (htmlElement as { [$impl]?: NodeImpl })[$impl];
+  let receivedValue: string | null;
+  let hasAttribute: boolean;
+  // A name that is not a string is converted by the DOM methods (`null` reads the "null" attribute).
+  if (impl !== undefined && typeof name === "string") {
+    receivedValue = getAttribute(impl, name);
+    hasAttribute = receivedValue !== null;
+  } else {
+    hasAttribute = htmlElement.hasAttribute(name);
+    receivedValue = htmlElement.getAttribute(name);
+  }
   return {
     pass: isExpectedValuePresent ? hasAttribute && this.equals(receivedValue, expectedValue) : hasAttribute,
     message: () => {
@@ -106,54 +122,132 @@ export function toHaveAttribute(
 
 type ClassArg = string | RegExp | null | undefined | false;
 
-function getExpectedClassNamesAndOptions(params: unknown[]): {
-  expectedClassNames: ClassArg[];
-  options: { exact?: boolean };
-} {
-  const lastParam = params.pop();
-  let expectedClassNames: ClassArg[];
-  let options: { exact?: boolean };
-
-  if (typeof lastParam === "object" && !(lastParam instanceof RegExp)) {
-    expectedClassNames = params as ClassArg[];
-    options = lastParam as { exact?: boolean };
-  } else {
-    expectedClassNames = (params as ClassArg[]).concat(lastParam as ClassArg);
-    options = { exact: false };
+function hasWhitespaceChar(s: string): boolean {
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    if (c <= 0x20 || c >= 0xa0) return true;
   }
-  return { expectedClassNames, options };
+  return false;
 }
+
+// What `/\s/` matches beyond ASCII whitespace (https://tc39.es/ecma262/#sec-compiletocharset):
+// upstream splits the class attribute on `/\s+/`, the DOM's class tokens only on ASCII whitespace
+// (https://infra.spec.whatwg.org/#ascii-whitespace), so the two agree unless one of these is present.
+const NON_ASCII_WHITESPACE = /[\v\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]/;
 
 function splitClassNames(str: string | null | undefined | false): string[] {
   if (!str) return [];
+  if (!hasWhitespaceChar(str)) return [str];
   return str.split(/\s+/).filter((s) => s.length > 0);
 }
 
 function isSubset(subset: Array<string | RegExp>, superset: string[]): boolean {
-  return subset.every((strOrRegexp) =>
-    typeof strOrRegexp === "string"
-      ? superset.includes(strOrRegexp)
-      : superset.some((className) => strOrRegexp.test(className)),
-  );
+  for (let i = 0; i < subset.length; i++) {
+    const item = subset[i];
+    if (typeof item === "string") {
+      if (!superset.includes(item)) return false;
+    } else {
+      let matched = false;
+      for (let j = 0; j < superset.length; j++) {
+        if (item.test(superset[j])) {
+          matched = true;
+          break;
+        }
+      }
+      if (!matched) return false;
+    }
+  }
+  return true;
 }
 
 export function toHaveClass(this: MatcherContext, htmlElement: DOMNode, ...params: unknown[]): MatcherResult {
   checkHtmlElement(htmlElement, toHaveClass, this);
-  const { expectedClassNames, options } = getExpectedClassNamesAndOptions(params);
+  let argCount = params.length;
+  let exact = false;
+  if (argCount > 0) {
+    const lastParam = params[argCount - 1];
+    // As upstream, a trailing null is taken for the options and throws when `exact` is read.
+    if (typeof lastParam === "object" && !(lastParam instanceof RegExp)) {
+      exact = Boolean((lastParam as { exact?: boolean }).exact);
+      argCount--;
+    }
+  }
 
-  const received = splitClassNames(htmlElement.getAttribute("class"));
-  const expected = expectedClassNames.reduce<Array<string | RegExp>>(
+  const impl = (htmlElement as { [$impl]?: NodeImpl })[$impl];
+  let received: string[];
+  if (impl !== undefined) {
+    const raw = getAttribute(impl, "class");
+    received =
+      raw === null || raw === "" ? [] : NON_ASCII_WHITESPACE.test(raw) ? splitClassNames(raw) : classTokens(impl);
+  } else {
+    received = splitClassNames(htmlElement.getAttribute("class"));
+  }
+
+  // Fast path: non-exact string args (e.g. `toHaveClass("btn", "inline-flex")` or `toHaveClass("opt flex")`)
+  // avoids allocating intermediate `expected` arrays unless a failure message needs formatting.
+  if (!exact && argCount > 0) {
+    let anyExpected = false;
+    let allString = true;
+    let pass = true;
+    for (let i = 0; i < argCount; i++) {
+      const arg = params[i];
+      if (!arg) continue;
+      if (typeof arg === "string") {
+        if (!hasWhitespaceChar(arg)) {
+          anyExpected = true;
+          if (pass && !received.includes(arg)) pass = false;
+        } else {
+          const parts = splitClassNames(arg);
+          for (let j = 0; j < parts.length; j++) {
+            anyExpected = true;
+            if (pass && !received.includes(parts[j])) pass = false;
+          }
+        }
+      } else {
+        allString = false;
+        break;
+      }
+    }
+    if (allString && anyExpected) {
+      return {
+        pass,
+        message: () => {
+          const expected: string[] = [];
+          for (let i = 0; i < argCount; i++) {
+            const arg = params[i];
+            if (typeof arg === "string" && arg) expected.push(...splitClassNames(arg));
+          }
+          const to = this.isNot ? "not to" : "to";
+          return getMessage(
+            this,
+            this.utils.matcherHint(
+              `${this.isNot ? ".not" : ""}.toHaveClass`,
+              "element",
+              this.utils.printExpected(expected.join(" ")),
+            ),
+            `Expected the element ${to} have class`,
+            expected.join(" "),
+            "Received",
+            received.join(" "),
+          );
+        },
+      };
+    }
+  }
+
+  // Upstream's own expression: `concat` also flattens an array argument (`toHaveClass(["a"], "b")`).
+  const expected = (params.slice(0, argCount) as ClassArg[]).reduce<Array<string | RegExp>>(
     (acc, className) =>
       acc.concat(typeof className === "string" || !className ? splitClassNames(className as string) : className),
     [],
   );
 
   const hasRegExp = expected.some((className) => className instanceof RegExp);
-  if (options.exact && hasRegExp) {
+  if (exact && hasRegExp) {
     throw new Error("Exact option does not support RegExp expected class names");
   }
 
-  if (options.exact) {
+  if (exact) {
     return {
       pass: isSubset(expected, received) && expected.length === received.length,
       message: () => {

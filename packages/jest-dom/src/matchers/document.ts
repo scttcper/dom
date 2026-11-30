@@ -8,6 +8,7 @@
 // https://github.com/testing-library/jest-dom/blob/v7.0.1/src/to-have-focus.js
 // https://github.com/testing-library/jest-dom/blob/v7.0.1/src/to-appear-before.js
 
+import { $impl, F_CONNECTED, type NodeImpl } from "@ctrl/dom/internal";
 import { checkHtmlElement, deprecate, type DOMNode, type MatcherContext, type MatcherResult } from "../utils.ts";
 
 export function toBeInTheDocument(this: MatcherContext, element: DOMNode): MatcherResult {
@@ -15,7 +16,16 @@ export function toBeInTheDocument(this: MatcherContext, element: DOMNode): Match
     checkHtmlElement(element, toBeInTheDocument, this);
   }
 
-  const pass = element === null ? false : element.ownerDocument === element.getRootNode({ composed: true });
+  let pass: boolean;
+  if (element === null) {
+    pass = false;
+  } else {
+    const impl = (element as { [$impl]?: NodeImpl })[$impl];
+    pass =
+      impl !== undefined
+        ? (impl.flags & F_CONNECTED) !== 0
+        : element.ownerDocument === element.getRootNode({ composed: true });
+  }
 
   const errorFound = () => {
     return `expected document not to contain element, found ${this.utils.stringify(element.cloneNode(true))} instead`;

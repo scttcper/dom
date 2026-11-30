@@ -4,7 +4,7 @@
 // Same matching semantics as upstream; LabelContext resolves labels from aria's labelMapForTree
 // (one walk of the tree, reused until the document changes).
 
-import { ariaAttr, ELEMENT_NODE, nextInTree, type NodeImpl } from "@ctrl/dom/internal";
+import { ariaAttr, ELEMENT_NODE, F_ARIA_ATTRS, nextInTree, type NodeImpl } from "@ctrl/dom/internal";
 import { isLabelable } from "@ctrl/dom/aria/internal";
 import { getConfig } from "../config.ts";
 import { checkContainerType, implOf, NO_OPTIONS } from "../helpers.ts";
@@ -67,10 +67,13 @@ function queryAllByLabelText(
   let ariaLabelled: NodeImpl[] | null = null;
   for (let n = root.first; n !== null; n = nextInTree(n, root)) {
     if (n.type !== ELEMENT_NODE) continue;
-    if (ariaAttr(n, "aria-label") !== null) (ariaLabelled ??= []).push(n);
+    let labelledBy: string | null = null;
+    if ((n.flags & F_ARIA_ATTRS) !== 0) {
+      if (ariaAttr(n, "aria-label") !== null) (ariaLabelled ??= []).push(n);
+      labelledBy = ariaAttr(n, "aria-labelledby");
+    }
     // `getRealLabels(element).length || element.hasAttribute('aria-labelledby')`
     // Only labelable elements have labels (the label map's keys): the rest skip the lookup.
-    const labelledBy = ariaAttr(n, "aria-labelledby");
     if (labelledBy !== null || isLabelable(n)) collectLabelled(ctx, n, labelledBy, selector, match, labelledElements);
   }
 

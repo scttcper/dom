@@ -59,6 +59,20 @@ function queryAllByText(
   const match = textMatcher(exact, text, resolveNormalizer(trim, collapseWhitespace, normalizer));
   const root = implOf(container);
   const out: any[] = [];
+  if (selector === "*" && isScriptStyleIgnore(ignore)) {
+    // Default fast path: no selector matching, inline script/style check.
+    if (root.type === ELEMENT_NODE && !isScriptOrStyle(root) && match(getNodeTextImpl(root), root.node))
+      out.push(root.node);
+    for (let n = root.first; n !== null; n = nextInTree(n, root)) {
+      if (n.type !== ELEMENT_NODE) continue;
+      if (
+        (n.flags & F_HTML) !== 0 ? n.tag === T.script || n.tag === T.style : n.name === "script" || n.name === "style"
+      )
+        continue;
+      if (match(getNodeTextImpl(n), n.node)) out.push(n.node);
+    }
+    return out;
+  }
   // `container.matches(selector)`: the container itself is a candidate when it is an element.
   if (root.type === ELEMENT_NODE && isCandidate(root, selector, ignore) && match(getNodeTextImpl(root), root.node))
     out.push(root.node);
