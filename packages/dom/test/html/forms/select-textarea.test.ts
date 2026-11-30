@@ -350,17 +350,19 @@ describe("selectedness after appends, differential — https://html.spec.whatwg.
     value: select.value,
   });
 
-  test.each([
-    ["outside the document", false],
-    ["in the document", true],
-  ])(
+  const placements: [string, (doc: any, ...selects: any[]) => void][] = [
+    ["outside the document", () => {}],
+    ["in the document", (doc, ...selects) => doc.body.append(...selects)],
+  ];
+
+  test.each(placements)(
     "every kind of edit, against a select that runs the algorithm each time: 60 seeds of 80 edits, %s",
-    (_where, connected) => {
+    (_where, place) => {
       for (let seed = 1; seed <= 60; seed++) {
         const doc = createWindow().document as any;
         const fast = doc.createElement("select");
         const reference = doc.createElement("select");
-        if (connected) doc.body.append(fast, reference);
+        place(doc, fast, reference);
         const randoms = [mulberry32(seed), mulberry32(seed)];
         const history: string[] = [];
         for (let step = 0; step < 80; step++) {
@@ -370,30 +372,39 @@ describe("selectedness after appends, differential — https://html.spec.whatwg.
           edit(doc, reference, randoms[1], step);
           expect(state(fast), `seed ${seed}: ${history.join(", ")}`).toEqual(state(reference));
         }
+        expect(history).toHaveLength(80);
       }
     },
   );
 
-  test.each([
-    ["outside the document", false],
-    ["in the document", true],
-  ])("appended options (plain, selected, disabled), against jsdom: 40 seeds of 60, %s", (_where, connected) => {
-    for (let seed = 1; seed <= 40; seed++) {
-      const docs = [new JSDOM("<!doctype html><body></body>").window.document, createWindow().document] as any[];
-      const selects = docs.map((doc) => {
-        const select = doc.createElement("select");
-        if (connected) doc.body.appendChild(select);
-        return select;
-      });
-      const randoms = [mulberry32(seed), mulberry32(seed)];
-      for (let step = 0; step < 60; step++) {
-        for (let i = 0; i < 2; i++) selects[i].appendChild(makeOption(docs[i], randoms[i], step));
+  test.each(placements)(
+    "appended options (plain, selected, disabled), against jsdom: 40 seeds of 60, %s",
+    (_where, place) => {
+      for (let seed = 1; seed <= 40; seed++) {
+        const docs = [new JSDOM("<!doctype html><body></body>").window.document, createWindow().document] as any[];
+        const selects = docs.map((doc) => {
+          const select = doc.createElement("select");
+          place(doc, select);
+          return select;
+        });
+        const randoms = [mulberry32(seed), mulberry32(seed)];
+        let step = 0;
+        const appendUntil = (end: number) => {
+          for (; step < end; step++) {
+            for (let i = 0; i < 2; i++) selects[i].appendChild(makeOption(docs[i], randoms[i], step));
+          }
+        };
         // Read every few appends only, so runs of appends go unobserved as in a React mount.
-        if (step % 7 === 6) expect(state(selects[1]), `seed ${seed}, step ${step}`).toEqual(state(selects[0]));
+        for (const end of [7, 14, 21, 28, 35, 42, 49, 56]) {
+          appendUntil(end);
+          expect(state(selects[1]), `seed ${seed}, step ${step - 1}`).toEqual(state(selects[0]));
+        }
+        appendUntil(60);
+        expect(step).toBe(60);
+        expect(state(selects[1]), `seed ${seed}`).toEqual(state(selects[0]));
       }
-      expect(state(selects[1]), `seed ${seed}`).toEqual(state(selects[0]));
-    }
-  });
+    },
+  );
 });
 
 // A textarea remembers the last text it normalized the newlines of and the result
@@ -495,6 +506,7 @@ describe("textarea value after child text changes, differential vs jsdom — htt
         const read = sides.map((s) => [s.textarea.value, s.textarea.defaultValue, s.textarea.textLength]);
         expect(read[1], `seed ${seed}: ${history.slice(-10).join(", ")}`).toEqual(read[0]);
       }
+      expect(history).toHaveLength(80);
     }
   });
 

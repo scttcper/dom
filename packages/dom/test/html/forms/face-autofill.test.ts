@@ -91,23 +91,19 @@ describe("ElementInternals form and labels — https://html.spec.whatwg.org/#dom
     });
   });
 
-  test("form and labels throw NotSupportedError for a custom element that is not form-associated", () => {
-    w.customElements.define(
-      "x-plain",
-      class extends w.HTMLElement {
-        internals = (this as any).attachInternals();
-      },
-    );
-    const el = w.document.createElement("x-plain");
-    const read = (k: string) => {
-      try {
-        return describeNode(el.internals[k]);
-      } catch (e) {
-        return (e as Error).name;
-      }
-    };
-    expect([read("form"), read("labels")]).toEqual(["NotSupportedError", "NotSupportedError"]);
-  });
+  test.each(["form", "labels"])(
+    "%s throws NotSupportedError for a custom element that is not form-associated",
+    (property) => {
+      w.customElements.define(
+        "x-plain",
+        class extends w.HTMLElement {
+          internals = (this as any).attachInternals();
+        },
+      );
+      const { internals } = w.document.createElement("x-plain");
+      expect(() => internals[property]).toThrow(expect.objectContaining({ name: "NotSupportedError" }));
+    },
+  );
 });
 
 describe("autocomplete — https://html.spec.whatwg.org/#autofill-processing-model", () => {

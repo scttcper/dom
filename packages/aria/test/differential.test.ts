@@ -18,7 +18,7 @@
  * Every element of every fixture (test/fixtures.ts) is evaluated by both stacks; any
  * difference fails with a per-element diff.
  */
-import { describe, expect, test, vi } from "vitest";
+import { beforeAll, describe, expect, test, vi } from "vitest";
 import { currentWindowOrNull, type Element } from "@ctrl/dom";
 import * as ctrlDom from "@ctrl/dom/aria";
 import { comboFixtures, fixtures, type Fixture } from "./fixtures.ts";
@@ -172,27 +172,43 @@ for (const field of ["name05", "name06", "nameHidden"]) {
 }
 
 describe("differential: roles, names, descriptions, states, hidden — https://w3c.github.io/accname/ + https://www.w3.org/TR/html-aam-1.0/", () => {
-  for (const fx of [...fixtures, ...comboFixtures]) {
-    test(`fixture "${fx.name}" matches the upstream stack on jsdom`, () => {
-      const expected = oracleResults(fx);
-      const actual = ctrlDomResults(fx);
+  describe.each([...fixtures, ...comboFixtures])('fixture "$name"', (fx) => {
+    const differences = JSDOM_DIFFERENCES.filter((d) => d.fixture === fx.name);
+    const overrides = new Map(
+      Array.from(
+        Map.groupBy(differences, (d) => d.el),
+        ([el, cases]) => [el, Object.fromEntries(cases.map(({ field, ours }) => [field, ours]))],
+      ),
+    );
+    let expected: ReturnType<typeof oracleResults>;
+    let actual: ReturnType<typeof ctrlDomResults>;
+
+    beforeAll(() => {
+      expected = oracleResults(fx);
+      actual = ctrlDomResults(fx);
+    });
+
+    test("matches the upstream stack on jsdom apart from the recorded differences", () => {
       // Both parsers must build the same tree for the comparison to be meaningful.
       expect(actual.structure).toEqual(expected.structure);
-      for (let i = 0; i < expected.perElement.length; i++) {
-        const want = { ...(expected.perElement[i] as Record<string, unknown>) };
-        const got = actual.perElement[i] as Record<string, unknown>;
-        for (const d of JSDOM_DIFFERENCES) {
-          if (d.fixture !== fx.name || d.el !== want.el) continue;
-          expect([d.field, want[d.field]], d.why).toEqual([d.field, d.jsdom]);
-          expect([d.field, got[d.field]], d.why).toEqual([d.field, d.ours]);
-          want[d.field] = d.ours;
-        }
-        expect(got).toEqual(want);
+      for (const [i, want] of expected.perElement.entries()) {
+        expect(actual.perElement[i]).toEqual({ ...want, ...overrides.get(want.el) });
       }
       expect(actual.roles).toEqual(expected.roles);
       expect(actual.rolesHidden).toEqual(expected.rolesHidden);
     });
-  }
+
+    for (const { el, field, jsdom, ours, why } of differences) {
+      test(`${el} differs from jsdom for ${field}`, () => {
+        const want = expected.perElement.find((result) => result.el === el);
+        const got = actual.perElement.find((result) => result.el === el);
+        expect(want, "jsdom element").toBeDefined();
+        expect(got, "ctrl-dom element").toBeDefined();
+        expect([field, (want as Record<string, unknown>)[field]], why).toEqual([field, jsdom]);
+        expect([field, (got as Record<string, unknown>)[field]], why).toEqual([field, ours]);
+      });
+    }
+  });
 });
 
 describe("differential: aria-query data surface — https://www.w3.org/TR/wai-aria-1.2/#role_definitions", () => {
@@ -219,12 +235,17 @@ describe("differential: aria-query data surface — https://www.w3.org/TR/wai-ar
 
   // The maps are rebuilt at load from a compact encoding (scripts/gen-aria-query-data.cjs), so pin
   // what toEqual does not: entry order, key order inside every value, and the aria/dom maps.
-  test("every map's entries serialize exactly as aria-query@5.3.0's, in order (roles, elementRoles, roleElements, aria, dom)", () => {
+  const serializeIterable = (values: Iterable<unknown>) => JSON.stringify([...values]);
+  test.each([
+    ["roles", JSON.stringify],
+    ["elementRoles", serializeIterable],
+    ["roleElements", serializeIterable],
+    ["aria", JSON.stringify],
+    ["dom", JSON.stringify],
+  ] as const)("%s entries serialize exactly as aria-query@5.3.0's, in order", (name, serializeValue) => {
     const entries = (map: any): [string, string][] =>
-      map.entries().map(([k, v]: any) => [JSON.stringify(k), JSON.stringify(v instanceof Set ? [...v] : v)]);
-    for (const name of ["roles", "elementRoles", "roleElements", "aria", "dom"] as const) {
-      expect(entries(ctrlDom[name]), name).toEqual(entries(O.ariaQuery[name]));
-    }
+      map.entries().map(([key, value]: any) => [JSON.stringify(key), serializeValue(value)]);
+    expect(entries(ctrlDom[name])).toEqual(entries(O.ariaQuery[name]));
   });
 
   test("aria and dom lookups equal aria-query@5.3.0 (get, has)", () => {
@@ -242,10 +263,8 @@ describe("differential: aria-query data surface — https://www.w3.org/TR/wai-ar
 
   test("role definitions share no more objects than aria-query@5.3.0's (a mutation stays in its role)", () => {
     const distinct = (map: any, field: string): number => {
-      const seen = new Set();
-      for (const [, def] of map.entries())
-        if (typeof def[field] === "object" && def[field] !== null) seen.add(def[field]);
-      return seen.size;
+      const values = map.entries().map(([, def]: any) => def[field]);
+      return new Set(values.filter((value: unknown) => typeof value === "object" && value !== null)).size;
     };
     for (const field of Object.keys(O.ariaQuery.roles.get("button"))) {
       expect(distinct(ctrlDom.roles, field), field).toBe(distinct(O.ariaQuery.roles, field));

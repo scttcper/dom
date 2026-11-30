@@ -18,8 +18,14 @@
  * React Router / TanStack Router / wouter drive pushState and listen for popstate; tests of
  * routed components call `history.back()` and `window.location.hash = ...`.
  */
-import { describe, vi } from "vitest";
-import { differential, differentialAsync, type AnyWindow } from "../../src/harness.ts";
+import { describe, expect, onTestFinished, test, vi } from "vitest";
+import {
+  differential,
+  differentialAsync,
+  makeCtrlDomWindow,
+  makeJsdomWindow,
+  type AnyWindow,
+} from "../../src/harness.ts";
 
 async function drainHistoryTasks(action: () => void): Promise<void> {
   // jsdom queues history tasks with setImmediate; @ctrl/dom uses setTimeout.
@@ -127,38 +133,30 @@ describe("pushState / replaceState — https://html.spec.whatwg.org/#shared-hist
     },
   );
 
-  differential(
-    "step 4: an unserializable state throws DataCloneError and changes nothing",
-    (w) => {
-      let name = "none";
-      try {
-        w.history.pushState({ f() {} }, "", "/x");
-      } catch (e) {
-        name = (e as Error).name;
-      }
-      return { name, ...where(w) };
-    },
-    {
-      jsdomDeviation: {
-        expected: { name: "DataCloneError", href: "http://localhost/", length: 1, state: null },
-        spec: "https://html.spec.whatwg.org/#shared-history-push/replace-state-steps",
-        reason: "jsdom never serializes the state, so functions are accepted and the entry is pushed.",
-      },
+  test("step 4: an unserializable state throws DataCloneError and changes nothing in @ctrl/dom", () => {
+    // jsdom never serializes the state, so functions are accepted and the entry is pushed.
+    const w = makeCtrlDomWindow();
+    onTestFinished(() => w.close());
+    expect(() => w.history.pushState({ f() {} }, "", "/x")).toThrow(
+      expect.objectContaining({ name: "DataCloneError" }),
+    );
+    expect(where(w)).toEqual({ href: "http://localhost/", length: 1, state: null });
+  });
+
+  const stacks = [
+    { stack: "@ctrl/dom", makeWindow: makeCtrlDomWindow },
+    { stack: "jsdom", makeWindow: makeJsdomWindow },
+  ];
+  const invalidURLs = ["http://example.com/", "https://localhost/", "http://localhost:8080/", "http://[bad"];
+  test.each(stacks.flatMap((stack) => invalidURLs.map((url) => ({ ...stack, url }))))(
+    "step 6 ($stack): pushState with $url throws SecurityError and changes nothing",
+    ({ makeWindow, url }) => {
+      const w = makeWindow();
+      onTestFinished(() => w.close());
+      expect(() => w.history.pushState(null, "", url)).toThrow(expect.objectContaining({ name: "SecurityError" }));
+      expect(where(w)).toEqual({ href: "http://localhost/", length: 1, state: null });
     },
   );
-
-  differential("step 6: a different origin or an unparsable URL throws SecurityError", (w) => {
-    const errors: string[] = [];
-    for (const url of ["http://example.com/", "https://localhost/", "http://localhost:8080/", "http://[bad"]) {
-      try {
-        w.history.pushState(null, "", url);
-        errors.push("none");
-      } catch (e) {
-        errors.push((e as Error).name);
-      }
-    }
-    return { errors, ...where(w) };
-  });
 });
 
 describe("traversal — https://html.spec.whatwg.org/#update-document-for-history-step-application", () => {

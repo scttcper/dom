@@ -13,13 +13,6 @@ import { describe, expect, test } from "vitest";
 import { getDefaultNormalizer } from "../../src/index.ts";
 import { fuzzyMatches, matches, makeNormalizer, textMatcher } from "../../src/matches.ts";
 
-function upstream(text: string, trim: boolean, collapseWhitespace: boolean): string {
-  let normalizedText = text;
-  normalizedText = trim ? normalizedText.trim() : normalizedText;
-  normalizedText = collapseWhitespace ? normalizedText.replace(/\s+/g, " ") : normalizedText;
-  return normalizedText;
-}
-
 const SAMPLES = [
   "",
   " ",
@@ -41,20 +34,28 @@ const SAMPLES = [
 ];
 
 describe("getDefaultNormalizer — fast path returns the input when nothing changes", () => {
-  for (const trim of [true, false]) {
-    for (const collapseWhitespace of [true, false]) {
-      test(`trim=${trim} collapseWhitespace=${collapseWhitespace}: same result as upstream's two passes`, () => {
-        const normalize = getDefaultNormalizer({ trim, collapseWhitespace });
-        for (const s of SAMPLES) expect(normalize(s), JSON.stringify(s)).toBe(upstream(s, trim, collapseWhitespace));
-      });
-    }
-  }
+  const collapse = (text: string) => text.replace(/\s+/g, " ");
+  test.each([
+    { trim: true, collapseWhitespace: true, upstream: (text: string) => collapse(text.trim()) },
+    { trim: true, collapseWhitespace: false, upstream: (text: string) => text.trim() },
+    { trim: false, collapseWhitespace: true, upstream: collapse },
+    { trim: false, collapseWhitespace: false, upstream: (text: string) => text },
+  ])(
+    "trim=$trim collapseWhitespace=$collapseWhitespace: same result as upstream's two passes",
+    ({ trim, collapseWhitespace, upstream }) => {
+      const normalize = getDefaultNormalizer({ trim, collapseWhitespace });
+      for (const s of SAMPLES) expect(normalize(s), JSON.stringify(s)).toBe(upstream(s));
+    },
+  );
 });
 
 describe("textMatcher — same answers as matches / fuzzyMatches", () => {
   const matchers = [...SAMPLES, "Row", "label", "Row 12", "tab here", "new line", 12, 0];
   const texts = [...SAMPLES, null, "Row 12", " Row 12 ", "Row\t12", "Row  12\n", "12", " 12", "xRow 12", "Row 12x"];
-  for (const exact of [true, false]) {
+  for (const [exact, oracle] of [
+    [true, matches],
+    [false, fuzzyMatches],
+  ] as const) {
     for (const [label, options] of [
       ["the default normalizer", {}],
       ["trim: false", { trim: false }],
@@ -65,7 +66,7 @@ describe("textMatcher — same answers as matches / fuzzyMatches", () => {
         for (const m of matchers) {
           const match = textMatcher(exact, m, normalizer);
           for (const t of texts) {
-            const expected = (exact ? matches : fuzzyMatches)(t, null, m, normalizer);
+            const expected = oracle(t, null, m, normalizer);
             expect(match(t, null), `${JSON.stringify(m)} vs ${JSON.stringify(t)}`).toBe(expected);
           }
         }

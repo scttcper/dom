@@ -312,7 +312,11 @@ describe("render → interact → cleanup — https://testing-library.com/docs/r
     const input = screen.getByLabelText("Attachment") as HTMLInputElement;
     await (async () => {
       const file = tracker.track("rejected file", new File(["photo"], "photo.jpg"));
-      const message = await user.upload(input, file).catch((error: Error) => error.message);
+      // Project the rejection to its message so the assertion cannot retain the file.
+      const message = await user.upload(input, file).then(
+        () => expect.unreachable("Upload should have rejected"),
+        (error: Error) => error.message,
+      );
       expect(message).toMatch(/pointer-events/);
     })();
     expect(await tracker.alive()).toEqual({});
@@ -326,7 +330,11 @@ describe("render → interact → cleanup — https://testing-library.com/docs/r
     const button = document.createElement("button");
     const user = userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.EachTarget }) as unknown as User;
     // Vitest retains errors passed to .rejects, including the pointer dispatch stack.
-    const clickMessage = () => user.click(button).catch((error: Error) => error.message);
+    const clickMessage = () =>
+      user.click(button).then(
+        () => expect.unreachable("Click should have rejected"),
+        (error: Error) => error.message,
+      );
     const style = vi.spyOn(window, "getComputedStyle").mockImplementation((el) => {
       return { pointerEvents: el === button ? "inherit" : "none" } as CSSStyleDeclaration;
     });
@@ -399,24 +407,33 @@ describe("render → interact → cleanup — https://testing-library.com/docs/r
     expect(await tracker.alive()).toEqual({});
   });
 
-  test("unmount releases initial props and manually detached containers before cleanup", async () => {
-    const tracker = new Tracker();
-    function Row({ data }: { data: { name: string } }) {
-      return <p>{data.name}</p>;
-    }
-    for (const detach of [false, true]) {
+  test.each([
+    { name: "an attached container", finishUnmount: () => {}, remaining: 1 },
+    {
+      name: "a manually detached container",
+      finishUnmount: (tracker: Tracker, container: ReturnType<typeof render>["container"]) =>
+        tracker.track("detached container", container).remove(),
+      remaining: 0,
+    },
+  ])(
+    "unmount releases initial props and any detached container before cleanup with $name",
+    async ({ finishUnmount, remaining }) => {
+      const tracker = new Tracker();
+      function Row({ data }: { data: { name: string } }) {
+        return <p>{data.name}</p>;
+      }
       (() => {
         const data = tracker.track("initial props", { name: "row" });
         const view = render(<Row data={data} />);
         view.unmount();
-        if (detach) tracker.track("detached container", view.container).remove();
+        finishUnmount(tracker, view.container);
       })();
-    }
-    expect(document.body.childNodes.length).toBe(1);
-    expect(await tracker.alive()).toEqual({});
-    cleanup();
-    expect(document.body.childNodes.length).toBe(0);
-  });
+      expect(document.body.childNodes.length).toBe(remaining);
+      expect(await tracker.alive()).toEqual({});
+      cleanup();
+      expect(document.body.childNodes.length).toBe(0);
+    },
+  );
 
   test("a released mouse button lets its unmounted target be collected while the user stays active", async () => {
     const tracker = new Tracker();
@@ -431,23 +448,23 @@ describe("render → interact → cleanup — https://testing-library.com/docs/r
     await user.click(document.body);
   });
 
-  test.each(["[MouseLeft>]", "[TouchA]"])(
-    "pointer state after %s releases the target and explicit caret",
-    async (keys) => {
-      const tracker = new Tracker();
-      const user = setupUser();
-      await (async () => {
-        const view = render(<p>Item</p>);
-        const target = tracker.track("pointer target", view.getByText("Item"));
-        const node = tracker.track("caret", target.firstChild!);
-        await user.pointer({ keys, target, node, offset: 1 });
-        cleanup();
-      })();
-      expect(await tracker.alive()).toEqual({});
-      if (keys === "[MouseLeft>]") await user.pointer("[/MouseLeft]");
-      await user.click(document.body);
-    },
-  );
+  test.each([
+    { keys: "[MouseLeft>]", release: (user: User) => user.pointer("[/MouseLeft]") },
+    { keys: "[TouchA]", release: () => {} },
+  ])("pointer state after $keys releases the target and explicit caret", async ({ keys, release }) => {
+    const tracker = new Tracker();
+    const user = setupUser();
+    await (async () => {
+      const view = render(<p>Item</p>);
+      const target = tracker.track("pointer target", view.getByText("Item"));
+      const node = tracker.track("caret", target.firstChild!);
+      await user.pointer({ keys, target, node, offset: 1 });
+      cleanup();
+    })();
+    expect(await tracker.alive()).toEqual({});
+    await release(user);
+    await user.click(document.body);
+  });
 
   test("a drag across calls keeps its anchor while its target is still reachable", async () => {
     const user = setupUser();

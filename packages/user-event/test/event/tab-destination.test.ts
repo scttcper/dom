@@ -42,39 +42,41 @@ describe('getTabDestination — https://html.spec.whatwg.org/#sequential-focus-n
     expect(getTabDestination(last as never, false)).toBe(document.body)
   })
 
-  test('matches upstream across forms, disabled groups and reordered radios', () => {
-    document.body.innerHTML = `
+  test.each([
+    ['explicit tab order', ' tabindex="2"', ' tabindex="1"'],
+    ['document order', '', ''],
+  ])(
+    'matches upstream across forms, disabled groups and radios in %s',
+    (_order, firstTabIndex, secondTabIndex) => {
+      document.body.innerHTML = `
       <button>First</button>
-      <form><input type="radio" name="delivery" checked tabindex="2"></form>
+      <form><input type="radio" name="delivery" checked${firstTabIndex}></form>
       <fieldset disabled>
         <legend><button>Legend</button></legend>
         <input type="radio" name="plan" checked>
       </fieldset>
       <form>
         <input type="radio" name="plan">
-        <input type="radio" name="delivery" checked tabindex="1">
+        <input type="radio" name="delivery" checked${secondTabIndex}>
         <input type="radio" name="plan">
         <input type="radio" name="constructor">
       </form>
       <button>Last</button>
     `
-    const controls = [
-      document.body,
-      ...document.querySelectorAll('button, input'),
-    ]
-    for (const explicitTabOrder of [true, false]) {
-      if (!explicitTabOrder) {
-        for (const el of controls) el.removeAttribute('tabindex')
-      }
-      for (const el of controls) {
+      const controls = [
+        document.body,
+        ...document.querySelectorAll('button, input'),
+      ]
+      for (const [index, el] of controls.entries()) {
         for (const shift of [false, true]) {
-          expect(outcome(() => getTabDestination(el as any, shift))).toBe(
-            outcome(() => upstream(el, shift)),
-          )
+          expect(
+            outcome(() => getTabDestination(el as any, shift)),
+            `control ${index}, shift=${shift}`,
+          ).toBe(outcome(() => upstream(el, shift)))
         }
       }
-    }
-  })
+    },
+  )
 
   test('checks visibility on ancestors and honors a replacement getComputedStyle', () => {
     document.body.innerHTML = `

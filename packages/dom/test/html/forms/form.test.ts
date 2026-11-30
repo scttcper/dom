@@ -800,98 +800,141 @@ describe("named lookups in a large form, against a scan — https://html.spec.wh
   }
 
   // biome-ignore lint: untyped DOM surface in tests
-  function check(form: any, name: string, context: string): void {
+  function observeLookup(form: any, name: string, context: string) {
     const expected = scan(form, name);
     const item = form.elements.namedItem(name);
     const property = form.elements[name];
     const onForm = form[name];
-    if (expected.length === 0) {
-      expect(item, context).toBeNull();
-      expect(property, context).toBeUndefined();
-    } else if (expected.length === 1) {
-      expect(item, context).toBe(expected[0]);
-      expect(property, context).toBe(expected[0]);
-      expect(onForm, context).toBe(expected[0]);
-    } else {
-      expect(Array.from(item), context).toEqual(expected);
-      expect(Array.from(property), context).toEqual(expected);
-      expect(Array.from(onForm), context).toEqual(expected);
-    }
+    // Snapshot the live lists before the next edit.
+    const lists = [item, property, onForm].map((value) => Array.from(value ?? []));
+    return { expected, item, property, onForm, lists, context };
   }
 
-  test("30 seeds of 150 edits and lookups on a 60-control form", () => {
-    for (let seed = 1; seed <= 30; seed++) {
-      const random = mulberry32(seed);
-      const doc = createWindow().document as any;
-      const form = doc.createElement("form");
-      const names = Array.from({ length: 12 }, (_, i) => `n${i}`);
-      const pickName = () => names[random(names.length)];
-      const addControl = () => {
-        const input = doc.createElement(random(5) === 0 ? "select" : "input");
-        if (random(4) !== 0) input.name = pickName();
-        if (random(4) === 0) input.id = pickName();
-        form.appendChild(input);
-      };
-      for (let i = 0; i < 60; i++) addControl();
-      doc.body.appendChild(form);
-      const control = () => form.elements[random(form.elements.length)];
-      const history: string[] = [];
-      for (let step = 0; step < 150; step++) {
-        const op = random(16);
-        if (op < 6) {
-          history.push("lookup");
-        } else if (op === 6) {
-          control().name = pickName();
-          history.push("rename");
-        } else if (op === 7) {
-          control().id = pickName();
-          history.push("id");
-        } else if (op === 8) {
-          control().removeAttribute(random(2) === 0 ? "name" : "id");
-          history.push("remove attribute");
-        } else if (op === 9) {
-          // react-dom's updateInput: the name to "" and back around an update.
-          const input = control();
-          const name = input.name;
-          input.name = "";
-          input.setAttribute("value", `v${step}`);
-          input.name = name;
-          history.push("blank and restore");
-        } else if (op === 10) {
-          // Left blank: a lookup must see it.
-          control().name = "";
-          history.push("blank");
-        } else if (op === 11) {
-          // Blank one, then rename another before the first is restored.
-          const first = control();
-          const name = first.name;
-          first.name = "";
-          control().name = pickName();
-          first.name = name;
-          history.push("blank, rename another, restore");
-        } else if (op === 12) {
-          control().remove();
-          history.push("remove");
-        } else if (op === 13) {
-          addControl();
-          history.push("add");
-        } else if (op === 14) {
-          control().setAttribute("data-x", String(step));
-          history.push("unrelated attribute");
-        } else {
-          // Blank a name and remove the element before restoring it.
-          const input = control();
-          input.name = "";
-          input.remove();
-          history.push("blank and remove");
-        }
-        const context = `seed ${seed}: ${history.slice(-12).join(", ")}`;
-        check(form, pickName(), context);
-        check(form, pickName(), context);
-        if (random(3) === 0) check(form, "missing", context);
+  type Lookup = ReturnType<typeof observeLookup>;
+
+  function runEdits(document: Document, seed: number) {
+    const random = mulberry32(seed);
+    const doc = document as any;
+    const form = doc.createElement("form");
+    const names = Array.from({ length: 12 }, (_, i) => `n${i}`);
+    const pickName = () => names[random(names.length)];
+    const addControl = () => {
+      const input = doc.createElement(random(5) === 0 ? "select" : "input");
+      if (random(4) !== 0) input.name = pickName();
+      if (random(4) === 0) input.id = pickName();
+      form.appendChild(input);
+    };
+    for (let i = 0; i < 60; i++) addControl();
+    doc.body.appendChild(form);
+    const control = () => form.elements[random(form.elements.length)];
+    const history: string[] = [];
+    const lookups: Lookup[] = [];
+    for (let step = 0; step < 150; step++) {
+      const op = random(16);
+      if (op < 6) {
+        history.push("lookup");
+      } else if (op === 6) {
+        control().name = pickName();
+        history.push("rename");
+      } else if (op === 7) {
+        control().id = pickName();
+        history.push("id");
+      } else if (op === 8) {
+        control().removeAttribute(random(2) === 0 ? "name" : "id");
+        history.push("remove attribute");
+      } else if (op === 9) {
+        // react-dom's updateInput: the name to "" and back around an update.
+        const input = control();
+        const name = input.name;
+        input.name = "";
+        input.setAttribute("value", `v${step}`);
+        input.name = name;
+        history.push("blank and restore");
+      } else if (op === 10) {
+        // Left blank: a lookup must see it.
+        control().name = "";
+        history.push("blank");
+      } else if (op === 11) {
+        // Blank one, then rename another before the first is restored.
+        const first = control();
+        const name = first.name;
+        first.name = "";
+        control().name = pickName();
+        first.name = name;
+        history.push("blank, rename another, restore");
+      } else if (op === 12) {
+        control().remove();
+        history.push("remove");
+      } else if (op === 13) {
+        addControl();
+        history.push("add");
+      } else if (op === 14) {
+        control().setAttribute("data-x", String(step));
+        history.push("unrelated attribute");
+      } else {
+        // Blank a name and remove the element before restoring it.
+        const input = control();
+        input.name = "";
+        input.remove();
+        history.push("blank and remove");
+      }
+      const context = `seed ${seed}, step ${step}, name lookups after: ${history.slice(-12).join(", ")}`;
+      const lookupNames = [pickName(), pickName()];
+      if (random(3) === 0) lookupNames.push("missing");
+      for (const name of lookupNames) {
+        lookups.push(observeLookup(form, name, `${context} (${name})`));
       }
     }
-  });
+    return { lookups, stepCount: history.length };
+  }
+
+  const lookupCases = [
+    {
+      result: "no match",
+      matches: (count: number) => count === 0,
+      assertLookup({ item, property, context }: Lookup) {
+        // The form itself can still resolve a past name.
+        expect(item, context).toBeNull();
+        expect(property, context).toBeUndefined();
+      },
+    },
+    {
+      result: "one match",
+      matches: (count: number) => count === 1,
+      assertLookup({ expected, item, property, onForm, context }: Lookup) {
+        expect(item, context).toBe(expected[0]);
+        expect(property, context).toBe(expected[0]);
+        expect(onForm, context).toBe(expected[0]);
+      },
+    },
+    {
+      result: "multiple matches",
+      matches: (count: number) => count > 1,
+      assertLookup({ expected, lists, context }: Lookup) {
+        for (const list of lists) expect(list, context).toEqual(expected);
+      },
+    },
+  ];
+
+  test.each(lookupCases)(
+    "named lookups with $result across 30 seeds of 150 edits on a 60-control form",
+    ({ matches, assertLookup }) => {
+      let checked = 0;
+      for (let seed = 1; seed <= 30; seed++) {
+        const window = createWindow();
+        try {
+          const { lookups, stepCount } = runEdits(window.document, seed);
+          expect(stepCount, `seed ${seed}`).toBe(150);
+          const matchingLookups = lookups.filter(({ expected }) => matches(expected.length));
+          for (const lookup of matchingLookups) assertLookup(lookup);
+          checked += matchingLookups.length;
+        } finally {
+          window.close();
+        }
+      }
+      expect(checked).toBeGreaterThan(0);
+    },
+  );
 
   test("a form below the index size is scanned every time and behaves the same", () => {
     const doc = createWindow().document as any;

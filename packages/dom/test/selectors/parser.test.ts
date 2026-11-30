@@ -18,7 +18,7 @@
  * behavior in the upstream helper.
  */
 import { describe, expect, test } from "vitest";
-import { parseSelectorList, tokenize, SelectorParser, type Simple } from "../../src/selectors/parser.ts";
+import { parseSelectorList, tokenize, SelectorParser } from "../../src/selectors/parser.ts";
 import {
   TK_IDENT,
   TK_HASH,
@@ -49,12 +49,12 @@ describe("internal parsing and serialization with WPT css/selectors/parsing case
   for (const c of cases as ParsingCase[]) {
     if (SKIP_FILES.has(c.file)) continue;
     if (c.valid) {
+      const expected = Array.isArray(c.serialized) ? c.serialized : [c.serialized];
       test(`${c.file}: ${JSON.stringify(c.selector)} is valid and serializes canonically`, () => {
         const list = parseSelectorList(c.selector);
         expect(list, "should parse").not.toBeNull();
         const s = serializeSelectorList(list!);
-        if (Array.isArray(c.serialized)) expect(c.serialized).toContain(s);
-        else expect(s).toBe(c.serialized);
+        expect(expected).toContain(s);
         // round-trip
         expect(serializeSelectorList(parseSelectorList(s)!)).toBe(s);
       });
@@ -103,12 +103,7 @@ describe("tokenizer — https://drafts.csswg.org/css-syntax-3/#consume-token", (
   });
 });
 
-function nth(sel: string): { a: number; b: number } | null {
-  const list = parseSelectorList(`:nth-child(${sel})`);
-  if (list === null) return null;
-  const s: Simple = list.items[0].compounds[0].simples[0];
-  return { a: s.a, b: s.b };
-}
+const parseNth = (sel: string) => parseSelectorList(`:nth-child(${sel})`);
 
 describe("An+B — https://drafts.csswg.org/css-syntax-3/#anb-microsyntax", () => {
   test.each([
@@ -132,13 +127,16 @@ describe("An+B — https://drafts.csswg.org/css-syntax-3/#anb-microsyntax", () =
     ["0n+0", 0, 0],
     [" 3n ", 3, 0],
   ])("%s → a=%i b=%i", (src, a, b) => {
-    expect(nth(src)).toEqual({ a, b });
+    const list = parseNth(src);
+    expect(list).not.toBeNull();
+    const simple = list!.items[0].compounds[0].simples[0];
+    expect({ a: simple.a, b: simple.b }).toEqual({ a, b });
   });
 
   test.each(["+ n", "2 n", "n 1", "2n + +1", "2n+-1", "1.5n", "2.0", "n- +1", "3n 1", "", "x", "- n"])(
     "%j is invalid",
     (src) => {
-      expect(nth(src)).toBeNull();
+      expect(parseNth(src)).toBeNull();
     },
   );
 

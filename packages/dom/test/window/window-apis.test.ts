@@ -158,7 +158,10 @@ describe("MessageChannel — https://html.spec.whatwg.org/#message-channels", ()
     await new Promise<void>((resolve) => {
       port2.onmessage = (e: any) => {
         log.push(e.data);
-        if (log.length === 3) resolve();
+        port2.onmessage = (e: any) => {
+          log.push(e.data);
+          resolve();
+        };
       };
       port1.postMessage(sent);
       port1.postMessage("second");

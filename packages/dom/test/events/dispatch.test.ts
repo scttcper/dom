@@ -31,12 +31,13 @@ describe("event path and phases — https://dom.spec.whatwg.org/#concept-event-d
   function testChain(
     target: EventTarget,
     targetParents: EventTarget[],
+    expectedBubbleTargets: EventTarget[],
     phases: number[],
     type: string,
     bubbles = true,
   ) {
     const targets = [...targetParents, target];
-    const expectedTargets = bubbles ? [...targets, ...targets.slice().reverse()] : [...targets, target];
+    const expectedTargets = [...targets, ...expectedBubbleTargets];
     const actualTargets: unknown[] = [];
     const actualPhases: number[] = [];
     const listener = (evt: Event) => {
@@ -59,25 +60,27 @@ describe("event path and phases — https://dom.spec.whatwg.org/#concept-event-d
   test("bubbling click in a window's document: window → document → ... → target → ... → window", () => {
     const t = buildTable(document);
     const chain = [window, document, t.html, t.body, t.table, t.tbody, t.parent];
-    testChain(t.target, chain, [C, ...docPhases, B], "click");
+    testChain(t.target, chain, [t.target, ...chain.toReversed()], [C, ...docPhases, B], "click");
   });
 
   test("Document get the parent: load events do not propagate to the window", () => {
     const t = buildTable(document);
-    testChain(t.target, [document, t.html, t.body, t.table, t.tbody, t.parent], docPhases, "load");
+    const chain = [document, t.html, t.body, t.table, t.tbody, t.parent];
+    testChain(t.target, chain, [t.target, ...chain.toReversed()], docPhases, "load");
   });
 
   test("documents without a browsing context end the path at the document", () => {
     const doc = document.implementation.createHTMLDocument("");
     const t = buildTable(doc);
-    testChain(t.target, [doc, t.html, t.body, t.table, t.tbody, t.parent], docPhases, "click");
+    const chain = [doc, t.html, t.body, t.table, t.tbody, t.parent];
+    testChain(t.target, chain, [t.target, ...chain.toReversed()], docPhases, "click");
   });
 
   // https://github.com/web-platform-tests/wpt/blob/master/dom/events/Event-dispatch-bubbles-false.html
   test("non-bubbling events skip the bubbling phase but still run at-target bubble listeners", () => {
     const t = buildTable(document);
     const chain = [window, document, t.html, t.body, t.table, t.tbody, t.parent];
-    testChain(t.target, chain, [C, C, C, C, C, C, C, A, A], "click", false);
+    testChain(t.target, chain, [t.target], [C, C, C, C, C, C, C, A, A], "click", false);
   });
 
   // https://github.com/web-platform-tests/wpt/blob/master/dom/events/Event-dispatch-order-at-target.html
@@ -365,22 +368,26 @@ describe("dispatchEvent — https://dom.spec.whatwg.org/#dom-eventtarget-dispatc
     expect(() => document.dispatchEvent(null as never)).toThrow(TypeError);
   });
 
-  test("step 1: dispatching an event that is being dispatched throws InvalidStateError", () => {
+  test.each([
+    ["the same target", (target: EventTarget) => target],
+    ["the document", () => document],
+  ] as const)("step 1: redispatching an active event on %s throws InvalidStateError", async (_, getReceiver) => {
     const e = document.createEvent("Event");
     e.initEvent("type", false, false);
     const target = document.createElement("div");
-    const errors: unknown[] = [];
-    target.addEventListener("type", () => {
-      for (const t of [target, document]) {
-        try {
-          t.dispatchEvent(e);
-        } catch (err) {
-          errors.push((err as DOMException).name);
-        }
-      }
-    });
+    const receiver = getReceiver(target);
+    let redispatch: Promise<boolean> | undefined;
+    target.addEventListener(
+      "type",
+      () => {
+        // Run synchronously during dispatch, then check the outcome outside the listener.
+        redispatch = Promise.try(() => receiver.dispatchEvent(e));
+      },
+      { once: true },
+    );
     expect(target.dispatchEvent(e)).toBe(true);
-    expect(errors).toEqual(["InvalidStateError", "InvalidStateError"]);
+    expect(redispatch).toBeInstanceOf(Promise);
+    await expect(redispatch).rejects.toMatchObject({ name: "InvalidStateError" });
   });
 
   test("exceptions from listeners are not propagated and later listeners still run", () => {

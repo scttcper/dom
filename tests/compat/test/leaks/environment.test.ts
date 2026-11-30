@@ -9,7 +9,7 @@
  */
 import { describe, expect, test, vi } from "vitest";
 import { AsyncLocalStorage } from "node:async_hooks";
-import { installClock, VirtualClock } from "@ctrl/dom/internal";
+import { installClock, VirtualClock, type VirtualTimeout } from "@ctrl/dom/internal";
 import { runInContext } from "node:vm";
 import environment from "@ctrl/dom/vitest-environment";
 import { createWindow, currentWindowOrNull, installGlobals } from "@ctrl/dom";
@@ -31,28 +31,28 @@ function useDocument(global: AnyGlobal, tracker: Tracker | null): void {
 }
 
 describe("virtual timer handles", () => {
-  test.each(["clear", "clearAll", "dispose"] as const)(
-    "a handle releases its callback, arguments, context and clock after %s",
-    async (method) => {
-      const tracker = new Tracker();
-      const store = new AsyncLocalStorage<object>();
-      const handle = (() => {
-        const clock = tracker.track("clock", new VirtualClock());
-        const callback = tracker.track("callback", () => {});
-        const argument = tracker.track("argument", {});
-        const context = tracker.track("async context", {});
-        const timer = store.run(context, () => clock.schedule(callback, 60_000, [argument], false));
-        if (method === "clear") clock.clear(Number(timer));
-        else clock[method]();
-        return timer;
-      })();
-      expect(await tracker.alive()).toEqual({});
-      expect(handle._destroyed).toBe(true);
-      expect(handle.refresh().unref().hasRef()).toBe(false);
-      expect(handle.ref().hasRef()).toBe(true);
-      store.disable();
-    },
-  );
+  test.each([
+    ["clear", (clock: VirtualClock, timer: VirtualTimeout) => clock.clear(Number(timer))],
+    ["clearAll", (clock: VirtualClock) => clock.clearAll()],
+    ["dispose", (clock: VirtualClock) => clock.dispose()],
+  ] as const)("a handle releases its callback, arguments, context and clock after %s", async (_method, release) => {
+    const tracker = new Tracker();
+    const store = new AsyncLocalStorage<object>();
+    const handle = (() => {
+      const clock = tracker.track("clock", new VirtualClock());
+      const callback = tracker.track("callback", () => {});
+      const argument = tracker.track("argument", {});
+      const context = tracker.track("async context", {});
+      const timer = store.run(context, () => clock.schedule(callback, 60_000, [argument], false));
+      release(clock, timer);
+      return timer;
+    })();
+    expect(await tracker.alive()).toEqual({});
+    expect(handle._destroyed).toBe(true);
+    expect(handle.refresh().unref().hasRef()).toBe(false);
+    expect(handle.ref().hasRef()).toBe(true);
+    store.disable();
+  });
   test.each(["clearAll", "dispose"] as const)(
     "a completed timer releases its callback and context at %s",
     async (method) => {
@@ -76,6 +76,25 @@ describe("virtual timer handles", () => {
 });
 
 describe("timers on an open window", () => {
+  function trackDiscardedTimers(w: ReturnType<typeof createWindow>) {
+    const tracker = new Tracker();
+    const timers = w as unknown as AnyGlobal;
+    const { promise, resolve } = Promise.withResolvers<void>();
+    const argument = tracker.track("fired argument", {});
+    const fired = tracker.track("fired callback", (value: object) => {
+      expect(value).toBe(argument);
+      resolve();
+    });
+    tracker.track("fired handle", timers.setTimeout(fired, 1, argument));
+    const canceled = tracker.track("cleared callback", () => {});
+    const handle = tracker.track(
+      "cleared handle",
+      timers.setInterval(canceled, 60_000, tracker.track("cleared argument", {})),
+    );
+    timers.clearInterval(handle);
+    return { tracker, promise };
+  }
+
   test("closing a window cancels a pending fake timer after the caller drops its handle and GC runs", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const w = createWindow();
@@ -94,43 +113,43 @@ describe("timers on an open window", () => {
     }
   });
 
-  test.each(["native", "virtual", "fake"] as const)(
-    "discarded %s timers release their handles, callbacks and arguments",
-    async (kind) => {
-      const w = createWindow();
-      const host: AnyGlobal = { setTimeout, clearTimeout, setInterval, clearInterval };
-      const uninstall = kind === "virtual" ? installGlobals(w, host) : undefined;
-      const installed = kind === "virtual" ? installClock(new VirtualClock(), host) : undefined;
-      if (kind === "fake") vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
-      try {
-        const tracker = new Tracker();
-        const timers = w as unknown as AnyGlobal;
-        const { promise, resolve } = Promise.withResolvers<void>();
-        (() => {
-          const argument = tracker.track("fired argument", {});
-          const fired = tracker.track("fired callback", (value: object) => {
-            expect(value).toBe(argument);
-            resolve();
-          });
-          tracker.track("fired handle", timers.setTimeout(fired, 1, argument));
-          const canceled = tracker.track("cleared callback", () => {});
-          const handle = tracker.track(
-            "cleared handle",
-            timers.setInterval(canceled, 60_000, tracker.track("cleared argument", {})),
-          );
-          timers.clearInterval(handle);
-        })();
-        if (kind === "fake") vi.advanceTimersByTime(1);
-        await promise;
-        expect(await tracker.alive()).toEqual({});
-      } finally {
-        w.close();
-        installed?.uninstall();
-        uninstall?.();
-        if (kind === "fake") vi.useRealTimers();
-      }
-    },
-  );
+  test("discarded native timers release their handles, callbacks and arguments", async ({ onTestFinished }) => {
+    const w = createWindow();
+    onTestFinished(() => w.close());
+    const { tracker, promise } = trackDiscardedTimers(w);
+    await promise;
+    expect(await tracker.alive()).toEqual({});
+  });
+
+  test("discarded virtual timers release their handles, callbacks and arguments", async () => {
+    const w = createWindow();
+    const host: AnyGlobal = { setTimeout, clearTimeout, setInterval, clearInterval };
+    const uninstall = installGlobals(w, host);
+    const installed = installClock(new VirtualClock(), host);
+    try {
+      const { tracker, promise } = trackDiscardedTimers(w);
+      await promise;
+      expect(await tracker.alive()).toEqual({});
+    } finally {
+      w.close();
+      installed.uninstall();
+      uninstall();
+    }
+  });
+
+  test("discarded fake timers release their handles, callbacks and arguments", async () => {
+    const w = createWindow();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
+    try {
+      const { tracker, promise } = trackDiscardedTimers(w);
+      vi.advanceTimersByTime(1);
+      await promise;
+      expect(await tracker.alive()).toEqual({});
+    } finally {
+      w.close();
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe("@ctrl/dom/vitest-environment setup/teardown ×N", () => {

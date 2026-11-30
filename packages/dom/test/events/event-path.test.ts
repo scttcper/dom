@@ -303,10 +303,8 @@ describe("fire an event — https://dom.spec.whatwg.org/#concept-event-fire", ()
     },
     {
       jsdomFix: {
-        fix: (log) =>
-          log.map((entry: string) =>
-            entry.startsWith("input ") ? entry.replace("composed=false", "composed=true") : entry,
-          ),
+        fix: (log: string[]) =>
+          log.map((entry) => entry.replace(/^(input trusted=\w+ )composed=false/, "$1composed=true")),
         spec: "https://html.spec.whatwg.org/#checkbox-state-(type=checkbox)",
         reason:
           "the checkbox activation behavior fires input with bubbles and composed true (change only bubbles); jsdom fires input uncomposed",

@@ -50,26 +50,31 @@ describe("named getters of a computed declaration — https://drafts.csswg.org/c
     return keys;
   }
 
+  const propertySpellings = allPropertyNames().map((property) => ({ property, keys: spellings(property) }));
+
   test.each([
     ["no author sheet", ""],
-    ["an author sheet", SHEET],
-  ])("%s: every spelling of every property reads what getPropertyValue(property) returns", (_name, sheet) => {
+    ["an author sheet", `<style>${SHEET}</style>`],
+  ])("%s: every spelling of every property reads what getPropertyValue(property) returns", (_name, head) => {
     const window: any = createWindow();
+    onTestFinished(() => window.close());
     const document = window.document;
-    if (sheet !== "") document.head.appendChild(document.createElement("style")).textContent = sheet;
+    document.head.innerHTML = head;
     document.body.innerHTML = BODY;
-    const wrong: string[] = [];
     for (const id of ["plain", "ruled", "inline", "child"]) {
       const computed = window.getComputedStyle(document.getElementById(id));
-      for (const property of allPropertyNames()) {
-        const expected = computed.getPropertyValue(property);
-        for (const key of spellings(property)) {
-          if (computed[key] !== expected)
-            wrong.push(`#${id} .${key}: ${computed[key]} (getPropertyValue: ${expected})`);
+      const actual: Record<string, string> = {};
+      const expected: Record<string, string> = {};
+      for (const { property, keys } of propertySpellings) {
+        const value = computed.getPropertyValue(property);
+        for (const key of keys) {
+          const label = `.${key} for ${property}`;
+          actual[label] = computed[key];
+          expected[label] = value;
         }
       }
+      expect(actual, `#${id}`).toEqual(expected);
     }
-    expect(wrong).toEqual([]);
   });
 
   test("a legacy -webkit- alias reads the property it aliases (https://compat.spec.whatwg.org/#css-simple-aliases), as on jsdom", () => {
@@ -232,14 +237,9 @@ describe("answers without a style record equal the full cascade's — https://dr
     return out;
   }
 
-  /** The lines of `answers` that differ once the full cascade is forced: `line (full cascade: answer)`. */
-  function differencesWithFullCascade(actual: string[], full: string[]): string[] {
-    const differing: string[] = [];
+  function expectCascadeAnswers(actual: string[], full: string[]): void {
     expect(actual).toHaveLength(full.length);
-    for (let i = 0; i < full.length; i++) {
-      if (actual[i] !== full[i]) differing.push(`${actual[i]} (full cascade: ${full[i]})`);
-    }
-    return differing;
+    expect(actual).toEqual(full);
   }
 
   const SHORTCUT_VARIANTS: Variant[] = [
@@ -247,14 +247,18 @@ describe("answers without a style record equal the full cascade's — https://dr
     { shadowSheet: false, mutate: true },
   ];
 
-  test.each(Object.keys(SHEETS))(
-    "%s: every element answers as it does once unmatched rules force the full cascade",
-    (name) => {
-      for (const variant of SHORTCUT_VARIANTS) {
-        const fast = answers(SHEETS[name], variant);
-        const full = answers(SHEETS[name], variant, true);
-        expect(differencesWithFullCascade(fast, full), `CSSOM edits: ${variant.mutate}`).toEqual([]);
-      }
+  const sheetVariants = Object.entries(SHEETS).flatMap(([name, css]) => [
+    { name, css, mutate: false },
+    { name, css, mutate: true },
+  ]);
+
+  test.each(sheetVariants)(
+    "$name (CSSOM edits: $mutate): every element answers as it does once unmatched rules force the full cascade",
+    ({ css, mutate }) => {
+      const variant = { shadowSheet: false, mutate };
+      const fast = answers(css, variant);
+      const full = answers(css, variant, true);
+      expectCascadeAnswers(fast, full);
     },
   );
 
@@ -278,17 +282,15 @@ describe("answers without a style record equal the full cascade's — https://dr
     expect(inner.cache?.style).not.toBeNull();
   });
 
-  test.each(Object.keys(SHEETS))(
-    "%s: shadow-sheet fallback agrees with the cascade forced by unmatched rules",
-    (name) => {
-      for (const mutate of [false, true]) {
-        const variant = { shadowSheet: true, mutate };
-        const actual = answers(SHEETS[name], variant);
-        const full = answers(SHEETS[name], variant, true);
-        expect(differencesWithFullCascade(actual, full), `CSSOM edits: ${mutate}`).toEqual([]);
-        expect(actual).toContain("#in-shadow isDisplayNone: true");
-        expect(actual).toContain("#in-shadow computedVisibility: hidden");
-      }
+  test.each(sheetVariants)(
+    "$name (CSSOM edits: $mutate): shadow-sheet fallback agrees with the cascade forced by unmatched rules",
+    ({ css, mutate }) => {
+      const variant = { shadowSheet: true, mutate };
+      const actual = answers(css, variant);
+      const full = answers(css, variant, true);
+      expectCascadeAnswers(actual, full);
+      expect(actual).toContain("#in-shadow isDisplayNone: true");
+      expect(actual).toContain("#in-shadow computedVisibility: hidden");
     },
   );
 

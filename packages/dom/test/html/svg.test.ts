@@ -105,12 +105,12 @@ describe("viewBox — https://svgwg.org/svg2-draft/types.html#InterfaceSVGAnimat
   test("d3-zoom defaultExtent reads viewBox.baseVal", () => {
     const e = svg(`<svg viewBox="0 0 10 20"/>`) as any;
     // https://github.com/d3/d3-zoom/blob/main/src/zoom.js
-    const extent = e.hasAttribute("viewBox")
-      ? [
-          [e.viewBox.baseVal.x, e.viewBox.baseVal.y],
-          [e.viewBox.baseVal.x + e.viewBox.baseVal.width, e.viewBox.baseVal.y + e.viewBox.baseVal.height],
-        ]
-      : null;
+    expect(e.hasAttribute("viewBox")).toBe(true);
+    const { x, y, width, height } = e.viewBox.baseVal;
+    const extent = [
+      [x, y],
+      [x + width, y + height],
+    ];
     expect(extent).toEqual([
       [0, 0],
       [10, 20],
@@ -123,13 +123,19 @@ describe("viewBox — https://svgwg.org/svg2-draft/types.html#InterfaceSVGAnimat
     expect(root.getAttribute("viewBox")).toBe("0 0 30 20");
   });
 
-  test("a missing or invalid value, or a negative width or height, is the zero rect (https://svgwg.org/svg2-draft/coords.html#ViewBoxAttribute)", () => {
-    for (const value of [null, "", "0 0 10", "0 0 -1 5", "0 0 1 2 junk", "a b c d"]) {
-      const root = document.createElementNS(SVG_NS, "svg") as any;
-      if (value !== null) root.setAttribute("viewBox", value);
-      expect(root.viewBox.baseVal.toJSON()).toMatchObject({ x: 0, y: 0, width: 0, height: 0 });
-    }
+  test("a missing viewBox value is the zero rect (https://svgwg.org/svg2-draft/coords.html#ViewBoxAttribute)", () => {
+    const root = document.createElementNS(SVG_NS, "svg") as any;
+    expect(root.viewBox.baseVal.toJSON()).toMatchObject({ x: 0, y: 0, width: 0, height: 0 });
   });
+
+  test.each(["", "0 0 10", "0 0 -1 5", "0 0 1 2 junk", "a b c d"])(
+    "invalid viewBox value %j is the zero rect (https://svgwg.org/svg2-draft/coords.html#ViewBoxAttribute)",
+    (value) => {
+      const root = document.createElementNS(SVG_NS, "svg") as any;
+      root.setAttribute("viewBox", value);
+      expect(root.viewBox.baseVal.toJSON()).toMatchObject({ x: 0, y: 0, width: 0, height: 0 });
+    },
+  );
 
   test("animVal is a live read-only rectangle with stable identity across viewBox changes", () => {
     const root = svg(`<svg viewBox="1 2 3 4"/>`) as any;

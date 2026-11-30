@@ -24,15 +24,22 @@ beforeEach(() => {
 });
 
 describe("contentEditable IDL attribute — https://html.spec.whatwg.org/#dom-contenteditable", () => {
-  test('getter maps the attribute\'s state: empty and true → "true", ASCII case-insensitive keywords, invalid → "inherit"', () => {
+  test('getter returns "inherit" when the attribute is absent', () => {
     const el = document.createElement("div");
-    const states: string[] = [];
-    for (const v of [null, "", "true", "TRUE", "false", "Plaintext-Only", "yes"]) {
-      if (v === null) el.removeAttribute("contenteditable");
-      else el.setAttribute("contenteditable", v);
-      states.push(el.contentEditable);
-    }
-    expect(states).toEqual(["inherit", "true", "true", "true", "false", "plaintext-only", "inherit"]);
+    expect(el.contentEditable).toBe("inherit");
+  });
+
+  test.each([
+    ["", "true"],
+    ["true", "true"],
+    ["TRUE", "true"],
+    ["false", "false"],
+    ["Plaintext-Only", "plaintext-only"],
+    ["yes", "inherit"],
+  ])("getter maps contenteditable=%j to %j", (value, expected) => {
+    const el = document.createElement("div");
+    el.setAttribute("contenteditable", value);
+    expect(el.contentEditable).toBe(expected);
   });
 
   test("setter: true/false/plaintext-only (case-insensitive) write the lowercase keyword", () => {

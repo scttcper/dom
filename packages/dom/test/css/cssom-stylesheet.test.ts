@@ -300,37 +300,54 @@ describe("CSSGroupingRule — https://drafts.csswg.org/cssom/#the-cssgroupingrul
     expect(media.cssRules.length).toBe(0);
   });
 
-  test("insertRule/deleteRule argument and index errors carry Chrome's messages, on the sheet and on grouping rules (https://drafts.csswg.org/cssom/#insert-a-css-rule and https://drafts.csswg.org/cssom/#remove-a-css-rule step 2)", () => {
-    const message = (fn: () => void) => {
-      try {
-        fn();
-      } catch (e) {
-        return `${(e as Error).name}: ${(e as Error).message}`;
-      }
-      return "no error";
-    };
-    const s = sheet(".a {} @media screen { }");
-    const media = s.cssRules[1];
-    expect([
-      message(() => s.insertRule()),
-      message(() => s.insertRule(".b {}", 3)),
-      message(() => s.deleteRule()),
-      message(() => s.deleteRule(2)),
-      message(() => media.insertRule()),
-      message(() => media.insertRule(".b {}", 1)),
-      message(() => media.deleteRule()),
-      message(() => media.deleteRule(0)),
-    ]).toEqual([
-      "TypeError: Failed to execute 'insertRule' on 'CSSStyleSheet': 1 argument required, but only 0 present.",
-      "IndexSizeError: Failed to execute 'insertRule' on 'CSSStyleSheet': The index provided (3) is larger than the maximum index (2).",
-      "TypeError: Failed to execute 'deleteRule' on 'CSSStyleSheet': 1 argument required, but only 0 present.",
-      "IndexSizeError: Failed to execute 'deleteRule' on 'CSSStyleSheet': The index provided (2) is larger than the maximum index (1).",
-      "TypeError: Failed to execute 'insertRule' on 'CSSMediaRule': 1 argument required, but only 0 present.",
-      "IndexSizeError: Failed to execute 'insertRule' on 'CSSMediaRule': The index provided (1) is larger than the maximum index (0).",
-      "TypeError: Failed to execute 'deleteRule' on 'CSSMediaRule': 1 argument required, but only 0 present.",
-      "IndexSizeError: Failed to execute 'deleteRule' on 'CSSMediaRule': The index provided (0) is larger than the maximum index (0).",
-    ]);
-  });
+  const missingArgument = "1 argument required, but only 0 present.";
+  test.each([
+    ["CSSStyleSheet", "insertRule", "without arguments", "TypeError", [], missingArgument],
+    [
+      "CSSStyleSheet",
+      "insertRule",
+      "past the end",
+      "IndexSizeError",
+      [".b {}", 3],
+      "The index provided (3) is larger than the maximum index (2).",
+    ],
+    ["CSSStyleSheet", "deleteRule", "without arguments", "TypeError", [], missingArgument],
+    [
+      "CSSStyleSheet",
+      "deleteRule",
+      "past the end",
+      "IndexSizeError",
+      [2],
+      "The index provided (2) is larger than the maximum index (1).",
+    ],
+    ["CSSMediaRule", "insertRule", "without arguments", "TypeError", [], missingArgument],
+    [
+      "CSSMediaRule",
+      "insertRule",
+      "past the end",
+      "IndexSizeError",
+      [".b {}", 1],
+      "The index provided (1) is larger than the maximum index (0).",
+    ],
+    ["CSSMediaRule", "deleteRule", "without arguments", "TypeError", [], missingArgument],
+    [
+      "CSSMediaRule",
+      "deleteRule",
+      "at index 0 on an empty rule",
+      "IndexSizeError",
+      [0],
+      "The index provided (0) is larger than the maximum index (0).",
+    ],
+  ] as const)(
+    "%s.%s %s throws %s with Chrome's message (https://drafts.csswg.org/cssom/#insert-a-css-rule and https://drafts.csswg.org/cssom/#remove-a-css-rule step 2)",
+    (interfaceName, method, _case, name, args, message) => {
+      const s = sheet(".a {} @media screen { }");
+      const targets = { CSSStyleSheet: s, CSSMediaRule: s.cssRules[1] };
+      expect(() => targets[interfaceName][method](...args)).toThrow(
+        expect.objectContaining({ name, message: `Failed to execute '${method}' on '${interfaceName}': ${message}` }),
+      );
+    },
+  );
 
   test("@import inside a grouping rule throws HierarchyRequestError", () => {
     const media = sheet("@media screen { }").cssRules[0];

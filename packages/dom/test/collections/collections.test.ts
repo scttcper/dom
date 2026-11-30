@@ -10,7 +10,7 @@
  *   - NamedNodeMap / Attr — https://dom.spec.whatwg.org/#interface-namednodemap
  *   - indexed iterable interfaces — https://webidl.spec.whatwg.org/#es-iterable
  */
-import { beforeEach, describe, expect, test } from "vitest";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 import { NodeList, HTMLCollection, type Document } from "@ctrl/dom";
 import { createTestWindow } from "../create-test-window.ts";
 import { $mode } from "../../src/keys.ts";
@@ -55,12 +55,10 @@ describe("NodeList — https://dom.spec.whatwg.org/#interface-nodelist", () => {
     expect(NodeList.prototype.entries).toBe(Array.prototype.entries);
     expect(Array.from(div.childNodes).length).toBe(2);
     expect([...div.childNodes.keys()]).toEqual([0, 1]);
-    const seen: string[] = [];
-    for (const n of div.childNodes) {
-      seen.push(n.textContent!);
-      if (seen.length === 1) div.append("c");
-    }
-    expect(seen).toEqual(["a", "b", "c"]);
+    const nodes = div.childNodes[Symbol.iterator]();
+    const first = nodes.next().value!.textContent;
+    div.append("c");
+    expect([first, ...Array.from(nodes, (n) => n.textContent)]).toEqual(["a", "b", "c"]);
     expect(Object.prototype.toString.call(div.childNodes)).toBe("[object NodeList]");
   });
 
@@ -81,22 +79,22 @@ describe("NodeList — https://dom.spec.whatwg.org/#interface-nodelist", () => {
     const seen: unknown[] = [];
     NodeList.prototype.forEach.call({ length: 3, 0: "x", 2: "z" }, (v: unknown) => seen.push(v));
     expect(seen).toEqual(["x", "z"]);
-    for (const bad of [undefined, {}, "f"]) {
-      expect(() => div.childNodes.forEach(bad as never)).toThrow(
-        (() => {
-          try {
-            Array.prototype.forEach.call([], bad as never);
-          } catch (e) {
-            return (e as Error).message;
-          }
-          return "";
-        })(),
-      );
-    }
     expect(() => NodeList.prototype.forEach.call(null, () => {})).toThrow(
       "Array.prototype.forEach called on null or undefined",
     );
     expect(document.body!.classList.forEach).toBe(NodeList.prototype.forEach);
+  });
+
+  test.each([
+    ["undefined", undefined],
+    ["an object", {}],
+    ["a string", "f"],
+  ])("forEach throws V8's callback error for %s", (_name, callback) => {
+    const nativeForEach = vi.fn(() => Array.prototype.forEach.call([], callback as never));
+    expect(nativeForEach).toThrow(TypeError);
+    const div = document.createElement("div");
+    div.append("a", "b", "c");
+    expect(() => div.childNodes.forEach(callback as never)).toThrow(nativeForEach.mock.results[0]!.value.message);
   });
 
   test("values() follows %ArrayIteratorPrototype%.next: index and length read each step, done stays done (https://tc39.es/ecma262/#sec-%arrayiteratorprototype%.next)", () => {
@@ -110,12 +108,10 @@ describe("NodeList — https://dom.spec.whatwg.org/#interface-nodelist", () => {
     expect(it.next()).toEqual({ value: undefined, done: true });
     // Removal during iteration: the next index is read against the current list.
     div.append("c");
-    const seen: string[] = [];
-    for (const n of div.childNodes) {
-      seen.push(n.textContent!);
-      if (n.textContent === "a") div.removeChild(div.firstChild!);
-    }
-    expect(seen).toEqual(["a", "c"]);
+    const nodes = div.childNodes.values();
+    const first = nodes.next().value!.textContent;
+    div.removeChild(div.firstChild!);
+    expect([first, ...Array.from(nodes, (n) => n.textContent)]).toEqual(["a", "c"]);
   });
 
   test("values() works on static lists, through iterator helpers, and on any array-like like Array.prototype.values", () => {

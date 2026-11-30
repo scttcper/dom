@@ -20,16 +20,13 @@ import { createWindow } from "@ctrl/dom";
 const tag = (x: unknown): string => Object.prototype.toString.call(x).slice(8, -1);
 
 describe("class strings — https://webidl.spec.whatwg.org/#dfn-class-string", () => {
-  test("every exported interface's prototype has its own name as class string", () => {
-    const wrong: string[] = [];
-    for (const [name, C] of Object.entries(dom)) {
-      if (typeof C !== "function" || !/^[A-Z]/.test(name) || C.name !== name) continue;
-      const proto = (C as { prototype?: { constructor?: unknown } }).prototype;
-      // Aliases (SVGRect, WebKitCSSMatrix) and legacy factories (Audio, Image) name another interface.
-      if (proto === undefined || proto.constructor !== C) continue;
-      if (tag(Object.create(proto)) !== name) wrong.push(`${name}: ${tag(Object.create(proto))}`);
-    }
-    expect(wrong).toEqual([]);
+  // Aliases (SVGRect, WebKitCSSMatrix) and legacy factories (Audio, Image) name another interface.
+  const interfaces = Object.entries(dom).filter(
+    ([name, C]) => typeof C === "function" && /^[A-Z]/.test(name) && C.name === name && C.prototype?.constructor === C,
+  );
+  test.each(interfaces)("%s's prototype has its own name as class string", (name, C) => {
+    const { prototype } = C as { prototype: object };
+    expect(tag(Object.create(prototype))).toBe(name);
   });
 
   test("instances that used to inherit EventTarget's or Object's tag", () => {

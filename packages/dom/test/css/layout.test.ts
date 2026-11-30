@@ -550,7 +550,10 @@ describe("ResizeObserver — https://drafts.csswg.org/resize-observer/#broadcast
     }
   });
 
-  test.each(["unobserve", "disconnect"] as const)("%s() stops delivery after an initial entry", async (method) => {
+  test.each([
+    { method: "unobserve", stop: (ro: ResizeObserver, target: El) => ro.unobserve(target as never) },
+    { method: "disconnect", stop: (ro: ResizeObserver) => ro.disconnect() },
+  ])("$method() stops delivery after an initial entry", async ({ stop }) => {
     const { window, $ } = lite(`<div id=a style="height:40px"></div>`);
     const target = $("#a");
     const heights: number[] = [];
@@ -562,8 +565,7 @@ describe("ResizeObserver — https://drafts.csswg.org/resize-observer/#broadcast
       await Promise.resolve();
       expect(heights).toEqual([40]);
 
-      if (method === "unobserve") ro.unobserve(target as never);
-      else ro.disconnect();
+      stop(ro, target);
       target.style.height = "60px";
       expect(target.offsetHeight).toBe(60);
       await Promise.resolve();

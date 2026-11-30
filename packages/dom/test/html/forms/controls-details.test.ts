@@ -167,23 +167,21 @@ describe("selectedcontent — https://html.spec.whatwg.org/#clone-an-option-into
 });
 
 describe("showPicker() — https://html.spec.whatwg.org/#dom-input-showpicker", () => {
-  test("immutable controls throw InvalidStateError; mutable ones show nothing and do not require user activation here (https://html.spec.whatwg.org/#dom-select-showpicker)", () => {
-    doc.body.innerHTML = `<input id=d disabled><input id=r readonly><input id=ok type=date><select id=sd disabled></select><select id=sok></select>`;
-    const call = (id: string) => {
-      try {
-        $(id).showPicker();
-        return "ok";
-      } catch (e) {
-        return (e as Error).name;
-      }
-    };
-    expect(["d", "r", "ok", "sd", "sok"].map(call)).toEqual([
-      "InvalidStateError",
-      "InvalidStateError",
-      "ok",
-      "InvalidStateError",
-      "ok",
-    ]);
+  test.each([
+    ["disabled input", "<input id=control disabled>"],
+    ["readonly input", "<input id=control readonly>"],
+    ["disabled select", "<select id=control disabled></select>"],
+  ])("an immutable %s throws InvalidStateError (https://html.spec.whatwg.org/#dom-select-showpicker)", (_, html) => {
+    doc.body.innerHTML = html;
+    expect(() => $("control").showPicker()).toThrow(expect.objectContaining({ name: "InvalidStateError" }));
+  });
+
+  test.each([
+    ["date input", "<input id=control type=date>"],
+    ["select", "<select id=control></select>"],
+  ])("a mutable %s can call showPicker() without user activation here", (_, html) => {
+    doc.body.innerHTML = html;
+    expect(() => $("control").showPicker()).not.toThrow();
   });
 });
 

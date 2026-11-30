@@ -13,8 +13,25 @@
  *                              https://html.spec.whatwg.org/#backup-element-queue
  *   - ElementInternals:        https://html.spec.whatwg.org/#elementinternals
  */
-import { describe } from "vitest";
-import { differential, differentialAsync, type AnyWindow } from "../../src/harness.ts";
+import { describe, expect, onTestFinished, test } from "vitest";
+import {
+  differential,
+  differentialAsync,
+  makeCtrlDomWindow,
+  makeJsdomWindow,
+  type AnyWindow,
+} from "../../src/harness.ts";
+
+const windows = [
+  ["ctrl-dom", makeCtrlDomWindow],
+  ["jsdom", makeJsdomWindow],
+] as const;
+
+function openWindow(makeWindow: () => AnyWindow): AnyWindow {
+  const w = makeWindow();
+  onTestFinished(() => w.close());
+  return w;
+}
 
 /** Defines `name` with callbacks that log into `log`. */
 function logging(w: AnyWindow, name: string, log: string[], observed: string[] = ["a"]): void {
@@ -40,20 +57,22 @@ function logging(w: AnyWindow, name: string, log: string[], observed: string[] =
 }
 
 describe("valid custom element names — https://html.spec.whatwg.org/#prod-potentialcustomelementname", () => {
-  differential(
-    "define() accepts PCENChar names (including non-ASCII) and rejects uppercase, missing hyphens and reserved names",
-    (w) =>
-      ["x-a", "x-🙂", "x-é", "a-b-c", "x-", "X-a", "xa", "-x", "font-face", "missing-glyph", "x.y-z", "1-x"].map(
-        (n) => {
-          try {
-            w.customElements.define(n, class extends w.HTMLElement {});
-            return "ok";
-          } catch (e) {
-            return (e as Error).name;
-          }
-        },
-      ),
-  );
+  describe.each(windows)("%s", (_name, makeWindow) => {
+    test.each(["x-a", "x-🙂", "x-é", "a-b-c", "x-", "x.y-z"])('define() accepts "%s"', (name) => {
+      const w = openWindow(makeWindow);
+      expect(() => w.customElements.define(name, class extends w.HTMLElement {})).not.toThrow();
+    });
+
+    test.each(["X-a", "xa", "-x", "font-face", "missing-glyph", "1-x"])(
+      'define() rejects "%s" with SyntaxError',
+      (name) => {
+        const w = openWindow(makeWindow);
+        expect(() => w.customElements.define(name, class extends w.HTMLElement {})).toThrow(
+          expect.objectContaining({ name: "SyntaxError" }),
+        );
+      },
+    );
+  });
 });
 
 describe("look up a custom element definition — https://html.spec.whatwg.org/#look-up-a-custom-element-definition", () => {
@@ -203,34 +222,39 @@ describe("custom element reactions — https://html.spec.whatwg.org/#custom-elem
 });
 
 describe("ElementInternals — https://html.spec.whatwg.org/#elementinternals", () => {
-  differential("attachInternals once per element, only for autonomous custom elements, and not when disabled", (w) => {
-    class A extends w.HTMLElement {}
-    class D extends w.HTMLElement {
-      static disabledFeatures = ["internals"];
-    }
-    class B extends w.HTMLButtonElement {}
-    w.customElements.define("x-ai", A);
-    w.customElements.define("x-ad", D);
-    w.customElements.define("x-button", B, { extends: "button" });
-    const out: string[] = [];
-    const tryAttach = (el: AnyWindow) => {
-      try {
-        el.attachInternals();
-        return "ok";
-      } catch (e) {
-        return (e as Error).name;
+  describe.each(windows)("%s", (_name, makeWindow) => {
+    test("attachInternals succeeds only once on an autonomous custom element", () => {
+      const w = openWindow(makeWindow);
+      class A extends w.HTMLElement {}
+      w.customElements.define("x-ai", A);
+      const el = new A();
+      expect(() => el.attachInternals()).not.toThrow();
+      expect(() => el.attachInternals()).toThrow(expect.objectContaining({ name: "NotSupportedError" }));
+    });
+
+    test("attachInternals throws NotSupportedError when internals are disabled", () => {
+      const w = openWindow(makeWindow);
+      class D extends w.HTMLElement {
+        static disabledFeatures = ["internals"];
       }
-    };
-    const a = new A();
-    const button = w.document.createElement("button", { is: "x-button" });
-    out.push(
-      tryAttach(a),
-      tryAttach(a),
-      tryAttach(new D()),
-      tryAttach(w.document.createElement("div")),
-      tryAttach(w.document.createElement("x-undefined")),
-      tryAttach(button),
-    );
-    return { results: out, customized: button instanceof B };
+      w.customElements.define("x-ad", D);
+      const el = new D();
+      expect(() => el.attachInternals()).toThrow(expect.objectContaining({ name: "NotSupportedError" }));
+    });
+
+    test.each(["div", "x-undefined"])("attachInternals throws NotSupportedError on <%s>", (tag) => {
+      const w = openWindow(makeWindow);
+      const el = w.document.createElement(tag);
+      expect(() => el.attachInternals()).toThrow(expect.objectContaining({ name: "NotSupportedError" }));
+    });
+
+    test("attachInternals throws NotSupportedError on a customized built-in button", () => {
+      const w = openWindow(makeWindow);
+      class B extends w.HTMLButtonElement {}
+      w.customElements.define("x-button", B, { extends: "button" });
+      const button = w.document.createElement("button", { is: "x-button" });
+      expect(button).toBeInstanceOf(B);
+      expect(() => button.attachInternals()).toThrow(expect.objectContaining({ name: "NotSupportedError" }));
+    });
   });
 });

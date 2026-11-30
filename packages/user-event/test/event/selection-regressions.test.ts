@@ -97,7 +97,7 @@ describe('Selection.collapseToStart() and collapseToEnd() — https://w3c.github
       instance.dispatchUIEvent(editor, 'keydown', {key})
 
       expect(selection.isCollapsed).toBe(true)
-      expect(selection.focusNode).toBe(endpoint === 'first' ? first : second)
+      expect(selection.focusNode).toBe({first, second}[endpoint])
       expect(selection.focusOffset).toBe(offset)
     },
   )

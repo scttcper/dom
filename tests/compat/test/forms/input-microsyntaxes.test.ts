@@ -27,8 +27,15 @@
  *   - mutability / readonly:    https://html.spec.whatwg.org/#concept-fe-mutable, https://html.spec.whatwg.org/#the-readonly-attribute,
  *                               https://html.spec.whatwg.org/#the-readonly-attribute:barred-from-constraint-validation
  */
-import { describe } from "vitest";
-import { differential, differentialEach, validityFlags, type AnyWindow } from "../../src/harness.ts";
+import { describe, expect, onTestFinished, test } from "vitest";
+import {
+  differential,
+  differentialEach,
+  makeCtrlDomWindow,
+  makeJsdomWindow,
+  validityFlags,
+  type AnyWindow,
+} from "../../src/harness.ts";
 
 function input(w: AnyWindow, type: string, attrs: Record<string, string> = {}): AnyWindow {
   const el = w.document.createElement("input");
@@ -348,16 +355,18 @@ describe("value / dirty value flag — https://html.spec.whatwg.org/#concept-fe-
     return [before, el.value, el.getAttribute("value")];
   });
 
-  differential("value mode 'filename': only the empty string can be set", (w) => {
+  test.each([
+    ["@ctrl/dom", makeCtrlDomWindow],
+    ["jsdom", makeJsdomWindow],
+  ] as const)("%s: value mode 'filename' rejects a nonempty value and keeps the empty string", (_stack, makeWindow) => {
+    const w = makeWindow();
+    onTestFinished(() => w.close());
     const el = input(w, "file");
     el.value = "";
-    let threw = "";
-    try {
+    expect(() => {
       el.value = "C:\\x";
-    } catch (e) {
-      threw = (e as Error).name;
-    }
-    return [el.value, threw];
+    }).toThrow(expect.objectContaining({ name: "InvalidStateError" }));
+    expect(el.value).toBe("");
   });
 
   differential(

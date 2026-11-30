@@ -76,25 +76,29 @@ describe("§7.2 inheritance and §7.1 initial values — https://drafts.csswg.or
     },
   );
 
-  test("legacy -webkit- properties with standard counterparts have initial values — https://compat.spec.whatwg.org/#css-simple-aliases", () => {
+  test("-webkit-user-select has an initial value of auto — https://compat.spec.whatwg.org/#css-simple-aliases", () => {
     const alias = propertyInfo("-webkit-user-select")!;
     expect(alias).toMatchObject({ name: "-webkit-user-select", initial: "auto" });
-    for (const name of allPropertyNames()) {
-      if (!name.startsWith("-webkit-")) continue;
-      const p = propertyInfo(name)!;
-      const base = propertyInfo(name.slice(8));
-      if (base === undefined || p.specLonghands !== null) continue;
-      // Either it had an initial value of its own, or it has the base's.
-      if (p.initial !== base.initial) expect(p.initial, name).not.toBe("");
-    }
+  });
+
+  const legacyLonghands = allPropertyNames().filter(
+    (name) =>
+      name.startsWith("-webkit-") &&
+      propertyInfo(name.slice(8)) !== undefined &&
+      propertyInfo(name)!.specLonghands === null,
+  );
+  test.each(legacyLonghands)("%s has its own initial value or its standard counterpart's", (name) => {
+    const initial = propertyInfo(name)!.initial;
+    const baseInitial = propertyInfo(name.slice(8))!.initial;
+    expect(initial !== "" || initial === baseInitial).toBe(true);
   });
 
   test("legacy name aliases: every -webkit- row with a standard counterpart, and no other name — https://drafts.csswg.org/css-cascade-5/#legacy-name-alias", () => {
-    const aliases: Record<string, string> = {};
-    for (const name of allPropertyNames()) {
-      const target = canonicalPropertyName(name);
-      if (target !== name) aliases[name] = target;
-    }
+    const aliases = Object.fromEntries(
+      allPropertyNames()
+        .map((name) => [name, canonicalPropertyName(name)])
+        .filter(([name, target]) => name !== target),
+    );
     const plain = (names: string) => names.split(" ").map((name) => [`-webkit-${name}`, name]);
     expect(aliases).toEqual(
       Object.fromEntries([

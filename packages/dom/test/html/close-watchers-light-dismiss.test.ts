@@ -136,17 +136,14 @@ describe("popover hiding nesting — https://html.spec.whatwg.org/#hiding-popove
   test("showing a popover from a beforetoggle listener while another one is hiding throws InvalidStateError", () => {
     doc.body.innerHTML = `<div id=a popover=manual>a</div><div id=b popover=manual>b</div>`;
     $("a").showPopover();
-    let thrown = "";
-    $("a").addEventListener("beforetoggle", (e: any) => {
-      if (e.newState !== "closed") return;
-      try {
-        $("b").showPopover();
-      } catch (err) {
-        thrown = (err as Error).name;
-      }
+    const showWhileHiding = vi.fn(() => {
+      // Record failures on the test because dispatch handles exceptions thrown by listeners.
+      expect.soft(() => $("b").showPopover()).toThrow(expect.objectContaining({ name: "InvalidStateError" }));
     });
+    $("a").addEventListener("beforetoggle", showWhileHiding);
     $("a").hidePopover();
-    expect([thrown, $("b").matches(":popover-open")]).toEqual(["InvalidStateError", false]);
+    expect(showWhileHiding).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ newState: "closed" }));
+    expect($("b").matches(":popover-open")).toBe(false);
   });
 });
 

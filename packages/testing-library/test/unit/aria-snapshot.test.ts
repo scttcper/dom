@@ -241,7 +241,7 @@ describe("snapshot roles and names — https://playwright.dev/docs/aria-snapshot
       <table><tr><th>Col</th></tr><tr><td>Cell</td></tr></table></main>`);
     const snapshot = ariaSnapshot(document.body, { collapseAfter: Infinity, maxLines: Infinity });
     const named = [...snapshot.matchAll(/^\s*- ([a-z]+ "[^"]*")/gm)].map((match) => match[1]);
-    const queried: string[] = [];
+    const queriedNames: Array<{ role: string; name: string }> = [];
     for (const role of [
       "banner",
       "navigation",
@@ -260,11 +260,12 @@ describe("snapshot roles and names — https://playwright.dev/docs/aria-snapshot
     ]) {
       getAllByRole(document.body, role, {
         name: (name: string) => {
-          if (name !== "") queried.push(`${role} "${name}"`);
+          queriedNames.push({ role, name });
           return true;
         },
       });
     }
+    const queried = queriedNames.filter(({ name }) => name !== "").map(({ role, name }) => `${role} "${name}"`);
     expect(queried).toContain('link "B"');
     expect(named.sort()).toEqual(queried.sort());
     expect(snapshot).not.toContain("Ghost");

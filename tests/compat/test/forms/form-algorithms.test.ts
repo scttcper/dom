@@ -38,8 +38,8 @@
  *   - input reset:               https://html.spec.whatwg.org/#the-input-element:concept-form-reset-control,
  *                                https://html.spec.whatwg.org/#the-input-element:concept-input-checked-dirty-flag-2
  */
-import { describe } from "vitest";
-import { describeNode, differential, type AnyWindow } from "../../src/harness.ts";
+import { describe, expect, onTestFinished, test, vi } from "vitest";
+import { describeNode, differential, makeCtrlDomWindow, type AnyWindow } from "../../src/harness.ts";
 
 const names = (list: ArrayLike<AnyWindow>) => Array.from(list, describeNode);
 
@@ -176,30 +176,20 @@ describe("reset and submission guards — https://html.spec.whatwg.org/#locked-f
     },
   );
 
-  differential(
-    "new FormData(form) from a formdata listener throws InvalidStateError (https://html.spec.whatwg.org/#constructing-entry-list)",
-    (w) => {
-      w.document.body.innerHTML = `<form id=f><input name=a value=1></form>`;
-      const f = w.document.getElementById("f");
-      let inner = "";
-      f.addEventListener("formdata", () => {
-        try {
-          new w.FormData(f);
-          inner = "ok";
-        } catch (e) {
-          inner = (e as Error).name;
-        }
-      });
-      return [[...new w.FormData(f).entries()], inner];
-    },
-    {
-      jsdomDeviation: {
-        expected: [[["a", "1"]], "InvalidStateError"],
-        spec: "https://xhr.spec.whatwg.org/#dom-formdata (a null entry list throws InvalidStateError; https://html.spec.whatwg.org/#constructing-entry-list)",
-        reason: "jsdom does not run formdata listeners for an entry list constructed by new FormData(form)",
-      },
-    },
-  );
+  // jsdom does not fire formdata for an entry list constructed by new FormData(form).
+  // https://xhr.spec.whatwg.org/#dom-formdata requires a null entry list to throw InvalidStateError.
+  test("new FormData(form) from a formdata listener throws InvalidStateError (https://html.spec.whatwg.org/#constructing-entry-list)", () => {
+    const w = makeCtrlDomWindow(`<form id=f><input name=a value=1></form>`);
+    onTestFinished(() => w.close());
+    const f = w.document.getElementById("f");
+    const checkReentry = vi.fn(() => {
+      expect(() => new w.FormData(f)).toThrow(expect.objectContaining({ name: "InvalidStateError" }));
+    });
+    f.addEventListener("formdata", checkReentry, { once: true });
+    expect([...new w.FormData(f).entries()]).toEqual([["a", "1"]]);
+    // Dispatch reports listener errors without throwing them to the caller.
+    expect(checkReentry).toHaveReturnedTimes(1);
+  });
 });
 
 describe("submit buttons — https://html.spec.whatwg.org/#concept-submit-button, https://html.spec.whatwg.org/#default-button", () => {
@@ -373,7 +363,7 @@ describe("select — https://html.spec.whatwg.org/#dom-select-type", () => {
       jsdomFix: {
         spec: "https://html.spec.whatwg.org/#concept-select-option-list",
         reason: "jsdom omits the option under the div wrapper",
-        fix: (ids: string[]) => (ids.includes("wrapped") ? ids : [...ids, "wrapped"]),
+        fix: (ids: string[]) => [...ids, "wrapped"],
       },
     },
   );

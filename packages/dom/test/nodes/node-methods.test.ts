@@ -20,7 +20,18 @@
  */
 import { beforeEach, describe, expect, onTestFinished, test } from "vitest";
 import { createWindow, type Document } from "@ctrl/dom";
-import { describeNode, differential, type AnyWindow } from "../../../../tests/compat/src/harness.ts";
+import {
+  describeNode,
+  differential,
+  makeCtrlDomWindow,
+  makeJsdomWindow,
+  type AnyWindow,
+} from "../../../../tests/compat/src/harness.ts";
+
+const stacks = [
+  { stack: "@ctrl/dom", makeWindow: makeCtrlDomWindow },
+  { stack: "jsdom", makeWindow: makeJsdomWindow },
+];
 
 let document: Document;
 
@@ -228,10 +239,17 @@ describe("namespace prefix lookups — https://dom.spec.whatwg.org/#locate-a-nam
         unknown: mid.lookupPrefix("urn:none"),
         document: d.lookupPrefix("http://www.w3.org/1999/xhtml"),
         fragment: d.createDocumentFragment().lookupPrefix("urn:x"),
-        doctype: d.doctype ? d.doctype.lookupPrefix("urn:x") : "no doctype",
       };
     },
   );
+
+  test.each(stacks)("lookupPrefix on a document type returns null ($stack)", ({ makeWindow }) => {
+    const w = makeWindow();
+    onTestFinished(() => w.close());
+    const doctype = w.document.doctype;
+    expect(doctype).not.toBeNull();
+    expect(doctype.lookupPrefix("urn:x")).toBeNull();
+  });
 
   differential("lookupNamespaceURI: xml/xmlns are fixed, default namespace via xmlns, empty string means null", (w) => {
     const d = w.document;
@@ -390,18 +408,17 @@ describe("Text — https://dom.spec.whatwg.org/#interface-text", () => {
     },
   );
 
-  differential(
-    "splitText: step 2 offset > length throws IndexSizeError; a detached Text splits without inserting",
-    (w) => {
+  test.each(stacks)(
+    "splitText: step 2 offset > length throws IndexSizeError; a detached Text splits without inserting ($stack)",
+    ({ makeWindow }) => {
+      const w = makeWindow();
+      onTestFinished(() => w.close());
       const t = w.document.createTextNode("abc");
-      let error = "";
-      try {
-        t.splitText(4);
-      } catch (e) {
-        error = (e as Error).name;
-      }
+      expect(() => t.splitText(4)).toThrow(expect.objectContaining({ name: "IndexSizeError" }));
       const tail = t.splitText(1);
-      return { error, head: t.data, tail: tail.data, tailParent: tail.parentNode };
+      expect(t.data).toBe("a");
+      expect(tail.data).toBe("bc");
+      expect(tail.parentNode).toBeNull();
     },
   );
 
@@ -417,27 +434,24 @@ describe("Text — https://dom.spec.whatwg.org/#interface-text", () => {
 });
 
 describe("CharacterData — https://dom.spec.whatwg.org/#interface-characterdata", () => {
-  differential(
-    "replace data steps 1–3: offset > length throws; count clamps to the end (https://dom.spec.whatwg.org/#concept-cd-replace)",
-    (w) => {
+  test.each(stacks)(
+    "replace data steps 1–3: offset > length throws; count clamps to the end (https://dom.spec.whatwg.org/#concept-cd-replace) ($stack)",
+    ({ makeWindow }) => {
+      const w = makeWindow();
+      onTestFinished(() => w.close());
       const t = w.document.createTextNode("abcdef");
-      const out: unknown[] = [];
-      const run = (f: () => unknown) => {
-        try {
-          out.push(f());
-        } catch (e) {
-          out.push((e as Error).name);
-        }
-      };
-      run(() => t.substringData(2, 100));
-      run(() => t.substringData(7, 1));
-      run(() => (t.replaceData(1, 2, "XY_"), t.data));
-      run(() => (t.insertData(0, ">"), t.data));
-      run(() => (t.deleteData(5, 100), t.data));
-      run(() => (t.appendData("!"), t.data));
-      run(() => t.insertData(99, "x"));
-      run(() => t.length);
-      return out;
+      expect(t.substringData(2, 100)).toBe("cdef");
+      expect(() => t.substringData(7, 1)).toThrow(expect.objectContaining({ name: "IndexSizeError" }));
+      t.replaceData(1, 2, "XY_");
+      expect(t.data).toBe("aXY_def");
+      t.insertData(0, ">");
+      expect(t.data).toBe(">aXY_def");
+      t.deleteData(5, 100);
+      expect(t.data).toBe(">aXY_");
+      t.appendData("!");
+      expect(t.data).toBe(">aXY_!");
+      expect(() => t.insertData(99, "x")).toThrow(expect.objectContaining({ name: "IndexSizeError" }));
+      expect(t.length).toBe(6);
     },
   );
 
@@ -492,29 +506,23 @@ describe("CharacterData — https://dom.spec.whatwg.org/#interface-characterdata
 });
 
 describe("node length — https://dom.spec.whatwg.org/#concept-node-length", () => {
-  differential(
-    "CharacterData: its data length; other nodes: their child count (observed through Range bounds; a doctype is rejected by set-a-boundary-point step 1)",
-    (w) => {
+  test.each(stacks)(
+    "CharacterData: its data length; other nodes: their child count (observed through Range bounds; a doctype is rejected by set-a-boundary-point step 1) ($stack)",
+    ({ makeWindow }) => {
+      const w = makeWindow();
+      onTestFinished(() => w.close());
       const d = w.document;
       const r = d.createRange();
-      const probe = (node: AnyWindow, offset: number) => {
-        try {
-          r.setStart(node, offset);
-          return "ok";
-        } catch (e) {
-          return (e as Error).name;
-        }
-      };
       const el = d.createElement("div");
       el.append("a", "b");
-      return {
-        textEnd: probe(d.createTextNode("abc"), 3),
-        textPast: probe(d.createTextNode("abc"), 4),
-        elementEnd: probe(el, 2),
-        elementPast: probe(el, 3),
-        comment: probe(d.createComment("xy"), 2),
-        doctype: d.doctype ? probe(d.doctype, 0) : "no doctype",
-      };
+      const doctype = d.doctype;
+      expect(doctype).not.toBeNull();
+      expect(() => r.setStart(d.createTextNode("abc"), 3)).not.toThrow();
+      expect(() => r.setStart(d.createTextNode("abc"), 4)).toThrow(expect.objectContaining({ name: "IndexSizeError" }));
+      expect(() => r.setStart(el, 2)).not.toThrow();
+      expect(() => r.setStart(el, 3)).toThrow(expect.objectContaining({ name: "IndexSizeError" }));
+      expect(() => r.setStart(d.createComment("xy"), 2)).not.toThrow();
+      expect(() => r.setStart(doctype, 0)).toThrow(expect.objectContaining({ name: "InvalidNodeTypeError" }));
     },
   );
 });

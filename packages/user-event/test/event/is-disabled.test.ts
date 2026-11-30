@@ -83,14 +83,16 @@ describe('isDisabled — https://html.spec.whatwg.org/#enabling-and-disabling-fo
       host.shadowRoot!.querySelector('input')!,
     ]
     expect(all.length).toBeGreaterThan(40)
-    const disabled: string[] = []
-    for (const el of all) {
-      const expected = upstream(el)
+    const cases = all.map(el => ({el, expected: upstream(el)}))
+    for (const {el, expected} of cases) {
       expect(isDisabled(el as never), `${el.tagName}#${el.id}`).toBe(expected)
-      if (expected && el.id) disabled.push(el.id)
     }
     // The cases the climb exists for did come out both ways.
-    expect(disabled).toEqual([
+    const disabledIds = cases
+      .filter(({expected}) => expected)
+      .map(({el}) => el.id)
+      .filter(Boolean)
+    expect(disabledIds).toEqual([
       'in-second-legend',
       'in-nested-legend',
       'plain',

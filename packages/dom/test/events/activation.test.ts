@@ -99,15 +99,11 @@ describe("activation target — https://dom.spec.whatwg.org/#concept-event-dispa
 
   test("activation behavior runs after the dispatch flag is cleared (the event can be re-dispatched)", () => {
     const a = document.createElement("button");
-    let redispatched: boolean | null = null;
+    let redispatched = false;
     Object.defineProperty(a, "_hasActivationBehavior", { value: true });
     (a as unknown as Record<string, unknown>)._activationBehavior = (e: Event) => {
-      try {
-        document.createElement("b").dispatchEvent(e);
-        redispatched = true;
-      } catch {
-        redispatched = false;
-      }
+      document.createElement("b").dispatchEvent(e);
+      redispatched = true;
     };
     a.dispatchEvent(new MouseEvent("click"));
     expect(redispatched).toBe(true);

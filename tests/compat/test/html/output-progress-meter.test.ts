@@ -19,8 +19,13 @@
  * outputs), `<progress>`/`<meter>` for ProgressBar/Meter; jest-dom `toHaveValue`,
  * `toHaveTextContent` and Testing Library's `getByRole("progressbar"|"meter")` read these.
  */
-import { describe } from "vitest";
-import { differential, type AnyWindow } from "../../src/harness.ts";
+import { describe, expect, onTestFinished, test } from "vitest";
+import { differential, makeCtrlDomWindow, makeJsdomWindow, type AnyWindow } from "../../src/harness.ts";
+
+const stacks = [
+  { stack: "@ctrl/dom", makeWindow: makeCtrlDomWindow },
+  { stack: "jsdom", makeWindow: makeJsdomWindow },
+];
 
 function output(w: AnyWindow, html: string): AnyWindow {
   w.document.body.innerHTML = html;
@@ -142,18 +147,15 @@ describe("the progress element — https://html.spec.whatwg.org/#the-progress-el
     return { a, b: p.getAttribute("max"), max: p.max };
   });
 
-  differential("non-finite values throw TypeError", (w) => {
-    const p = w.document.createElement("progress");
-    const errors: string[] = [];
-    for (const v of [NaN, Infinity]) {
-      try {
-        p.value = v;
-      } catch (e) {
-        errors.push((e as Error).name);
-      }
-    }
-    return errors;
-  });
+  test.each(stacks.flatMap((stack) => [NaN, Infinity].map((value) => ({ ...stack, value }))))(
+    "setting progress.value to $value throws TypeError in $stack",
+    ({ makeWindow, value }) => {
+      const w = makeWindow();
+      onTestFinished(() => w.close());
+      const p = w.document.createElement("progress");
+      expect(() => (p.value = value)).toThrow(expect.objectContaining({ name: "TypeError" }));
+    },
+  );
 
   differential("removing the value attribute makes it indeterminate again", (w) => {
     const p = w.document.createElement("progress");
@@ -186,22 +188,29 @@ describe("the meter element — https://html.spec.whatwg.org/#the-meter-element"
   ];
   for (const [name, attrs] of cases) differential(name, (w) => meter(w, attrs));
 
-  differential("setters write the best floating-point representation and reject non-finite values", (w) => {
-    const m = w.document.createElement("meter");
-    m.min = 1;
-    m.max = 2.5;
-    m.value = 2;
-    m.low = 1.25;
-    m.high = 2.25;
-    m.optimum = 1.5;
-    let threw = "";
-    try {
-      m.value = Infinity;
-    } catch (e) {
-      threw = (e as Error).name;
-    }
-    return { attrs: Array.from(m.attributes as ArrayLike<AnyWindow>).map((a) => `${a.name}=${a.value}`), threw };
-  });
+  test.each(stacks)(
+    "setters write the best floating-point representation and reject Infinity in $stack",
+    ({ makeWindow }) => {
+      const w = makeWindow();
+      onTestFinished(() => w.close());
+      const m = w.document.createElement("meter");
+      m.min = 1;
+      m.max = 2.5;
+      m.value = 2;
+      m.low = 1.25;
+      m.high = 2.25;
+      m.optimum = 1.5;
+      expect(() => (m.value = Infinity)).toThrow(expect.objectContaining({ name: "TypeError" }));
+      expect(Array.from(m.attributes as ArrayLike<AnyWindow>, (a) => `${a.name}=${a.value}`)).toEqual([
+        "min=1",
+        "max=2.5",
+        "value=2",
+        "low=1.25",
+        "high=2.25",
+        "optimum=1.5",
+      ]);
+    },
+  );
 });
 
 describe("labelable elements — https://html.spec.whatwg.org/#category-label", () => {

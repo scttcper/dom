@@ -13,7 +13,12 @@
  * - Pointer Events: PointerEventInit https://w3c.github.io/pointerevents/#dom-pointereventinit
  */
 import {beforeEach, describe, expect, test} from 'vitest'
-import {DataTransfer, PointerEvent, type Window} from '@ctrl/dom'
+import {
+  DataTransfer,
+  PointerEvent,
+  type EventTarget,
+  type Window,
+} from '@ctrl/dom'
 import {createTestWindow} from '../../../dom/test/create-test-window.ts'
 import {
   createEvent,
@@ -24,6 +29,7 @@ import {
 } from '../../src/event/createEvent.ts'
 
 type Ctor = new (type: string, init: object) => object
+type DictBuilder = (init: Record<string, unknown>) => object
 let window: Window
 let constructors: Record<string, Ctor>
 beforeEach(() => {
@@ -70,6 +76,15 @@ const builders = [
   ],
 ] as const
 
+function sampleInit(name: string, relatedTarget: EventTarget | null = null) {
+  return Object.fromEntries(
+    membersRead(constructors[name]).map((key, i) => [
+      key,
+      sample(key, i, relatedTarget),
+    ]),
+  )
+}
+
 describe('init dictionaries — https://webidl.spec.whatwg.org/#es-dictionary', () => {
   test.each(builders)(
     '%s: the builder supplies exactly the members the @ctrl/dom constructor reads',
@@ -81,19 +96,30 @@ describe('init dictionaries — https://webidl.spec.whatwg.org/#es-dictionary', 
   )
 
   test.each(builders)(
-    '%s: every member is passed through from init, as a spread of init would',
+    '%s: members other than the event flags pass through from init',
     (name, build) => {
-      const members = membersRead(constructors[name])
-      const init: Record<string, unknown> = {}
-      for (const [i, key] of members.entries()) init[key] = sample(key, i)
+      const init = sampleInit(name)
+      const members = Object.keys(init).filter(
+        key => !Object.hasOwn(eventInit, key),
+      )
       const dict = build(init) as Record<string, unknown>
-      for (const key of members) {
-        if (key === 'bubbles' || key === 'cancelable' || key === 'composed')
-          expect(dict[key]).toBe(true)
-        else expect(dict[key]).toBe(init[key])
-      }
+      for (const key of members) expect(dict[key], key).toBe(init[key])
     },
   )
+
+  test.each(
+    builders.flatMap(([name, build]) =>
+      Object.entries(eventInit).map(([key, value]) => ({
+        name,
+        build,
+        key,
+        value,
+      })),
+    ),
+  )('$name: $key comes from the event flags', ({name, build, key, value}) => {
+    const dict = build(sampleInit(name)) as Record<string, unknown>
+    expect(dict[key]).toBe(value)
+  })
 })
 
 describe('EventModifierInit — https://w3c.github.io/uievents/#dictdef-eventmodifierinit', () => {
@@ -194,21 +220,35 @@ describe('the dictionaries createEvent reuses — https://webidl.spec.whatwg.org
     const e = attributes(expected)
     expect([...a.keys()]).toEqual([...e.keys()])
     for (const [key, value] of e) expect(a.get(key), key).toBe(value)
-    if (expected instanceof PointerEvent) {
-      expect(actual).toBeInstanceOf(PointerEvent)
-      const pointer = actual as PointerEvent
-      for (const getter of [
-        'getCoalescedEvents',
-        'getPredictedEvents',
-      ] as const) {
-        const events = pointer[getter]()
-        const expectedEvents = expected[getter]()
-        expect(events).toHaveLength(expectedEvents.length)
-        for (const [index, event] of expectedEvents.entries()) {
-          expect(events[index]).toBe(event)
-        }
-      }
-    }
+  }
+
+  function eventPairs(
+    name: string,
+    type: 'keydown' | 'mousedown' | 'pointerdown' | 'input',
+    build: DictBuilder,
+  ) {
+    const target = window.document.body as never
+    // A non-null relatedTarget exposes a stale reference in the next event.
+    const full = sampleInit(name, target)
+    const Ctor = constructors[name]
+    const cases = [
+      [createEvent(type, target, full as never), full],
+      [createEvent(type, target, {}), {}],
+      [createEvent(type, target), {}],
+      [createEvent(type, target, full as never), full],
+    ] as const
+    return cases.map(
+      ([actual, init]) =>
+        [
+          actual,
+          new Ctor(type, {
+            ...build(init),
+            bubbles: actual.bubbles,
+            cancelable: actual.cancelable,
+            composed: actual.composed,
+          }),
+        ] as const,
+    )
   }
 
   test.each([
@@ -219,49 +259,48 @@ describe('the dictionaries createEvent reuses — https://webidl.spec.whatwg.org
   ] as const)(
     '%s: an event after one that set every member has the attributes its own init gives, as one built from the builder',
     (name, type, build) => {
-      const members = membersRead(constructors[name])
-      const full: Record<string, unknown> = {}
-      for (const [i, key] of members.entries()) full[key] = sample(key, i)
-      const target = window.document.body as never
-      // An object where `sample` gives null, so a stale reference would show.
-      if ('relatedTarget' in full) full.relatedTarget = target
-      const Ctor = constructors[name]
-      /** The event the builder's dictionary gives for `init`, with the event map's bubbles/cancelable/composed. */
-      const expected = (
-        init: Record<string, unknown>,
-        like: {bubbles: boolean; cancelable: boolean; composed: boolean},
-      ) =>
-        new Ctor(type, {
-          ...build(init),
-          bubbles: like.bubbles,
-          cancelable: like.cancelable,
-          composed: like.composed,
-        })
-
-      const first = createEvent(type, target, full as never)
-      const second = createEvent(type, target, {} as never)
-      const third = createEvent(type, target)
-      const fourth = createEvent(type, target, full as never)
-
-      expectSameAttributes(first, expected(full, first))
-      expectSameAttributes(second, expected({}, second))
-      expectSameAttributes(third, expected({}, third))
-      expectSameAttributes(fourth, expected(full, fourth))
+      const pairs = eventPairs(name, type, build)
+      for (const [actual, expected] of pairs)
+        expectSameAttributes(actual, expected)
       // And the members that differ between the two inits do differ.
+      const [[first], [second]] = pairs
       expect(attributes(first).get('detail')).not.toBe(
         attributes(second).get('detail'),
       )
     },
   )
+
+  test.each(['getCoalescedEvents', 'getPredictedEvents'] as const)(
+    'PointerEvent: %s returns the events from its own init after dictionary reuse',
+    getter => {
+      for (const [actual, expected] of eventPairs(
+        'PointerEvent',
+        'pointerdown',
+        builders[2][1],
+      )) {
+        expect(actual).toBeInstanceOf(PointerEvent)
+        const events = (actual as PointerEvent)[getter]()
+        const expectedEvents = (expected as PointerEvent)[getter]()
+        expect(events).toHaveLength(expectedEvents.length)
+        for (const [index, event] of expectedEvents.entries()) {
+          expect(events[index]).toBe(event)
+        }
+      }
+    },
+  )
 })
 
 /** A distinct, valid value for a member. */
-function sample(key: string, i: number): unknown {
+function sample(
+  key: string,
+  i: number,
+  relatedTarget: EventTarget | null,
+): unknown {
   switch (key) {
     case 'view':
       return window
     case 'relatedTarget':
-      return null
+      return relatedTarget
     case 'coalescedEvents':
     case 'predictedEvents':
       return [new PointerEvent(key, {pointerId: i})]

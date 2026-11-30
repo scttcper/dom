@@ -139,18 +139,24 @@ for (const f of files) {
       seen.set(r.name, n);
       const name = n === 1 ? r.name : `${r.name} (#${n})`;
       const reason = EXPECTED_FAILURES[f]?.[r.name];
-      test(name, () => {
-        if (reason !== undefined) {
-          if (r.name === NO_IMPORT_LOAD) {
-            expect(r).toMatchObject({ status: "TIMEOUT", message: "promise_test timed out" });
-          } else {
-            expect(r.status, reason).toBe("FAIL");
-            if (required !== undefined) expect(r.message, reason).toMatch(/^AssertionError:/);
-          }
-        } else if (r.status !== "PASS") {
-          throw new Error(`${r.status}: ${r.message}`);
-        }
-      });
+      if (reason === undefined) {
+        test(name, () => {
+          expect(r.status, `${r.status}: ${r.message}`).toBe("PASS");
+        });
+      } else if (r.name === NO_IMPORT_LOAD) {
+        test(name, () => {
+          expect(r).toMatchObject({ status: "TIMEOUT", message: "promise_test timed out" });
+        });
+      } else if (required !== undefined) {
+        test(name, () => {
+          expect(r.status, reason).toBe("FAIL");
+          expect(r.message, reason).toMatch(/^AssertionError:/);
+        });
+      } else {
+        test(name, () => {
+          expect(r.status, reason).toBe("FAIL");
+        });
+      }
     }
   });
 }

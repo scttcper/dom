@@ -30,8 +30,8 @@
  *                     https://html.spec.whatwg.org/#dom-document-fgcolor, https://html.spec.whatwg.org/#semantics
  *   - slots:          https://html.spec.whatwg.org/#dom-slot-assignednodes, https://html.spec.whatwg.org/#dom-slot-assignedelements
  */
-import { describe } from "vitest";
-import { describeNode, differential, type AnyWindow } from "../../src/harness.ts";
+import { describe, expect, onTestFinished, test } from "vitest";
+import { describeNode, differential, makeCtrlDomWindow, makeJsdomWindow, type AnyWindow } from "../../src/harness.ts";
 
 const names = (list: ArrayLike<AnyWindow>) => Array.from(list, describeNode);
 
@@ -134,22 +134,31 @@ describe("tables — https://html.spec.whatwg.org/#dom-table-rows", () => {
     },
   );
 
-  differential(
-    "insertRow() creates a tbody in an empty table, index 0 inserts before the first row, and an out-of-range index throws IndexSizeError (https://html.spec.whatwg.org/#dom-table-insertrow)",
-    (w) => {
-      const t = w.document.createElement("table");
-      const first = t.insertRow();
-      const created = t.firstElementChild.localName;
-      t.insertRow(0).id = "zero";
-      let threw = "";
-      try {
-        t.insertRow(5);
-      } catch (e) {
-        threw = (e as Error).name;
-      }
-      return [first.localName, created, t.outerHTML, threw];
-    },
-  );
+  describe.each([
+    ["ctrl-dom", makeCtrlDomWindow],
+    ["jsdom", makeJsdomWindow],
+  ] as const)("insertRow() in %s — https://html.spec.whatwg.org/#dom-table-insertrow", (_name, makeWindow) => {
+    test("creates a tbody in an empty table and inserts before the first row at index 0", () => {
+      const w = makeWindow();
+      onTestFinished(() => w.close());
+      const table = w.document.createElement("table");
+      const first = table.insertRow();
+      expect(first.localName).toBe("tr");
+      expect(table.firstElementChild.localName).toBe("tbody");
+      table.insertRow(0).id = "zero";
+      expect(table.outerHTML).toBe('<table><tbody><tr id="zero"></tr><tr></tr></tbody></table>');
+    });
+
+    test("throws IndexSizeError and leaves the table intact for an out-of-range index", () => {
+      const w = makeWindow();
+      onTestFinished(() => w.close());
+      const table = w.document.createElement("table");
+      table.insertRow();
+      table.insertRow(0).id = "zero";
+      expect(() => table.insertRow(5)).toThrow(expect.objectContaining({ name: "IndexSizeError" }));
+      expect(table.outerHTML).toBe('<table><tbody><tr id="zero"></tr><tr></tr></tbody></table>');
+    });
+  });
 });
 
 describe("images — https://html.spec.whatwg.org/#htmlimageelement", () => {
@@ -295,42 +304,21 @@ describe("embedded content — https://html.spec.whatwg.org/#htmliframeelement",
 });
 
 describe("media — https://html.spec.whatwg.org/#htmlmediaelement", () => {
-  differential(
-    "initial state, canPlayType('') and an empty buffered TimeRanges (https://html.spec.whatwg.org/#dom-navigator-canplaytype, https://html.spec.whatwg.org/#timeranges)",
-    (w) => {
-      const v = w.document.createElement("video");
-      let threw = "";
-      try {
-        v.buffered.start(0);
-      } catch (e) {
-        threw = (e as Error).name;
-      }
-      return {
-        paused: v.paused,
-        readyState: v.readyState,
-        networkState: v.networkState,
-        can: v.canPlayType(""),
-        buffered: v.buffered.length,
-        threw,
-        duration: v.duration,
-      };
-    },
-    {
-      jsdomDeviation: {
-        expected: {
-          paused: true,
-          readyState: 0,
-          networkState: 0,
-          can: "",
-          buffered: 0,
-          threw: "IndexSizeError",
-          duration: Number.NaN,
-        },
-        spec: "https://html.spec.whatwg.org/#dom-timeranges-start (index >= length throws IndexSizeError)",
-        reason: "jsdom's empty TimeRanges returns undefined for start(0) instead of throwing",
-      },
-    },
-  );
+  // jsdom's empty TimeRanges returns a value for start(0).
+  test("ctrl-dom has empty initial media state and buffered.start(0) throws IndexSizeError (https://html.spec.whatwg.org/#dom-navigator-canplaytype, https://html.spec.whatwg.org/#timeranges, https://html.spec.whatwg.org/#dom-timeranges-start)", () => {
+    const w = makeCtrlDomWindow();
+    onTestFinished(() => w.close());
+    const v = w.document.createElement("video");
+    expect(() => v.buffered.start(0)).toThrow(expect.objectContaining({ name: "IndexSizeError" }));
+    expect({
+      paused: v.paused,
+      readyState: v.readyState,
+      networkState: v.networkState,
+      can: v.canPlayType(""),
+      buffered: v.buffered.length,
+      duration: v.duration,
+    }).toEqual({ paused: true, readyState: 0, networkState: 0, can: "", buffered: 0, duration: Number.NaN });
+  });
 
   differential(
     "muted IDL defaults from the muted content attribute and does not write it back (https://html.spec.whatwg.org/#dom-media-muted)",

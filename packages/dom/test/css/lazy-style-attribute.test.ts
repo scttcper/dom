@@ -26,7 +26,7 @@
 import { inspect } from "node:util";
 import { beforeEach, describe, expect, test } from "vitest";
 import { JSDOM } from "jsdom";
-import { createWindow, type Element } from "@ctrl/dom";
+import { createWindow, type Element, type HTMLElement } from "@ctrl/dom";
 import { activeObservers } from "../../src/observers/queue.ts";
 import { $impl } from "../../src/keys.ts";
 import { F_STYLE_DIRTY } from "../../src/nodes/constants.ts";
@@ -376,16 +376,24 @@ describe("update style attribute for — https://drafts.csswg.org/cssom/#update-
     });
 
     test("[style] matches from the first write without serializing it in ctrl-dom", () => {
-      expect.assertions(8); // Includes the observer check in beforeEach.
-      for (const [name, window] of windows()) {
-        const el = window.document.body.appendChild(window.document.createElement("div"));
-        el.style.color = "red";
-        if (name === "ctrl-dom") expectDirtyStyle(el);
-        expect(el.matches("[style]"), name).toBe(true);
-        if (name === "ctrl-dom") expectDirtyStyle(el);
-        expect(window.document.querySelector("[style]"), name).toBe(el);
-        if (name === "ctrl-dom") expectDirtyStyle(el);
-      }
+      expect.assertions(6); // Includes the observer check in beforeEach.
+      const { document } = createWindow();
+      const el = document.body!.appendChild(document.createElement("div") as HTMLElement);
+      el.style.color = "red";
+      expectDirtyStyle(el);
+      expect(el.matches("[style]")).toBe(true);
+      expectDirtyStyle(el);
+      expect(document.querySelector("[style]")).toBe(el);
+      expectDirtyStyle(el);
+    });
+
+    test("[style] matches from the first write in jsdom", () => {
+      expect.assertions(3); // Includes the observer check in beforeEach.
+      const { document } = new JSDOM("<!doctype html><body></body>").window;
+      const el = document.body.appendChild(document.createElement("div"));
+      el.style.color = "red";
+      expect(el.matches("[style]")).toBe(true);
+      expect(document.querySelector("[style]")).toBe(el);
     });
   });
 
@@ -426,22 +434,37 @@ describe("update style attribute for — https://drafts.csswg.org/cssom/#update-
   });
 
   describe("the cascade reads the declarations, not the attribute — https://drafts.csswg.org/cssom/#the-elementcssinlinestyle-mixin", () => {
-    test("getComputedStyle sees a write before anything serializes it", () => {
-      expect.assertions(8); // Includes the observer check in beforeEach.
+    test("getComputedStyle sees the current margin in ctrl-dom and jsdom", () => {
+      expect.assertions(2); // Includes the observer check in beforeEach.
       expectBoth((el, window) => window.getComputedStyle(el).marginTop, ["4px", "4px"]);
-      for (const [name, window] of windows()) {
-        const el = window.document.body.appendChild(window.document.createElement("div"));
-        el.style.marginTop = "4px";
-        el.style.display = "none";
-        if (name === "ctrl-dom") expectDirtyStyle(el);
-        const hidden = window.getComputedStyle(el).display;
-        if (name === "ctrl-dom") expectDirtyStyle(el);
-        el.style.display = "";
-        if (name === "ctrl-dom") expectDirtyStyle(el);
-        const shown = window.getComputedStyle(el).display;
-        if (name === "ctrl-dom") expectDirtyStyle(el);
-        expect([hidden, shown], name).toEqual(["none", "block"]);
-      }
+    });
+
+    test("getComputedStyle sees display writes without serializing them in ctrl-dom", () => {
+      expect.assertions(6); // Includes the observer check in beforeEach.
+      const window = createWindow();
+      const el = window.document.body!.appendChild(window.document.createElement("div") as HTMLElement);
+      el.style.marginTop = "4px";
+      el.style.display = "none";
+      expectDirtyStyle(el);
+      const hidden = window.getComputedStyle(el).display;
+      expectDirtyStyle(el);
+      el.style.display = "";
+      expectDirtyStyle(el);
+      const shown = window.getComputedStyle(el).display;
+      expectDirtyStyle(el);
+      expect([hidden, shown]).toEqual(["none", "block"]);
+    });
+
+    test("getComputedStyle sees display writes in jsdom", () => {
+      expect.assertions(2); // Includes the observer check in beforeEach.
+      const { window } = new JSDOM("<!doctype html><body></body>");
+      const el = window.document.body.appendChild(window.document.createElement("div"));
+      el.style.marginTop = "4px";
+      el.style.display = "none";
+      const hidden = window.getComputedStyle(el).display;
+      el.style.display = "";
+      const shown = window.getComputedStyle(el).display;
+      expect([hidden, shown]).toEqual(["none", "block"]);
     });
   });
 });

@@ -22,8 +22,14 @@
 import { once } from "node:events";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { gzipSync } from "node:zlib";
-import { afterAll, beforeAll, describe } from "vitest";
-import { differential, differentialAsync, type AnyWindow } from "../../src/harness.ts";
+import { afterAll, beforeAll, describe, expect, onTestFinished, test } from "vitest";
+import {
+  differential,
+  differentialAsync,
+  makeCtrlDomWindow,
+  makeJsdomWindow,
+  type AnyWindow,
+} from "../../src/harness.ts";
 
 let server: Server;
 let origin = "";
@@ -631,68 +637,82 @@ describe("open() and state errors — https://xhr.spec.whatwg.org/#the-open()-me
     xhr.open("POST", "/b");
     return log;
   });
-  differential("errors thrown by open, send, setRequestHeader and the response accessors", (w) => {
-    const name = (f: () => void) => {
+  differential("setting an unrecognized responseType leaves it unchanged", (w) => {
+    const xhr = new w.XMLHttpRequest();
+    xhr.responseType = "bogus";
+    return xhr.responseType;
+  });
+
+  describe.each([
+    ["jsdom", makeJsdomWindow],
+    ["@ctrl/dom", makeCtrlDomWindow],
+  ] as const)("%s", (_stack, makeWindow) => {
+    test.each<[string, string, (xhr: AnyWindow) => () => unknown]>([
+      ["open with one argument", "TypeError", (xhr) => () => xhr.open("GET")],
+      ["open with an invalid method", "SyntaxError", (xhr) => () => xhr.open("GE T", "/x")],
+      ["open with trace", "SecurityError", (xhr) => () => xhr.open("trace", "/x")],
+      ["open with CONNECT", "SecurityError", (xhr) => () => xhr.open("CONNECT", "/x")],
+      ["open with an invalid URL", "SyntaxError", (xhr) => () => xhr.open("GET", "http://[::1")],
+      ["send before open", "InvalidStateError", (xhr) => () => xhr.send()],
+      ["setRequestHeader before open", "InvalidStateError", (xhr) => () => xhr.setRequestHeader("a", "b")],
+      [
+        "setRequestHeader with an invalid name",
+        "SyntaxError",
+        (xhr) => {
+          xhr.open("GET", "/x");
+          return () => xhr.setRequestHeader("a b", "c");
+        },
+      ],
+      [
+        "setRequestHeader with an invalid value",
+        "SyntaxError",
+        (xhr) => {
+          xhr.open("GET", "/x");
+          return () => xhr.setRequestHeader("a", "b\nc");
+        },
+      ],
+      [
+        "responseText with responseType json",
+        "InvalidStateError",
+        (xhr) => {
+          xhr.responseType = "json";
+          return () => xhr.responseText;
+        },
+      ],
+      [
+        "responseXML with responseType text",
+        "InvalidStateError",
+        (xhr) => {
+          xhr.responseType = "text";
+          return () => xhr.responseXML;
+        },
+      ],
+    ])("%s throws %s", (_case, name, action) => {
+      const w = makeWindow();
+      onTestFinished(() => w.close());
+      expect(action(new w.XMLHttpRequest())).toThrow(expect.objectContaining({ name }));
+    });
+
+    test.each<[string, (xhr: AnyWindow) => void]>([
+      ["setting withCredentials", (xhr) => (xhr.withCredentials = true)],
+      ["calling send again", (xhr) => xhr.send()],
+    ])("%s after send throws InvalidStateError", (_case, action) => {
+      const w = makeWindow();
+      onTestFinished(() => w.close());
+      const xhr = new w.XMLHttpRequest();
+      xhr.open("GET", "data:,x");
+      xhr.send();
       try {
-        f();
-        return "ok";
-      } catch (e) {
-        return (e as Error).name;
+        expect(() => action(xhr)).toThrow(expect.objectContaining({ name: "InvalidStateError" }));
+      } finally {
+        xhr.abort();
       }
-    };
-    const fresh = () => new w.XMLHttpRequest();
-    const opened = () => {
-      const x = fresh();
-      x.open("GET", "/x");
-      return x;
-    };
-    return {
-      oneArgument: name(() => fresh().open("GET")),
-      badMethod: name(() => fresh().open("GE T", "/x")),
-      trace: name(() => fresh().open("trace", "/x")),
-      connect: name(() => fresh().open("CONNECT", "/x")),
-      badURL: name(() => fresh().open("GET", "http://[::1")),
-      sendUnopened: name(() => fresh().send()),
-      headerUnopened: name(() => fresh().setRequestHeader("a", "b")),
-      badHeaderName: name(() => opened().setRequestHeader("a b", "c")),
-      badHeaderValue: name(() => opened().setRequestHeader("a", "b\nc")),
-      textWithJson: name(() => {
-        const x = fresh();
-        x.responseType = "json";
-        return x.responseText;
-      }),
-      xmlWithText: name(() => {
-        const x = fresh();
-        x.responseType = "text";
-        return x.responseXML;
-      }),
-      bogusResponseType: (() => {
-        const x = fresh();
-        x.responseType = "bogus";
-        return x.responseType;
-      })(),
-      withCredentialsAfterSend: name(() => {
-        const x = fresh();
-        x.open("GET", "data:,x");
-        x.send();
-        try {
-          x.withCredentials = true;
-        } finally {
-          x.abort();
-        }
-      }),
-      sendTwice: name(() => {
-        const x = fresh();
-        x.open("GET", "data:,x");
-        x.send();
-        try {
-          x.send();
-        } finally {
-          x.abort();
-        }
-      }),
-      illegalUpload: name(() => new w.XMLHttpRequestUpload()),
-      illegalEventTarget: name(() => new w.XMLHttpRequestEventTarget()),
-    };
+    });
+
+    test.each(["XMLHttpRequestUpload", "XMLHttpRequestEventTarget"])("constructing %s throws TypeError", (name) => {
+      const w = makeWindow();
+      onTestFinished(() => w.close());
+      expect(() => new w[name]()).toThrow(expect.objectContaining({ name: "TypeError" }));
+    });
   });
 });

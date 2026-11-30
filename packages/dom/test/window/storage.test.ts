@@ -244,16 +244,10 @@ describe("Storage legacy platform object — https://webidl.spec.whatwg.org/#es-
   });
 
   test("QuotaExceededError is the host's QuotaExceededError (a DOMException)", () => {
-    let error: unknown;
-    try {
-      window.localStorage.setItem("big", "x".repeat(5_000_001));
-    } catch (e) {
-      error = e;
-    }
-    expect(error).toBeInstanceOf(DOMException);
-    expect((error as { constructor: unknown }).constructor).toBe(
-      (window as unknown as { QuotaExceededError: unknown }).QuotaExceededError,
-    );
-    expect((error as { quota: unknown }).quota).toBeNull();
+    const setOverQuota = vi.fn(() => window.localStorage.setItem("big", "x".repeat(5_000_001)));
+    expect(setOverQuota).toThrow(DOMException);
+    const error = setOverQuota.mock.results[0].value as { constructor: unknown; quota: unknown };
+    expect(error.constructor).toBe((window as unknown as { QuotaExceededError: unknown }).QuotaExceededError);
+    expect(error.quota).toBeNull();
   });
 });

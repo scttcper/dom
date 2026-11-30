@@ -35,12 +35,15 @@ import { DEVIATIONS, renderDeviations } from "../../../../scripts/compat-doc.ts"
 
 type AnyRecord = Record<string, any>;
 const require = createRequire(import.meta.url);
-const ORACLES: Record<Exclude<CompatProfile, "modern">, string> = { "jsdom-26": "jsdom-26", "jsdom-30": "jsdom-30" };
 
 /** JavaScript builtins every realm has: never part of the comparison. */
 const BUILTINS = new Set<string>(runInNewContext("Object.getOwnPropertyNames(globalThis)"));
 const UNFORGEABLE_HOSTS = new Set(["Window", "Location"]);
 const isJsdom26Cssom = (name: string) => name.startsWith("CSS") || name === "StyleSheet" || name === "MediaList";
+const ORACLES = [
+  { profile: "jsdom-26", omitPrototype: isJsdom26Cssom },
+  { profile: "jsdom-30", omitPrototype: () => false },
+] as const;
 
 interface Surface {
   globals: Set<string>;
@@ -106,7 +109,7 @@ function ours(profile: CompatProfile): Surface {
 }
 
 function oracle(profile: Exclude<CompatProfile, "modern">) {
-  const { JSDOM } = require(ORACLES[profile]) as {
+  const { JSDOM } = require(profile) as {
     JSDOM: new (html: string, options: object) => { window: AnyRecord };
   };
   const window = new JSDOM("<!doctype html><html><body></body></html>", {
@@ -120,15 +123,24 @@ function oracle(profile: Exclude<CompatProfile, "modern">) {
   return { window, globals };
 }
 
+function oracleMembers(window: AnyRecord, names: Iterable<string>): Map<string, Set<string>> {
+  const interfaces = [...names].filter((name) => isInterface(window[name]));
+  const known = new Map(interfaces.map((name) => [name, reachable(window[name])]));
+  for (const member of Object.getOwnPropertyNames(window.document)) known.get("Document")?.add(member);
+  return known;
+}
+
 const registered = new Map<string, readonly CompatProfile[]>();
 for (const entry of COMPAT)
   for (const name of [...(entry.globals ?? []), ...(entry.members ?? [])]) registered.set(name, entry.profiles);
+const registeredGlobals = [...registered.keys()].filter((name) => !name.includes("."));
+const registeredMembers = [...registered.keys()].filter((name) => name.includes("."));
 
 const where = "packages/dom/src/window/compat.ts (COMPAT)";
 
-describe.each(Object.keys(ORACLES) as Array<Exclude<CompatProfile, "modern">>)(
-  "the %s profile against the real jsdom — https://webidl.spec.whatwg.org/#es-interfaces",
-  (profile) => {
+describe.each(ORACLES)(
+  "the $profile profile against the real jsdom — https://webidl.spec.whatwg.org/#es-interfaces",
+  ({ profile, omitPrototype }) => {
     const surface = ours(profile);
     const jsdom = oracle(profile);
     afterAll(() => jsdom.window.close());
@@ -143,22 +155,13 @@ describe.each(Object.keys(ORACLES) as Array<Exclude<CompatProfile, "modern">>)(
     });
 
     test("every interface member it exposes beyond jsdom is registered for it", () => {
-      const unregistered: string[] = [];
-      const knownByInterface = new Map<string, Set<string>>();
-      for (const name of surface.interfaces) {
-        const theirs = jsdom.window[name];
-        if (!isInterface(theirs) || UNFORGEABLE_HOSTS.has(name) || (profile === "jsdom-26" && isJsdom26Cssom(name)))
-          continue;
-        const known = reachable(theirs);
-        if (name === "Document") for (const m of Object.getOwnPropertyNames(jsdom.window.document)) known.add(m);
-        knownByInterface.set(name, known);
-      }
-      for (const key of surface.members.keys()) {
+      const interfaces = [...surface.interfaces].filter((name) => !UNFORGEABLE_HOSTS.has(name) && !omitPrototype(name));
+      const knownByInterface = oracleMembers(jsdom.window, interfaces);
+      const unregistered = [...surface.members.keys()].filter((key) => {
         const dot = key.indexOf(".");
         const known = knownByInterface.get(key.slice(0, dot));
-        if (known === undefined || known.has(key.slice(dot + 1))) continue;
-        if (!registered.get(key)?.includes(profile)) unregistered.push(key);
-      }
+        return known?.has(key.slice(dot + 1)) === false && !registered.get(key)?.includes(profile);
+      });
       expect(
         unregistered.sort(),
         `members jsdom lacks: list them in ${where} with the profiles that should get them`,
@@ -166,42 +169,44 @@ describe.each(Object.keys(ORACLES) as Array<Exclude<CompatProfile, "modern">>)(
     });
 
     test("entries registered without it are absent from its installation", () => {
-      const leaked: string[] = [];
-      for (const entry of COMPAT) {
-        if (entry.profiles.includes(profile)) continue;
-        for (const name of entry.globals ?? []) if (surface.globals.has(name)) leaked.push(name);
-        for (const key of entry.members ?? []) if (surface.members.has(key)) leaked.push(key);
-      }
-      expect(leaked).toEqual([]);
+      const hidden = COMPAT.filter((entry) => !entry.profiles.includes(profile));
+      const leakedGlobals = hidden.flatMap((entry) => entry.globals ?? []).filter((name) => surface.globals.has(name));
+      const leakedMembers = hidden.flatMap((entry) => entry.members ?? []).filter((key) => surface.members.has(key));
+      expect([...leakedGlobals, ...leakedMembers]).toEqual([]);
     });
   },
 );
 
-describe("the modern profile and the registry itself", () => {
+describe("the modern profile and the registry itself — https://webidl.spec.whatwg.org/#es-interfaces", () => {
   const modern = ours("modern");
   const j26 = oracle("jsdom-26");
   const j30 = oracle("jsdom-30");
   afterAll(() => j26.window.close());
   afterAll(() => j30.window.close());
 
-  test("modern installs every registered API", () => {
-    const missing = [...registered.keys()].filter((name) =>
-      name.includes(".") ? !modern.members.has(name) : !modern.globals.has(name),
-    );
+  test.each([
+    { kind: "window globals", names: registeredGlobals, installed: modern.globals },
+    { kind: "interface members", names: registeredMembers, installed: modern.members },
+  ])("modern installs every registered API among $kind", ({ names, installed }) => {
+    const missing = names.filter((name) => !installed.has(name));
     expect(missing, `registered in ${where} but not implemented (or not at that interface)`).toEqual([]);
   });
 
-  test("each entry names something at least one of jsdom 26 and jsdom 30 lacks", () => {
-    const has = (j: { window: AnyRecord; globals: Set<string> }, name: string) => {
-      if (!name.includes(".")) return j.globals.has(name);
-      const [iface, ...rest] = name.split(".");
-      const theirs = j.window[iface];
-      if (!isInterface(theirs)) return false;
-      const known = reachable(theirs);
-      if (iface === "Document") for (const m of Object.getOwnPropertyNames(j.window.document)) known.add(m);
-      return known.has(rest.join("."));
-    };
-    const stale = [...registered.keys()].filter((name) => has(j26, name) && has(j30, name));
+  test("each registered global is absent from at least one of jsdom 26 and jsdom 30", () => {
+    const stale = registeredGlobals.filter((name) => j26.globals.has(name) && j30.globals.has(name));
+    expect(stale, `both jsdoms have these: remove them from ${where}`).toEqual([]);
+  });
+
+  test("each registered interface member is absent from at least one of jsdom 26 and jsdom 30", () => {
+    const interfaces = new Set(registeredMembers.map((key) => key.split(".", 1)[0]));
+    const known26 = oracleMembers(j26.window, interfaces);
+    const known30 = oracleMembers(j30.window, interfaces);
+    const stale = registeredMembers.filter((key) => {
+      const dot = key.indexOf(".");
+      const iface = key.slice(0, dot);
+      const member = key.slice(dot + 1);
+      return known26.get(iface)?.has(member) && known30.get(iface)?.has(member);
+    });
     expect(stale, `both jsdoms have these: remove them from ${where}`).toEqual([]);
   });
 

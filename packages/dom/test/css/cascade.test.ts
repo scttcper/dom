@@ -199,6 +199,8 @@ describe("style sheet changes invalidate computed styles — https://drafts.cssw
   });
 
   test("rule index: random appends, edits, new and removed sheets and viewport changes match a fresh window", () => {
+    // The seeded sampler compares 133 of the 400 mutations against a fresh window.
+    expect.assertions(133);
     const markup =
       '<div class="a" id="r"><p class="b x" id="p"><span class="x c" id="s">t</span></p><i class="c" id="i"></i></div>';
     html(`<style></style><style></style>${markup}`);

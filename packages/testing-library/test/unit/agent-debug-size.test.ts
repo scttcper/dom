@@ -42,6 +42,8 @@ interface Sizes {
   errorAria: number;
 }
 
+const printSizes = process.env.PRINT_SIZES ? (args: () => unknown[]) => console.info(...args()) : () => {};
+
 function measure(html: string): Sizes {
   vi.stubEnv("DEBUG_PRINT_LIMIT", undefined);
   vi.stubEnv("CTRL_DOM_DEBUG", undefined);
@@ -56,17 +58,14 @@ function measure(html: string): Sizes {
 function measureWithDefaults(html: string): Sizes {
   document.body.innerHTML = html;
   const body = document.body;
-  const error = () => {
-    try {
-      getByRole(body, "button", { name: "Place order" });
-    } catch (e: any) {
-      return e.message.length as number;
-    }
-    throw new Error("did not throw");
+  const errorSize = () => {
+    const query = vi.fn(() => getByRole(body, "button", { name: "Place order" }));
+    expect(query).toThrow();
+    return (query.mock.results[0].value as Error).message.length;
   };
-  const errorUpstream = error();
+  const errorUpstream = errorSize();
   vi.stubEnv("CTRL_DOM_DEBUG", "aria");
-  const errorAria = error();
+  const errorAria = errorSize();
   vi.stubEnv("CTRL_DOM_DEBUG", undefined);
   return {
     // what an agent reads: no ANSI colors (they would add ~40% more to prettyDOM)
@@ -83,7 +82,7 @@ function measureWithDefaults(html: string): Sizes {
 describe("size of agent debug output vs prettyDOM", () => {
   test("Tailwind checkout form: the full aria snapshot is a small fraction of the full prettyDOM", () => {
     const s = measure(CHECKOUT);
-    if (process.env.PRINT_SIZES) console.info("checkout", s, `\n${ariaSnapshot()}`);
+    printSizes(() => ["checkout", s, `\n${ariaSnapshot()}`]);
     expect(s.ariaFull).toBeLessThan(s.prettyFull * 0.12);
     expect(s.compactFull).toBeLessThan(s.prettyFull * 0.5);
     // The upstream error is cut at 7000 characters of DOM (DEBUG_PRINT_LIMIT) and still bigger.
@@ -92,7 +91,7 @@ describe("size of agent debug output vs prettyDOM", () => {
 
   test("~200 KB application page (comparison/fixtures/page.ts): the default snapshot fits the budget", () => {
     const s = measure(PAGE);
-    if (process.env.PRINT_SIZES) console.info("page", s);
+    printSizes(() => ["page", s]);
     expect(s.ariaFull).toBeLessThan(s.prettyFull * 0.3);
     expect(s.ariaDebug).toBeLessThan(10_000);
   });

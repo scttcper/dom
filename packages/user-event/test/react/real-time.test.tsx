@@ -43,19 +43,19 @@ describe.each(impls)('%s', (_name, userEvent) => {
     try {
       button.focus()
       const user = userEvent.setup()
-      let stale = 0
+      const commits: string[] = []
       for (let i = 0; i < 30; i++) {
         committed = ''
         pending = setTimeout(() => {}, 10_000)
         try {
           await user.keyboard('a')
-          if (committed !== 'a') stale++
+          commits.push(committed)
         } finally {
           clearTimeout(pending)
           clearTimeout(commit)
         }
       }
-      expect(stale).toBe(0)
+      expect(commits).toEqual(Array(30).fill('a'))
     } finally {
       button.remove()
     }

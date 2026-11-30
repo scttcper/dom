@@ -39,12 +39,14 @@ describe("Selection — https://w3c.github.io/selection-api/#selection-interface
         const log: string[] = [];
         doc.addEventListener("selectionchange", () => log.push("selectionchange"));
         doc.body!.innerHTML = "<p>hi</p>";
+        const selection = doc.getSelection()!;
+        const select = () => selection.selectAllChildren(doc.body!);
+        const clear = () => selection.removeAllRanges();
         // A few rounds (each a change: select, then clear): on the skipping clock a real timer lost
         // this race only some of the time.
-        for (let round = 0; round < 5; round++) {
+        for (const move of [select, clear, select, clear, select]) {
           const beforeMove = log.length;
-          if (round % 2 === 0) doc.getSelection()!.selectAllChildren(doc.body!);
-          else doc.getSelection()!.removeAllRanges();
+          move();
           expect(log).toHaveLength(beforeMove);
           await Promise.resolve();
           expect(log).toHaveLength(beforeMove);
@@ -209,15 +211,18 @@ describe("live ranges — https://dom.spec.whatwg.org/#concept-live-range", () =
     const text = (i: number) => list.childNodes[i]!.firstChild!;
     const selection = document.getSelection()!;
     const before = liveRangeCount;
-    for (let i = 0; i < 300; i++) {
+    const move = (i: number, collapse: "collapseToStart" | "collapseToEnd") => {
       selection.collapse(text(i % 3), i % 4);
       selection.extend(text((i + 1) % 3), 2);
-      if (i % 2 === 0) selection.collapseToStart();
-      else selection.collapseToEnd();
+      selection[collapse]();
       selection.selectAllChildren(list.childNodes[i % 3]!);
       // Anchor and focus in one node or in siblings, as user-event sets a caret. (Across subtrees
       // it builds a new range, which leaves the list at the next mutation: the first test above.)
       selection.setBaseAndExtent(text(2), 1, text(2), 3);
+    };
+    for (let i = 0; i < 300; i += 2) {
+      move(i, "collapseToStart");
+      move(i + 1, "collapseToEnd");
     }
     expect(liveRangeCount - before).toBe(1);
     // And that one range is where the last move put it, and still live.

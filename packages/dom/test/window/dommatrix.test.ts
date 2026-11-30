@@ -212,12 +212,20 @@ describe("post-multiplied transformations equal the full 4x4 product — https:/
   const cos = Math.cos(rad);
   const sin = Math.sin(rad);
   const tan = Math.tan(rad);
-  // [name, the operation, the same transformation as a 16-element matrix]
-  const operations: [string, (m: DOMMatrix) => DOMMatrix, number[]][] = [
+  const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+  // Each operation lists the 16-element matrices to post-multiply, in order.
+  const operations: [string, (m: DOMMatrix) => DOMMatrix, ...number[][]][] = [
     ["translateSelf", (m) => m.translateSelf(3, 4, 5), [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 3, 4, 5, 1]],
     ["scaleSelf", (m) => m.scaleSelf(2, 3, 4), [2, 0, 0, 0, 0, 3, 0, 0, 0, 0, 4, 0, 0, 0, 0, 1]],
-    ["rotateSelf", (m) => m.rotateSelf(30), [cos, sin, 0, 0, -sin, cos, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]],
-    ["rotateSelf(0)", (m) => m.rotateSelf(0), [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]],
+    // rotateSelf steps 6-7: the Y and X rotations by 0 are two more products with the identity.
+    [
+      "rotateSelf",
+      (m) => m.rotateSelf(30),
+      [cos, sin, 0, 0, -sin, cos, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
+      identity,
+      identity,
+    ],
+    ["rotateSelf(0)", (m) => m.rotateSelf(0), identity, identity, identity],
     [
       "rotateAxisAngleSelf",
       (m) => m.rotateAxisAngleSelf(0, 0, -2, 30),
@@ -232,7 +240,6 @@ describe("post-multiplied transformations equal the full 4x4 product — https:/
     ],
     ["scaleSelf(NaN)", (m) => m.scaleSelf(Number.NaN, 2), [Number.NaN, 0, 0, 0, 0, 2, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]],
   ];
-  const identity = new DOMMatrix([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
   const receivers: [string, number[]][] = [
     ["a finite 2D matrix", [1, 2, 3, 4, 5, 6]],
     ["a finite 3D matrix", [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]],
@@ -244,16 +251,15 @@ describe("post-multiplied transformations equal the full 4x4 product — https:/
     ["finite entries whose sum overflows", [1e308, 1e308, 1e308, 1e308, 0, 0]],
     ["finite entries whose product overflows", [1e308, 0, 0, 1e200, 1e308, -1e308]],
   ];
-  for (const [receiver, values] of receivers) {
-    for (const [name, operation, matrix] of operations) {
-      test(`${name} on ${receiver}`, () => {
-        const expected = new DOMMatrix(values).multiplySelf(new DOMMatrix(matrix));
-        // rotateSelf steps 6-7: the Y and X rotations by 0 are two more products with the identity.
-        if (name.startsWith("rotateSelf")) expected.multiplySelf(identity).multiplySelf(identity);
-        expect(M(operation(new DOMMatrix(values)))).toEqual(M(expected));
-      });
-    }
-  }
+  test.each(
+    receivers.flatMap(([receiver, values]) =>
+      operations.map(([name, operation, ...matrices]) => ({ receiver, values, name, operation, matrices })),
+    ),
+  )("$name on $receiver", ({ values, operation, matrices }) => {
+    const expected = new DOMMatrix(values);
+    for (const matrix of matrices) expected.multiplySelf(new DOMMatrix(matrix));
+    expect(M(operation(new DOMMatrix(values)))).toEqual(M(expected));
+  });
 
   test("translateSelf step 1 pins: -0 becomes +0, and an infinite translation poisons the untouched columns (https://drafts.csswg.org/geometry/#dom-dommatrix-translateself)", () => {
     expect(M(new DOMMatrix([-0, 0, 0, -0, -0, 0]).translate(1, 2))).toEqual([
