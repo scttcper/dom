@@ -1008,50 +1008,71 @@ export function clockStats(): { skippedMs: number; pendingTimers: number } | nul
 
 type Global = Record<PropertyKey, unknown>;
 
-const hostEnv: NodeJS.ProcessEnv | null =
-  typeof process === "object" && process !== null && typeof process.env === "object" && process.env !== null
-    ? process.env
-    : null;
-
 /** A Date constructor reading `clock` (new Date(), Date(), Date.now()); everything else is the native one's. */
 export function virtualDate(clock: VirtualClock, NativeDate: DateConstructor): DateConstructor {
   // Date() (without `new`) formats ToDateString(now), which has 1-second resolution. Libraries
   // such as mockdate invoke `_super.call(this)` (ES5 subclass boilerplate) on every `new Date(...)`
-  // and `Date.now()`, so caching the formatted string per whole second + TZ avoids re-running
-  // timezone formatting on every call.
+  // and `Date.now()`, so caching the formatted string per whole second avoids re-running timezone
+  // formatting on every call. `getTimezoneOffset()` hits V8's DateCache (~10 ns vs ~125 ns for
+  // `process.env.TZ`) and invalidates immediately when TZ changes.
   const dateToString = NativeDate.prototype.toString;
-  let cachedSec = NaN;
-  let cachedTz: string | undefined;
+  const getTzOffset = NativeDate.prototype.getTimezoneOffset;
+  const setTime = NativeDate.prototype.setTime;
+  const cachedDate = new NativeDate(0);
+  let startMs = NaN;
+  let endMs = NaN;
+  let cachedOffset = NaN;
   let cachedStr = "";
-  function Date(this: unknown, ...args: unknown[]): unknown {
+  function Date(
+    this: unknown,
+    a?: unknown,
+    b?: unknown,
+    c?: unknown,
+    d?: unknown,
+    e?: unknown,
+    f?: unknown,
+    g?: unknown,
+  ): unknown {
     if (new.target === undefined) {
-      const ms = clock.epochNow();
-      const sec = Math.floor(ms / 1000);
-      const tz = hostEnv !== null ? hostEnv.TZ : undefined;
-      if (sec !== cachedSec || tz !== cachedTz) {
-        cachedSec = sec;
-        cachedTz = tz;
-        cachedStr = dateToString.call(new NativeDate(ms));
+      const raw = clock.epochOffset + realNow() + clock.skipped;
+      const offset = getTzOffset.call(cachedDate);
+      if (!(raw >= startMs && raw < endMs) || offset !== cachedOffset) {
+        const sec = Math.floor(raw / 1000);
+        startMs = sec * 1000;
+        endMs = startMs + 1000;
+        setTime.call(cachedDate, startMs);
+        cachedOffset = getTzOffset.call(cachedDate);
+        cachedStr = dateToString.call(cachedDate);
       }
       return cachedStr;
     }
-    const len = args.length;
+    const len = arguments.length;
     const date =
-      len === 0
-        ? new NativeDate(clock.epochNow())
-        : len === 1
-          ? new NativeDate(args[0] as string | number)
+      len === 1
+        ? new NativeDate(a as string | number)
+        : len === 0
+          ? new NativeDate(clock.epochNow())
           : len === 7
-            ? new NativeDate(
-                args[0] as number,
-                args[1] as number,
-                args[2] as number,
-                args[3] as number,
-                args[4] as number,
-                args[5] as number,
-                args[6] as number,
-              )
-            : Reflect.construct(NativeDate, args, NativeDate);
+            ? new NativeDate(a as number, b as number, c as number, d as number, e as number, f as number, g as number)
+            : len === 2
+              ? new NativeDate(a as number, b as number)
+              : len === 3
+                ? new NativeDate(a as number, b as number, c as number)
+                : len === 4
+                  ? new NativeDate(a as number, b as number, c as number, d as number)
+                  : len === 5
+                    ? new NativeDate(a as number, b as number, c as number, d as number, e as number)
+                    : len === 6
+                      ? new NativeDate(a as number, b as number, c as number, d as number, e as number, f as number)
+                      : new NativeDate(
+                          a as number,
+                          b as number,
+                          c as number,
+                          d as number,
+                          e as number,
+                          f as number,
+                          g as number,
+                        );
     if (new.target !== Date) Object.setPrototypeOf(date, new.target.prototype);
     return date;
   }
