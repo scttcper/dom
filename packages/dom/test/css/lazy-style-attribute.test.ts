@@ -431,6 +431,48 @@ describe("update style attribute for — https://drafts.csswg.org/cssom/#update-
         ],
       );
     });
+
+    test.each([
+      ["an HTML div", "http://www.w3.org/1999/xhtml", "div"],
+      ["an SVG rect", "http://www.w3.org/2000/svg", "rect"],
+    ])("cloning an Attr of %s obtained before a write copies the value from after it", (_, ns, tag) => {
+      for (const [name, window] of windows()) {
+        const el = window.document.createElementNS(ns, tag);
+        el.style.color = "red";
+        const attr = el.getAttributeNode("style");
+        el.style.color = "blue";
+        const clone = attr.cloneNode();
+        expect([clone.value, clone.ownerElement], name).toEqual(["color: blue;", null]);
+      }
+    });
+
+    test.each([
+      ["an HTML div", "http://www.w3.org/1999/xhtml", "div"],
+      ["an SVG rect", "http://www.w3.org/2000/svg", "rect"],
+    ])(
+      "isEqualNode compares the value from after a write for Attrs of %s obtained before it, either operand",
+      (_, ns, tag) => {
+        for (const [name, window] of windows()) {
+          const doc = window.document;
+          const red = doc.createElementNS(ns, tag);
+          const green = doc.createElementNS(ns, tag);
+          red.style.color = "red";
+          green.style.color = "green";
+          const a = red.getAttributeNode("style");
+          const b = green.getAttributeNode("style");
+          red.style.color = "blue";
+          green.style.color = "blue";
+          const text = doc.createAttribute("style");
+          text.value = "color: blue;";
+          expect([a.isEqualNode(text), text.isEqualNode(a), a.isEqualNode(b), b.isEqualNode(a)], name).toEqual([
+            true,
+            true,
+            true,
+            true,
+          ]);
+        }
+      },
+    );
   });
 
   describe("the cascade reads the declarations, not the attribute — https://drafts.csswg.org/cssom/#the-elementcssinlinestyle-mixin", () => {

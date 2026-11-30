@@ -7,7 +7,15 @@
  *   CSSOM §6.7.2 serializing CSS values — https://drafts.csswg.org/cssom/#serializing-css-values
  *   CSSOM §6.7.2 serialize a CSS declaration block — https://drafts.csswg.org/cssom/#serialize-a-css-declaration-block
  *   CSSOM §6.7.2 serialize a CSS declaration — https://drafts.csswg.org/cssom/#serialize-a-css-declaration
+ *   CSSOM §6.6 setProperty — https://drafts.csswg.org/cssom/#dom-cssstyledeclaration-setproperty
+ *   CSSOM §6.6 getPropertyValue, getPropertyPriority, removeProperty (ASCII lowercase names) —
+ *     https://drafts.csswg.org/cssom/#dom-cssstyledeclaration-getpropertyvalue,
+ *     https://drafts.csswg.org/cssom/#dom-cssstyledeclaration-getpropertypriority,
+ *     https://drafts.csswg.org/cssom/#dom-cssstyledeclaration-removeproperty
+ *   CSSOM §6.6 update style attribute for — https://drafts.csswg.org/cssom/#update-style-attribute-for
+ *   CSSOM CSSStyleRule — https://drafts.csswg.org/cssom/#the-cssstylerule-interface
  *   CSSOM ElementCSSInlineStyle — https://drafts.csswg.org/cssom/#the-elementcssinlinestyle-mixin
+ *   DOM §4.3.2 queue an attribute mutation record — https://dom.spec.whatwg.org/#queue-an-attribute-mutation-record
  *
  * Value normalization is differentially tested against jsdom 31 (whose serialization follows the
  * spec and WPT closely): fixtures/declaration-cases.json is run through both, and the cases where
@@ -16,10 +24,11 @@
  * (DeclBlock.serializeAll).
  */
 import { readFileSync } from "node:fs";
-import { beforeEach, describe, expect, test } from "vitest";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 import { JSDOM } from "jsdom";
 import { createWindow, MutationObserver, type Document, type Element, type Node, type Window } from "@ctrl/dom";
-import { $block, type DeclBlock } from "@ctrl/dom/internal";
+import { $block } from "@ctrl/dom/internal";
+import { DeclBlock } from "../../src/css/declarations.ts";
 import { fastLonghand, normalizeLonghandValue } from "../../src/css/values.ts";
 import { allPropertyNames } from "../../src/css/properties.ts";
 
@@ -29,6 +38,13 @@ beforeEach(() => {
   window = createWindow();
   document = window.document;
 });
+
+/** The keys a `for...in` loop visits on `obj`. */
+function forInKeys(obj: object): string[] {
+  const keys: string[] = [];
+  for (const k in obj) keys.push(k);
+  return keys;
+}
 
 function div(): HTMLElementLike {
   return document.body!.appendChild(document.createElement("div")) as unknown as HTMLElementLike;
@@ -52,6 +68,8 @@ interface HTMLElementLike {
   setAttributeNS(ns: string | null, n: string, v: string): void;
   removeAttribute(n: string): void;
 }
+
+type StyleLike = HTMLElementLike["style"];
 
 /**
  * Where we follow the spec (or WPT) and jsdom 31 does not, or the spec leaves the choice open and
@@ -234,6 +252,86 @@ describe("§6.6 CSSStyleDeclaration methods — https://drafts.csswg.org/cssom/#
     expect(s.borderTopColor).toBe("inherit");
     expect(s.border).toBe("inherit");
   });
+
+  // "bloc\u212A-size" has U+212A KELVIN SIGN, which String.prototype.toLowerCase folds to "k" and
+  // ASCII lowercase keeps: it names no property.
+  const KELVIN = "bloc\u212A-size";
+  const KELVIN_LABEL = String.raw`"bloc\u212A-size" (with U+212A KELVIN SIGN)`;
+  test.each([
+    [
+      "getPropertyValue",
+      KELVIN_LABEL,
+      (s: StyleLike) => s.getPropertyValue(KELVIN),
+      ["", "block-size: 1px !important;"],
+    ],
+    [
+      "getPropertyPriority",
+      KELVIN_LABEL,
+      (s: StyleLike) => s.getPropertyPriority(KELVIN),
+      ["", "block-size: 1px !important;"],
+    ],
+    [
+      "setProperty",
+      KELVIN_LABEL,
+      (s: StyleLike) => s.setProperty(KELVIN, "2px", "important"),
+      [undefined, "block-size: 1px !important;"],
+    ],
+    [
+      "setProperty with an empty value",
+      KELVIN_LABEL,
+      (s: StyleLike) => s.setProperty(KELVIN, ""),
+      [undefined, "block-size: 1px !important;"],
+    ],
+    ["removeProperty", KELVIN_LABEL, (s: StyleLike) => s.removeProperty(KELVIN), ["", "block-size: 1px !important;"]],
+    [
+      "the cssText setter (parse a CSS declaration block)",
+      KELVIN_LABEL,
+      (s: StyleLike) => (s.cssText = `${KELVIN}: 3px`),
+      [`${KELVIN}: 3px`, ""],
+    ],
+    [
+      "getPropertyValue",
+      `"BLOCK-SIZE"`,
+      (s: StyleLike) => s.getPropertyValue("BLOCK-SIZE"),
+      ["1px", "block-size: 1px !important;"],
+    ],
+    [
+      "getPropertyPriority",
+      `"Block-Size"`,
+      (s: StyleLike) => s.getPropertyPriority("Block-Size"),
+      ["important", "block-size: 1px !important;"],
+    ],
+    [
+      "setProperty",
+      `"BLOCK-SIZE"`,
+      (s: StyleLike) => s.setProperty("BLOCK-SIZE", "2px", "important"),
+      [undefined, "block-size: 2px !important;"],
+    ],
+    [
+      "setProperty with an empty value",
+      `"Block-Size"`,
+      (s: StyleLike) => s.setProperty("Block-Size", ""),
+      [undefined, ""],
+    ],
+    ["removeProperty", `"BLOCK-SIZE"`, (s: StyleLike) => s.removeProperty("BLOCK-SIZE"), ["1px", ""]],
+    [
+      "the cssText setter (parse a CSS declaration block)",
+      `"Block-Size"`,
+      (s: StyleLike) => (s.cssText = "Block-Size: 3px"),
+      ["Block-Size: 3px", "block-size: 3px;"],
+    ],
+  ])(
+    "%s converts the property name %s to ASCII lowercase (and nothing else) before looking it up, as jsdom does",
+    (_, _name, run, expected) => {
+      const ours = div().style;
+      const theirs = new JSDOM("<!doctype html><div></div>").window.document.querySelector("div")!
+        .style as unknown as StyleLike;
+      ours.setProperty("block-size", "1px", "important");
+      theirs.setProperty("block-size", "1px", "important");
+      const results = { ours: [run(ours), ours.cssText], jsdom: [run(theirs), theirs.cssText] };
+      expect(results).toEqual({ ours: expected, jsdom: expected });
+    },
+  );
 });
 
 describe("ElementCSSInlineStyle — https://drafts.csswg.org/cssom/#the-elementcssinlinestyle-mixin", () => {
@@ -261,6 +359,117 @@ describe("ElementCSSInlineStyle — https://drafts.csswg.org/cssom/#the-elementc
     expect(el.getAttribute("style")).toBe("color: nope; width: 1px; bogus");
   });
 });
+
+type Decl = [name: string, value: string, priority: "" | "important"];
+
+/**
+ * 40 declarations, over the size (32) above which DeclBlock lands a pending in-place edit into its
+ * cached text instead of dropping the text: plain longhands outside every shorthand family, custom
+ * properties, and some `!important`.
+ */
+const LARGE_BLOCK: Decl[] = [
+  ["position", "absolute", ""],
+  ["left", "0px", ""],
+  ["top", "0px", "important"],
+  ["width", "10px", ""],
+  ["height", "10px", ""],
+  ["z-index", "1", "important"],
+  ["opacity", "0.5", ""],
+  ["display", "block", ""],
+  ["color", "red", ""],
+  ["cursor", "pointer", "important"],
+  ...Array.from({ length: 30 }, (_, i): Decl => [`--p${i}`, `${i}px`, i % 4 === 3 ? "important" : ""]),
+];
+
+/** Edits written with no read in between: [what they do, the edits]. */
+const LARGE_BLOCK_EDITS: [string, Decl[]][] = [
+  [
+    "two in-place edits to different properties",
+    [
+      ["left", "5px", ""],
+      ["top", "6px", "important"],
+    ],
+  ],
+  [
+    "two in-place edits, the later one at an earlier index",
+    [
+      ["--p20", "x", ""],
+      ["left", "7px", ""],
+    ],
+  ],
+  [
+    "an in-place edit then an append",
+    [
+      ["left", "8px", ""],
+      ["--new", "1px", ""],
+    ],
+  ],
+  [
+    "an in-place edit then an !important append of a longhand",
+    [
+      ["top", "1px", "important"],
+      ["min-width", "2px", "important"],
+    ],
+  ],
+  [
+    "in-place edits at the first, a middle and the last index",
+    [
+      ["position", "relative", ""],
+      ["--p10", "y", ""],
+      ["--p29", "z", "important"],
+    ],
+  ],
+  [
+    "in-place edits that toggle priority on and off",
+    [
+      ["left", "0px", "important"],
+      ["top", "0px", ""],
+      ["--p3", "3px", ""],
+    ],
+  ],
+  [
+    "two edits to one property, then an edit to another",
+    [
+      ["left", "1px", ""],
+      ["left", "2px", "important"],
+      ["width", "3px", ""],
+    ],
+  ],
+  [
+    "an in-place edit, an append, then another in-place edit",
+    [
+      ["left", "1px", ""],
+      ["--new", "1", ""],
+      ["top", "2px", ""],
+    ],
+  ],
+];
+
+/** A connected `<div>` with LARGE_BLOCK written through `style`, its attribute read once (cached text). */
+function largeBlock(): HTMLElementLike {
+  const el = div();
+  for (const [name, value, priority] of LARGE_BLOCK) el.style.setProperty(name, value, priority);
+  expect(el.getAttribute("style")).toContain("--p29: 29px;");
+  return el;
+}
+
+/** `decls` with each edit applied in place, or appended when its property is new. */
+function withEdits(decls: Decl[], edits: Decl[]): Decl[] {
+  const out = decls.map((d): Decl => [...d]);
+  for (const edit of edits) {
+    const i = out.findIndex((d) => d[0] === edit[0]);
+    if (i === -1) out.push(edit);
+    else out[i] = edit;
+  }
+  return out;
+}
+
+/** The style attribute of a fresh element given `decls` in order. */
+function freshSerialization(decls: Decl[]): string | null {
+  const el = div();
+  for (const [name, value, priority] of decls) el.style.setProperty(name, value, priority);
+  return el.getAttribute("style");
+}
 
 describe("§6.7.2 serialize a CSS declaration block, incrementally — https://drafts.csswg.org/cssom/#serialize-a-css-declaration-block", () => {
   test("declarations appended one at a time (React's mount writes) serialize onto the previous text", () => {
@@ -405,6 +614,31 @@ describe("§6.7.2 serialize a CSS declaration block, incrementally — https://d
     expect(steps).toBe(37_500);
     expect(regrouped).toBeGreaterThan(100);
   });
+
+  test.each(LARGE_BLOCK_EDITS)(
+    "a block over 32 declarations: %s, then a read, serializes like a fresh element given the final declarations",
+    (_, edits) => {
+      const el = largeBlock();
+      for (const [name, value, priority] of edits) el.style.setProperty(name, value, priority);
+      const expected = freshSerialization(withEdits(LARGE_BLOCK, edits));
+      expect([el.getAttribute("style"), el.style.cssText]).toEqual([expected, expected]);
+    },
+  );
+
+  test.each([
+    ["two in-place edits to different properties", LARGE_BLOCK_EDITS[0][1]],
+    ["an in-place edit then an append", LARGE_BLOCK_EDITS[2][1]],
+  ])(
+    "a block over 32 declarations: %s lands the pending edit instead of serializing the whole block again",
+    (_, edits) => {
+      const expected = freshSerialization(withEdits(LARGE_BLOCK, edits));
+      const el = largeBlock();
+      using serializeAll = vi.spyOn(DeclBlock.prototype, "serializeAll");
+      for (const [name, value, priority] of edits) el.style.setProperty(name, value, priority);
+      expect(el.getAttribute("style")).toBe(expected);
+      expect(serializeAll).not.toHaveBeenCalledWith(0);
+    },
+  );
 });
 
 describe("§6.7.2 serializing CSS values: canonical numbers and keywords without tokenizing — https://drafts.csswg.org/cssom/#serialize-a-css-value", () => {
@@ -471,8 +705,8 @@ describe("§6.6 setProperty with expanded shorthands — https://drafts.csswg.or
   });
 });
 
-describe("§6.6–6.7 inline-style fast-path regressions — https://drafts.csswg.org/cssom/#the-cssstyledeclaration-interface", () => {
-  test("deferred single-declaration splice flushes across repeated same-property writes, priority flips, and invalidations", () => {
+describe("§6.7.2 serialize a CSS declaration block after in-place edits — https://drafts.csswg.org/cssom/#serialize-a-css-declaration-block", () => {
+  test("repeated writes to one declaration, priority flips, then writes to a second declaration or appends serialize like the full algorithm", () => {
     const el = div();
     const s = el.style;
     const block = (s as unknown as Record<symbol, DeclBlock>)[$block];
@@ -512,8 +746,10 @@ describe("§6.6–6.7 inline-style fast-path regressions — https://drafts.cssw
     expect(s.cssText).toBe(block.serializeAll());
     expect(s.cssText).toBe("color: red !important; left: 60px; --gap: 12px; top: 1px; margin: 8px;");
   });
+});
 
-  test("unexpanded shorthands (var(), multi-layer background) update in place and transition cleanly to expanded values", () => {
+describe("§6.6 setProperty with unexpanded shorthands — https://drafts.csswg.org/cssom/#dom-cssstyledeclaration-setproperty", () => {
+  test("a shorthand kept as written (var(), multi-layer background) updates in place, and an expandable value replaces it with longhands", () => {
     const el = div();
     const s = el.style;
     s.margin = "var(--m1)";
@@ -537,8 +773,10 @@ describe("§6.6–6.7 inline-style fast-path regressions — https://drafts.cssw
     expect(bg.backgroundColor).toBe("red");
     expect(bg.cssText).toBe("background: red;");
   });
+});
 
-  test("indexed properties and WebIDL reflection stay exact across longhand, shorthand, custom, and legacy alias writes", () => {
+describe("§6.6 CSSStyleDeclaration supported property indices — https://drafts.csswg.org/cssom/#the-cssstyledeclaration-interface", () => {
+  test("indexed properties follow longhand, shorthand, custom and legacy-alias writes; null removes and a Symbol throws", () => {
     const el = div();
     const s = el.style;
     expect(Object.keys(s)).toEqual([]);
@@ -580,11 +818,7 @@ describe("§6.6–6.7 inline-style fast-path regressions — https://drafts.cssw
     expect(Object.getOwnPropertyDescriptor(s, String(expected.length))).toBeUndefined();
     expect([...s]).toEqual(expected);
 
-    const seenInForIn: string[] = [];
-    for (const k in s) {
-      if (/^\d+$/.test(k)) seenInForIn.push(k);
-    }
-    expect(seenInForIn).toEqual(expected.map((_, i) => String(i)));
+    expect(forInKeys(s).filter((k) => /^\d+$/.test(k))).toEqual(expected.map((_, i) => String(i)));
 
     // WebIDL [LegacyNullToEmptyString] removes via null, and Symbol throws TypeError.
     s.left = null;
@@ -605,8 +839,10 @@ describe("§6.6–6.7 inline-style fast-path regressions — https://drafts.cssw
       s.setProperty("--accent", "1", Symbol("x") as unknown as string);
     }).toThrow(TypeError);
   });
+});
 
-  test("MutationObserver sees exact oldValue and skips no-op / invalid writes across all fast paths", () => {
+describe("update style attribute for, queue an attribute mutation record — https://drafts.csswg.org/cssom/#update-style-attribute-for, https://dom.spec.whatwg.org/#queue-an-attribute-mutation-record", () => {
+  test("a record's oldValue is the attribute before the write, and unchanged or invalid writes queue no record", () => {
     const el = div();
     el.style.color = "red";
     const mo = new MutationObserver(() => {});
@@ -646,8 +882,10 @@ describe("§6.6–6.7 inline-style fast-path regressions — https://drafts.cssw
       mo.disconnect();
     }
   });
+});
 
-  test("empty, whitespace-only, and namespaced style attributes preserve F_HAS_STYLE_ATTR invariants", () => {
+describe("ElementCSSInlineStyle: the style attribute CSSOM writes update — https://drafts.csswg.org/cssom/#the-elementcssinlinestyle-mixin", () => {
+  test("an empty, whitespace-only or other-namespace style attribute: writes set the null-namespace attribute, and removing the last declaration leaves it empty", () => {
     const empty = div();
     empty.setAttribute("style", "");
     empty.style.color = "red";
@@ -670,8 +908,10 @@ describe("§6.6–6.7 inline-style fast-path regressions — https://drafts.cssw
     expect(ns.getAttributeNS("http://example.com/ns", "style")).toBe("foreign");
     expect(ns.getAttributeNS(null, "style")).toBe("color: green;");
   });
+});
 
-  test("custom property normalization and plainMask handle delimiters in strings/parens, non-ASCII trim, and hash collisions", () => {
+describe("§6.6 setProperty with custom properties — https://drafts.csswg.org/cssom/#dom-cssstyledeclaration-setproperty", () => {
+  test("values keep delimiters inside strings and functions, trim only ASCII whitespace, and 48 names stay distinct", () => {
     const el = div();
     const s = el.style;
     s.setProperty("--str-semi", '"a;b"');
@@ -697,15 +937,27 @@ describe("§6.6–6.7 inline-style fast-path regressions — https://drafts.cssw
     for (let i = 0; i < 48; i++) expect(s.getPropertyValue(`--p${i}`)).toBe(i % 2 === 0 ? `${i + 100}px` : `${i}px`);
     for (let i = 0; i < 48; i += 3) expect(s.removeProperty(`--p${i}`)).toBe(i % 2 === 0 ? `${i + 100}px` : `${i}px`);
     for (let i = 0; i < 48; i += 3) expect(s.getPropertyValue(`--p${i}`)).toBe("");
-
-    // Long values (> 64 chars) bypass 1-entry MRU cleanly while staying normalized.
-    const longTransform = "translate(" + "1px, ".repeat(16).slice(0, -2) + ")";
-    expect(longTransform.length).toBeGreaterThan(64);
-    s.transform = longTransform;
-    expect(s.transform).toBe(longTransform);
   });
+});
 
-  test("CSSStyleRule.style notifies its parentRule on longhand, shorthand, and custom property writes", () => {
+describe("§6.6.1 camel-cased attribute setters — https://drafts.csswg.org/cssom/#dom-cssstyledeclaration-camel-cased-attribute", () => {
+  test("a value over 64 characters normalizes the same when written again after a different value", () => {
+    const s = div().style;
+    const long = "translateX(1px) translateX(1px) translateX(1px) translateX(1px) translateX(1px)";
+    expect(long.length).toBe(79);
+    s.transform = long;
+    const first = [s.transform, s.cssText];
+    s.transform = "none";
+    s.transform = long;
+    expect([first, [s.transform, s.cssText]]).toEqual([
+      [long, `transform: ${long};`],
+      [long, `transform: ${long};`],
+    ]);
+  });
+});
+
+describe("CSSStyleRule — https://drafts.csswg.org/cssom/#the-cssstylerule-interface", () => {
+  test("longhand, shorthand and custom property writes to a rule's style reach the cascade", () => {
     document.head!.innerHTML = `<style>.target { color: red; }</style>`;
     const el = div();
     (el as unknown as { className: string }).className = "target";

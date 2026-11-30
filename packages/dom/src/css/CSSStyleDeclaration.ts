@@ -193,13 +193,15 @@ export class CSSStyleDeclaration {
   /** https://drafts.csswg.org/cssom/#dom-cssstyledeclaration-getpropertyvalue */
   getPropertyValue(property: string): string {
     const p = String(property);
-    return this[$block].getPropertyValue(isCustomPropertyName(p) ? p : p.toLowerCase());
+    // Step 1.1: ASCII lowercase (not toLowerCase, which also folds U+212A KELVIN SIGN to "k").
+    return this[$block].getPropertyValue(isCustomPropertyName(p) ? p : asciiLowercase(p));
   }
 
   /** https://drafts.csswg.org/cssom/#dom-cssstyledeclaration-getpropertypriority */
   getPropertyPriority(property: string): string {
     const p = String(property);
-    return this[$block].getPropertyPriority(isCustomPropertyName(p) ? p : p.toLowerCase());
+    // Step 1.1: ASCII lowercase.
+    return this[$block].getPropertyPriority(isCustomPropertyName(p) ? p : asciiLowercase(p));
   }
 
   /** https://drafts.csswg.org/cssom/#dom-cssstyledeclaration-setproperty */
@@ -254,7 +256,8 @@ export class CSSStyleDeclaration {
   removeProperty(property: string): string {
     this._checkWritable();
     let p = String(property);
-    if (!isCustomPropertyName(p)) p = p.toLowerCase();
+    // Step 2: ASCII lowercase.
+    if (!isCustomPropertyName(p)) p = asciiLowercase(p);
     const value = this[$block].getPropertyValue(p);
     this._syncBeforeObservedMutation();
     if (this[$block].remove(p)) this._changed();

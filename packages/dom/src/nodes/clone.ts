@@ -31,6 +31,7 @@ import { AttrRecord, type NodeImpl } from "./NodeImpl.ts";
 import type { Document } from "./Document.ts";
 import type { Element } from "./Element.ts";
 import { appendDetached, connectDetachedChildren } from "./tree.ts";
+import { attrValue } from "./Node.ts";
 import {
   ceActive,
   ceReactionsPending,
@@ -157,7 +158,9 @@ function cloneOne(node: NodeImpl, doc: Document, deep: boolean): NodeImpl {
       return (node.node as Document)._cloneDocument()[$impl];
     case ATTRIBUTE_NODE: {
       const a = doc.createAttributeNS(node.ns, node.prefix === null ? node.name : node.prefix + ":" + node.name);
-      a.value = node.data;
+      // An attached Attr's value lives in its element's record (and a style attribute's may still be
+      // unserialized), not in `data`.
+      a.value = attrValue(node.node);
       return a[$impl];
     }
   }
@@ -198,7 +201,7 @@ export function isEqualNode(a: NodeImpl, b: NodeImpl): boolean {
       break;
     }
     case ATTRIBUTE_NODE:
-      if (a.ns !== b.ns || a.name !== b.name || a.data !== b.data) return false;
+      if (a.ns !== b.ns || a.name !== b.name || attrValue(a.node) !== attrValue(b.node)) return false;
       break;
     case PROCESSING_INSTRUCTION_NODE:
       if (a.name !== b.name || a.data !== b.data) return false;

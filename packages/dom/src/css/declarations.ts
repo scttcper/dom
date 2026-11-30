@@ -2,6 +2,7 @@
 // inline styles, read directly by the cascade (no CSSStyleDeclaration allocation needed).
 // https://drafts.csswg.org/cssom/#css-declaration-blocks
 
+import { asciiLowercase } from "../nodes/attributes.ts";
 import { parseDeclarationList, type RawDecl } from "./parser.ts";
 import { canonicalPropertyName, isCustomPropertyName, isSupportedProperty } from "./properties.ts";
 import {
@@ -138,8 +139,12 @@ export class DeclBlock {
           : this.indexOf(name);
     if (i === -1) {
       if (this.spliceIdx !== -1) {
-        this.serializedCount = -1;
-        this.spliceIdx = -1;
+        // A large block lands the edit so the append serializes onto the cached text (serializeAppended).
+        if (this.names.length > SPLICE_FLUSH_MIN) this.flushSplice();
+        else {
+          this.serializedCount = -1;
+          this.spliceIdx = -1;
+        }
       }
       this.names.push(name);
       this.values.push(value);
@@ -155,14 +160,21 @@ export class DeclBlock {
     // A declaration outside every shorthand family is serialized on its own whatever its value,
     // so in a plain serialization only its own text changes. Record the splice lazily instead
     // of slicing `serialized` on every write: when no read happens between writes to different
-    // properties, the second write simply invalidates without ever allocating a string.
+    // properties of a small block, the second write simply invalidates without ever allocating a
+    // string. A large block lands the first edit instead, since serializing it again costs more.
     if (this.serializedCount === this.names.length && this.serializedPlain && family === 0) {
       if (this.spliceIdx === -1) {
         this.spliceIdx = i;
         this.spliceOldLen = name.length + this.values[i].length + (oldImp ? 14 : 3);
       } else if (this.spliceIdx !== i) {
-        this.serializedCount = -1;
-        this.spliceIdx = -1;
+        if (this.names.length > SPLICE_FLUSH_MIN) {
+          this.flushSplice();
+          this.spliceIdx = i;
+          this.spliceOldLen = name.length + this.values[i].length + (oldImp ? 14 : 3);
+        } else {
+          this.serializedCount = -1;
+          this.spliceIdx = -1;
+        }
       }
     } else {
       this.serializedCount = -1;
@@ -366,7 +378,8 @@ export class DeclBlock {
   addRaw(decls: RawDecl[]): void {
     for (let i = 0; i < decls.length; i++) {
       const d = decls[i];
-      const name = isCustomPropertyName(d.name) ? d.name : d.name.toLowerCase();
+      // Property names are ASCII case-insensitive: not toLowerCase, which folds U+212A KELVIN SIGN to "k".
+      const name = isCustomPropertyName(d.name) ? d.name : asciiLowercase(d.name);
       this.setValue(name, d.value, d.important, true);
     }
   }
@@ -560,6 +573,16 @@ export class DeclBlock {
     return out;
   }
 }
+
+/**
+ * Declaration count above which a change arriving while an in-place edit is pending (DeclBlock
+ * `spliceIdx`) lands that edit into `serialized` rather than dropping the cached text: dropping
+ * it is free for a small block written several times between reads (bench dom/inline-style-churn,
+ * 11 properties), but makes the next read serialize a large block again (514 declarations, two
+ * edits then a read, 2,000 rounds: 19.4 ms when dropped, 2.3 ms when every edit was spliced in
+ * eagerly as before deferring).
+ */
+const SPLICE_FLUSH_MIN = 32;
 
 /** Whether the last serializeAll() grouped declarations into a shorthand (read right after it). */
 let lastSerializationGrouped = false;
