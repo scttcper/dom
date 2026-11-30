@@ -14,6 +14,10 @@
  *   - setAttributeNode / removeAttributeNode / getAttributeNodeNS: https://dom.spec.whatwg.org/#dom-element-setattributenode,
  *     https://dom.spec.whatwg.org/#dom-element-removeattributenode, https://dom.spec.whatwg.org/#dom-element-getattributenodens
  *   - NamedNodeMap getNamedItem: https://dom.spec.whatwg.org/#dom-namednodemap-getnameditem
+ *   - the methods that ASCII-lowercase a qualified name first: https://dom.spec.whatwg.org/#dom-element-getattribute,
+ *     https://dom.spec.whatwg.org/#dom-element-hasattribute, https://dom.spec.whatwg.org/#dom-element-getattributenode,
+ *     https://dom.spec.whatwg.org/#dom-element-setattribute, https://dom.spec.whatwg.org/#dom-element-removeattribute,
+ *     https://dom.spec.whatwg.org/#dom-element-toggleattribute (ASCII lowercase: https://infra.spec.whatwg.org/#ascii-lowercase)
  */
 import { beforeEach, describe, expect, onTestFinished, test } from "vitest";
 import { createWindow, type Document } from "@ctrl/dom";
@@ -223,6 +227,151 @@ describe("get an attribute — https://dom.spec.whatwg.org/#concept-element-attr
       };
     },
   );
+
+  differential(
+    "by name through getAttribute / hasAttribute / removeAttribute: HTML elements lowercase the name, foreign elements match it as written, prefixed aria-/data- qualified names are found, and style and class read their latest writes",
+    (w) => {
+      const d = w.document;
+      const htmlEl = d.createElement("div");
+      htmlEl.setAttribute("class", "a b");
+      htmlEl.setAttribute("aria-label", "hello");
+      htmlEl.setAttribute("data-id", "42");
+      htmlEl.setAttribute("role", "button");
+      htmlEl.setAttributeNS("http://example.com", "aria-ns:bar", "ns-aria");
+      htmlEl.setAttributeNS("http://example.com", "data-ns:baz", "ns-data");
+      htmlEl.setAttributeNS("http://example.com", "p:class", "ns-class");
+
+      const htmlReads = [
+        htmlEl.getAttribute("CLASS"),
+        htmlEl.hasAttribute("CLASS"),
+        htmlEl.getAttribute("ARIA-LABEL"),
+        htmlEl.hasAttribute("ARIA-HIDDEN"),
+        htmlEl.getAttribute("DATA-ID"),
+        htmlEl.getAttribute("aria-ns:bar"),
+        htmlEl.hasAttribute("aria-ns:bar"),
+        htmlEl.getAttribute("data-ns:baz"),
+        htmlEl.getAttribute("p:class"),
+        htmlEl.getAttribute("tabindex"),
+        htmlEl.hasAttribute("inert"),
+        htmlEl.hasAttribute("hidden"),
+      ];
+
+      // Removing a prefixed aria-ns:bar must still find it even without F_ARIA_ATTRS.
+      const onlyPrefixed = d.createElement("span");
+      onlyPrefixed.setAttributeNS("http://example.com", "aria-x:y", "v1");
+      onlyPrefixed.setAttributeNS("http://example.com", "data-x:y", "v2");
+      const beforePrefixedRemove = [
+        onlyPrefixed.hasAttribute("aria-x:y"),
+        onlyPrefixed.getAttribute("aria-x:y"),
+        onlyPrefixed.hasAttribute("data-x:y"),
+        onlyPrefixed.getAttribute("data-x:y"),
+      ];
+      onlyPrefixed.removeAttribute("aria-x:y");
+      onlyPrefixed.removeAttribute("data-x:y");
+      const afterPrefixedRemove = [onlyPrefixed.hasAttribute("aria-x:y"), onlyPrefixed.hasAttribute("data-x:y")];
+
+      // SVG / XML elements do NOT lowercase attribute names.
+      const svgEl = d.createElementNS("http://www.w3.org/2000/svg", "rect");
+      svgEl.setAttribute("ARIA-LABEL", "upper");
+      svgEl.setAttribute("CLASS", "upper-cls");
+      svgEl.setAttribute("DATA-TEST", "upper-data");
+      const svgReads = [
+        svgEl.getAttribute("ARIA-LABEL"),
+        svgEl.getAttribute("aria-label"),
+        svgEl.hasAttribute("ARIA-LABEL"),
+        svgEl.hasAttribute("aria-label"),
+        svgEl.getAttribute("CLASS"),
+        svgEl.getAttribute("class"),
+        svgEl.getAttribute("DATA-TEST"),
+        svgEl.getAttribute("data-test"),
+      ];
+      svgEl.removeAttribute("ARIA-LABEL");
+      svgEl.removeAttribute("class");
+      const svgAfterRemove = [svgEl.hasAttribute("ARIA-LABEL"), svgEl.hasAttribute("CLASS")];
+
+      // Lazy inline style sync for hasAttribute vs getAttribute.
+      const styled = d.createElement("div");
+      const styleBefore = [styled.hasAttribute("style"), styled.getAttribute("style")];
+      styled.style.color = "red";
+      const styleDirty = [styled.hasAttribute("style"), styled.hasAttribute("STYLE"), styled.getAttribute("style")];
+      styled.style.color = "";
+      const styleCleared = [styled.hasAttribute("style"), styled.getAttribute("style")];
+
+      // Fast append/update for class keeps classList synchronized.
+      const cls = d.createElement("div");
+      const list = cls.classList;
+      cls.setAttribute("class", "one two");
+      const listAfterSet = [...list];
+      cls.setAttribute("class", "three");
+      const listAfterUpdate = [...list];
+
+      return {
+        htmlReads,
+        beforePrefixedRemove,
+        afterPrefixedRemove,
+        svgReads,
+        svgAfterRemove,
+        styleBefore,
+        styleDirty,
+        styleCleared,
+        listAfterSet,
+        listAfterUpdate,
+      };
+    },
+  );
+});
+
+describe("qualified names are ASCII-lowercased only — https://dom.spec.whatwg.org/#dom-element-getattribute", () => {
+  // Names stored as-is through setAttributeNS (no lowercasing), each with its own value.
+  const stored = ["Éx", "éx", "xÉx", "key", "Key"];
+  // Non-ASCII before, after and around the ASCII capitals; U+212A KELVIN SIGN must not become "k".
+  const queries = ["Éx", "ÉX", "éX", "xÉX", "KEY", "KEY", "Key"];
+
+  function withStored(w: AnyWindow) {
+    const el = w.document.createElement("div");
+    for (const name of stored) el.setAttributeNS(null, name, `v:${name}`);
+    return el;
+  }
+
+  const operations: [string, (w: AnyWindow, q: string) => unknown][] = [
+    [
+      "getAttribute step 1 lowercases ASCII only before step 2 looks the name up",
+      (w, q) => withStored(w).getAttribute(q),
+    ],
+    ["hasAttribute step 1 lowercases ASCII only", (w, q) => withStored(w).hasAttribute(q)],
+    [
+      "getAttributeNode lowercases ASCII only (https://dom.spec.whatwg.org/#dom-element-getattributenode)",
+      (w, q) => withStored(w).getAttributeNode(q)?.value ?? null,
+    ],
+    [
+      "removeAttribute removes only the attribute whose name is the ASCII-lowercased query (https://dom.spec.whatwg.org/#dom-element-removeattribute)",
+      (w, q) => {
+        const el = withStored(w);
+        el.removeAttribute(q);
+        return el.getAttributeNames();
+      },
+    ],
+    [
+      "setAttribute step 2 stores the ASCII-lowercased name (https://dom.spec.whatwg.org/#dom-element-setattribute)",
+      (w, q) => {
+        const el = w.document.createElement("div");
+        el.setAttribute(q, "v");
+        return el.getAttributeNames();
+      },
+    ],
+    [
+      "toggleAttribute step 2 adds the ASCII-lowercased name (https://dom.spec.whatwg.org/#dom-element-toggleattribute)",
+      (w, q) => {
+        const el = w.document.createElement("div");
+        el.toggleAttribute(q);
+        return el.getAttributeNames();
+      },
+    ],
+  ];
+
+  for (const [name, op] of operations) {
+    differential(name, (w) => queries.map((q) => [q, op(w, q)]));
+  }
 });
 
 describe("toggleAttribute — https://dom.spec.whatwg.org/#dom-element-toggleattribute", () => {
@@ -704,96 +853,4 @@ describe("change an attribute to the same value — https://dom.spec.whatwg.org/
       typeAfter,
     };
   });
-
-  differential(
-    "getAttribute, hasAttribute, removeAttribute, and setAttribute fast paths handle presence flags, namespaces, style sync, and case sensitivity",
-    (w) => {
-      const d = w.document;
-      const htmlEl = d.createElement("div");
-      htmlEl.setAttribute("class", "a b");
-      htmlEl.setAttribute("aria-label", "hello");
-      htmlEl.setAttribute("data-id", "42");
-      htmlEl.setAttribute("role", "button");
-      htmlEl.setAttributeNS("http://example.com", "aria-ns:bar", "ns-aria");
-      htmlEl.setAttributeNS("http://example.com", "data-ns:baz", "ns-data");
-      htmlEl.setAttributeNS("http://example.com", "p:class", "ns-class");
-
-      const htmlReads = [
-        htmlEl.getAttribute("CLASS"),
-        htmlEl.hasAttribute("CLASS"),
-        htmlEl.getAttribute("ARIA-LABEL"),
-        htmlEl.hasAttribute("ARIA-HIDDEN"),
-        htmlEl.getAttribute("DATA-ID"),
-        htmlEl.getAttribute("aria-ns:bar"),
-        htmlEl.hasAttribute("aria-ns:bar"),
-        htmlEl.getAttribute("data-ns:baz"),
-        htmlEl.getAttribute("p:class"),
-        htmlEl.getAttribute("tabindex"),
-        htmlEl.hasAttribute("inert"),
-        htmlEl.hasAttribute("hidden"),
-      ];
-
-      // Removing a prefixed aria-ns:bar must still find it even without F_ARIA_ATTRS.
-      const onlyPrefixed = d.createElement("span");
-      onlyPrefixed.setAttributeNS("http://example.com", "aria-x:y", "v1");
-      onlyPrefixed.setAttributeNS("http://example.com", "data-x:y", "v2");
-      const beforePrefixedRemove = [
-        onlyPrefixed.hasAttribute("aria-x:y"),
-        onlyPrefixed.getAttribute("aria-x:y"),
-        onlyPrefixed.hasAttribute("data-x:y"),
-        onlyPrefixed.getAttribute("data-x:y"),
-      ];
-      onlyPrefixed.removeAttribute("aria-x:y");
-      onlyPrefixed.removeAttribute("data-x:y");
-      const afterPrefixedRemove = [onlyPrefixed.hasAttribute("aria-x:y"), onlyPrefixed.hasAttribute("data-x:y")];
-
-      // SVG / XML elements do NOT lowercase attribute names.
-      const svgEl = d.createElementNS("http://www.w3.org/2000/svg", "rect");
-      svgEl.setAttribute("ARIA-LABEL", "upper");
-      svgEl.setAttribute("CLASS", "upper-cls");
-      svgEl.setAttribute("DATA-TEST", "upper-data");
-      const svgReads = [
-        svgEl.getAttribute("ARIA-LABEL"),
-        svgEl.getAttribute("aria-label"),
-        svgEl.hasAttribute("ARIA-LABEL"),
-        svgEl.hasAttribute("aria-label"),
-        svgEl.getAttribute("CLASS"),
-        svgEl.getAttribute("class"),
-        svgEl.getAttribute("DATA-TEST"),
-        svgEl.getAttribute("data-test"),
-      ];
-      svgEl.removeAttribute("ARIA-LABEL");
-      svgEl.removeAttribute("class");
-      const svgAfterRemove = [svgEl.hasAttribute("ARIA-LABEL"), svgEl.hasAttribute("CLASS")];
-
-      // Lazy inline style sync for hasAttribute vs getAttribute.
-      const styled = d.createElement("div");
-      const styleBefore = [styled.hasAttribute("style"), styled.getAttribute("style")];
-      styled.style.color = "red";
-      const styleDirty = [styled.hasAttribute("style"), styled.hasAttribute("STYLE"), styled.getAttribute("style")];
-      styled.style.color = "";
-      const styleCleared = [styled.hasAttribute("style"), styled.getAttribute("style")];
-
-      // Fast append/update for class keeps classList synchronized.
-      const cls = d.createElement("div");
-      const list = cls.classList;
-      cls.setAttribute("class", "one two");
-      const listAfterSet = [...list];
-      cls.setAttribute("class", "three");
-      const listAfterUpdate = [...list];
-
-      return {
-        htmlReads,
-        beforePrefixedRemove,
-        afterPrefixedRemove,
-        svgReads,
-        svgAfterRemove,
-        styleBefore,
-        styleDirty,
-        styleCleared,
-        listAfterSet,
-        listAfterUpdate,
-      };
-    },
-  );
 });

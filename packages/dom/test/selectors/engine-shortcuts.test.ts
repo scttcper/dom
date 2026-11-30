@@ -4,10 +4,16 @@
  *
  * Specs:
  *   DOM §4.2.6 querySelectorAll — https://dom.spec.whatwg.org/#dom-parentnode-queryselectorall
- *   DOM §4.9 Element.matches — https://dom.spec.whatwg.org/#dom-element-matches
+ *   DOM §4.2.6 querySelector — https://dom.spec.whatwg.org/#dom-parentnode-queryselector
+ *   DOM §4.2.6 scope-match a selectors string — https://dom.spec.whatwg.org/#scope-match-a-selectors-string
+ *   DOM §4.9 Element.matches / closest — https://dom.spec.whatwg.org/#dom-element-matches,
+ *     https://dom.spec.whatwg.org/#dom-element-closest
+ *   Selectors 4 §6 attribute selectors — https://drafts.csswg.org/selectors-4/#attribute-selectors
+ *   Selectors 4 §3.3 selector lists — https://drafts.csswg.org/selectors-4/#grouping
  *   Selectors 4 §17 matching a selector — https://drafts.csswg.org/selectors-4/#match-a-selector-against-an-element
  *   Selectors 4 §16 combinators — https://drafts.csswg.org/selectors-4/#combinators
  *   HTML §4.16.2 case-sensitivity of selectors — https://html.spec.whatwg.org/#case-sensitivity-of-selectors
+ *   HTML §4.16.3 pseudo-classes — https://html.spec.whatwg.org/#pseudo-classes
  *
  * Sources of the techniques: WebKit SelectorFilter (ancestor hashes,
  * https://github.com/WebKit/WebKit/blob/main/Source/WebCore/css/SelectorFilter.h), WebKit
@@ -349,6 +355,24 @@ describe("differential: the same selectors on jsdom", () => {
     ":is(h2,p).label,div",
     "ul li:not(.odd), a",
     "#app :is(span,button)",
+    // Type selectors, namespaces and selector lists (Element.matches / closest cases below).
+    "h1, h2, h3",
+    'button, h2, [role="heading"]',
+    "body > div, main > div, aside > div",
+    "DIV",
+    "Main span",
+    "|div",
+    "*|div",
+    "div::before",
+    "div:nth-child(2)",
+    // Attribute names and values (attribute selectors cases below).
+    '[ROLE~="heading"]',
+    '[role~=""]',
+    '[role~="heading x"]',
+    '[class~="item"]',
+    '[type="TEXT"]',
+    '[type="text" s]',
+    '[TYPE="CHECKBOX" i]',
   ];
   test.each(selectors)("%s", (sel) => {
     const jsdom = new JSDOM(`<!doctype html><body>${fixture}</body>`).window.document;
@@ -364,8 +388,8 @@ describe("differential: the same selectors on jsdom", () => {
   });
 });
 
-describe("Element.matches / closest tag shortcuts, attrTestFn, and tagDispatch edge cases", () => {
-  test("matches() bareTag and subjectTag handle HTML, uppercase HTML NS, SVG/XML, namespaces, and pseudo-elements", () => {
+describe("Element.matches() and closest() — https://dom.spec.whatwg.org/#dom-element-matches", () => {
+  test("type selectors match HTML elements in any ASCII case and other elements only as written; |type needs a null namespace; pseudo-elements never match; repeated calls agree (https://dom.spec.whatwg.org/#dom-element-closest, https://html.spec.whatwg.org/#case-sensitivity-of-selectors)", () => {
     const win = createWindow({ html: "<!doctype html><body></body>" });
     const d = win.document as AnyEl;
 
@@ -413,8 +437,10 @@ describe("Element.matches / closest tag shortcuts, attrTestFn, and tagDispatch e
       expect(span.matches("div:nth-child(1)")).toBe(false);
     }
   });
+});
 
-  test("attrTestFn and FAST_ATTR handle prefix flags, case-sensitivity, ~= tokens, and lazy dirty styles", () => {
+describe("attribute selectors — https://drafts.csswg.org/selectors-4/#attribute-selectors", () => {
+  test("names are lowercased for HTML elements only, [type] values compare ASCII case-insensitively on HTML elements only, ~= matches one whitespace-separated token, and [style] sees the serialized inline style (https://html.spec.whatwg.org/#case-sensitivity-of-selectors)", () => {
     const win = createWindow({ html: "<!doctype html><body></body>" });
     const d = win.document as AnyEl;
 
@@ -469,8 +495,10 @@ describe("Element.matches / closest tag shortcuts, attrTestFn, and tagDispatch e
     expect(btn.matches('[style~="red;"]')).toBe(true);
     expect(d.querySelector('[style="color: red;"]')).toBe(btn);
   });
+});
 
-  test("tagDispatch and compoundFn preserve volatile state dependencies and match HTML + SVG elements", () => {
+describe("selector lists — https://drafts.csswg.org/selectors-4/#grouping", () => {
+  test("an element matches a list when it matches any member, HTML or SVG; :focus and :disabled rules in a list apply and stop applying with the state (https://html.spec.whatwg.org/#pseudo-classes)", () => {
     const win = createWindow({
       html: `<!doctype html>
         <style>
@@ -509,8 +537,10 @@ describe("Element.matches / closest tag shortcuts, attrTestFn, and tagDispatch e
     b.className = "";
     expect(win.getComputedStyle(b).color).not.toBe("rgb(255, 0, 0)");
   });
+});
 
-  test("idRootFor and indexedDescendantById stay accurate across lazy index rebuilds and shadow roots", () => {
+describe("querySelector — https://dom.spec.whatwg.org/#dom-parentnode-queryselector", () => {
+  test("an ID compound finds elements of the root's own tree only (shadow-tree IDs from the shadow root, not the document), also after the document's IDs are replaced in bulk (https://dom.spec.whatwg.org/#scope-match-a-selectors-string)", () => {
     const win = createWindow({ html: "<!doctype html><body><div id='app'></div></body>" });
     const d = win.document as AnyEl;
     const app = d.getElementById("app");
@@ -530,7 +560,7 @@ describe("Element.matches / closest tag shortcuts, attrTestFn, and tagDispatch e
       row.innerHTML = `<span class="v">${i}</span>`;
       app.append(row);
     }
-    expect(d.querySelector("#r-42 .v")?.textContent).toBe("42");
+    expect(d.querySelector("#r-42 .v").textContent).toBe("42");
     app.replaceChildren();
     expect(d.querySelector("#r-42 .v")).toBeNull();
   });

@@ -8,6 +8,7 @@
  *   - ensure pre-insertion validity: https://dom.spec.whatwg.org/#concept-node-ensure-pre-insertion-validity
  *   - pre-insert / append: https://dom.spec.whatwg.org/#concept-node-pre-insert
  *     (append: https://dom.spec.whatwg.org/#concept-node-append)
+ *   - insert (steps 6–8: previousSibling and the parent's tree mutation record): https://dom.spec.whatwg.org/#concept-node-insert
  *   - replace all: https://dom.spec.whatwg.org/#concept-node-replace-all
  *   - converting nodes into a node: https://dom.spec.whatwg.org/#converting-nodes-into-a-node
  *   - ParentNode: https://dom.spec.whatwg.org/#interface-parentnode
@@ -150,6 +151,54 @@ describe("pre-insert and append — https://dom.spec.whatwg.org/#concept-node-pr
       };
     },
   );
+});
+
+/**
+ * Not differential: jsdom runs `disconnectedCallback` when insertBefore's [CEReactions] scope ends,
+ * after the record was queued, so it has no record at all. We run it when the connected removal
+ * inside adopt ends (docs/deviations.md, custom element reactions), so the first observer can be
+ * registered between step 6 and step 8, and the record step 8 then queues must still carry the
+ * previousSibling of step 6.
+ */
+describe("insert — https://dom.spec.whatwg.org/#concept-node-insert", () => {
+  /** `dst` holds <i><b>; `x-mover`'s disconnectedCallback registers the first observer, on `dst`. */
+  function moverWindow(sourceHTML: string) {
+    const window = createWindow() as AnyWindow;
+    onTestFinished(() => window.close());
+    const d = window.document;
+    d.body.innerHTML = `${sourceHTML}<div id=dst><i></i><b></b></div>`;
+    const dst = d.getElementById("dst");
+    const state = { window, dst, mo: null as AnyWindow };
+    window.customElements.define(
+      "x-mover",
+      class extends window.HTMLElement {
+        disconnectedCallback() {
+          state.mo = new window.MutationObserver(() => {});
+          state.mo.observe(dst, { childList: true });
+        }
+      },
+    );
+    onTestFinished(() => state.mo?.disconnect());
+    return state;
+  }
+
+  test("step 6: previousSibling is captured before the node is adopted, even when adoption registers the first observer", () => {
+    const state = moverWindow("<div id=src><x-mover></x-mover></div>");
+    const { dst } = state;
+    dst.insertBefore(state.window.document.querySelector("x-mover"), dst.lastChild);
+    expect(records(state.mo)).toEqual([["div#dst", "x-mover", "", "i", "b"]]);
+  });
+
+  test("step 6 with a fragment: previousSibling is captured after step 4.1 removed the children, which can register the first observer", () => {
+    // A shadow root is a DocumentFragment whose children are connected, so removing them in
+    // step 4.1 runs x-mover's disconnectedCallback inside insert.
+    const state = moverWindow("<div id=host></div>");
+    const root = state.window.document.getElementById("host").attachShadow({ mode: "open" });
+    root.innerHTML = "<x-mover></x-mover><s></s>";
+    const { dst } = state;
+    dst.insertBefore(root, dst.lastChild);
+    expect(records(state.mo)).toEqual([["div#dst", "x-mover,s", "", "i", "b"]]);
+  });
 });
 
 describe("converting nodes into a node — https://dom.spec.whatwg.org/#converting-nodes-into-a-node", () => {

@@ -14,7 +14,15 @@
 // Overlay transitions do not exist, so "request an element to be removed from the top layer"
 // removes it immediately.
 
-import { ELEMENT_NODE, F_CONNECTED, F_HAS_SHADOW, F_SHADOW_ROOT, HTML_NS } from "../nodes/constants.ts";
+import {
+  ELEMENT_NODE,
+  F_ATTR_HOOK,
+  F_CONNECT_HOOK,
+  F_CONNECTED,
+  F_HAS_SHADOW,
+  F_SHADOW_ROOT,
+  HTML_NS,
+} from "../nodes/constants.ts";
 import type { NodeImpl } from "../nodes/NodeImpl.ts";
 import type { Document } from "../nodes/Document.ts";
 import type { Element } from "../nodes/Element.ts";
@@ -619,8 +627,11 @@ export function showPopover(el: NodeImpl, throwExceptions: boolean, source: Node
   // 19.
   if (effectiveType === P_HINT && ancestor !== null && popovers.get(ancestor)?.openedMode === P_AUTO)
     s.hintStackParent = ancestor;
-  // 20-22.
+  // 20-22. A showing popover needs HTMLElement's removing steps and popover attribute change steps
+  // (https://html.spec.whatwg.org/#the-popover-attribute:html-element-removing-steps), whichever
+  // caller showed it (showPopover, togglePopover, popovertarget or command invokers).
   r.showing = true;
+  el.flags |= F_CONNECT_HOOK | F_ATTR_HOOK;
   // 23.
   popoverFocusingSteps(el);
   // 24.

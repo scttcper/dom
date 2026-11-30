@@ -9,6 +9,9 @@
  *   - assign slottables / signal a slot change — https://dom.spec.whatwg.org/#assign-slotables
  *   - getRootNode — https://dom.spec.whatwg.org/#dom-node-getrootnode
  *   - get the parent (event path through slots) — https://dom.spec.whatwg.org/#get-the-parent
+ *   - getElementById (scoped to the node's own tree) — https://dom.spec.whatwg.org/#dom-nonelementparentnode-getelementbyid
+ *   - ensure pre-insertion validity (host-including inclusive ancestor) — https://dom.spec.whatwg.org/#concept-node-ensure-pre-insertion-validity,
+ *     https://dom.spec.whatwg.org/#concept-tree-host-including-inclusive-ancestor
  * HTML Standard: assignedNodes()/assign() — https://html.spec.whatwg.org/#the-slot-element
  */
 import { beforeEach, describe, expect, test } from "vitest";
@@ -213,8 +216,10 @@ describe("slot assignment — https://dom.spec.whatwg.org/#assign-slotables", ()
     el.dispatchEvent(new Event("ping", { bubbles: true, composed: true }));
     expect(path).toEqual(["span", "slot", "#shadow-root", "div"]);
   });
+});
 
-  test("lazy id index enforces shadow-tree upper-boundary encapsulation and detached host cycle checks", () => {
+describe("getElementById in shadow trees — https://dom.spec.whatwg.org/#dom-nonelementparentnode-getelementbyid", () => {
+  test("the document's getElementById and querySelector never return an element in a shadow tree, the shadow root's do, with or without a light-tree element of the same ID", () => {
     const host = document.createElement("div");
     document.body!.append(host);
     const sr = host.attachShadow({ mode: "open" });
@@ -238,10 +243,13 @@ describe("slot assignment — https://dom.spec.whatwg.org/#assign-slotables", ()
     light.remove();
     expect(document.getElementById("shadow-only")).toBeNull();
     expect(sr.getElementById("shadow-only")).toBe(inner);
+  });
+});
 
-    // Host-including ancestor cycle check on a detached shadow root.
+describe("ensure pre-insertion validity — https://dom.spec.whatwg.org/#concept-node-ensure-pre-insertion-validity", () => {
+  test("step 2: a detached shadow root rejects its own host, a host-including inclusive ancestor (https://dom.spec.whatwg.org/#concept-tree-host-including-inclusive-ancestor)", () => {
     const detachedHost = document.createElement("div");
     const detachedSR = detachedHost.attachShadow({ mode: "open" });
-    expect(() => detachedSR.append(detachedHost)).toThrow(/ancestor|HierarchyRequestError/i);
+    expect(() => detachedSR.append(detachedHost)).toThrow(expect.objectContaining({ name: "HierarchyRequestError" }));
   });
 });

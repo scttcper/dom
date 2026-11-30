@@ -421,9 +421,9 @@ export function insert(node: NodeImpl, parent: NodeImpl, child: NodeImpl | null,
   // Step 2: live range boundary points after the insertion point move right by count.
   if (liveRangeCount !== 0 && child !== null && (parent.flags & F_RANGE) !== 0) rangesAfterInsert(parent, child, count);
 
-  // Step 6: previousSibling (only needed when queuing a mutation record).
-  const previousSibling =
-    !suppressObservers && activeObservers !== 0 ? (child === null ? parent.last : child.prev) : null;
+  // Step 6: previousSibling. Captured unconditionally: adopting `node` below can run custom element
+  // reactions that register the first observer before step 8 queues the record.
+  const previousSibling = child === null ? parent.last : child.prev;
   const doc = parent.doc;
   const connected = (parent.flags & F_CONNECTED) !== 0;
 

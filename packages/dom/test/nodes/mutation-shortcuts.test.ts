@@ -21,6 +21,9 @@
  *   - live ranges: https://dom.spec.whatwg.org/#concept-live-range
  *   - Element.className / classList: https://dom.spec.whatwg.org/#dom-element-classname
  *   - get an attribute by namespace and local name: https://dom.spec.whatwg.org/#concept-element-attributes-get-by-namespace
+ *   - ensure pre-insertion validity (step 2, host-including inclusive ancestor): https://dom.spec.whatwg.org/#concept-node-ensure-pre-insertion-validity,
+ *     https://dom.spec.whatwg.org/#concept-tree-host-including-inclusive-ancestor
+ *   - getElementById: https://dom.spec.whatwg.org/#dom-nonelementparentnode-getelementbyid
  * HTML Standard
  *   - document base URL: https://html.spec.whatwg.org/#document-base-url
  *   - input type states and value sanitization: https://html.spec.whatwg.org/#value-sanitization-algorithm
@@ -547,7 +550,7 @@ describe("append, replace all and fragment insertion with nothing watching — h
   });
 
   differential(
-    "lazy id index stays accurate across bulk churn, duplicate ids, dynamic mutations, and document adoption",
+    "getElementById returns the first element in tree order with the ID after bulk appends, replaceChildren, duplicate IDs moved or renamed, a namespaced id attribute, and adoption into another document (https://dom.spec.whatwg.org/#dom-nonelementparentnode-getelementbyid)",
     (w) => {
       const d = w.document;
       const box = d.createElement("div");
@@ -614,9 +617,12 @@ describe("append, replace all and fragment insertion with nothing watching — h
     },
   );
 
-  differential("ancestor cycle check still rejects template.content.append(template) on detached roots", (w) => {
-    const d = w.document;
-    const tpl = d.createElement("template");
-    return tryName(() => tpl.content.append(tpl));
-  });
+  differential(
+    "ensure pre-insertion validity step 2: a template cannot be appended to its own content, a detached root it is a host-including inclusive ancestor of (https://dom.spec.whatwg.org/#concept-node-ensure-pre-insertion-validity)",
+    (w) => {
+      const d = w.document;
+      const tpl = d.createElement("template");
+      return tryName(() => tpl.content.append(tpl));
+    },
+  );
 });

@@ -13,7 +13,7 @@ import { ceActive } from "../nodes/create.ts";
 import type { Document } from "../nodes/Document.ts";
 import type { NodeImpl } from "../nodes/NodeImpl.ts";
 import { asciiLowercase, removeAttribute, setAttribute } from "../nodes/attributes.ts";
-import { F_ATTR_HOOK, F_CONNECT_HOOK, F_CONTENTEDITABLE_ATTR, F_CUSTOM, F_FACE, HTML_NS } from "../nodes/constants.ts";
+import { F_CONNECT_HOOK, F_CONTENTEDITABLE_ATTR, F_CUSTOM, F_FACE, HTML_NS } from "../nodes/constants.ts";
 import {
   faceStateMaybeChanged,
   internalsCheckValidity,
@@ -329,9 +329,7 @@ export class HTMLElement extends Element {
 
   /** https://html.spec.whatwg.org/#dom-showpopover */
   showPopover(options?: { source?: HTMLElement }): void {
-    const impl = this[$impl];
-    impl.flags |= F_CONNECT_HOOK | F_ATTR_HOOK;
-    showPopover(impl, true, popoverSource(options));
+    showPopover(this[$impl], true, popoverSource(options));
   }
 
   /** https://html.spec.whatwg.org/#dom-hidepopover */
@@ -350,7 +348,6 @@ export class HTMLElement extends Element {
       source = popoverSource(options);
     } else if (options !== undefined && options !== null) force = Boolean(options);
     const impl = this[$impl];
-    impl.flags |= F_CONNECT_HOOK | F_ATTR_HOOK;
     const showingNow = isPopoverShowing(impl);
     // 5-7.
     if (showingNow && force !== true) hidePopover(impl, true, true, true, null);

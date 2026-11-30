@@ -65,7 +65,10 @@ export function removeFromElementIndex(index: ElementIndex, key: string, el: Nod
   }
 }
 
-/** ASCII-lowercase without allocating when the input is already lowercase (the common case). */
+/**
+ * https://infra.spec.whatwg.org/#ascii-lowercase, without allocating when the input has no ASCII
+ * upper alpha (the common case).
+ */
 export function asciiLowercase(s: string): string {
   const len = s.length;
   for (let i = 0; i < len; i++) {
@@ -75,17 +78,14 @@ export function asciiLowercase(s: string): string {
   return s;
 }
 
+/** `s` with its first ASCII upper alpha at `start`: everything before it is kept as is. */
 function asciiLowercaseFrom(s: string, start: number): string {
-  // String.prototype.toLowerCase is Unicode-aware ("Ç" → "ç"); the DOM wants ASCII only.
-  let ascii = true;
+  // String.prototype.toLowerCase is Unicode-aware ("Ç" → "ç", U+212A KELVIN SIGN → "k"); the DOM
+  // wants ASCII only, so it may only lowercase a string that is ASCII from its first code unit.
+  let bits = 0;
   const len = s.length;
-  for (let i = start; i < len; i++) {
-    if (s.charCodeAt(i) >= 0x80) {
-      ascii = false;
-      break;
-    }
-  }
-  if (ascii) return s.toLowerCase();
+  for (let i = 0; i < len; i++) bits |= s.charCodeAt(i);
+  if (bits < 0x80) return s.toLowerCase();
   let out = s.slice(0, start);
   for (let i = start; i < len; i++) {
     const c = s.charCodeAt(i);

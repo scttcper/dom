@@ -35,6 +35,7 @@ import {
   TK_WHITESPACE,
   isWhitespace,
 } from "../css/tokenizer.ts";
+import { asciiLowercase } from "../nodes/attributes.ts";
 
 // --- tokens ------------------------------------------------------------------------------
 // https://drafts.csswg.org/css-syntax-3/#tokenizer-definitions
@@ -83,12 +84,12 @@ export function tokenize(src: string): Token[] {
   }
 }
 
+/**
+ * https://infra.spec.whatwg.org/#ascii-lowercase for keywords (pseudo-class names, flags, units):
+ * `toLowerCase()` would also fold U+212A KELVIN SIGN into "k" and accept `:LIN\u212A` as `:link`.
+ */
 export function asciiLower(s: string): string {
-  for (let i = 0; i < s.length; i++) {
-    const c = s.charCodeAt(i);
-    if (c >= 65 && c <= 90) return s.toLowerCase();
-  }
-  return s;
+  return asciiLowercase(s);
 }
 
 // --- AST ---------------------------------------------------------------------------------
