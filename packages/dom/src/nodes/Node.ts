@@ -43,6 +43,7 @@ import { replaceData } from "./character-data.ts";
 import { liveRangeCount, rangesNormalizeMerge } from "../traversal/live.ts";
 import { nodeGetTheParent } from "../events/dispatch.ts";
 import { inspectNode } from "./inspect.ts";
+import { argumentsRequired } from "../webidl-runtime.ts";
 import { XML_NS, XMLNS_NS } from "./constants.ts";
 import { $childNodes, $host, $impl, $owner, $record } from "../keys.ts";
 import { F_STYLE_DIRTY } from "./constants.ts";
@@ -326,8 +327,15 @@ export abstract class Node extends EventTarget {
     return cloneNode(this[$impl], this[$impl].doc, deep).node;
   }
 
+  /**
+   * https://dom.spec.whatwg.org/#dom-node-isequalnode — `Node?` arguments here, in contains and
+   * in insertBefore take undefined as null (https://webidl.spec.whatwg.org/#js-to-nullable step 3),
+   * but are still required: a missing one throws (https://webidl.spec.whatwg.org/#dfn-overload-resolution-algorithm).
+   * The arity check only runs when the argument is undefined.
+   */
   isEqualNode(other: Node | null): boolean {
-    return other !== null && isEqualNode(this[$impl], other[$impl]);
+    if (other === undefined && arguments.length < 1) argumentsRequired("isEqualNode", "Node", 1, 0);
+    return other != null && isEqualNode(this[$impl], other[$impl]);
   }
 
   isSameNode(other: Node | null): boolean {
@@ -378,7 +386,8 @@ export abstract class Node extends EventTarget {
 
   /** https://dom.spec.whatwg.org/#dom-node-contains */
   contains(other: Node | null): boolean {
-    return this === other || (other !== null && isInclusiveAncestor(this[$impl], other[$impl]));
+    if (other === undefined && arguments.length < 1) argumentsRequired("contains", "Node", 1, 0);
+    return this === other || (other != null && isInclusiveAncestor(this[$impl], other[$impl]));
   }
 
   /** https://dom.spec.whatwg.org/#dom-node-lookupprefix */
@@ -401,7 +410,8 @@ export abstract class Node extends EventTarget {
   }
 
   insertBefore<T extends Node>(node: T, child: Node | null): T {
-    preInsert(node[$impl], this[$impl], child === null ? null : child[$impl]);
+    if (child === undefined && arguments.length < 2) argumentsRequired("insertBefore", "Node", 2, arguments.length);
+    preInsert(node[$impl], this[$impl], child == null ? null : child[$impl]);
     return node;
   }
 
