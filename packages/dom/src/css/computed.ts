@@ -84,7 +84,7 @@ let table: IndexGetterTable | null = null;
 /** Marker for unsupported pseudo-elements: an empty declaration (https://drafts.csswg.org/cssom/#dom-window-getcomputedstyle step 4). */
 const INVALID = "\0invalid";
 
-function customNames(el: NodeImpl, pseudo: string | null): string[] {
+function customNames(el: NodeImpl, pseudo: string | null): readonly string[] {
   return customPropertyNames(el, pseudo);
 }
 

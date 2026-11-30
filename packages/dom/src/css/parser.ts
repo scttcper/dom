@@ -259,6 +259,8 @@ export class CSSParser {
   declare valueOtherCount: number;
   /** Leave a flat block of a qualified rule unparsed (RawRule.lazy); false parses every block now. */
   declare lazyBlocks: boolean;
+  /** False if any rule, block or comment reached EOF unclosed (unsafe for incremental chunk append). */
+  declare cleanEnd: boolean;
 
   constructor(src: string) {
     this.src = src;
@@ -272,6 +274,7 @@ export class CSSParser {
     this.valueHasBlock = false;
     this.valueOtherCount = 0;
     this.lazyBlocks = true;
+    this.cleanEnd = true;
   }
 
   advance(): number {
@@ -310,7 +313,10 @@ export class CSSParser {
     stack.push(closerFor(opener));
     while (stack.length > base) {
       const type = this.t.next();
-      if (type === TK_EOF) break;
+      if (type === TK_EOF) {
+        this.cleanEnd = false;
+        break;
+      }
       if (type === stack[stack.length - 1]) {
         stack.pop();
       } else if (type === TK_FUNCTION || type === TK_LPAREN || type === TK_LBRACKET || type === TK_LBRACE) {
@@ -355,6 +361,7 @@ export class CSSParser {
     while (true) {
       const type = this.advance();
       if (type === TK_SEMICOLON || type === TK_EOF) {
+        if (type === TK_EOF) this.cleanEnd = false;
         return new RawRule(
           RULE_AT,
           name,
@@ -400,7 +407,10 @@ export class CSSParser {
     let preludeEnd = -1;
     while (true) {
       const type = this.advance();
-      if (type === TK_EOF) return null;
+      if (type === TK_EOF) {
+        this.cleanEnd = false;
+        return null;
+      }
       if (type === TK_RBRACE) {
         if (nested) {
           this.reconsume();
@@ -443,7 +453,10 @@ export class CSSParser {
   consumeBlockContents(rule: RawRule): void {
     while (true) {
       const type = this.advance();
-      if (type === TK_EOF || type === TK_RBRACE) return;
+      if (type === TK_EOF || type === TK_RBRACE) {
+        if (type === TK_EOF) this.cleanEnd = false;
+        return;
+      }
       if (type === TK_WHITESPACE || type === TK_SEMICOLON) continue;
       if (type === TK_AT_KEYWORD) {
         const r = this.consumeAtRule(true);
@@ -550,9 +563,12 @@ export class CSSParser {
   }
 }
 
-/** https://drafts.csswg.org/css-syntax-3/#parse-stylesheet */
-export function parseStylesheet(src: string): RawRule[] {
-  return new CSSParser(src).parseStylesheet();
+/** https://drafts.csswg.org/css-syntax-3/#parse-stylesheet, also reporting whether every rule/block/comment closed cleanly before EOF. */
+export function parseStylesheetClean(src: string): { rules: RawRule[]; cleanEnd: boolean } {
+  const p = new CSSParser(src);
+  const rules = p.parseStylesheet();
+  const cleanEnd = p.cleanEnd && !p.t.unclosedComment;
+  return { rules, cleanEnd };
 }
 
 /**

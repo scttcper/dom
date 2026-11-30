@@ -30,7 +30,9 @@ permissions:
 
 jobs:
   compare:
-    runs-on: ubuntu-latest
+    # arm64, like the machines this is developed and measured on. There is no `-latest` alias for
+    # arm runners: bump the version when a new Ubuntu image ships.
+    runs-on: ubuntu-26.04-arm
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

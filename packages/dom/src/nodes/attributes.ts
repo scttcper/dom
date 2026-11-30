@@ -8,6 +8,7 @@ import {
   F_CONTENTEDITABLE_ATTR,
   F_DATA_ATTRS,
   F_HAS_STYLE_ATTR,
+  F_HIDDEN_OR_POPOVER,
   F_HTML,
   F_FORM_ATTR,
   F_INERT_ATTR,
@@ -31,6 +32,7 @@ import {
   $externalFormNames,
   $benign,
   $controlNamesVersion,
+  $disabledFieldsetSeen,
   $formAttrSeen,
   $formControlsVersion,
   $labelsVersion,
@@ -39,6 +41,7 @@ import {
   $style,
   $version,
 } from "../keys.ts";
+import { T } from "./tags.ts";
 
 /** Connected elements keyed by an attribute value. Allocate a list only when a key is shared. */
 export type ElementIndex = Map<string, NodeImpl | NodeImpl[]>;
@@ -221,6 +224,12 @@ export function prefixFlag(localName: string): number {
     case 5:
       if (localName === "inert") return F_INERT_ATTR;
       break;
+    case 6:
+      if (localName === "hidden") return F_HIDDEN_OR_POPOVER;
+      break;
+    case 7:
+      if (localName === "popover") return F_HIDDEN_OR_POPOVER;
+      break;
     case 8:
       if (localName === "tabindex") return F_TABINDEX_ATTR;
       break;
@@ -319,6 +328,9 @@ function addRecord(el: NodeImpl, a: AttrRecord, flag = prefixFlag(a.localName)):
   if (flag !== 0) {
     el.flags |= flag;
     if (flag === F_FORM_ATTR) el.doc[$formAttrSeen] = true;
+  }
+  if (el.tag === T.fieldset && a.localName === "disabled" && (a.rare === null || a.rare.ns === null)) {
+    el.doc[$disabledFieldsetSeen] = true;
   }
   const attrs = el.attrs;
   if (attrs === null) {
@@ -577,6 +589,8 @@ export function setAttributesDetached(el: NodeImpl, names: string[], values: str
     else if (localName === "style" && value !== "" && (flags & F_HAS_STYLE_ATTR) === 0) {
       flags |= F_HAS_STYLE_ATTR;
       noteInlineStyle(el.doc, 1);
+    } else if (el.tag === T.fieldset && localName === "disabled") {
+      el.doc[$disabledFieldsetSeen] = true;
     }
   }
   el.flags = flags;
@@ -584,15 +598,26 @@ export function setAttributesDetached(el: NodeImpl, names: string[], values: str
   el.attrs = list;
 }
 
-const EMPTY: string[] = [];
+const EMPTY: readonly string[] = [];
+// Only strings are retained: Tailwind/utility-class components repeat identical 10-25 class strings across many elements.
+const classTokenCache = new Map<string, readonly string[]>();
 
 /** Class attribute split on ASCII whitespace, cached until the class attribute changes. */
-export function classTokens(el: NodeImpl): string[] {
+export function classTokens(el: NodeImpl): readonly string[] {
   let c = el.classes;
   if (c !== null) return c;
   const value = attr(el, "class");
-  if (value === null || value === "") c = EMPTY;
-  else c = splitOnAsciiWhitespace(value);
+  if (value === null || value === "") {
+    c = EMPTY;
+  } else {
+    let cached = classTokenCache.get(value);
+    if (cached === undefined) {
+      cached = splitOnAsciiWhitespace(value);
+      if (classTokenCache.size >= 2048) classTokenCache.clear();
+      classTokenCache.set(value, cached);
+    }
+    c = cached;
+  }
   el.classes = c;
   return c;
 }

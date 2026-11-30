@@ -125,7 +125,7 @@ export class NodeImpl {
   /** Element id attribute value ("" when absent) — mirrored for the id index and `#id` selectors. */
   declare id: string;
   /** Lazily split class attribute tokens (null = not computed / invalidated). */
-  declare classes: string[] | null;
+  declare classes: readonly string[] | null;
   /**
    * Per-node cache slot for subsystems (aria role/name caches, computed style). Always an
    * object of class `NodeCache` or null so the field stays monomorphic. See nodes/cache.ts.

@@ -112,9 +112,8 @@ describe("named getters of a computed declaration — https://drafts.csswg.org/c
 });
 
 describe("answers without a style record equal the full cascade's — https://drafts.csswg.org/css-cascade-5/#cascading", () => {
-  // Rules that match no element. `all` and the four hot properties make the rule index report
-  // every hot property as declared, and more `display: none` rules than it lists individually
-  // (MAX_HOT_RULES in css/cascade.ts) send the display question to the cascade as well.
+  // These rules populate the hot-property buckets without changing computed values.
+  // The unmatched shadow sheet in fixture() forces the full cascade.
   const FULL_CASCADE =
     ".ctrl-dom-never-matches { all: unset; display: none; visibility: hidden; pointer-events: none; opacity: 0 }" +
     Array.from({ length: 40 }, (_, i) => `.ctrl-dom-never-matches-${i} { display: none }`).join("");
@@ -186,6 +185,12 @@ describe("answers without a style record equal the full cascade's — https://dr
     if (css !== "") document.head.appendChild(document.createElement("style")).textContent = css;
     if (fullCascade) document.head.appendChild(document.createElement("style")).textContent = FULL_CASCADE;
     document.body.innerHTML = BODY;
+    if (fullCascade) {
+      // A shadow root with an unmatched sheet disables mainRuleIndex's single-tree shortcuts so
+      // every element in BODY genuinely runs through StyleRecord and the full cascade.
+      const gate = document.body.appendChild(document.createElement("div"));
+      gate.attachShadow({ mode: "open" }).innerHTML = "<style>.ctrl-dom-never-matches { color: red }</style>";
+    }
     const shadow = document.getElementById("host").attachShadow({ mode: "open" });
     shadow.innerHTML =
       (options.shadowSheet ? "<style>.hide { display: none; visibility: hidden }</style>" : "") +
@@ -266,9 +271,16 @@ describe("answers without a style record equal the full cascade's — https://dr
     const css = SHEETS["rules for other properties"];
     const variant = SHORTCUT_VARIANTS[0];
     const fast = fixture(css, variant, false).document.getElementById("hide")[$impl];
+    const unmatchedVis = fixture(
+      `${css} .ctrl-dom-never-matches { visibility: hidden }`,
+      variant,
+      false,
+    ).document.getElementById("hide")[$impl];
     const full = fixture(css, variant, true).document.getElementById("hide")[$impl];
     expect(computedVisibility(fast)).toBe("visible");
     expect(fast.cache?.style ?? null).toBeNull();
+    expect(computedVisibility(unmatchedVis)).toBe("visible");
+    expect(unmatchedVis.cache?.style ?? null).toBeNull();
     expect(computedVisibility(full)).toBe("visible");
     expect(full.cache?.style).toBeDefined();
     expect(full.cache?.style).not.toBeNull();
@@ -318,5 +330,84 @@ describe("answers without a style record equal the full cascade's — https://dr
       expect(a, name).toContain("#hidden-row computedVisibility: collapse");
       expect(a, name).toContain("#hidden-row-cell visibility: collapse");
     }
+  });
+
+  test("Tailwind escaped class, state pseudo-class, visibility memo, and custom property fast paths stay exact", () => {
+    const win = createWindow({
+      html: `<!doctype html><html><head><style>
+        :root { --color-accent: rgb(37, 99, 235); --spacing: 0.25rem; --text-sm: 0.875rem; }
+        * { --tw-var-0: 0; }
+        .w-\\[240px\\] { width: 240px; }
+        .sm\\:p-4 { padding-left: calc(var(--spacing) * 4); }
+        .\\!font-bold { font-weight: bold; }
+        .-translate-x-1\\/2 { opacity: 0.9; }
+        .text-sm { font-size: var(--text-sm); }
+        .bg-accent { background-color: var(--color-accent); }
+        .override { --color-accent: rgb(220, 38, 38); }
+        .invisible { visibility: hidden; }
+        .disabled\\:pointer-events-none:disabled { pointer-events: none; }
+        .disabled\\:opacity-50:disabled { opacity: 0.5; }
+        .focus\\:bg-red:focus { background-color: red; }
+      </style></head><body>
+        <div id="wrap">
+          <fieldset id="fs">
+            <legend><button id="legend-btn" class="disabled:pointer-events-none">In legend</button></legend>
+            <button id="btn" class="w-[240px] sm:p-4 !font-bold -translate-x-1/2 text-sm bg-accent disabled:pointer-events-none disabled:opacity-50 focus:bg-red">Go</button>
+          </fieldset>
+        </div>
+      </body></html>`,
+    });
+    const { document: doc } = win;
+    const wrap = doc.getElementById("wrap")!;
+    const fs = doc.getElementById("fs")!;
+    const btn = doc.getElementById("btn")!;
+    const legendBtn = doc.getElementById("legend-btn")!;
+
+    // Escaped classes, var()/calc(), and font-size rem fast paths
+    const cs = win.getComputedStyle(btn);
+    expect(cs.width).toBe("240px");
+    expect(cs.paddingLeft).toBe("calc(0.25rem * 4)");
+    expect(cs.fontWeight).toBe("700");
+    expect(cs.fontSize).toBe("14px");
+    expect(cs.backgroundColor).toBe("rgb(37, 99, 235)");
+    expect(cs.pointerEvents).toBe("auto");
+    expect(cs.opacity).toBe("0.9");
+    expect(cs.visibility).toBe("visible");
+
+    // Ancestor custom property override beats :root cached value
+    wrap.classList.add("override");
+    expect(cs.backgroundColor).toBe("rgb(220, 38, 38)");
+
+    // Visibility ancestor memo invalidates when an ancestor becomes invisible and recovers when removed
+    expect(win.getComputedStyle(legendBtn).visibility).toBe("visible");
+    wrap.classList.add("invisible");
+    expect(cs.visibility).toBe("hidden");
+    expect(win.getComputedStyle(legendBtn).visibility).toBe("hidden");
+    wrap.classList.remove("invisible");
+    expect(cs.visibility).toBe("visible");
+
+    // Dynamic disabled fieldset flips :disabled pointer-events and opacity (excluding first legend)
+    fs.setAttribute("disabled", "");
+    expect(cs.pointerEvents).toBe("none");
+    expect(cs.opacity).toBe("0.5");
+    expect(win.getComputedStyle(legendBtn).pointerEvents).toBe("auto");
+
+    // Volatile :focus rule still updates live without DOM mutations
+    fs.removeAttribute("disabled");
+    expect(cs.pointerEvents).toBe("auto");
+    (btn as unknown as { focus(): void }).focus();
+    expect(cs.backgroundColor).toBe("red");
+
+    // Adopted disabled fieldset sets $disabledFieldsetSeen on the destination document
+    const win2 = createWindow({
+      html: `<!doctype html><html><head><style>.disabled\\:pointer-events-none:disabled { pointer-events: none; }</style></head><body></body></html>`,
+    });
+    fs.setAttribute("disabled", "");
+    const adopted = win2.document.adoptNode(fs);
+    win2.document.body!.appendChild(adopted);
+    const adoptedBtn = win2.document.getElementById("btn")!;
+    expect(win2.getComputedStyle(adoptedBtn).pointerEvents).toBe("none");
+    win2.close();
+    win.close();
   });
 });

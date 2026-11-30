@@ -15,7 +15,7 @@ import type { Element } from "../nodes/Element.ts";
 import {
   parseDeclarationList,
   parseRule,
-  parseStylesheet,
+  parseStylesheetClean,
   rawDecls,
   RULE_AT,
   RULE_DECLS,
@@ -38,6 +38,7 @@ import {
   $block,
   $blockParsed,
   $blockText,
+  $cleanEnd,
   $compiled,
   $compiledFor,
   $condition,
@@ -46,6 +47,7 @@ import {
   $disabled,
   $disallowModification,
   $doc,
+  $exposed,
   $href,
   $impl,
   $indexed,
@@ -367,6 +369,10 @@ export class CSSStyleSheet extends StyleSheet {
    * after any other change.
    */
   declare [$rebuildVersion]: number;
+  /** True when this sheet's last parse ended cleanly at top-level (safe for incremental text appends). */
+  declare [$cleanEnd]: boolean;
+  /** True once script has observed this sheet via `el.sheet` or `document.styleSheets`. */
+  declare [$exposed]: boolean;
 
   constructor(options?: CSSStyleSheetInit) {
     const media = options?.media;
@@ -381,6 +387,8 @@ export class CSSStyleSheet extends StyleSheet {
     this[$defaultNamespace] = undefined;
     this[$version] = 0;
     this[$rebuildVersion] = 0;
+    this[$cleanEnd] = true;
+    this[$exposed] = false;
     if (options?.disabled) this[$disabled] = true;
     this[$doc] = (currentWindowOrNull()?.document as Document | undefined) ?? null;
     if (options?.baseURL !== undefined) this[$href] = null;
@@ -395,8 +403,40 @@ export class CSSStyleSheet extends StyleSheet {
     sheet[$href] = href;
     sheet[$title] = owner.getAttribute("title");
     if (media !== "") sheet[$media].mediaText = media;
-    sheet._setText(text);
+    if (text !== "") sheet._parseInto(text);
     return sheet;
+  }
+
+  /**
+   * @internal Fast path for `<style>.appendChild(TextNode)` when script has never observed this
+   * sheet (`![$exposed]`, e.g. Emotion dev mode): incrementally parses and indexes only the new
+   * rules without reparsing earlier text.
+   */
+  _appendChunk(chunk: string): boolean {
+    if (this[$exposed] || this[$disabled] || !this[$cleanEnd]) return false;
+    if (chunk === "") return true;
+    const { rules: raws, cleanEnd } = parseStylesheetClean(chunk);
+    if (!cleanEnd) return false;
+    const created: CSSRule[] = [];
+    for (let i = 0; i < raws.length; i++) {
+      const raw = raws[i];
+      if (raw.kind === RULE_AT) {
+        const name = raw.name.toLowerCase();
+        if (name === "import" || name === "namespace" || name === "charset") return false;
+      }
+      const rule = createRule(raw, null, this, false, false);
+      if (rule === null) continue;
+      if (!appendableRule(rule)) return false;
+      created.push(rule);
+    }
+    for (let i = 0; i < created.length; i++) {
+      const rule = created[i];
+      rule[$sheet] = this;
+      this[$rules].push(rule);
+    }
+    this[$version]++;
+    sheetChanged(this);
+    return true;
   }
 
   override _changed(): void {
@@ -412,16 +452,14 @@ export class CSSStyleSheet extends StyleSheet {
     sheetChanged(this);
   }
 
-  /** Replaces all rules from stylesheet text (no @import fetching). */
-  _setText(text: string): void {
-    // https://drafts.csswg.org/cssom/#synchronously-replace-the-rules-of-a-cssstylesheet: the
-    // old rules are detached (their parentStyleSheet becomes null).
-    if (this[$rules].length !== 0) discardSheetRuleIndexes(this);
-    for (const old of this[$rules]) old[$sheet] = null;
-    this[$rules] = [];
-    this[$namespaces] = null;
-    this[$defaultNamespace] = undefined;
-    const raws = text === "" ? [] : parseStylesheet(text);
+  /** Populates `this[$rules]` from `text` without bumping versions. */
+  _parseInto(text: string): void {
+    if (text === "") {
+      this[$cleanEnd] = true;
+      return;
+    }
+    const { rules: raws, cleanEnd } = parseStylesheetClean(text);
+    this[$cleanEnd] = cleanEnd;
     let seenOther = false;
     for (const raw of raws) {
       const name = raw.kind === RULE_AT ? raw.name.toLowerCase() : "";
@@ -454,6 +492,18 @@ export class CSSStyleSheet extends StyleSheet {
       this[$rules].push(rule);
       if (rule instanceof CSSNamespaceRule) this._registerNamespace(rule);
     }
+  }
+
+  /** Replaces all rules from stylesheet text (no @import fetching). */
+  _setText(text: string): void {
+    // https://drafts.csswg.org/cssom/#synchronously-replace-the-rules-of-a-cssstylesheet: the
+    // old rules are detached (their parentStyleSheet becomes null).
+    if (this[$rules].length !== 0) discardSheetRuleIndexes(this);
+    for (const old of this[$rules]) old[$sheet] = null;
+    this[$rules] = [];
+    this[$namespaces] = null;
+    this[$defaultNamespace] = undefined;
+    this._parseInto(text);
     this[$list]?._setRules(this[$rules]);
     this._changed();
   }
@@ -473,6 +523,7 @@ export class CSSStyleSheet extends StyleSheet {
 
   /** https://drafts.csswg.org/cssom/#dom-cssstylesheet-cssrules */
   get cssRules(): CSSRuleList {
+    this[$exposed] = true;
     return (this[$list] ??= new CSSRuleList(this[$rules]));
   }
 
@@ -528,7 +579,8 @@ export class CSSStyleSheet extends StyleSheet {
       this._registerNamespace(created);
     }
     created[$sheet] = this;
-    this[$rules].splice(i, 0, created);
+    if (i === this[$rules].length) this[$rules].push(created);
+    else this[$rules].splice(i, 0, created);
     this[$list]?._sync(i);
     this._inserted(created, i);
     return i;
@@ -897,9 +949,16 @@ export class CSSStyleRule extends CSSGroupingRule implements DeclarationOwnerRul
 
   set selectorText(value: string) {
     const text = String(value).trim();
-    if (!isValidSelectorFor(text, this._nestedContextForSelf(), this.parentStyleSheet)) return;
+    const nested = this._nestedContextForSelf();
+    const compiled = validateSelectorFor(text, nested, this.parentStyleSheet);
+    if (compiled === null) return;
     this[$selector] = text;
-    this[$compiled] = null;
+    if (!nested && !containsNesting(text)) {
+      this[$compiled] = compiled;
+      this[$compiledFor] = text;
+    } else {
+      this[$compiled] = null;
+    }
     this._changed();
   }
 
@@ -941,7 +1000,19 @@ export class CSSStyleRule extends CSSGroupingRule implements DeclarationOwnerRul
 
   /** Compiled selector list for matching (null if the engine rejects it). */
   _compile(): CompiledSelectorList | null {
-    const resolved = this._resolvedSelectors().join(", ");
+    let parent: CSSRule | null = this[$parent];
+    while (parent !== null && !(parent instanceof CSSStyleRule)) parent = parent[$parent];
+    if (parent === null) {
+      if (this[$compiled] !== null && this[$compiledFor] === this[$selector]) return this[$compiled];
+      const resolved = containsNesting(this[$selector])
+        ? resolveNested(this[$selector], [":scope"]).join(", ")
+        : this[$selector];
+      if (this[$compiled] !== null && this[$compiledFor] === resolved) return this[$compiled];
+      this[$compiled] = compileSelectorList(resolved, namespaceOptions(this.parentStyleSheet));
+      this[$compiledFor] = resolved;
+      return this[$compiled];
+    }
+    const resolved = resolveNested(this[$selector], (parent as CSSStyleRule)._resolvedSelectors()).join(", ");
     if (this[$compiled] !== null && this[$compiledFor] === resolved) return this[$compiled];
     this[$compiled] = compileSelectorList(resolved, namespaceOptions(this.parentStyleSheet));
     this[$compiledFor] = resolved;
@@ -1441,16 +1512,16 @@ function namespaceOptions(
 }
 
 /**
- * Whether a style rule prelude parses. Namespace prefixes resolve against the sheet's
- * @namespace rules (https://drafts.csswg.org/css-namespaces-3/#prefixes): a selector with an
- * undeclared prefix is invalid, a declared one is not.
+ * Validates and compiles a style rule prelude against the sheet's @namespace rules
+ * (https://drafts.csswg.org/css-namespaces-3/#prefixes). Returns the compiled list so top-level
+ * rules can reuse it directly without compiling a second time when indexed.
  */
-function isValidSelectorFor(text: string, nested: boolean, sheet: CSSStyleSheet | null): boolean {
-  if (text === "") return false;
+function validateSelectorFor(text: string, nested: boolean, sheet: CSSStyleSheet | null): CompiledSelectorList | null {
+  if (text === "") return null;
   const options = namespaceOptions(sheet);
-  if (nested) return compileSelectorList(resolveNested(text, ["*"]).join(", "), options) !== null;
-  if (containsNesting(text)) return compileSelectorList(resolveNested(text, [":scope"]).join(", "), options) !== null;
-  return compileSelectorList(text, options) !== null;
+  if (nested) return compileSelectorList(resolveNested(text, ["*"]).join(", "), options);
+  if (containsNesting(text)) return compileSelectorList(resolveNested(text, [":scope"]).join(", "), options);
+  return compileSelectorList(text, options);
 }
 
 /** https://drafts.csswg.org/css-animations-1/#typedef-keyframe-selector */
@@ -1588,7 +1659,8 @@ export function createRule(
   if (raw.kind === RULE_QUALIFIED) {
     if (inKeyframes) return createKeyframe(raw);
     if (!raw.hasBlock) return null;
-    if (!isValidSelectorFor(raw.prelude, nested, sheet)) return null;
+    const compiled = validateSelectorFor(raw.prelude, nested, sheet);
+    if (compiled === null) return null;
     let sr: CSSStyleRule;
     if (raw.lazy !== null) sr = new CSSStyleRule(raw.prelude, null, raw.lazy);
     else {
@@ -1597,6 +1669,10 @@ export function createRule(
       // declarations are the style rule's own; later runs become CSSNestedDeclarations.
       block.addRaw(leadingDecls(raw));
       sr = new CSSStyleRule(raw.prelude, block);
+    }
+    if (!nested && !containsNesting(raw.prelude)) {
+      sr[$compiled] = compiled;
+      sr[$compiledFor] = raw.prelude;
     }
     sr[$parent] = parent;
     fillChildren(sr, raw, sheet, true);
