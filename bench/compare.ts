@@ -4,7 +4,7 @@
 // times ~10% differently from a fresh checkout of the same commit, so never compare against it.
 //
 //   node bench/compare.ts --base ../base --head .   [--samples 7] [--workloads react/,dom/]
-//        [--threshold 0.10] [--markdown summary.md] [--json results.json]
+//        [--bundles] [--threshold 0.10] [--markdown summary.md] [--json results.json]
 //
 // Every sample is a fresh process (bench/worker.ts of that checkout). For each sample index, each
 // workload runs base then head, or head then base on odd samples, so drift hits both sides
@@ -14,9 +14,13 @@
 // allocation per iteration (bench/worker.ts gcCosts) are checked; heap after GC and peak RSS are
 // reported next to them. Exits 1 on any regression or failed sample.
 //
-// A row stops sampling as soon as the verdict it would get from all --samples pairs can only be
-// "not regressed" (`decided` below), which for a flat row is a little over half of them: the
-// verdict is the one every pair would have given, the rows nobody is worried about cost half.
+// A row rarely needs all --samples pairs. It stops after three when both metrics are well clear of
+// the gate (`clear` below), and otherwise as soon as the verdict from all of them can only be "not
+// regressed" (`decided`), which for a flat row is a little over half.
+//
+// --bundles measures every row from packages/*/dist, as the startup rows always are: what CI
+// does, having just built both checkouts. Without it rows load the sources, so a local checkout
+// that was edited and not rebuilt is not measured stale.
 
 import { spawn } from "node:child_process";
 import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -31,6 +35,7 @@ const { values: flags } = parseArgs({
     base: { type: "string" },
     head: { type: "string", default: "." },
     samples: { type: "string", default: "7" },
+    bundles: { type: "boolean", default: false },
     workloads: { type: "string" },
     threshold: { type: "string", default: "0.10" },
     "min-ms": { type: "string", default: "0.5" },
@@ -122,7 +127,9 @@ const PLAN: Array<[workload: string, config: string]> = [
 ];
 
 const patterns = flags.workloads?.split(",").filter(Boolean);
-const plan = PLAN.filter(([w]) => !patterns || patterns.some((p) => w === p || w.startsWith(p)));
+const plan = PLAN.filter(([w]) => !patterns || patterns.some((p) => w === p || w.startsWith(p))).map(
+  ([w, c]): [string, string] => [w, flags.bundles && !c.endsWith("-dist") ? `${c}-dist` : c],
+);
 const samples = Number(flags.samples);
 if (!Number.isInteger(samples) || samples < 1) throw new Error(`--samples ${flags.samples}: not a positive integer`);
 if (plan.length === 0) throw new Error(`--workloads ${flags.workloads}: no row of the plan matches`);
@@ -182,8 +189,10 @@ interface Row {
   config: string;
   base: SampleResult[];
   head: SampleResult[];
+  /** Passed the three-pair screen. */
+  clear: boolean;
 }
-const rows: Row[] = plan.map(([workload, config]) => ({ workload, config, base: [], head: [] }));
+const rows: Row[] = plan.map(([workload, config]) => ({ workload, config, base: [], head: [], clear: false }));
 
 interface Metric {
   base: number;
@@ -241,12 +250,32 @@ function decided(row: Row, read: Read, floor: number): boolean {
   return heads[majority - 1] - bases[baseRank - 1] <= floor;
 }
 
+/**
+ * The screen after the first `SCREEN` pairs: a metric is clear of the gate when every ratio so far
+ * is within a quarter of the threshold, or no head value is more than half a floor above any base
+ * value. Unlike `decided` this is a bet, on three pairs agreeing: replaying recorded CI and laptop
+ * pairs with regressions of 12–60% injected, it passed 0.2% or less of the rows that all nine
+ * pairs fail, for 13–31% fewer processes on unchanged code.
+ */
+const SCREEN = 3;
+function clear(row: Row, read: Read, floor: number): boolean {
+  const pairs = pairsOf(row, read);
+  if (pairs.length === 0) return row.head.length > 0;
+  if (pairs.every((p) => ratioOf(p) <= 1 + threshold / 4)) return true;
+  return Math.max(...pairs.map(([, h]) => h)) - Math.min(...pairs.map(([b]) => b)) <= floor / 2;
+}
+
 const errored = (row: Row) => row.base.some((r) => !r.ok) || row.head.some((r) => !r.ok);
 
 const started = performance.now();
 for (let s = 0; s < samples; s++) {
+  // Once, and only where it can save a pair: asking again after every sample would give a
+  // regression a new chance to pass each time.
+  if (s === SCREEN && SCREEN < majority) {
+    for (const row of rows) row.clear = clear(row, readTime, minMs) && clear(row, readAlloc, minAllocMB);
+  }
   const sampling = rows.filter(
-    (row) => !errored(row) && !(decided(row, readTime, minMs) && decided(row, readAlloc, minAllocMB)),
+    (row) => !errored(row) && !row.clear && !(decided(row, readTime, minMs) && decided(row, readAlloc, minAllocMB)),
   );
   if (sampling.length === 0) break;
   for (const row of sampling) {
@@ -265,7 +294,7 @@ const cell = (m: Metric | null, unit: string) =>
 const lines = [
   `## Benchmark: head vs base`,
   "",
-  `Up to ${samples} interleaved samples per side, fresh process each; a row stops once its ${samples}-sample verdict can only be a pass. Regression: median per-sample ratio > ${(1 + threshold).toFixed(2)} and a change above ${minMs} ms / ${minAllocMB} MB.`,
+  `Up to ${samples} interleaved samples per side, fresh process each; a row stops after ${SCREEN} when it is well clear of the gate, or once its ${samples}-sample verdict can only be a pass. Regression: median per-sample ratio > ${(1 + threshold).toFixed(2)} and a change above ${minMs} ms / ${minAllocMB} MB.`,
   "",
   "| workload | config | median time | allocated / iteration | heap after GC | peak RSS | samples |",
   "| --- | --- | --- | --- | --- | --- | --- |",

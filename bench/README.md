@@ -873,29 +873,41 @@ Time or allocation per iteration regresses when the median paired head/base exce
 per-call overhead). Report heap after GC and peak RSS alongside. CI runs on pull requests
 (.github/workflows/bench.yml) and writes the table to the job summary.
 
-Two identical checkouts on an M-series laptop: 220 → 66 s. The CI step was 7:45 with 30 rows
-and 9 samples each.
+Two identical checkouts on an M-series laptop: 220 → 45 s from sources, 31 s with `--bundles`.
+The CI step was 7:45 with 30 rows and 9 samples each, and 1:41 before the screen and
+`--bundles` below.
 
 - `PLAN` has 19 rows: the ones the gate can fire on that no other row covers. A metric must grow
   by max(10%, floor / its value): +50% at 1 ms or 0.5 MB, +100% at 0.5 ms or 0.25 MB. The rest
   stay in `pnpm bench`; the comment on `PLAN` lists them with the reason. Small rows that stay
   guard a cache whose loss is a multiple (`dom/computed-style-mutation`: 0.07 MB, 0.70 MB
   without benign-mutation tracking).
-- `--samples 9` is a ceiling. A row stops once its 9-sample verdict can only be a pass: 5
-  ratios are already within the threshold, or the medians can no longer end a floor apart
-  (`decided` in compare.ts). The verdict is the one all 9 would give; flat rows take 5 or 6.
+- `--samples 9` is a ceiling, with two ways to stop sooner:
+  - After 3 pairs, when both metrics are well clear of the gate: every ratio within 1.025, or no
+    head value more than half a floor above any base value (`clear` in compare.ts). This one is a
+    bet. Replaying recorded CI and laptop pairs with 12–60% regressions injected, it passed at
+    most 0.2% of the rows that all 9 pairs fail, for 13–31% fewer processes on unchanged code.
+  - Otherwise once the 9-sample verdict can only be a pass: 5 ratios are already within the
+    threshold, or the medians can no longer end a floor apart (`decided`). This one is exact.
+- `--bundles` (CI) loads every row from `packages/*/dist`, which the workflow has just built
+  for both checkouts: 45 → 31 s. Local runs default to sources, so a checkout edited and not
+  rebuilt is not measured stale. Allocation per iteration is the same either way; times differ per row (`react/text-queries` ran 21% lower from the bundle), and the config column says which was measured.
 - `NODE_COMPILE_CACHE` for non-startup rows (one directory per checkout, deleted after).
   Timed iterations are ~5% of process time. The cache cuts about a quarter of the rest,
   Node startup and several hundred imports. Startup rows time those imports with the cache
   disabled.
 
-Tried and not kept:
+What a process costs now: about 280 ms fixed (Node, imports, environment, two GCs) against a 45 ms loop on the median row, so run time is the number of processes. Looked at and left alone:
 
+- Fewer pairs for every row. Bootstrapping the recorded CI pairs, the chance that some row
+  fails on unchanged code is 17.8% at 9 pairs, 22.9% at 7 and 30.9% at 5 (the one identical-code
+  CI recording ran both sides at once, so the absolute rates are high; the order is the point).
+- Halving iterations on the rows with long loops (`react/keyed-list-1000`, `dom/window-churn`,
+  `react/form-100-rerender`, `react/click-remove`): 3 s in all, and the first half of the
+  recorded iterations runs 1–23% slower than the whole with a wider pair spread.
 - DOM-only rows skipping the React and testing-library imports: saves 100 ms per process but
   moves identical-code CI timings −48% to +34% (`dom/inline-style-mount` 1.62 → 2.18 ms). A
   smaller starting heap shifts scavenges into different timed iterations.
-- Non-startup rows on the `*-dist` configurations: 66 → 57 s locally once the compile cache is
-  on. For that, a local checkout whose bundle was not rebuilt would be measured stale.
 
 ## Bundling (`pnpm build`, `scripts/build.ts`)
 

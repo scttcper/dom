@@ -3,8 +3,9 @@ name: Benchmarks
 # Regression check for pull requests: the PR head against its base, both as clean checkouts
 # (the main working tree times differently from a fresh checkout of the same commit), every
 # sample a fresh process, base and head interleaved. Fails on a >10% regression in median time
-# or allocation per iteration (bench/compare.ts). Up to 9 samples a row: a row stops once its
-# 9-sample verdict can only be a pass.
+# or allocation per iteration (bench/compare.ts), measured from the bundles built here. Up to 9
+# samples a row: a row stops after 3 when it is well clear of the gate, or once its 9-sample
+# verdict can only be a pass.
 
 on:
   pull_request:
@@ -56,7 +57,7 @@ jobs:
         working-directory: head
         run: pnpm install --frozen-lockfile && pnpm build
       - name: Compare
-        run: node head/bench/compare.ts --base base --head head --samples 9 --json bench-compare.json
+        run: node head/bench/compare.ts --base base --head head --samples 9 --bundles --json bench-compare.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
