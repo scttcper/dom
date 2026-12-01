@@ -342,6 +342,36 @@ describe("compat profiles — @ctrl/dom src/window/compat.ts", () => {
   });
 });
 
+// jest-environment-jsdom-abstract 30 wires jsdom's virtual console with `sendTo(console,
+// { omitJSDOMErrors: true })` on jsdom 26 and `forwardTo(console)` on jsdom 27+, then adds its own
+// "jsdomError" listener, `console.error(error)`. jsdom 30's forwardTo prints `error.message` for a
+// "not-implemented" jsdomError.
+// https://github.com/jestjs/jest/blob/v30.4.1/packages/jest-environment-jsdom-abstract/src/index.ts
+// https://github.com/jsdom/jsdom/blob/30.1.3/lib/jsdom/virtual-console.js (forwardTo)
+describe("jsdom 'Not implemented' diagnostics on the test file's console, as jest-environment-jsdom forwards them", () => {
+  test('compat: "jsdom-30" logs the message alone, then the Error (forwardTo, then the jsdomError listener)', async () => {
+    await withEnvironment({ compat: "jsdom-30" }, (_env, global) => {
+      const error = vi.fn();
+      global.console = { error };
+      global.alert("hi");
+      expect(error.mock.calls.map((args) => args.length)).toEqual([1, 1]);
+      expect(error.mock.calls[0][0]).toBe("Not implemented: Window's alert() method");
+      expect(error.mock.calls[1][0]).toBeInstanceOf(Error);
+      expect(error.mock.calls[1][0].message).toBe("Not implemented: Window's alert() method");
+    });
+  });
+
+  test("jsdom-26 (default) logs only the Error (sendTo omits jsdom errors; the jsdomError listener logs it)", async () => {
+    await withEnvironment({}, (_env, global) => {
+      const error = vi.fn();
+      global.console = { error };
+      global.alert("hi");
+      expect(error.mock.calls.map((args) => args.length)).toEqual([1]);
+      expect(error.mock.calls[0][0].message).toBe("Not implemented: window.alert");
+    });
+  });
+});
+
 describe("interface isolation — definitions on shared interface objects stay undoable", () => {
   test("Object.defineProperties on a prototype from the test realm defines a configurable property, removed at teardown", async () => {
     let proto: object | null = null;

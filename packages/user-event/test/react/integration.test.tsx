@@ -34,6 +34,33 @@ const impls: Array<[name: string, userEvent: UE, rtl: RTL]> = [
   ['@testing-library/user-event', stockUserEvent, stockRTL],
 ]
 
+/** Real time, busy: each step of the chains below costs this much whatever the machine's load. */
+function busy(ms: number): void {
+  const end = performance.now() + ms
+  while (performance.now() < end);
+}
+
+/**
+ * `steps` setImmediate tasks one after another, each busy for 2 ms (React's scheduler working
+ * through render → commit → effects → render, a new immediate per slice); `done` after the last.
+ */
+function busyImmediateChain(steps: number, done: () => void): void {
+  const step = (left: number) => {
+    busy(2)
+    if (left > 1) setImmediate(step, left - 1)
+    else done()
+  }
+  setImmediate(step, steps)
+}
+
+/** Resolves once `log` has `entry`, polling once per event-loop turn. */
+function logged(log: string[], entry: string): Promise<void> {
+  return new Promise<void>(resolve => {
+    const poll = () => (log.includes(entry) ? resolve() : setImmediate(poll))
+    poll()
+  })
+}
+
 describe.each(impls)('%s', (name, userEvent, {render, screen, cleanup}) => {
   afterEach(() => cleanup())
 
@@ -775,6 +802,79 @@ describe.each(impls)('%s', (name, userEvent, {render, screen, cleanup}) => {
 
         await user.type(screen.getByRole('textbox'), 'xyz')
         expect(seen).toEqual(['', 'x', 'xy'])
+      },
+    )
+
+    test('a click presses before a chain of busy immediates has finished that a timer firing in the wait between the pointer move and the press started', async () => {
+      // Downstream regression (Sentry's settingsNavigationTour.spec, tempest/index.spec): a mocked
+      // response or TanStack Query's notification timer fires inside one of the click's waits and
+      // starts React's render → effect → render chain; upstream's 1 ms wait lets through about
+      // one step of it before the press, not the whole chain.
+      const input = document.createElement('input')
+      document.body.append(input)
+      const log: string[] = []
+      input.addEventListener(
+        'pointermove',
+        () =>
+          void setTimeout(
+            () => busyImmediateChain(10, () => log.push('chain done')),
+            0,
+          ),
+        {once: true},
+      )
+      input.addEventListener('pointerdown', () => log.push('pointerdown'))
+      try {
+        await userEvent.click(input)
+        await logged(log, 'chain done')
+        expect(log).toEqual(['pointerdown', 'chain done'])
+      } finally {
+        input.remove()
+      }
+    })
+
+    test("a click presses before a chain of busy immediates queued before the call has finished (each wait lets through what upstream's 1 ms timer would)", async () => {
+      // Downstream regression (Sentry's settingsNavigationTour.spec): a tour that opens on its
+      // own after a mocked response (TanStack Query's notification, then React renders and
+      // effects, each a new immediate) opens after a click made right away, as with stock
+      // user-event: the guide then sees the clicked field focused and leaves focus there.
+      const input = document.createElement('input')
+      document.body.append(input)
+      const log: string[] = []
+      input.addEventListener('pointerdown', () => log.push('pointerdown'))
+      try {
+        busyImmediateChain(10, () => log.push('chain done'))
+        await userEvent.click(input)
+        await logged(log, 'chain done')
+        expect(log).toEqual(['pointerdown', 'chain done'])
+      } finally {
+        input.remove()
+      }
+    })
+
+    // @ctrl/dom/user-event's own promise (stock's 1 ms timer fires after the first step): React
+    // work an action started is finished before the next action, however long each slice takes.
+    test.skipIf(name === '@testing-library/user-event')(
+      'a chain of busy immediates the previous keystroke started (React rendering past its 5 ms slice) has finished before the next keystroke',
+      async () => {
+        const input = document.createElement('input')
+        document.body.append(input)
+        const log: string[] = []
+        input.addEventListener('keydown', e => {
+          log.push(`keydown ${e.key}`)
+          busyImmediateChain(4, () => log.push(`chain ${e.key} done`))
+        })
+        try {
+          input.focus()
+          await userEvent.keyboard('ab')
+          expect(log).toEqual([
+            'keydown a',
+            'chain a done',
+            'keydown b',
+            'chain b done',
+          ])
+        } finally {
+          input.remove()
+        }
       },
     )
 

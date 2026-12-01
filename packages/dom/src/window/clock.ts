@@ -40,7 +40,8 @@ const hostSetImmediate = globalThis.setImmediate;
 const hostQueueMicrotask = globalThis.queueMicrotask;
 const hostNextTick = process.nextTick;
 const hostPerformance = globalThis.performance;
-const realNow = hostPerformance.now.bind(hostPerformance);
+/** The host's performance.now(): real time, whatever clock is installed on the global. */
+export const realNow: () => number = hostPerformance.now.bind(hostPerformance);
 const getActiveResourcesInfo = process.getActiveResourcesInfo.bind(process);
 const EMPTY_ARGS: unknown[] = [];
 /** On the setTimeout/setInterval installClock puts on a global: its clock. Copies of the functions' own properties keep it. */
@@ -324,6 +325,32 @@ export class VirtualClock {
     this.push(record);
     this.armHost();
     this.kickDriver();
+  }
+
+  /**
+   * An internal record at (`due`, `seq`) among the timers, for a yieldZeroDelay wait out on a turn:
+   * whatever fires timers next (the host timer armed for a later one, the continuation, the idle
+   * driver) reaches it before any timer that sorts after it. Neither arms the host timer nor kicks
+   * the driver (the wait's own turn ends it in the common case), and is not ref'd. Off the heap
+   * again with unplace(), unless fired or dropped by clearAll().
+   *
+   * unplace() leaves a host timer armed for the record as it is, counted as armed for the next
+   * timer: firing early only makes fireNext re-arm, whereas re-arming (after real time passed
+   * behind an immediate; Node measures a new timer from the current time) would push a timer that
+   * is already overdue one more real millisecond out, behind the immediates queued meanwhile.
+   */
+  place(callback: Callback, due: number, seq: number): TimerRecord {
+    const record = new TimerRecord(this, this.nextId++, due, seq, 1, false, callback, EMPTY_ARGS, false);
+    record.ref = false;
+    this.push(record);
+    return record;
+  }
+
+  unplace(record: TimerRecord): void {
+    this.indexed?.delete(record.id);
+    this.remove(record);
+    const first = this.heap[0];
+    if (this.hostDue === record.due && first !== undefined) this.hostDue = first.due;
   }
 
   /** Pop and invoke the earliest heap timer without queuing a continuation immediate. */
@@ -923,19 +950,38 @@ function yieldTurn(clock: VirtualClock, resolve: () => void): void {
   });
 }
 
-/** A yieldZeroDelay wait takes a turn, in line behind the waits out on theirs from its first on. Returns its ticket. */
-function takeYieldTurn(clock: VirtualClock, ticket: number, step: () => void): number {
-  if (ticket === -1) clock.yieldWaiters.push((ticket = clock.yieldTicket++));
-  yieldTurn(clock, step);
-  return ticket;
-}
-
 /** A yieldZeroDelay wait that took a turn has ended, resolved or fallen back: out of line. */
 function leaveYieldLine(clock: VirtualClock, ticket: number): void {
   const waiters = clock.yieldWaiters;
   const i = waiters.indexOf(ticket);
   if (i !== -1) waiters.splice(i, 1);
 }
+
+/**
+ * A yieldZeroDelay wait out on a turn has ended other than at its place among the timers: the
+ * place comes off the heap (unless clearAll() dropped it, generation) and the wait out of line.
+ */
+function leaveYieldWait(clock: VirtualClock, ticket: number, place: TimerRecord, generation: number): void {
+  if (clock.generation === generation) clock.unplace(place);
+  leaveYieldLine(clock, ticket);
+}
+
+/** How a yieldZeroDelay wait ended (the value `resolve` gets). */
+export type YieldEnd = typeof YIELD_IDLE | typeof YIELD_TIMER | typeof YIELD_BEHIND_IMMEDIATES;
+/** The loop was idle: nothing of anyone's is queued. */
+export const YIELD_IDLE = 0;
+/**
+ * The wait ended through the 0 ms timer, at its place among the timers, or with others'
+ * immediates still queued that were not queued yet when it first looked: work a timer, I/O or
+ * an immediate started during the wait (upstream's 0 ms timer lets it run only so far).
+ */
+export const YIELD_TIMER = 1;
+/**
+ * Others' immediates were already queued when the wait first looked, after the microtasks and
+ * ticks queued before it (the work the caller has just started, or work going on since before
+ * it), and may still be queued: user-event yields for them when they are its action's.
+ */
+export const YIELD_BEHIND_IMMEDIATES = 2;
 
 /**
  * A 0 ms macrotask yield on the active skipping clock (user-event's `yieldBetweenActions` and
@@ -952,21 +998,25 @@ function leaveYieldLine(clock: VirtualClock, ticket: number): void {
  *   of any timer set since, so the wait ends where it stands.
  * - A real turn is taken every MAX_TURNLESS_MS regardless, so Node's timers and IPC are never
  *   starved. Waits that have taken a turn end in the order they began.
+ * - From its first turn on, the wait also holds its 0 ms timer's place among the clock's timers
+ *   (VirtualClock.place, at `targetDue`/`cutoffSeq`): whatever fires timers while the wait is out
+ *   on a turn (the clock's continuation immediate queued ahead of the turn, the host timer, the
+ *   driver) ends it there, as it would fire that timer, before any timer set after the wait began
+ *   (stock RTL's drain timer always fires before TanStack Query's notification timer set after it).
  * - An application timer due before the wait's, or I/O beyond the baseline: `onFallback`
  *   (default: a 0 ms timer of the clock's, in the wait's place among the timers).
  * - A wait begun before clearAll() (the next test file's reset) never ends, as its timer would
  *   not have run; one whose clock is uninstalled or disposed under it falls back.
  *
  * Virtual time moves on to the end of the wait's millisecond: by 1 ms when no real turn was taken,
- * by what is left of it after one. `resolve` gets true when the wait ended through the 0 ms timer
- * or with others' immediates still queued (user-event then yields for those, as after its own
- * timer), false when the loop was idle.
+ * by what is left of it after one (or up to its place, when that was fired). `resolve` gets a
+ * YieldEnd: how the wait ended, and whose immediates may still be queued.
  */
-export function yieldZeroDelay(resolve: (immediatesMayRemain: boolean) => void, onFallback?: () => void): void {
+export function yieldZeroDelay(resolve: (end: YieldEnd) => void, onFallback?: () => void): void {
   const clock = activeClock;
   if (clock === null || !clock.skip || clock.disposed) {
     if (onFallback !== undefined) onFallback();
-    else realTurn(() => resolve(true));
+    else realTurn(() => resolve(YIELD_TIMER));
     return;
   }
   const startReal = realNow();
@@ -978,12 +1028,18 @@ export function yieldZeroDelay(resolve: (immediatesMayRemain: boolean) => void, 
   let drained = false;
   /** The wait's ticket in clock.yieldWaiters from its first real turn on, -1 before it. */
   let ticket = -1;
+  /** From the first real turn on, the wait's place among the timers (VirtualClock.place). */
+  let place: TimerRecord | null = null;
+  /** Whether the place was fired: the wait ended there. */
+  let endedAtPlace = false;
+  /** Set at the first turn: YIELD_BEHIND_IMMEDIATES when others' immediates were queued then. */
+  let ended: YieldEnd = YIELD_TIMER;
   const fallback = (): void => {
-    if (ticket !== -1) leaveYieldLine(clock, ticket);
+    if (ticket !== -1) leaveYieldWait(clock, ticket, place!, generation);
     if (onFallback !== undefined) onFallback();
     else if (activeClock === clock && !clock.disposed)
-      clock.scheduleInternal(() => resolve(true), targetDue, cutoffSeq);
-    else realTurn(() => resolve(true));
+      clock.scheduleInternal(() => resolve(ended), targetDue, cutoffSeq);
+    else realTurn(() => resolve(ended));
   };
   // An application timer already due before this wait: fall back now, not after yielding. The
   // caller's own 0 ms timer (RTL's drain timer) then takes its place in the queue here, ahead of
@@ -997,6 +1053,11 @@ export function yieldZeroDelay(resolve: (immediatesMayRemain: boolean) => void, 
     }
   }
   const step = (): void => {
+    // Ended at its place while this turn was queued: only the line is left to leave.
+    if (endedAtPlace) {
+      leaveYieldLine(clock, ticket);
+      return;
+    }
     if (activeClock !== clock || clock.disposed) {
       fallback();
       return;
@@ -1012,25 +1073,35 @@ export function yieldZeroDelay(resolve: (immediatesMayRemain: boolean) => void, 
       fallback();
       return;
     }
-    if (realNow() - lastLoopTurn > MAX_TURNLESS_MS) {
-      ticket = takeYieldTurn(clock, ticket, step);
-      return;
-    }
-    // A wait out on its turn since before this one took its own: this one ends after it.
     const waiters = clock.yieldWaiters;
-    if (waiters.length !== 0 && waiters[0] !== ticket) {
-      ticket = takeYieldTurn(clock, ticket, step);
+    let busy: "immediate" | "io" | null = null;
+    if (
+      realNow() - lastLoopTurn > MAX_TURNLESS_MS ||
+      // A wait out on its turn since before this one took its own: this one ends after it.
+      (waiters.length !== 0 && waiters[0] !== ticket) ||
+      // Others' immediates: behind those queued before the wait's first turn, and behind those
+      // they queue while its millisecond lasts. (busy() answers "io" only without an immediate.)
+      ((busy = clock.busy(clock.ownImmediates)) === "immediate" && (ticket === -1 || realNow() - startReal < 1))
+    ) {
+      if (ticket === -1) {
+        // Before the first turn, which may run timers: whose immediates are queued now (busy() is
+        // "immediate" here when computed, null when the turn was decided before it was).
+        if (busy === "immediate" || clock.busy(clock.ownImmediates) === "immediate") ended = YIELD_BEHIND_IMMEDIATES;
+        waiters.push((ticket = clock.yieldTicket++));
+        place = clock.place(
+          () => {
+            endedAtPlace = true;
+            resolve(ended);
+          },
+          targetDue,
+          cutoffSeq,
+        );
+      }
+      yieldTurn(clock, step);
       return;
     }
-    const busy = clock.busy(clock.ownImmediates);
     if (busy === "io") {
       fallback();
-      return;
-    }
-    // Others' immediates: behind those queued before the wait's first turn, and behind those they
-    // queue while its millisecond lasts.
-    if (busy === "immediate" && (ticket === -1 || realNow() - startReal < 1)) {
-      ticket = takeYieldTurn(clock, ticket, step);
       return;
     }
     if (!firstDueBeforeUs) {
@@ -1042,8 +1113,8 @@ export function yieldZeroDelay(resolve: (immediatesMayRemain: boolean) => void, 
         const gap = targetDue - clock.now();
         if (gap > 0) clock.skipped += gap;
       }
-      if (ticket !== -1) leaveYieldLine(clock, ticket);
-      resolve(busy === "immediate");
+      if (ticket !== -1) leaveYieldWait(clock, ticket, place!, generation);
+      resolve(busy === "immediate" ? ended : YIELD_IDLE);
       return;
     }
     // A user-agent task is due. As a real task it would run after everything the current one
