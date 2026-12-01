@@ -13,7 +13,7 @@ import type { Document } from "./Document.ts";
 import { Node } from "./Node.ts";
 import type { NodeImpl } from "./NodeImpl.ts";
 import { replaceData, splitText } from "./character-data.ts";
-import { assignedSlot as slotOf, slotAssignmentActive } from "./slots.ts";
+import { assignedSlot as slotOf } from "./slots.ts";
 import { currentDocument } from "../window/current.ts";
 import {
   installChildNode,
@@ -22,7 +22,7 @@ import {
   type NonDocumentTypeChildNode,
 } from "./mixins.ts";
 import type { Element } from "./Element.ts";
-import { $impl, $shadowRoot } from "../keys.ts";
+import { $impl, $shadowRoot, $shadowSeen } from "../keys.ts";
 import { argumentsRequired } from "../webidl-runtime.ts";
 
 function arity(method: string, required: number, given: number): never {
@@ -118,7 +118,7 @@ export class Text extends CharacterData {
 
   /** https://dom.spec.whatwg.org/#dom-slotable-assignedslot */
   get assignedSlot(): Element | null {
-    if (slotAssignmentActive === 0) return null;
+    if (!this[$impl].doc[$shadowSeen]) return null;
     const slot = slotOf(this[$impl]);
     if (slot === null) return null;
     // Find a slot with the open flag set: only slots in open shadow roots are exposed.

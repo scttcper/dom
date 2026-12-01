@@ -181,7 +181,11 @@ bookkeeping:
 - `F_CONNECTED` on every node of a subtree inserted into / removed from a connected parent;
 - the document id index (`Document._ids`, `_idAdd/_idRemove/_idLookup`);
 - focus fixup (`Document._focused` cleared when the focused element is disconnected);
-- mutation records via `observers/queue.ts`, only when `activeObservers > 0`;
+- mutation records via `observers/queue.ts`, only when `activeObservers > 0` and the node
+  document is `[$observed]`; slot assignment only when it is `[$shadowSeen]`, custom element
+  hooks only when it is `[$customSeen]`. These per-document flags are sticky and follow adopted
+  nodes (`adopt`), so an observer, shadow root or definition left in one window does not slow
+  down the documents of the others;
 - element hooks, called only when the corresponding flag is set on the element:
   `F_CONNECT_HOOK` → `_connectedSteps/_disconnectedSteps`, `F_ATTR_HOOK` →
   `_attributeChangedSteps`, `F_CHILDREN_HOOK` → `_childrenChangedSteps`; `_cloningSteps`

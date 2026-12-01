@@ -30,7 +30,6 @@ import {
   type ElementIndex,
 } from "./attributes.ts";
 import { firstElementChild, nextElementInTree, treeRoot } from "./traverse.ts";
-import { slotAssignmentActive } from "./slots.ts";
 import { cloneNode } from "./clone.ts";
 import { adopt } from "./tree.ts";
 import {
@@ -87,6 +86,9 @@ import {
   $radios,
   $ranges,
   $iterators,
+  $observed,
+  $shadowSeen,
+  $customSeen,
   $selection,
   $shadowRoot,
   $styleVersion,
@@ -136,6 +138,19 @@ export class Document extends Node {
   declare [$ranges]: object | null;
   /** NodeIterators whose root is in this document (traversal/live.ts); null when none. */
   declare [$iterators]: object | null;
+  /**
+   * A node of this document has had a MutationObserver registration (sticky; observers/queue.ts).
+   * Mutations of a document that never had one skip record queueing even while observers in
+   * other windows are active.
+   */
+  declare [$observed]: boolean;
+  /** An element of this document has had a shadow root attached (sticky; gates slot assignment, nodes/slots.ts). */
+  declare [$shadowSeen]: boolean;
+  /**
+   * Custom elements are in use for this document (sticky): its window's registry has a definition,
+   * or an element of it got an "is" value or a definition (html/custom-elements.ts).
+   */
+  declare [$customSeen]: boolean;
   /**
    * Derived per-document caches (selector results, snapshot holders, ...) keyed by owner token; see
    * nodes/derived.ts. Dropped whenever a node is removed from a tree of this document, so caches
@@ -211,6 +226,9 @@ export class Document extends Node {
     defineHidden(this, $selection, null);
     defineHidden(this, $ranges, null);
     defineHidden(this, $iterators, null);
+    defineHidden(this, $observed, false);
+    defineHidden(this, $shadowSeen, false);
+    defineHidden(this, $customSeen, false);
     defineHidden(this, $derived, null);
     defineHidden(this, $forLabels, null);
     defineHidden(this, $formAttrSeen, false);
@@ -290,7 +308,7 @@ export class Document extends Node {
     const found = ids.get(id);
     if (found === undefined) return null;
     if (!Array.isArray(found)) {
-      return slotAssignmentActive === 0 || treeRoot(found) === this[$impl] ? found : null;
+      return !this[$shadowSeen] || treeRoot(found) === this[$impl] ? found : null;
     }
     // Duplicate ids: resolve document tree order by walking (rare).
     const root = this[$impl];

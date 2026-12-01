@@ -37,7 +37,7 @@ import type { Document } from "./Document.ts";
 import type { Element } from "./Element.ts";
 import type { NodeImpl } from "./NodeImpl.ts";
 import { nextInTree, snapshotChildren, treeRoot } from "./traverse.ts";
-import { ceActive, ceReactionsPending, flushCEReactions } from "./create.ts";
+import { ceReactionsPending, flushCEReactions } from "./create.ts";
 import { activeObservers, addTransientObservers, queueTreeMutationRecord } from "../observers/queue.ts";
 import { NodeList } from "../collections/NodeList.ts";
 import {
@@ -48,7 +48,7 @@ import {
   rangesBeforeRemove,
   iteratorsBeforeRemove,
 } from "../traversal/live.ts";
-import { slotsAfterInsert, slotsAfterRemove, slotAssignmentActive } from "./slots.ts";
+import { slotsAfterInsert, slotsAfterRemove } from "./slots.ts";
 import {
   $childNodes,
   $controlNamesVersion,
@@ -66,7 +66,10 @@ import {
   $isHTML,
   $iterators,
   $nameBlanked,
+  $observed,
   $ranges,
+  $customSeen,
+  $shadowSeen,
   $shadowRoot,
   $treeVersion,
   $version,
@@ -303,15 +306,18 @@ export function insert(node: NodeImpl, parent: NodeImpl, child: NodeImpl | null,
   // F_RANGE_MARKS: the marks are sticky and link() is what carries them to a new parent, so a
   // fragment that holds (or held) a node some live range once started or ended in takes the general
   // path. With no live range now, a later one on that node relies on its ancestors being marked.
+  // Both documents must be clean: the fragment's children are adopted into `parent`'s document.
   if (
     isFragment &&
-    activeObservers === 0 &&
+    (activeObservers === 0 || (!parent.doc[$observed] && !node.doc[$observed])) &&
     parent.doc[$ranges] === null &&
     parent.doc[$iterators] === null &&
     node.doc[$ranges] === null &&
     node.doc[$iterators] === null &&
-    slotAssignmentActive === 0 &&
-    !ceActive &&
+    !parent.doc[$shadowSeen] &&
+    !node.doc[$shadowSeen] &&
+    !parent.doc[$customSeen] &&
+    !node.doc[$customSeen] &&
     (node.flags & (F_CHILD_LIST | F_CHILDREN_HOOK | F_PAST_NAMES | F_RANGE_MARKS)) === 0 &&
     !parent.doc[$externalFormNames]?.groups.size
   ) {
@@ -418,7 +424,7 @@ export function insert(node: NodeImpl, parent: NodeImpl, child: NodeImpl | null,
     for (let i = 0; i < nodes.length; i++) remove(nodes[i], true);
     resumeChildList(node, fragBit);
     // Step 4.2: queue a tree mutation record for the fragment.
-    if (activeObservers !== 0) queueTreeMutationRecord(node, null, nodes, null, null);
+    if (activeObservers !== 0 && node.doc[$observed]) queueTreeMutationRecord(node, null, nodes, null, null);
   }
 
   // Step 2: live range boundary points after the insertion point move right by count.
@@ -440,10 +446,10 @@ export function insert(node: NodeImpl, parent: NodeImpl, child: NodeImpl | null,
   }
 
   // Step 7.7 (slot assignment) only when shadow trees with slots exist.
-  if (slotAssignmentActive !== 0) slotsAfterInsert(parent, nodes === null ? node : null, nodes);
+  if (doc[$shadowSeen]) slotsAfterInsert(parent, nodes === null ? node : null, nodes);
 
   // Step 8: queue a tree mutation record for parent.
-  if (!suppressObservers && activeObservers !== 0) {
+  if (!suppressObservers && activeObservers !== 0 && doc[$observed]) {
     queueTreeMutationRecord(parent, nodes ?? node, null, previousSibling, child);
   }
   // Step 9: children changed steps.
@@ -575,7 +581,7 @@ export function remove(node: NodeImpl, suppressObservers: boolean): void {
   // Step 10.
   unlink(node);
   // Steps 11-13: slot assignment bookkeeping.
-  if (slotAssignmentActive !== 0) slotsAfterRemove(node, parent);
+  if (doc[$shadowSeen]) slotsAfterRemove(node, parent);
   // Steps 14-15 (+ this implementation's connectedness/id/focus bookkeeping).
   const wasConnected = (node.flags & F_CONNECTED) !== 0;
   if (wasConnected) {
@@ -593,7 +599,7 @@ export function remove(node: NodeImpl, suppressObservers: boolean): void {
     }
   }
   if ((node.flags & F_PAST_NAMES) !== 0) checkNamesInSubtree(node);
-  if (activeObservers !== 0) {
+  if (activeObservers !== 0 && doc[$observed]) {
     // Step 16: transient registered observers.
     addTransientObservers(parent, node);
     // Step 17.
@@ -661,9 +667,9 @@ export function move(node: NodeImpl, newParent: NodeImpl, child: NodeImpl | null
   const oldNextSibling = node.next;
   unlink(node);
   // Steps 14-16: slot assignment after the removal half.
-  if (slotAssignmentActive !== 0) slotsAfterRemove(node, oldParent);
+  if (doc[$shadowSeen]) slotsAfterRemove(node, oldParent);
   // Step 17.
-  if (activeObservers !== 0) addTransientObservers(oldParent, node);
+  if (activeObservers !== 0 && doc[$observed]) addTransientObservers(oldParent, node);
   // Step 18: live ranges after the insertion point.
   if (doc[$ranges] !== null && child !== null && (newParent.flags & F_RANGE) !== 0)
     rangesAfterInsert(newParent, child, 1);
@@ -671,7 +677,7 @@ export function move(node: NodeImpl, newParent: NodeImpl, child: NodeImpl | null
   const newPreviousSibling = child === null ? newParent.last : child.prev;
   link(node, newParent, child);
   // Steps 21-23: slot assignment after the insertion half.
-  if (slotAssignmentActive !== 0) slotsAfterInsert(newParent, node, null);
+  if (doc[$shadowSeen]) slotsAfterInsert(newParent, node, null);
   // Step 24: moving steps (custom element connectedMoveCallback is the html agent's hook).
   for (let n: NodeImpl | null = node; n !== null; n = nextInTree(n, node)) {
     if (n.type === ELEMENT_NODE && (n.flags & F_CONNECT_HOOK) !== 0)
@@ -679,7 +685,7 @@ export function move(node: NodeImpl, newParent: NodeImpl, child: NodeImpl | null
   }
   if ((node.flags & F_PAST_NAMES) !== 0) checkNamesInSubtree(node);
   // Steps 25-26.
-  if (activeObservers !== 0) {
+  if (activeObservers !== 0 && doc[$observed]) {
     queueTreeMutationRecord(oldParent, null, node, oldPreviousSibling, oldNextSibling);
     queueTreeMutationRecord(newParent, node, null, newPreviousSibling, child);
   }
@@ -711,7 +717,8 @@ export function replace(child: NodeImpl, node: NodeImpl, parent: NodeImpl): Node
   }
   const added = node.type === DOCUMENT_FRAGMENT_NODE ? snapshotChildren(node) : node;
   insert(node, parent, reference, true);
-  if (activeObservers !== 0) queueTreeMutationRecord(parent, added, removed, previousSibling, reference);
+  if (activeObservers !== 0 && parent.doc[$observed])
+    queueTreeMutationRecord(parent, added, removed, previousSibling, reference);
   return child;
 }
 
@@ -724,7 +731,7 @@ export function replaceAll(node: NodeImpl | null, parent: NodeImpl): void {
     return;
   }
   // Fast path: single existing child and no observers (e.g. `el.textContent = ...`).
-  if (first.next === null && activeObservers === 0) {
+  if (first.next === null && (activeObservers === 0 || !parent.doc[$observed])) {
     remove(first, true);
     if (node !== null) insert(node, parent, null, true);
     return;
@@ -732,11 +739,11 @@ export function replaceAll(node: NodeImpl | null, parent: NodeImpl): void {
   // Fast path: multi-child bulk clear with no observers, ranges, iterators, slots, children hook,
   // external form names, or custom elements (e.g. `container.innerHTML = ...` / `replaceChildren()`).
   if (
-    activeObservers === 0 &&
+    (activeObservers === 0 || !parent.doc[$observed]) &&
     parent.doc[$ranges] === null &&
     parent.doc[$iterators] === null &&
-    slotAssignmentActive === 0 &&
-    !ceActive &&
+    !parent.doc[$shadowSeen] &&
+    !parent.doc[$customSeen] &&
     (parent.flags & F_CHILDREN_HOOK) === 0 &&
     !parent.doc[$externalFormNames]?.groups.size
   ) {
@@ -782,12 +789,15 @@ export function replaceAll(node: NodeImpl | null, parent: NodeImpl): void {
     return;
   }
   const removed = snapshotChildren(parent);
-  const added = activeObservers !== 0 && node?.type === DOCUMENT_FRAGMENT_NODE ? snapshotChildren(node) : node;
+  const added =
+    activeObservers !== 0 && node?.type === DOCUMENT_FRAGMENT_NODE && (parent.doc[$observed] || node.doc[$observed])
+      ? snapshotChildren(node)
+      : node;
   const bit = suspendChildList(parent);
   for (let i = 0; i < removed.length; i++) remove(removed[i], true);
   if (node !== null) insert(node, parent, null, true);
   resumeChildList(parent, bit);
-  if (activeObservers !== 0) queueTreeMutationRecord(parent, added, removed, null, null);
+  if (activeObservers !== 0 && parent.doc[$observed]) queueTreeMutationRecord(parent, added, removed, null, null);
 }
 
 /** https://dom.spec.whatwg.org/#concept-node-adopt */
@@ -797,6 +807,11 @@ export function adopt(node: NodeImpl, doc: Document): void {
   if (oldDoc !== doc) {
     // A detached root can still have live collection snapshots in its previous document.
     oldDoc[$derived] = null;
+    // Sticky per-document gates follow the nodes (one way): an observer registration, a shadow
+    // root or a custom element in the subtree keeps working in its new document.
+    if (oldDoc[$observed]) doc[$observed] = true;
+    if (oldDoc[$shadowSeen]) doc[$shadowSeen] = true;
+    if (oldDoc[$customSeen]) doc[$customSeen] = true;
     // Per-node caches (style, roles, names, hidden bits) are stamped with the node document's
     // version. Versions only grow, so moving past the old document's means no entry stamped
     // there can ever match one of this document's.
@@ -865,11 +880,11 @@ function setNodeDocument(root: NodeImpl, doc: Document): void {
 export function tryAppendElements(nodes: readonly unknown[], parent: NodeImpl): boolean {
   if (
     parent.type !== ELEMENT_NODE ||
-    activeObservers !== 0 ||
+    (activeObservers !== 0 && parent.doc[$observed]) ||
     parent.doc[$ranges] !== null ||
     parent.doc[$iterators] !== null ||
-    slotAssignmentActive !== 0 ||
-    ceActive
+    parent.doc[$shadowSeen] ||
+    parent.doc[$customSeen]
   ) {
     return false;
   }
