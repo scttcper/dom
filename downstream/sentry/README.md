@@ -23,18 +23,15 @@ results track).
 
 | mode | passed | failed | skipped | wall time | peak RSS |
 | --- | --: | --: | --: | --: | --: |
-| jsdom 30.1.1 | 27,555 | 1 | 5 | 161.2 s | 2.7 GiB |
-| ctrl-dom | 27,538 | 18 | 5 | 108.8 s (−33%) | 2.9 GiB (+6%) |
-| ctrl-dom-full | 27,535 | 21 | 5 | 112.5 s (−30%) | 2.3 GiB (−16%) |
+| jsdom 30.1.1 | 27,556 | 0 | 5 | 160.2 s | 3.4 GiB |
+| ctrl-dom | 27,540 | 16 | 5 | 106.5 s (−34%) | 2.6 GiB (−22%) |
+| ctrl-dom-full | 27,541 | 15 | 5 | 103.4 s (−35%) | 3.0 GiB (−13%) |
 
 **jsdom**: the project's own setup. **ctrl-dom**: the published `@ctrl/dom` as the test environment, the project's Testing Library packages unchanged. **ctrl-dom-full**: the published `@ctrl/dom` with its own Testing Library, user-event and jest-dom.
 
-<details><summary>Failing tests (40)</summary>
+<details><summary>Failing tests (31)</summary>
 
-- jsdom: `static/app/views/dashboards/widgetBuilder/components/visualize/index.spec.tsx` › Visualize trace metrics unified list does not offer the field option on hidden rows
 - ctrl-dom: `static/app/components/arithmeticBuilder/token/index.spec.tsx` › token ArithmeticTokenFunction shows the full argument in a tooltip when it is truncated
-- ctrl-dom: `static/app/components/core/tabs/tabs.spec.tsx` › Tabs overflow routing preserves selection when an overflowing link is opened with a modifier
-- ctrl-dom: `static/app/scrapsProviders/modal.spec.tsx` › GlobalModal does not close modal when pressing escape to close a select dropdown (intermittent)
 - ctrl-dom: `static/app/utils/requestError/getRequestErrorUserMessage.spec.tsx` › getRequestErrorUserMessage returns message for generic Error instances
 - ctrl-dom: `static/app/views/automations/detail.spec.tsx` › AutomationDetail displays connected projects and monitors
 - ctrl-dom: `static/app/views/dashboards/widgets/textWidget/textWidgetVisualization.spec.tsx` › TextWidgetVisualization renders markdown code blocks
@@ -51,14 +48,9 @@ results track).
 - ctrl-dom: `static/gsApp/views/subscriptionPage/billingInformation.spec.tsx` › Subscription &gt; BillingInformation shows an error if the setupintent creation fails
 - ctrl-dom: `static/gsApp/views/subscriptionPage/billingInformation.spec.tsx` › Subscription &gt; BillingInformation shows an error when confirmSetup fails
 - ctrl-dom-full: `static/app/components/arithmeticBuilder/token/index.spec.tsx` › token ArithmeticTokenFunction shows the full argument in a tooltip when it is truncated
-- ctrl-dom-full: `static/app/components/core/tabs/tabs.spec.tsx` › Tabs overflow routing preserves selection when an overflowing link is opened with a modifier
-- ctrl-dom-full: `static/app/scrapsProviders/pictureInPicture.spec.tsx` › injects app global styles and synchronizes body classes when the theme changes
-- ctrl-dom-full: `static/app/scrapsProviders/pictureInPicture.spec.tsx` › sets app body classes before publishing the window
 - ctrl-dom-full: `static/app/utils/requestError/getRequestErrorUserMessage.spec.tsx` › getRequestErrorUserMessage returns message for generic Error instances
-- ctrl-dom-full: `static/app/views/automations/detail.spec.tsx` › AutomationDetail displays connected projects and monitors
 - ctrl-dom-full: `static/app/views/dashboards/widgets/textWidget/textWidgetVisualization.spec.tsx` › TextWidgetVisualization renders markdown code blocks
 - ctrl-dom-full: `static/app/views/explore/replays/details.spec.tsx` › ReplayDetails starts the next replay paused when switching to a cached replay
-- ctrl-dom-full: `static/app/views/navigation/settingsNavigationTour.spec.tsx` › Settings navigation tour leaves focus in a field the user is typing in when the tour starts
 - ctrl-dom-full: `static/app/views/settings/components/settingsBreadcrumb/settingsBreadcrumbSelector.spec.tsx` › SettingsBreadcrumbSelector renders a label link and opens the parent menu from its separate icon button
 - ctrl-dom-full: `static/app/views/settings/organizationIntegrations/configureIntegration.spec.tsx` › ConfigureIntegration GCP re-verification builds the payload from the refetched config, not the local one
 - ctrl-dom-full: `static/app/views/settings/organizationIntegrations/configureIntegration.spec.tsx` › ConfigureIntegration GCP re-verification clears a failed manual check when saved settings trigger a new check
@@ -67,7 +59,6 @@ results track).
 - ctrl-dom-full: `static/app/views/settings/organizationIntegrations/configureIntegration.spec.tsx` › ConfigureIntegration GCP re-verification reports the check as running instead of the interim unverified status
 - ctrl-dom-full: `static/app/views/settings/organizationIntegrations/configureIntegration.spec.tsx` › ConfigureIntegration GCP re-verification shows an automatic verification failure and clears it after a successful re-test
 - ctrl-dom-full: `static/app/views/settings/organizationIntegrations/configureIntegration.spec.tsx` › ConfigureIntegration GCP re-verification shows the newly recorded status after a save
-- ctrl-dom-full: `static/app/views/settings/project/tempest/index.spec.tsx` › TempestSettings Tabs clears the guided step and setup instructions when switching tabs
 - ctrl-dom-full: `static/gsApp/views/subscriptionPage/billingInformation.spec.tsx` › Subscription &gt; BillingInformation shows a setup error when setup intent creation fails without a detail
 - ctrl-dom-full: `static/gsApp/views/subscriptionPage/billingInformation.spec.tsx` › Subscription &gt; BillingInformation shows an error if the setupintent creation fails
 - ctrl-dom-full: `static/gsApp/views/subscriptionPage/billingInformation.spec.tsx` › Subscription &gt; BillingInformation shows an error when confirmSetup fails

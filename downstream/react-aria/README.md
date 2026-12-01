@@ -18,9 +18,9 @@ Presets: `smoke` (8 components), `interactions` (interactions, focus and selecti
 
 | mode | passed | failed | skipped | wall time | peak RSS |
 | --- | --: | --: | --: | --: | --: |
-| jsdom 26.1.0 | 3,144 | 0 | 9 | 16.1 s | 959 MiB |
-| ctrl-dom | 3,143 | 1 | 9 | 10.7 s (−33%) | 820 MiB (−14%) |
-| ctrl-dom-full | 3,136 | 8 | 9 | 9.8 s (−39%) | 894 MiB (−7%) |
+| jsdom 26.1.0 | 3,144 | 0 | 9 | 15.5 s | 959 MiB |
+| ctrl-dom | 3,143 | 1 | 9 | 10.5 s (−32%) | 854 MiB (−11%) |
+| ctrl-dom-full | 3,136 | 8 | 9 | 9.0 s (−42%) | 930 MiB (−3%) |
 
 **jsdom**: the project's own setup. **ctrl-dom**: the published `@ctrl/dom` as the test environment, the project's Testing Library packages unchanged. **ctrl-dom-full**: the published `@ctrl/dom` with its own Testing Library, user-event and jest-dom.
 

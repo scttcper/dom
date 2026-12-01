@@ -18,9 +18,9 @@ Presets: `smoke` (4 files) and `all` (what the results track).
 
 | mode | passed | failed | skipped | wall time | peak RSS |
 | --- | --: | --: | --: | --: | --: |
-| jsdom 26.1.0 | 3,076 | 0 | 15 | 17.7 s | 964 MiB |
-| ctrl-dom | 3,072 | 4 | 15 | 10.5 s (−41%) | 1.1 GiB (+14%) |
-| ctrl-dom-full | 3,072 | 4 | 15 | 8.9 s (−50%) | 947 MiB (−2%) |
+| jsdom 26.1.0 | 3,076 | 0 | 15 | 18.6 s | 938 MiB |
+| ctrl-dom | 3,072 | 4 | 15 | 11.3 s (−39%) | 1.3 GiB (+38%) |
+| ctrl-dom-full | 3,072 | 4 | 15 | 10.0 s (−46%) | 1.1 GiB (+24%) |
 
 **jsdom**: the project's own setup. **ctrl-dom**: the published `@ctrl/dom` as the test environment, the project's Testing Library packages unchanged. **ctrl-dom-full**: the published `@ctrl/dom` with its own Testing Library, user-event and jest-dom.
 

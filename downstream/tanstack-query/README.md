@@ -19,9 +19,9 @@ Presets: `smoke` (default, four files) and `all`. The ctrl-dom modes install the
 
 | mode | passed | failed | skipped | wall time | peak RSS |
 | --- | --: | --: | --: | --: | --: |
-| jsdom 27.4.0 | 495 | 0 | 0 | 5.7 s | 250 MiB |
-| ctrl-dom | 495 | 0 | 0 | 3.1 s (−46%) | 206 MiB (−18%) |
-| ctrl-dom-full | 495 | 0 | 0 | 2.9 s (−50%) | 200 MiB (−20%) |
+| jsdom 27.4.0 | 495 | 0 | 0 | 5.7 s | 280 MiB |
+| ctrl-dom | 495 | 0 | 0 | 3.2 s (−44%) | 262 MiB (−6%) |
+| ctrl-dom-full | 495 | 0 | 0 | 3.0 s (−47%) | 263 MiB (−6%) |
 
 **jsdom**: the project's own setup. **ctrl-dom**: the published `@ctrl/dom` as the test environment, the project's Testing Library packages unchanged. **ctrl-dom-full**: the published `@ctrl/dom` with its own Testing Library, user-event and jest-dom.
 <!-- downstream:end -->

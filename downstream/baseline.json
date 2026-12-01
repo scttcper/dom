@@ -8,22 +8,21 @@
         "failed": 0,
         "skipped": 1687,
         "failing": [],
-        "wallMs": 64844,
-        "peakRssBytes": 455868416,
+        "wallMs": 60805,
+        "peakRssBytes": 372867072,
         "jsdomVersion": "27.4.0",
         "flaky": [],
         "date": "2026-11-30"
       },
       "ctrl-dom": {
-        "passed": 9726,
-        "failed": 2,
+        "passed": 9727,
+        "failed": 1,
         "skipped": 1687,
         "failing": [
-          "packages/react/src/menu/filter-root/MenuFilterRoot.scoping.test.tsx::<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider> does not extend to a plain submenu inside the filterable menu",
-          "packages/react/src/popover/root/PopoverRoot.test.tsx::<Popover.Root /> when using detached triggers focus management with focusable elements between the trigger and the popup closes and moves focus before the trigger when tabbing backward from the focused trigger"
+          "packages/react/src/popover/root/PopoverRoot.test.tsx::<Popover.Root /> when using contained triggers focus management with focusable elements between the trigger and the popup closes and moves focus before the trigger when tabbing backward from the focused trigger"
         ],
-        "wallMs": 29013,
-        "peakRssBytes": 616742912,
+        "wallMs": 26211,
+        "peakRssBytes": 361906176,
         "flaky": [
           "packages/react/src/popover/root/PopoverRoot.test.tsx::<Popover.Root /> when using contained triggers focus management with focusable elements between the trigger and the popup closes and moves focus before the trigger when tabbing backward from the focused trigger",
           "packages/react/src/popover/root/PopoverRoot.test.tsx::<Popover.Root /> when using detached triggers focus management with focusable elements between the trigger and the popup closes and moves focus before the trigger when tabbing backward from the focused trigger",
@@ -33,16 +32,19 @@
         "date": "2026-11-30"
       },
       "ctrl-dom-full": {
-        "passed": 9728,
-        "failed": 0,
+        "passed": 9727,
+        "failed": 1,
         "skipped": 1687,
-        "failing": [],
-        "wallMs": 22631,
-        "peakRssBytes": 682688512,
+        "failing": [
+          "packages/react/src/popover/root/PopoverRoot.test.tsx::<Popover.Root /> popup tree membership knows its tree, node and parent from the first render, and registers its node under that id"
+        ],
+        "wallMs": 19941,
+        "peakRssBytes": 342900736,
         "flaky": [
           "packages/react/src/popover/root/PopoverRoot.test.tsx::<Popover.Root /> when using contained triggers focus management with focusable elements between the trigger and the popup closes and moves focus before the trigger when tabbing backward from the focused trigger",
           "packages/react/src/popover/root/PopoverRoot.test.tsx::<Popover.Root /> when using detached triggers focus management with focusable elements between the trigger and the popup closes and moves focus before the trigger when tabbing backward from the focused trigger",
-          "packages/react/src/popover/root/PopoverRoot.test.tsx::<Popover.Root /> when using multiple detached triggers focus management with focusable elements between the trigger and the popup closes and moves focus before the trigger when tabbing backward from the focused trigger"
+          "packages/react/src/popover/root/PopoverRoot.test.tsx::<Popover.Root /> when using multiple detached triggers focus management with focusable elements between the trigger and the popup closes and moves focus before the trigger when tabbing backward from the focused trigger",
+          "packages/react/src/popover/root/PopoverRoot.test.tsx::<Popover.Root /> popup tree membership knows its tree, node and parent from the first render, and registers its node under that id"
         ],
         "date": "2026-11-30"
       }
@@ -58,8 +60,8 @@
         "failed": 0,
         "skipped": 9,
         "failing": [],
-        "wallMs": 11120,
-        "peakRssBytes": 268402688,
+        "wallMs": 10765,
+        "peakRssBytes": 273006592,
         "jsdomVersion": "29.1.1",
         "flaky": [],
         "date": "2026-11-30"
@@ -69,8 +71,8 @@
         "failed": 0,
         "skipped": 9,
         "failing": [],
-        "wallMs": 4288,
-        "peakRssBytes": 286703616,
+        "wallMs": 4112,
+        "peakRssBytes": 256573440,
         "flaky": [],
         "date": "2026-11-30"
       },
@@ -79,8 +81,8 @@
         "failed": 0,
         "skipped": 9,
         "failing": [],
-        "wallMs": 3787,
-        "peakRssBytes": 261292032,
+        "wallMs": 3684,
+        "peakRssBytes": 258998272,
         "flaky": [],
         "date": "2026-11-30"
       }
@@ -96,8 +98,8 @@
         "failed": 0,
         "skipped": 9,
         "failing": [],
-        "wallMs": 16070,
-        "peakRssBytes": 1005191168,
+        "wallMs": 15455,
+        "peakRssBytes": 1005715456,
         "jsdomVersion": "26.1.0",
         "flaky": [],
         "date": "2026-11-30"
@@ -109,8 +111,8 @@
         "failing": [
           "packages/react-aria/test/overlays/useOverlayPosition.test.tsx::useOverlayPosition should position the overlay relative to the trigger at top"
         ],
-        "wallMs": 10720,
-        "peakRssBytes": 859471872,
+        "wallMs": 10466,
+        "peakRssBytes": 895533056,
         "flaky": [],
         "date": "2026-11-30"
       },
@@ -128,8 +130,8 @@
           "packages/react-aria-components/test/Switch.test.js::SwitchField should support press state with keyboard",
           "packages/react-aria/test/overlays/useOverlayPosition.test.tsx::useOverlayPosition should position the overlay relative to the trigger at top"
         ],
-        "wallMs": 9773,
-        "peakRssBytes": 937443328,
+        "wallMs": 9013,
+        "peakRssBytes": 974700544,
         "flaky": [],
         "date": "2026-11-30"
       }
@@ -141,14 +143,12 @@
     "commit": "a1d17d5dab5f9a488790951e06ea924a6745d9f3",
     "modes": {
       "jsdom": {
-        "passed": 27555,
-        "failed": 1,
+        "passed": 27556,
+        "failed": 0,
         "skipped": 5,
-        "failing": [
-          "static/app/views/dashboards/widgetBuilder/components/visualize/index.spec.tsx::Visualize trace metrics unified list does not offer the field option on hidden rows"
-        ],
-        "wallMs": 161216,
-        "peakRssBytes": 2920464384,
+        "failing": [],
+        "wallMs": 160201,
+        "peakRssBytes": 3646111744,
         "jsdomVersion": "30.1.1",
         "flaky": [
           "static/app/scrapsProviders/modal.spec.tsx::GlobalModal does not close modal when pressing escape to close a select dropdown",
@@ -157,13 +157,11 @@
         "date": "2026-11-30"
       },
       "ctrl-dom": {
-        "passed": 27538,
-        "failed": 18,
+        "passed": 27540,
+        "failed": 16,
         "skipped": 5,
         "failing": [
           "static/app/components/arithmeticBuilder/token/index.spec.tsx::token ArithmeticTokenFunction shows the full argument in a tooltip when it is truncated",
-          "static/app/components/core/tabs/tabs.spec.tsx::Tabs overflow routing preserves selection when an overflowing link is opened with a modifier",
-          "static/app/scrapsProviders/modal.spec.tsx::GlobalModal does not close modal when pressing escape to close a select dropdown",
           "static/app/utils/requestError/getRequestErrorUserMessage.spec.tsx::getRequestErrorUserMessage returns message for generic Error instances",
           "static/app/views/automations/detail.spec.tsx::AutomationDetail displays connected projects and monitors",
           "static/app/views/dashboards/widgets/textWidget/textWidgetVisualization.spec.tsx::TextWidgetVisualization renders markdown code blocks",
@@ -180,8 +178,8 @@
           "static/gsApp/views/subscriptionPage/billingInformation.spec.tsx::Subscription > BillingInformation shows an error if the setupintent creation fails",
           "static/gsApp/views/subscriptionPage/billingInformation.spec.tsx::Subscription > BillingInformation shows an error when confirmSetup fails"
         ],
-        "wallMs": 108755,
-        "peakRssBytes": 3103588352,
+        "wallMs": 106453,
+        "peakRssBytes": 2841313280,
         "flaky": [
           "static/app/scrapsProviders/modal.spec.tsx::GlobalModal does not close modal when pressing escape to close a select dropdown",
           "static/app/components/pageFilters/useStagedCompactSelect.spec.tsx::useStagedCompactSelect renders",
@@ -191,19 +189,14 @@
         "date": "2026-11-30"
       },
       "ctrl-dom-full": {
-        "passed": 27535,
-        "failed": 21,
+        "passed": 27541,
+        "failed": 15,
         "skipped": 5,
         "failing": [
           "static/app/components/arithmeticBuilder/token/index.spec.tsx::token ArithmeticTokenFunction shows the full argument in a tooltip when it is truncated",
-          "static/app/components/core/tabs/tabs.spec.tsx::Tabs overflow routing preserves selection when an overflowing link is opened with a modifier",
-          "static/app/scrapsProviders/pictureInPicture.spec.tsx::injects app global styles and synchronizes body classes when the theme changes",
-          "static/app/scrapsProviders/pictureInPicture.spec.tsx::sets app body classes before publishing the window",
           "static/app/utils/requestError/getRequestErrorUserMessage.spec.tsx::getRequestErrorUserMessage returns message for generic Error instances",
-          "static/app/views/automations/detail.spec.tsx::AutomationDetail displays connected projects and monitors",
           "static/app/views/dashboards/widgets/textWidget/textWidgetVisualization.spec.tsx::TextWidgetVisualization renders markdown code blocks",
           "static/app/views/explore/replays/details.spec.tsx::ReplayDetails starts the next replay paused when switching to a cached replay",
-          "static/app/views/navigation/settingsNavigationTour.spec.tsx::Settings navigation tour leaves focus in a field the user is typing in when the tour starts",
           "static/app/views/settings/components/settingsBreadcrumb/settingsBreadcrumbSelector.spec.tsx::SettingsBreadcrumbSelector renders a label link and opens the parent menu from its separate icon button",
           "static/app/views/settings/organizationIntegrations/configureIntegration.spec.tsx::ConfigureIntegration GCP re-verification builds the payload from the refetched config, not the local one",
           "static/app/views/settings/organizationIntegrations/configureIntegration.spec.tsx::ConfigureIntegration GCP re-verification clears a failed manual check when saved settings trigger a new check",
@@ -212,13 +205,12 @@
           "static/app/views/settings/organizationIntegrations/configureIntegration.spec.tsx::ConfigureIntegration GCP re-verification reports the check as running instead of the interim unverified status",
           "static/app/views/settings/organizationIntegrations/configureIntegration.spec.tsx::ConfigureIntegration GCP re-verification shows an automatic verification failure and clears it after a successful re-test",
           "static/app/views/settings/organizationIntegrations/configureIntegration.spec.tsx::ConfigureIntegration GCP re-verification shows the newly recorded status after a save",
-          "static/app/views/settings/project/tempest/index.spec.tsx::TempestSettings Tabs clears the guided step and setup instructions when switching tabs",
           "static/gsApp/views/subscriptionPage/billingInformation.spec.tsx::Subscription > BillingInformation shows a setup error when setup intent creation fails without a detail",
           "static/gsApp/views/subscriptionPage/billingInformation.spec.tsx::Subscription > BillingInformation shows an error if the setupintent creation fails",
           "static/gsApp/views/subscriptionPage/billingInformation.spec.tsx::Subscription > BillingInformation shows an error when confirmSetup fails"
         ],
-        "wallMs": 112536,
-        "peakRssBytes": 2467233792,
+        "wallMs": 103411,
+        "peakRssBytes": 3188523008,
         "flaky": [
           "static/app/scrapsProviders/modal.spec.tsx::GlobalModal does not close modal when pressing escape to close a select dropdown",
           "static/app/components/pageFilters/useStagedCompactSelect.spec.tsx::useStagedCompactSelect renders",
@@ -238,8 +230,8 @@
         "failed": 0,
         "skipped": 0,
         "failing": [],
-        "wallMs": 5727,
-        "peakRssBytes": 262504448,
+        "wallMs": 5688,
+        "peakRssBytes": 293289984,
         "jsdomVersion": "27.4.0",
         "flaky": [],
         "date": "2026-11-30"
@@ -249,8 +241,8 @@
         "failed": 0,
         "skipped": 0,
         "failing": [],
-        "wallMs": 3080,
-        "peakRssBytes": 215580672,
+        "wallMs": 3207,
+        "peakRssBytes": 274317312,
         "flaky": [],
         "date": "2026-11-30"
       },
@@ -259,8 +251,8 @@
         "failed": 0,
         "skipped": 0,
         "failing": [],
-        "wallMs": 2855,
-        "peakRssBytes": 209272832,
+        "wallMs": 3019,
+        "peakRssBytes": 275857408,
         "flaky": [],
         "date": "2026-11-30"
       }
@@ -276,8 +268,8 @@
         "failed": 0,
         "skipped": 0,
         "failing": [],
-        "wallMs": 7067,
-        "peakRssBytes": 530104320,
+        "wallMs": 6871,
+        "peakRssBytes": 540737536,
         "jsdomVersion": "26.1.0",
         "flaky": [],
         "date": "2026-11-30"
@@ -289,8 +281,8 @@
         "failing": [
           "src/__tests__/useForm/getValues.test.tsx::getValues return defaultValues deep merge with form values"
         ],
-        "wallMs": 3788,
-        "peakRssBytes": 472104960,
+        "wallMs": 3845,
+        "peakRssBytes": 442499072,
         "flaky": [
           "src/__tests__/useFieldArray.test.tsx::not corrupt parent state when remove is called with values prop",
           "src/__tests__/useForm/getValues.test.tsx::getValues return defaultValues deep merge with form values"
@@ -304,8 +296,8 @@
         "failing": [
           "src/__tests__/useForm/getValues.test.tsx::getValues return defaultValues deep merge with form values"
         ],
-        "wallMs": 2727,
-        "peakRssBytes": 386285568,
+        "wallMs": 2257,
+        "peakRssBytes": 397524992,
         "flaky": [
           "src/__tests__/useFieldArray.test.tsx::not corrupt parent state when remove is called with values prop",
           "src/__tests__/useForm/getValues.test.tsx::getValues return defaultValues deep merge with form values"
@@ -324,8 +316,8 @@
         "failed": 0,
         "skipped": 15,
         "failing": [],
-        "wallMs": 17745,
-        "peakRssBytes": 1010352128,
+        "wallMs": 18586,
+        "peakRssBytes": 984039424,
         "jsdomVersion": "26.1.0",
         "flaky": [],
         "date": "2026-11-30"
@@ -340,8 +332,8 @@
           "packages/react-router/__tests__/router/fetchers-test.ts::fetchers fetcher states loader submission fetch",
           "packages/react-router/__tests__/router/router-test.ts::a router data loading (new) sends proper arguments to loaders"
         ],
-        "wallMs": 10523,
-        "peakRssBytes": 1152565248,
+        "wallMs": 11315,
+        "peakRssBytes": 1356038144,
         "flaky": [],
         "date": "2026-11-30"
       },
@@ -355,8 +347,8 @@
           "packages/react-router/__tests__/router/fetchers-test.ts::fetchers fetcher states loader submission fetch",
           "packages/react-router/__tests__/router/router-test.ts::a router data loading (new) sends proper arguments to loaders"
         ],
-        "wallMs": 8895,
-        "peakRssBytes": 992985088,
+        "wallMs": 10020,
+        "peakRssBytes": 1215938560,
         "flaky": [
           "packages/react-router/__tests__/data-memory-router-test.tsx::createMemoryRouter defer freezes the UI for aborted deferreds"
         ],

@@ -18,16 +18,16 @@ Presets: `smoke` (6 files), `interactions` (13 components) and `all` (what the r
 
 | mode | passed | failed | skipped | wall time | peak RSS |
 | --- | --: | --: | --: | --: | --: |
-| jsdom 27.4.0 | 9,728 | 0 | 1,687 | 64.8 s | 435 MiB |
-| ctrl-dom | 9,726 | 2 | 1,687 | 29.0 s (−55%) | 588 MiB (+35%) |
-| ctrl-dom-full | 9,728 | 0 | 1,687 | 22.6 s (−65%) | 651 MiB (+50%) |
+| jsdom 27.4.0 | 9,728 | 0 | 1,687 | 60.8 s | 356 MiB |
+| ctrl-dom | 9,727 | 1 | 1,687 | 26.2 s (−57%) | 345 MiB (−3%) |
+| ctrl-dom-full | 9,727 | 1 | 1,687 | 19.9 s (−67%) | 327 MiB (−8%) |
 
 **jsdom**: the project's own setup. **ctrl-dom**: the published `@ctrl/dom` as the test environment, the project's Testing Library packages unchanged. **ctrl-dom-full**: the published `@ctrl/dom` with its own Testing Library, user-event and jest-dom.
 
 <details><summary>Failing tests (2)</summary>
 
-- ctrl-dom: `packages/react/src/menu/filter-root/MenuFilterRoot.scoping.test.tsx` › &lt;Menu.FilterProvider&gt;&lt;Menu.Root/&gt;&lt;/Menu.FilterProvider&gt; does not extend to a plain submenu inside the filterable menu (intermittent)
-- ctrl-dom: `packages/react/src/popover/root/PopoverRoot.test.tsx` › &lt;Popover.Root /&gt; when using detached triggers focus management with focusable elements between the trigger and the popup closes and moves focus before the trigger when tabbing backward from the focused trigger (intermittent)
+- ctrl-dom: `packages/react/src/popover/root/PopoverRoot.test.tsx` › &lt;Popover.Root /&gt; when using contained triggers focus management with focusable elements between the trigger and the popup closes and moves focus before the trigger when tabbing backward from the focused trigger (intermittent)
+- ctrl-dom-full: `packages/react/src/popover/root/PopoverRoot.test.tsx` › &lt;Popover.Root /&gt; popup tree membership knows its tree, node and parent from the first render, and registers its node under that id (intermittent)
 
 </details>
 <!-- downstream:end -->
