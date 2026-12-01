@@ -86,6 +86,7 @@ import {
   $mode,
   $radios,
   $ranges,
+  $iterators,
   $selection,
   $shadowRoot,
   $styleVersion,
@@ -133,6 +134,8 @@ export class Document extends Node {
   declare [$selection]: Selection | null;
   /** Live ranges whose boundary points are in this document (traversal/live.ts); null when none. */
   declare [$ranges]: object | null;
+  /** NodeIterators whose root is in this document (traversal/live.ts); null when none. */
+  declare [$iterators]: object | null;
   /**
    * Derived per-document caches (selector results, snapshot holders, ...) keyed by owner token; see
    * nodes/derived.ts. Dropped whenever a node is removed from a tree of this document, so caches
@@ -207,6 +210,7 @@ export class Document extends Node {
     defineHidden(this, $writeBuffer, null);
     defineHidden(this, $selection, null);
     defineHidden(this, $ranges, null);
+    defineHidden(this, $iterators, null);
     defineHidden(this, $derived, null);
     defineHidden(this, $forLabels, null);
     defineHidden(this, $formAttrSeen, false);

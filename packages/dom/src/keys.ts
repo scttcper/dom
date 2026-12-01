@@ -138,6 +138,7 @@ export const $implementation: unique symbol = key("implementation");
 export const $index: unique symbol = key("index");
 export const $indexed: unique symbol = key("indexed");
 export const $inflight: unique symbol = key("inflight");
+export const $iterators: unique symbol = key("iterators");
 export const $info: unique symbol = key("info");
 export const $innerHeight: unique symbol = key("innerHeight");
 export const $innerWidth: unique symbol = key("innerWidth");

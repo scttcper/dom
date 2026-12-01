@@ -41,10 +41,9 @@ import { ceActive, ceReactionsPending, flushCEReactions } from "./create.ts";
 import { activeObservers, addTransientObservers, queueTreeMutationRecord } from "../observers/queue.ts";
 import { NodeList } from "../collections/NodeList.ts";
 import {
-  liveRangeCount,
-  nodeIteratorCount,
   markRangeAncestors,
   rangesAdopt,
+  iteratorsAdopt,
   rangesAfterInsert,
   rangesBeforeRemove,
   iteratorsBeforeRemove,
@@ -65,7 +64,9 @@ import {
   $ids,
   $impl,
   $isHTML,
+  $iterators,
   $nameBlanked,
+  $ranges,
   $shadowRoot,
   $treeVersion,
   $version,
@@ -305,8 +306,10 @@ export function insert(node: NodeImpl, parent: NodeImpl, child: NodeImpl | null,
   if (
     isFragment &&
     activeObservers === 0 &&
-    liveRangeCount === 0 &&
-    nodeIteratorCount === 0 &&
+    parent.doc[$ranges] === null &&
+    parent.doc[$iterators] === null &&
+    node.doc[$ranges] === null &&
+    node.doc[$iterators] === null &&
     slotAssignmentActive === 0 &&
     !ceActive &&
     (node.flags & (F_CHILD_LIST | F_CHILDREN_HOOK | F_PAST_NAMES | F_RANGE_MARKS)) === 0 &&
@@ -419,7 +422,8 @@ export function insert(node: NodeImpl, parent: NodeImpl, child: NodeImpl | null,
   }
 
   // Step 2: live range boundary points after the insertion point move right by count.
-  if (liveRangeCount !== 0 && child !== null && (parent.flags & F_RANGE) !== 0) rangesAfterInsert(parent, child, count);
+  if (child !== null && (parent.flags & F_RANGE) !== 0 && parent.doc[$ranges] !== null)
+    rangesAfterInsert(parent, child, count);
 
   // Step 6: previousSibling. Captured unconditionally: adopting `node` below can run custom element
   // reactions that register the first observer before step 8 queues the record.
@@ -556,9 +560,9 @@ export function remove(node: NodeImpl, suppressObservers: boolean): void {
   const parent = node.parent!;
   const doc = parent.doc;
   // Steps 2-6: live ranges and NodeIterator pre-removing steps (only when any exist).
-  if (liveRangeCount !== 0 && ((node.flags & F_RANGE_MARKS) !== 0 || (parent.flags & F_RANGE) !== 0))
+  if (doc[$ranges] !== null && ((node.flags & F_RANGE_MARKS) !== 0 || (parent.flags & F_RANGE) !== 0))
     rangesBeforeRemove(node, parent);
-  if (nodeIteratorCount !== 0) iteratorsBeforeRemove(node);
+  if (doc[$iterators] !== null) iteratorsBeforeRemove(node);
   // An element whose `name` is "" for now must not be kept by the document once it is removed.
   // (attributes.ts flushBlankedName, inlined: this module does not import that one.)
   if (doc[$nameBlanked] !== null) {
@@ -649,9 +653,9 @@ export function move(node: NodeImpl, newParent: NodeImpl, child: NodeImpl | null
   const oldParent = node.parent!;
   const doc = newParent.doc;
   // Steps 9-10: live range and NodeIterator pre-remove steps.
-  if (liveRangeCount !== 0 && ((node.flags & F_RANGE_MARKS) !== 0 || (oldParent.flags & F_RANGE) !== 0))
+  if (doc[$ranges] !== null && ((node.flags & F_RANGE_MARKS) !== 0 || (oldParent.flags & F_RANGE) !== 0))
     rangesBeforeRemove(node, oldParent);
-  if (nodeIteratorCount !== 0) iteratorsBeforeRemove(node);
+  if (doc[$iterators] !== null) iteratorsBeforeRemove(node);
   // Steps 11-13.
   const oldPreviousSibling = node.prev;
   const oldNextSibling = node.next;
@@ -661,7 +665,7 @@ export function move(node: NodeImpl, newParent: NodeImpl, child: NodeImpl | null
   // Step 17.
   if (activeObservers !== 0) addTransientObservers(oldParent, node);
   // Step 18: live ranges after the insertion point.
-  if (liveRangeCount !== 0 && child !== null && (newParent.flags & F_RANGE) !== 0)
+  if (doc[$ranges] !== null && child !== null && (newParent.flags & F_RANGE) !== 0)
     rangesAfterInsert(newParent, child, 1);
   // Steps 19-20.
   const newPreviousSibling = child === null ? newParent.last : child.prev;
@@ -729,8 +733,8 @@ export function replaceAll(node: NodeImpl | null, parent: NodeImpl): void {
   // external form names, or custom elements (e.g. `container.innerHTML = ...` / `replaceChildren()`).
   if (
     activeObservers === 0 &&
-    liveRangeCount === 0 &&
-    nodeIteratorCount === 0 &&
+    parent.doc[$ranges] === null &&
+    parent.doc[$iterators] === null &&
     slotAssignmentActive === 0 &&
     !ceActive &&
     (parent.flags & F_CHILDREN_HOOK) === 0 &&
@@ -799,7 +803,8 @@ export function adopt(node: NodeImpl, doc: Document): void {
     if (doc[$version] <= oldDoc[$version]) doc[$version] = oldDoc[$version] + 1;
     setNodeDocument(node, doc);
     if (oldDoc[$externalFormNames]?.groups.size) checkExternalSubtree(node, oldDoc[$externalFormNames]);
-    if (liveRangeCount !== 0) rangesAdopt(node, oldDoc);
+    if (oldDoc[$ranges] !== null) rangesAdopt(node, oldDoc);
+    if (oldDoc[$iterators] !== null) iteratorsAdopt(node, oldDoc);
     // Step 3.2: adopting steps (template contents, custom element adoptedCallback via the html
     // agent's hook). Run after re-homing the whole subtree, in tree order.
     runAdoptingSteps(node, oldDoc);
@@ -861,8 +866,8 @@ export function tryAppendElements(nodes: readonly unknown[], parent: NodeImpl): 
   if (
     parent.type !== ELEMENT_NODE ||
     activeObservers !== 0 ||
-    liveRangeCount !== 0 ||
-    nodeIteratorCount !== 0 ||
+    parent.doc[$ranges] !== null ||
+    parent.doc[$iterators] !== null ||
     slotAssignmentActive !== 0 ||
     ceActive
   ) {

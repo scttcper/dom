@@ -2,8 +2,10 @@
 // https://dom.spec.whatwg.org/#concept-live-range
 // https://dom.spec.whatwg.org/#nodeiterator-pre-removing-steps
 //
-// OWNER: dom-core. Zero cost when unused: the mutation algorithms test `liveRangeCount` /
-// `nodeIteratorCount` (one integer compare) before calling in here.
+// OWNER: dom-core. Zero cost when unused: the mutation algorithms test the node document's
+// `$ranges` / `$iterators` (one null check) before calling in here. Both are filed per document,
+// so a range or iterator left behind by another test file's window, or by a throwaway document
+// (DOMPurify parses into one and walks it with a NodeIterator), costs this document nothing.
 //
 // Ranges and iterators are held through WeakRefs so that `document.createRange()` in a loop
 // (user-event, polyfills) does not leak or slow down every later mutation: dead entries are
@@ -12,7 +14,19 @@
 import type { NodeImpl } from "../nodes/NodeImpl.ts";
 import { nextSkippingChildren, isInclusiveAncestor, indexOf } from "../nodes/traverse.ts";
 import { F_RANGE, F_RANGE_BELOW } from "../nodes/constants.ts";
-import { $ec, $eo, $home, $inflight, $pointerBeforeReference, $ranges, $reference, $root, $sc, $so } from "../keys.ts";
+import {
+  $ec,
+  $eo,
+  $home,
+  $inflight,
+  $iterators,
+  $pointerBeforeReference,
+  $ranges,
+  $reference,
+  $root,
+  $sc,
+  $so,
+} from "../keys.ts";
 
 /** Boundary points of a live range, as NodeImpls. Implemented by `AbstractRange`. */
 export interface LiveBoundaries {
@@ -33,15 +47,23 @@ export interface IteratorState {
   [$inflight]: IteratorState | null;
 }
 
-/** Number of registered (possibly already collected) live ranges. */
+/** Number of registered (possibly already collected) live ranges, over every document. For tests. */
 export let liveRangeCount = 0;
-/** Number of registered (possibly already collected) NodeIterators. */
-export let nodeIteratorCount = 0;
 
-// Live ranges are filed per node document (Document._ranges) so a mutation only looks at the
-// ranges of its own document: test runs create many documents, and ranges of finished tests
-// stay registered until GC clears their WeakRefs.
-let iterators: WeakRef<IteratorState>[] = [];
+// Live ranges and NodeIterators are filed per node document (Document[$ranges] / [$iterators]) so
+// a mutation only looks at those of its own document: test runs create many documents, and
+// ranges and iterators of finished tests stay registered until GC clears their WeakRefs.
+
+/** A document's NodeIterators (those whose root's node document it is). */
+interface IteratorList {
+  refs: WeakRef<IteratorState>[];
+  /** List length at which registration drops collected entries (amortized O(1)). */
+  sweepAt: number;
+}
+
+interface IteratorHome {
+  [$iterators]: IteratorList | null;
+}
 
 /**
  * A document's live ranges. Dead WeakRefs are dropped when a mutation walks the list, and on
@@ -140,20 +162,47 @@ export function refileRange(r: LiveBoundaries): void {
   file(home, new WeakRef(r));
 }
 
-/** Registry length at which registerNodeIterator drops collected entries (amortized O(1)). */
-let iteratorSweepAt = 64;
-
 export function registerNodeIterator(it: IteratorState): void {
-  if (iterators.length >= iteratorSweepAt) {
+  const home = it[$root].doc as unknown as IteratorHome;
+  let list = home[$iterators];
+  if (list === null) list = home[$iterators] = { refs: [], sweepAt: SWEEP_MIN };
+  else if (list.refs.length >= list.sweepAt) {
     // Without removals (which compact the list) iterators created in a loop would leave one
-    // dead WeakRef each behind for the life of the process.
+    // dead WeakRef each behind for the life of the document.
+    const refs = list.refs;
     let w = 0;
-    for (let i = 0; i < iterators.length; i++) if (iterators[i].deref() !== undefined) iterators[w++] = iterators[i];
-    iterators.length = w;
-    iteratorSweepAt = Math.max(64, w * 2);
+    for (let i = 0; i < refs.length; i++) if (refs[i].deref() !== undefined) refs[w++] = refs[i];
+    refs.length = w;
+    list.sweepAt = Math.max(SWEEP_MIN, w * 2);
   }
-  iterators.push(new WeakRef(it));
-  nodeIteratorCount = iterators.length;
+  list.refs.push(new WeakRef(it));
+}
+
+/**
+ * Adopting `node` from `oldDoc`: iterators filed under the old document whose root is inside the
+ * adopted subtree move to the new document's list (the pre-removing steps run for the iterators
+ * whose root's node document is the removed node's).
+ */
+export function iteratorsAdopt(node: NodeImpl, oldDoc: object): void {
+  const oldHome = oldDoc as IteratorHome;
+  const newHome = node.doc as unknown as IteratorHome;
+  const list = oldHome[$iterators];
+  if (list === null || oldHome === newHome) return;
+  const refs = list.refs;
+  let w = 0;
+  for (let i = 0; i < refs.length; i++) {
+    const it = refs[i].deref();
+    if (it === undefined) continue;
+    if (isInclusiveAncestor(node, it[$root])) {
+      let to = newHome[$iterators];
+      if (to === null) to = newHome[$iterators] = { refs: [], sweepAt: SWEEP_MIN };
+      to.refs.push(refs[i]);
+    } else {
+      refs[w++] = refs[i];
+    }
+  }
+  refs.length = w;
+  if (w === 0) oldHome[$iterators] = null;
 }
 
 /** Drops collected entries and entries for ranges now filed elsewhere; keeps `list` attached. */
@@ -350,18 +399,20 @@ export function rangesNormalizeMerge(node: NodeImpl, current: NodeImpl, length: 
 
 /** https://dom.spec.whatwg.org/#nodeiterator-pre-removing-steps (for every iterator in node's document). */
 export function iteratorsBeforeRemove(toBeRemoved: NodeImpl): void {
+  const home = toBeRemoved.doc as unknown as IteratorHome;
+  const list = home[$iterators];
+  if (list === null) return;
+  const refs = list.refs;
   let w = 0;
-  const doc = toBeRemoved.doc;
-  for (let i = 0; i < iterators.length; i++) {
-    const it = iterators[i].deref();
+  for (let i = 0; i < refs.length; i++) {
+    const it = refs[i].deref();
     if (it === undefined) continue;
-    iterators[w++] = iterators[i];
-    if (it[$root].doc !== doc) continue;
+    refs[w++] = refs[i];
     preRemovingSteps(it, it, toBeRemoved);
     if (it[$inflight] !== null) preRemovingSteps(it, it[$inflight], toBeRemoved);
   }
-  iterators.length = w;
-  nodeIteratorCount = w;
+  refs.length = w;
+  if (w === 0) home[$iterators] = null;
 }
 
 function preRemovingSteps(it: IteratorState, pos: IteratorState, toBeRemoved: NodeImpl): void {
@@ -387,11 +438,4 @@ function preRemovingSteps(it: IteratorState, pos: IteratorState, toBeRemoved: No
     while (last.last !== null) last = last.last;
     pos[$reference] = last;
   }
-}
-
-/** @internal For tests: drop every registration. */
-function _resetLiveRegistries(): void {
-  iterators = [];
-  liveRangeCount = 0;
-  nodeIteratorCount = 0;
 }

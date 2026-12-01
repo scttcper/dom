@@ -87,6 +87,8 @@ DOM micro workloads from `~/gh/dom-bench` and `~/gh/vibedom/bench/dom-bench`:
   the least-squares slope of heap-after-GC per closed window (≈0 if `close()` releases everything).
   The leak suite (`tests/compat/test/leaks`) asserts retention.
   Run `pnpm vitest run --project compat:leaks`.
+- `dom/sanitize-then-render`: 20 DOMPurify-style passes (parse into a throwaway document, walk it with
+  a held NodeIterator, remove a node), then replace 250 rows with `innerHTML` on the page.
 
 Every iteration verifies its result untimed. Skipped work fails. The table and `## Errors`
 show the error. By default only the failing config stops sampling.
