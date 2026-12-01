@@ -2,10 +2,10 @@
 // https://github.com/testing-library/jest-dom/blob/v7.0.1/src/utils.js
 //
 // `redent`, `css.escape` and the picocolors `red` formatter are inlined (tiny, and they
-// keep this package's import graph flat). `@adobe/css-tools` is loaded lazily, only when a
-// matcher has to parse a CSS string (toHaveStyle('...')), so it costs nothing otherwise.
+// keep this package's import graph flat). CSS strings (toHaveStyle('...')) are parsed by
+// css-parse.ts, a port of the @adobe/css-tools grammar upstream parses them with.
 
-import { createRequire } from "node:module";
+import { CSSParseError, parseDeclarations } from "./css-parse.ts";
 import { $impl, $window, DOCUMENT_NODE, ELEMENT_NODE, HTML_NS, SVG_NS, type NodeImpl } from "@ctrl/dom/internal";
 
 /** The `this` of an expect matcher (jest's MatcherContext / vitest's MatcherState). */
@@ -124,7 +124,7 @@ export function checkHtmlElement(htmlElement: DOMNode, matcherFn: MatcherFn, con
 }
 
 class InvalidCSSError extends Error {
-  constructor(received: { css: string; message: string }, matcherFn: MatcherFn, context: MatcherContext) {
+  constructor(received: { css: unknown; message: string }, matcherFn: MatcherFn, context: MatcherContext) {
     super();
 
     if (Error.captureStackTrace) {
@@ -139,44 +139,20 @@ class InvalidCSSError extends Error {
   }
 }
 
-interface CSSParse {
-  (
-    css: string,
-    options: { silent: boolean },
-  ): {
-    stylesheet: {
-      parsingErrors?: Array<{ reason: string; line: number }>;
-      rules: Array<{ declarations: Array<{ type: string; property: string; value: string }> }>;
-    };
-  };
-}
-
-let cssParse: CSSParse | null = null;
-
-export function parseCSS(css: string, matcherFn: MatcherFn, context: MatcherContext): Record<string, string> {
-  cssParse ??= (createRequire(import.meta.url)("@adobe/css-tools") as { parse: CSSParse }).parse;
-  const ast = cssParse(`selector { ${css} }`, { silent: true }).stylesheet;
-
-  if (ast.parsingErrors && ast.parsingErrors.length > 0) {
-    const { reason, line } = ast.parsingErrors[0];
-
+export function parseCSS(css: unknown, matcherFn: MatcherFn, context: MatcherContext): Record<string, string> {
+  try {
+    return parseDeclarations(css);
+  } catch (error) {
+    if (!(error instanceof CSSParseError)) throw error;
     throw new InvalidCSSError(
       {
         css,
-        message: `Syntax error parsing expected css: ${reason} on line: ${line}`,
+        message: `Syntax error parsing expected css: ${error.reason} on line: ${error.line}`,
       },
       matcherFn,
       context,
     );
   }
-
-  const parsedRules: Record<string, string> = {};
-  const declarations = ast.rules[0].declarations;
-  for (let i = 0; i < declarations.length; i++) {
-    const d = declarations[i];
-    if (d.type === "declaration") parsedRules[d.property] = d.value;
-  }
-  return parsedRules;
 }
 
 function display(context: MatcherContext, value: unknown): string {

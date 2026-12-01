@@ -37,7 +37,7 @@
     "packages/jest-dom": {
       "entry": ["scripts/*.{ts,cjs}", "test/**/*.test.{ts,tsx,js}", "test/setup-*.ts"],
       "project": ["**/*.{ts,tsx,js,cjs,mjs}"],
-      "ignoreDependencies": ["@adobe/css-tools", "dom-accessibility-api"]
+      "ignoreDependencies": ["dom-accessibility-api"]
     },
     "packages/jest-environment": {
       "entry": ["test/**/*.test.{ts,tsx,js}", "jest/*.cjs"],

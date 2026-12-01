@@ -346,9 +346,6 @@ importers:
 
   packages/jest-dom:
     dependencies:
-      '@adobe/css-tools':
-        specifier: ^4.5.0
-        version: 4.5.0
       '@ctrl/dom':
         specifier: workspace:*
         version: link:../..
@@ -384,19 +381,19 @@ importers:
         specifier: workspace:*
         version: link:../..
       '@jest/environment':
-        specifier: ^30.5.2
+        specifier: ^30.0.0
         version: 30.5.2
       '@jest/fake-timers':
-        specifier: ^30.5.2
+        specifier: ^30.0.0
         version: 30.5.2
       '@jest/types':
-        specifier: ^30.5.1
+        specifier: ^30.0.0
         version: 30.5.1
       jest-mock:
-        specifier: ^30.5.2
+        specifier: ^30.0.0
         version: 30.5.2
       jest-util:
-        specifier: ^30.5.1
+        specifier: ^30.0.0
         version: 30.5.1
     devDependencies:
       '@testing-library/dom':
