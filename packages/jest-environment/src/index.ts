@@ -148,37 +148,45 @@ for (const name of [
   LAZY_NODE_GLOBALS.set(name, false);
 }
 
-type NodeGlobalPlan = {
-  lazy: Array<[string, boolean]>;
-  fixed: Array<[string, PropertyDescriptor]>;
-};
+/**
+ * A Node global to copy. `descriptor` null: installed as a lazy getter (LAZY_NODE_GLOBALS, whose
+ * descriptors are never read, and every configurable one); otherwise defined as it is on the host.
+ */
+type NodeGlobal = { name: string; enumerable: boolean; descriptor: PropertyDescriptor | null };
 
-let realmBuiltins: Set<string> | null = null;
-let nodeGlobalsWithFetch: NodeGlobalPlan | null = null;
-let nodeGlobalsNoFetch: NodeGlobalPlan | null = null;
+/** Node's globals in the host's order, with and without JSDOM_ABSENT_GLOBALS. */
+let nodeGlobals: { withFetch: NodeGlobal[]; withoutFetch: NodeGlobal[] } | null = null;
 
-function nodeGlobalPlan(global: Record<string, unknown>, includeFetch: boolean): NodeGlobalPlan {
-  if (includeFetch && nodeGlobalsWithFetch !== null) return nodeGlobalsWithFetch;
-  if (!includeFetch && nodeGlobalsNoFetch !== null) return nodeGlobalsNoFetch;
-  const own = (realmBuiltins ??= new Set(Object.getOwnPropertyNames(global)));
-  const lazy: Array<[string, boolean]> = [];
-  const fixed: Array<[string, PropertyDescriptor]> = [];
-  for (const name of Object.getOwnPropertyNames(globalThis)) {
-    if (NODE_GLOBAL_DENY.has(name) || own.has(name)) continue;
-    if (!includeFetch && JSDOM_ABSENT_GLOBALS.has(name)) continue;
-    const lazyEnum = LAZY_NODE_GLOBALS.get(name);
-    if (lazyEnum !== undefined) {
-      lazy.push([name, lazyEnum]);
-      continue;
+/**
+ * One snapshot of the host global per worker, taken by the first environment (like
+ * jest-environment-node's module-level `nodeGlobals`): the deny list and the names a new realm
+ * already defines (Object, Array, ...; the same for every vm context) are filtered out, and lazy
+ * versus fixed is decided once. Both nodeFetch variants come from it.
+ */
+function nodeGlobalList(global: Record<string, unknown>, includeFetch: boolean): NodeGlobal[] {
+  if (nodeGlobals === null) {
+    const realmOwn = new Set(Object.getOwnPropertyNames(global));
+    const withFetch: NodeGlobal[] = [];
+    const withoutFetch: NodeGlobal[] = [];
+    for (const name of Object.getOwnPropertyNames(globalThis)) {
+      if (NODE_GLOBAL_DENY.has(name) || realmOwn.has(name)) continue;
+      const lazyEnumerable = LAZY_NODE_GLOBALS.get(name);
+      let entry: NodeGlobal;
+      if (lazyEnumerable !== undefined) entry = { name, enumerable: lazyEnumerable, descriptor: null };
+      else {
+        const descriptor = Object.getOwnPropertyDescriptor(globalThis, name)!;
+        entry = {
+          name,
+          enumerable: Boolean(descriptor.enumerable),
+          descriptor: descriptor.configurable ? null : descriptor,
+        };
+      }
+      withFetch.push(entry);
+      if (!JSDOM_ABSENT_GLOBALS.has(name)) withoutFetch.push(entry);
     }
-    const descriptor = Object.getOwnPropertyDescriptor(globalThis, name)!;
-    if (descriptor.configurable) lazy.push([name, Boolean(descriptor.enumerable)]);
-    else fixed.push([name, descriptor]);
+    nodeGlobals = { withFetch, withoutFetch };
   }
-  const plan: NodeGlobalPlan = { lazy, fixed };
-  if (includeFetch) nodeGlobalsWithFetch = plan;
-  else nodeGlobalsNoFetch = plan;
-  return plan;
+  return includeFetch ? nodeGlobals.withFetch : nodeGlobals.withoutFetch;
 }
 
 function defineLazyNodeGlobal(
@@ -207,17 +215,12 @@ function defineLazyNodeGlobal(
  * names the new realm already defines (Object, Array, ...) keep the realm's own.
  */
 function installNodeGlobals(global: Record<string, unknown>, includeFetch: boolean): void {
-  const plan = nodeGlobalPlan(global, includeFetch);
+  const list = nodeGlobalList(global, includeFetch);
   const host = globalThis as unknown as Record<string, unknown>;
-  const lazy = plan.lazy;
-  for (let i = 0; i < lazy.length; i++) {
-    const entry = lazy[i];
-    defineLazyNodeGlobal(global, host, entry[0], entry[1]);
-  }
-  const fixed = plan.fixed;
-  for (let i = 0; i < fixed.length; i++) {
-    const entry = fixed[i];
-    Object.defineProperty(global, entry[0], entry[1]);
+  for (let i = 0; i < list.length; i++) {
+    const { name, enumerable, descriptor } = list[i];
+    if (descriptor === null) defineLazyNodeGlobal(global, host, name, enumerable);
+    else Object.defineProperty(global, name, descriptor);
   }
   global.global = global;
   global.Buffer = Buffer;

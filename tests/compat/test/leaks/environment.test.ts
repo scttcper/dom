@@ -318,7 +318,7 @@ describe("@ctrl/dom-jest-environment constructor/setup/teardown ×N", () => {
     expect(live).not.toBeNull();
   });
 
-  test("shared window attribute accessors and guarded prototype mutations release every realm after teardown", async () => {
+  test("assignments through window attribute accessors and guarded prototype patches that close over the file do not keep its realm alive", async () => {
     const tracker = new Tracker();
     const cycle = async () => {
       const env = await setupJestEnvironment();
@@ -341,6 +341,27 @@ describe("@ctrl/dom-jest-environment constructor/setup/teardown ×N", () => {
           });
           document.body.scrollIntoView();
           void document.body.offsetWidth;`,
+          env.getVmContext()!,
+        );
+      } finally {
+        await env.teardown();
+      }
+    };
+    for (let i = 0; i < 4; i++) await cycle();
+    expect(await tracker.alive()).toEqual({});
+  });
+
+  // A window attribute's accessors on the global are the file's own (jest-environment-jsdom gives
+  // each file a fresh window): an expando a file puts on one must go away with the file.
+  test("an expando a file's code puts on its global's onresize getter does not keep its realm alive", async () => {
+    const tracker = new Tracker();
+    const cycle = async () => {
+      const env = await setupJestEnvironment();
+      try {
+        tracker.track("global", env.global);
+        tracker.track("window", env.ctrlDomWindow!);
+        runInContext(
+          `Object.getOwnPropertyDescriptor(globalThis, "onresize").get.saved = globalThis;`,
           env.getVmContext()!,
         );
       } finally {

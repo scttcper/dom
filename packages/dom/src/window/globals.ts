@@ -80,36 +80,14 @@ const METHODS = [
 
 const HOST = new Set<string>(HOST_DELEGATES);
 
-type WindowAttr = { key: string; descriptor: PropertyDescriptor };
-
-function makeWindowAttrDescriptor(key: string, forwardSet: boolean): PropertyDescriptor {
-  return {
-    get(this: unknown) {
-      const win = (this != null ? installedWindows.get(this as object) : undefined) ?? currentWindowOrNull();
-      return (win as unknown as Record<string, unknown>)[key];
-    },
-    set: forwardSet
-      ? function (this: unknown, value: unknown) {
-          const win = (this != null ? installedWindows.get(this as object) : undefined) ?? currentWindowOrNull();
-          (win as unknown as Record<string, unknown>)[key] = value;
-        }
-      : function (this: unknown, value: unknown) {
-          const target = (this != null ? this : currentWindowOrNull()?.[$host]) as Record<PropertyKey, unknown>;
-          Object.defineProperty(target, key, { value, writable: true, enumerable: true, configurable: true });
-        },
-    enumerable: true,
-    configurable: true,
-  };
-}
-
-let attributeEntries: WindowAttr[] | null = null;
+let attributeKeys: string[] | null = null;
 
 /** Window attributes (accessors on Window.prototype that are not methods or interface objects). */
-function windowAttributes(): WindowAttr[] {
-  if (attributeEntries !== null) return attributeEntries;
+function windowAttributes(): string[] {
+  if (attributeKeys !== null) return attributeKeys;
   const interfaces = windowInterfaces();
   const skip = new Set<string>([...SELF_REFERENCES, ...METHODS, "document", "constructor"]);
-  const entries: WindowAttr[] = [];
+  const keys: string[] = [];
   for (
     let proto: object | null = Window.prototype;
     proto !== null && proto !== Object.prototype;
@@ -120,26 +98,37 @@ function windowAttributes(): WindowAttr[] {
       const desc = Object.getOwnPropertyDescriptor(proto, key)!;
       if (desc.get === undefined) continue;
       skip.add(key);
-      entries.push({
-        key,
-        descriptor: makeWindowAttrDescriptor(key, desc.set !== undefined || desc.writable === true),
-      });
+      keys.push(key);
     }
   }
-  // Plain per-window fields that are part of the Window interface (all writable data properties).
-  entries.push(
-    { key: "name", descriptor: makeWindowAttrDescriptor("name", true) },
-    { key: "status", descriptor: makeWindowAttrDescriptor("status", true) },
-    { key: "opener", descriptor: makeWindowAttrDescriptor("opener", true) },
-  );
-  return (attributeEntries = entries);
+  // Plain per-window fields that are part of the Window interface.
+  keys.push("name", "status", "opener");
+  return (attributeKeys = keys);
 }
 
+function hasSetter(window: Window, key: string): boolean {
+  for (let o: object | null = window; o !== null; o = Object.getPrototypeOf(o)) {
+    const d = Object.getOwnPropertyDescriptor(o, key);
+    if (d !== undefined) return d.set !== undefined || d.writable === true;
+  }
+  return false;
+}
+
+/**
+ * What a compat profile installs, worked out once per profile: names and descriptors only. The
+ * attribute accessors are made per installation (see installGlobals).
+ */
 type ProfilePlan = {
+  /** [name, descriptor] of the interface objects the profile exposes. */
   interfaces: Array<[string, PropertyDescriptor]>;
   methods: string[];
-  attributes: WindowAttr[];
-  hasVisualViewport: boolean;
+  /** Attributes the profile exposes. */
+  attributes: string[];
+  /**
+   * Attributes the profile hides, plus the opt-in `visualViewport`: installed only when the
+   * window has its own (createWindow({ visualViewport: true }) asked for it explicitly).
+   */
+  ownOnlyAttributes: string[];
 };
 
 const profilePlans = new Map<CompatProfile, ProfilePlan>();
@@ -148,39 +137,21 @@ function profilePlan(profile: CompatProfile): ProfilePlan {
   let plan = profilePlans.get(profile);
   if (plan !== undefined) return plan;
   const hidden = hiddenGlobals(profile);
-  const interfaces = windowInterfaces();
-  const optIn = optInInterfaces();
-  const ifaceEntries: Array<[string, PropertyDescriptor]> = [];
-  const seen = new Set<string>();
-  for (const name in interfaces) {
-    if (hidden.has(name) || seen.has(name)) continue;
-    seen.add(name);
-    ifaceEntries.push([name, { value: interfaces[name], writable: true, enumerable: false, configurable: true }]);
+  const interfaceEntries: Array<[string, PropertyDescriptor]> = [];
+  for (const objects of [windowInterfaces(), optInInterfaces()]) {
+    for (const name in objects) {
+      if (hidden.has(name)) continue;
+      interfaceEntries.push([name, { value: objects[name], writable: true, enumerable: false, configurable: true }]);
+    }
   }
-  for (const name in optIn) {
-    if (hidden.has(name) || seen.has(name)) continue;
-    seen.add(name);
-    ifaceEntries.push([name, { value: optIn[name], writable: true, enumerable: false, configurable: true }]);
-  }
-  const methods: string[] = [];
-  for (const key of METHODS) {
-    if (!hidden.has(key)) methods.push(key);
-  }
-  const attributes: WindowAttr[] = [];
-  let hasVisualViewport = false;
-  for (const entry of windowAttributes()) {
-    if (hidden.has(entry.key)) continue;
-    if (entry.key === "visualViewport") hasVisualViewport = true;
-    attributes.push(entry);
-  }
-  plan = { interfaces: ifaceEntries, methods, attributes, hasVisualViewport };
+  const methods = METHODS.filter((key) => !hidden.has(key));
+  const attributes: string[] = [];
+  const ownOnlyAttributes: string[] = [];
+  for (const key of windowAttributes()) (hidden.has(key) ? ownOnlyAttributes : attributes).push(key);
+  ownOnlyAttributes.push("visualViewport");
+  plan = { interfaces: interfaceEntries, methods, attributes, ownOnlyAttributes };
   profilePlans.set(profile, plan);
   return plan;
-}
-
-function hasOwnSetter(window: Window, key: string): boolean {
-  const d = Object.getOwnPropertyDescriptor(window, key);
-  return d !== undefined && (d.set !== undefined || d.writable === true);
 }
 
 /**
@@ -189,38 +160,57 @@ function hasOwnSetter(window: Window, key: string): boolean {
  * profile-gated members and the previously current window.
  */
 export function installGlobals(window: Window, target: Record<PropertyKey, unknown> = globalThis as never): () => void {
-  const savedAdded: string[] = [];
-  const savedReplacedKeys: string[] = [];
-  const savedReplacedDescs: PropertyDescriptor[] = [];
+  // What each defined key was before (undefined: absent), in definition order. Restored in reverse,
+  // so a key defined twice ends up as it was before the first definition.
+  const savedKeys: string[] = [];
+  const savedDescriptors: Array<PropertyDescriptor | undefined> = [];
   const previousWindow = currentWindowOrNull();
   const isGlobalThis = target === (globalThis as never);
 
   const define = (key: string, descriptor: PropertyDescriptor): void => {
-    if (!Object.hasOwn(target, key)) {
-      savedAdded.push(key);
-      Object.defineProperty(target, key, descriptor);
-      return;
+    let existing: PropertyDescriptor | undefined;
+    if (Object.hasOwn(target, key)) {
+      existing = Object.getOwnPropertyDescriptor(target, key)!;
+      if (!existing.configurable) return;
+      if (isGlobalThis && "value" in existing) recordHostOriginal(key, existing.value);
     }
-    const existing = Object.getOwnPropertyDescriptor(target, key)!;
-    if (!existing.configurable) return;
-    savedReplacedKeys.push(key);
-    savedReplacedDescs.push(existing);
-    if (isGlobalThis && "value" in existing) recordHostOriginal(key, existing.value);
+    savedKeys.push(key);
+    savedDescriptors.push(existing);
     Object.defineProperty(target, key, descriptor);
   };
 
-  const selfDesc: PropertyDescriptor = { value: target, writable: true, enumerable: true, configurable: true };
-  for (let i = 0; i < SELF_REFERENCES.length; i++) define(SELF_REFERENCES[i], selfDesc);
+  // Window attributes: accessors made for this installation, closed over its window and target
+  // (not shared between installations: a file could hang state on them, and `this` is not always
+  // the target: Object.create(global), a Proxy of it, a contextified global's sandbox).
+  // Whether an assignment reaches the window or replaces the property ([Replaceable]) follows
+  // this window's own properties and prototype chain.
+  const defineAttribute = (key: string): void => {
+    const forwardSet = hasSetter(window, key);
+    define(key, {
+      get() {
+        return (window as unknown as Record<string, unknown>)[key];
+      },
+      set: forwardSet
+        ? (value: unknown) => {
+            (window as unknown as Record<string, unknown>)[key] = value;
+          }
+        : (value: unknown) => {
+            Object.defineProperty(target, key, { value, writable: true, enumerable: true, configurable: true });
+          },
+      enumerable: true,
+      configurable: true,
+    });
+  };
+
+  for (const key of SELF_REFERENCES)
+    define(key, { value: target, writable: true, enumerable: true, configurable: true });
 
   define("document", { value: window.document, writable: true, enumerable: true, configurable: true });
 
   const profile = window[$options].compat;
   const plan = profilePlan(profile);
-  const ifaceEntries = plan.interfaces;
-  for (let i = 0; i < ifaceEntries.length; i++) {
-    const entry = ifaceEntries[i];
-    define(entry[0], entry[1]);
-  }
+  const interfaceEntries = plan.interfaces;
+  for (let i = 0; i < interfaceEntries.length; i++) define(interfaceEntries[i][0], interfaceEntries[i][1]);
   const restoreMembers = installCompatMembers(profile, windowInterfaces());
 
   const w = window as unknown as Record<string, (...args: unknown[]) => unknown>;
@@ -233,14 +223,9 @@ export function installGlobals(window: Window, target: Record<PropertyKey, unkno
   }
 
   const attributes = plan.attributes;
-  for (let i = 0; i < attributes.length; i++) {
-    const attr = attributes[i];
-    define(attr.key, attr.descriptor);
-  }
-  // Opt-in own accessor (createWindow({ visualViewport: true })) was asked for explicitly.
-  if (!plan.hasVisualViewport && Object.hasOwn(window, "visualViewport")) {
-    define("visualViewport", makeWindowAttrDescriptor("visualViewport", hasOwnSetter(window, "visualViewport")));
-  }
+  for (let i = 0; i < attributes.length; i++) defineAttribute(attributes[i]);
+  const ownOnly = plan.ownOnlyAttributes;
+  for (let i = 0; i < ownOnly.length; i++) if (Object.hasOwn(window, ownOnly[i])) defineAttribute(ownOnly[i]);
 
   // https://html.spec.whatwg.org/#dom-document-defaultview — the WindowProxy is the host global.
   const doc = window.document;
@@ -267,13 +252,15 @@ export function installGlobals(window: Window, target: Record<PropertyKey, unkno
     if (!installed) return;
     installed = false;
     delete (doc as unknown as Record<string, unknown>).defaultView;
-    for (let i = 0; i < savedAdded.length; i++) delete target[savedAdded[i]];
-    for (let i = 0; i < savedReplacedKeys.length; i++) {
-      Object.defineProperty(target, savedReplacedKeys[i], savedReplacedDescs[i]);
+    // Reflect's forms return false instead of throwing: a key the test made non-configurable stays
+    // as it is, and every other key is still restored.
+    for (let i = savedKeys.length - 1; i >= 0; i--) {
+      const descriptor = savedDescriptors[i];
+      if (descriptor === undefined) Reflect.deleteProperty(target, savedKeys[i]);
+      else Reflect.defineProperty(target, savedKeys[i], descriptor);
     }
-    savedAdded.length = 0;
-    savedReplacedKeys.length = 0;
-    savedReplacedDescs.length = 0;
+    savedKeys.length = 0;
+    savedDescriptors.length = 0;
     restoreMembers();
     unshareAccessors?.();
     showDevtoolsConsole?.();
