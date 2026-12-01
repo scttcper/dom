@@ -15,7 +15,12 @@
 //   queue (https://html.spec.whatwg.org/#backup-element-queue).
 // - Cloning and the HTML parser create elements with the synchronous custom elements flag
 //   unset (an upgrade reaction instead of construction), through nodes/create.ts hooks gated
-//   on `ceActive`.
+//   on the document's `[$customSeen]`.
+// - `[$customSeen]` is set on the document of a window whose registry got a definition, and on
+//   the node document of every element that gets an "is" value, a definition or an upgrade
+//   reaction (nodes/tree.ts adopt carries it to the next document). The DOM's hooks for custom
+//   elements (connected, disconnected, attribute changed, clone, parser) test it, so a definition
+//   in one window costs the other windows' documents nothing.
 //
 // Interface objects are shared by every window (docs/ARCHITECTURE.md), so `class extends
 // frame.contentWindow.HTMLElement` cannot tell which global it belongs to. An element a document
@@ -45,7 +50,6 @@ import type { Document } from "../nodes/Document.ts";
 import type { Element } from "../nodes/Element.ts";
 import {
   createElementImpl,
-  setCEActive,
   setCEReactionsFlush,
   setCEReactionsPending,
   setCustomElementCloneHooks,
@@ -63,6 +67,7 @@ import {
   $version,
   $byCtor,
   $byName,
+  $customSeen,
   $impl,
   $running,
   $shadowRoot,
@@ -297,10 +302,10 @@ export class CustomElementRegistry {
     this[$byCtor].set(constructor, def);
     anyRegistryDefinition.set(constructor, def);
     definedCount++;
-    setCEActive();
     // 14–16. Upgrade candidates in the window's document, in shadow-including tree order.
     const doc = (this[$window] as { document?: Document } | null)?.document;
     if (doc != null) {
+      doc[$customSeen] = true;
       const candidates: Element[] = [];
       collectCandidates(doc[$impl], def, candidates);
       for (const el of candidates) enqueueUpgrade(el, def);
@@ -473,7 +478,7 @@ let isValueCount = 0;
 function setIsValue(el: Element, is: string): void {
   if (!isValues.has(el)) isValueCount++;
   isValues.set(el, is);
-  setCEActive();
+  el[$impl].doc[$customSeen] = true;
 }
 
 /** https://dom.spec.whatwg.org/#concept-element-custom-element-state is "precustomized" or "custom" (attachShadow's "available to element internals"). */
@@ -591,6 +596,9 @@ export function initNewCustomElement(el: Element, def: CustomElementDefinition, 
 function markCustom(el: Element, def: CustomElementDefinition): void {
   const impl = el[$impl];
   definitions.set(el, def);
+  // Also `new C()` from user code, which creates the element in the current window's document
+  // even when another window's registry defined C.
+  impl.doc[$customSeen] = true;
   // A custom element's style writes are never deferred (CSSStyleDeclaration._changed): flush what
   // was written before it became one, so the next attributeChangedCallback gets the real old value.
   syncStyleAttribute(impl);
@@ -792,6 +800,7 @@ function upgrade(el: Element, def: CustomElementDefinition): void {
   if ((impl.flags & F_CE_CUSTOM) !== 0 || failed.has(el) || precustomized.has(el)) return;
   // 2–3. Set the definition; state "failed" until construction succeeds.
   definitions.set(el, def);
+  impl.doc[$customSeen] = true;
   failed.add(el);
   // 4–5. attributeChangedCallback for existing attributes, connectedCallback when connected.
   // Upgrades run while `el`'s own reaction queue is being processed (flushReactions), which
@@ -944,6 +953,7 @@ function backupFlush(): void {
 }
 
 function enqueueUpgrade(el: Element, def: CustomElementDefinition): void {
+  el[$impl].doc[$customSeen] = true;
   pushReaction(el, { kind: UPGRADE, def, fn: null, args: [] });
 }
 

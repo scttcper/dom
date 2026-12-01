@@ -151,7 +151,6 @@ export class Listener {
 class SignalListener extends Listener {
   declare target: EventTarget;
   declare signal: AbortSignal;
-  declare ref: AbortRef;
 
   constructor(
     id: ListenerType,
@@ -163,47 +162,97 @@ class SignalListener extends Listener {
     super(id, callback, flags | LISTENER_SIGNAL);
     this.target = target;
     this.signal = signal;
-    this.ref = new AbortRef(this);
   }
 }
 
-/** The signal owns only weak references. The finalizer can drop a dead registration without
- * keeping either its signal (which may have application abort handlers) or its target alive. */
-class AbortRef extends WeakRef<SignalListener> {
-  signal: WeakRef<AbortSignal>;
-  previous: AbortRef | null = null;
-  next: AbortRef | null;
+// Bookkeeping for https://dom.spec.whatwg.org/#add-an-event-listener step 6 (the signal's abort
+// steps remove the listener). The usual shape is one controller per effect with a few listeners
+// on the same one to three targets (an element, its document, the window), so the weak half is
+// per (signal, target) pair, not per listener: creating a WeakRef costs ~0.2 µs, and a
+// FinalizationRegistry entry about as much again.
+//
+//   target ──strong──▶ its listeners, grouped by signal (`groupsOf`)
+//   signal ──weak────▶ the targets holding a group for it (`abortTargets`)
+//
+// A collected target takes its groups with it, and its WeakRef is dropped the next time the
+// signal's list is swept (when it has doubled) or the signal aborts. A group that empties is
+// unlinked from its target at once, so a long-lived target does not collect one per controller;
+// the ref it leaves in the signal's list matches no group any more and goes at the next sweep.
 
-  constructor(listener: SignalListener) {
-    super(listener);
-    const signal = listener.signal;
-    this.next = abortHeads.get(signal) ?? null;
-    if (this.next === null) {
-      this.signal = new WeakRef(signal);
-    } else {
-      this.signal = this.next.signal;
-      this.next.previous = this;
+/** One target's listeners registered with one signal, in registration order. */
+class SignalGroup {
+  declare listeners: SignalListener[];
+  /** This group's entry in the signal's list: a later group for the same pair has another. */
+  declare ref: WeakRef<EventTarget>;
+
+  constructor(target: EventTarget) {
+    this.listeners = [];
+    this.ref = new WeakRef(target);
+  }
+}
+
+/** The targets that hold listeners for one signal, and how many listeners that is. */
+class AbortTargets {
+  refs: WeakRef<EventTarget>[] = [];
+  live = 0;
+  sweepAt = SIGNAL_SWEEP_MIN;
+}
+
+const SIGNAL_SWEEP_MIN = 16;
+
+const groupsOf = new WeakMap<EventTarget, Map<AbortSignal, SignalGroup>>();
+const abortTargets = new WeakMap<AbortSignal, AbortTargets>();
+
+/** After the target owns `listener`: file it under its signal, installing one abort hook per signal. */
+function trackSignalListener(listener: SignalListener): void {
+  const target = listener.target;
+  const signal = listener.signal;
+  let state = abortTargets.get(signal);
+  if (state === undefined) {
+    state = new AbortTargets();
+    abortTargets.set(signal, state);
+    addAbortListener(signal, runAbortSteps);
+  }
+  state.live++;
+  let groups = groupsOf.get(target);
+  if (groups === undefined) groupsOf.set(target, (groups = new Map()));
+  let group = groups.get(signal);
+  if (group === undefined) {
+    group = new SignalGroup(target);
+    groups.set(signal, group);
+    const refs = state.refs;
+    if (refs.length >= state.sweepAt) {
+      // Drop collected targets and the entries of groups that emptied since.
+      let w = 0;
+      for (let i = 0; i < refs.length; i++) {
+        const t = refs[i].deref();
+        if (t !== undefined && groupsOf.get(t)?.get(signal)?.ref === refs[i]) refs[w++] = refs[i];
+      }
+      refs.length = w;
+      state.sweepAt = Math.max(SIGNAL_SWEEP_MIN, w * 2);
     }
-    abortHeads.set(signal, this);
-    collected.register(listener, this, this);
+    refs.push(group.ref);
   }
+  group.listeners.push(listener);
 }
 
-const abortHeads = new WeakMap<AbortSignal, AbortRef>();
-const collected = new FinalizationRegistry<AbortRef>((ref) => {
-  const signal = ref.signal.deref();
-  if (signal !== undefined) dropAbortStep(signal, ref);
-});
-
-function dropAbortStep(signal: AbortSignal, ref: AbortRef): void {
-  if (ref.previous !== null) ref.previous.next = ref.next;
-  else if (ref.next !== null) abortHeads.set(signal, ref.next);
-  else {
-    abortHeads.delete(signal);
+/** `listener` was removed some other way than by its signal: forget it. */
+function untrackSignalListener(listener: SignalListener): void {
+  const signal = listener.signal;
+  const groups = groupsOf.get(listener.target)!;
+  const group = groups.get(signal)!;
+  const listeners = group.listeners;
+  if (listeners.length === 1) {
+    groups.delete(signal);
+    if (groups.size === 0) groupsOf.delete(listener.target);
+  } else {
+    listeners.splice(listeners.indexOf(listener), 1);
+  }
+  const state = abortTargets.get(signal)!;
+  if (--state.live === 0) {
+    abortTargets.delete(signal);
     signal.removeEventListener("abort", runAbortSteps);
   }
-  if (ref.next !== null) ref.next.previous = ref.previous;
-  ref.previous = ref.next = null;
 }
 
 function runAbortSteps(this: AbortSignal): void {
@@ -212,16 +261,28 @@ function runAbortSteps(this: AbortSignal): void {
     addAbortListener(this, runAbortSteps);
     return;
   }
-  let ref: AbortRef | null = abortHeads.get(this) ?? null;
-  if (ref === null) return;
-  // Visit in registration order. Unlinking many listeners of the same type from one
-  // target then removes each from the front of its listener chain.
-  while (ref.next !== null) ref = ref.next;
-  while (ref !== null) {
-    const next: AbortRef | null = ref.previous;
-    const listener = ref.deref();
-    if (listener !== undefined) removeListener(listener.target, listener);
-    ref = next;
+  const state = abortTargets.get(this);
+  if (state === undefined) return;
+  abortTargets.delete(this);
+  const refs = state.refs;
+  for (let i = 0; i < refs.length; i++) {
+    const target = refs[i].deref();
+    if (target === undefined) continue;
+    const groups = groupsOf.get(target);
+    const group = groups?.get(this);
+    // An entry left by a group that emptied: a later group for this pair has its own.
+    if (group === undefined || group.ref !== refs[i]) continue;
+    groups!.delete(this);
+    if (groups!.size === 0) groupsOf.delete(target);
+    // In registration order. Unlinking many listeners of the same type from one target then
+    // removes each from the front of its listener chain.
+    const listeners = group.listeners;
+    for (let j = 0; j < listeners.length; j++) {
+      const listener = listeners[j];
+      // Already forgotten here: removal must not look for it in the group again.
+      listener.flags &= ~LISTENER_SIGNAL;
+      removeListener(target, listener);
+    }
   }
 }
 
@@ -496,8 +557,8 @@ function addFlattened(
     }
   } else if (slots == null) target[$listeners] = listener;
   else setFirstListener(target, slots, id, listener);
-  // Install one abort hook per signal, after the target owns its first registration.
-  if (signal !== null && (listener as SignalListener).ref.next === null) addAbortListener(signal, runAbortSteps);
+  // After the target owns the registration: one abort hook per signal.
+  if (signal !== null) trackSignalListener(listener as SignalListener);
   if (head === undefined) target[$listenerTypesChanged]?.();
 }
 
@@ -605,11 +666,7 @@ function unlink(
 
 function markRemoved(listener: Listener): void {
   listener.flags |= LISTENER_REMOVED;
-  if ((listener.flags & LISTENER_SIGNAL) !== 0) {
-    const l = listener as SignalListener;
-    collected.unregister(l.ref);
-    dropAbortStep(l.signal, l.ref);
-  }
+  if ((listener.flags & LISTENER_SIGNAL) !== 0) untrackSignalListener(listener as SignalListener);
 }
 
 /** https://dom.spec.whatwg.org/#concept-event-listener-remove-all */

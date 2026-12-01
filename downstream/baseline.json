@@ -1,54 +1,55 @@
 {
   "base-ui": {
     "preset": "all",
-    "commit": "205831caa12125f8e81f1af02a013239b27d752a",
+    "commit": "00017914e6e1829d1141f1b5a2d55798087c5f50",
     "modes": {
       "jsdom": {
-        "passed": 9199,
+        "passed": 9728,
         "failed": 0,
-        "skipped": 1578,
+        "skipped": 1687,
         "failing": [],
-        "wallMs": 59706,
-        "peakRssBytes": 489521152,
+        "wallMs": 60805,
+        "peakRssBytes": 372867072,
         "jsdomVersion": "27.4.0",
         "flaky": [],
-        "date": "2026-11-17"
+        "date": "2026-11-30"
       },
       "ctrl-dom": {
-        "passed": 9198,
+        "passed": 9727,
         "failed": 1,
-        "skipped": 1578,
+        "skipped": 1687,
         "failing": [
-          "packages/react/src/popover/root/PopoverRoot.test.tsx::<Popover.Root /> when using multiple detached triggers focus management with focusable elements between the trigger and the popup closes and moves focus before the trigger when tabbing backward from the focused trigger"
+          "packages/react/src/popover/root/PopoverRoot.test.tsx::<Popover.Root /> when using contained triggers focus management with focusable elements between the trigger and the popup closes and moves focus before the trigger when tabbing backward from the focused trigger"
         ],
-        "wallMs": 37838,
-        "peakRssBytes": 409976832,
+        "wallMs": 26211,
+        "peakRssBytes": 361906176,
         "flaky": [
           "packages/react/src/popover/root/PopoverRoot.test.tsx::<Popover.Root /> when using contained triggers focus management with focusable elements between the trigger and the popup closes and moves focus before the trigger when tabbing backward from the focused trigger",
           "packages/react/src/popover/root/PopoverRoot.test.tsx::<Popover.Root /> when using detached triggers focus management with focusable elements between the trigger and the popup closes and moves focus before the trigger when tabbing backward from the focused trigger",
           "packages/react/src/popover/root/PopoverRoot.test.tsx::<Popover.Root /> when using multiple detached triggers focus management with focusable elements between the trigger and the popup closes and moves focus before the trigger when tabbing backward from the focused trigger",
           "packages/react/src/menu/filter-root/MenuFilterRoot.scoping.test.tsx::<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider> does not extend to a plain submenu inside the filterable menu"
         ],
-        "date": "2026-11-17"
+        "date": "2026-11-30"
       },
       "ctrl-dom-full": {
-        "passed": 9198,
+        "passed": 9727,
         "failed": 1,
-        "skipped": 1578,
+        "skipped": 1687,
         "failing": [
-          "packages/react/src/popover/root/PopoverRoot.test.tsx::<Popover.Root /> when using detached triggers focus management with focusable elements between the trigger and the popup closes and moves focus before the trigger when tabbing backward from the focused trigger"
+          "packages/react/src/popover/root/PopoverRoot.test.tsx::<Popover.Root /> popup tree membership knows its tree, node and parent from the first render, and registers its node under that id"
         ],
-        "wallMs": 34484,
-        "peakRssBytes": 405716992,
+        "wallMs": 19941,
+        "peakRssBytes": 342900736,
         "flaky": [
           "packages/react/src/popover/root/PopoverRoot.test.tsx::<Popover.Root /> when using contained triggers focus management with focusable elements between the trigger and the popup closes and moves focus before the trigger when tabbing backward from the focused trigger",
           "packages/react/src/popover/root/PopoverRoot.test.tsx::<Popover.Root /> when using detached triggers focus management with focusable elements between the trigger and the popup closes and moves focus before the trigger when tabbing backward from the focused trigger",
-          "packages/react/src/popover/root/PopoverRoot.test.tsx::<Popover.Root /> when using multiple detached triggers focus management with focusable elements between the trigger and the popup closes and moves focus before the trigger when tabbing backward from the focused trigger"
+          "packages/react/src/popover/root/PopoverRoot.test.tsx::<Popover.Root /> when using multiple detached triggers focus management with focusable elements between the trigger and the popup closes and moves focus before the trigger when tabbing backward from the focused trigger",
+          "packages/react/src/popover/root/PopoverRoot.test.tsx::<Popover.Root /> popup tree membership knows its tree, node and parent from the first render, and registers its node under that id"
         ],
-        "date": "2026-11-17"
+        "date": "2026-11-30"
       }
     },
-    "date": "2026-11-17"
+    "date": "2026-11-30"
   },
   "radix": {
     "preset": "all",
@@ -59,64 +60,64 @@
         "failed": 0,
         "skipped": 9,
         "failing": [],
-        "wallMs": 10148,
-        "peakRssBytes": 273596416,
+        "wallMs": 10765,
+        "peakRssBytes": 273006592,
         "jsdomVersion": "29.1.1",
         "flaky": [],
-        "date": "2026-11-09"
+        "date": "2026-11-30"
       },
       "ctrl-dom": {
         "passed": 1134,
         "failed": 0,
         "skipped": 9,
         "failing": [],
-        "wallMs": 6216,
-        "peakRssBytes": 268861440,
+        "wallMs": 4112,
+        "peakRssBytes": 256573440,
         "flaky": [],
-        "date": "2026-11-09"
+        "date": "2026-11-30"
       },
       "ctrl-dom-full": {
         "passed": 1134,
         "failed": 0,
         "skipped": 9,
         "failing": [],
-        "wallMs": 6517,
-        "peakRssBytes": 290357248,
+        "wallMs": 3684,
+        "peakRssBytes": 258998272,
         "flaky": [],
-        "date": "2026-11-09"
+        "date": "2026-11-30"
       }
     },
-    "date": "2026-11-09"
+    "date": "2026-11-30"
   },
   "react-aria": {
     "preset": "all",
-    "commit": "d5fb723a1c192e3a1a25c8cfdd4e26b900995307",
+    "commit": "41437456ac83aa4ede752cc1496057da79a765c5",
     "modes": {
       "jsdom": {
-        "passed": 2997,
+        "passed": 3144,
         "failed": 0,
         "skipped": 9,
         "failing": [],
-        "wallMs": 15624,
-        "peakRssBytes": 1010876416,
+        "wallMs": 15455,
+        "peakRssBytes": 1005715456,
         "jsdomVersion": "26.1.0",
         "flaky": [],
-        "date": "2026-11-09"
+        "date": "2026-11-30"
       },
       "ctrl-dom": {
-        "passed": 2996,
+        "passed": 3143,
         "failed": 1,
         "skipped": 9,
         "failing": [
           "packages/react-aria/test/overlays/useOverlayPosition.test.tsx::useOverlayPosition should position the overlay relative to the trigger at top"
         ],
-        "wallMs": 10173,
-        "peakRssBytes": 850870272,
+        "wallMs": 10466,
+        "peakRssBytes": 895533056,
         "flaky": [],
-        "date": "2026-11-09"
+        "date": "2026-11-30"
       },
       "ctrl-dom-full": {
-        "passed": 2989,
+        "passed": 3136,
         "failed": 8,
         "skipped": 9,
         "failing": [
@@ -129,40 +130,42 @@
           "packages/react-aria-components/test/Switch.test.js::SwitchField should support press state with keyboard",
           "packages/react-aria/test/overlays/useOverlayPosition.test.tsx::useOverlayPosition should position the overlay relative to the trigger at top"
         ],
-        "wallMs": 9550,
-        "peakRssBytes": 969064448,
+        "wallMs": 9013,
+        "peakRssBytes": 974700544,
         "flaky": [],
-        "date": "2026-11-09"
+        "date": "2026-11-30"
       }
     },
-    "date": "2026-11-09"
+    "date": "2026-11-30"
   },
   "sentry": {
     "preset": "all",
-    "commit": "503ad2e4e2a208a87d768a3e91bcfb55a778e7ba",
+    "commit": "a1d17d5dab5f9a488790951e06ea924a6745d9f3",
     "modes": {
       "jsdom": {
-        "passed": 23421,
+        "passed": 27556,
         "failed": 0,
         "skipped": 5,
         "failing": [],
-        "wallMs": 138173,
-        "peakRssBytes": 2991030272,
+        "wallMs": 160201,
+        "peakRssBytes": 3646111744,
         "jsdomVersion": "30.1.1",
         "flaky": [
-          "static/app/components/core/modal/index.spec.tsx::GlobalModal does not close modal when pressing escape to close a select dropdown",
+          "static/app/scrapsProviders/modal.spec.tsx::GlobalModal does not close modal when pressing escape to close a select dropdown",
           "static/app/components/pageFilters/useStagedCompactSelect.spec.tsx::useStagedCompactSelect renders"
         ],
-        "date": "2026-11-17"
+        "date": "2026-11-30"
       },
       "ctrl-dom": {
-        "passed": 23407,
-        "failed": 14,
+        "passed": 27540,
+        "failed": 16,
         "skipped": 5,
         "failing": [
+          "static/app/components/arithmeticBuilder/token/index.spec.tsx::token ArithmeticTokenFunction shows the full argument in a tooltip when it is truncated",
           "static/app/utils/requestError/getRequestErrorUserMessage.spec.tsx::getRequestErrorUserMessage returns message for generic Error instances",
           "static/app/views/automations/detail.spec.tsx::AutomationDetail displays connected projects and monitors",
           "static/app/views/dashboards/widgets/textWidget/textWidgetVisualization.spec.tsx::TextWidgetVisualization renders markdown code blocks",
+          "static/app/views/explore/replays/details.spec.tsx::ReplayDetails starts the next replay paused when switching to a cached replay",
           "static/app/views/settings/components/settingsBreadcrumb/settingsBreadcrumbSelector.spec.tsx::SettingsBreadcrumbSelector renders a label link and opens the parent menu from its separate icon button",
           "static/app/views/settings/organizationIntegrations/configureIntegration.spec.tsx::ConfigureIntegration GCP re-verification builds the payload from the refetched config, not the local one",
           "static/app/views/settings/organizationIntegrations/configureIntegration.spec.tsx::ConfigureIntegration GCP re-verification clears a failed manual check when saved settings trigger a new check",
@@ -175,25 +178,25 @@
           "static/gsApp/views/subscriptionPage/billingInformation.spec.tsx::Subscription > BillingInformation shows an error if the setupintent creation fails",
           "static/gsApp/views/subscriptionPage/billingInformation.spec.tsx::Subscription > BillingInformation shows an error when confirmSetup fails"
         ],
-        "wallMs": 100235,
-        "peakRssBytes": 2954805248,
+        "wallMs": 106453,
+        "peakRssBytes": 2841313280,
         "flaky": [
-          "static/app/components/core/modal/index.spec.tsx::GlobalModal does not close modal when pressing escape to close a select dropdown",
+          "static/app/scrapsProviders/modal.spec.tsx::GlobalModal does not close modal when pressing escape to close a select dropdown",
           "static/app/components/pageFilters/useStagedCompactSelect.spec.tsx::useStagedCompactSelect renders",
           "static/app/components/seer/markdown/embeds/components/replay.spec.tsx::replay embed renders a replay player preview at block level with a timestamp",
           "static/app/views/performance/traceDetails/trace.spec.tsx::trace view reveals a hidden vital pill source node on click"
         ],
-        "date": "2026-11-17"
+        "date": "2026-11-30"
       },
       "ctrl-dom-full": {
-        "passed": 23406,
+        "passed": 27541,
         "failed": 15,
         "skipped": 5,
         "failing": [
+          "static/app/components/arithmeticBuilder/token/index.spec.tsx::token ArithmeticTokenFunction shows the full argument in a tooltip when it is truncated",
           "static/app/utils/requestError/getRequestErrorUserMessage.spec.tsx::getRequestErrorUserMessage returns message for generic Error instances",
-          "static/app/views/automations/detail.spec.tsx::AutomationDetail displays connected projects and monitors",
           "static/app/views/dashboards/widgets/textWidget/textWidgetVisualization.spec.tsx::TextWidgetVisualization renders markdown code blocks",
-          "static/app/views/performance/traceDetails/trace.spec.tsx::trace view reveals a hidden vital pill source node on click",
+          "static/app/views/explore/replays/details.spec.tsx::ReplayDetails starts the next replay paused when switching to a cached replay",
           "static/app/views/settings/components/settingsBreadcrumb/settingsBreadcrumbSelector.spec.tsx::SettingsBreadcrumbSelector renders a label link and opens the parent menu from its separate icon button",
           "static/app/views/settings/organizationIntegrations/configureIntegration.spec.tsx::ConfigureIntegration GCP re-verification builds the payload from the refetched config, not the local one",
           "static/app/views/settings/organizationIntegrations/configureIntegration.spec.tsx::ConfigureIntegration GCP re-verification clears a failed manual check when saved settings trigger a new check",
@@ -206,120 +209,121 @@
           "static/gsApp/views/subscriptionPage/billingInformation.spec.tsx::Subscription > BillingInformation shows an error if the setupintent creation fails",
           "static/gsApp/views/subscriptionPage/billingInformation.spec.tsx::Subscription > BillingInformation shows an error when confirmSetup fails"
         ],
-        "wallMs": 94156,
-        "peakRssBytes": 2903359488,
+        "wallMs": 103411,
+        "peakRssBytes": 3188523008,
         "flaky": [
-          "static/app/components/core/modal/index.spec.tsx::GlobalModal does not close modal when pressing escape to close a select dropdown",
-          "static/app/components/pageFilters/useStagedCompactSelect.spec.tsx::useStagedCompactSelect renders"
+          "static/app/scrapsProviders/modal.spec.tsx::GlobalModal does not close modal when pressing escape to close a select dropdown",
+          "static/app/components/pageFilters/useStagedCompactSelect.spec.tsx::useStagedCompactSelect renders",
+          "static/app/components/seer/markdown/embeds/components/issuesQuery.spec.tsx::issues query embed renders matching issues in a collapsible block"
         ],
-        "date": "2026-11-17"
+        "date": "2026-11-30"
       }
     },
-    "date": "2026-11-17"
+    "date": "2026-11-30"
   },
   "tanstack-query": {
     "preset": "all",
-    "commit": "9e4253766f8015d1372bcd515f50103fd067a42d",
+    "commit": "e7916a9e2eb695531fe3aa7bc9983e3bc734889a",
     "modes": {
       "jsdom": {
-        "passed": 477,
+        "passed": 495,
         "failed": 0,
         "skipped": 0,
         "failing": [],
-        "wallMs": 5813,
-        "peakRssBytes": 250347520,
+        "wallMs": 5688,
+        "peakRssBytes": 293289984,
         "jsdomVersion": "27.4.0",
         "flaky": [],
-        "date": "2026-11-09"
+        "date": "2026-11-30"
       },
       "ctrl-dom": {
-        "passed": 477,
+        "passed": 495,
         "failed": 0,
         "skipped": 0,
         "failing": [],
-        "wallMs": 5005,
-        "peakRssBytes": 269762560,
+        "wallMs": 3207,
+        "peakRssBytes": 274317312,
         "flaky": [],
-        "date": "2026-11-09"
+        "date": "2026-11-30"
       },
       "ctrl-dom-full": {
-        "passed": 477,
+        "passed": 495,
         "failed": 0,
         "skipped": 0,
         "failing": [],
-        "wallMs": 5510,
-        "peakRssBytes": 323584000,
+        "wallMs": 3019,
+        "peakRssBytes": 275857408,
         "flaky": [],
-        "date": "2026-11-09"
+        "date": "2026-11-30"
       }
     },
-    "date": "2026-11-09"
+    "date": "2026-11-30"
   },
   "react-hook-form": {
     "preset": "all",
-    "commit": "ed9345ab9c199cb37afbb6ef73970cf697f4585d",
+    "commit": "170a9e75bd4deb44d4c90ba7e196628ba95148d1",
     "modes": {
       "jsdom": {
-        "passed": 1729,
+        "passed": 1965,
         "failed": 0,
         "skipped": 0,
         "failing": [],
-        "wallMs": 5941,
-        "peakRssBytes": 482082816,
+        "wallMs": 6871,
+        "peakRssBytes": 540737536,
         "jsdomVersion": "26.1.0",
         "flaky": [],
-        "date": "2026-11-09"
+        "date": "2026-11-30"
       },
       "ctrl-dom": {
-        "passed": 1728,
+        "passed": 1964,
         "failed": 1,
         "skipped": 0,
         "failing": [
           "src/__tests__/useForm/getValues.test.tsx::getValues return defaultValues deep merge with form values"
         ],
         "wallMs": 3845,
-        "peakRssBytes": 434601984,
+        "peakRssBytes": 442499072,
         "flaky": [
           "src/__tests__/useFieldArray.test.tsx::not corrupt parent state when remove is called with values prop",
           "src/__tests__/useForm/getValues.test.tsx::getValues return defaultValues deep merge with form values"
         ],
-        "date": "2026-11-09"
+        "date": "2026-11-30"
       },
       "ctrl-dom-full": {
-        "passed": 1728,
+        "passed": 1964,
         "failed": 1,
         "skipped": 0,
         "failing": [
           "src/__tests__/useForm/getValues.test.tsx::getValues return defaultValues deep merge with form values"
         ],
-        "wallMs": 2736,
-        "peakRssBytes": 402325504,
+        "wallMs": 2257,
+        "peakRssBytes": 397524992,
         "flaky": [
           "src/__tests__/useFieldArray.test.tsx::not corrupt parent state when remove is called with values prop",
           "src/__tests__/useForm/getValues.test.tsx::getValues return defaultValues deep merge with form values"
         ],
-        "date": "2026-11-09"
+        "date": "2026-11-30"
       }
     },
-    "date": "2026-11-09"
+    "date": "2026-11-30"
   },
   "react-router": {
     "preset": "all",
-    "commit": "bb7c1f021363e96745dd3cfc5d2431e9b80ffe61",
+    "commit": "2b87b3182acd12fb94dd48f8aba21941f83bfc8f",
     "modes": {
       "jsdom": {
-        "passed": 2569,
+        "passed": 3076,
         "failed": 0,
         "skipped": 15,
         "failing": [],
-        "wallMs": 17073,
-        "peakRssBytes": 1005780992,
+        "wallMs": 18586,
+        "peakRssBytes": 984039424,
         "jsdomVersion": "26.1.0",
         "flaky": [],
-        "date": "2026-11-09"
+        "date": "2026-11-30"
       },
       "ctrl-dom": {
-        "passed": 2565,
+        "passed": 3072,
         "failed": 4,
         "skipped": 15,
         "failing": [
@@ -328,30 +332,29 @@
           "packages/react-router/__tests__/router/fetchers-test.ts::fetchers fetcher states loader submission fetch",
           "packages/react-router/__tests__/router/router-test.ts::a router data loading (new) sends proper arguments to loaders"
         ],
-        "wallMs": 10476,
-        "peakRssBytes": 1026277376,
+        "wallMs": 11315,
+        "peakRssBytes": 1356038144,
         "flaky": [],
-        "date": "2026-11-09"
+        "date": "2026-11-30"
       },
       "ctrl-dom-full": {
-        "passed": 2564,
-        "failed": 5,
+        "passed": 3072,
+        "failed": 4,
         "skipped": 15,
         "failing": [
-          "packages/react-router/__tests__/data-memory-router-test.tsx::createMemoryRouter defer freezes the UI for aborted deferreds",
           "packages/react-router/__tests__/router/fetchers-test.ts::fetchers fetcher removal uses current page matches and URL when reloading routes after submissions",
           "packages/react-router/__tests__/router/fetchers-test.ts::fetchers fetcher states loader fetch",
           "packages/react-router/__tests__/router/fetchers-test.ts::fetchers fetcher states loader submission fetch",
           "packages/react-router/__tests__/router/router-test.ts::a router data loading (new) sends proper arguments to loaders"
         ],
-        "wallMs": 8874,
-        "peakRssBytes": 1118945280,
+        "wallMs": 10020,
+        "peakRssBytes": 1215938560,
         "flaky": [
           "packages/react-router/__tests__/data-memory-router-test.tsx::createMemoryRouter defer freezes the UI for aborted deferreds"
         ],
-        "date": "2026-11-09"
+        "date": "2026-11-30"
       }
     },
-    "date": "2026-11-09"
+    "date": "2026-11-30"
   }
 }

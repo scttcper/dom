@@ -6,14 +6,13 @@ import type { NodeImpl } from "../../nodes/NodeImpl.ts";
 import type { Event } from "../../events/Event.ts";
 import type { Document } from "../../nodes/Document.ts";
 import { ELEMENT_NODE, F_ATTR_HOOK, F_CONNECT_HOOK, F_CONNECTED } from "../../nodes/constants.ts";
-import { ceActive } from "../../nodes/create.ts";
 import { addToElementIndex, attr, removeFromElementIndex } from "../../nodes/attributes.ts";
 import { T } from "../../nodes/tags.ts";
 import { contentAttr, str } from "../reflect.ts";
 import { formOwner, isActuallyDisabled, labeledControl } from "./form-associated.ts";
 import { I_HIDDEN, inputType } from "./input-type.ts";
 import { syntheticClick } from "./form-submission.ts";
-import { $forLabels, $impl, $labelsVersion } from "../../keys.ts";
+import { $customSeen, $forLabels, $impl, $labelsVersion } from "../../keys.ts";
 
 /** https://html.spec.whatwg.org/#interactive-content */
 export function isInteractiveContent(el: NodeImpl): boolean {
@@ -77,7 +76,8 @@ export class HTMLLabelElement extends HTMLElement {
     value: string | null,
     namespace: string | null,
   ): void {
-    if (localName === "popover" || ceActive) super._attributeChangedSteps(localName, oldValue, value, namespace);
+    if (localName === "popover" || this[$impl].doc[$customSeen])
+      super._attributeChangedSteps(localName, oldValue, value, namespace);
     const impl = this[$impl];
     if (localName !== "for" || namespace !== null || oldValue === value) return;
     impl.doc[$labelsVersion]++;

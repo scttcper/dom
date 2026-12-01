@@ -12,14 +12,18 @@
 //    (b)  Vitest, the same test importing @ctrl/dom/react, /user-event, /jest-dom/vitest, the
 //         environment named by a `// @vitest-environment ctrl-dom` docblock
 //    (bv) (b) with `--pool vmThreads`: modules evaluate in a vm context per file
-//    (c)  Vitest, the stock test file under the ctrlDom() plugin (README's whole-stack setup)
+//    (c)  Vitest, the stock test file under the ctrlDom() plugin (README's whole-stack setup), and
+//         `@testing-library/react/pure.js` (stock has no `exports`; @mui/internal-test-utils imports it)
 //    (cv) (c) with `--pool vmThreads`
 //    (cs) Vitest, ctrlDom({ sharedWorkers: true }): two files in one worker, each starting from a
 //         reset window and fresh first-party modules, with React's JSX runtime from the plugin's copy
 //    (d1) Jest, testEnvironment "@ctrl/dom-jest-environment", stock Testing Library
-//    (d2) Jest, preset "@ctrl/dom", the stock test file routed to @ctrl/dom's CJS builds (README)
+//    (d2) Jest, preset "@ctrl/dom", the stock test file routed to @ctrl/dom's CJS builds (README),
+//         and `@testing-library/react/pure.js`
 //    (d3) Jest, a `@jest-environment @ctrl/dom-jest-environment` docblock, @ctrl/dom/react +
 //         /user-event required directly
+//    (d4) (d2) under native ESM (`node --experimental-vm-modules`): an ES module test file's
+//         `import user from "@testing-library/user-event"`, whose CJS build Jest hands over whole
 //    (n)  node:test, `node --import @ctrl/dom/register --test`: @ctrl/dom/react + /user-event, with
 //         node:assert and with /jest-dom/matchers on Jest's standalone `expect`
 //    (u)  bun test with bunfig.toml's `preload = ["@ctrl/dom/register"]` and bun's expect.extend
@@ -307,6 +311,19 @@ const checks: Check[] = [
       "@ctrl/dom/dist/react/index.cjs",
       "@ctrl/dom/dist/user-event/index.cjs",
       "@ctrl/dom/dist/jest-dom/index.cjs",
+    ],
+    mustNotLoad: /\/node_modules\/@testing-library\//,
+  },
+  {
+    id: "d4",
+    title: 'Jest under --experimental-vm-modules, preset "@ctrl/dom" + an ES module test file',
+    bin: process.execPath,
+    cmd: ["--experimental-vm-modules", "node_modules/jest/bin/jest.js", "--config", "jest.esm.config.cjs"],
+    mustLoad: [
+      "@ctrl/dom-jest-environment/dist/index.js",
+      "@ctrl/dom/jest-preset.cjs",
+      "@ctrl/dom/dist/react/index.cjs",
+      "@ctrl/dom/dist/user-event/index.cjs",
     ],
     mustNotLoad: /\/node_modules\/@testing-library\//,
   },

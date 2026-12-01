@@ -1,19 +1,19 @@
-// testEnvironment for the react-aria downstream runner's `ctrl-dom` / `ctrl-dom-full` modes:
-// `@ctrl/dom-jest-environment` (packages/jest-environment) unchanged, unless `run.ts --triage`.
+// testEnvironment for the react-aria downstream runner's ctrl-dom modes under `run.ts --triage`
+// (fake-raf, no-pointer-event): a subclass of the installed
+// @ctrl/dom-jest-environment, the way a user extends it. Without them the runner configures the
+// installed package directly (`testEnvironment` / `preset: "@ctrl/dom"`) and never loads this file.
 //
-// Why a `.mjs` re-export instead of pointing `testEnvironment` at src/index.ts directly: Jest
-// loads the environment with `ScriptTransformer.requireAndTranspileModule`, i.e. through the
-// project's `transform`. Upstream transforms every `.(t|j)sx?` outside node_modules with
-// @swc/jest, which would recompile @ctrl/dom-jest-environment *and @ctrl/dom's sources* into CommonJS.
-// A `.mjs` file matches no transform pattern, and Node 26 `require(esm)`s it natively, so our
-// environment and @ctrl/dom run exactly as Node runs them in `pnpm test` (type stripping), once
-// per worker, in the outer realm.
+// run.ts copies it into checkout/.ctrl-dom-harness/, so `@ctrl/dom-jest-environment` resolves from
+// the checkout's node_modules (the installed release), never from this workspace. It stays `.mjs`:
+// Jest loads a testEnvironment through the project's `transform`, and upstream's @swc/jest
+// compiles every `.(t|j)sx?` outside node_modules to CommonJS; a `.mjs` file matches no pattern,
+// so Node 26 `require(esm)`s it as is.
 //
-// Triage shims (`run.ts --triage`, env CTRL_DOM_RA_TRIAGE): workarounds for jest-environment blockers
-// already filed in TRIAGE.md (each with a repro), applied only to look past them. Reports made
-// with them are labelled "-triage" and are NOT compatibility results.
+// Triage shims (env CTRL_DOM_RA_TRIAGE): workarounds for jest-environment blockers already filed
+// in TRIAGE.md (each with a repro), applied only to look past them. Reports made with them are
+// labelled "-triage" and are NOT compatibility results.
+import CtrlDomEnvironment from "@ctrl/dom-jest-environment";
 import { createRequire } from "node:module";
-import CtrlDomEnvironment, { CTRL_DOM_MODULES } from "../../packages/jest-environment/src/index.ts";
 
 const triage = new Set((process.env.CTRL_DOM_RA_TRIAGE ?? "").split(",").filter(Boolean));
 
@@ -25,10 +25,10 @@ class TriageEnvironment extends CtrlDomEnvironment {
       // its ModernFakeTimers (which snapshot the global's timer functions) before the window is
       // installed, so jest.useFakeTimers() never fakes requestAnimationFrame, and a frame
       // scheduled on a fake clock that is later uninstalled wedges @ctrl/dom's rAF batching.
-      const require = createRequire(
-        createRequire(import.meta.url).resolve("../../packages/jest-environment/package.json"),
+      // The @jest/fake-timers the installed environment imports (the checkout's Jest).
+      const { ModernFakeTimers } = createRequire(import.meta.resolve("@ctrl/dom-jest-environment"))(
+        "@jest/fake-timers",
       );
-      const { ModernFakeTimers } = createRequire(require.resolve("jest-environment-node"))("@jest/fake-timers");
       this.fakeTimersModern = new ModernFakeTimers({ config: config.projectConfig, global: this.global });
     }
     if (triage.has("no-pointer-event")) {
@@ -39,17 +39,7 @@ class TriageEnvironment extends CtrlDomEnvironment {
       delete this.global.PointerEvent;
     }
   }
-  async teardown() {
-    if (triage.has("keep-globals")) {
-      // repros/jest-environment-teardown-removes-window.test.ts: uninstalling the globals makes
-      // React work scheduled with Node's setImmediate throw `window is not defined` after
-      // teardown, which kills the Jest worker.
-      this._uninstall = null;
-    }
-    await super.teardown();
-  }
 }
 
-export default triage.size ? TriageEnvironment : CtrlDomEnvironment;
-export const TestEnvironment = triage.size ? TriageEnvironment : CtrlDomEnvironment;
-export { CTRL_DOM_MODULES };
+export default TriageEnvironment;
+export const TestEnvironment = TriageEnvironment;

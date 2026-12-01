@@ -42,6 +42,7 @@ import {
   treeRoot,
 } from '@ctrl/dom/internal'
 import type {NodeImpl} from '@ctrl/dom/internal'
+export type {YieldEnd} from '@ctrl/dom/internal'
 import type {Element, Node} from './dom-types.ts'
 
 // Read once: the CommonJS build reads an imported binding through rolldown's interop getter on
@@ -112,6 +113,11 @@ export {
    * (e.g. selectionchange) and advances virtual time by 1 ms without spinning libuv turns.
    */
   yieldZeroDelay,
+  /**
+   * The host's performance.now(), real time even while @ctrl/dom's clock has replaced
+   * performance.now() on the global (src/window/clock.ts).
+   */
+  realNow,
 } from '@ctrl/dom/internal'
 
 /** The NodeImpl behind an @ctrl/dom wrapper, or null for nodes of other DOM implementations. */

@@ -111,6 +111,15 @@ export const $formAttrSeen: unique symbol = key("formAttrSeen");
 export const $inlineStyleCount: unique symbol = key("inlineStyleCount");
 export const $tableCollapseTagSeen: unique symbol = key("tableCollapseTagSeen");
 export const $disabledFieldsetSeen: unique symbol = key("disabledFieldsetSeen");
+/**
+ * Document: sticky gates for the mutation algorithms' optional work, set once a node of it was
+ * observed by a MutationObserver (observers/queue.ts addRegistration), an element of it got a
+ * shadow root (nodes/slots.ts) or custom elements came into use for it (html/custom-elements.ts),
+ * and carried to the new document on adoption (nodes/tree.ts adopt).
+ */
+export const $observed: unique symbol = key("observed");
+export const $shadowSeen: unique symbol = key("shadowSeen");
+export const $customSeen: unique symbol = key("customSeen");
 export const $forLabels: unique symbol = key("forLabels");
 export const $forms: unique symbol = key("forms");
 export const $frameCallbacks: unique symbol = key("frameCallbacks");
@@ -138,6 +147,7 @@ export const $implementation: unique symbol = key("implementation");
 export const $index: unique symbol = key("index");
 export const $indexed: unique symbol = key("indexed");
 export const $inflight: unique symbol = key("inflight");
+export const $iterators: unique symbol = key("iterators");
 export const $info: unique symbol = key("info");
 export const $innerHeight: unique symbol = key("innerHeight");
 export const $innerWidth: unique symbol = key("innerWidth");

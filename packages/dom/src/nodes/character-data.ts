@@ -9,7 +9,7 @@ import type { NodeImpl } from "./NodeImpl.ts";
 import { insert } from "./tree.ts";
 import { activeObservers, queueCharacterDataMutationRecord } from "../observers/queue.ts";
 import { liveRangeCount, rangesReplaceData, rangesSplitText } from "../traversal/live.ts";
-import { $benign, $impl, $version } from "../keys.ts";
+import { $benign, $impl, $observed, $version } from "../keys.ts";
 
 /** https://dom.spec.whatwg.org/#concept-cd-replace */
 export function replaceData(node: NodeImpl, offset: number, count: number, data: string): void {
@@ -20,7 +20,7 @@ export function replaceData(node: NodeImpl, offset: number, count: number, data:
     throw new DOMException(`The offset ${offset} is greater than the node's length (${length}).`, "IndexSizeError");
   if (offset + count > length) count = length - offset;
   // Step 4.
-  if (activeObservers !== 0) queueCharacterDataMutationRecord(node, old);
+  if (activeObservers !== 0 && node.doc[$observed]) queueCharacterDataMutationRecord(node, old);
   // Steps 5-11. No live boundary can lie beyond the old end of the data.
   if (offset === length) {
     node.data = old + data;

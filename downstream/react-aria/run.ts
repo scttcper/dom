@@ -2,11 +2,15 @@
 // React Aria downstream suite: run the unmodified upstream adobe/react-spectrum Jest suite for
 // `react-aria` and `react-aria-components` on
 //   jsdom     upstream baseline (jest-environment-jsdom, upstream's config unchanged)
-//   ctrl-dom   testEnvironment swapped to @ctrl/dom-jest-environment (stock Testing Library from upstream's lockfile)
-//   ctrl-dom-full  @ctrl/dom-jest-environment + our built bundles for @testing-library/{react,dom,user-event,jest-dom}
+//   ctrl-dom   `testEnvironment: "@ctrl/dom-jest-environment"` (stock Testing Library from upstream's lockfile)
+//   ctrl-dom-full  `preset: "@ctrl/dom"`: the environment plus @testing-library/{react,dom,user-event,jest-dom}
+//             mapped to @ctrl/dom's CommonJS bundles
+// Both install `pnpm build`'s release/ctrl-dom and release/dom-jest-environment into the checkout
+// (../release.ts) and load them from there, as a user gets them from npm: never our TypeScript
+// sources or per-package dist directories.
 //
 //   node downstream/react-aria/run.ts [--install] [--latest] [--preset smoke|interactions|all]
-//        [--files a,b] [--modes jsdom,ctrl-dom,ctrl-dom-full] [--workers N] [--no-report]
+//        [--files a,b] [--modes jsdom,ctrl-dom,ctrl-dom-full] [--workers N] [--no-build] [--no-report]
 //
 // Template: downstream/base-ui/run.ts (Vitest); upstream know-how from the author's earlier Jest
 // runner (~/gh/vibedom/downstream/react-aria). Pinned commit (manifest.json), unmodified upstream
@@ -14,22 +18,13 @@
 // every ctrl-dom mode compared with the jsdom baseline. See README.md.
 
 import { spawn, spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
-import {
-  copyFileSync,
-  createWriteStream,
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  readdirSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-} from "node:fs";
+import { copyFileSync, createWriteStream, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { availableParallelism } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs, stripVTControlCharacters } from "node:util";
+import { buildRelease, describeRelease, installRelease } from "../release.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = resolve(here, "../..");
@@ -68,7 +63,7 @@ const { values } = parseArgs({
 if (values.help) {
   console.log(
     "node downstream/react-aria/run.ts [--install] [--latest] [--preset smoke|interactions|all | --files a,b] " +
-      "[--modes jsdom,ctrl-dom,ctrl-dom-full] [--workers N] [--checkout PATH] [--no-build] [--no-report] [--triage all|fake-raf,keep-globals,no-pointer-event,isolate] [--shims react,dom,user-event,jest-dom] [--grep TEST_NAME_PATTERN]",
+      "[--modes jsdom,ctrl-dom,ctrl-dom-full] [--workers N] [--checkout PATH] [--no-build] [--no-report] [--triage all|fake-raf,no-pointer-event,isolate] [--shims react,dom,user-event,jest-dom] [--grep TEST_NAME_PATTERN]",
   );
   process.exit(0);
 }
@@ -88,10 +83,10 @@ const modes = values.modes!.split(",").map((m) => m.trim()) as Mode[];
 for (const mode of modes) if (!MODES.includes(mode)) throw new Error(`Unknown mode ${mode}; use ${MODES.join(", ")}`);
 const workers = Number(values.workers);
 if (!Number.isSafeInteger(workers) || workers < 1) throw new Error("--workers must be a positive integer");
-// --triage [all|fake-raf,keep-globals,no-pointer-event,isolate]: apply jest-environment.mjs's triage shims (see there).
+// --triage [all|fake-raf,no-pointer-event,isolate]: apply jest-environment.mjs's triage shims (see there).
 // `isolate` is runner-level: workerIdleMemoryLimit: 1 makes Jest recycle the worker after every
 // test file, so no file sees interface prototypes another file patched (one @ctrl/dom per worker).
-const TRIAGE_SHIMS = ["fake-raf", "keep-globals", "no-pointer-event", "isolate"];
+const TRIAGE_SHIMS = ["fake-raf", "no-pointer-event", "isolate"];
 const triageShims =
   values.triage === undefined
     ? null
@@ -99,6 +94,8 @@ const triageShims =
       ? TRIAGE_SHIMS
       : values.triage.split(",");
 for (const t of triageShims ?? []) if (!TRIAGE_SHIMS.includes(t)) throw new Error(`Unknown triage shim ${t}`);
+/** The shims jest-environment.mjs applies: with any, the ctrl-dom modes use that subclass as testEnvironment. */
+const envTriage = triageShims?.some((t) => t !== "isolate") ?? false;
 const shimSet = new Set(
   values
     .shims!.split(",")
@@ -106,6 +103,7 @@ const shimSet = new Set(
     .filter(Boolean),
 );
 for (const s of shimSet) if (!(SHIM_PACKAGES as readonly string[]).includes(s)) throw new Error(`Unknown shim ${s}`);
+const allShims = SHIM_PACKAGES.every((s) => shimSet.has(s));
 
 // ---------------------------------------------------------------------------------------------
 // Process helpers
@@ -230,39 +228,19 @@ const versions = Object.fromEntries(
   ].map((name) => [name, installedVersion(name)]),
 );
 
-// ctrl-dom-full uses our built bundles (packages/*/dist), so Jest needs no TS transform of our sources.
-// Jest's module registry is CommonJS: prefer the `.cjs` bundle (what a published package's
-// `require` condition resolves), else the ESM bundle, which jest-transform.cjs compiles to CJS.
-const DIST = (pkg: string, file: string): string => {
-  const esm = join(repo, "packages", pkg, "dist", file);
-  const cjs = esm.replace(/\.js$/, ".cjs");
-  return existsSync(cjs) ? cjs : esm;
-};
-// Rebuilt (`pnpm build`) when missing or older than any source file, unless --no-build.
-const BUNDLED = ["dom", "aria", "testing-library", "react", "user-event", "jest-dom"];
-function newestMtime(dir: string, filter: RegExp): number {
-  let max = 0;
-  if (!existsSync(dir)) return max;
-  for (const e of readdirSync(dir, { withFileTypes: true, recursive: true })) {
-    if (e.isFile() && filter.test(e.name)) max = Math.max(max, statSync(join(e.parentPath, e.name)).mtimeMs);
-  }
-  return max;
-}
-const distStale = (): string[] =>
-  BUNDLED.filter((pkg) => {
-    const dist = join(repo, "packages", pkg, "dist", "index.js");
-    return (
-      !existsSync(dist) ||
-      statSync(dist).mtimeMs < newestMtime(join(repo, "packages", pkg, "src"), /\.(ts|tsx|js|json)$/)
-    );
-  });
-if (modes.includes("ctrl-dom-full")) {
-  const stale = distStale();
-  if (stale.length && values.build) {
-    console.log(`\n=== pnpm build (packages/*/dist stale for ${stale.join(", ")}) ===`);
-    await checked("pnpm", ["run", "build"], repo);
-  } else if (stale.length) console.warn(`warning: --no-build with stale dist for ${stale.join(", ")}`);
-}
+// The ctrl-dom modes run the published packages (../release.ts): `pnpm build` (unless --no-build),
+// then copies of @ctrl/dom and @ctrl/dom-jest-environment in the checkout's node_modules, linked
+// to the React the tested packages resolve (Yarn hoists it to the root) and to the checkout's own
+// Jest. The installed copy cannot change mid-run, so no source fingerprint is needed.
+const ctrlDomModes = modes.some((m) => m !== "jsdom");
+if (ctrlDomModes) buildRelease(values.build!);
+const installed = ctrlDomModes
+  ? installRelease(checkout, {
+      from: [join(checkout, "packages/react-aria-components"), join(checkout, "packages/react-aria"), checkout],
+      jest: true,
+    })
+  : null;
+const releaseInfo = ctrlDomModes ? describeRelease() : null;
 
 // ---------------------------------------------------------------------------------------------
 // 3. Generate the per-mode wrapper Jest config (no upstream file is edited)
@@ -275,85 +253,84 @@ const harness = join(checkout, ".ctrl-dom-harness");
 rmSync(harness, { recursive: true, force: true });
 mkdirSync(harness, { recursive: true });
 
-const JEST_ENV = join(repo, "packages/jest-environment");
-const SHIM_MAP: Record<(typeof SHIM_PACKAGES)[number], Record<string, string>> = {
-  react: {
-    "^@testing-library/react/pure(\\.js)?$": DIST("react", "pure.js"),
-    "^@testing-library/react/dont-cleanup-after-each(\\.js)?$": DIST("react", "dont-cleanup-after-each.js"),
-    "^@testing-library/react$": DIST("react", "index.js"),
-  },
-  dom: { "^@testing-library/dom$": DIST("testing-library", "index.js") },
-  "user-event": { "^@testing-library/user-event$": DIST("user-event", "index.js") },
-  "jest-dom": {
-    "^@testing-library/jest-dom/matchers(\\.js)?$": DIST("jest-dom", "matchers.js"),
-    "^@testing-library/jest-dom/jest-globals(\\.js)?$": DIST("jest-dom", "jest-globals.js"),
-    "^@testing-library/jest-dom$": DIST("jest-dom", "index.js"),
-  },
-};
-// What our bundles import by bare specifier. @ctrl/dom(/internal) go to @ctrl/dom-jest-environment's
-// shims (the environment's single instance); React goes to upstream's copy (one React).
-const CTRL_DOM_INTERNAL_MAP: Record<string, string> = {
-  "^@ctrl/dom$": join(JEST_ENV, "src/shims/dom.cjs"),
-  "^@ctrl/dom/internal$": join(JEST_ENV, "src/shims/dom-internal.cjs"),
-  "^@ctrl/dom/aria$": DIST("aria", "index.js"),
-  "^@ctrl/dom/aria/internal$": DIST("aria", "internal.js"),
-  "^@ctrl/dom/testing-library$": DIST("testing-library", "index.js"),
-  "^@ctrl/dom/react$": DIST("react", "index.js"),
-  "^@ctrl/dom/react/pure$": DIST("react", "pure.js"),
-  "^@ctrl/dom/user-event$": DIST("user-event", "index.js"),
-};
-const REACT_MAP: Record<string, string> = {
-  "^react$": join(checkout, "node_modules/react"),
-  "^react/(.*)$": join(checkout, "node_modules/react/$1"),
-  "^react-dom$": join(checkout, "node_modules/react-dom"),
-  "^react-dom/(.*)$": join(checkout, "node_modules/react-dom/$1"),
-};
+/**
+ * `preset: "@ctrl/dom"`'s moduleNameMapper (release/ctrl-dom/jest-preset.cjs, read from the
+ * installed copy): @testing-library/* to the package's CommonJS bundles, grouped by --shims name.
+ * A --shims subset maps only the named packages, with `testEnvironment` set directly.
+ */
+const presetMapper: Record<string, Record<string, string>> = {};
+if (installed) {
+  const { moduleNameMapper } = createRequire(import.meta.url)(join(installed.dom, "jest-preset.cjs"));
+  for (const [find, file] of Object.entries<string>(moduleNameMapper)) {
+    const name = /^\^@testing-library\/([a-z-]+)/.exec(find)?.[1];
+    if (!name || !(SHIM_PACKAGES as readonly string[]).includes(name))
+      throw new Error(`Unexpected @ctrl/dom jest-preset mapping ${find}; update downstream/react-aria/run.ts`);
+    (presetMapper[name] ??= {})[find] = file;
+  }
+}
 
-// The probe is copied next to the configs so its bare imports resolve like an upstream test's.
-copyFileSync(join(here, "probe.cjs"), join(harness, "probe.cjs"));
+/**
+ * Upstream's resolver (lib/jestResolver.js) deletes `exports` from every package but React Aria's,
+ * Spectrum's and Stately's, so Jest would resolve `@ctrl/dom` to its ES module `main` and find none
+ * of the subpaths the bundles `require` (`@ctrl/dom/internal`, `/aria`, `/testing-library`, ...).
+ * These entries put back what the installed package's `exports` give `require`: what Jest resolves
+ * on its own, without that resolver. A user with upstream's resolver needs the same.
+ */
+const exportsMapper: Record<string, string> = {};
+if (installed) {
+  const { exports } = JSON.parse(readFileSync(join(installed.dom, "package.json"), "utf8"));
+  for (const [subpath, target] of Object.entries<string | { require?: string }>(exports)) {
+    const file = typeof target === "string" ? target : target.require;
+    if (file) exportsMapper[`^@ctrl/dom${subpath.slice(1).replaceAll(".", "\\.")}$`] = join(installed.dom, file);
+  }
+}
 
-function writeHarness(mode: Mode, modeOut: string): string {
+// The probe and the triage environment are copied next to the configs, inside the checkout, so
+// their bare imports resolve like an upstream test's: @ctrl/* to the installed release. The
+// reporter too: a single test file runs in-band, and the module-load guard then sees it.
+for (const file of ["probe.cjs", "json-reporter.cjs"]) copyFileSync(join(here, file), join(harness, file));
+if (envTriage) copyFileSync(join(here, "jest-environment.mjs"), join(harness, "jest-environment.mjs"));
+
+function writeHarness(mode: Mode): string {
   const config = join(harness, `${mode}.config.cjs`);
   const ctrlDom = mode !== "jsdom";
   const full = mode === "ctrl-dom-full";
+  // ctrl-dom: the environment alone. ctrl-dom-full: the preset, or with a --shims subset the
+  // environment plus the preset's entries for those packages. --triage: its subclass of the
+  // installed environment (jest-environment.mjs) as testEnvironment, the preset otherwise unchanged.
+  const usePreset = full && allShims;
+  const environment = envTriage ? join(harness, "jest-environment.mjs") : "@ctrl/dom-jest-environment";
   const mapper = {
-    ...(ctrlDom
-      ? {
-          "^@ctrl/dom$": CTRL_DOM_INTERNAL_MAP["^@ctrl/dom$"],
-          "^@ctrl/dom/internal$": CTRL_DOM_INTERNAL_MAP["^@ctrl/dom/internal$"],
-        }
-      : {}),
-    ...(full
-      ? {
-          ...Object.assign({}, ...[...shimSet].map((s) => SHIM_MAP[s as keyof typeof SHIM_MAP])),
-          ...CTRL_DOM_INTERNAL_MAP,
-          ...REACT_MAP,
-        }
-      : {}),
+    ...(ctrlDom ? exportsMapper : {}),
+    ...(full && !allShims ? Object.assign({}, ...[...shimSet].map((s) => presetMapper[s])) : {}),
   };
+  const settings = ["testEnvironment: upstreamEnvironment,"];
+  if (ctrlDom) {
+    settings[0] = `// Instead of upstream's testEnvironment: 'jsdom' (which would also override the preset's).`;
+    if (usePreset) settings.push(`preset: '@ctrl/dom',`);
+    if (!usePreset || envTriage) settings.push(`testEnvironment: ${JSON.stringify(environment)},`);
+  }
   writeFileSync(
     config,
     `// Generated by downstream/react-aria/run.ts for mode ${mode}. Wraps upstream's jest.config.js unmodified.
 'use strict';
 const upstream = require('../jest.config.js');
 // \`projects: ['<rootDir>']\` would make Jest reload upstream's own (jsdom) config and ignore this
-// wrapper; junit output would be written into the checkout. Everything else is upstream's.
-const { projects, reporters, ...base } = upstream;
-const swc = base.transform['^.+\\\\.(t|j)sx?$'];
-if (!Array.isArray(swc) || swc[0] !== '@swc/jest') throw new Error('Upstream transform changed; update downstream/react-aria/run.ts');
+// wrapper; junit output would be written into the checkout. Everything else is upstream's,
+// testEnvironmentOptions, resolver and transform included.
+const { projects, reporters, testEnvironment: upstreamEnvironment, ...base } = upstream;
+if (upstreamEnvironment !== 'jsdom') throw new Error('Upstream testEnvironment changed; update downstream/react-aria/run.ts');
 module.exports = {
   ...base,
   rootDir: ${JSON.stringify(checkout)},
   reporters: ['default'],${ctrlDom && triageShims?.includes("isolate") ? "\n  // --triage isolate: recycle the worker after every test file\n  workerIdleMemoryLimit: 1," : ""}
   cacheDirectory: ${JSON.stringify(join(checkout, "node_modules/.cache/jest-ctrl-dom", mode))},
-  ${ctrlDom ? `testEnvironment: ${JSON.stringify(join(here, "jest-environment.mjs"))},` : ""}
+  ${settings.join("\n  ")}
   setupFilesAfterEnv: [${JSON.stringify(join(harness, "probe.cjs"))}, ...base.setupFilesAfterEnv],
   moduleNameMapper: { ...base.moduleNameMapper, ...${JSON.stringify(mapper, null, 4)} },
-  ${full ? `transform: { '^.+\\\\.(t|j)sx?$': [${JSON.stringify(join(here, "jest-transform.cjs"))}, { swc: swc[1], checkout: ${JSON.stringify(checkout)}, repo: ${JSON.stringify(repo)} }] },` : ""}
 };
 `,
   );
-  void modeOut;
   return config;
 }
 
@@ -387,26 +364,12 @@ interface ModeRun {
   receiptFiles?: Set<string>;
   receiptErrors?: string[];
   reactIds?: string[];
-  tlaRewrites?: string[];
-  sourceStable?: boolean;
-}
-
-function sourceFingerprint(): string {
-  const hash = createHash("sha256");
-  const walk = (dir: string): void => {
-    for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
-      const path = join(dir, entry.name);
-      if (entry.isDirectory()) walk(path);
-      else if (/\.(ts|tsx|js|mjs|cjs|json)$/.test(entry.name)) hash.update(path).update(readFileSync(path));
-    }
-  };
-  for (const pkg of ["dom", "aria", "testing-library", "react", "user-event", "jest-dom", "jest-environment"]) {
-    for (const sub of ["src", "dist"])
-      if (existsSync(join(repo, "packages", pkg, sub))) walk(join(repo, "packages", pkg, sub));
-  }
-  for (const file of ["run.ts", "jest-environment.mjs", "probe.cjs", "jest-transform.cjs", "json-reporter.cjs"])
-    hash.update(readFileSync(join(here, file)));
-  return hash.digest("hex").slice(0, 16);
+  /** Test files whose module-load record (probe.cjs afterAll) was written. */
+  loadRecords?: number;
+  /** Modules loaded from this repository outside the checkout (our sources, dists, release/). */
+  workspaceLoads?: string[];
+  /** Stock @testing-library/{react,dom,user-event,jest-dom} modules loaded. */
+  stockTestingLibrary?: string[];
 }
 
 function componentOf(file: string): string {
@@ -461,7 +424,7 @@ try {
     // Stale reports must never masquerade as passes.
     rmSync(modeOut, { recursive: true, force: true });
     mkdirSync(modeOut, { recursive: true });
-    const config = writeHarness(mode, modeOut);
+    const config = writeHarness(mode);
     const jsonPath = join(modeOut, "report.json");
     const logPath = join(modeOut, "jest.log");
     const jestArgs = [
@@ -473,14 +436,13 @@ try {
       "--reporters",
       "default",
       "--reporters",
-      join(here, "json-reporter.cjs"),
+      join(harness, "json-reporter.cjs"),
       "--maxWorkers",
       String(workers),
       ...(values.grep ? ["--testNamePattern", values.grep] : []),
       ...filters,
     ];
     console.log(`\n=== React Aria ${preset}: ${mode} (unmodified upstream tests, ${workers} workers) ===`);
-    const before = mode === "jsdom" ? null : sourceFingerprint();
     const start = performance.now();
     // /usr/bin/time -l (macOS) reports the peak RSS of jest and the workers it reaps.
     const timed = existsSync("/usr/bin/time") && process.platform === "darwin";
@@ -498,9 +460,11 @@ try {
       CTRL_DOM_RA_TRIAGE: mode === "jsdom" ? "" : (triageShims ?? []).join(","),
       CTRL_DOM_RA_MODE: mode,
       CTRL_DOM_RA_REPO: repo,
+      CTRL_DOM_RA_CHECKOUT: checkout,
+      CTRL_DOM_RA_DOM: installed?.dom ?? "",
       CTRL_DOM_RA_SHIMS: mode === "ctrl-dom-full" ? [...shimSet].join(",") : "",
       CTRL_DOM_RA_RECEIPTS: join(modeOut, "environments.jsonl"),
-      CTRL_DOM_RA_TRANSFORMS: join(modeOut, "transforms.jsonl"),
+      CTRL_DOM_RA_LOADS: join(modeOut, "loads.jsonl"),
     };
     const result = await run(
       timed ? "/usr/bin/time" : process.execPath,
@@ -519,7 +483,6 @@ try {
       wallMs,
       peakRssBytes: rss ? Number(rss[1]) : null,
       reportFound: existsSync(jsonPath),
-      sourceStable: before === null ? undefined : before === sourceFingerprint(),
     };
     if (r.reportFound) {
       const report = JSON.parse(readFileSync(jsonPath, "utf8"));
@@ -546,7 +509,10 @@ try {
     r.receiptFiles = new Set(receipts.filter((x) => !x.error).map((x) => relative(checkout, x.testPath)));
     r.receiptErrors = [...new Set(receipts.filter((x) => x.error).map((x) => x.error as string))];
     r.reactIds = [...new Set(receipts.map((x) => x.react as string))];
-    r.tlaRewrites = [...new Set(readJsonl(join(modeOut, "transforms.jsonl")).map((x) => `${x.file} (${x.rewrites})`))];
+    const loads = readJsonl(join(modeOut, "loads.jsonl"));
+    r.loadRecords = loads.length;
+    r.workspaceLoads = [...new Set(loads.flatMap((x) => x.workspace as string[]))];
+    r.stockTestingLibrary = [...new Set(loads.flatMap((x) => x.stockTestingLibrary as string[]))];
     runs.push(r);
     writeFileSync(
       join(modeOut, "summary.json"),
@@ -559,6 +525,7 @@ try {
           preset,
           filters,
           versions,
+          release: mode === "jsdom" ? undefined : { built: releaseInfo, ...installed },
           node: process.version,
         },
         null,
@@ -593,6 +560,26 @@ export function signature(message: string): string {
     .replace(/'[^']{40,}'/g, "'…'");
 }
 
+// Module-load guards (probe.cjs records every module a test file's registry and its worker loaded):
+// nothing from this repository outside the checkout, and in ctrl-dom-full no stock Testing Library
+// entry point, the file a bare `@testing-library/*` specifier or public subpath resolves to: one
+// loaded means an import escaped the preset's mapping. Deeper files are not entry points: a
+// third-party add-on reaching into stock internals loads them whatever the mapping says
+// (shadow-dom-testing-library requires `@testing-library/dom/dist/role-helpers`, as a user's
+// suite would with the preset). The report lists those.
+const STOCK_ENTRY =
+  /\/node_modules\/@testing-library\/(react|dom|user-event|jest-dom)\/dist\/(?:(?:cjs|esm)\/)?(?:index|pure|matchers|jest-globals)\.m?js$/;
+const guardFailures: string[] = [];
+for (const r of runs) {
+  if (r.workspaceLoads?.length)
+    guardFailures.push(`${r.mode}: loaded from this workspace: ${r.workspaceLoads.join(", ")}`);
+  const stockEntries = r.stockTestingLibrary?.filter((file) => STOCK_ENTRY.test(file)) ?? [];
+  if (r.mode === "ctrl-dom-full" && allShims && stockEntries.length)
+    guardFailures.push(`ctrl-dom-full: stock Testing Library loaded: ${stockEntries.join(", ")}`);
+  if ((r.receipts ?? 0) > 0 && r.loadRecords === 0) guardFailures.push(`${r.mode}: no module-load records`);
+}
+for (const failure of guardFailures) console.error(`guard failed: ${failure}`);
+
 const date = new Date().toLocaleDateString("sv-SE");
 const reportPath = join(results, `${date}-${preset}${triageShims ? "-triage" : ""}.md`);
 if (values.report) {
@@ -617,7 +604,8 @@ if (values.report) {
     )
       .map(([k, v]) => `${k}@${v}`)
       .join(", ")}`,
-    `- ctrl-dom-full substitutes: ${[...shimSet].map((x) => `@testing-library/${x}`).join(", ")} (built bundles, packages/*/dist)`,
+    `- @ctrl/dom: the published packages, installed in the checkout (${releaseInfo ?? "not used"}); ctrl-dom: \`testEnvironment: "@ctrl/dom-jest-environment"\`; ctrl-dom-full: ${allShims ? '`preset: "@ctrl/dom"`' : `\`testEnvironment\` + the preset's mapping for ${[...shimSet].map((x) => `@testing-library/${x}`).join(", ")}`}${envTriage ? "; testEnvironment: jest-environment.mjs (triage subclass of the installed environment)" : ""}; \`@ctrl/dom\` subpaths mapped to its \`require\` exports (upstream's resolver strips \`exports\`)`,
+    `- guards: ${guardFailures.length ? "**FAILED** — " + guardFailures.join("; ") : "the installed @ctrl/dom with a single instance and one React (probe), nothing loaded from this workspace, ctrl-dom-full loads no stock Testing Library — all OK"}`,
     "",
   );
   md.push("## Per-mode results", "");
@@ -630,8 +618,12 @@ if (values.report) {
     if (!r.reportFound) notes.push("**no JSON report**");
     if (r.reactIds?.length) notes.push(r.reactIds.length === 1 ? "1 React" : `**${r.reactIds.length} React paths**`);
     if (r.receiptErrors?.length) notes.push(`**probe errors: ${r.receiptErrors.join("; ")}**`);
-    if (r.tlaRewrites?.length) notes.push(`TLA rewrites: ${r.tlaRewrites.join(", ")}`);
-    if (r.sourceStable === false) notes.push("our sources changed during the run");
+    if ((r.loadRecords ?? 0) < (r.receiptFiles?.size ?? 0))
+      notes.push(`module-load records for ${r.loadRecords}/${r.receiptFiles!.size} files`);
+    if (r.mode === "ctrl-dom-full")
+      notes.push(
+        `stock TL modules: ${r.stockTestingLibrary?.length ?? "?"} (entry points: ${r.stockTestingLibrary?.filter((file) => STOCK_ENTRY.test(file)).length ?? "?"}; the rest are add-ons' deep imports)`,
+      );
     md.push(
       `| ${r.mode} | ${r.passed ?? "?"} | ${r.failed ?? "?"} | ${r.skipped ?? "?"} | ${r.total ?? "?"} | ${r.files ?? "?"} | ${r.suiteErrors?.length ?? "?"} | ${r.code ?? r.signal} | ${(r.wallMs / 1000).toFixed(1)}s | ${mib(r.peakRssBytes)} | ${r.receipts ?? 0} | ${notes.join("; ")} |`,
     );
@@ -709,16 +701,18 @@ if (values.report) {
 }
 
 // Exit non-zero when a run produced no report, a test file ran without a passing identity probe,
-// the jsdom baseline fails, or the discovered test set differs from jsdom (assertion failures
-// alone are expected for ctrl-dom modes).
+// a module-load guard failed, the jsdom baseline fails, or the discovered test set differs from
+// jsdom (assertion failures alone are expected for ctrl-dom modes).
 const baselineRun = runs.find((r) => r.mode === "jsdom");
-process.exitCode = runs.some(
-  (r) =>
-    !r.reportFound ||
-    (r.receiptErrors?.length ?? 0) > 0 ||
-    ((r.files ?? 0) > (r.suiteErrors?.length ?? 0) && r.receipts === 0) ||
-    (r.mode === "jsdom" && r.code !== 0) ||
-    (baselineRun?.assertions && r.assertions && r.assertions.size !== baselineRun.assertions.size),
-)
-  ? 1
-  : 0;
+process.exitCode =
+  guardFailures.length > 0 ||
+  runs.some(
+    (r) =>
+      !r.reportFound ||
+      (r.receiptErrors?.length ?? 0) > 0 ||
+      ((r.files ?? 0) > (r.suiteErrors?.length ?? 0) && r.receipts === 0) ||
+      (r.mode === "jsdom" && r.code !== 0) ||
+      (baselineRun?.assertions && r.assertions && r.assertions.size !== baselineRun.assertions.size),
+  )
+    ? 1
+    : 0;

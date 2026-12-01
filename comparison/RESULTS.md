@@ -1,81 +1,81 @@
 # Comparison results
 
-Measured 2026-11-21 on Apple M4 Max, 14 cores, 36 GB, darwin arm64, Node 26.13.1 by `pnpm compare` (comparison/report.ts). How each number is measured: [README.md](README.md).
+Measured 2026-11-30 on Apple M4 Max, 14 cores, 36 GB, darwin arm64, Node 26.14.0 by `pnpm compare` (comparison/report.ts). How each number is measured: [README.md](README.md).
 
 ## `vitest run`, 100 React test files
 
 3 runs per contender, 4 workers, Vitest's default pool (a fresh worker per file): median [min–max] over runs, speedup vs jsdom in parentheses.
 
-|  | jsdom 31.0.1 | happy-dom 21.0.4 | ctrl-dom 12db107 | ctrl-dom + its Testing Library 12db107 |
+|  | jsdom 31.0.1 | happy-dom 21.0.4 | ctrl-dom 9e6ef41 | ctrl-dom + its Testing Library 9e6ef41 |
 | --- | ---: | ---: | ---: | ---: |
-| Wall time | 12.59 s [12.39 s–12.78 s] | 9.29 s (1.4×) [9.28 s–9.32 s] | 6.55 s (1.9×) [6.50 s–6.64 s] | **2.42 s** (5.2×) [2.41 s–2.51 s] |
-| Environment setup per file (Vitest's mean) | 259 ms [253 ms–262 ms] | 147 ms (1.8×) [145 ms–148 ms] | 33.8 ms (7.7×) [33.5 ms–34.1 ms] | **5.13 ms** (50×) [5.05 ms–5.16 ms] |
-| Worker RSS after a file (median) | 171 MB [171 MB–171 MB] | 129 MB [129 MB–129 MB] | 122 MB [122 MB–122 MB] | **111 MB** [111 MB–111 MB] |
+| Wall time | 11.57 s [11.52 s–11.61 s] | 8.39 s (1.4×) [8.33 s–8.55 s] | 6.27 s (1.8×) [6.16 s–6.38 s] | **2.23 s** (5.2×) [2.21 s–2.37 s] |
+| Environment setup per file (Vitest's mean) | 235 ms [235 ms–236 ms] | 125 ms (1.9×) [124 ms–127 ms] | 33.5 ms (7.0×) [33.2 ms–33.8 ms] | **5.92 ms** (40×) [5.64 ms–6.16 ms] |
+| Worker RSS after a file (median) | 169 MB [169 MB–169 MB] | 129 MB [129 MB–129 MB] | 127 MB [127 MB–127 MB] | **110 MB** [110 MB–110 MB] |
 
 ## `vitest run --pool vmForks`, 100 React test files
 
 The same files in Vitest's VM pool: 4 long-lived workers, a fresh vm context and environment per file. 3 runs per contender, median [min–max], speedup vs jsdom in parentheses.
 
-|  | jsdom 31.0.1 | happy-dom 21.0.4 | ctrl-dom 12db107 | ctrl-dom + its Testing Library 12db107 |
+|  | jsdom 31.0.1 | happy-dom 21.0.4 | ctrl-dom 9e6ef41 | ctrl-dom + its Testing Library 9e6ef41 |
 | --- | ---: | ---: | ---: | ---: |
-| Wall time | 1.94 s [1.94 s–1.99 s] | 1.84 s (1.1×) [1.84 s–1.87 s] | 1.40 s (1.4×) [1.40 s–1.44 s] | **1.26 s** (1.5×) [1.25 s–1.26 s] |
-| Environment setup per file (Vitest's mean) | 13.4 ms [13.1 ms–14.5 ms] | 6.76 ms (2.0×) [6.75 ms–7.11 ms] | 1.78 ms (7.5×) [1.76 ms–1.84 ms] | **1.39 ms** (9.6×) [1.38 ms–1.93 ms] |
-| Worker RSS after a file (median) | 294 MB [293 MB–294 MB] | 269 MB [268 MB–269 MB] | **245 MB** [229 MB–245 MB] | 265 MB [263 MB–267 MB] |
+| Wall time | 1.87 s [1.85 s–1.88 s] | 1.78 s (1.1×) [1.77 s–1.79 s] | 1.36 s (1.4×) [1.34 s–1.36 s] | **1.22 s** (1.5×) [1.21 s–1.23 s] |
+| Environment setup per file (Vitest's mean) | 12.7 ms [12.7 ms–13.6 ms] | 6.20 ms (2.0×) [6.19 ms–6.23 ms] | 1.70 ms (7.5×) [1.70 ms–1.71 ms] | **1.35 ms** (9.4×) [1.34 ms–1.89 ms] |
+| Worker RSS after a file (median) | 298 MB [287 MB–311 MB] | 264 MB [262 MB–264 MB] | 252 MB [251 MB–254 MB] | **235 MB** [234 MB–246 MB] |
 
 ## `jest`, 100 React test files
 
 The same tests as plain CommonJS (no transform), each DOM's Jest environment, 4 workers, after one untimed run (warm haste map). 3 runs per contender, median [min–max], speedup vs jest-environment-jsdom in parentheses.
 
-|  | jest-environment-jsdom 30.5.2 (jsdom 26.1.0) | @happy-dom/jest-environment 21.0.4 | @ctrl/dom-jest-environment 23e598b | @ctrl/dom-jest-environment + its Testing Library 23e598b |
+|  | jest-environment-jsdom 30.5.2 (jsdom 26.1.0) | @happy-dom/jest-environment 21.0.4 | @ctrl/dom-jest-environment 9e6ef41 | @ctrl/dom-jest-environment + its Testing Library 9e6ef41 |
 | --- | ---: | ---: | ---: | ---: |
-| Wall time | 2.34 s [2.27 s–2.35 s] | 2.17 s (1.1×) [2.15 s–2.19 s] | 1.80 s (1.3×) [1.80 s–1.81 s] | **741 ms** (3.2×) [737 ms–825 ms] |
-| Environment load per file (Jest's perfStats) | 9.93 ms [9.88 ms–10.2 ms] | 7.00 ms (1.4×) [6.99 ms–7.28 ms] | 2.65 ms (3.7×) [2.60 ms–2.66 ms] | **2.58 ms** (3.8×) [2.50 ms–2.60 ms] |
-| Worker RSS after a file (median) | 298 MB [298 MB–298 MB] | 271 MB [271 MB–272 MB] | 236 MB [234 MB–237 MB] | **187 MB** [185 MB–190 MB] |
+| Wall time | 2.36 s [2.35 s–2.40 s] | 2.26 s (1.0×) [2.17 s–2.29 s] | 1.83 s (1.3×) [1.79 s–1.83 s] | **727 ms** (3.2×) [714 ms–729 ms] |
+| Environment load per file (Jest's perfStats) | 9.98 ms [9.88 ms–10.3 ms] | 6.64 ms (1.5×) [6.54 ms–6.99 ms] | **2.59 ms** (3.9×) [2.57 ms–2.74 ms] | **2.59 ms** (3.9×) [2.55 ms–2.62 ms] |
+| Worker RSS after a file (median) | 297 MB [288 MB–300 MB] | 276 MB [272 MB–282 MB] | 240 MB [234 MB–243 MB] | **196 MB** [192 MB–196 MB] |
 
 ## Cold start
 
 A fresh process per sample (10 each, interleaved): the environment's `setup()` (importing the DOM included), then the first test (import React and Testing Library, render, `getByRole`). Median [min–max].
 
-|  | jsdom 31.0.1 | happy-dom 21.0.4 | ctrl-dom 23e598b | ctrl-dom + its Testing Library 23e598b |
+|  | jsdom 31.0.1 | happy-dom 21.0.4 | ctrl-dom 9e6ef41 | ctrl-dom + its Testing Library 9e6ef41 |
 | --- | ---: | ---: | ---: | ---: |
-| Environment setup | 217 ms [212 ms–225 ms] | 126 ms (1.7×) [113 ms–131 ms] | 41.1 ms (5.3×) [40.7 ms–41.6 ms] | **33.1 ms** (6.5×) [32.6 ms–45.9 ms] |
-| First test | 64.2 ms [59.8 ms–68.0 ms] | 51.0 ms (1.3×) [44.8 ms–53.0 ms] | 59.1 ms (1.1×) [58.3 ms–60.8 ms] | **19.3 ms** (3.3×) [17.3 ms–23.8 ms] |
-| Total | 282 ms [272 ms–286 ms] | 178 ms (1.6×) [162 ms–179 ms] | 100.0 ms (2.8×) [99.3 ms–102 ms] | **52.4 ms** (5.4×) [50.6 ms–69.8 ms] |
-| Heap after GC | 41 MB [41 MB–41 MB] | 26 MB [26 MB–26 MB] | 21 MB [21 MB–21 MB] | **16 MB** [16 MB–19 MB] |
-| RSS | 184 MB [184 MB–187 MB] | 141 MB [140 MB–145 MB] | 132 MB [131 MB–132 MB] | **100 MB** [100 MB–127 MB] |
+| Environment setup | 227 ms [220 ms–349 ms] | 122 ms (1.9×) [115 ms–174 ms] | 43.3 ms (5.3×) [43.2 ms–43.6 ms] | **34.4 ms** (6.6×) [34.1 ms–46.6 ms] |
+| First test | 65.3 ms [56.1 ms–69.0 ms] | 53.4 ms (1.2×) [44.8 ms–56.1 ms] | 59.6 ms (1.1×) [57.2 ms–61.6 ms] | **20.0 ms** (3.3×) [19.1 ms–28.8 ms] |
+| Total | 288 ms [284 ms–418 ms] | 177 ms (1.6×) [160 ms–224 ms] | 103 ms (2.8×) [100 ms–105 ms] | **54.7 ms** (5.3×) [53.9 ms–75.3 ms] |
+| Heap after GC | 41 MB [41 MB–41 MB] | 25 MB [25 MB–25 MB] | 21 MB [21 MB–21 MB] | **16 MB** [16 MB–19 MB] |
+| RSS | 168 MB [167 MB–180 MB] | 135 MB [133 MB–136 MB] | 126 MB [125 MB–129 MB] | **101 MB** [101 MB–121 MB] |
 
 ## Benchmarks: dom.bench.ts
 
 Median time per iteration (Vitest bench, warm; ± relative margin of error at 95%), speedup vs jsdom in parentheses.
 
-|  | jsdom 31.0.1 | happy-dom 21.0.4 | ctrl-dom 23e598b |
+|  | jsdom 31.0.1 | happy-dom 21.0.4 | ctrl-dom 9e6ef41 |
 | --- | ---: | ---: | ---: |
-| Parse a 220 KB page (body.innerHTML =) | 31.1 ms ±1.2% | 30.8 ms (1.0×) ±0.9% | **2.00 ms** (16×) ±3.4% |
-| Serialize the page (body.innerHTML) | 1.11 ms ±0.5% | 1.58 ms (0.7×) ±0.6% | **534 µs** (2.1×) ±1.1% |
-| Array.from(querySelectorAll('li')) | 108 µs ±0.2% | **5.92 µs** (18×) ±0.2% | 8.67 µs (12×) ±0.1% |
-| Array.from(querySelectorAll('.card')) | 35.4 µs ±0.1% | **1.92 µs** (18×) ±0.2% | 2.71 µs (13×) ±0.1% |
-| Array.from(querySelectorAll('[aria-label]')) | 788 µs ±0.3% | **4.17 µs** (189×) ±0.2% | 6.08 µs (129×) ±0.1% |
-| Array.from(querySelectorAll('[class~="card"]')) | 1.21 ms ±0.2% | **1.92 µs** (631×) ±0.2% | 2.71 µs (447×) ±0.1% |
-| Array.from(querySelectorAll(':nth-child(2n+1)')) | 1.13 ms ±0.2% | **29.2 µs** (39×) ±0.2% | 42.0 µs (27×) ±0.1% |
-| Render 100 custom elements with shadow roots | 3.38 ms ±2.2% | 2.45 ms (1.4×) ±3.1% | **623 µs** (5.4×) ±5.0% |
-| Build a form of 1,000 labelled inputs | 8.12 ms ±2.1% | 13.3 ms (0.6×) ±3.4% | **799 µs** (10×) ±36.2% |
-| Dispatch 10 clicks through 30 ancestors (capture + bubble) | 148 µs ±0.1% | 90.2 µs (1.6×) ±0.1% | **14.7 µs** (10×) ±0.1% |
-| getComputedStyle of 100 elements (display, visibility) | 61.4 µs ±0.1% | 21.4 µs (2.9×) ±0.1% | **8.00 µs** (7.7×) ±0.1% |
-| getComputedStyle of 100 elements under a 1,200-rule CSS-in-JS sheet | 1.73 ms ±1.4% | 936 µs (1.8×) ±2.4% | **123 µs** (14×) ±0.2% |
-| Mutate an attribute, then querySelectorAll('[aria-label]') | 630 µs ±0.2% | 718 µs (0.9×) ±2.7% | **65.8 µs** (9.6×) ±0.1% |
+| Parse a 220 KB page (body.innerHTML =) | 32.9 ms ±1.2% | 31.6 ms (1.0×) ±1.1% | **1.43 ms** (23×) ±1.5% |
+| Serialize the page (body.innerHTML) | 1.09 ms ±1.0% | 1.57 ms (0.7×) ±0.6% | **534 µs** (2.0×) ±1.1% |
+| Array.from(querySelectorAll('li')) | 104 µs ±0.3% | **5.96 µs** (18×) ±0.2% | 8.67 µs (12×) ±0.1% |
+| Array.from(querySelectorAll('.card')) | 36.6 µs ±0.2% | **1.92 µs** (19×) ±0.1% | 2.71 µs (14×) ±0.1% |
+| Array.from(querySelectorAll('[aria-label]')) | 807 µs ±0.6% | **4.33 µs** (186×) ±0.2% | 6.17 µs (131×) ±0.1% |
+| Array.from(querySelectorAll('[class~="card"]')) | 1.32 ms ±0.5% | **2.00 µs** (658×) ±0.2% | 2.67 µs (493×) ±0.1% |
+| Array.from(querySelectorAll(':nth-child(2n+1)')) | 1.35 ms ±0.7% | **29.3 µs** (46×) ±0.2% | 42.6 µs (32×) ±0.2% |
+| Render 100 custom elements with shadow roots | 3.73 ms ±1.6% | 2.46 ms (1.5×) ±3.2% | **549 µs** (6.8×) ±8.2% |
+| Build a form of 1,000 labelled inputs | 8.55 ms ±2.0% | 13.5 ms (0.6×) ±3.5% | **511 µs** (17×) ±0.7% |
+| Dispatch 10 clicks through 30 ancestors (capture + bubble) | 152 µs ±0.7% | 89.9 µs (1.7×) ±0.1% | **14.2 µs** (11×) ±0.2% |
+| getComputedStyle of 100 elements (display, visibility) | 65.5 µs ±0.5% | 21.9 µs (3.0×) ±0.1% | **16.3 µs** (4.0×) ±0.1% |
+| getComputedStyle of 100 elements under a 1,200-rule CSS-in-JS sheet | 1.96 ms ±1.9% | 961 µs (2.0×) ±2.5% | **12.8 µs** (153×) ±0.1% |
+| Mutate an attribute, then querySelectorAll('[aria-label]') | 719 µs ±0.5% | 680 µs (1.1×) ±2.2% | **57.4 µs** (13×) ±0.2% |
 
 ## Benchmarks: react.bench.tsx
 
 Median time per iteration (Vitest bench, warm; ± relative margin of error at 95%), speedup vs jsdom in parentheses.
 
-|  | jsdom 31.0.1 | happy-dom 21.0.4 | ctrl-dom 23e598b | ctrl-dom + its Testing Library 23e598b |
+|  | jsdom 31.0.1 | happy-dom 21.0.4 | ctrl-dom 9e6ef41 | ctrl-dom + its Testing Library 9e6ef41 |
 | --- | ---: | ---: | ---: | ---: |
-| Render a 20-field form, 10 getByRole({ name }) queries | 4.55 ms ±1.0% | 3.69 ms (1.2×) ±1.4% | 798 µs (5.7×) ±0.9% | **182 µs** (25×) ±1.9% |
-| user.type('hello world') into a controlled input | 22.9 ms ±2.4% | 25.1 ms (0.9×) ±2.9% | 960 µs (24×) ±1.2% | **285 µs** (80×) ±0.4% |
-| user.click a button 10 times (state updates) | 53.2 ms ±1.2% | 53.2 ms (1.0×) ±1.5% | 1.55 ms (34×) ±1.2% | **249 µs** (213×) ±0.2% |
-| Reverse a 500-row keyed list, then getAllByRole('listitem') | 29.0 ms ±1.6% | 46.1 ms (0.6×) ±1.6% | 5.99 ms (4.8×) ±1.4% | **4.46 ms** (6.5×) ±1.4% |
-| getByText among 200 table rows | 1.65 ms ±0.5% | 383 µs (4.3×) ±0.4% | 244 µs (6.7×) ±0.1% | **14.7 µs** (112×) ±0.1% |
-| Render a 40-field form under a 1,200-rule CSS-in-JS sheet, 5 getByRole queries | 7.10 ms ±1.5% | 76.0 ms (0.1×) ±1.7% | 1.28 ms (5.5×) ±1.8% | **689 µs** (10×) ±2.5% |
-| findByRole after a 20 ms timer | 23.3 ms ±0.7% | 23.1 ms (1.0×) ±0.9% | 130 µs (178×) ±1.3% | **108 µs** (216×) ±0.5% |
+| Render a 20-field form, 10 getByRole({ name }) queries | 4.24 ms ±1.1% | 4.31 ms (1.0×) ±2.2% | 718 µs (5.9×) ±0.5% | **179 µs** (24×) ±1.8% |
+| user.type('hello world') into a controlled input | 21.6 ms ±3.2% | 23.6 ms (0.9×) ±2.5% | 941 µs (23×) ±1.2% | **248 µs** (87×) ±0.3% |
+| user.click a button 10 times (state updates) | 51.6 ms ±1.4% | 51.9 ms (1.0×) ±1.0% | 1.49 ms (35×) ±1.3% | **220 µs** (234×) ±0.2% |
+| Reverse a 500-row keyed list, then getAllByRole('listitem') | 27.2 ms ±1.1% | 53.6 ms (0.5×) ±1.5% | 5.18 ms (5.3×) ±1.4% | **4.43 ms** (6.1×) ±1.3% |
+| getByText among 200 table rows | 1.46 ms ±0.5% | 496 µs (2.9×) ±0.6% | 238 µs (6.2×) ±0.1% | **17.1 µs** (86×) ±0.1% |
+| Render a 40-field form under a 1,200-rule CSS-in-JS sheet, 5 getByRole queries | 7.07 ms ±1.7% | 87.1 ms (0.1×) ±2.1% | 875 µs (8.1×) ±1.4% | **381 µs** (19×) ±2.0% |
+| findByRole after a 20 ms timer | 23.2 ms ±0.8% | 23.0 ms (1.0×) ±0.8% | 131 µs (177×) ±1.3% | **81.2 µs** (285×) ±0.3% |
 
 Notes: the query rows consume the result (`Array.from`), as Testing Library does; happy-dom returns the same cached NodeList until the document changes, and the mutate-then-query row measures a query after a change. ctrl-dom's environment skips idle time on a virtual clock, so `findByRole` after a timer does not wait it out in real time. Contenders sharing a DOM (`sameDomAs`) run the DOM benchmarks once.

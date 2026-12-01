@@ -90,6 +90,25 @@ const crossRealmInterop = {
   },
 };
 
+/**
+ * A CommonJS entry with a default export (@ctrl/dom/user-event's `userEvent`) sets `module.exports`
+ * to that value, carrying the named exports, `default` and `__esModule` as properties. Jest under
+ * `--experimental-vm-modules` hands an ES module importing CommonJS the whole `module.exports` as
+ * its default export and ignores `__esModule`, as Node does; `preset: "@ctrl/dom"` maps
+ * `@testing-library/user-event` to this bundle, so `import user from` would otherwise get
+ * `{ default, userEvent, PointerEventsCheckLevel }` (stock's `exports` give an import its ES module
+ * instead, which the preset's absolute paths cannot select). `require()` keeps stock's CommonJS
+ * shape (`.default`, `.userEvent`, `__esModule` for Babel and TypeScript interop), whatever mode
+ * the consumer's Jest runs in.
+ */
+const defaultIsModuleExports = {
+  name: "default-is-module-exports",
+  renderChunk(code: string, chunk: { isEntry: boolean; exports: string[] }, options: { format: string }) {
+    if (options.format !== "cjs" || !chunk.isEntry || !chunk.exports.includes("default")) return null;
+    return `${code}\nmodule.exports = Object.defineProperty(Object.assign(exports.default, exports), "__esModule", { value: true });\n`;
+  },
+};
+
 function dirSize(dir: string): number {
   let total = 0;
   for (const e of readdirSync(dir, { withFileTypes: true, recursive: true })) {
@@ -256,7 +275,7 @@ for (const pkg of selected) {
         logLevel: "warn",
         external,
         treeshake: true,
-        plugins: [crossRealmInterop],
+        plugins: [crossRealmInterop, defaultIsModuleExports],
         // keepNames: constructor names are observable (`[object HTMLBodyElement]`, prettyDOM).
         output: { dir: outDir, minify: !flags["no-minify"], keepNames: true, sourcemap: false, ...format },
       });

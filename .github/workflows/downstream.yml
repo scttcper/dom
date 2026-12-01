@@ -38,7 +38,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - name: Run ${{ matrix.suite }}
-        run: node downstream/${{ matrix.suite }}/run.ts --install --preset all --modes jsdom,ctrl-dom,ctrl-dom-full --workers 4 --no-report
+        # --no-build: the step above built release/, which each runner installs into its checkout.
+        run: node downstream/${{ matrix.suite }}/run.ts --install --preset all --modes jsdom,ctrl-dom,ctrl-dom-full --workers 4 --no-build --no-report
       - name: Compare with downstream/baseline.json
         if: always()
         run: node downstream/track.ts --suites ${{ matrix.suite }}

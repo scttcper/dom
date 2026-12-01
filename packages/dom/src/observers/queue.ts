@@ -2,8 +2,9 @@
 // https://dom.spec.whatwg.org/#mutation-observers
 //
 // OWNER: dom-core. The core mutation algorithms only call into this module when
-// `activeObservers !== 0`, so documents without observers pay a single integer compare per
-// mutation. Registered observer lists live in a WeakMap keyed by NodeImpl; nodes that have a
+// `activeObservers !== 0` and the mutated node's document is `[$observed]` (a node of it has had a
+// registration), so documents without observers pay an integer compare and, while an observer
+// is active elsewhere (another window), a property read per mutation. Registered observer lists live in a WeakMap keyed by NodeImpl; nodes that have a
 // list carry F_MO_REGISTERED so the ancestor walk in `queueMutationRecord` reads only a flag
 // per ancestor and touches the WeakMap only for observed nodes.
 
@@ -13,7 +14,7 @@ import { reportException } from "../events/report.ts";
 import { Event } from "../events/Event.ts";
 import { MutationRecord, type MutationNodes } from "./MutationRecord.ts";
 import type { MutationObserver, MutationObserverInit } from "./MutationObserver.ts";
-import { $callback, $transients, $id, $nodes, $records } from "../keys.ts";
+import { $callback, $transients, $id, $nodes, $observed, $records } from "../keys.ts";
 
 /** Number of MutationObservers with registrations, including those awaiting transient cleanup. */
 export let activeObservers = 0;
@@ -103,6 +104,9 @@ export function registeredObserverList(node: NodeImpl): RegisteredObserver[] | n
 }
 
 export function addRegistration(node: NodeImpl, registered: RegisteredObserver): void {
+  // The mutation algorithms queue records only for documents that have had a registration (and
+  // the documents those nodes were adopted into, nodes/tree.ts adopt).
+  node.doc[$observed] = true;
   let list = registeredObserverList(node);
   if (list === null) {
     list = [];

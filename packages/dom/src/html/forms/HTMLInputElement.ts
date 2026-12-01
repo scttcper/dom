@@ -23,7 +23,6 @@ import { T } from "../../nodes/tags.ts";
 import { attr, setAttribute } from "../../nodes/attributes.ts";
 import { isInclusiveAncestor, nextElementInTree, treeRoot } from "../../nodes/traverse.ts";
 import { connectingRoot } from "../../nodes/tree.ts";
-import { ceActive } from "../../nodes/create.ts";
 import {
   fireEvent,
   installDefaults,
@@ -109,6 +108,7 @@ import { FileList, createFileList } from "../../window/FileList.ts";
 import { popoverTargetAttributeActivation } from "../invokers.ts";
 import {
   $control,
+  $customSeen,
   $customValidity,
   $formControlsVersion,
   $labelsVersion,
@@ -957,7 +957,8 @@ export class HTMLInputElement extends HTMLElement {
     value: string | null,
     namespace: string | null,
   ): void {
-    if (localName === "popover" || ceActive) super._attributeChangedSteps(localName, oldValue, value, namespace);
+    if (localName === "popover" || this[$impl].doc[$customSeen])
+      super._attributeChangedSteps(localName, oldValue, value, namespace);
     if (namespace !== null) return;
     switch (localName) {
       case "type": {
@@ -1047,7 +1048,7 @@ export class HTMLInputElement extends HTMLElement {
 
   /** Insertion steps (connected case): radio group rule on insertion. */
   override _connectedSteps(): void {
-    if (ceActive) super._connectedSteps();
+    if (this[$impl].doc[$customSeen]) super._connectedSteps();
     const impl = this[$impl];
     if (inputType(impl) !== I_RADIO) return;
     reindexRadio(impl, null, radioKey(I_RADIO, attr(impl, "name")));

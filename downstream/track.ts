@@ -270,7 +270,7 @@ function suiteResults(tracked: SuiteBaseline, repoUrl: string, slug: string): st
   }
   lines.push(
     "",
-    "**jsdom**: the project's own setup. **ctrl-dom**: `@ctrl/dom` as the test environment, the project's Testing Library packages unchanged. **ctrl-dom-full**: `@ctrl/dom` with its own Testing Library, user-event and jest-dom.",
+    "**jsdom**: the project's own setup. **ctrl-dom**: the published `@ctrl/dom` as the test environment, the project's Testing Library packages unchanged. **ctrl-dom-full**: the published `@ctrl/dom` with its own Testing Library, user-event and jest-dom.",
   );
   if (failing.length !== 0)
     lines.push("", `<details><summary>Failing tests (${failing.length})</summary>`, "", ...failing, "", "</details>");

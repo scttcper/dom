@@ -87,8 +87,10 @@ export function checkNode(node: DOMNode, matcherFn: MatcherFn, context: MatcherC
   if (node !== null && node !== undefined) {
     const impl = (node as { [$impl]?: NodeImpl })[$impl];
     // `impl.node === node`: a copy of a node (`{ ...element }`) carries its $impl but is not a Node.
-    if (impl !== undefined && impl.node === node) {
-      if (impl.type !== DOCUMENT_NODE && (impl.doc as unknown as { [$window]: unknown })[$window] !== null) return;
+    // Without a window (a createHTMLDocument() document), defer to the public `defaultView`
+    // below, which a test may have overridden with a window.
+    if (impl !== undefined && impl.node === node && (impl.doc as unknown as { [$window]: unknown })[$window] !== null) {
+      if (impl.type !== DOCUMENT_NODE) return;
       throw new NodeTypeError(node, matcherFn, context);
     }
   }
@@ -103,13 +105,13 @@ export function checkNode(node: DOMNode, matcherFn: MatcherFn, context: MatcherC
 export function checkHtmlElement(htmlElement: DOMNode, matcherFn: MatcherFn, context: MatcherContext): void {
   if (htmlElement !== null && htmlElement !== undefined) {
     const impl = (htmlElement as { [$impl]?: NodeImpl })[$impl];
-    if (impl !== undefined && impl.node === htmlElement) {
-      if (
-        impl.type === ELEMENT_NODE &&
-        (impl.ns === HTML_NS || impl.ns === SVG_NS) &&
-        (impl.doc as unknown as { [$window]: unknown })[$window] !== null
-      )
-        return;
+    // As in checkNode: the fast path only for a node whose document has a window.
+    if (
+      impl !== undefined &&
+      impl.node === htmlElement &&
+      (impl.doc as unknown as { [$window]: unknown })[$window] !== null
+    ) {
+      if (impl.type === ELEMENT_NODE && (impl.ns === HTML_NS || impl.ns === SVG_NS)) return;
       throw new HtmlElementTypeError(htmlElement, matcherFn, context);
     }
   }

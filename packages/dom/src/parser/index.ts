@@ -24,7 +24,7 @@ import {
 import type { Document } from "../nodes/Document.ts";
 import type { Element } from "../nodes/Element.ts";
 import type { NodeImpl } from "../nodes/NodeImpl.ts";
-import { ceActive, ceParserCreated, createElementImpl, createHtmlElementByTag } from "../nodes/create.ts";
+import { ceParserCreated, createElementImpl, createHtmlElementByTag } from "../nodes/create.ts";
 import { append, appendDetached, insertDetached, remove, adopt } from "../nodes/tree.ts";
 import {
   appendAttributeDetached,
@@ -57,7 +57,16 @@ import {
 import { attachShadowRoot } from "../nodes/Element.ts";
 
 import { parseXMLFragment } from "./xml.ts";
-import { $availableToElementInternals, $declarative, $host, $impl, $isHTML, $mode, $shadowRoot } from "../keys.ts";
+import {
+  $availableToElementInternals,
+  $customSeen,
+  $declarative,
+  $host,
+  $impl,
+  $isHTML,
+  $mode,
+  $shadowRoot,
+} from "../keys.ts";
 
 export { parseXML, PARSERERROR_NS } from "./xml.ts";
 
@@ -155,7 +164,7 @@ class DomSink extends TreeSink {
       }
     }
     // Custom elements: "is" value and upgrade reaction (html/custom-elements.ts).
-    if (ceActive && ns === NS_HTML) ceParserCreated(el);
+    if (doc[$customSeen] && ns === NS_HTML) ceParserCreated(el);
     if ((el.flags & F_CHILDREN_HOOK) !== 0) this.hooked.push(el);
     return this.register(el);
   }
@@ -187,7 +196,7 @@ class DomSink extends TreeSink {
         count,
       );
     }
-    if (ceActive) ceParserCreated(el);
+    if (p.doc[$customSeen]) ceParserCreated(el);
     if ((el.flags & F_CHILDREN_HOOK) !== 0) this.hooked.push(el);
     if (ref < 0) appendDetached(el, p);
     else insertDetached(el, p, this.nodes[ref]);

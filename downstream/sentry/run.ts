@@ -3,33 +3,25 @@
 // upstream setup, upstream Jest/SWC/resolver) on
 //   jsdom        upstream exactly as configured (@sentry/jest-environment/jsdom + its hacks)
 //   ctrl-dom      testEnvironment -> @ctrl/dom-jest-environment; stock Testing Library
-//   ctrl-dom-full     + @testing-library/{react,dom,user-event,jest-dom} -> our built bundles
+//   ctrl-dom-full     + `preset: "@ctrl/dom"` (@testing-library/{react,dom,user-event,jest-dom} -> its bundles)
 //   ctrl-dom-nohacks  EXPERIMENT: ctrl-dom-full + undo upstream's jsdom-only speed hacks (harness/nohacks.ts)
-//   ctrl-dom-direct   EXPERIMENT: ctrl-dom with a DONT_CONTEXTIFY vm context (opt-in via --modes)
+// The ctrl-dom modes install `pnpm build`'s release/ (the published @ctrl/dom and
+// @ctrl/dom-jest-environment) into the checkout (../release.ts): never our TypeScript sources.
 //
 //   node downstream/sentry/run.ts [--install] [--latest] [--preset smoke|perf|components|views|all]
 //        [--files a,b] [--modes jsdom,ctrl-dom,ctrl-dom-full,ctrl-dom-nohacks] [--workers 6] [--repeat N]
-//        [--gc] [--shard i/n] [--grep PATTERN] [--shims react,dom,user-event,jest-dom] [--no-report]
+//        [--gc] [--shard i/n] [--grep PATTERN] [--shims react,dom,user-event,jest-dom] [--no-build] [--no-report]
 //
 // See README.md. Methodology follows downstream/base-ui/run.ts (pinned commit, refuses tracked
 // local changes, upstream's frozen lockfile + exact pnpm, stale output deleted first, every ctrl-dom
 // mode compared with the jsdom baseline).
 
 import { spawn, spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
-import {
-  createWriteStream,
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  readdirSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-} from "node:fs";
+import { createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs, stripVTControlCharacters } from "node:util";
+import { buildRelease, describeRelease, installRelease } from "../release.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = resolve(here, "../..");
@@ -40,7 +32,7 @@ const manifest = JSON.parse(readFileSync(join(here, "manifest.json"), "utf8")) a
   packageManager: string;
 };
 
-const MODES = ["jsdom", "ctrl-dom", "ctrl-dom-full", "ctrl-dom-nohacks", "ctrl-dom-direct"] as const;
+const MODES = ["jsdom", "ctrl-dom", "ctrl-dom-full", "ctrl-dom-nohacks"] as const;
 type Mode = (typeof MODES)[number];
 
 const PRESETS: Record<string, string[]> = {
@@ -135,7 +127,9 @@ const { values } = parseArgs({
     shard: { type: "string" },
     latest: { type: "boolean", default: false },
     install: { type: "boolean", default: false },
-    "no-report": { type: "boolean", default: false },
+    // --no-build / --no-report (allowNegative).
+    build: { type: "boolean", default: true },
+    report: { type: "boolean", default: true },
     shims: { type: "string", default: "react,dom,user-event,jest-dom" },
     grep: { type: "string" },
     label: { type: "string" },
@@ -143,13 +137,14 @@ const { values } = parseArgs({
     triage: { type: "boolean", default: false },
     help: { type: "boolean", short: "h", default: false },
   },
+  allowNegative: true,
 });
 
 if (values.help) {
   console.log(
     "node downstream/sentry/run.ts [--install] [--latest] [--preset smoke|perf|components|views|all | --files a,b] " +
-      "[--modes jsdom,ctrl-dom,ctrl-dom-full,ctrl-dom-nohacks] [--workers 6] [--repeat N] [--gc] [--shard i/n] [--grep PATTERN] " +
-      "[--shims react,dom,user-event,jest-dom] [--label NAME] [--no-report]",
+      "[--modes jsdom,ctrl-dom,ctrl-dom-full,ctrl-dom-nohacks] [--workers 6] [--repeat N] [--gc] [--shard i/n] " +
+      "[--grep PATTERN] [--shims react,dom,user-event,jest-dom] [--label NAME] [--triage] [--scratch DIR] [--no-build] [--no-report]",
   );
   process.exit(0);
 }
@@ -341,47 +336,21 @@ const versions = Object.fromEntries(
   ].map((n) => [n, installedVersion(n)]),
 );
 
-// Our side: ctrl-dom-full uses the built bundles (pnpm build); record how fresh they are.
-const DIST = [
-  "react/dist/index.cjs",
-  "testing-library/dist/index.cjs",
-  "user-event/dist/index.cjs",
-  "jest-dom/dist/index.cjs",
-  "aria/dist/index.cjs",
-];
-if (modes.some((m) => m === "ctrl-dom-full" || m === "ctrl-dom-nohacks")) {
-  for (const f of DIST)
-    if (!existsSync(join(repo, "packages", f))) throw new Error(`packages/${f} is missing: run pnpm build`);
-}
-function newestMtime(dir: string): number {
-  let newest = 0;
-  for (const e of readdirSync(dir, { withFileTypes: true, recursive: true })) {
-    if (e.isFile() && /\.(ts|tsx|js|cjs|mjs)$/.test(e.name))
-      newest = Math.max(newest, statSync(join(e.parentPath, e.name)).mtimeMs);
-  }
-  return newest;
-}
-const staleDist = ["react", "testing-library", "user-event", "jest-dom", "aria"].filter((p) => {
-  const dist = join(repo, "packages", p, "dist");
-  return existsSync(dist) && newestMtime(join(repo, "packages", p, "src")) > newestMtime(dist);
-});
-
-function sourceFingerprint(): string {
-  const hash = createHash("sha256");
-  for (const pkg of ["dom", "aria", "testing-library", "react", "user-event", "jest-dom", "jest-environment"]) {
-    for (const sub of ["src", "dist"]) {
-      const dir = join(repo, "packages", pkg, sub);
-      if (!existsSync(dir)) continue;
-      for (const e of readdirSync(dir, { withFileTypes: true, recursive: true }).sort((a, b) =>
-        join(a.parentPath, a.name).localeCompare(join(b.parentPath, b.name)),
-      )) {
-        if (e.isFile() && /\.(ts|js|cjs|mjs)$/.test(e.name))
-          hash.update(join(e.parentPath, e.name)).update(readFileSync(join(e.parentPath, e.name)));
-      }
-    }
-  }
-  return hash.digest("hex").slice(0, 16);
-}
+// Our side: the published packages (../release.ts), `pnpm build` then a copy in the checkout's
+// node_modules whose React and Jest packages are the ones Sentry's tests/js resolves. The harness
+// names them as a user's config would (harness/jest.config.mjs). @ctrl/sentry-tests only when its
+// reporter is opted in (any mode).
+const SENTRY_REPORTER = process.env.CTRL_DOM_SENTRY_REPORTER === "1";
+const shims = values.shims!.split(",").map((s) => s.trim());
+const allShims = ["react", "dom", "user-event", "jest-dom"].every((s) => shims.includes(s));
+const usesRelease = modes.some((m) => m !== "jsdom") || SENTRY_REPORTER;
+if (usesRelease) buildRelease(values.build!);
+const installed = usesRelease
+  ? installRelease(checkout, { from: [join(checkout, "tests/js"), checkout], jest: true, sentryTests: SENTRY_REPORTER })
+  : null;
+const releaseInfo = usesRelease ? describeRelease() : null;
+/** Stock Testing Library packages (real paths), which ctrl-dom-full must not load for its shims. */
+const STOCK_TESTING_LIBRARY = /\/node_modules\/@testing-library\/(react|dom|user-event|jest-dom)\//;
 
 // ---------------------------------------------------------------------------------------------
 // 3. Run each mode (interleaved when --repeat > 1)
@@ -428,8 +397,11 @@ interface ModeRun {
   receiptFiles?: number;
   reactIds?: string[];
   rtlIds?: string[];
+  /** Resolutions that landed in this repository outside the checkout (harness/resolver.cjs). */
+  workspaceLoads?: string[];
+  /** ctrl-dom-full: stock Testing Library packages loaded for a shimmed name. */
+  stockTestingLibrary?: string[];
   samples?: WorkerSample[];
-  sourceStable?: boolean;
 }
 
 function areaOf(file: string): string {
@@ -485,7 +457,6 @@ for (let iteration = 1; iteration <= repeat; iteration++) {
     console.log(
       `\n=== Sentry ${label}: ${mode}${repeat > 1 ? ` (run ${iteration}/${repeat})` : ""} — ${workers} workers ===`,
     );
-    const before = sourceFingerprint();
     const start = performance.now();
     let sampler: ReturnType<typeof treeRssSampler> | null = null;
     const result = await run(
@@ -497,8 +468,9 @@ for (let iteration = 1; iteration <= repeat; iteration++) {
         CTRL_DOM_SENTRY_CHECKOUT: checkout,
         CTRL_DOM_SENTRY_MODE: mode,
         CTRL_DOM_SENTRY_OUT: modeOut,
-        CTRL_DOM_SENTRY_SHIMS: values.shims!,
+        CTRL_DOM_SENTRY_SHIMS: shims.join(","),
         CTRL_DOM_SENTRY_GC: values.gc ? "1" : "0",
+        ...(installed ? { CTRL_DOM_SENTRY_INSTALLED_DOM: installed.dom } : {}),
         ...(values.scratch ? { CTRL_DOM_SENTRY_SCRATCH: resolve(values.scratch) } : {}),
         CTRL_DOM_SENTRY_TRIAGE: values.triage ? "1" : "0",
         // Workers inherit execArgv from the parent, so --expose-gc reaches them.
@@ -525,7 +497,6 @@ for (let iteration = 1; iteration <= repeat; iteration++) {
       peakRssBytes: rss ? Number(rss[1]) : null,
       peakTreeRssBytes: tree.peakTreeRssBytes,
       reportFound: existsSync(jsonPath),
-      sourceStable: before === sourceFingerprint(),
     };
     if (r.reportFound) {
       const report = JSON.parse(readFileSync(jsonPath, "utf8"));
@@ -565,6 +536,15 @@ for (let iteration = 1; iteration <= repeat; iteration++) {
         .map((l) => JSON.parse(l));
       r.reactIds = [...new Set(res.filter((x) => x.request === "react").map((x) => x.id as string))];
       r.rtlIds = [...new Set(res.filter((x) => x.request === "@testing-library/react").map((x) => x.id as string))];
+      r.workspaceLoads = [...new Set(res.filter((x) => x.workspace).map((x) => `${x.request} <- ${x.importer}`))];
+      if (mode === "ctrl-dom-full" || mode === "ctrl-dom-nohacks")
+        r.stockTestingLibrary = [
+          ...new Set(
+            res
+              .filter((x) => shims.includes(STOCK_TESTING_LIBRARY.exec(x.id)?.[1] ?? ""))
+              .map((x) => `${x.request} <- ${x.importer}`),
+          ),
+        ];
     }
     const workersDir = join(modeOut, "workers");
     if (existsSync(workersDir)) {
@@ -579,8 +559,11 @@ for (let iteration = 1; iteration <= repeat; iteration++) {
     runs.push(r);
     writeFileSync(
       join(modeOut, "summary.json"),
-      JSON.stringify({ ...r, assertions: undefined, samples: undefined, commit, preset, filters, versions }, null, 2) +
-        "\n",
+      JSON.stringify(
+        { ...r, assertions: undefined, samples: undefined, commit, preset, filters, versions, ctrlDom: releaseInfo },
+        null,
+        2,
+      ) + "\n",
     );
     console.log(
       `${mode}: ${r.passed ?? "?"} passed, ${r.failed ?? "?"} failed, ${r.skipped ?? "?"} skipped, ${r.suiteErrors?.length ?? "?"} suite errors in ${(wallMs / 1000).toFixed(1)}s` +
@@ -681,11 +664,11 @@ function memoryGrowth(samples: WorkerSample[]): {
 
 const date = new Date().toLocaleDateString("sv-SE");
 const reportPath = join(results, `${date}-${label}.md`);
-if (!values["no-report"]) {
+if (values.report) {
   mkdirSync(results, { recursive: true });
   rmSync(reportPath, { force: true });
-  // A run where every file failed to load (our sources mid-edit by another agent) is not a
-  // measurement: keep it in "individual runs" but use the valid runs for counts and timings.
+  // A run where every file failed to load is not a measurement: keep it in "individual runs" but
+  // use the valid runs for counts and timings.
   const valid = (r: ModeRun): boolean =>
     r.reportFound && (r.files ?? 0) > 0 && (r.suiteErrors?.length ?? 0) < (r.files ?? 0);
   const last = new Map<Mode, ModeRun>();
@@ -695,7 +678,7 @@ if (!values["no-report"]) {
   md.push(`# Sentry downstream: \`${label}\` (${date})`, "");
   if (values.triage)
     md.push(
-      '> **TRIAGE MODE (`--triage`)**: ctrl-dom modes ran with workarounds for blockers already filed in TRIAGE.md (navigator.platform "", writable navigator.clipboard, index-getter tables pre-warmed before the isolation baseline, pending host timers cleared at teardown) to look past them. These are not compatibility results.',
+      "> **TRIAGE MODE (`--triage`)**: no workarounds are left to apply (every filed blocker is fixed, see TRIAGE.md); the flag only labels this report.",
       "",
     );
   md.push(
@@ -706,12 +689,7 @@ if (!values["no-report"]) {
     `- upstream versions: ${Object.entries(versions)
       .map(([k, v]) => `${k}@${v}`)
       .join(", ")}`,
-    `- ctrl-dom-full substitutes: ${values
-      .shims!.split(",")
-      .map((x) => `@testing-library/${x}`)
-      .join(
-        ", ",
-      )} (packages/*/dist/*.cjs)${staleDist.length ? `; **dist older than src for: ${staleDist.join(", ")}**` : ""}`,
+    `- @ctrl/dom: the published packages, installed in the checkout (${releaseInfo ?? "not used"}); ctrl-dom: \`@ctrl/dom-jest-environment\` composed like upstream's jsdom environment (harness/env-ctrl-dom.cjs); ctrl-dom-full: ${allShims ? '`preset: "@ctrl/dom"`' : `the preset's moduleNameMapper for ${shims.map((x) => `@testing-library/${x}`).join(", ")} only`}`,
     `- ctrl-dom-nohacks is an **experiment**: ctrl-dom-full plus harness/nohacks.ts undoing upstream's getComputedStyle / Floating UI / matchMedia / IntersectionObserver hacks.`,
     "",
   );
@@ -730,8 +708,10 @@ if (!values["no-report"]) {
     if (!r.reportFound) notes.push("**no JSON report**");
     if (mode !== "jsdom") notes.push(r.reactIds?.length === 1 ? "1 React" : `**${r.reactIds?.length ?? 0} React ids**`);
     if (r.rtlIds?.length)
-      notes.push(`RTL: ${r.rtlIds.map((x) => (x.startsWith("<ctrl-dom>") ? "ours" : "stock")).join(",")}`);
-    if (r.sourceStable === false) notes.push("our packages changed during the run");
+      notes.push(`RTL: ${r.rtlIds.map((x) => (x.startsWith("node_modules/.ctrl-dom/") ? "ours" : "stock")).join(",")}`);
+    if (r.workspaceLoads?.length)
+      notes.push(`**loaded from this repository, not the checkout: ${r.workspaceLoads.join(", ")}**`);
+    if (r.stockTestingLibrary?.length) notes.push(`**stock Testing Library: ${r.stockTestingLibrary.join(", ")}**`);
     md.push(
       `| ${mode} | ${r.passed ?? "?"} | ${r.failed ?? "?"} | ${r.skipped ?? "?"} | ${r.total ?? "?"} | ${r.files ?? "?"} | ${r.suiteErrors?.length ?? "?"} | ${r.code ?? r.signal} | ${sec(median(all.map((x) => x.wallMs)))} | ${sec(median(all.map((x) => x.cpuMs ?? 0)))} | ${mib(median(all.map((x) => x.peakTreeRssBytes)))} | ${mib(median(all.map((x) => x.peakRssBytes ?? 0)))} | ${median(env).toFixed(0)} ms, ${pct(env, 0.95).toFixed(0)} ms | ${r.receiptFiles ?? 0}/${r.files ?? "?"} | ${notes.join("; ")} |`,
     );
@@ -838,8 +818,16 @@ if (!values["no-report"]) {
   console.log(`\nReport: ${relative(repo, reportPath)}`);
 }
 
-// Non-zero when a run produced no report, identities were not proven, or the discovered test set
-// differs from jsdom (assertion failures alone are expected for ctrl-dom modes).
+// Non-zero when a run produced no report, identities were not proven, anything loaded from this
+// repository instead of the checkout, ctrl-dom-full loaded a stock Testing Library package it maps,
+// or the discovered test set differs from jsdom (assertion failures alone are expected for ctrl-dom
+// modes).
+for (const r of runs) {
+  if (r.workspaceLoads?.length)
+    console.error(`${r.mode}: loaded from this repository, not the checkout: ${r.workspaceLoads.join(", ")}`);
+  if (r.stockTestingLibrary?.length)
+    console.error(`${r.mode}: stock Testing Library loaded: ${r.stockTestingLibrary.join(", ")}`);
+}
 const lastByMode = new Map(runs.map((r) => [r.mode, r]));
 const jsdomRun = lastByMode.get("jsdom");
 process.exitCode = [...lastByMode.values()].some(
@@ -847,6 +835,8 @@ process.exitCode = [...lastByMode.values()].some(
     !r.reportFound ||
     ((r.files ?? 0) > 0 && (r.receiptFiles ?? 0) === 0) ||
     (r.mode !== "jsdom" && (r.reactIds?.length ?? 0) > 1) ||
+    (r.workspaceLoads?.length ?? 0) > 0 ||
+    (r.stockTestingLibrary?.length ?? 0) > 0 ||
     (jsdomRun?.assertions && r.assertions && r.assertions.size !== jsdomRun.assertions.size),
 )
   ? 1

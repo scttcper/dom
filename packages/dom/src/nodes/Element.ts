@@ -44,17 +44,13 @@ import type { Attr } from "./Attr.ts";
 import { attrNode, removeAttributeNode, setAttributeNode } from "./attr-nodes.ts";
 import { validateAndExtract } from "./names.ts";
 import type { DOMRect, DOMRectList } from "../window/geometry.ts";
-import {
-  _shadowRootAttached,
-  assignedSlot as slotOf,
-  assignedSlotForEventPath,
-  slotAssignmentActive,
-} from "./slots.ts";
+import { _shadowRootAttached, assignedSlot as slotOf, assignedSlotForEventPath } from "./slots.ts";
 import { setAssignedSlotLookup } from "../events/dispatch.ts";
 import type { CSSStyleDeclaration } from "../css/CSSStyleDeclaration.ts";
 import type { ShadowRootInit } from "../webidl.ts";
 import {
   $tableCollapseTagSeen,
+  $shadowSeen,
   $attributes,
   $children,
   $classList,
@@ -435,7 +431,7 @@ export class Element extends Node {
 
   /** https://dom.spec.whatwg.org/#dom-slotable-assignedslot */
   get assignedSlot(): Element | null {
-    if (slotAssignmentActive === 0) return null;
+    if (!this[$impl].doc[$shadowSeen]) return null;
     const slot = slotOf(this[$impl]);
     if (slot === null) return null;
     const host = this[$impl].parent;
@@ -562,7 +558,7 @@ export function attachShadowRoot(
   const shadow = new ShadowRoot(impl.doc, element, mode, delegatesFocus, slotAssignment, clonable, serializable);
   element[$shadowRoot] = shadow;
   impl.flags |= F_HAS_SHADOW;
-  _shadowRootAttached();
+  _shadowRootAttached(impl.doc);
   if (!slotLookupInstalled) {
     slotLookupInstalled = true;
     setAssignedSlotLookup((n) => {

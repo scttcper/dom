@@ -111,17 +111,6 @@ export function createElementImplSync(
   return createElementImpl(doc, localName, ns, prefix);
 }
 
-/**
- * True once custom elements are in use in this process (a definition exists, or an element got
- * an "is" value). Cloning and the HTML parser check it before calling the hooks below, so they
- * cost one live-binding read when custom elements are unused.
- */
-export let ceActive = false;
-
-export function setCEActive(): void {
-  ceActive = true;
-}
-
 type CloneCreate = (doc: Document, source: NodeImpl) => NodeImpl;
 type ParserCreated = (impl: NodeImpl) => void;
 let cloneCreate: CloneCreate | null = null;
@@ -135,7 +124,8 @@ export function setCustomElementCloneHooks(clone: CloneCreate, parser: ParserCre
 /**
  * https://dom.spec.whatwg.org/#concept-node-clone step 2.1: create an element with the source's
  * "is" value and the synchronous custom elements flag unset (a defined custom element gets an
- * upgrade reaction). Only call when `ceActive`.
+ * upgrade reaction). Only call when custom elements are in use for the source's or `doc`'s document
+ * (`[$customSeen]`, html/custom-elements.ts).
  */
 export function createCloneElementImpl(doc: Document, source: NodeImpl): NodeImpl {
   return cloneCreate!(doc, source);
@@ -144,7 +134,7 @@ export function createCloneElementImpl(doc: Document, source: NodeImpl): NodeImp
 /**
  * https://html.spec.whatwg.org/#create-an-element-for-the-token for an HTML element the parser
  * created (attributes already appended): the "is" value and upgrade reaction. Only call when
- * `ceActive`.
+ * the element's document is `[$customSeen]`.
  */
 export function ceParserCreated(impl: NodeImpl): void {
   parserCreated!(impl);

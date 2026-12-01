@@ -295,7 +295,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [current-element-queue](https://html.spec.whatwg.org/#current-element-queue) | `dom/html/custom-elements.ts` | `compat/html/custom-element-reactions.test.ts` |
 | [current-event](https://html.spec.whatwg.org/#current-event) | `dom/events/dispatch.ts` | **untested** |
 | [custom-element-reaction-queue](https://html.spec.whatwg.org/#custom-element-reaction-queue) | `dom/html/custom-elements.ts` | `compat/html/custom-element-reactions.test.ts` |
-| [custom-element-reactions](https://html.spec.whatwg.org/#custom-element-reactions) | `dom/html/custom-elements.ts`, `dom/nodes/create.ts` | `dom/html/custom-elements.test.ts`, `dom/html/wpt-custom-elements.test.ts`, `dom/nodes/mutation-shortcuts-custom-elements.test.ts`, `compat/html/custom-elements.test.ts` |
+| [custom-element-reactions](https://html.spec.whatwg.org/#custom-element-reactions) | `dom/html/custom-elements.ts`, `dom/nodes/create.ts` | `dom/html/custom-elements.test.ts`, `dom/html/wpt-custom-elements.test.ts`, `dom/nodes/mutation-shortcuts-custom-elements.test.ts`, `dom/nodes/per-document-gates.test.ts` +1 |
 | [custom-elements](https://html.spec.whatwg.org/#custom-elements) | `dom/html/custom-elements.ts` | `dom/html/custom-elements.test.ts`, `dom/html/wpt-custom-elements.test.ts` |
 | [custom-state-pseudo-class](https://html.spec.whatwg.org/#custom-state-pseudo-class) | `dom/selectors/state.ts` | `dom/html/wpt-custom-elements.test.ts`; WPT: `custom-elements/state/ElementInternals-states.html`, `custom-elements/state/state-css-selector-nth-of.html` +3 |
 | [customelementregistry](https://html.spec.whatwg.org/#customelementregistry) | `dom/html/custom-elements.ts` | `dom/html/custom-elements.test.ts`, `dom/html/wpt-custom-elements.test.ts` |
@@ -628,7 +628,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [hide-popover-stack-until](https://html.spec.whatwg.org/#hide-popover-stack-until) | `dom/html/top-layer.ts` | `dom/html/wpt-popover.test.ts` |
 | [hiding-popover-nesting-count](https://html.spec.whatwg.org/#hiding-popover-nesting-count) | `dom/html/top-layer.ts` | `dom/html/close-watchers-light-dismiss.test.ts` |
 | [hint-stack-parent](https://html.spec.whatwg.org/#hint-stack-parent) | `dom/html/top-layer.ts` | `dom/html/invokers-toggle.test.ts` |
-| [html-element-constructors](https://html.spec.whatwg.org/#html-element-constructors) | `dom/html/HTMLElement.ts`, `dom/html/custom-elements.ts`, `dom/html/registry.ts` | `dom/html/custom-elements-windows.test.ts`, `dom/html/custom-elements.test.ts`, `dom/html/wpt-custom-elements.test.ts`, `compat/leaks/dom.test.ts`; WPT: `custom-elements/HTMLElement-constructor-customized-builtins.html`, `custom-elements/HTMLElement-constructor.html` |
+| [html-element-constructors](https://html.spec.whatwg.org/#html-element-constructors) | `dom/html/HTMLElement.ts`, `dom/html/custom-elements.ts`, `dom/html/registry.ts` | `dom/html/custom-elements-windows.test.ts`, `dom/html/custom-elements.test.ts`, `dom/html/wpt-custom-elements.test.ts`, `dom/nodes/per-document-gates.test.ts` +1; WPT: `custom-elements/HTMLElement-constructor-customized-builtins.html`, `custom-elements/HTMLElement-constructor.html` |
 | [html-fragment-parsing-algorithm](https://html.spec.whatwg.org/#html-fragment-parsing-algorithm) | `dom/parser/index.ts`, `dom/parser/treebuilder.ts` | `dom/parser/html5lib-tree.test.ts`, `dom/serializer/serializer.test.ts` |
 | [html-fragment-serialisation-algorithm](https://html.spec.whatwg.org/#html-fragment-serialisation-algorithm) | `dom/serializer/index.ts` | **untested** |
 | [htmlanchorelement](https://html.spec.whatwg.org/#htmlanchorelement) | `dom/html/anchor.ts` | `compat/html/elements.test.ts` |
@@ -962,9 +962,9 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | Section | Implemented in | Tests |
 | --- | --- | --- |
 | [add-an-event-listener](https://dom.spec.whatwg.org/#add-an-event-listener) | `dom/events/listeners.ts` | `dom/events/EventTarget.test.ts`, `dom/events/wpt-events.test.ts` |
-| [add-transient-registered-observers](https://dom.spec.whatwg.org/#add-transient-registered-observers) | `dom/observers/queue.ts` | `dom/observers/wpt-mutation-observer.test.ts` |
+| [add-transient-registered-observers](https://dom.spec.whatwg.org/#add-transient-registered-observers) | `dom/observers/queue.ts` | `dom/nodes/per-document-gates.test.ts`, `dom/observers/wpt-mutation-observer.test.ts` |
 | [assign-a-slot](https://dom.spec.whatwg.org/#assign-a-slot) | `dom/nodes/slots.ts` | `dom/nodes/slots.test.ts` |
-| [assign-slotables](https://dom.spec.whatwg.org/#assign-slotables) | `dom/nodes/slots.ts` | `dom/nodes/shadow-dom.test.ts`, `dom/nodes/slots.test.ts` |
+| [assign-slotables](https://dom.spec.whatwg.org/#assign-slotables) | `dom/nodes/slots.ts` | `dom/nodes/per-document-gates.test.ts`, `dom/nodes/shadow-dom.test.ts`, `dom/nodes/slots.test.ts` |
 | [assign-slotables-for-a-tree](https://dom.spec.whatwg.org/#assign-slotables-for-a-tree) | `dom/nodes/slots.ts` | `dom/nodes/slots.test.ts` |
 | [concept-attach-a-shadow-root](https://dom.spec.whatwg.org/#concept-attach-a-shadow-root) | `dom/html/custom-elements.ts`, `dom/nodes/Element.ts`, `dom/nodes/ShadowRoot.ts` | `dom/nodes/shadow-dom.test.ts`, `dom/nodes/wpt-shadow-dom.test.ts`; WPT: `dom/nodes/attach-shadow-realm-after-adoption.html` |
 | [concept-attribute-value](https://dom.spec.whatwg.org/#concept-attribute-value) | `dom/nodes/Node.ts` | `dom/nodes/attributes.test.ts` |
@@ -1000,14 +1000,14 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [concept-getelementsbyclassname](https://dom.spec.whatwg.org/#concept-getelementsbyclassname) | `dom/nodes/Element.ts` | WPT: `dom/nodes/getElementsByClassName-14.htm` |
 | [concept-getelementsbytagname](https://dom.spec.whatwg.org/#concept-getelementsbytagname) | `dom/nodes/Element.ts` | `dom/collections/collections.test.ts` |
 | [concept-getelementsbytagnamens](https://dom.spec.whatwg.org/#concept-getelementsbytagnamens) | `dom/nodes/Element.ts` | `dom/collections/token-lists.test.ts` |
-| [concept-live-range](https://dom.spec.whatwg.org/#concept-live-range) | `dom/traversal/live.ts` | `dom/nodes/mutation-shortcuts.test.ts`, `dom/traversal/range-mutations-fuzz.test.ts`, `dom/traversal/range.test.ts`, `dom/traversal/selection.test.ts` +2 |
+| [concept-live-range](https://dom.spec.whatwg.org/#concept-live-range) | `dom/traversal/live.ts` | `dom/nodes/mutation-shortcuts.test.ts`, `dom/traversal/live-per-document.test.ts`, `dom/traversal/range-mutations-fuzz.test.ts`, `dom/traversal/range.test.ts` +3 |
 | [concept-mo-callback](https://dom.spec.whatwg.org/#concept-mo-callback) | `dom/observers/MutationObserver.ts` | `dom/observers/mutation-records.test.ts` |
 | [concept-mo-queue](https://dom.spec.whatwg.org/#concept-mo-queue) | `dom/observers/MutationObserver.ts` | `dom/observers/mutation-records.test.ts` |
-| [concept-node-adopt](https://dom.spec.whatwg.org/#concept-node-adopt) | `dom/html/HTMLElement.ts`, `dom/html/custom-elements.ts`, `dom/nodes/tree.ts` | `aria/internal.test.ts`, `dom/css/stylesheet-updates.test.ts`, `dom/nodes/element-node-misc.test.ts`, `dom/traversal/selection.test.ts`; WPT: `dom/nodes/node-realm-adoption-after-frame-removal.html`, `dom/nodes/node-realm-mixed-across-adoption.html` +2 |
+| [concept-node-adopt](https://dom.spec.whatwg.org/#concept-node-adopt) | `dom/html/HTMLElement.ts`, `dom/html/custom-elements.ts`, `dom/nodes/tree.ts` | `aria/internal.test.ts`, `dom/css/stylesheet-updates.test.ts`, `dom/nodes/element-node-misc.test.ts`, `dom/nodes/per-document-gates.test.ts` +2; WPT: `dom/nodes/node-realm-adoption-after-frame-removal.html`, `dom/nodes/node-realm-mixed-across-adoption.html` +2 |
 | [concept-node-adopt-ext](https://dom.spec.whatwg.org/#concept-node-adopt-ext) | `dom/nodes/Element.ts`, `dom/nodes/constants.ts` | `dom/nodes/interfaces-and-hooks.test.ts` |
 | [concept-node-append](https://dom.spec.whatwg.org/#concept-node-append) | `dom/nodes/tree.ts` | `dom/nodes/mutation-methods.test.ts` |
 | [concept-node-children-changed-ext](https://dom.spec.whatwg.org/#concept-node-children-changed-ext) | `dom/nodes/Element.ts` | `dom/nodes/interfaces-and-hooks.test.ts` |
-| [concept-node-clone](https://dom.spec.whatwg.org/#concept-node-clone) | `dom/html/custom-elements.ts`, `dom/nodes/Document.ts`, `dom/nodes/clone.ts` +2 | `dom/css/lazy-style-attribute.test.ts`, `dom/css/stylesheet-updates.test.ts`, `dom/nodes/mutation-shortcuts-custom-elements.test.ts`, `dom/nodes/shadow-dom.test.ts`; WPT: `dom/nodes/Node-cloneNode-XMLDocument.html`, `dom/nodes/Node-cloneNode-document-with-doctype.html` +2 |
+| [concept-node-clone](https://dom.spec.whatwg.org/#concept-node-clone) | `dom/html/custom-elements.ts`, `dom/nodes/Document.ts`, `dom/nodes/clone.ts` +2 | `dom/css/lazy-style-attribute.test.ts`, `dom/css/stylesheet-updates.test.ts`, `dom/nodes/mutation-shortcuts-custom-elements.test.ts`, `dom/nodes/per-document-gates.test.ts` +1; WPT: `dom/nodes/Node-cloneNode-XMLDocument.html`, `dom/nodes/Node-cloneNode-document-with-doctype.html` +2 |
 | [concept-node-clone-ext](https://dom.spec.whatwg.org/#concept-node-clone-ext) | `dom/nodes/Element.ts` | WPT: `html/semantics/forms/the-textarea-element/cloning-steps.html` |
 | [concept-node-ensure-pre-insertion-validity](https://dom.spec.whatwg.org/#concept-node-ensure-pre-insertion-validity) | `dom/nodes/tree.ts` | `dom/nodes/mutation-methods.test.ts`, `dom/nodes/mutation-shortcuts.test.ts`, `dom/nodes/shadow-dom.test.ts`, `dom/nodes/tree.test.ts` |
 | [concept-node-equals](https://dom.spec.whatwg.org/#concept-node-equals) | `dom/nodes/clone.ts` | `dom/css/lazy-style-attribute.test.ts`, `dom/nodes/node-methods.test.ts` |
@@ -1017,7 +1017,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [concept-node-move-ext](https://dom.spec.whatwg.org/#concept-node-move-ext) | `dom/nodes/Element.ts` | `dom/nodes/interfaces-and-hooks.test.ts` |
 | [concept-node-pre-insert](https://dom.spec.whatwg.org/#concept-node-pre-insert) | `dom/nodes/tree.ts` | `dom/nodes/mutation-methods.test.ts` |
 | [concept-node-pre-remove](https://dom.spec.whatwg.org/#concept-node-pre-remove) | `dom/nodes/tree.ts` | `dom/nodes/tree.test.ts` |
-| [concept-node-remove](https://dom.spec.whatwg.org/#concept-node-remove) | `dom/nodes/slots.ts`, `dom/nodes/tree.ts`, `dom/observers/queue.ts` +1 | `dom/nodes/mutation-shortcuts.test.ts`, `dom/nodes/tree.test.ts`, `dom/observers/mutation-observer.test.ts`, `dom/traversal/range-mutations-fuzz.test.ts` +4 |
+| [concept-node-remove](https://dom.spec.whatwg.org/#concept-node-remove) | `dom/nodes/slots.ts`, `dom/nodes/tree.ts`, `dom/observers/queue.ts` +1 | `dom/nodes/mutation-shortcuts.test.ts`, `dom/nodes/tree.test.ts`, `dom/observers/mutation-observer.test.ts`, `dom/traversal/live-per-document.test.ts` +5 |
 | [concept-node-replace](https://dom.spec.whatwg.org/#concept-node-replace) | `dom/nodes/tree.ts` | `dom/nodes/element-node-misc.test.ts`, `dom/nodes/tree.test.ts` |
 | [concept-node-replace-all](https://dom.spec.whatwg.org/#concept-node-replace-all) | `dom/nodes/tree.ts` | `dom/nodes/mutation-methods.test.ts`, `dom/nodes/mutation-shortcuts.test.ts` |
 | [concept-nodeiterator-traverse](https://dom.spec.whatwg.org/#concept-nodeiterator-traverse) | `dom/traversal/TreeWalker.ts` | `dom/traversal/tree-walker.test.ts`; WPT: `dom/traversal/NodeIterator-removal-during-filtering.html` |
@@ -1201,11 +1201,11 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [mutationobserver-node-list](https://dom.spec.whatwg.org/#mutationobserver-node-list) | `dom/observers/MutationObserver.ts` | `dom/observers/mutation-records.test.ts` |
 | [namespaces](https://dom.spec.whatwg.org/#namespaces) | `dom/nodes/names.ts` | `dom/nodes/wpt-nodes.test.ts` |
 | [nodeiterator-pointer-before-reference](https://dom.spec.whatwg.org/#nodeiterator-pointer-before-reference) | `dom/traversal/TreeWalker.ts` | `dom/traversal/tree-walker.test.ts` |
-| [nodeiterator-pre-removing-steps](https://dom.spec.whatwg.org/#nodeiterator-pre-removing-steps) | `dom/traversal/live.ts` | `dom/traversal/tree-walker.test.ts` |
+| [nodeiterator-pre-removing-steps](https://dom.spec.whatwg.org/#nodeiterator-pre-removing-steps) | `dom/traversal/live.ts` | `dom/traversal/live-per-document.test.ts`, `dom/traversal/tree-walker.test.ts` |
 | [nodeiterator-reference](https://dom.spec.whatwg.org/#nodeiterator-reference) | `dom/traversal/TreeWalker.ts` | `dom/traversal/tree-walker.test.ts` |
 | [notify-mutation-observers](https://dom.spec.whatwg.org/#notify-mutation-observers) | `dom/observers/queue.ts` | `dom/observers/mutation-observer.test.ts`, `dom/observers/mutation-records.test.ts`, `dom/observers/wpt-mutation-observer.test.ts`; WPT: `dom/nodes/MutationObserver-callback-arguments.html` |
 | [queue-a-mutation-observer-compound-microtask](https://dom.spec.whatwg.org/#queue-a-mutation-observer-compound-microtask) | `dom/observers/queue.ts` | `dom/observers/mutation-records.test.ts` |
-| [queueing-a-mutation-record](https://dom.spec.whatwg.org/#queueing-a-mutation-record) | `dom/observers/queue.ts` | `dom/observers/mutation-observer.test.ts`, `dom/observers/mutation-records.test.ts`, `dom/observers/wpt-mutation-observer.test.ts` |
+| [queueing-a-mutation-record](https://dom.spec.whatwg.org/#queueing-a-mutation-record) | `dom/observers/queue.ts` | `dom/nodes/per-document-gates.test.ts`, `dom/observers/mutation-observer.test.ts`, `dom/observers/mutation-records.test.ts`, `dom/observers/wpt-mutation-observer.test.ts` |
 | [range-collapsed](https://dom.spec.whatwg.org/#range-collapsed) | `dom/traversal/Range.ts` | `dom/traversal/range.test.ts` |
 | [ranges](https://dom.spec.whatwg.org/#ranges) | `dom/traversal/Range.ts` | `dom/traversal/wpt-ranges.test.ts` |
 | [ref-for-dfn-supported-property-names](https://dom.spec.whatwg.org/#ref-for-dfn-supported-property-names) | `dom/collections/HTMLCollection.ts`, `dom/collections/NamedNodeMap.ts` | `dom/collections/collections.test.ts` |
@@ -1219,7 +1219,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [shadowroot-available-to-element-internals](https://dom.spec.whatwg.org/#shadowroot-available-to-element-internals) | `dom/nodes/ShadowRoot.ts` | `dom/nodes/interfaces-and-hooks.test.ts` |
 | [shadowroot-declarative](https://dom.spec.whatwg.org/#shadowroot-declarative) | `dom/nodes/ShadowRoot.ts` | `dom/nodes/interfaces-and-hooks.test.ts` |
 | [shadowroot-mode](https://dom.spec.whatwg.org/#shadowroot-mode) | `dom/nodes/ShadowRoot.ts` | `dom/nodes/slots.test.ts` |
-| [signal-a-slot-change](https://dom.spec.whatwg.org/#signal-a-slot-change) | `dom/observers/queue.ts` | `dom/observers/mutation-records.test.ts` |
+| [signal-a-slot-change](https://dom.spec.whatwg.org/#signal-a-slot-change) | `dom/observers/queue.ts` | `dom/nodes/per-document-gates.test.ts`, `dom/observers/mutation-records.test.ts` |
 | [signal-slots](https://dom.spec.whatwg.org/#signal-slots) | `dom/observers/queue.ts` | `dom/observers/mutation-records.test.ts` |
 | [slot-assigned-nodes](https://dom.spec.whatwg.org/#slot-assigned-nodes) | `dom/nodes/slots.ts` | `dom/nodes/slots.test.ts` |
 | [slot-manually-assigned-nodes](https://dom.spec.whatwg.org/#slot-manually-assigned-nodes) | `dom/nodes/slots.ts` | `dom/nodes/slots.test.ts` |

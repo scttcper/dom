@@ -18,6 +18,9 @@
  *   DOM class tokens split on ASCII whitespace — https://infra.spec.whatwg.org/#split-on-ascii-whitespace
  *   RegExp `\s` (upstream's split) — https://tc39.es/ecma262/#sec-compiletocharset
  *   Element nodeName / tagName — https://dom.spec.whatwg.org/#dom-element-tagname
+ *   A createHTMLDocument() document has no browsing context, so a null defaultView (the receiver
+ *   check then reads the public defaultView, which a test may override) —
+ *   https://dom.spec.whatwg.org/#dom-domimplementation-createhtmldocument
  *
  * @vitest-environment ctrl-dom
  */
@@ -80,6 +83,21 @@ function svgInput() {
   input.checked = true;
   document.body.replaceChildren(input);
   return input;
+}
+
+/** The body of a `createHTMLDocument()` document (no browsing context, so no window). */
+function windowlessBody() {
+  const windowless = document.implementation.createHTMLDocument("pip");
+  windowless.body.className = "theme-light";
+  windowless.body.textContent = "Picture";
+  return windowless.body;
+}
+
+/** The same, with the page's window defined as its document's defaultView. */
+function windowlessBodyWithDefaultView() {
+  const body = windowlessBody();
+  Object.defineProperty(body.ownerDocument, "defaultView", { value: document.defaultView });
+  return body;
 }
 
 type Row = [name: string, matcher: string, args: () => unknown[], result: string];
@@ -159,6 +177,28 @@ const ROWS: Row[] = [
     "toHaveClass",
     () => [{ ...element(`<button class="a"></button>`) }, "a"],
     "throws Error",
+  ],
+
+  // A createHTMLDocument() document has no browsing context, so no window; upstream reads the
+  // public defaultView, which a test can override with a window (Sentry's picture-in-picture spec).
+  ["a body in a windowless document", "toHaveClass", () => [windowlessBody(), "theme-light"], "throws Error"],
+  [
+    "a body in a windowless document as a node",
+    "toHaveTextContent",
+    () => [windowlessBody(), "Picture"],
+    "throws Error",
+  ],
+  [
+    "a body in a windowless document whose defaultView is the window",
+    "toHaveClass",
+    () => [windowlessBodyWithDefaultView(), "theme-light"],
+    "pass",
+  ],
+  [
+    "a body in a windowless document whose defaultView is the window, as a node",
+    "toHaveTextContent",
+    () => [windowlessBodyWithDefaultView(), "Picture"],
+    "pass",
   ],
 
   // toBeVisible and toBeChecked ask for nodeName / tagName, which a tag id only answers for known HTML tags.

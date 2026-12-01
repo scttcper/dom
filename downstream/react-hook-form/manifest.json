@@ -1,7 +1,7 @@
 {
   "repository": "https://github.com/react-hook-form/react-hook-form.git",
   "branch": "master",
-  "commit": "ed9345ab9c199cb37afbb6ef73970cf697f4585d",
+  "commit": "170a9e75bd4deb44d4c90ba7e196628ba95148d1",
   "packageManager": "pnpm@11.7.0",
   "project": "Web",
   "presets": {
@@ -13,5 +13,5 @@
     ],
     "all": []
   },
-  "note": "Pinned 2026-10-23 (upstream master, committed 2026-10-23). Jest 30 + jest-fixed-jsdom (jest-environment-jsdom 30 / jsdom 26 with Node's fetch globals) + stock @testing-library/{react,jest-dom}. Upstream has no packageManager field; pnpm 11.7.0 is what its CI installs with (.github/actions/install-dependencies). Only the `Web` Jest project runs (the `Server` project uses testEnvironment node)."
+  "note": "Pinned 2026-11-30 (upstream master, committed 2026-11-28). Jest 30 + jest-fixed-jsdom (jest-environment-jsdom 30 / jsdom 26 with Node's fetch globals) + stock @testing-library/{react,jest-dom}. Upstream has no packageManager field; pnpm 11.7.0 is what its CI installs with (.github/actions/install-dependencies). Only the `Web` Jest project runs (the `Server` project uses testEnvironment node)."
 }

@@ -826,4 +826,50 @@ export const domWorkloads: Workload[] = [
       };
     },
   },
+  {
+    // What an app that sanitizes HTML does around its renders: DOMPurify parses into a throwaway
+    // document and walks it with a NodeIterator on every `sanitize()`, removing nodes as it goes.
+    // The page's own mutations afterwards must not pay for those iterators (or for ranges left in
+    // other documents): they are filed per document.
+    id: "dom/sanitize-then-render",
+    title: "20 sanitize passes (DOMParser + NodeIterator), then replace 250 rows with innerHTML",
+    kind: "dom",
+    iterations: 60,
+    warmup: 15,
+    setup({ window, document }) {
+      const dirty = `<div><p>ok <b>bold</b></p><script>x</script><a href="#" onclick="x">link</a><img src="x"></div>`;
+      const host = document.createElement("div");
+      document.body.appendChild(host);
+      // Held for the whole run, as a component that keeps its iterators would.
+      const held: unknown[] = [];
+      return {
+        run() {
+          let removed = 0;
+          for (let i = 0; i < 20; i++) {
+            const parsed = new window.DOMParser().parseFromString(dirty, "text/html");
+            const it = parsed.createNodeIterator(parsed.body, 1);
+            held.push(it);
+            for (let node = it.nextNode(); node !== null; node = it.nextNode()) {
+              if (node.nodeName === "SCRIPT") {
+                node.remove();
+                removed++;
+              }
+            }
+          }
+          host.innerHTML = rowsHtml;
+          const extra = [document.createElement("i"), document.createElement("b"), document.createElement("u")];
+          host.append(...extra);
+          const rows = host.querySelectorAll(".row").length;
+          host.replaceChildren();
+          return rows * 100 + removed;
+        },
+        verify(result: any) {
+          eq(result, 250 * 100 + 20, "rows rendered and scripts removed");
+        },
+        close() {
+          host.remove();
+        },
+      };
+    },
+  },
 ];

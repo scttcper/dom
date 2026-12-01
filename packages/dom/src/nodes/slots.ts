@@ -3,7 +3,8 @@
 //
 // OWNER: dom-core. Slot state lives in module-level WeakMaps keyed by NodeImpl so no node class
 // grows fields for a feature most tests never use. The mutation algorithms call in here only
-// when `slotAssignmentActive !== 0` (some shadow root has been attached in this process).
+// when the node document is `[$shadowSeen]` (a shadow root has been attached to an element of it,
+// or of a document it adopted nodes from), so shadow roots in other windows cost nothing.
 //
 // HTMLSlotElement (html agent) implements assignedNodes()/assignedElements()/assign() on top of
 // the exported functions; `Element.assignedSlot` / `Text.assignedSlot` use `findSlot`.
@@ -12,17 +13,16 @@ import { DOCUMENT_FRAGMENT_NODE, ELEMENT_NODE, F_HAS_SHADOW, F_SHADOW_ROOT, HTML
 import type { NodeImpl } from "./NodeImpl.ts";
 import type { Element } from "./Element.ts";
 import type { ShadowRoot } from "./ShadowRoot.ts";
+import type { Document } from "./Document.ts";
 import { attr } from "./attributes.ts";
 import { nextInTree, treeRoot } from "./traverse.ts";
 import { T } from "./tags.ts";
 import { signalSlotChange } from "../observers/queue.ts";
-import { $host, $impl, $shadowRoot } from "../keys.ts";
+import { $host, $impl, $shadowRoot, $shadowSeen } from "../keys.ts";
 
-/** Number of shadow roots attached in this process; gates all slot bookkeeping. */
-export let slotAssignmentActive = 0;
-
-export function _shadowRootAttached(): void {
-  slotAssignmentActive++;
+/** A shadow root was attached to an element of `doc`: slot bookkeeping is on for it from now on. */
+export function _shadowRootAttached(doc: Document): void {
+  doc[$shadowSeen] = true;
 }
 
 /** slot → assigned nodes (https://dom.spec.whatwg.org/#slot-assigned-nodes). */
@@ -344,7 +344,7 @@ export function assignManually(slot: NodeImpl, nodes: NodeImpl[]): void {
 
 /** For `getTheParent`: a slottable's assigned slot (when its parent is a shadow host). */
 export function assignedSlotForEventPath(n: NodeImpl): NodeImpl | null {
-  if (slotAssignmentActive === 0) return null;
+  if (!n.doc[$shadowSeen]) return null;
   const p = n.parent;
   if (p === null || (p.flags & F_HAS_SHADOW) === 0) return null;
   return assignedSlotOf.get(n) ?? null;

@@ -1,34 +1,28 @@
-// Vitest environment adapter used by the Base UI downstream runner for the `ctrl-dom` and
-// `ctrl-dom-full` modes.
+// Vitest environment for the Base UI runner's opt-in diagnostics: `--triage` and
+// CTRL_DOM_DOWNSTREAM_PROFILE. Every other run (the tracked results among them) uses the ctrlDom()
+// plugin's own environment, configured as a user would (run.ts).
 //
-// It runs the stock `@ctrl/dom/vitest-environment` (Base UI pins Vitest 5.0.x, its major), so the
-// window, globals, virtual clock and error forwarding are what users get, and adds only what the
-// runner needs on top:
+// run.ts copies this file into the checkout's `.ctrl-dom-harness/` and points `test.environment`
+// at the copy, so `@ctrl/dom/vitest-environment` below resolves to the published package installed
+// in the checkout, never this workspace's sources. It runs that environment with the options the
+// plugin passes (`environmentOptions["ctrl-dom"]`: url, userAgent, compile cache), so the window,
+// the virtual clock and error forwarding are what users get, and adds only:
 //
-//   - upstream's own `url: 'http://localhost'` and a userAgent that keeps both engines on the same
-//     headless code paths (see the userAgent note below);
-//   - `globalThis.__ctrlDomDownstream`, so the runner's identity probe can prove that the DOM in
-//     the test realm really is the @ctrl/dom instance the environment created (and not a second
-//     copy of the module graph; see run.ts `server.deps.external`);
-//   - the `--triage` shims.
+//   - the `--triage` shims (`environmentOptions["ctrl-dom-downstream"].triage`);
+//   - a CPU profile per worker (CTRL_DOM_DOWNSTREAM_PROFILE=dir);
+//   - `globalThis.__ctrlDomDownstream`, so the runner's identity probe can check that the test realm
+//     runs on the window this environment created, and record which triage shims patched anything.
 //
-// userAgent: Base UI (and `@mui/internal-test-utils`) branch on `/jsdom/.test(navigator.userAgent)`
-// to skip tests that need real layout and to install a headless requestAnimationFrame shim
-// (test/setupVitest.ts). A UA containing "jsdom" makes @ctrl/dom exercise exactly the tests and
-// branches the jsdom baseline exercises: no tests, assertions or skip conditions are edited, and
-// the runner verifies identical discovered/skipped counts. It measures jsdom replacement, not a
-// claim of layout-capable browser behaviour.
+// The plugin sets up its warm workers only for its own environment, so they are off under this
+// one: the opt-ins are diagnostics, not the configuration the results describe.
 
 import { writeFileSync } from "node:fs";
 import { Session } from "node:inspector/promises";
 import { join } from "node:path";
-import * as dom from "../../packages/dom/src/index.ts";
-import stock from "../../packages/vitest-environment/src/index.ts";
-
-export const CTRL_DOM_DOWNSTREAM_USER_AGENT = "Mozilla/5.0 (darwin) ctrl-dom (jsdom-compatible headless)";
+import stock from "@ctrl/dom/vitest-environment";
 
 interface EnvironmentOptions {
-  "ctrl-dom"?: Record<string, unknown>;
+  "ctrl-dom-downstream"?: { triage?: boolean };
   [key: string]: unknown;
 }
 
@@ -93,18 +87,12 @@ export default {
       await profiler.post("Profiler.setSamplingInterval", { interval: 250 });
       await profiler.post("Profiler.start");
     }
-    const { triage, ...ctrlDom } = (options?.["ctrl-dom"] ?? {}) as Record<string, unknown>;
-    const environment = await stock.setup(
-      global as never,
-      {
-        ...options,
-        "ctrl-dom": { url: "http://localhost", userAgent: CTRL_DOM_DOWNSTREAM_USER_AGENT, ...ctrlDom },
-      } as never,
-    );
+    const { "ctrl-dom-downstream": downstream, ...stockOptions } = options ?? {};
+    const environment = await stock.setup(global as never, stockOptions as never);
     const document = global.document as { createElement(tag: string): unknown };
     const triageAdded: string[] = [];
     const triageRestores: Array<() => void> = [];
-    if (triage) {
+    if (downstream?.triage) {
       for (const [name, shim] of Object.entries(TRIAGE_SHIMS)) {
         const { patched, restore } = shim(global, document);
         if (patched.length) triageAdded.push(`${name}(${patched.length})`);
@@ -112,7 +100,7 @@ export default {
       }
     }
     Object.defineProperty(global, "__ctrlDomDownstream", {
-      value: { document, Document: dom.Document, installer: "@ctrl/dom/vitest-environment", triageAdded },
+      value: { document, triageAdded },
       configurable: true,
       enumerable: false,
       writable: true,

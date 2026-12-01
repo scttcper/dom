@@ -30,7 +30,7 @@ import {
 } from "./properties.ts";
 import { longhandsOf, shorthandFamily } from "./shorthands.ts";
 import { normalizeCustom, normalizeLonghandWithEntry, propNormCache, type PropNormCache } from "./values.ts";
-import { $block, $impl, $indexed, $owner, $parentRule, $readonly, $updating, $version } from "../keys.ts";
+import { $block, $impl, $indexed, $observed, $owner, $parentRule, $readonly, $updating, $version } from "../keys.ts";
 
 /** Parent rule interface needed here (avoids importing cssom.ts). */
 export interface DeclarationOwnerRule {
@@ -88,22 +88,26 @@ export class CSSStyleDeclaration {
   }
 
   /**
-   * Lands a deferred serialization before the block changes while a MutationObserver is active:
-   * the record this change queues needs the attribute's value from before it as its `oldValue`.
+   * Lands a deferred serialization before the block changes while a MutationObserver is active for
+   * the owner's document: the record this change queues needs the attribute's value from before it
+   * as its `oldValue`. Callers test `activeObservers !== 0` first.
    * (Custom elements, the other observer of old values, are never left dirty: custom-elements.ts markCustom.)
    */
   _syncBeforeObservedMutation(): void {
     if (activeObservers !== 0) {
       const owner = this[$owner];
-      if (owner !== null && (owner[$impl].flags & F_STYLE_DIRTY) !== 0) this._syncAttribute();
+      if (owner !== null) {
+        const impl = owner[$impl];
+        if ((impl.flags & F_STYLE_DIRTY) !== 0 && impl.doc[$observed]) this._syncAttribute();
+      }
     }
   }
 
   /**
    * https://drafts.csswg.org/cssom/#update-style-attribute-for
    *
-   * Lazy, as in Blink, when no MutationObserver is active and the element is not a custom
-   * element (nothing can observe the attribute changing): marks `F_STYLE_DIRTY` and bumps the
+   * Lazy, as in Blink, when no MutationObserver is active for the element's document and it is
+   * not a custom element (nothing can observe the attribute changing): marks `F_STYLE_DIRTY` and bumps the
    * document version without serializing the block, and whoever reads the `style` attribute's
    * value lands the serialization first (attributes.ts `syncStyleAttribute`: every lookup in
    * attributes.ts does, and so must code that reads values off `NodeImpl.attrs` itself; see
@@ -124,7 +128,7 @@ export class CSSStyleDeclaration {
     const owner = this[$owner];
     if (owner !== null) {
       const impl = owner[$impl];
-      if (activeObservers === 0 && (impl.flags & F_CE_CUSTOM) === 0) {
+      if ((activeObservers === 0 || !impl.doc[$observed]) && (impl.flags & F_CE_CUSTOM) === 0) {
         const nonEmpty = this[$block].names.length !== 0;
         if (nonEmpty && (impl.flags & F_HAS_STYLE_ATTR) !== 0) {
           impl.flags |= F_STYLE_DIRTY;

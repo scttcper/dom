@@ -9,7 +9,6 @@
 
 import { installEventHandlers } from "../events/handlers.ts";
 import { Element } from "../nodes/Element.ts";
-import { ceActive } from "../nodes/create.ts";
 import type { Document } from "../nodes/Document.ts";
 import type { NodeImpl } from "../nodes/NodeImpl.ts";
 import { asciiLowercase, removeAttribute, setAttribute } from "../nodes/attributes.ts";
@@ -61,7 +60,16 @@ import {
 } from "./top-layer.ts";
 import { ShadowRoot } from "../nodes/ShadowRoot.ts";
 import { Document as DocumentClass } from "../nodes/Document.ts";
-import { $availableToElementInternals, $impl, $shadowRoot, $states, $style, $target, $value } from "../keys.ts";
+import {
+  $availableToElementInternals,
+  $customSeen,
+  $impl,
+  $shadowRoot,
+  $states,
+  $style,
+  $target,
+  $value,
+} from "../keys.ts";
 
 /** https://html.spec.whatwg.org/#click-in-progress-flag */
 const clickInProgress = new WeakSet<Element>();
@@ -89,14 +97,14 @@ export class HTMLElement extends Element {
 
   override _connectedSteps(): void {
     const impl = this[$impl];
-    if (ceActive && ((impl.flags & F_CUSTOM) !== 0 || isValueOf(this) !== null)) ceConnected(this);
+    if (impl.doc[$customSeen] && ((impl.flags & F_CUSTOM) !== 0 || isValueOf(this) !== null)) ceConnected(this);
     if ((impl.flags & F_FACE) !== 0) faceStateMaybeChanged(impl);
   }
 
   override _disconnectedSteps(): void {
     const impl = this[$impl];
     if (topLayerActive && (isPopoverShowing(impl) || isInTopLayer(impl))) topLayerRemovingSteps(impl);
-    if (ceActive && definitionOf(this) !== undefined) ceDisconnected(this);
+    if (impl.doc[$customSeen] && definitionOf(this) !== undefined) ceDisconnected(this);
     // The ancestor chain changed: a parser-made form association ends (html/forms).
     clearParserAssociation(impl);
     if ((impl.flags & F_FACE) !== 0) faceStateMaybeChanged(impl);
@@ -109,7 +117,7 @@ export class HTMLElement extends Element {
 
   /** https://dom.spec.whatwg.org/#move step 24 (moveBefore): custom element connectedMoveCallback. */
   override _movingSteps(_isSubtreeRoot: boolean, _oldParent: NodeImpl): void {
-    if (ceActive && definitionOf(this) !== undefined) ceMoved(this);
+    if (this[$impl].doc[$customSeen] && definitionOf(this) !== undefined) ceMoved(this);
   }
 
   /** attachShadow step 3 hook (nodes/Element.ts): the custom element definition disables shadow roots. */
@@ -132,7 +140,8 @@ export class HTMLElement extends Element {
     namespace: string | null,
   ): void {
     if (localName === "popover" && namespace === null) popoverAttributeChanged(this[$impl], oldValue, value);
-    if (ceActive && definitionOf(this) !== undefined) ceAttributeChanged(this, localName, oldValue, value, namespace);
+    if (this[$impl].doc[$customSeen] && definitionOf(this) !== undefined)
+      ceAttributeChanged(this, localName, oldValue, value, namespace);
     if ((this[$impl].flags & F_FACE) !== 0 && namespace === null && (localName === "form" || localName === "disabled"))
       faceStateMaybeChanged(this[$impl]);
   }

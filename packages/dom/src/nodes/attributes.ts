@@ -25,7 +25,7 @@ import { AttrRecord, type NodeImpl } from "./NodeImpl.ts";
 import { noteInlineStyle } from "../css/inline-count.ts";
 import { styleBlindAttribute, styleRecordsCached } from "../css/style-deps.ts";
 import { activeObservers, queueAttributeMutationRecord } from "../observers/queue.ts";
-import { slotAssignmentActive, slotsAttributeChanged } from "./slots.ts";
+import { slotsAttributeChanged } from "./slots.ts";
 import { ceReactionsPending, flushCEReactions } from "./create.ts";
 import { clearParserAssociation, isListed } from "../html/forms/form-associated.ts";
 import { checkNamedOwner } from "../html/forms/past-names.ts";
@@ -40,6 +40,8 @@ import {
   $labelsVersion,
   $nameBlanked,
   $nameBlankedValue,
+  $observed,
+  $shadowSeen,
   $style,
   $version,
 } from "../keys.ts";
@@ -411,8 +413,8 @@ export function setAttribute(el: NodeImpl, qualifiedName: string, value: string)
     // Fast append path for plain / class attributes with no observers, slots, or element hooks.
     if (
       (special === 0 || special === SP_CLASS) &&
-      activeObservers === 0 &&
-      slotAssignmentActive === 0 &&
+      (activeObservers === 0 || !el.doc[$observed]) &&
+      !el.doc[$shadowSeen] &&
       (el.flags & F_ATTR_HOOK) === 0 &&
       !ceReactionsPending
     ) {
@@ -434,8 +436,8 @@ export function setAttribute(el: NodeImpl, qualifiedName: string, value: string)
   if (
     existing.rare === null &&
     (special === 0 || special === SP_CLASS) &&
-    activeObservers === 0 &&
-    slotAssignmentActive === 0 &&
+    (activeObservers === 0 || !el.doc[$observed]) &&
+    !el.doc[$shadowSeen] &&
     (el.flags & F_ATTR_HOOK) === 0 &&
     !ceReactionsPending
   ) {
@@ -588,8 +590,8 @@ export function setAttributeValue(el: NodeImpl, localName: string, value: string
     const special = specialAttr(localName);
     if (
       (special === 0 || special === SP_CLASS) &&
-      activeObservers === 0 &&
-      slotAssignmentActive === 0 &&
+      (activeObservers === 0 || !el.doc[$observed]) &&
+      !el.doc[$shadowSeen] &&
       (el.flags & F_ATTR_HOOK) === 0 &&
       !ceReactionsPending
     ) {
@@ -628,13 +630,13 @@ export function handleAttributeChanges(
 ): void {
   const r = a.rare;
   const ns = r === null ? null : r.ns;
-  if (activeObservers !== 0) queueAttributeMutationRecord(el, a.localName, ns, oldValue);
+  if (activeObservers !== 0 && el.doc[$observed]) queueAttributeMutationRecord(el, a.localName, ns, oldValue);
   if (ns === null) {
     // Same-value rewrites (React's `input.type = "text"` on every update) run the core steps too:
     // skipping them on `oldValue === newValue` cost 1.5–2 ns on every changed-value write, which
     // React does far more often, for 1–3 ns saved here.
     coreAttributeSteps(el, a.localName, oldValue, newValue);
-    if (slotAssignmentActive !== 0) slotsAttributeChanged(el, a.localName, oldValue, newValue);
+    if (el.doc[$shadowSeen]) slotsAttributeChanged(el, a.localName, oldValue, newValue);
   }
   if ((el.flags & F_ATTR_HOOK) !== 0) {
     (el.node as Element)._attributeChangedSteps(a.localName, oldValue, newValue, ns);

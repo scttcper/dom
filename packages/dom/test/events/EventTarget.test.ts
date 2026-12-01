@@ -1234,3 +1234,104 @@ describe("add an event listener step 6: abort steps remove the listener from an 
     expect(calls).toEqual(labels("k", range(0, LONG)));
   });
 });
+
+// Ours. listeners.ts keeps one weak reference per (signal, target) pair and groups a target's
+// listeners by signal; these cross the paths where a group empties, is created again, or shares a
+// target or a signal with others.
+describe("add an event listener step 6: one signal over several listeners and targets — https://dom.spec.whatwg.org/#add-an-event-listener, https://dom.spec.whatwg.org/#abortsignal-abort-algorithms", () => {
+  const fire = (target: EventTarget, type: string) => target.dispatchEvent(new Event(type));
+
+  test("aborting removes the signal's listeners from the element, its document and the window", () => {
+    const controller = new AbortController();
+    const calls: string[] = [];
+    const el = document.createElement("div");
+    const options = { signal: controller.signal };
+    el.addEventListener("a", () => calls.push("el a"), options);
+    el.addEventListener("b", () => calls.push("el b"), options);
+    document.addEventListener("a", () => calls.push("document a"), options);
+    window.addEventListener("a", () => calls.push("window a"), options);
+    el.addEventListener("a", () => calls.push("el a, no signal"));
+    controller.abort();
+    fire(el, "a");
+    fire(el, "b");
+    fire(document, "a");
+    fire(window, "a");
+    expect(calls).toEqual(["el a, no signal"]);
+  });
+
+  test("aborting one of two signals on a target leaves the other signal's listeners", () => {
+    const first = new AbortController();
+    const second = new AbortController();
+    const calls: string[] = [];
+    const el = document.createElement("div");
+    el.addEventListener("a", () => calls.push("first"), { signal: first.signal });
+    el.addEventListener("a", () => calls.push("second"), { signal: second.signal });
+    first.abort();
+    fire(el, "a");
+    second.abort();
+    fire(el, "a");
+    expect(calls).toEqual(["second"]);
+  });
+
+  test("a listener added again after the signal's only listener on that target was removed by hand is still aborted", () => {
+    const controller = new AbortController();
+    const calls: string[] = [];
+    const el = document.createElement("div");
+    const other = document.createElement("div");
+    const removed = () => calls.push("removed");
+    // `other` keeps the signal's bookkeeping alive while el's group empties.
+    other.addEventListener("a", () => calls.push("other"), { signal: controller.signal });
+    el.addEventListener("a", removed, { signal: controller.signal });
+    el.removeEventListener("a", removed);
+    el.addEventListener("a", () => calls.push("again"), { signal: controller.signal });
+    fire(el, "a");
+    controller.abort();
+    fire(el, "a");
+    fire(other, "a");
+    expect(calls).toEqual(["again"]);
+  });
+
+  test("a signal whose listeners were all removed by hand works for listeners added later", () => {
+    const controller = new AbortController();
+    const calls: string[] = [];
+    const el = document.createElement("div");
+    const removed = () => calls.push("removed");
+    el.addEventListener("a", removed, { signal: controller.signal });
+    el.removeEventListener("a", removed);
+    el.addEventListener("a", () => calls.push("later"), { signal: controller.signal });
+    fire(el, "a");
+    controller.abort();
+    fire(el, "a");
+    expect(calls).toEqual(["later"]);
+  });
+
+  test("100 add and remove cycles on 40 targets with one long-lived signal, then abort: nothing is left", () => {
+    const controller = new AbortController();
+    const calls: number[] = [];
+    const targets = Array.from({ length: 40 }, () => document.createElement("div"));
+    const handlers = targets.map((_, i) => () => calls.push(i));
+    for (let cycle = 0; cycle < 100; cycle++) {
+      targets.forEach((target, i) => target.addEventListener("a", handlers[i], { signal: controller.signal }));
+      targets.forEach((target, i) => target.removeEventListener("a", handlers[i]));
+    }
+    targets.forEach((target, i) => target.addEventListener("a", handlers[i], { signal: controller.signal }));
+    targets.forEach((target) => fire(target, "a"));
+    controller.abort();
+    targets.forEach((target) => fire(target, "a"));
+    expect(calls).toEqual(targets.map((_, i) => i));
+    expect(targets.map((target) => listenerCount(target))).toEqual(targets.map(() => 0));
+  });
+
+  test("a once listener that already ran is not touched again when its signal aborts", () => {
+    const controller = new AbortController();
+    const calls: string[] = [];
+    const el = document.createElement("div");
+    el.addEventListener("a", () => calls.push("once"), { signal: controller.signal, once: true });
+    el.addEventListener("a", () => calls.push("kept"), { signal: controller.signal });
+    fire(el, "a");
+    fire(el, "a");
+    controller.abort();
+    fire(el, "a");
+    expect(calls).toEqual(["once", "kept", "kept"]);
+  });
+});
