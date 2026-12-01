@@ -1010,11 +1010,18 @@ type Global = Record<PropertyKey, unknown>;
 
 /** A Date constructor reading `clock` (new Date(), Date(), Date.now()); everything else is the native one's. */
 export function virtualDate(clock: VirtualClock, NativeDate: DateConstructor): DateConstructor {
-  // Date() (without `new`) formats ToDateString(now), which has 1-second resolution. Libraries
-  // such as mockdate invoke `_super.call(this)` (ES5 subclass boilerplate) on every `new Date(...)`
-  // and `Date.now()`, so caching the formatted string per whole second avoids re-running timezone
-  // formatting on every call. `getTimezoneOffset()` hits V8's DateCache (~10 ns vs ~125 ns for
-  // `process.env.TZ`) and invalidates immediately when TZ changes.
+  // Date() (without `new`) returns ToDateString(now) (https://tc39.es/ecma262/#sec-date-constructor,
+  // https://tc39.es/ecma262/#sec-todatestring), which has 1-second resolution. ES5 subclasses call
+  // it and throw the string away: mockdate 3's compiled `_super.call(this)` runs on every
+  // `new MockDate()` and `MockDate.now()`, i.e. every `new Date()` / `Date.now()` once it is
+  // installed. So the string is cached for the clock's current whole second (the same
+  // `clock.epochNow()` reading Date.now() returns) and re-formatted when the clock leaves that
+  // second, either way, or when `getTimezoneOffset()` for that second changes (a `process.env.TZ`
+  // change; V8's DateCache answers in ~10 ns, reading `process.env.TZ` costs ~125 ns). Measured:
+  // Date() 463 → 21 ns, the mockdate pattern 587 → 125 ns; a hit allocates nothing.
+  // Known limit: only the offset is compared, so after a TZ change between zones with the same
+  // offset for that second (UTC → Africa/Abidjan) the string keeps the old zone name until the
+  // second ends.
   const dateToString = NativeDate.prototype.toString;
   const getTzOffset = NativeDate.prototype.getTimezoneOffset;
   const setTime = NativeDate.prototype.setTime;
@@ -1023,18 +1030,13 @@ export function virtualDate(clock: VirtualClock, NativeDate: DateConstructor): D
   let endMs = NaN;
   let cachedOffset = NaN;
   let cachedStr = "";
-  function Date(
-    this: unknown,
-    a?: unknown,
-    b?: unknown,
-    c?: unknown,
-    d?: unknown,
-    e?: unknown,
-    f?: unknown,
-    g?: unknown,
-  ): unknown {
+  // A rest parameter with the two common arities taken directly, the rest through
+  // Reflect.construct. Seven formal parameters and an arity switch measured slower on the common
+  // paths (rest / formals): new Date(ms) 29 / 38 ns, new Date() 46.5 / 50, three arguments
+  // 104 / 115, a `class extends Date` instance 72 / 81, the mockdate pattern 125 / 136.
+  function Date(this: unknown, ...args: unknown[]): unknown {
     if (new.target === undefined) {
-      const raw = clock.epochOffset + realNow() + clock.skipped;
+      const raw = clock.epochNow();
       const offset = getTzOffset.call(cachedDate);
       if (!(raw >= startMs && raw < endMs) || offset !== cachedOffset) {
         const sec = Math.floor(raw / 1000);
@@ -1046,33 +1048,12 @@ export function virtualDate(clock: VirtualClock, NativeDate: DateConstructor): D
       }
       return cachedStr;
     }
-    const len = arguments.length;
     const date =
-      len === 1
-        ? new NativeDate(a as string | number)
-        : len === 0
+      args.length === 1
+        ? new NativeDate(args[0] as string | number)
+        : args.length === 0
           ? new NativeDate(clock.epochNow())
-          : len === 7
-            ? new NativeDate(a as number, b as number, c as number, d as number, e as number, f as number, g as number)
-            : len === 2
-              ? new NativeDate(a as number, b as number)
-              : len === 3
-                ? new NativeDate(a as number, b as number, c as number)
-                : len === 4
-                  ? new NativeDate(a as number, b as number, c as number, d as number)
-                  : len === 5
-                    ? new NativeDate(a as number, b as number, c as number, d as number, e as number)
-                    : len === 6
-                      ? new NativeDate(a as number, b as number, c as number, d as number, e as number, f as number)
-                      : new NativeDate(
-                          a as number,
-                          b as number,
-                          c as number,
-                          d as number,
-                          e as number,
-                          f as number,
-                          g as number,
-                        );
+          : Reflect.construct(NativeDate, args, NativeDate);
     if (new.target !== Date) Object.setPrototypeOf(date, new.target.prototype);
     return date;
   }
@@ -1086,42 +1067,22 @@ export function virtualDate(clock: VirtualClock, NativeDate: DateConstructor): D
   return Date as unknown as DateConstructor;
 }
 
-type MarkOptions = { startTime?: number; detail?: unknown };
-type MeasureOptions = { start?: string | number; end?: string | number; duration?: number; detail?: unknown };
-type PerfMarkFn = (name: string, options?: MarkOptions) => unknown;
-type PerfMeasureFn = (name: string, start?: string | MeasureOptions, end?: string) => unknown;
-
-interface PerfDelegate {
-  proto: object;
-  mark: PerfMarkFn;
-  measure: PerfMeasureFn;
-}
-
-/** Bound delegate prototype built once for Node's singleton `performance` (no WeakMap, zero per-file walk). */
-let hostPerfDelegate: PerfDelegate | null = null;
-
-function buildPerfDelegate(native: Performance): PerfDelegate {
-  const proto = Object.create(Object.getPrototypeOf(native) as object) as Record<PropertyKey, unknown>;
+/** A `performance` whose now() reads `clock`; the rest delegates to the native object. */
+export function virtualPerformance(clock: VirtualClock, native: Performance): Performance {
+  const perf = Object.create(Object.getPrototypeOf(native) as object) as Record<string, unknown>;
   for (let o: object | null = native; o !== null && o !== Object.prototype; o = Object.getPrototypeOf(o)) {
     for (const key of Reflect.ownKeys(o)) {
-      if (
-        key === "constructor" ||
-        key === "now" ||
-        key === "mark" ||
-        key === "measure" ||
-        (key in proto && Object.hasOwn(proto, key))
-      )
-        continue;
+      if (key === "constructor" || (key in perf && Object.hasOwn(perf, key))) continue;
       const desc = Object.getOwnPropertyDescriptor(o, key)!;
       if (typeof desc.value === "function") {
-        Object.defineProperty(proto, key, {
+        Object.defineProperty(perf, key, {
           value: (desc.value as Callback).bind(native),
           writable: true,
           configurable: true,
           enumerable: desc.enumerable,
         });
       } else if (desc.get !== undefined) {
-        Object.defineProperty(proto, key, {
+        Object.defineProperty(perf, key, {
           get: () => Reflect.get(native, key),
           configurable: true,
           enumerable: desc.enumerable,
@@ -1129,49 +1090,48 @@ function buildPerfDelegate(native: Performance): PerfDelegate {
       }
     }
   }
-  return {
-    proto,
-    mark: native.mark.bind(native) as PerfMarkFn,
-    measure: native.measure.bind(native) as PerfMeasureFn,
-  };
-}
-
-/** A `performance` whose now() reads `clock`; the rest delegates to the native object. */
-export function virtualPerformance(clock: VirtualClock, native: Performance): Performance {
-  const isHost = native === hostPerformance;
-  const delegate = isHost ? (hostPerfDelegate ??= buildPerfDelegate(hostPerformance)) : buildPerfDelegate(native);
-  const perf = Object.create(delegate.proto) as Record<string, unknown>;
-  const mark = delegate.mark;
-  const measure = delegate.measure;
-  const nowFn = () => clock.now();
+  Object.defineProperty(perf, "now", {
+    value: () => clock.now(),
+    writable: true,
+    configurable: true,
+    enumerable: true,
+  });
   // Marks and measures default to "now" (https://w3c.github.io/user-timing/#dom-performance-mark,
   // #dom-performance-measure): the virtual now, or they would sit before the skipped time and a
   // measure from performance.now() would come out negative.
-  const markFn = (name: string, options?: MarkOptions) =>
-    mark(name, options?.startTime === undefined ? { ...options, startTime: clock.now() } : options);
-  const measureFn = (name: string, start?: string | MeasureOptions, end?: string) => {
-    if (typeof start === "object" && start !== null) {
-      // Without end or duration it ends now; a lone duration stays the TypeError it is.
-      const open = start.end === undefined && start.duration === undefined;
-      return measure(name, open ? { ...start, end: clock.now() } : start);
-    }
-    if (end !== undefined) return measure(name, start, end);
-    return measure(name, start === undefined ? { end: clock.now() } : { start, end: clock.now() });
-  };
-  if (isHost) {
-    // Node's Performance.prototype has writable data methods for now/mark/measure, so direct
-    // assignment creates the same writable/enumerable/configurable own data properties without
-    // three Object.defineProperty calls and descriptor allocations per test file.
-    perf.now = nowFn;
-    perf.mark = markFn;
-    perf.measure = measureFn;
-  } else {
-    Object.defineProperty(perf, "now", { value: nowFn, writable: true, configurable: true, enumerable: true });
-    Object.defineProperty(perf, "mark", { value: markFn, writable: true, configurable: true, enumerable: true });
-    Object.defineProperty(perf, "measure", { value: measureFn, writable: true, configurable: true, enumerable: true });
-  }
+  type MarkOptions = { startTime?: number; detail?: unknown };
+  type MeasureOptions = { start?: string | number; end?: string | number; duration?: number; detail?: unknown };
+  const mark = native.mark.bind(native) as (name: string, options?: MarkOptions) => unknown;
+  const measure = native.measure.bind(native) as (
+    name: string,
+    start?: string | MeasureOptions,
+    end?: string,
+  ) => unknown;
+  Object.defineProperty(perf, "mark", {
+    value: (name: string, options?: MarkOptions) =>
+      mark(name, options?.startTime === undefined ? { ...options, startTime: clock.now() } : options),
+    writable: true,
+    configurable: true,
+    enumerable: true,
+  });
+  Object.defineProperty(perf, "measure", {
+    value: (name: string, start?: string | MeasureOptions, end?: string) => {
+      if (typeof start === "object" && start !== null) {
+        // Without end or duration it ends now; a lone duration stays the TypeError it is.
+        const open = start.end === undefined && start.duration === undefined;
+        return measure(name, open ? { ...start, end: clock.now() } : start);
+      }
+      if (end !== undefined) return measure(name, start, end);
+      return measure(name, start === undefined ? { end: clock.now() } : { start, end: clock.now() });
+    },
+    writable: true,
+    configurable: true,
+    enumerable: true,
+  });
   return perf as unknown as Performance;
 }
+
+const PROMISIFY_CUSTOM = Symbol.for("nodejs.util.promisify.custom");
 
 export interface InstalledClock {
   clock: VirtualClock;
@@ -1186,8 +1146,6 @@ export interface InstalledClock {
  * keep treating them as real timers, and fake timers can install over and restore them.
  * Clearing a handle the clock does not own falls through to the host's clear.
  */
-const PROMISIFY_CUSTOM = Symbol.for("nodejs.util.promisify.custom");
-
 export function installClock(clock: VirtualClock, global: Global): InstalledClock {
   const savedKeys: string[] = [];
   const savedDescs: (PropertyDescriptor | undefined)[] = [];
