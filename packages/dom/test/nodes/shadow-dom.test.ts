@@ -9,6 +9,9 @@
  *   - assign slottables / signal a slot change — https://dom.spec.whatwg.org/#assign-slotables
  *   - getRootNode — https://dom.spec.whatwg.org/#dom-node-getrootnode
  *   - get the parent (event path through slots) — https://dom.spec.whatwg.org/#get-the-parent
+ *   - getElementById (scoped to the node's own tree) — https://dom.spec.whatwg.org/#dom-nonelementparentnode-getelementbyid
+ *   - ensure pre-insertion validity (host-including inclusive ancestor) — https://dom.spec.whatwg.org/#concept-node-ensure-pre-insertion-validity,
+ *     https://dom.spec.whatwg.org/#concept-tree-host-including-inclusive-ancestor
  * HTML Standard: assignedNodes()/assign() — https://html.spec.whatwg.org/#the-slot-element
  */
 import { beforeEach, describe, expect, test } from "vitest";
@@ -212,5 +215,41 @@ describe("slot assignment — https://dom.spec.whatwg.org/#assign-slotables", ()
     }
     el.dispatchEvent(new Event("ping", { bubbles: true, composed: true }));
     expect(path).toEqual(["span", "slot", "#shadow-root", "div"]);
+  });
+});
+
+describe("getElementById in shadow trees — https://dom.spec.whatwg.org/#dom-nonelementparentnode-getelementbyid", () => {
+  test("the document's getElementById and querySelector never return an element in a shadow tree, the shadow root's do, with or without a light-tree element of the same ID", () => {
+    const host = document.createElement("div");
+    document.body!.append(host);
+    const sr = host.attachShadow({ mode: "open" });
+    const inner = document.createElement("span");
+    inner.id = "shadow-only";
+    inner.textContent = "inside";
+    sr.append(inner);
+
+    expect(document.getElementById("shadow-only")).toBeNull();
+    expect(document.querySelector("#shadow-only")).toBeNull();
+    expect(sr.getElementById("shadow-only")).toBe(inner);
+    expect(sr.querySelector("#shadow-only")).toBe(inner);
+
+    // Adding a light-DOM element with the same id resolves document.getElementById to light DOM only.
+    const light = document.createElement("div");
+    light.id = "shadow-only";
+    document.body!.append(light);
+    expect(document.getElementById("shadow-only")).toBe(light);
+    expect(sr.getElementById("shadow-only")).toBe(inner);
+
+    light.remove();
+    expect(document.getElementById("shadow-only")).toBeNull();
+    expect(sr.getElementById("shadow-only")).toBe(inner);
+  });
+});
+
+describe("ensure pre-insertion validity — https://dom.spec.whatwg.org/#concept-node-ensure-pre-insertion-validity", () => {
+  test("step 2: a detached shadow root rejects its own host, a host-including inclusive ancestor (https://dom.spec.whatwg.org/#concept-tree-host-including-inclusive-ancestor)", () => {
+    const detachedHost = document.createElement("div");
+    const detachedSR = detachedHost.attachShadow({ mode: "open" });
+    expect(() => detachedSR.append(detachedHost)).toThrow(expect.objectContaining({ name: "HierarchyRequestError" }));
   });
 });

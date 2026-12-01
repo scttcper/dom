@@ -13,6 +13,9 @@
  *   - valid shadow host name: https://dom.spec.whatwg.org/#valid-shadow-host-name
  *   - declarative / available to element internals: https://dom.spec.whatwg.org/#shadowroot-declarative,
  *     https://dom.spec.whatwg.org/#shadowroot-available-to-element-internals
+ * HTML Standard: the popover attribute's change and removing steps (reached through those hooks)
+ *   - https://html.spec.whatwg.org/#the-popover-attribute:concept-element-attributes-change-ext,
+ *     https://html.spec.whatwg.org/#the-popover-attribute:html-element-removing-steps
  */
 import { describe, expect, test } from "vitest";
 import { createWindow } from "@ctrl/dom";
@@ -211,6 +214,34 @@ describe("extension hooks of the mutation algorithms — https://dom.spec.whatwg
     expect(log).toEqual(["moved"]);
     expect(el.parentNode).toBe(b);
     expect(document.activeElement).toBe(input);
+  });
+
+  test("HTMLElement's popover steps run for subclasses and plain elements: removing a showing <label>'s popover attribute hides it, removing a showing popover from the document hides it (https://html.spec.whatwg.org/#the-popover-attribute:concept-element-attributes-change-ext, https://html.spec.whatwg.org/#the-popover-attribute:html-element-removing-steps)", () => {
+    const window = createWindow() as unknown as Record<string, any>;
+    const document = window.document;
+    const label = document.createElement("label");
+    label.setAttribute("popover", "auto");
+    label.setAttribute("for", "target-input");
+    const input = document.createElement("input");
+    input.id = "target-input";
+    document.body.append(label, input);
+
+    label.showPopover();
+    expect(label.matches(":popover-open")).toBe(true);
+    expect(label.control).toBe(input);
+
+    // <label> has attribute change steps of its own; they must still reach HTMLElement's popover steps.
+    label.removeAttribute("popover");
+    expect(label.matches(":popover-open")).toBe(false);
+
+    // A plain popover element: the HTML element removing steps hide it.
+    const pop = document.createElement("div");
+    pop.setAttribute("popover", "auto");
+    document.body.append(pop);
+    pop.showPopover();
+    expect(pop.matches(":popover-open")).toBe(true);
+    pop.remove();
+    expect(pop.matches(":popover-open")).toBe(false);
   });
 });
 

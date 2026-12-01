@@ -12,6 +12,7 @@ import {
   findAttributeByNamespace,
   findAttributeNS,
   getAttribute,
+  hasAttribute,
   isValidAttributeLocalName,
   removeAttribute,
   removeAttributeRecord,
@@ -250,7 +251,7 @@ export class Element extends Node {
   }
 
   removeAttribute(qualifiedName: string): void {
-    removeAttribute(this[$impl], String(qualifiedName));
+    removeAttribute(this[$impl], typeof qualifiedName === "string" ? qualifiedName : String(qualifiedName));
   }
 
   removeAttributeNS(namespace: string | null, localName: string): void {
@@ -282,7 +283,7 @@ export class Element extends Node {
   }
 
   hasAttribute(qualifiedName: string): boolean {
-    return getAttribute(this[$impl], String(qualifiedName)) !== null;
+    return hasAttribute(this[$impl], typeof qualifiedName === "string" ? qualifiedName : String(qualifiedName));
   }
 
   hasAttributeNS(namespace: string | null, localName: string): boolean {
@@ -295,18 +296,18 @@ export class Element extends Node {
   // before the method runs, https://webidl.spec.whatwg.org/#dfn-overload-resolution-algorithm)
   matches(selectors: string): boolean {
     if (arguments.length === 0) argumentsRequired("matches", "Element", 1, 0);
-    return matches(this[$impl], String(selectors));
+    return matches(this[$impl], typeof selectors === "string" ? selectors : String(selectors));
   }
 
   // https://dom.spec.whatwg.org/#dom-element-webkitmatchesselector
   webkitMatchesSelector(selectors: string): boolean {
     if (arguments.length === 0) argumentsRequired("webkitMatchesSelector", "Element", 1, 0);
-    return matches(this[$impl], String(selectors));
+    return matches(this[$impl], typeof selectors === "string" ? selectors : String(selectors));
   }
 
   closest(selectors: string): Element | null {
     if (arguments.length === 0) argumentsRequired("closest", "Element", 1, 0);
-    const r = closest(this[$impl], String(selectors));
+    const r = closest(this[$impl], typeof selectors === "string" ? selectors : String(selectors));
     return r === null ? null : (r.node as Element);
   }
 

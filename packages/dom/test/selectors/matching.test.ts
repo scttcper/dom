@@ -562,3 +562,49 @@ describe("differential vs jsdom (@asamuzakjp/dom-selector) — https://drafts.cs
     });
   }
 });
+
+describe("attribute names and the i flag are ASCII case-insensitive only, differential vs jsdom — https://html.spec.whatwg.org/multipage/semantics-other.html#case-sensitivity-of-selectors", () => {
+  // Non-ASCII letters before, after and around ASCII capitals; U+212A KELVIN SIGN must not fold to "k"
+  // (https://infra.spec.whatwg.org/#ascii-case-insensitive, https://drafts.csswg.org/selectors-4/#attribute-case).
+  const html = `<!doctype html><body><p id=w1 data-word="ÉX"></p><p id=w2 data-word="KEY"></p><p id=w3 data-word="xÉX"></p><p id=n1 Éx></p><p id=n2 éx></p><p id=n3 Key></p><p id=n4 key></p>`;
+  const selectors = [
+    '[data-word="Éx" i]',
+    '[data-word="éx" i]',
+    '[data-word="ÉX" i]',
+    '[data-word="Key" i]',
+    '[data-word="key" i]',
+    '[data-word^="xÉ" i]',
+    '[data-word$="éx" i]',
+    '[data-word*="Éx" i]',
+    '[data-word="Éx"]',
+    "[ÉX]",
+    "[éX]",
+    "[KEY]",
+    "[KEY]",
+    '[ÉX="" i]',
+  ];
+  const jsdom = new JSDOM(html);
+  const ctrlDom = createWindow({ html });
+  test.each(selectors)("%s", (sel) => {
+    const want = Array.from(jsdom.window.document.querySelectorAll(sel), (e: AnyEl) => e.id);
+    expect(Array.from(ctrlDom.document.querySelectorAll(sel), (e: AnyEl) => e.id)).toEqual(want);
+  });
+});
+
+describe("pseudo-class names are ASCII case-insensitive only, differential vs jsdom — https://drafts.csswg.org/selectors-4/#case-sensitive", () => {
+  const html = `<!doctype html><body><a id=a href=x></a><input id=c type=checkbox checked>`;
+  const jsdom = new JSDOM(html);
+  const ctrlDom = createWindow({ html });
+  /** Matched ids, or the error name when the selector is invalid. */
+  const outcome = (doc: AnyEl, sel: string) => {
+    try {
+      return ids(doc.querySelectorAll(sel));
+    } catch (e) {
+      return (e as Error).name;
+    }
+  };
+  // U+212A KELVIN SIGN lowercases to "k" in Unicode but is not an ASCII letter: no :link, :checked.
+  test.each([":LINK", ":LINK", ":linK", ":ANY-LINK", "input:CHECKED", "input:CHECKED"])("%s", (sel) => {
+    expect(outcome(ctrlDom.document, sel)).toEqual(outcome(jsdom.window.document, sel));
+  });
+});

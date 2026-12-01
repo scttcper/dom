@@ -36,6 +36,7 @@ import {
   $disabledFieldsetSeen,
   $formAttrSeen,
   $formControlsVersion,
+  $ids,
   $labelsVersion,
   $nameBlanked,
   $nameBlankedValue,
@@ -64,7 +65,10 @@ export function removeFromElementIndex(index: ElementIndex, key: string, el: Nod
   }
 }
 
-/** ASCII-lowercase without allocating when the input is already lowercase (the common case). */
+/**
+ * https://infra.spec.whatwg.org/#ascii-lowercase, without allocating when the input has no ASCII
+ * upper alpha (the common case).
+ */
 export function asciiLowercase(s: string): string {
   const len = s.length;
   for (let i = 0; i < len; i++) {
@@ -74,17 +78,14 @@ export function asciiLowercase(s: string): string {
   return s;
 }
 
+/** `s` with its first ASCII upper alpha at `start`: everything before it is kept as is. */
 function asciiLowercaseFrom(s: string, start: number): string {
-  // String.prototype.toLowerCase is Unicode-aware ("Ç" → "ç"); the DOM wants ASCII only.
-  let ascii = true;
+  // String.prototype.toLowerCase is Unicode-aware ("Ç" → "ç", U+212A KELVIN SIGN → "k"); the DOM
+  // wants ASCII only, so it may only lowercase a string that is ASCII from its first code unit.
+  let bits = 0;
   const len = s.length;
-  for (let i = start; i < len; i++) {
-    if (s.charCodeAt(i) >= 0x80) {
-      ascii = false;
-      break;
-    }
-  }
-  if (ascii) return s.toLowerCase();
+  for (let i = 0; i < len; i++) bits |= s.charCodeAt(i);
+  if (bits < 0x80) return s.toLowerCase();
   let out = s.slice(0, start);
   for (let i = start; i < len; i++) {
     const c = s.charCodeAt(i);
@@ -199,11 +200,48 @@ export function findAttributeNS(el: NodeImpl, namespace: string | null, localNam
   );
 }
 
+interface AttrReadMeta {
+  lower: string;
+  lowerFlag: number;
+  exactFlag: number;
+}
+
+// Bounded cache for getAttribute/hasAttribute/removeAttribute: avoids asciiLowercase loops and
+// scans when the element's presence-flag bit for aria-*/data-*/role/class/hidden/etc. is unset.
+const readAttrNames = new Map<string, AttrReadMeta>();
+
+function readPrefixFlag(name: string): number {
+  const flag = prefixFlag(name);
+  // `aria-*` and `data-*` prefix flags track `a.localName`, not `a.prefix`, so a prefixed
+  // qualified name like `aria-foo:bar` has `localName === "bar"` without setting `F_ARIA_ATTRS`.
+  return flag !== 0 && (flag === F_ARIA_ATTRS || flag === F_DATA_ATTRS) && name.includes(":") ? 0 : flag;
+}
+
+function getAttrReadMeta(qualifiedName: string): AttrReadMeta {
+  let meta = readAttrNames.get(qualifiedName);
+  if (meta === undefined) {
+    const lower = asciiLowercase(qualifiedName);
+    const lowerFlag = readPrefixFlag(lower);
+    meta = {
+      lower,
+      lowerFlag,
+      exactFlag: lower === qualifiedName ? lowerFlag : readPrefixFlag(qualifiedName),
+    };
+    if (readAttrNames.size === 1024) readAttrNames.clear();
+    readAttrNames.set(qualifiedName, meta);
+  }
+  return meta;
+}
+
 /** getAttribute(qualifiedName). Lowercases for HTML elements in HTML documents. */
 export function getAttribute(el: NodeImpl, qualifiedName: string): string | null {
   const attrs = el.attrs;
   if (attrs === null) return null;
-  const name = (el.flags & F_HTML) !== 0 ? asciiLowercase(qualifiedName) : qualifiedName;
+  const meta = getAttrReadMeta(qualifiedName);
+  const html = (el.flags & F_HTML) !== 0;
+  const flag = html ? meta.lowerFlag : meta.exactFlag;
+  if (flag !== 0 && (el.flags & flag) === 0) return null;
+  const name = html ? meta.lower : qualifiedName;
   if ((el.flags & F_STYLE_DIRTY) !== 0 && name === "style") syncStyleAttribute(el);
   for (let i = 0; i < attrs.length; i++) {
     const a = attrs[i];
@@ -211,6 +249,23 @@ export function getAttribute(el: NodeImpl, qualifiedName: string): string | null
     if ((r === null ? a.localName : r.name) === name) return a.value;
   }
   return null;
+}
+
+/** hasAttribute(qualifiedName). Lowercases for HTML elements in HTML documents; never needs style sync. */
+export function hasAttribute(el: NodeImpl, qualifiedName: string): boolean {
+  const attrs = el.attrs;
+  if (attrs === null) return false;
+  const meta = getAttrReadMeta(qualifiedName);
+  const html = (el.flags & F_HTML) !== 0;
+  const flag = html ? meta.lowerFlag : meta.exactFlag;
+  if (flag !== 0 && (el.flags & flag) === 0) return false;
+  const name = html ? meta.lower : qualifiedName;
+  for (let i = 0; i < attrs.length; i++) {
+    const a = attrs[i];
+    const r = a.rare;
+    if ((r === null ? a.localName : r.name) === name) return true;
+  }
+  return false;
 }
 
 /**
@@ -352,7 +407,27 @@ export function setAttribute(el: NodeImpl, qualifiedName: string, value: string)
     }
   }
   if (existing === null) {
-    appendAttributeWithFlag(el, new AttrRecord(name, value, null, null), html ? meta.lowerFlag : meta.exactFlag);
+    const flag = html ? meta.lowerFlag : meta.exactFlag;
+    // Fast append path for plain / class attributes with no observers, slots, or element hooks.
+    if (
+      (special === 0 || special === SP_CLASS) &&
+      activeObservers === 0 &&
+      slotAssignmentActive === 0 &&
+      (el.flags & F_ATTR_HOOK) === 0 &&
+      !ceReactionsPending
+    ) {
+      addRecord(el, new AttrRecord(name, value, null, null), flag);
+      const doc = el.doc;
+      if (special === SP_CLASS) {
+        el.classes = null;
+        doc[$version]++;
+      } else {
+        doc[$version]++;
+        if (styleRecordsCached && styleBlindAttribute(doc, name)) doc[$benign]++;
+      }
+      return;
+    }
+    appendAttributeWithFlag(el, new AttrRecord(name, value, null, null), flag);
     return;
   }
   // Fast update path for plain / class attributes with no namespace, observers, slots, or element hooks.
@@ -471,7 +546,11 @@ export function removeAttributeRecord(el: NodeImpl, a: AttrRecord): void {
 /** removeAttribute(qualifiedName) */
 export function removeAttribute(el: NodeImpl, qualifiedName: string): AttrRecord | null {
   if (el.attrs === null) return null;
-  const name = (el.flags & F_HTML) !== 0 ? asciiLowercase(qualifiedName) : qualifiedName;
+  const meta = getAttrReadMeta(qualifiedName);
+  const html = (el.flags & F_HTML) !== 0;
+  const flag = html ? meta.lowerFlag : meta.exactFlag;
+  if (flag !== 0 && (el.flags & flag) === 0) return null;
+  const name = html ? meta.lower : qualifiedName;
   const a = findAttributeByName(el, name);
   if (a !== null) removeAttributeRecord(el, a);
   return a;
@@ -504,9 +583,31 @@ export function findAttributeByLocalName(el: NodeImpl, localName: string): AttrR
  */
 export function setAttributeValue(el: NodeImpl, localName: string, value: string, flag?: number): void {
   const existing = findAttributeByLocalName(el, localName);
-  if (existing === null)
-    appendAttributeWithFlag(el, new AttrRecord(localName, value, null, null), flag ?? prefixFlag(localName));
-  else changeAttribute(el, existing, value);
+  if (existing === null) {
+    const f = flag ?? prefixFlag(localName);
+    const special = specialAttr(localName);
+    if (
+      (special === 0 || special === SP_CLASS) &&
+      activeObservers === 0 &&
+      slotAssignmentActive === 0 &&
+      (el.flags & F_ATTR_HOOK) === 0 &&
+      !ceReactionsPending
+    ) {
+      addRecord(el, new AttrRecord(localName, value, null, null), f);
+      const doc = el.doc;
+      if (special === SP_CLASS) {
+        el.classes = null;
+        doc[$version]++;
+      } else {
+        doc[$version]++;
+        if (styleRecordsCached && styleBlindAttribute(doc, localName)) doc[$benign]++;
+      }
+      return;
+    }
+    appendAttributeWithFlag(el, new AttrRecord(localName, value, null, null), f);
+  } else {
+    changeAttribute(el, existing, value);
+  }
 }
 
 /** https://dom.spec.whatwg.org/#concept-element-attributes-remove-by-namespace with a null namespace. */
@@ -533,16 +634,6 @@ export function handleAttributeChanges(
     // skipping them on `oldValue === newValue` cost 1.5–2 ns on every changed-value write, which
     // React does far more often, for 1–3 ns saved here.
     coreAttributeSteps(el, a.localName, oldValue, newValue);
-    if ((a.localName === "form" || (a.localName === "id" && el.doc[$formAttrSeen])) && oldValue !== newValue) {
-      el.doc[$formControlsVersion]++;
-      if (a.localName === "form") {
-        if ((el.flags & F_PARSER_FORM) !== 0 && isListed(el)) clearParserAssociation(el);
-        if ((el.flags & F_PAST_NAMES) !== 0) checkNamedOwner(el);
-      } else if (el.doc[$externalFormNames] !== undefined) {
-        if (oldValue) el.doc[$externalFormNames].check(oldValue);
-        if (newValue) el.doc[$externalFormNames].check(newValue);
-      }
-    }
     if (slotAssignmentActive !== 0) slotsAttributeChanged(el, a.localName, oldValue, newValue);
   }
   if ((el.flags & F_ATTR_HOOK) !== 0) {
@@ -589,13 +680,25 @@ export function flushBlankedName(doc: Document): void {
 function coreAttributeSteps(el: NodeImpl, localName: string, oldValue: string | null, value: string | null): void {
   switch (localName) {
     case "id": {
-      const connected = (el.flags & F_CONNECTED) !== 0;
-      if (connected && el.id !== "") el.doc._idRemove(el);
-      el.id = value ?? "";
-      if (connected && el.id !== "") el.doc._idAdd(el);
+      const doc = el.doc;
+      if ((el.flags & F_CONNECTED) !== 0 && doc[$ids] !== null) {
+        if (el.id !== "") doc._idRemove(el);
+        el.id = value ?? "";
+        if (el.id !== "") doc._idAdd(el);
+      } else {
+        el.id = value ?? "";
+      }
       if (oldValue !== value) {
-        el.doc[$labelsVersion]++;
+        doc[$labelsVersion]++;
         noteNameChange(el, localName, oldValue, value);
+        if (doc[$formAttrSeen]) {
+          doc[$formControlsVersion]++;
+          const external = doc[$externalFormNames];
+          if (external !== undefined) {
+            if (oldValue) external.check(oldValue);
+            if (value) external.check(value);
+          }
+        }
       }
       break;
     }
@@ -615,6 +718,13 @@ function coreAttributeSteps(el: NodeImpl, localName: string, oldValue: string | 
       break;
     case "name":
       if (oldValue !== value) noteNameChange(el, localName, oldValue, value);
+      break;
+    case "form":
+      if (oldValue !== value) {
+        el.doc[$formControlsVersion]++;
+        if ((el.flags & F_PARSER_FORM) !== 0 && isListed(el)) clearParserAssociation(el);
+        if ((el.flags & F_PAST_NAMES) !== 0) checkNamedOwner(el);
+      }
       break;
   }
 }

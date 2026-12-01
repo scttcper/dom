@@ -4,10 +4,16 @@
  *
  * Specs:
  *   DOM §4.2.6 querySelectorAll — https://dom.spec.whatwg.org/#dom-parentnode-queryselectorall
- *   DOM §4.9 Element.matches — https://dom.spec.whatwg.org/#dom-element-matches
+ *   DOM §4.2.6 querySelector — https://dom.spec.whatwg.org/#dom-parentnode-queryselector
+ *   DOM §4.2.6 scope-match a selectors string — https://dom.spec.whatwg.org/#scope-match-a-selectors-string
+ *   DOM §4.9 Element.matches / closest — https://dom.spec.whatwg.org/#dom-element-matches,
+ *     https://dom.spec.whatwg.org/#dom-element-closest
+ *   Selectors 4 §6 attribute selectors — https://drafts.csswg.org/selectors-4/#attribute-selectors
+ *   Selectors 4 §3.3 selector lists — https://drafts.csswg.org/selectors-4/#grouping
  *   Selectors 4 §17 matching a selector — https://drafts.csswg.org/selectors-4/#match-a-selector-against-an-element
  *   Selectors 4 §16 combinators — https://drafts.csswg.org/selectors-4/#combinators
  *   HTML §4.16.2 case-sensitivity of selectors — https://html.spec.whatwg.org/#case-sensitivity-of-selectors
+ *   HTML §4.16.3 pseudo-classes — https://html.spec.whatwg.org/#pseudo-classes
  *
  * Sources of the techniques: WebKit SelectorFilter (ancestor hashes,
  * https://github.com/WebKit/WebKit/blob/main/Source/WebCore/css/SelectorFilter.h), WebKit
@@ -349,6 +355,24 @@ describe("differential: the same selectors on jsdom", () => {
     ":is(h2,p).label,div",
     "ul li:not(.odd), a",
     "#app :is(span,button)",
+    // Type selectors, namespaces and selector lists (Element.matches / closest cases below).
+    "h1, h2, h3",
+    'button, h2, [role="heading"]',
+    "body > div, main > div, aside > div",
+    "DIV",
+    "Main span",
+    "|div",
+    "*|div",
+    "div::before",
+    "div:nth-child(2)",
+    // Attribute names and values (attribute selectors cases below).
+    '[ROLE~="heading"]',
+    '[role~=""]',
+    '[role~="heading x"]',
+    '[class~="item"]',
+    '[type="TEXT"]',
+    '[type="text" s]',
+    '[TYPE="CHECKBOX" i]',
   ];
   test.each(selectors)("%s", (sel) => {
     const jsdom = new JSDOM(`<!doctype html><body>${fixture}</body>`).window.document;
@@ -361,5 +385,183 @@ describe("differential: the same selectors on jsdom", () => {
     for (const el of jsdom.querySelectorAll('[id]:not([id=""])')) {
       expect([el.id, ours.getElementById(el.id).matches(sel)]).toEqual([el.id, el.matches(sel)]);
     }
+  });
+});
+
+describe("Element.matches() and closest() — https://dom.spec.whatwg.org/#dom-element-matches", () => {
+  test("type selectors match HTML elements in any ASCII case and other elements only as written; |type needs a null namespace; pseudo-elements never match; repeated calls agree (https://dom.spec.whatwg.org/#dom-element-closest, https://html.spec.whatwg.org/#case-sensitivity-of-selectors)", () => {
+    const win = createWindow({ html: "<!doctype html><body></body>" });
+    const d = win.document as AnyEl;
+
+    const div = d.createElement("div");
+    const span = d.createElement("span");
+    const upperHtmlDiv = d.createElementNS("http://www.w3.org/1999/xhtml", "DIV");
+    const custom = d.createElement("x-widget");
+    const svg = d.createElementNS("http://www.w3.org/2000/svg", "svg");
+    const svgDiv = d.createElementNS("http://www.w3.org/2000/svg", "div");
+    const svgUpperDiv = d.createElementNS("http://www.w3.org/2000/svg", "DIV");
+    d.body.append(div, span, upperHtmlDiv, custom, svg, svgDiv, svgUpperDiv);
+
+    // Warm the query cache and test repeated matches() calls across element kinds.
+    for (let pass = 0; pass < 2; pass++) {
+      expect(div.matches("div")).toBe(true);
+      expect(div.matches("DIV")).toBe(true);
+      expect(span.matches("div")).toBe(false);
+      expect(upperHtmlDiv.matches("div")).toBe(false);
+      expect(upperHtmlDiv.matches("DIV")).toBe(false);
+      expect(custom.matches("div")).toBe(false);
+      expect(custom.matches("x-widget")).toBe(true);
+      expect(svgDiv.matches("div")).toBe(true);
+      expect(svgDiv.matches("DIV")).toBe(false);
+      expect(svgUpperDiv.matches("DIV")).toBe(true);
+      expect(svgUpperDiv.matches("div")).toBe(false);
+
+      // Explicit null namespace vs wildcard namespace.
+      expect(div.matches("|div")).toBe(false);
+      expect(div.matches("*|div")).toBe(true);
+
+      // Pseudo-elements never match DOM queries.
+      expect(div.matches("div::before")).toBe(false);
+      expect(div.closest("div::before")).toBeNull();
+
+      // Shared subject tag across selector lists.
+      expect(div.matches("body > div, main > div")).toBe(true);
+      expect(span.matches("body > div, main > div")).toBe(false);
+      expect(svgDiv.matches("body > div, main > div")).toBe(true);
+      expect(svgUpperDiv.matches("body > div, main > div")).toBe(false);
+
+      // :scope and :nth-child bypass matchFn and remain accurate across calls.
+      expect(div.matches(":scope")).toBe(true);
+      expect(div.matches(":scope div")).toBe(false);
+      expect(div.matches("div:nth-child(1)")).toBe(true);
+      expect(span.matches("div:nth-child(1)")).toBe(false);
+    }
+  });
+});
+
+describe("attribute selectors — https://drafts.csswg.org/selectors-4/#attribute-selectors", () => {
+  test("names are lowercased for HTML elements only, [type] values compare ASCII case-insensitively on HTML elements only, ~= matches one whitespace-separated token, and [style] sees the serialized inline style (https://html.spec.whatwg.org/#case-sensitivity-of-selectors)", () => {
+    const win = createWindow({ html: "<!doctype html><body></body>" });
+    const d = win.document as AnyEl;
+
+    const btn = d.createElement("button");
+    btn.setAttribute("role", "  button\tmenuitem  ");
+    btn.setAttribute("aria-label", "Save");
+    btn.setAttribute("data-testid", "save-btn");
+    btn.setAttribute("type", "SUBMIT");
+    btn.style.color = "red";
+
+    const plain = d.createElement("div");
+
+    const svgEl = d.createElementNS("http://www.w3.org/2000/svg", "rect");
+    svgEl.setAttribute("ARIA-LABEL", "Upper");
+    svgEl.setAttribute("TYPE", "SUBMIT");
+    svgEl.setAttribute("role", "img presentation");
+
+    d.body.append(btn, plain, svgEl);
+
+    // OP_EXISTS & OP_EQUALS with prefix flags
+    expect(d.querySelectorAll("[aria-label]")).toHaveLength(1);
+    expect(d.querySelectorAll('[aria-label="Save"]')[0]).toBe(btn);
+    expect(d.querySelectorAll('[data-testid="save-btn"]')[0]).toBe(btn);
+    expect(plain.matches("[aria-label]")).toBe(false);
+    expect(plain.matches('[data-testid="save-btn"]')).toBe(false);
+
+    // Uppercase selector names: HTML lowercases, SVG stays case-sensitive.
+    expect(btn.matches('[ARIA-LABEL="Save"]')).toBe(true);
+    expect(plain.matches('[ARIA-LABEL="Save"]')).toBe(false);
+    expect(svgEl.matches('[ARIA-LABEL="Upper"]')).toBe(true);
+    expect(svgEl.matches('[aria-label="Upper"]')).toBe(false);
+
+    // VC_HTML (type is ASCII case-insensitive in HTML, case-sensitive in SVG)
+    expect(btn.matches('[type="submit"]')).toBe(true);
+    expect(btn.matches('[type="SUBMIT"]')).toBe(true);
+    expect(svgEl.matches('[TYPE="SUBMIT"]')).toBe(true);
+    expect(svgEl.matches('[TYPE="submit"]')).toBe(false);
+    expect(svgEl.matches('[TYPE="submit" i]')).toBe(true);
+
+    // OP_INCLUDES (~=) with whitespace, single-token, empty, and whitespace-containing values
+    expect(btn.matches('[role~="button"]')).toBe(true);
+    expect(btn.matches('[role~="menuitem"]')).toBe(true);
+    expect(btn.matches('[role~="but"]')).toBe(false);
+    expect(btn.matches('[role~=""]')).toBe(false);
+    expect(btn.matches('[role~="button menuitem"]')).toBe(false);
+    expect(svgEl.matches('[role~="presentation"]')).toBe(true);
+    expect(plain.matches('[role~="button"]')).toBe(false);
+
+    // Lazy F_STYLE_DIRTY must sync before attribute value selectors match.
+    expect(btn.matches('[style="color: red;"]')).toBe(true);
+    expect(btn.matches('[style="COLOR: RED;" i]')).toBe(true);
+    expect(btn.matches('[style~="red;"]')).toBe(true);
+    expect(d.querySelector('[style="color: red;"]')).toBe(btn);
+  });
+});
+
+describe("selector lists — https://drafts.csswg.org/selectors-4/#grouping", () => {
+  test("an element matches a list when it matches any member, HTML or SVG; :focus and :disabled rules in a list apply and stop applying with the state (https://html.spec.whatwg.org/#pseudo-classes)", () => {
+    const win = createWindow({
+      html: `<!doctype html>
+        <style>
+          :disabled.target { color: rgb(255, 0, 0); }
+          :focus.focusable { color: rgb(0, 128, 0); }
+        </style>
+        <body>
+          <button id="b" class="target focusable">OK</button>
+          <h1 id="h">Title</h1>
+          <svg id="s"><rect id="r" role="heading"></rect></svg>
+        </body>`,
+    });
+    const d = win.document as AnyEl;
+    const b = d.getElementById("b");
+    const h = d.getElementById("h");
+    const r = d.getElementById("r");
+
+    // tagDispatch variants (bare-only, bare + single rest, bucketed + single rest)
+    expect(h.matches("h1, h2, h3")).toBe(true);
+    expect(b.matches("h1, h2, h3")).toBe(false);
+    expect(h.matches('*[role~="heading"], h1, h2')).toBe(true);
+    expect(r.matches('*[role~="heading"], h1, h2')).toBe(true);
+    expect(b.matches('*[role~="heading"], h1, h2')).toBe(false);
+    expect(b.matches('button.target, h1, [role="heading"]')).toBe(true);
+    expect(r.matches('button.target, h1, [role="heading"]')).toBe(true);
+
+    // Volatile pseudo-class reordered after static class still invalidates computed styles.
+    expect(win.getComputedStyle(b).color).not.toBe("rgb(0, 128, 0)");
+    b.focus();
+    expect(win.getComputedStyle(b).color).toBe("rgb(0, 128, 0)");
+    b.blur();
+    expect(win.getComputedStyle(b).color).not.toBe("rgb(0, 128, 0)");
+
+    b.disabled = true;
+    expect(win.getComputedStyle(b).color).toBe("rgb(255, 0, 0)");
+    b.className = "";
+    expect(win.getComputedStyle(b).color).not.toBe("rgb(255, 0, 0)");
+  });
+});
+
+describe("querySelector — https://dom.spec.whatwg.org/#dom-parentnode-queryselector", () => {
+  test("an ID compound finds elements of the root's own tree only (shadow-tree IDs from the shadow root, not the document), also after the document's IDs are replaced in bulk (https://dom.spec.whatwg.org/#scope-match-a-selectors-string)", () => {
+    const win = createWindow({ html: "<!doctype html><body><div id='app'></div></body>" });
+    const d = win.document as AnyEl;
+    const app = d.getElementById("app");
+
+    // Query with idRoot before and after bulk churn.
+    const host = d.createElement("section");
+    const sr = host.attachShadow({ mode: "open" });
+    sr.innerHTML = '<div id="only-shadow"><span class="inner"></span></div>';
+    app.append(host);
+
+    expect(d.querySelector("#only-shadow .inner")).toBeNull();
+    expect(sr.querySelector("#only-shadow .inner")).not.toBeNull();
+
+    for (let i = 0; i < 60; i++) {
+      const row = d.createElement("div");
+      row.id = `r-${i}`;
+      row.innerHTML = `<span class="v">${i}</span>`;
+      app.append(row);
+    }
+    expect(d.querySelector("#r-42 .v").textContent).toBe("42");
+    app.replaceChildren();
+    expect(d.querySelector("#r-42 .v")).toBeNull();
   });
 });

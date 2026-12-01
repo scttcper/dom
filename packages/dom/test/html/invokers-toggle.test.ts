@@ -177,6 +177,68 @@ describe("popover hiding and removal — https://html.spec.whatwg.org/#the-popov
     expect([p.matches(":popover-open"), log]).toEqual([false, []]);
   });
 
+  /** Every way of showing a popover runs the same show popover algorithm (https://html.spec.whatwg.org/#show-popover). */
+  const openers = [
+    { via: "showPopover()", invoker: "", open: () => $("p").showPopover() },
+    { via: "togglePopover()", invoker: "", open: () => $("p").togglePopover() },
+    {
+      via: "a popovertarget button",
+      invoker: "<button id=b popovertarget=p>Open</button>",
+      open: () => $("b").click(),
+    },
+    {
+      via: "a popovertargetaction=show button",
+      invoker: "<button id=b popovertarget=p popovertargetaction=show>Open</button>",
+      open: () => $("b").click(),
+    },
+    {
+      via: "a popovertargetaction=toggle button",
+      invoker: "<button id=b popovertarget=p popovertargetaction=toggle>Open</button>",
+      open: () => $("b").click(),
+    },
+    {
+      via: "a command=show-popover button",
+      invoker: "<button id=b commandfor=p command=show-popover>Open</button>",
+      open: () => $("b").click(),
+    },
+    {
+      via: "a command=toggle-popover button",
+      invoker: "<button id=b commandfor=p command=toggle-popover>Open</button>",
+      open: () => $("b").click(),
+    },
+  ];
+
+  test.each(openers)(
+    "removing steps hide a popover shown by $via; reinserting it leaves it hidden (https://html.spec.whatwg.org/multipage/infrastructure.html#html-element-removing-steps)",
+    ({ invoker, open }) => {
+      doc.body.innerHTML = `${invoker}<div id=p popover>Contents</div>`;
+      const p = $("p");
+      open();
+      const shown = p.matches(":popover-open");
+      p.remove();
+      const removed = p.matches(":popover-open");
+      doc.body.append(p);
+      expect([shown, removed, p.matches(":popover-open"), isInTopLayer(p[$impl])]).toEqual([true, false, false, false]);
+    },
+  );
+
+  test.each(
+    openers.flatMap((o) => [
+      { ...o, change: "removed", mutate: (p: any) => p.removeAttribute("popover") },
+      { ...o, change: "set to manual", mutate: (p: any) => p.setAttribute("popover", "manual") },
+    ]),
+  )(
+    "popover attribute change steps hide a popover shown by $via when its attribute is $change (https://html.spec.whatwg.org/#the-popover-attribute:concept-element-attributes-change-ext)",
+    ({ invoker, open, mutate }) => {
+      doc.body.innerHTML = `${invoker}<div id=p popover>Contents</div>`;
+      const p = $("p");
+      open();
+      const shown = p.matches(":popover-open");
+      mutate(p);
+      expect([shown, p.matches(":popover-open"), isInTopLayer(p[$impl])]).toEqual([true, false, false]);
+    },
+  );
+
   test("hiding a popover that contains the focused element restores focus to the previously focused element (https://html.spec.whatwg.org/#previously-focused-element)", () => {
     doc.body.innerHTML = `<button id=b>b</button><div id=p popover><input id=i autofocus></div>`;
     $("b").focus();

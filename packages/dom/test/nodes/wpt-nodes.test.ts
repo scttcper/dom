@@ -103,7 +103,6 @@ defineWPTDirectory(
   "dom/nodes/moveBefore",
   {
     "Node-moveBefore.html": IFRAMES,
-    "moveBefore-id-map.html": "named access on the window for elements moved into a shadow root (window area)",
   },
   {},
 );
