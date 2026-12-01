@@ -247,16 +247,15 @@ function reportToHost(error: unknown): void {
  * jsdom's "Not implemented" diagnostics (navigation, window.alert, form submission, ...; only
  * under the jsdom profiles, @ctrl/dom window/not-implemented.ts), forwarded to the test file's
  * console as jest-environment-jsdom does: with jsdom 26 (`sendTo` omitting jsdom errors, then
- * its "jsdomError" listener) once, as the Error; with jsdom 27+ (`forwardTo`, then the same
- * listener) as `error.stack`, then as the Error.
+ * its "jsdomError" listener) once, as the Error; with jsdom 27+ (`forwardTo`, which prints
+ * `error.message`, then the same listener) as the message alone, then as the Error.
  * https://github.com/jestjs/jest/blob/v30.4.1/packages/jest-environment-jsdom-abstract/src/index.ts
+ * https://github.com/jsdom/jsdom/blob/30.1.3/lib/jsdom/virtual-console.js (forwardTo)
  */
-function forwardNotImplemented(
-  global: Record<PropertyKey, unknown>,
-): (error: Error & { detail?: unknown }, compat: string) => void {
+function forwardNotImplemented(global: Record<PropertyKey, unknown>): (error: Error, compat: string) => void {
   return (error, compat) => {
     const console = global.console as Console;
-    if (compat !== "jsdom-26") console.error(error.stack, error.detail);
+    if (compat !== "jsdom-26") console.error(error.message);
     console.error(error);
   };
 }

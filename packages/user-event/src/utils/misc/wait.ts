@@ -28,12 +28,22 @@
 // render that runs past React's 5 ms slice (a busy machine) continues in an immediate queued
 // behind ours, so after either wait user-event yields again while immediates other than the
 // clock's own are queued, up to MAX_YIELD_HOPS (upstream's 1 ms timer can lose that race too).
+// That is only for work our own action started: immediates that were already queued when the
+// wait first looked (after the microtasks queued so far), with none left over by the previous
+// wait of the same API call. Immediates queued before the call's first action or left over by an
+// earlier wait, and those a timer or I/O that fired during the wait queued (a mocked response or
+// TanStack Query's notification starting React's render → effect → render chain), are someone
+// else's: a wait lets them run only for the millisecond upstream's timer would, measured in real
+// time from the start of the wait. Otherwise the whole chain ran between two actions that
+// upstream separates by about one step of it.
 
 import {
   immediatesPending,
   isClockTimer,
+  realNow,
   skipIdleTime,
   yieldZeroDelay,
+  type YieldEnd,
 } from '../../ctrl-dom.ts'
 import {type Instance} from '../../setup/index.ts'
 
@@ -70,12 +80,19 @@ function resolveOnImmediate(resolve: () => void) {
 }
 
 /** Active (ref'ed) timeouts and intervals in this process. */
+/** Queued immediates as of the last countTimeouts() (yieldAndSettle's first look on real timers). */
+let immediatesCounted = 0
+
 function countTimeouts(): number {
   const resources = process.getActiveResourcesInfo()
   let n = 0
+  let immediates = 0
   for (let i = 0; i < resources.length; i++) {
-    if (resources[i] === 'Timeout') n++
+    const type = resources[i]
+    if (type === 'Timeout') n++
+    else if (type === 'Immediate') immediates++
   }
+  immediatesCounted = immediates
   return n
 }
 
@@ -283,8 +300,20 @@ if (typeof globalThis.setImmediate === 'function') {
   observeTimerGlobals()
 }
 
-/** Start of an API call: re-install the observers if something replaced the timer globals. */
+/**
+ * Whether the last wait of the current API call left none of others' immediates queued, so
+ * those the next wait finds queued when it first looks were queued by our action since
+ * (yieldAndSettle). False at the start of each call: what is queued before its first action is
+ * not ours.
+ */
+let settled = false
+
+/**
+ * Start of an API call: re-install the observers if something replaced the timer globals, and
+ * count what is queued as not ours (settled).
+ */
 export function markTimers(config: Instance['config']) {
+  settled = false
   if (config.delay === 0 && config.advanceTimers === defaultAdvanceTimers) {
     observeTimerGlobals()
   }
@@ -335,24 +364,46 @@ export function yieldBetweenActions(
 }
 
 async function yieldAndSettle(config: Instance['config']) {
+  // Others' immediates are our action's work when the previous wait of the call left none and
+  // they were queued when this one first looked, before a timer could fire during it.
+  let ours = false
+  // Real time the wait began (realNow: the clock replaces performance.now). -Infinity: the
+  // millisecond upstream's timer stands for is already over when the wait ends.
+  let start = -Infinity
   const clockZeroDelay =
     realTimersAtZeroDelay(config) && isClockTimer(globalThis.setTimeout)
   if (clockZeroDelay) {
-    const tookRealTurn = await new Promise<boolean>(resolve =>
-      yieldZeroDelay(resolve),
-    )
-    if (!tookRealTurn) return
+    // 0: the loop was idle; 1: ended at its timer or behind immediates queued during it;
+    // 2: behind immediates queued when it first looked (YieldEnd, @ctrl/dom window/clock.ts).
+    const end = await new Promise<YieldEnd>(resolve => yieldZeroDelay(resolve))
+    if (end === 0) {
+      settled = true
+      return
+    }
+    ours = settled && end === 2
+    // yieldZeroDelay let others' immediates run until its millisecond had passed, or ended at
+    // its 0 ms timer's place among the clock's timers: where upstream's timer would have fired.
   } else if (canYieldWithImmediate(config)) {
+    // canYieldWithImmediate counted the queued immediates (untrackedTimeouts) just now.
+    ours = settled && immediatesCounted !== 0
+    if (!ours) start = realNow()
     await new Promise<void>(resolveOnImmediate)
   } else {
+    ours = settled && realTimersAtZeroDelay(config) && immediatesPending()
     await wait(config)
     if (timerGlobalsObserved() && !isClockTimer(globalThis.setTimeout))
       untrackedBaseline = untrackedTimeouts()
   }
-  // After either wait: upstream's 1 ms timer can also fire before a busy render's continuation.
+  // After either wait: upstream's 1 ms timer can also fire before a busy render's continuation,
+  // which we wait for when it is ours.
   if (realTimersAtZeroDelay(config)) {
-    for (let hop = 0; hop < MAX_YIELD_HOPS && immediatesPending(); hop++) {
+    for (let hop = 0; immediatesPending(); hop++) {
+      if (hop === MAX_YIELD_HOPS || (!ours && realNow() - start >= 1)) {
+        settled = false
+        return
+      }
       await new Promise<void>(resolveOnImmediate)
     }
+    settled = true
   }
 }

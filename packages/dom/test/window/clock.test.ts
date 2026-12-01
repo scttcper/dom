@@ -33,6 +33,10 @@ import {
   queueUserAgentTask,
   skipZeroDelayWait,
   yieldZeroDelay,
+  YIELD_BEHIND_IMMEDIATES,
+  YIELD_IDLE,
+  YIELD_TIMER,
+  type YieldEnd,
 } from "../../src/window/clock.ts";
 
 type G = {
@@ -458,7 +462,7 @@ describe("yieldZeroDelay: a 0 ms timer's wait without the timer — https://html
     const end = performance.now() + ms;
     while (performance.now() < end);
   };
-  const wait = () => new Promise<boolean>((resolve) => yieldZeroDelay(resolve));
+  const wait = () => new Promise<YieldEnd>((resolve) => yieldZeroDelay(resolve));
 
   test("yieldZeroDelay flushes due user-agent tasks inline and falls back for due app timers", async () => {
     const g = setup(true);
@@ -469,14 +473,14 @@ describe("yieldZeroDelay: a 0 ms timer's wait without the timer — https://html
     });
     // Whether this wait took a real event-loop turn depends on how long ago the loop last turned
     // and on what else the process has open: only the order is the clock's to decide.
-    await new Promise<boolean>((resolve) => yieldZeroDelay(resolve));
+    await new Promise<YieldEnd>((resolve) => yieldZeroDelay(resolve));
     expect(order).toEqual(["ua", "ua-micro"]);
 
     // With a due app setTimeout(0), yieldZeroDelay refuses to inline-flush and invokes onFallback.
     let fallbackCalled = false;
     let appTimerRan = false;
     g.setTimeout(() => (appTimerRan = true), 0);
-    const skippedWithApp = await new Promise<boolean>((resolve) =>
+    const skippedWithApp = await new Promise<unknown>((resolve) =>
       yieldZeroDelay(resolve, () => {
         fallbackCalled = true;
         resolve(false);
@@ -492,10 +496,10 @@ describe("yieldZeroDelay: a 0 ms timer's wait without the timer — https://html
   test("yieldZeroDelay runs a due user-agent task after a microtask that a tick queued, as a task of its own would", async () => {
     setup(true);
     // The first wait on a clock takes a real event-loop turn; the one after it is the turnless kind.
-    await new Promise<boolean>((resolve) => yieldZeroDelay(resolve));
+    await new Promise<YieldEnd>((resolve) => yieldZeroDelay(resolve));
     const order: string[] = [];
     queueUserAgentTask(() => order.push("task"));
-    const waited = new Promise<boolean>((resolve) => yieldZeroDelay(resolve));
+    const waited = new Promise<YieldEnd>((resolve) => yieldZeroDelay(resolve));
     // Queued after the wait began, so its tick is behind the wait's own.
     queueMicrotask(() => process.nextTick(() => queueMicrotask(() => order.push("microtask"))));
     await waited;
@@ -533,7 +537,7 @@ describe("yieldZeroDelay: a 0 ms timer's wait without the timer — https://html
       order.push("immediate");
       skippedInImmediate = clock.skipped;
     });
-    await new Promise<boolean>((resolve) =>
+    await new Promise<unknown>((resolve) =>
       yieldZeroDelay(resolve, () => {
         fellBack = true;
         resolve(true);
@@ -681,11 +685,11 @@ describe("yieldZeroDelay: a 0 ms timer's wait without the timer — https://html
     let fallbacks = 0;
     setImmediate(() => order.push("imm"));
     const waitOne = (label: string) =>
-      new Promise<boolean>((resolve) =>
+      new Promise<unknown>((resolve) =>
         yieldZeroDelay(
-          (tookFallback) => {
+          (end) => {
             order.push(label);
-            resolve(tookFallback);
+            resolve(end);
           },
           () => {
             fallbacks++;
@@ -695,7 +699,7 @@ describe("yieldZeroDelay: a 0 ms timer's wait without the timer — https://html
       );
     const results = await Promise.all([waitOne("w1"), waitOne("w2")]);
     expect(order).toEqual(["imm", "w1", "w2"]);
-    expect(results).toEqual([false, false]);
+    expect(results).toEqual([YIELD_IDLE, YIELD_IDLE]);
     expect(fallbacks).toBe(0);
     expect(clock.yieldImmediates).toBe(0);
   });
@@ -724,7 +728,7 @@ describe("yieldZeroDelay: a 0 ms timer's wait without the timer — https://html
     }
   });
 
-  test("behind an immediate that reschedules itself and works 2 ms each time, a wait ends after one callback, where its 0 ms timer would have fired, and reports immediates left", async () => {
+  test("behind an immediate that reschedules itself and works 2 ms each time, a wait ends after one callback, where its 0 ms timer would have fired, and reports immediates queued since before it", async () => {
     setup(true);
     let callbacks = 0;
     const work = () => {
@@ -734,9 +738,9 @@ describe("yieldZeroDelay: a 0 ms timer's wait without the timer — https://html
     };
     let handle = setImmediate(work);
     onTestFinished(() => clearImmediate(handle));
-    const immediatesLeft = await wait();
+    const end = await wait();
     expect(callbacks).toBe(1);
-    expect(immediatesLeft).toBe(true);
+    expect(end).toBe(YIELD_BEHIND_IMMEDIATES);
   });
 
   test("behind an immediate that reschedules itself, a wait follows it for its millisecond of real time, then ends without falling back to a timer", async () => {
@@ -750,7 +754,7 @@ describe("yieldZeroDelay: a 0 ms timer's wait without the timer — https://html
     onTestFinished(() => clearImmediate(handle));
     let fellBack = false;
     const start = performance.now();
-    const immediatesLeft = await new Promise<boolean>((resolve) =>
+    const end = await new Promise<unknown>((resolve) =>
       yieldZeroDelay(resolve, () => {
         fellBack = true;
         resolve(true);
@@ -758,7 +762,7 @@ describe("yieldZeroDelay: a 0 ms timer's wait without the timer — https://html
     );
     expect(performance.now() - start).toBeGreaterThanOrEqual(1);
     expect(fellBack).toBe(false);
-    expect(immediatesLeft).toBe(true);
+    expect(end).toBe(YIELD_BEHIND_IMMEDIATES);
     expect(callbacks).toBeGreaterThan(0);
     expect(installed!.clock.yieldWaiters).toEqual([]);
   });
@@ -791,6 +795,109 @@ describe("yieldZeroDelay: a 0 ms timer's wait without the timer — https://html
       expect(g.Date.now() - date).toBeGreaterThanOrEqual(1);
     },
   );
+
+  /**
+   * Timers `a` and `b` fall due together, so firing `a` queues the clock's continuation immediate
+   * for `b`. `a` runs `body` (given `b`'s handle) after 2 ms of work, so a wait begun there takes
+   * an event-loop turn (MAX_TURNLESS_MS); the order is returned once every timer has run.
+   */
+  async function inTimerWithContinuationQueued(g: G, body: (order: string[], b: unknown) => void) {
+    const order: string[] = [];
+    let b: unknown;
+    await new Promise<void>((done) => {
+      g.setTimeout(() => {
+        stall(2);
+        body(order, b);
+        g.setTimeout(() => done(), 5);
+      }, 5);
+      b = g.setTimeout(() => order.push("b"), 5);
+    });
+    return order;
+  }
+
+  test("a 0 ms timer set after the wait began ends after it, also when the clock's continuation immediate is queued ahead of the wait's turn (its place among timers: https://html.spec.whatwg.org/#run-steps-after-a-timeout)", async () => {
+    // Downstream regression (Sentry's issuesQuery.spec): RTL's asyncWrapper drain ended after a
+    // TanStack Query notification timer set after it began, so findByRole returned an extra render late.
+    const g = setup(true);
+    const order = await inTimerWithContinuationQueued(g, (order, b) => {
+      g.clearTimeout(b);
+      void wait().then(() => void order.push("wait over"));
+      queueMicrotask(() => g.setTimeout(() => order.push("later timer"), 0));
+    });
+    expect(order).toEqual(["wait over", "later timer"]);
+    expect(installed!.clock.yieldWaiters).toEqual([]);
+  });
+
+  test("a timer due before the wait began still runs first when the continuation is queued", async () => {
+    const g = setup(true);
+    const order = await inTimerWithContinuationQueued(g, (order) => {
+      void wait().then(() => void order.push("wait over"));
+      queueMicrotask(() => g.setTimeout(() => order.push("later timer"), 0));
+    });
+    expect(order).toEqual(["b", "wait over", "later timer"]);
+  });
+
+  test("two waits and a 0 ms timer set between them end in the order they began", async () => {
+    const g = setup(true);
+    const order = await inTimerWithContinuationQueued(g, (order, b) => {
+      g.clearTimeout(b);
+      void wait().then(() => void order.push("first wait"));
+      g.setTimeout(() => order.push("timer"), 0);
+      void wait().then(() => void order.push("second wait"));
+    });
+    expect(order).toEqual(["first wait", "timer", "second wait"]);
+    expect(installed!.clock.yieldWaiters).toEqual([]);
+  });
+
+  test("a wait reports whose immediates may be queued when it ends: YIELD_TIMER for those a timer firing during it queued (a mocked response starting React's render chain), YIELD_BEHIND_IMMEDIATES for those queued when it first looked", async () => {
+    // Downstream regression (Sentry's settingsNavigationTour.spec and tempest/index.spec):
+    // user-event yields for the second kind only, as React work its own action started.
+    const g = setup(true);
+    const stop: unknown[] = [];
+    onTestFinished(() => stop.forEach((handle) => clearImmediate(handle as never)));
+    const chain = () => void stop.push(setImmediate(chain));
+    g.setTimeout(chain, 0);
+    stall(2);
+    const afterTimer = await wait();
+    stop.forEach((handle) => clearImmediate(handle as never));
+    stop.length = 0;
+    chain();
+    const behindImmediates = await wait();
+    expect([afterTimer, behindImmediates]).toEqual([YIELD_TIMER, YIELD_BEHIND_IMMEDIATES]);
+  });
+
+  test("a wait that took a real turn with nothing queued and finds nothing queued after it reports YIELD_IDLE", async () => {
+    const g = setup(true);
+    let end: YieldEnd | undefined;
+    await new Promise<void>((done) => {
+      g.setTimeout(() => {
+        stall(2);
+        void wait().then((value) => {
+          end = value;
+          done();
+        });
+      }, 5);
+    });
+    expect(end).toBe(YIELD_IDLE);
+  });
+
+  test("a wait begun before clearAll() (the next file's reset) never ends, also once it has taken a turn", async () => {
+    const g = setup(true);
+    const clock = installed!.clock;
+    let ended = false;
+    await new Promise<void>((done) => {
+      g.setTimeout(() => {
+        stall(2);
+        void wait().then(() => (ended = true));
+        // An immediate queued behind the wait's turn: the wait takes another turn behind it.
+        queueMicrotask(() => process.nextTick(() => setImmediate(() => clock.clearAll())));
+        setImmediate(() => setImmediate(done));
+      }, 5);
+    });
+    await sleep(g, 5);
+    expect(ended).toBe(false);
+    expect(clock.size).toBe(0);
+  });
 
   test("a wait that spent 3 ms behind an immediate lets no more time pass on the clock: its millisecond went by in real time", async () => {
     setup(true);
