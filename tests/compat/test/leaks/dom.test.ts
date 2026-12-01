@@ -5,7 +5,8 @@
  * Specs: ECMAScript WeakRef liveness (https://tc39.es/ecma262/#sec-weak-ref-objects);
  * HTML window.close() (https://html.spec.whatwg.org/#dom-window-close) — @ctrl/dom closes the
  * window for good (docs/deviations.md), cancelling its animation frames, idle callbacks and tasks;
- * DOM remove (https://dom.spec.whatwg.org/#concept-node-remove); CSSOM adoptedStyleSheets
+ * DOM remove (https://dom.spec.whatwg.org/#concept-node-remove); DOM remove an event listener
+ * (https://dom.spec.whatwg.org/#remove-an-event-listener); CSSOM adoptedStyleSheets
  * (https://drafts.csswg.org/cssom/#dom-documentorshadowroot-adoptedstylesheets).
  */
 import { assert, describe, expect, onTestFinished, test, vi } from "vitest";
@@ -33,7 +34,7 @@ import {
   type ShadowRoot,
   type Window,
 } from "@ctrl/dom";
-import { $css } from "@ctrl/dom/internal";
+import { $css, listenerCount } from "@ctrl/dom/internal";
 import { queryAllByLabelText } from "@ctrl/dom/testing-library";
 import { activeObservers, subtreeObservers } from "../../../../packages/dom/src/observers/queue.ts";
 import { Tracker, collectGarbage, heapSlope } from "./gc.ts";
@@ -973,6 +974,87 @@ describe("adoptedStyleSheets — https://drafts.csswg.org/cssom/#dom-documentors
     } finally {
       w.close();
     }
+  });
+});
+
+// listeners.ts indexes a chain that grows past 64 listeners and drops the index once it is down to
+// 16: LONG is comfortably past the first.
+const LONG = 100;
+
+describe("removeEventListener() and abort steps on an indexed chain — https://dom.spec.whatwg.org/#remove-an-event-listener", () => {
+  test("a callback removed from the middle of an indexed chain is collectable with its closure while the chain stays indexed", async () => {
+    const w = createWindow();
+    const tracker = new Tracker();
+    const live = w.document.body!;
+    const kept = Array.from({ length: LONG }, () => () => {});
+    (() => {
+      const removed = Array.from({ length: 10 }, (_, i) => {
+        const state = tracker.track("removed closure state", { i });
+        return tracker.track("removed callback", () => state);
+      });
+      for (const fn of kept.slice(0, LONG / 2)) live.addEventListener("mouseup", fn);
+      for (const fn of removed) live.addEventListener("mouseup", fn);
+      for (const fn of kept.slice(LONG / 2)) live.addEventListener("mouseup", fn);
+      for (const fn of removed) live.removeEventListener("mouseup", fn);
+    })();
+    // Far above the 16 at which the index is dropped.
+    expect(listenerCount(live)).toBe(LONG);
+    expect(await tracker.alive()).toEqual({});
+    for (const fn of kept) live.removeEventListener("mouseup", fn);
+    w.close();
+  });
+
+  test("removing every listener of an indexed chain releases the callbacks and their closures", async () => {
+    const w = createWindow();
+    const tracker = new Tracker();
+    const live = w.document.body!;
+    (() => {
+      const fns = Array.from({ length: LONG }, (_, i) => {
+        const state = tracker.track("removed closure state", { i });
+        return tracker.track("removed callback", () => state);
+      });
+      for (const fn of fns) live.addEventListener("mouseup", fn);
+      for (const fn of fns) live.removeEventListener("mouseup", fn);
+    })();
+    expect(listenerCount(live)).toBe(0);
+    expect(await tracker.alive()).toEqual({});
+    w.close();
+  });
+
+  test.each([
+    { name: "one type", types: ["mouseup"] },
+    { name: "two types", types: ["click", "mouseup"] },
+  ])("a discarded target holding an indexed chain ($name) is collectable with its callbacks", async ({ types }) => {
+    const w = createWindow();
+    const tracker = new Tracker();
+    (() => {
+      const target = tracker.track("target", w.document.createElement("div"));
+      for (const type of types) {
+        for (let i = 0; i < LONG; i++) {
+          const state = tracker.track("closure state", { i });
+          target.addEventListener(type, () => state);
+        }
+      }
+    })();
+    expect(await tracker.alive()).toEqual({});
+    w.close();
+  });
+
+  test("aborting a signal releases the listeners it registered on an indexed chain and their closures", async () => {
+    const w = createWindow();
+    const tracker = new Tracker();
+    const live = w.document.body!;
+    (() => {
+      const controller = new AbortController();
+      for (let i = 0; i < LONG; i++) {
+        const state = tracker.track("aborted closure state", { i });
+        live.addEventListener("mousemove", () => state, { signal: controller.signal });
+      }
+      controller.abort();
+    })();
+    expect(listenerCount(live)).toBe(0);
+    expect(await tracker.alive()).toEqual({});
+    w.close();
   });
 });
 

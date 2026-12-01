@@ -1095,7 +1095,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [dom-eventtarget-addeventlistener](https://dom.spec.whatwg.org/#dom-eventtarget-addeventlistener) | `dom/events/EventTarget.ts` | `dom/events/EventTarget.test.ts`; WPT: `dom/events/Event-dispatch-omitted-capture.html`, `dom/events/event-handler-attribute-replace-preserves-passive.html` |
 | [dom-eventtarget-dispatchevent](https://dom.spec.whatwg.org/#dom-eventtarget-dispatchevent) | `dom/events/Event.ts`, `dom/events/EventTarget.ts` | `dom/events/dispatch.test.ts`; WPT: `dom/events/EventTarget-dispatchEvent.html` |
 | [dom-eventtarget-eventtarget](https://dom.spec.whatwg.org/#dom-eventtarget-eventtarget) | `dom/events/EventTarget.ts` | `dom/events/EventTarget.test.ts` |
-| [dom-eventtarget-removeeventlistener](https://dom.spec.whatwg.org/#dom-eventtarget-removeeventlistener) | `dom/events/EventTarget.ts`, `dom/events/listeners.ts` | `dom/events/event-path.test.ts` |
+| [dom-eventtarget-removeeventlistener](https://dom.spec.whatwg.org/#dom-eventtarget-removeeventlistener) | `dom/events/EventTarget.ts`, `dom/events/listeners.ts` | `dom/events/EventTarget.test.ts`, `dom/events/event-path.test.ts` |
 | [dom-htmlcollection-item](https://dom.spec.whatwg.org/#dom-htmlcollection-item) | `dom/collections/HTMLCollection.ts` | `dom/collections/token-lists.test.ts` |
 | [dom-htmlcollection-nameditem-key](https://dom.spec.whatwg.org/#dom-htmlcollection-nameditem-key) | `dom/collections/HTMLCollection.ts` | `dom/collections/token-lists.test.ts` |
 | [dom-mutationobserver-disconnect](https://dom.spec.whatwg.org/#dom-mutationobserver-disconnect) | `dom/observers/MutationObserver.ts` | `dom/observers/mutation-records.test.ts` |
@@ -1210,7 +1210,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [ref-for-dfn-supported-property-names](https://dom.spec.whatwg.org/#ref-for-dfn-supported-property-names) | `dom/collections/HTMLCollection.ts`, `dom/collections/NamedNodeMap.ts` | `dom/collections/collections.test.ts` |
 | [registered-observer](https://dom.spec.whatwg.org/#registered-observer) | `dom/observers/queue.ts` | `dom/observers/mutation-records.test.ts` |
 | [registered-observer-list](https://dom.spec.whatwg.org/#registered-observer-list) | `dom/observers/queue.ts` | `dom/observers/mutation-records.test.ts` |
-| [remove-an-event-listener](https://dom.spec.whatwg.org/#remove-an-event-listener) | `dom/events/listeners.ts` | `dom/events/EventTarget.test.ts` |
+| [remove-an-event-listener](https://dom.spec.whatwg.org/#remove-an-event-listener) | `dom/events/listeners.ts` | `dom/events/EventTarget.test.ts`, `compat/leaks/dom.test.ts` |
 | [retarget](https://dom.spec.whatwg.org/#retarget) | `dom/events/dispatch.ts` | `dom/events/retargeting.test.ts`, `dom/events/wpt-events.test.ts` |
 | [scope-match-a-selectors-string](https://dom.spec.whatwg.org/#scope-match-a-selectors-string) | `dom/selectors/index.ts` | `dom/selectors/engine-shortcuts.test.ts`, `dom/selectors/matching.test.ts`, `dom/selectors/wpt-query-selector-all.test.ts`; WPT: `dom/nodes/ParentNode-querySelector-namespace-tagname-attribute.html`, `dom/nodes/ParentNode-querySelectorAll-namespace.html` |
 | [set-an-existing-attribute-value](https://dom.spec.whatwg.org/#set-an-existing-attribute-value) | `dom/nodes/Node.ts` | `dom/nodes/attributes.test.ts` |

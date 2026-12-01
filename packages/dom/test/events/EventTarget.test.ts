@@ -8,14 +8,18 @@
  *   https://dom.spec.whatwg.org/#concept-flatten-options
  *   https://dom.spec.whatwg.org/#default-passive-value
  *   https://dom.spec.whatwg.org/#concept-event-listener-inner-invoke
+ *   https://dom.spec.whatwg.org/#abortsignal-abort-algorithms
  *
- * Mostly ported from WPT dom/events (links per describe block); original assertions kept.
+ * Mostly ported from WPT dom/events (links per describe block); original assertions kept. The
+ * long-chain blocks at the end are ours: they cross the length at which listeners.ts indexes a
+ * chain (CHAIN_INDEX_THRESHOLD) and drops the index again (CHAIN_INDEX_DOWNGRADE).
  */
 import { beforeEach, describe, expect, test } from "vitest";
 import { CustomEvent, Event, EventTarget, type Document, type HTMLElement, type Window } from "@ctrl/dom";
+import { listenerCount } from "@ctrl/dom/internal";
 import { setup } from "./helpers.ts";
 import { $listeners } from "../../src/keys.ts";
-import { typeIdOf } from "../../src/events/listeners.ts";
+import { typeIdOf, type ListenerType } from "../../src/events/listeners.ts";
 
 let window: Window;
 let document: Document;
@@ -840,5 +844,393 @@ describe("listener storage: compact for a few event types, indexed by type after
     expect(Array.isArray(slots) && new Set(slots.map((head) => head?.id))).toEqual(
       new Set([typeIdOf("invalid"), typeIdOf("click")]),
     );
+  });
+});
+
+// Long listener chains. listeners.ts indexes a chain that grows past 64 listeners and drops the
+// index once it is down to 16: LONG is comfortably past the first, SHORT at the second. The tests
+// assert behaviour; where dropping the index changes nothing observable, they read the layout
+// (`indexedTypes`) as the "listener storage" block above does.
+const LONG = 100;
+const SHORT = 16;
+
+const range = (start: number, end: number): number[] => Array.from({ length: end - start }, (_, i) => start + i);
+
+/** `n` listeners; the i-th records `${prefix}${i}` in `calls`. */
+function recorders(calls: string[], prefix: string, n: number): Array<(event: Event) => void> {
+  return Array.from({ length: n }, (_, i) => () => void calls.push(`${prefix}${i}`));
+}
+
+/** `recorders` as `{ handleEvent }` objects. */
+function recorderObjects(calls: string[], prefix: string, n: number): Array<{ handleEvent(event: Event): void }> {
+  return recorders(calls, prefix, n).map((handleEvent) => ({ handleEvent }));
+}
+
+/** What `recorders(calls, prefix, …)` records for `indices`, in that order. */
+function labels(prefix: string, indices: readonly number[]): string[] {
+  return indices.map((i) => `${prefix}${i}`);
+}
+
+/** The type ids whose chains on `et` carry a ChainIndex (listeners.ts `slots.chains`). */
+function indexedTypes(et: EventTarget): ListenerType[] {
+  const slots = et[$listeners] as { chains?: Map<ListenerType, unknown> } | null | undefined;
+  return [...(slots?.chains?.keys() ?? [])];
+}
+
+describe("addEventListener() on a chain past the index threshold — https://dom.spec.whatwg.org/#dom-eventtarget-addeventlistener", () => {
+  test.each([
+    { kind: "functions", make: recorders },
+    { kind: "handleEvent objects", make: recorderObjects },
+  ])(
+    "add an event listener step 5 with $kind: adding every callback again is a no-op, including the ones appended after the index was built",
+    ({ make }) => {
+      const et = new EventTarget();
+      const calls: string[] = [];
+      const callbacks = make(calls, "", LONG);
+      for (const callback of callbacks) et.addEventListener("ping", callback);
+      for (const callback of callbacks) et.addEventListener("ping", callback);
+      expect(indexedTypes(et)).toEqual([typeIdOf("ping")]);
+      expect(listenerCount(et)).toBe(LONG);
+      et.dispatchEvent(new Event("ping"));
+      expect(calls).toEqual(labels("", range(0, LONG)));
+    },
+  );
+
+  test("add an event listener step 5: one callback is a capture and a bubble listener in the same indexed chain, deduplicated and removed separately", () => {
+    const parent = document.createElement("div");
+    const child = parent.appendChild(document.createElement("span"));
+    const calls: string[] = [];
+    const callbacks = Array.from(
+      { length: LONG },
+      (_, i) => (event: Event) => void calls.push(`${i}@${event.eventPhase}`),
+    );
+    for (const callback of callbacks) parent.addEventListener("ping", callback);
+    for (const callback of callbacks) parent.addEventListener("ping", callback, true);
+    for (const callback of callbacks) parent.addEventListener("ping", callback, { capture: true });
+    for (const callback of callbacks) parent.addEventListener("ping", callback, false);
+    expect(listenerCount(parent)).toBe(2 * LONG);
+    const even = range(0, LONG).filter((i) => i % 2 === 0);
+    const odd = range(0, LONG).filter((i) => i % 2 === 1);
+    for (const i of even) parent.removeEventListener("ping", callbacks[i], true);
+    for (const i of odd) parent.removeEventListener("ping", callbacks[i]);
+    expect(listenerCount(parent)).toBe(LONG);
+    child.dispatchEvent(new Event("ping", { bubbles: true }));
+    expect(calls).toEqual([...odd.map((i) => `${i}@1`), ...even.map((i) => `${i}@3`)]);
+  });
+
+  // Adding a second type replaces a one-type target's slot array, and the fifth switches it to the
+  // indexed layout: the chain's index moves to the new array, and is dropped from it.
+  test.each([
+    { name: "a second type, removed before the chain shrinks", extra: ["a"], order: ["others", "shrink"], bare: true },
+    { name: "a second type, removed after the chain shrinks", extra: ["a"], order: ["shrink", "others"], bare: true },
+    {
+      name: "a fifth type, removed before the chain shrinks",
+      extra: ["a", "b", "c", "d"],
+      order: ["others", "shrink"],
+      bare: false,
+    },
+    {
+      name: "a fifth type, removed after the chain shrinks",
+      extra: ["a", "b", "c", "d"],
+      order: ["shrink", "others"],
+      bare: false,
+    },
+  ] as const)(
+    "the index of a long chain survives adding $name, keeps listenerCount right at each step, and is still dropped at the end",
+    ({ extra, order, bare }) => {
+      const et = new EventTarget();
+      const calls: string[] = [];
+      const pings = recorders(calls, "p", LONG);
+      for (const fn of pings) et.addEventListener("ping", fn);
+      expect(indexedTypes(et)).toEqual([typeIdOf("ping")]);
+      const others = extra.map((type) => [type, () => void calls.push(type)] as const);
+      for (const [type, fn] of others) et.addEventListener(type, fn);
+      expect(indexedTypes(et)).toEqual([typeIdOf("ping")]);
+      expect(listenerCount(et)).toBe(LONG + extra.length);
+      // The index on the new array still finds the tail and the callbacks.
+      et.removeEventListener("ping", pings[LONG - 1]);
+      expect(listenerCount(et)).toBe(LONG - 1 + extra.length);
+      et.addEventListener("ping", pings[LONG - 1]);
+      et.addEventListener("ping", pings[0]);
+      expect(listenerCount(et)).toBe(LONG + extra.length);
+      const steps = {
+        others: { run: () => others.forEach(([type, fn]) => et.removeEventListener(type, fn)), removes: extra.length },
+        shrink: {
+          run: () => pings.slice(0, LONG - SHORT).forEach((fn) => et.removeEventListener("ping", fn)),
+          removes: LONG - SHORT,
+        },
+      };
+      let count = LONG + extra.length;
+      for (const step of order) {
+        steps[step].run();
+        count -= steps[step].removes;
+        expect(listenerCount(et)).toBe(count);
+      }
+      expect(indexedTypes(et)).toEqual([]);
+      expect(Array.isArray(et[$listeners])).toBe(!bare);
+      et.dispatchEvent(new Event("ping"));
+      for (const type of extra) et.dispatchEvent(new Event(type));
+      expect(calls).toEqual(labels("p", range(LONG - SHORT, LONG)));
+    },
+  );
+});
+
+describe("removeEventListener() on an indexed chain — https://dom.spec.whatwg.org/#dom-eventtarget-removeeventlistener", () => {
+  test.each([
+    { name: "the head", removed: [0] },
+    { name: "the head, then the new head", removed: [0, 1] },
+    { name: "a middle listener", removed: [50] },
+    { name: "a middle listener, then the one after it", removed: [50, 51] },
+    { name: "a middle listener, then the one before it", removed: [51, 50] },
+    { name: "the tail", removed: [LONG - 1] },
+    { name: "the listener before the tail, then the tail", removed: [LONG - 2, LONG - 1] },
+  ])(
+    "removing $name keeps the rest in order, appends after the new tail, and lets the removed callbacks be added again",
+    ({ removed }) => {
+      const et = new EventTarget();
+      const calls: string[] = [];
+      const fns = recorders(calls, "", LONG);
+      for (const fn of fns) et.addEventListener("ping", fn);
+      for (const i of removed) et.removeEventListener("ping", fns[i]);
+      et.addEventListener("ping", () => void calls.push("late"));
+      const kept = range(0, LONG).filter((i) => !removed.includes(i));
+      expect(listenerCount(et)).toBe(kept.length + 1);
+      et.dispatchEvent(new Event("ping"));
+      expect(calls).toEqual([...labels("", kept), "late"]);
+      for (const i of removed) et.addEventListener("ping", fns[i]);
+      expect(listenerCount(et)).toBe(LONG + 1);
+      calls.length = 0;
+      et.dispatchEvent(new Event("ping"));
+      expect(calls).toEqual([...labels("", kept), "late", ...labels("", removed)]);
+    },
+  );
+
+  test("removal down to 16 listeners drops the index and the target holds the bare chain again; growing past the threshold indexes it again; removing the rest empties the target", () => {
+    const et = new EventTarget();
+    const calls: string[] = [];
+    const fns = recorders(calls, "", LONG);
+    for (const fn of fns) et.addEventListener("ping", fn);
+    expect(indexedTypes(et)).toEqual([typeIdOf("ping")]);
+    for (const fn of fns.slice(0, LONG - SHORT)) et.removeEventListener("ping", fn);
+    expect(listenerCount(et)).toBe(SHORT);
+    expect(indexedTypes(et)).toEqual([]);
+    expect(Array.isArray(et[$listeners])).toBe(false);
+    et.dispatchEvent(new Event("ping"));
+    expect(calls).toEqual(labels("", range(LONG - SHORT, LONG)));
+
+    for (const fn of fns) et.addEventListener("ping", fn);
+    expect(listenerCount(et)).toBe(LONG);
+    expect(indexedTypes(et)).toEqual([typeIdOf("ping")]);
+    calls.length = 0;
+    et.dispatchEvent(new Event("ping"));
+    expect(calls).toEqual([...labels("", range(LONG - SHORT, LONG)), ...labels("", range(0, LONG - SHORT))]);
+
+    for (const fn of fns) et.removeEventListener("ping", fn);
+    expect(listenerCount(et)).toBe(0);
+    expect(et[$listeners] ?? null).toBeNull();
+    calls.length = 0;
+    et.dispatchEvent(new Event("ping"));
+    expect(calls).toEqual([]);
+  });
+
+  test("an event handler's listener inside an indexed chain keeps its place when the handler is replaced, leaves the chain when it is set to null, and is appended when set again", () => {
+    const el = document.createElement("div") as unknown as HTMLElement & { onclick: (() => void) | null };
+    const calls: string[] = [];
+    const before = recorders(calls, "b", LONG / 2);
+    const after = recorders(calls, "a", LONG / 2);
+    for (const fn of before) el.addEventListener("click", fn);
+    el.onclick = () => void calls.push("handler 1");
+    for (const fn of after) el.addEventListener("click", fn);
+    expect(indexedTypes(el)).toEqual([typeIdOf("click")]);
+    const bs = labels("b", range(0, LONG / 2));
+    const as = labels("a", range(0, LONG / 2));
+    el.dispatchEvent(new Event("click"));
+    expect(calls).toEqual([...bs, "handler 1", ...as]);
+
+    el.onclick = () => void calls.push("handler 2");
+    calls.length = 0;
+    el.dispatchEvent(new Event("click"));
+    expect(calls).toEqual([...bs, "handler 2", ...as]);
+
+    el.onclick = null;
+    expect(listenerCount(el)).toBe(LONG);
+    calls.length = 0;
+    el.dispatchEvent(new Event("click"));
+    expect(calls).toEqual([...bs, ...as]);
+
+    el.onclick = () => void calls.push("handler 3");
+    calls.length = 0;
+    el.dispatchEvent(new Event("click"));
+    expect(calls).toEqual([...bs, ...as, "handler 3"]);
+  });
+});
+
+describe("inner invoke while a dispatch indexes a chain or drops its index — https://dom.spec.whatwg.org/#concept-event-listener-inner-invoke", () => {
+  // Listener "actor" sits after the first `actor` of `initial` listeners. When it runs it adds `add`
+  // new listeners, then removes the originals in `remove` and the new ones in `removeAdded`.
+  // Step 1 clones the list: the new listeners do not run in this dispatch, and step 2.1 skips the
+  // removed originals the dispatch has not reached yet.
+  test.each([
+    {
+      name: "the first listener adds enough to index the chain, then removes listeners after it",
+      initial: 10,
+      actor: 0,
+      add: LONG,
+      remove: [3, 7],
+      removeAdded: [0, 50, LONG - 1],
+      indexed: [typeIdOf("ping")],
+    },
+    {
+      name: "a middle listener adds enough to index the chain, then removes listeners on both sides of it",
+      initial: 10,
+      actor: 5,
+      add: LONG,
+      remove: [2, 8],
+      removeAdded: [LONG - 1],
+      indexed: [typeIdOf("ping")],
+    },
+    {
+      name: "the last listener adds enough to index the chain, then removes the first and the one before it",
+      initial: 10,
+      actor: 10,
+      add: LONG,
+      remove: [0, 9],
+      removeAdded: [0],
+      indexed: [typeIdOf("ping")],
+    },
+    {
+      name: "the first listener of an indexed chain removes all but 10 listeners after it",
+      initial: LONG,
+      actor: 0,
+      add: 3,
+      remove: range(0, LONG - 10),
+      removeAdded: [1],
+      indexed: [],
+    },
+    {
+      name: "a middle listener of an indexed chain removes listeners on both sides down to 10",
+      initial: LONG,
+      actor: LONG / 2,
+      add: 3,
+      remove: range(10, LONG),
+      removeAdded: [1],
+      indexed: [],
+    },
+    {
+      name: "the last listener of an indexed chain removes all but 10 listeners before it",
+      initial: LONG,
+      actor: LONG,
+      add: 3,
+      remove: range(5, LONG - 5),
+      removeAdded: [2],
+      indexed: [],
+    },
+  ])("$name: this dispatch runs exactly the listeners of its clone, the next one the new list", (c) => {
+    const et = new EventTarget();
+    const calls: string[] = [];
+    const originals = recorders(calls, "o", c.initial);
+    const added = recorders(calls, "n", c.add);
+    const actor = () => {
+      calls.push("actor");
+      for (const fn of added) et.addEventListener("ping", fn);
+      for (const i of c.remove) et.removeEventListener("ping", originals[i]);
+      for (const j of c.removeAdded) et.removeEventListener("ping", added[j]);
+    };
+    for (const fn of originals.slice(0, c.actor)) et.addEventListener("ping", fn);
+    et.addEventListener("ping", actor);
+    for (const fn of originals.slice(c.actor)) et.addEventListener("ping", fn);
+    const kept = (indices: number[], removed: number[]) => indices.filter((i) => !removed.includes(i));
+
+    et.dispatchEvent(new Event("ping"));
+    expect(calls).toEqual([
+      ...labels("o", range(0, c.actor)),
+      "actor",
+      ...labels("o", kept(range(c.actor, c.initial), c.remove)),
+    ]);
+    expect(indexedTypes(et)).toEqual(c.indexed);
+    expect(listenerCount(et)).toBe(c.initial - c.remove.length + 1 + c.add - c.removeAdded.length);
+
+    calls.length = 0;
+    et.dispatchEvent(new Event("ping"));
+    expect(calls).toEqual([
+      ...labels("o", kept(range(0, c.actor), c.remove)),
+      "actor",
+      ...labels("o", kept(range(c.actor, c.initial), c.remove)),
+      ...labels("n", kept(range(0, c.add), c.removeAdded)),
+    ]);
+  });
+
+  test("step 2.5: once listeners leave an indexed chain as they run, the next dispatch skips them, and their callbacks can be added again", () => {
+    const et = new EventTarget();
+    const calls: string[] = [];
+    const fns = recorders(calls, "", LONG);
+    const once = range(0, LONG).filter((i) => i % 3 === 0);
+    const kept = range(0, LONG).filter((i) => i % 3 !== 0);
+    for (const [i, fn] of fns.entries()) et.addEventListener("ping", fn, { once: i % 3 === 0 });
+    et.dispatchEvent(new Event("ping"));
+    expect(calls).toEqual(labels("", range(0, LONG)));
+    expect(listenerCount(et)).toBe(kept.length);
+    expect(indexedTypes(et)).toEqual([typeIdOf("ping")]);
+
+    calls.length = 0;
+    et.dispatchEvent(new Event("ping"));
+    expect(calls).toEqual(labels("", kept));
+
+    for (const i of once) et.addEventListener("ping", fns[i]);
+    expect(listenerCount(et)).toBe(LONG);
+    calls.length = 0;
+    et.dispatchEvent(new Event("ping"));
+    expect(calls).toEqual([...labels("", kept), ...labels("", once)]);
+  });
+});
+
+describe("add an event listener step 6: abort steps remove the listener from an indexed chain — https://dom.spec.whatwg.org/#add-an-event-listener, https://dom.spec.whatwg.org/#abortsignal-abort-algorithms", () => {
+  test("aborting removes the listeners the signal registered and keeps the rest in order; their callbacks can be added again", () => {
+    const et = new EventTarget();
+    const controller = new AbortController();
+    const calls: string[] = [];
+    const fns = recorders(calls, "", LONG);
+    const even = range(0, LONG).filter((i) => i % 2 === 0);
+    const odd = range(0, LONG).filter((i) => i % 2 === 1);
+    for (const i of even) {
+      et.addEventListener("ping", fns[i]);
+      et.addEventListener("ping", fns[i + 1], { signal: controller.signal });
+    }
+    controller.abort();
+    expect(listenerCount(et)).toBe(even.length);
+    expect(indexedTypes(et)).toEqual([typeIdOf("ping")]);
+    et.dispatchEvent(new Event("ping"));
+    expect(calls).toEqual(labels("", even));
+
+    for (const i of odd) et.addEventListener("ping", fns[i]);
+    expect(listenerCount(et)).toBe(LONG);
+    calls.length = 0;
+    et.dispatchEvent(new Event("ping"));
+    expect(calls).toEqual([...labels("", even), ...labels("", odd)]);
+  });
+
+  test("an abort handler that runs before the abort steps re-adds a callback with a new signal: it moves to the end, survives the old signal, and leaves with the new one", () => {
+    const et = new EventTarget();
+    const first = new AbortController();
+    const second = new AbortController();
+    const calls: string[] = [];
+    const kept = recorders(calls, "k", LONG);
+    const aborted = recorders(calls, "", LONG);
+    // Registered before any listener uses the signal, so it runs before the abort steps.
+    first.signal.addEventListener("abort", () => et.addEventListener("ping", aborted[10], { signal: second.signal }));
+    for (const fn of kept) et.addEventListener("ping", fn);
+    for (const fn of aborted) et.addEventListener("ping", fn, { signal: first.signal });
+
+    first.abort();
+    expect(listenerCount(et)).toBe(LONG + 1);
+    et.dispatchEvent(new Event("ping"));
+    expect(calls).toEqual([...labels("k", range(0, LONG)), "10"]);
+
+    second.abort();
+    expect(listenerCount(et)).toBe(LONG);
+    expect(indexedTypes(et)).toEqual([typeIdOf("ping")]);
+    calls.length = 0;
+    et.dispatchEvent(new Event("ping"));
+    expect(calls).toEqual(labels("k", range(0, LONG)));
   });
 });
