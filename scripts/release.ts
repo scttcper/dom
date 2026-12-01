@@ -50,6 +50,17 @@ const MEMBERS: Record<string, string> = {
 /** Member exports published under another subpath. */
 const RENAMED: Record<string, string> = { "./vitest-environment/plugin": "./vitest" };
 
+/**
+ * Members whose subpaths are also exported with `.js`: stock @testing-library/react has no
+ * `exports`, so its files resolve with or without the extension, and @mui/internal-test-utils
+ * (Base UI's tests) imports `@testing-library/react/pure.js`. In `exports` rather than in the
+ * ctrlDom() plugin's alias, so the alias's `@ctrl/dom/react/pure.js` and the same import written
+ * by hand both resolve, under Vite, Node and Jest alike. Not the member's root (stock's is
+ * dist/index.js, so `@testing-library/react/index.js` does not resolve there), and not jest-dom,
+ * whose stock `exports` list no `.js` subpaths.
+ */
+const JS_SUBPATHS = new Set(["react"]);
+
 /** Peer ranges where members disagree (jest-dom alone allows older Vitest/Jest than the environments). */
 const PEER_OVERRIDES: Record<string, string> = { vitest: ">=5.0.0", jest: ">=30.0.0", "@jest/globals": ">=30.0.0" };
 
@@ -251,13 +262,15 @@ function relativizeSelfReferences(ctrlDom: string, exportsMap: Json): void {
  * modules under `--experimental-vm-modules`; absolute paths because a mapped name would be
  * resolved from each requiring file's directory. `@ctrl/dom` itself needs no mapping: its
  * CommonJS entry is the bridge to the environment's instance. Setup files are resolved without
- * moduleNameMapper, so they name "@ctrl/dom/jest-dom" (docs/npm-readme.md).
+ * moduleNameMapper, so they name "@ctrl/dom/jest-dom" (docs/npm-readme.md). Keys are regular
+ * expressions (anchored when written): @testing-library/react's subpaths with or without `.js`,
+ * as stock resolves them (JS_SUBPATHS).
  */
 const JEST_PRESET_MAPPING: Record<string, string> = {
   "@testing-library/dom": "testing-library/index.cjs",
   "@testing-library/react": "react/index.cjs",
-  "@testing-library/react/pure": "react/pure.cjs",
-  "@testing-library/react/dont-cleanup-after-each": "react/dont-cleanup-after-each.cjs",
+  "@testing-library/react/pure(?:\\.js)?": "react/pure.cjs",
+  "@testing-library/react/dont-cleanup-after-each(?:\\.js)?": "react/dont-cleanup-after-each.cjs",
   "@testing-library/user-event": "user-event/index.cjs",
   "@testing-library/jest-dom": "jest-dom/index.cjs",
   "@testing-library/jest-dom/matchers": "jest-dom/matchers.cjs",
@@ -306,7 +319,11 @@ export async function assembleRelease(): Promise<string[]> {
     copyTree(join(pkgDir, "dist"), join(ctrlDom, "dist", distDir));
     // Hand-maintained, upstream-identical typings (their exports name ./types/...).
     if (existsSync(join(pkgDir, "types"))) copyTree(join(pkgDir, "types"), join(ctrlDom, "dist", distDir, "types"));
-    exportsMap = { ...exportsMap, ...memberExports(pkg, sub, distDir) };
+    const own = memberExports(pkg, sub, distDir);
+    if (JS_SUBPATHS.has(sub)) {
+      for (const [key, value] of Object.entries(own)) if (key !== `./${sub}`) own[`${key}.js`] = value;
+    }
+    exportsMap = { ...exportsMap, ...own };
   }
   await writeBridges(ctrlDom);
   for (const key of [".", "./internal"]) {
