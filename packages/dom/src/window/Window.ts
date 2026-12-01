@@ -891,6 +891,8 @@ export class Window extends EventTarget {
       this[$childWindows] = null;
     }
     this[$parentWindow]?.[$childWindows]?.delete(this);
+    // Custom element classes outlive windows: they stop reaching this one (html/custom-elements.ts).
+    if (this[$customElements] !== null) windowHooks.closeCustomElementRegistry!(this[$customElements]);
     if (currentWindowOrNull() === this) setCurrentWindow(null);
   }
 

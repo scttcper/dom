@@ -18,9 +18,11 @@
 //   on `ceActive`.
 //
 // Interface objects are shared by every window (docs/ARCHITECTURE.md), so `class extends
-// frame.contentWindow.HTMLElement` cannot tell which global it belongs to: the HTMLElement
-// constructor looks the constructor up in the current window's registry first, then in any
-// registry that defined it (docs/deviations.md).
+// frame.contentWindow.HTMLElement` cannot tell which global it belongs to. An element a document
+// creates or upgrades gets that document's definition (the active custom element constructor
+// map, `activeConstructor`); `new C()` from user code looks the constructor up in the current
+// window's registry first, then in any open window's registry that defined it (window.close()
+// drops its own, `closeCustomElementRegistry`; docs/deviations.md).
 //
 // Zero cost when unused: elements only reach this module through F_CUSTOM (valid-looking
 // custom element names) or after `customElements.define()`.
@@ -102,10 +104,12 @@ const failed = new WeakSet<Element>();
 /** Elements whose custom element state is "precustomized" (being upgraded). */
 const precustomized = new WeakSet<Element>();
 /**
- * Constructor → its most recent definition in any registry (constructors called from another
- * window's realm). Held weakly so a long-lived constructor class cannot retain a closed window.
+ * Constructor → its most recent definition in any open window's registry, for `new C()` from user
+ * code while another window is current (interface objects are shared, docs/deviations.md).
+ * `closeCustomElementRegistry` drops a closing window's entries, so a long-lived class does not
+ * keep a closed window alive; a window dropped without close() stays reachable from its classes.
  */
-const anyRegistryDefinition = new WeakMap<Function, WeakRef<CustomElementDefinition>>();
+const anyRegistryDefinition = new WeakMap<Function, CustomElementDefinition>();
 /** Elements whose "is value" is set (customized built-ins). */
 const isValues = new WeakMap<Element, string>();
 /** Number of definitions across all registries; 0 = custom element hooks return immediately. */
@@ -291,7 +295,7 @@ export class CustomElementRegistry {
     // 13.
     this[$byName].set(name, def);
     this[$byCtor].set(constructor, def);
-    anyRegistryDefinition.set(constructor, new WeakRef(def));
+    anyRegistryDefinition.set(constructor, def);
     definedCount++;
     setCEActive();
     // 14–16. Upgrade candidates in the window's document, in shadow-including tree order.
@@ -419,6 +423,18 @@ export function customElementRegistryFor(window: object): CustomElementRegistry 
   return r;
 }
 
+/**
+ * Window.close() (through `windowHooks`, only for a window that created its registry): `new C()`
+ * from another window no longer finds this registry's definitions, so the classes stop keeping the
+ * closed window alive. The registry itself is unchanged (`get`, `getName`, `whenDefined`), and its
+ * document still creates and upgrades its custom elements (`activeConstructor`).
+ */
+export function closeCustomElementRegistry(registry: CustomElementRegistry): void {
+  for (const [constructor, def] of registry[$byCtor]) {
+    if (anyRegistryDefinition.get(constructor) === def) anyRegistryDefinition.delete(constructor);
+  }
+}
+
 /** https://html.spec.whatwg.org/#look-up-a-custom-element-definition */
 export function lookupDefinition(
   doc: Document,
@@ -470,6 +486,18 @@ export function isPrecustomizedOrCustom(el: Element): boolean {
 /** Document override for `new C()` during createElement on a non-current document. */
 let creatingDocument: Document | null = null;
 
+/**
+ * https://html.spec.whatwg.org/#active-custom-element-constructor-map, for the constructor whose
+ * `new C()` runs innermost: create an element (https://dom.spec.whatwg.org/#concept-create-element
+ * step 6) and upgrade an element (https://html.spec.whatwg.org/#concept-upgrade-an-element steps
+ * 10–11) record it and the definition they construct it for (the spec maps C to the registry), and
+ * restore the previous pair afterwards (constructors nest). So the element a document creates or
+ * upgrades gets that document's definition, whichever window is current, open or closed. Only
+ * those two `new C()` sites write it; `new C()` from user code reads one comparison.
+ */
+let activeConstructor: Function | null = null;
+let activeDefinition: CustomElementDefinition | null = null;
+
 export type ConstructResult =
   | { upgrade: Element; doc: null; localName: ""; def: null; active: null }
   | { upgrade: null; doc: Document; localName: string; def: CustomElementDefinition; active: Function | null };
@@ -479,15 +507,20 @@ export type ConstructResult =
  * constructor is invoked without the internal creation arguments (i.e. from user code).
  */
 export function htmlElementConstructorSteps(newTarget: Function): ConstructResult {
-  // 1–3. The current global's registry; interface objects are shared by all windows, so a
-  // constructor defined only in another window's registry (an iframe's) is found there.
-  let registry: CustomElementRegistry | undefined;
-  try {
-    registry = registries.get(currentWindow());
-  } catch {
-    registry = undefined;
+  // 2–4. The active custom element constructor map's entry for NewTarget, else the current
+  // global's registry. Interface objects are shared by all windows, so a constructor defined only
+  // in another open window's registry (an iframe's) is found there.
+  let def: CustomElementDefinition | undefined;
+  if (activeConstructor === newTarget) def = activeDefinition!;
+  else {
+    let registry: CustomElementRegistry | undefined;
+    try {
+      registry = registries.get(currentWindow());
+    } catch {
+      registry = undefined;
+    }
+    def = registry?.[$byCtor].get(newTarget) ?? anyRegistryDefinition.get(newTarget);
   }
-  const def = registry?.[$byCtor].get(newTarget) ?? anyRegistryDefinition.get(newTarget)?.deref();
   if (def === undefined) throw new TypeError("Illegal constructor");
   // 2. NewTarget is the active function object itself (`new HTMLElement()` after defining HTMLElement).
   if (isBuiltinInterface(newTarget)) throw new TypeError("Illegal constructor");
@@ -601,7 +634,13 @@ function createElementSync(
   if (def !== null) {
     const C = def.constructor as new () => Element;
     const saved = creatingDocument;
+    const savedConstructor = activeConstructor;
+    const savedDefinition = activeDefinition;
     creatingDocument = doc;
+    // 6. The active custom element constructor map[C] is this definition while C runs (the
+    // previous entry is restored in `finally`).
+    activeConstructor = C;
+    activeDefinition = def;
     try {
       const result = new C();
       // 6.1.3–6.1.10.
@@ -628,6 +667,8 @@ function createElementSync(
       return failedElement(doc, localName, ns, prefix);
     } finally {
       creatingDocument = saved;
+      activeConstructor = savedConstructor;
+      activeDefinition = savedDefinition;
     }
   }
   // 7. Ordinary element, possibly with an `is` value for a later upgrade.
@@ -774,6 +815,8 @@ function upgrade(el: Element, def: CustomElementDefinition): void {
   }
   // 6–11.
   def.constructionStack.push(el);
+  const savedConstructor = activeConstructor;
+  const savedDefinition = activeDefinition;
   try {
     // 9.1.
     if (def.disableShadow && (el as unknown as { [$shadowRoot]: unknown })[$shadowRoot] != null) {
@@ -785,6 +828,10 @@ function upgrade(el: Element, def: CustomElementDefinition): void {
     // 9.2. State "precustomized".
     precustomized.add(el);
     const C = def.constructor as new () => unknown;
+    // 10. The active custom element constructor map[C] is this definition while C runs (11: the
+    // previous entry is restored in `finally`).
+    activeConstructor = C;
+    activeDefinition = def;
     const result = new C() as { [$impl]?: NodeImpl } | null;
     // 9.4 SameValue(constructResult, element). Built-ins that wrap themselves (HTMLFormElement's
     // named-property Proxy) re-wrap the upgraded element: same impl means same element, and the
@@ -804,6 +851,8 @@ function upgrade(el: Element, def: CustomElementDefinition): void {
     if (q !== undefined) q.length = 0;
     throw e;
   } finally {
+    activeConstructor = savedConstructor;
+    activeDefinition = savedDefinition;
     precustomized.delete(el);
     def.constructionStack.pop();
   }
@@ -940,8 +989,10 @@ export function flushReactions(): void {
     elementQueue = [];
     for (let i = 0; i < queue.length; i++) {
       const el = queue[i];
-      const reactions = reactionQueues.get(el);
-      if (reactions === undefined) continue;
+      // The element's reaction queue stays in the map once created (it is collected with the
+      // element): a nested flush in one of these callbacks drains this same array, and a reaction
+      // enqueued afterwards must land here for this loop to run it.
+      const reactions = reactionQueues.get(el)!;
       while (reactions.length !== 0) {
         const r = reactions.shift()!;
         try {
@@ -951,7 +1002,6 @@ export function flushReactions(): void {
           reportException(e);
         }
       }
-      reactionQueues.delete(el);
     }
   }
   setCEReactionsPending(deferredParsed.length !== 0);

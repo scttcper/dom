@@ -45,7 +45,12 @@ import {
   HTMLTextAreaElement,
 } from "./forms/index.ts";
 import { installCommandInvoker, installPopoverInvoker } from "./invokers.ts";
-import { customElementRegistryFor, isValidCustomElementName } from "./custom-elements.ts";
+import {
+  closeCustomElementRegistry,
+  customElementRegistryFor,
+  isValidCustomElementName,
+  type CustomElementRegistry,
+} from "./custom-elements.ts";
 import { windowHooks } from "../window/hooks.ts";
 
 type Ctor = ElementConstructor;
@@ -251,6 +256,7 @@ export function localNamesForInterface(C: Function): string[] {
 // --- integration with other areas -----------------------------------------------------------
 
 windowHooks.createCustomElementRegistry = (window) => customElementRegistryFor(window);
+windowHooks.closeCustomElementRegistry = (registry) => closeCustomElementRegistry(registry as CustomElementRegistry);
 
 // --- class strings ([object HTMLDivElement]) -------------------------------------------------
 // https://webidl.spec.whatwg.org/#dfn-class-string

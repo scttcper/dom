@@ -22,7 +22,7 @@ spec, `wai-aria-1.2` is `aria`), and links without a fragment are ignored. Secti
 
 | Spec | Implemented | Tested | WPT only | Untested |
 | --- | --: | --: | --: | --: |
-| [HTML Standard](#html-standard) | 786 | 609 | 54 | 123 |
+| [HTML Standard](#html-standard) | 787 | 612 | 53 | 122 |
 | [DOM Standard](#dom-standard) | 276 | 242 | 25 | 9 |
 | [CSS: cssom](#css-cssom) | 77 | 43 | 20 | 14 |
 | [CSS: geometry](#css-geometry) | 61 | 54 | 3 | 4 |
@@ -62,7 +62,7 @@ spec, `wai-aria-1.2` is `aria`), and links without a fragment are ignored. Secti
 | [W3C: IntersectionObserver](#w3c-intersectionobserver) | 4 | 2 | 0 | 2 |
 | [W3C: touch-events](#w3c-touch-events) | 4 | 1 | 0 | 3 |
 | [CSS: css-flexbox](#css-css-flexbox) | 3 | 3 | 0 | 0 |
-| [CSS: css-properties-values-api](#css-css-properties-values-api) | 3 | 0 | 0 | 3 |
+| [CSS: css-properties-values-api](#css-css-properties-values-api) | 3 | 1 | 0 | 2 |
 | [CSS: css-scoping](#css-css-scoping) | 3 | 0 | 1 | 2 |
 | [CSS: css-transforms](#css-css-transforms) | 3 | 1 | 0 | 2 |
 | [Compatibility Standard](#compatibility-standard) | 2 | 2 | 0 | 0 |
@@ -96,7 +96,7 @@ spec, `wai-aria-1.2` is `aria`), and links without a fragment are ignored. Secti
 | [W3C: webappsec-secure-contexts](#w3c-webappsec-secure-contexts) | 1 | 1 | 0 | 0 |
 | [W3C: webdriver](#w3c-webdriver) | 1 | 0 | 0 | 1 |
 | [WebSockets Standard](#websockets-standard) | 1 | 0 | 0 | 1 |
-| **All** | 1696 | 1188 | 120 | 388 |
+| **All** | 1697 | 1192 | 119 | 386 |
 
 ## Web-platform-tests fixtures
 
@@ -163,13 +163,14 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 
 ## HTML Standard
 
-<https://html.spec.whatwg.org/> — 786 sections implemented, 609 tested, 54 by WPT only, 123 untested.
+<https://html.spec.whatwg.org/> — 787 sections implemented, 612 tested, 53 by WPT only, 122 untested.
 
 | Section | Implemented in | Tests |
 | --- | --- | --- |
 | [accessibility-semantics](https://html.spec.whatwg.org/#accessibility-semantics) | `dom/html/HTMLElement.ts` | `dom/html/forms/controls-details.test.ts` |
 | [activate-an-event-handler](https://html.spec.whatwg.org/#activate-an-event-handler) | `dom/events/handlers.ts` | **untested** |
 | [activation-behavior](https://html.spec.whatwg.org/#activation-behavior) | `dom/events/activation.ts` | **untested** |
+| [active-custom-element-constructor-map](https://html.spec.whatwg.org/#active-custom-element-constructor-map) | `dom/html/custom-elements.ts` | `dom/html/custom-elements-windows.test.ts` |
 | [adjust-foreign-attributes](https://html.spec.whatwg.org/#adjust-foreign-attributes) | `dom/parser/treebuilder.ts` | **untested** |
 | [adjust-svg-attributes](https://html.spec.whatwg.org/#adjust-svg-attributes) | `dom/parser/treebuilder.ts` | **untested** |
 | [adjusted-current-node](https://html.spec.whatwg.org/#adjusted-current-node) | `dom/parser/treebuilder.ts` | **untested** |
@@ -262,7 +263,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [concept-fe-mutable](https://html.spec.whatwg.org/#concept-fe-mutable) | `dom/html/forms/HTMLInputElement.ts`, `dom/html/forms/state.ts` | `compat/forms/input-microsyntaxes.test.ts` |
 | [concept-fe-value](https://html.spec.whatwg.org/#concept-fe-value) | `dom/html/forms/HTMLInputElement.ts` | `compat/forms/input-microsyntaxes.test.ts` |
 | [concept-fieldset-disabled](https://html.spec.whatwg.org/#concept-fieldset-disabled) | `jest-dom/matchers/state.ts` | `dom/html/forms/disabled-fieldset.test.ts`, `jest-dom/to-be-disabled-impl.test.ts` |
-| [concept-form-reset](https://html.spec.whatwg.org/#concept-form-reset) | `dom/html/forms/form-submission.ts` | `dom/html/forms/form.test.ts`, `dom/selectors/pseudo-classes.test.ts`, `compat/forms/form-algorithms.test.ts`, `compat/forms/submission-activation.test.ts`; WPT: `html/semantics/forms/resetting-a-form/reset-form-2.html`, `html/semantics/forms/resetting-a-form/reset-form.html` |
+| [concept-form-reset](https://html.spec.whatwg.org/#concept-form-reset) | `dom/html/forms/form-submission.ts` | `dom/html/custom-elements.test.ts`, `dom/html/forms/form.test.ts`, `dom/selectors/pseudo-classes.test.ts`, `compat/forms/form-algorithms.test.ts` +1; WPT: `html/semantics/forms/resetting-a-form/reset-form-2.html`, `html/semantics/forms/resetting-a-form/reset-form.html` |
 | [concept-form-submit](https://html.spec.whatwg.org/#concept-form-submit) | `dom/html/forms/form-submission.ts`, `dom/html/forms/user-validity.ts`, `dom/html/interactive.ts` | `dom/html/forms/form.test.ts`, `dom/html/wpt-dialog.test.ts`, `dom/selectors/pseudo-classes.test.ts`, `user-event/event/user-validity.test.ts` +3 |
 | [concept-fs-method](https://html.spec.whatwg.org/#concept-fs-method) | `dom/html/interactive.ts` | `dom/html/close-watchers-light-dismiss.test.ts` |
 | [concept-hyperlink-url-set](https://html.spec.whatwg.org/#concept-hyperlink-url-set) | `dom/html/anchor.ts` | `compat/html/elements.test.ts` |
@@ -285,7 +286,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [concept-textarea-dirty](https://html.spec.whatwg.org/#concept-textarea-dirty) | `dom/html/forms/control-state.ts` | `compat/forms/form-algorithms.test.ts` |
 | [concept-textarea-raw-value](https://html.spec.whatwg.org/#concept-textarea-raw-value) | `dom/html/forms/HTMLTextAreaElement.ts` | `dom/html/forms/select-textarea.test.ts` |
 | [concept-try-upgrade](https://html.spec.whatwg.org/#concept-try-upgrade) | `dom/html/custom-elements.ts` | WPT: `custom-elements/upgrading.html` |
-| [concept-upgrade-an-element](https://html.spec.whatwg.org/#concept-upgrade-an-element) | `dom/html/custom-elements.ts` | `dom/css/lazy-style-attribute.test.ts`, `dom/html/custom-elements.test.ts`, `compat/html/custom-element-reactions.test.ts`, `compat/html/custom-elements.test.ts`; WPT: `custom-elements/microtasks-and-constructors.html`, `custom-elements/range-and-constructors.html` |
+| [concept-upgrade-an-element](https://html.spec.whatwg.org/#concept-upgrade-an-element) | `dom/html/custom-elements.ts` | `dom/css/lazy-style-attribute.test.ts`, `dom/html/custom-elements-windows.test.ts`, `dom/html/custom-elements.test.ts`, `compat/html/custom-element-reactions.test.ts` +1; WPT: `custom-elements/microtasks-and-constructors.html`, `custom-elements/range-and-constructors.html` |
 | [constructing-entry-list](https://html.spec.whatwg.org/#constructing-entry-list) | `dom/html/forms/HTMLFormElement.ts` | `compat/forms/form-algorithms.test.ts` |
 | [constructing-the-form-data-set](https://html.spec.whatwg.org/#constructing-the-form-data-set) | `dom/html/forms/FormData.ts`, `dom/html/forms/form-submission.ts` | `dom/html/forms/form.test.ts`, `compat/forms/form-data.test.ts` |
 | [contained-text-auto-directionality](https://html.spec.whatwg.org/#contained-text-auto-directionality) | `dom/selectors/state.ts` | `dom/selectors/html-state.test.ts` |
@@ -300,7 +301,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [customelementregistry](https://html.spec.whatwg.org/#customelementregistry) | `dom/html/custom-elements.ts` | `dom/html/custom-elements.test.ts`, `dom/html/wpt-custom-elements.test.ts` |
 | [customstateset](https://html.spec.whatwg.org/#customstateset) | `dom/html/HTMLElement.ts` | `dom/html/forms/element-internals.test.ts` |
 | [data-state](https://html.spec.whatwg.org/#data-state) | `dom/parser/tokenizer.ts` | **untested** |
-| [deactivate-an-event-handler](https://html.spec.whatwg.org/#deactivate-an-event-handler) | `dom/events/handlers.ts` | **untested** |
+| [deactivate-an-event-handler](https://html.spec.whatwg.org/#deactivate-an-event-handler) | `dom/events/handlers.ts` | `compat/leaks/dom.test.ts` |
 | [default-button](https://html.spec.whatwg.org/#default-button) | `dom/html/forms/form-submission.ts` | `compat/forms/form-algorithms.test.ts` |
 | [design-mode-enabled](https://html.spec.whatwg.org/#design-mode-enabled) | `dom/html/shared.ts` | `dom/html/global-attributes-focus.test.ts` |
 | [details-name-group](https://html.spec.whatwg.org/#details-name-group) | `dom/html/interactive.ts` | `dom/html/dialog-popover-details.test.ts` |
@@ -336,8 +337,8 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [dom-commandevent-source](https://html.spec.whatwg.org/#dom-commandevent-source) | `dom/html/invokers.ts` | `dom/html/invokers-toggle.test.ts` |
 | [dom-contenteditable](https://html.spec.whatwg.org/#dom-contenteditable) | `dom/html/HTMLElement.ts` | `dom/html/editing.test.ts` |
 | [dom-customelementregistry-define](https://html.spec.whatwg.org/#dom-customelementregistry-define) | `dom/html/custom-elements.ts` | `dom/html/custom-elements.test.ts`, `compat/html/custom-elements.test.ts` |
-| [dom-customelementregistry-get](https://html.spec.whatwg.org/#dom-customelementregistry-get) | `dom/html/custom-elements.ts` | `compat/html/custom-elements.test.ts` |
-| [dom-customelementregistry-getname](https://html.spec.whatwg.org/#dom-customelementregistry-getname) | `dom/html/custom-elements.ts` | `compat/html/custom-elements.test.ts` |
+| [dom-customelementregistry-get](https://html.spec.whatwg.org/#dom-customelementregistry-get) | `dom/html/custom-elements.ts` | `dom/html/custom-elements-windows.test.ts`, `compat/html/custom-elements.test.ts` |
+| [dom-customelementregistry-getname](https://html.spec.whatwg.org/#dom-customelementregistry-getname) | `dom/html/custom-elements.ts` | `dom/html/custom-elements-windows.test.ts`, `compat/html/custom-elements.test.ts` |
 | [dom-customelementregistry-upgrade](https://html.spec.whatwg.org/#dom-customelementregistry-upgrade) | `dom/html/custom-elements.ts` | WPT: `custom-elements/shadow-descendant-lifecycle-order.html` |
 | [dom-customelementregistry-whendefined](https://html.spec.whatwg.org/#dom-customelementregistry-whendefined) | `dom/html/custom-elements.ts` | `compat/html/custom-elements.test.ts` |
 | [dom-cva-checkvalidity](https://html.spec.whatwg.org/#dom-cva-checkvalidity) | `dom/html/forms/validation.ts` | WPT: `html/semantics/forms/constraints/form-validation-checkValidity.html` |
@@ -598,7 +599,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [focused-area-of-the-document](https://html.spec.whatwg.org/#focused-area-of-the-document) | `dom/nodes/Document.ts` | **untested** |
 | [focusing-steps](https://html.spec.whatwg.org/#focusing-steps) | `dom/html/focus.ts` | `dom/html/focus.test.ts`, `dom/html/wpt-focus.test.ts`, `user-event/event/selection-regressions.test.ts`, `compat/html/focus.test.ts`; WPT: `html/editing/focus/focus-management/focusing-focused-noop.html` |
 | [following-hyperlinks-2](https://html.spec.whatwg.org/#following-hyperlinks-2) | `dom/html/anchor.ts` | `compat/not-implemented/not-implemented.test.ts` |
-| [form-associated-custom-elements](https://html.spec.whatwg.org/#form-associated-custom-elements) | `dom/html/forms/face.ts` | `dom/html/forms/face-parser-selectedcontent.test.ts` |
+| [form-associated-custom-elements](https://html.spec.whatwg.org/#form-associated-custom-elements) | `dom/html/forms/face.ts` | `dom/html/custom-elements.test.ts`, `dom/html/forms/face-parser-selectedcontent.test.ts` |
 | [form-associated-element](https://html.spec.whatwg.org/#form-associated-element) | `dom/html/forms/form-associated.ts`, `dom/parser/treebuilder.ts` | `compat/forms/form-algorithms.test.ts` |
 | [form-owner](https://html.spec.whatwg.org/#form-owner) | `dom/html/forms/form-associated.ts` | `dom/html/forms/form.test.ts`, `compat/forms/form-owner.test.ts` |
 | [form-submission-algorithm](https://html.spec.whatwg.org/#form-submission-algorithm) | `dom/html/forms/form-submission.ts` | WPT: `html/semantics/forms/form-submission-0/form-submit-invalid.html`, `html/semantics/forms/form-submission-0/form-submitters.html` +1 |
@@ -627,7 +628,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [hide-popover-stack-until](https://html.spec.whatwg.org/#hide-popover-stack-until) | `dom/html/top-layer.ts` | `dom/html/wpt-popover.test.ts` |
 | [hiding-popover-nesting-count](https://html.spec.whatwg.org/#hiding-popover-nesting-count) | `dom/html/top-layer.ts` | `dom/html/close-watchers-light-dismiss.test.ts` |
 | [hint-stack-parent](https://html.spec.whatwg.org/#hint-stack-parent) | `dom/html/top-layer.ts` | `dom/html/invokers-toggle.test.ts` |
-| [html-element-constructors](https://html.spec.whatwg.org/#html-element-constructors) | `dom/html/HTMLElement.ts`, `dom/html/custom-elements.ts`, `dom/html/registry.ts` | `dom/html/custom-elements.test.ts`, `dom/html/wpt-custom-elements.test.ts`; WPT: `custom-elements/HTMLElement-constructor-customized-builtins.html`, `custom-elements/HTMLElement-constructor.html` |
+| [html-element-constructors](https://html.spec.whatwg.org/#html-element-constructors) | `dom/html/HTMLElement.ts`, `dom/html/custom-elements.ts`, `dom/html/registry.ts` | `dom/html/custom-elements-windows.test.ts`, `dom/html/custom-elements.test.ts`, `dom/html/wpt-custom-elements.test.ts`, `compat/leaks/dom.test.ts`; WPT: `custom-elements/HTMLElement-constructor-customized-builtins.html`, `custom-elements/HTMLElement-constructor.html` |
 | [html-fragment-parsing-algorithm](https://html.spec.whatwg.org/#html-fragment-parsing-algorithm) | `dom/parser/index.ts`, `dom/parser/treebuilder.ts` | `dom/parser/html5lib-tree.test.ts`, `dom/serializer/serializer.test.ts` |
 | [html-fragment-serialisation-algorithm](https://html.spec.whatwg.org/#html-fragment-serialisation-algorithm) | `dom/serializer/index.ts` | **untested** |
 | [htmlanchorelement](https://html.spec.whatwg.org/#htmlanchorelement) | `dom/html/anchor.ts` | `compat/html/elements.test.ts` |
@@ -656,7 +657,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [interactive-content](https://html.spec.whatwg.org/#interactive-content) | `dom/html/forms/HTMLLabelElement.ts`, `dom/html/interactive.ts` | `dom/html/forms/face-autofill.test.ts` |
 | [interactive-elements](https://html.spec.whatwg.org/#interactive-elements) | `dom/html/interactive.ts` | `dom/html/forms/face-autofill.test.ts` |
 | [interactively-validate-the-constraints](https://html.spec.whatwg.org/#interactively-validate-the-constraints) | `dom/html/forms/form-submission.ts` | `compat/forms/form-algorithms.test.ts` |
-| [invoke-custom-element-reactions](https://html.spec.whatwg.org/#invoke-custom-element-reactions) | `dom/html/custom-elements.ts` | WPT: `custom-elements/reaction-timing.html` |
+| [invoke-custom-element-reactions](https://html.spec.whatwg.org/#invoke-custom-element-reactions) | `dom/html/custom-elements.ts` | `dom/html/custom-elements.test.ts`; WPT: `custom-elements/reaction-timing.html` |
 | [is-modal](https://html.spec.whatwg.org/#is-modal) | `dom/html/top-layer.ts` | `dom/html/invokers-toggle.test.ts` |
 | [labeled-control](https://html.spec.whatwg.org/#labeled-control) | `aria/forms.ts`, `dom/html/forms/form-associated.ts`, `testing-library/label-helpers.ts` | `aria/internal.test.ts`, `testing-library/unit/label-map-cache.test.ts`, `compat/forms/form-algorithms.test.ts` |
 | [language](https://html.spec.whatwg.org/#language) | `dom/html/innerText.ts`, `dom/selectors/state.ts` | `dom/selectors/html-state.test.ts` |
@@ -969,7 +970,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [concept-attribute-value](https://dom.spec.whatwg.org/#concept-attribute-value) | `dom/nodes/Node.ts` | `dom/nodes/attributes.test.ts` |
 | [concept-cd-replace](https://dom.spec.whatwg.org/#concept-cd-replace) | `dom/nodes/character-data.ts`, `dom/traversal/live.ts` | `dom/nodes/node-methods.test.ts`, `dom/traversal/range-mutations-fuzz.test.ts`, `user-event/event/select-boundaries.test.ts` |
 | [concept-child-text-content](https://dom.spec.whatwg.org/#concept-child-text-content) | `aria/forms.ts` | **untested** |
-| [concept-create-element](https://dom.spec.whatwg.org/#concept-create-element) | `dom/html/custom-elements.ts`, `dom/nodes/create.ts` | `dom/html/custom-elements.test.ts`, `dom/html/interfaces.wpt.test.ts`, `dom/html/wpt-custom-elements.test.ts`; WPT: `custom-elements/microtasks-and-constructors.html`, `custom-elements/parser/parser-constructs-custom-element-in-document-write.html` +7 |
+| [concept-create-element](https://dom.spec.whatwg.org/#concept-create-element) | `dom/html/custom-elements.ts`, `dom/nodes/create.ts` | `dom/html/custom-elements-windows.test.ts`, `dom/html/custom-elements.test.ts`, `dom/html/interfaces.wpt.test.ts`, `dom/html/wpt-custom-elements.test.ts`; WPT: `custom-elements/microtasks-and-constructors.html`, `custom-elements/parser/parser-constructs-custom-element-in-document-write.html` +7 |
 | [concept-descendant-text-content](https://dom.spec.whatwg.org/#concept-descendant-text-content) | `dom/nodes/Node.ts` | `dom/nodes/node-methods.test.ts` |
 | [concept-document-url](https://dom.spec.whatwg.org/#concept-document-url) | `dom/window/Window.ts` | **untested** |
 | [concept-documentfragment-host](https://dom.spec.whatwg.org/#concept-documentfragment-host) | `dom/nodes/DocumentFragment.ts` | `dom/nodes/mutation-methods.test.ts` |
@@ -2091,13 +2092,13 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 
 ## CSS: css-properties-values-api
 
-<https://drafts.csswg.org/css-properties-values-api/> — 3 sections implemented, 0 tested, 0 by WPT only, 3 untested.
+<https://drafts.csswg.org/css-properties-values-api/> — 3 sections implemented, 1 tested, 0 by WPT only, 2 untested.
 
 | Section | Implemented in | Tests |
 | --- | --- | --- |
 | [dom-css-registerproperty](https://drafts.csswg.org/css-properties-values-api/#dom-css-registerproperty) | `dom/css/CSS.ts` | **untested** |
 | [the-css-property-rule-interface](https://drafts.csswg.org/css-properties-values-api/#the-css-property-rule-interface) | `dom/css/cssom.ts` | **untested** |
-| [the-registerproperty-function](https://drafts.csswg.org/css-properties-values-api/#the-registerproperty-function) | `dom/css/CSS.ts` | **untested** |
+| [the-registerproperty-function](https://drafts.csswg.org/css-properties-values-api/#the-registerproperty-function) | `dom/css/CSS.ts` | `dom/css/register-property.test.ts`, `compat/leaks/dom.test.ts` |
 
 ## CSS: css-scoping
 
