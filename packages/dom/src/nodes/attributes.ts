@@ -130,10 +130,12 @@ export function syncStyleAttribute(el: NodeImpl): void {
  * element is not a custom element: ensures a `style` attribute record exists, updates
  * `F_HAS_STYLE_ATTR` / `inlineStyleCount` and `Document._version`, and defers serializing the
  * declaration block into `AttrRecord.value` until the attribute is actually read (F_STYLE_DIRTY).
+ * The caller (`_changedAfterSync`) handles the common case itself: a non-empty block on an element
+ * that already has the attribute only sets F_STYLE_DIRTY and bumps the version.
  */
 export function markStyleDirty(el: NodeImpl, nonEmpty: boolean): void {
   const existing = findAttributeByLocalNameRaw(el, "style");
-  if (existing === null) addRecord(el, new AttrRecord("style", "", null, null));
+  if (existing === null) addRecord(el, new AttrRecord("style", "", null, null), 0);
   else if (!nonEmpty) existing.value = "";
   const doc = el.doc;
   if (nonEmpty) {

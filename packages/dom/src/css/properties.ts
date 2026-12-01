@@ -92,7 +92,9 @@ function buildLegacyAliases(): Map<string, string> {
 
 /** The property a lowercase name stands for: the aliased property for a legacy name alias, else the name. */
 export function canonicalPropertyName(lower: string): string {
-  return lower.charCodeAt(0) === 0x2d ? ((legacyAliases ??= buildLegacyAliases()).get(lower) ?? lower) : lower;
+  return lower.charCodeAt(0) === 0x2d && lower.charCodeAt(1) !== 0x2d
+    ? ((legacyAliases ??= buildLegacyAliases()).get(lower) ?? lower)
+    : lower;
 }
 
 // Metadata is built per property on first use, and the name list without it: every test file
