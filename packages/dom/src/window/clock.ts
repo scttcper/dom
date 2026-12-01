@@ -1087,9 +1087,50 @@ type Global = Record<PropertyKey, unknown>;
 
 /** A Date constructor reading `clock` (new Date(), Date(), Date.now()); everything else is the native one's. */
 export function virtualDate(clock: VirtualClock, NativeDate: DateConstructor): DateConstructor {
+  // Date() (without `new`) returns ToDateString(now) (https://tc39.es/ecma262/#sec-date-constructor,
+  // https://tc39.es/ecma262/#sec-todatestring), which has 1-second resolution. ES5 subclasses call
+  // it and throw the string away: mockdate 3's compiled `_super.call(this)` runs on every
+  // `new MockDate()` and `MockDate.now()`, i.e. every `new Date()` / `Date.now()` once it is
+  // installed. So the string is cached for the clock's current whole second (the same
+  // `clock.epochNow()` reading Date.now() returns) and re-formatted when the clock leaves that
+  // second, either way, or when `getTimezoneOffset()` for that second changes (a `process.env.TZ`
+  // change; V8's DateCache answers in ~10 ns, reading `process.env.TZ` costs ~125 ns). Measured:
+  // Date() 463 → 21 ns, the mockdate pattern 587 → 125 ns; a hit allocates nothing.
+  // Known limit: only the offset is compared, so after a TZ change between zones with the same
+  // offset for that second (UTC → Africa/Abidjan) the string keeps the old zone name until the
+  // second ends.
+  const dateToString = NativeDate.prototype.toString;
+  const getTzOffset = NativeDate.prototype.getTimezoneOffset;
+  const setTime = NativeDate.prototype.setTime;
+  const cachedDate = new NativeDate(0);
+  let startMs = NaN;
+  let endMs = NaN;
+  let cachedOffset = NaN;
+  let cachedStr = "";
+  // A rest parameter with the two common arities taken directly, the rest through
+  // Reflect.construct. Seven formal parameters and an arity switch measured slower on the common
+  // paths (rest / formals): new Date(ms) 29 / 38 ns, new Date() 46.5 / 50, three arguments
+  // 104 / 115, a `class extends Date` instance 72 / 81, the mockdate pattern 125 / 136.
   function Date(this: unknown, ...args: unknown[]): unknown {
-    if (new.target === undefined) return new NativeDate(clock.epochNow()).toString();
-    const date = args.length === 0 ? new NativeDate(clock.epochNow()) : Reflect.construct(NativeDate, args, NativeDate);
+    if (new.target === undefined) {
+      const raw = clock.epochNow();
+      const offset = getTzOffset.call(cachedDate);
+      if (!(raw >= startMs && raw < endMs) || offset !== cachedOffset) {
+        const sec = Math.floor(raw / 1000);
+        startMs = sec * 1000;
+        endMs = startMs + 1000;
+        setTime.call(cachedDate, startMs);
+        cachedOffset = getTzOffset.call(cachedDate);
+        cachedStr = dateToString.call(cachedDate);
+      }
+      return cachedStr;
+    }
+    const date =
+      args.length === 1
+        ? new NativeDate(args[0] as string | number)
+        : args.length === 0
+          ? new NativeDate(clock.epochNow())
+          : Reflect.construct(NativeDate, args, NativeDate);
     if (new.target !== Date) Object.setPrototypeOf(date, new.target.prototype);
     return date;
   }
@@ -1167,6 +1208,8 @@ export function virtualPerformance(clock: VirtualClock, native: Performance): Pe
   return perf as unknown as Performance;
 }
 
+const PROMISIFY_CUSTOM = Symbol.for("nodejs.util.promisify.custom");
+
 export interface InstalledClock {
   clock: VirtualClock;
   /** Restore the global's previous timer functions, Date and performance, and dispose the clock. */
@@ -1181,9 +1224,11 @@ export interface InstalledClock {
  * Clearing a handle the clock does not own falls through to the host's clear.
  */
 export function installClock(clock: VirtualClock, global: Global): InstalledClock {
-  const saved = new Map<PropertyKey, PropertyDescriptor | undefined>();
+  const savedKeys: string[] = [];
+  const savedDescs: (PropertyDescriptor | undefined)[] = [];
   const define = (name: string, value: unknown) => {
-    saved.set(name, Object.getOwnPropertyDescriptor(global, name));
+    savedKeys.push(name);
+    savedDescs.push(Object.getOwnPropertyDescriptor(global, name));
     Object.defineProperty(global, name, { value, writable: true, enumerable: true, configurable: true });
   };
   const hostClearInterval = globalThis.clearInterval;
@@ -1208,14 +1253,16 @@ export function installClock(clock: VirtualClock, global: Global): InstalledCloc
     },
   };
   // timers/promises-style `util.promisify(setTimeout)`.
-  Object.defineProperty(timers.setTimeout, Symbol.for("nodejs.util.promisify.custom"), {
+  Object.defineProperty(timers.setTimeout, PROMISIFY_CUSTOM, {
     value: (delay?: number, value?: unknown) =>
       new Promise((resolve) => clock.schedule(resolve as Callback, delay, [value], false)),
   });
   Object.defineProperty(timers.setTimeout, $clock, { value: clock });
   Object.defineProperty(timers.setInterval, $clock, { value: clock });
-  for (const name of ["setTimeout", "setInterval", "clearTimeout", "clearInterval"] as const)
-    define(name, timers[name]);
+  define("setTimeout", timers.setTimeout);
+  define("setInterval", timers.setInterval);
+  define("clearTimeout", timers.clearTimeout);
+  define("clearInterval", timers.clearInterval);
   if (clock.skip) {
     // A contextified vm sandbox does not expose its realm's intrinsics as own properties: fall back
     // to this realm's Date (Date must follow the clock wherever its timers run, or Date-based
@@ -1231,11 +1278,14 @@ export function installClock(clock: VirtualClock, global: Global): InstalledCloc
   return {
     clock,
     uninstall() {
-      for (const [name, desc] of saved) {
+      for (let i = 0; i < savedKeys.length; i++) {
+        const name = savedKeys[i];
+        const desc = savedDescs[i];
         if (desc === undefined) delete global[name];
         else Object.defineProperty(global, name, desc);
       }
-      saved.clear();
+      savedKeys.length = 0;
+      savedDescs.length = 0;
       if (activeClock === clock) activeClock = null;
       clock.dispose();
     },

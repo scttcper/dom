@@ -10,14 +10,22 @@
  *   Node.js — class Timeout (ref/unref/hasRef/refresh/close/Symbol.toPrimitive):
  *     https://nodejs.org/api/timers.html#class-timeout
  *   High Resolution Time — performance.now(): https://w3c.github.io/hr-time/#dom-performance-now
+ *   User Timing — performance.mark() and measure():
+ *     https://w3c.github.io/user-timing/#dom-performance-mark,
+ *     https://w3c.github.io/user-timing/#dom-performance-measure
+ *   ECMAScript — the Date constructor (new Date(...), and Date() called as a function, which
+ *     returns ToDateString(now)): https://tc39.es/ecma262/#sec-date-constructor,
+ *     https://tc39.es/ecma262/#sec-todatestring
  *
  * The clock is installed on a scratch object standing in for a test file's global, so the
- * Vitest worker's own timers are never replaced.
+ * Vitest worker's own timers are never replaced. `virtualDate` is driven by a clock whose real
+ * time is frozen (FrozenClock), so a second boundary is crossed only when a test moves it.
+ * Time zone changes happen in a child process: `process.env.TZ` does not reach a worker thread.
  */
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { afterEach, describe, expect, onTestFinished, test, vi } from "vitest";
-import { VirtualClock, installClock, type InstalledClock } from "@ctrl/dom/internal";
+import { VirtualClock, installClock, virtualDate, type InstalledClock } from "@ctrl/dom/internal";
 import {
   canSkipZeroDelayWait,
   foreignImmediatesPending,
@@ -945,7 +953,432 @@ describe("idle time skipping: robustness", () => {
   });
 });
 
-describe("async context — https://nodejs.org/api/async_context.html#class-asynclocalstorage", () => {
+// --- virtual Date ------------------------------------------------------------------------------
+
+/** A VirtualClock whose epoch time moves only through `skipped`: real time does not advance it. */
+class FrozenClock extends VirtualClock {
+  override epochNow(): number {
+    return Math.floor(this.epochOffset + this.skipped);
+  }
+}
+
+function frozenClock(epochMs: number, skipped = 0): FrozenClock {
+  const clock = new FrozenClock();
+  clock.epochOffset = epochMs;
+  clock.skipped = skipped;
+  return clock;
+}
+
+/**
+ * A virtual Date over a native Date whose toString() counts its calls: `formats.count` is how
+ * often Date() formatted a string rather than returning the cached one.
+ */
+function countingVirtualDate(clock: VirtualClock) {
+  const formats = { count: 0 };
+  class CountingDate extends Date {
+    override toString(): string {
+      formats.count++;
+      return super.toString();
+    }
+  }
+  return { VDate: virtualDate(clock, CountingDate as unknown as DateConstructor), formats };
+}
+
+/** What Date() must return at the clock's current reading: the native string of Date.now(). */
+const nativeDateString = (VDate: DateConstructor) => new Date(VDate.now()).toString();
+
+/**
+ * mockdate 3's Date (https://github.com/boblauer/MockDate, src/mockdate.ts) as TypeScript compiles
+ * it to ES5: `super()` in `class extends RealDate` becomes `_super.call(this) || this`, which
+ * calls RealDate as a function (Date(): a string, thrown away) on every `new MockDate()`, and
+ * `MockDate.now()` is `new MockDate().valueOf()`.
+ */
+function es5MockDate(RealDate: DateConstructor) {
+  function MockDate(this: unknown, ...args: unknown[]): Date {
+    void ((RealDate as unknown as (this: unknown) => string).call(this) || this);
+    switch (args.length) {
+      case 0:
+        return new RealDate();
+      case 1:
+        return new RealDate(args[0] as number);
+      default:
+        return Reflect.construct(RealDate, args) as Date;
+    }
+  }
+  MockDate.prototype = RealDate.prototype;
+  MockDate.now = () => (new (MockDate as unknown as DateConstructor)() as Date).valueOf();
+  return MockDate as unknown as DateConstructor;
+}
+
+describe("Date called as a function returns ToDateString(now), cached per second — https://tc39.es/ecma262/#sec-date-constructor, https://tc39.es/ecma262/#sec-todatestring", () => {
+  test("within one second every Date() call returns the same string, formatted once", () => {
+    const clock = frozenClock(1_700_000_000_000);
+    const { VDate, formats } = countingVirtualDate(clock);
+    const first = VDate();
+    clock.skipped = 500;
+    const middle = VDate();
+    clock.skipped = 999;
+    const last = VDate();
+    expect([middle, last]).toEqual([first, first]);
+    expect(first).toBe(nativeDateString(VDate));
+    expect(formats.count).toBe(1);
+  });
+
+  test("moving the clock into the next second formats again, and the string changes", () => {
+    const clock = frozenClock(1_700_000_000_999);
+    const { VDate, formats } = countingVirtualDate(clock);
+    const before = VDate();
+    clock.skipped += 1;
+    const after = VDate();
+    expect(after).not.toBe(before);
+    expect(after).toBe(nativeDateString(VDate));
+    expect(formats.count).toBe(2);
+  });
+
+  test("moving the clock back into the previous second formats again, and the string changes", () => {
+    const clock = frozenClock(1_700_000_000_000);
+    const { VDate, formats } = countingVirtualDate(clock);
+    const before = VDate();
+    clock.skipped -= 1;
+    const after = VDate();
+    expect(after).not.toBe(before);
+    expect(after).toBe(nativeDateString(VDate));
+    expect(formats.count).toBe(2);
+  });
+
+  test.each([
+    ["a whole second", 1_700_000_000_000, 0],
+    ["the last millisecond of a second", 1_700_000_000_999, 0],
+    ["a fractional skipped that reaches the next second", 1_700_000_000_999.25, 0.75],
+    ["a fractional skipped that stays in the second", 1_700_000_000_999.25, 0.5],
+    ["the epoch", 0, 0],
+    ["a negative epoch inside a second (floored, not truncated, to the second)", -1_500, 0],
+    ["a fractional skipped just before the epoch", 0, -0.5],
+    ["a leap day", Date.UTC(2024, 1, 29, 12), 0],
+  ])("%s: Date() equals new Date(Date.now()).toString(), also a second later", (_, epochMs, skipped) => {
+    const clock = frozenClock(epochMs, skipped);
+    const { VDate } = countingVirtualDate(clock);
+    expect(VDate()).toBe(nativeDateString(VDate));
+    clock.skipped += 1_000;
+    expect(VDate()).toBe(nativeDateString(VDate));
+  });
+
+  test("Date(1, 2, 3) and Date(Symbol()) ignore their arguments; Date.call({}) returns the same string", () => {
+    const { VDate } = countingVirtualDate(frozenClock(1_700_000_000_000));
+    const now = nativeDateString(VDate);
+    expect((VDate as unknown as (...args: unknown[]) => string)(1, 2, 3)).toBe(now);
+    expect((VDate as unknown as (...args: unknown[]) => string)(Symbol("x"))).toBe(now);
+    expect((VDate as unknown as (this: unknown) => string).call({})).toBe(now);
+  });
+
+  test("an ES5 subclass (mockdate 3: `_super.call(this)` in every new MockDate() and MockDate.now()) formats once per second and keeps its results", () => {
+    const clock = frozenClock(1_700_000_000_000);
+    const { VDate, formats } = countingVirtualDate(clock);
+    const MockDate = es5MockDate(VDate);
+    expect([MockDate.now(), MockDate.now(), new MockDate().getTime()]).toEqual([
+      1_700_000_000_000, 1_700_000_000_000, 1_700_000_000_000,
+    ]);
+    expect(new MockDate(5).getTime()).toBe(5);
+    expect(new MockDate(2020, 1, 29).getTime()).toBe(new Date(2020, 1, 29).getTime());
+    expect(formats.count).toBe(1);
+  });
+});
+
+/** The time value the native `new Date(...args)` constructs, at the clock's now for no arguments. */
+function nativeTime(args: unknown[], clock: VirtualClock): number {
+  return (Reflect.construct(Date, args.length === 0 ? [clock.epochNow()] : args) as Date).getTime();
+}
+
+/** The order `new C(year, month, day)` coerces its arguments in when the month's valueOf throws. */
+function coercionOrder(C: DateConstructor): string[] {
+  const log: string[] = [];
+  const arg = (name: string, value: () => number) => ({
+    valueOf() {
+      log.push(name);
+      return value();
+    },
+  });
+  const args = [
+    arg("year", () => 2020),
+    arg("month", () => {
+      throw new Error("month");
+    }),
+    arg("day", () => 1),
+  ];
+  expect(() => Reflect.construct(C, args)).toThrow("month");
+  return log;
+}
+
+describe("new Date(...values) — https://tc39.es/ecma262/#sec-date-constructor", () => {
+  const clock = frozenClock(1_700_000_000_123);
+  const VDate = virtualDate(clock, Date);
+
+  test.each<[string, unknown[]]>([
+    ["no arguments: the clock's now", []],
+    ["a time value", [1_700_000_000_123]],
+    ["a fractional time value (TimeClip truncates)", [1.9]],
+    ["-0", [-0]],
+    ["the largest time value", [8.64e15]],
+    ["a time value out of range", [8.64e15 + 1]],
+    ["an ISO date-time string", ["2024-02-29T12:34:56.789Z"]],
+    ["an ISO date-only string", ["2024-02-29"]],
+    ["a local date string", ["March 7, 2020 10:00"]],
+    ["an unparseable string", ["not a date"]],
+    ["undefined", [undefined]],
+    ["null", [null]],
+    ["NaN", [NaN]],
+    ["true", [true]],
+    ["a Date (its time value)", [new Date(1_700_000_000_123)]],
+    ["an object with valueOf", [{ valueOf: () => 42 }]],
+    ["an object whose ToPrimitive is a string", [{ [Symbol.toPrimitive]: () => "2020-01-01T00:00:00Z" }]],
+    ["year and month", [2020, 1]],
+    ["a two-digit year (1900 + year)", [99, 11]],
+    ["year 0 (1900)", [0, 0, 1]],
+    ["out-of-range month and day roll over", [2020, 13, 40]],
+    ["year to hours", [2020, 1, 29, 23]],
+    ["year to minutes", [2020, 1, 29, 23, 59]],
+    ["year to seconds", [2020, 1, 29, 23, 59, 59]],
+    ["all seven components", [2020, 1, 29, 23, 59, 59, 999]],
+    ["eight arguments (the eighth ignored)", [2020, 1, 29, 23, 59, 59, 999, 123]],
+    ["nine arguments", [2020, 1, 29, 23, 59, 59, 999, 1, 2]],
+    ["a NaN month", [2020, NaN]],
+    ["an undefined month", [2020, undefined]],
+    ["null components", [2020, null, null]],
+    ["string components", ["2020", "1", "29"]],
+    ["negative components", [2020, -1, -1, -1, -1, -1, -1]],
+    ["a year past the time value range", [275_760, 8, 13, 0, 0, 0, 1]],
+  ])("%s: the same time value as the native Date, an instance of both, with Date.prototype", (_, args) => {
+    const date = Reflect.construct(VDate, args) as Date;
+    expect(date.getTime()).toBe(nativeTime(args, clock));
+    expect(date).toBeInstanceOf(VDate);
+    expect(date).toBeInstanceOf(Date);
+    expect(Object.getPrototypeOf(date)).toBe(Date.prototype);
+  });
+
+  test("arguments are coerced in order: a throwing valueOf in the second stops before the third is read, as natively", () => {
+    expect(coercionOrder(VDate)).toEqual(["year", "month"]);
+    expect(coercionOrder(Date)).toEqual(["year", "month"]);
+  });
+
+  test.each<[string, unknown[]]>([
+    ["a Symbol", [Symbol("x")]],
+    ["a BigInt", [1n]],
+    ["a Symbol month", [2020, Symbol("x")]],
+    ["a BigInt month", [2020, 1n]],
+  ])("%s throws a TypeError, as natively", (_, args) => {
+    expect(() => Reflect.construct(VDate, args)).toThrow(TypeError);
+    expect(() => Reflect.construct(Date, args)).toThrow(TypeError);
+  });
+
+  test("class S extends Date: instances of S with S.prototype, the same time values", () => {
+    class S extends VDate {}
+    const fromValue = new S(5);
+    expect(fromValue).toBeInstanceOf(S);
+    expect(fromValue).toBeInstanceOf(Date);
+    expect(Object.getPrototypeOf(fromValue)).toBe(S.prototype);
+    expect(fromValue.getTime()).toBe(5);
+    expect(new S().getTime()).toBe(1_700_000_000_123);
+    expect(new S(2020, 1, 29, 12).getTime()).toBe(new Date(2020, 1, 29, 12).getTime());
+  });
+
+  test("an ES5 subclass (mockdate 3) constructs through Date() called as a function and the native Date", () => {
+    const MockDate = es5MockDate(VDate);
+    expect(MockDate.now()).toBe(1_700_000_000_123);
+    expect(new MockDate(5).getTime()).toBe(5);
+    expect(new MockDate()).toBeInstanceOf(Date);
+  });
+
+  test("Reflect.construct(Date, [5], Other) gets Other.prototype, as natively", () => {
+    function Other() {}
+    const date = Reflect.construct(VDate, [5], Other) as Date;
+    expect(Object.getPrototypeOf(date)).toBe(Other.prototype);
+    expect(Object.getPrototypeOf(date)).toBe(Object.getPrototypeOf(Reflect.construct(Date, [5], Other)));
+    expect(Date.prototype.getTime.call(date)).toBe(5);
+  });
+
+  test('Date.length is 7 and Date.name is "Date", with the native descriptors; Date.prototype is the native one', () => {
+    expect(VDate.length).toBe(7);
+    expect(VDate.name).toBe("Date");
+    expect(Object.getOwnPropertyDescriptor(VDate, "length")).toEqual(Object.getOwnPropertyDescriptor(Date, "length"));
+    expect(Object.getOwnPropertyDescriptor(VDate, "name")).toEqual(Object.getOwnPropertyDescriptor(Date, "name"));
+    expect(VDate.prototype).toBe(Date.prototype);
+  });
+});
+
+describe("Date() after a time zone change (child process) — https://tc39.es/ecma262/#sec-todatestring", () => {
+  type Reading = { string: string; native: string; formats: number };
+
+  /**
+   * In a child process started with TZ=UTC: for each step, set `process.env.TZ` (a zone name) or
+   * move the frozen clock a second on ("+1s"), then read Date(), the native string at that
+   * moment and how many strings Date() has formatted so far.
+   */
+  async function readingsAcross(steps: string[]): Promise<Reading[]> {
+    const clockUrl = new URL("../../src/window/clock.ts", import.meta.url).href;
+    const script = `
+      const { VirtualClock, virtualDate } = await import(${JSON.stringify(clockUrl)});
+      class FrozenClock extends VirtualClock {
+        epochNow() { return Math.floor(this.epochOffset + this.skipped); }
+      }
+      let formats = 0;
+      class CountingDate extends Date {
+        toString() { formats++; return super.toString(); }
+      }
+      const clock = new FrozenClock();
+      clock.epochOffset = 1_700_000_000_250;
+      const VDate = virtualDate(clock, CountingDate);
+      const readings = [];
+      for (const step of ${JSON.stringify(steps)}) {
+        if (step === "+1s") clock.skipped += 1000;
+        else process.env.TZ = step;
+        readings.push({ string: VDate(), native: new Date(VDate.now()).toString(), formats });
+      }
+      console.log(JSON.stringify(readings));
+    `;
+    const { stdout } = await runNode(process.execPath, ["--input-type=module", "-e", script], {
+      env: { ...process.env, TZ: "UTC" },
+      timeout: 8_000,
+    });
+    return JSON.parse(stdout) as Reading[];
+  }
+
+  test("a change of offset (UTC → Asia/Tokyo) re-formats within the same second", async () => {
+    const [utc, tokyo] = await readingsAcross(["UTC", "Asia/Tokyo"]);
+    expect(utc.string).toBe(utc.native);
+    expect(utc.string).toContain("GMT+0000");
+    expect(tokyo.string).toBe(tokyo.native);
+    expect(tokyo.string).toContain("GMT+0900");
+    expect(tokyo.formats).toBe(2);
+  });
+
+  test("known limit: a zone with the same offset for that second (UTC → Africa/Abidjan) keeps the old zone name until the second ends", async () => {
+    const [utc, abidjan, nextSecond] = await readingsAcross(["UTC", "Africa/Abidjan", "+1s"]);
+    expect(utc.string).toContain("(Coordinated Universal Time)");
+    // Only the offset is compared, so the cached string with the old zone name is returned.
+    expect(abidjan.string).toBe(utc.string);
+    expect(abidjan.native).toContain("(Greenwich Mean Time)");
+    expect(abidjan.formats).toBe(1);
+    expect(nextSecond.string).toBe(nextSecond.native);
+    expect(nextSecond.string).toContain("(Greenwich Mean Time)");
+  });
+});
+
+// --- virtual performance -----------------------------------------------------------------------
+
+/** Install a skipping clock on a fresh scratch global, uninstalled when the test finishes. */
+function installSkipping(): G {
+  const global = { Date, performance } as unknown as G & Record<PropertyKey, unknown>;
+  const clock = installClock(new VirtualClock({ skip: true }), global as unknown as Record<PropertyKey, unknown>);
+  onTestFinished(() => clock.uninstall());
+  return global;
+}
+
+/** Names of the members two `performance` objects hold the same function object for. */
+function sharedFunctions(a: object, b: object): string[] {
+  const shared: string[] = [];
+  for (const key of Object.keys(a)) {
+    const value = (a as Record<string, unknown>)[key];
+    if (typeof value === "function" && value === (b as Record<string, unknown>)[key]) shared.push(key);
+  }
+  return shared;
+}
+
+/** Every enumerable member name of `object`, own or inherited (for...in order). */
+function enumerableNames(object: object): string[] {
+  const names: string[] = [];
+  for (const key in object) names.push(key);
+  return names;
+}
+
+/** Define `key` on the host `performance` for this test, removed (back to inherited) when it finishes. */
+function defineOnHostPerformance(key: string, descriptor: PropertyDescriptor): void {
+  Object.defineProperty(performance, key, { ...descriptor, configurable: true });
+  onTestFinished(() => {
+    delete (performance as unknown as Record<string, unknown>)[key];
+  });
+}
+
+describe("performance per installation — https://w3c.github.io/hr-time/#dom-performance-now, https://w3c.github.io/user-timing/#dom-performance-mark", () => {
+  test("two installations (two test files) share no method function objects: an expando on one's getEntries is not visible through the other's", () => {
+    const a = installSkipping();
+    const b = installSkipping();
+    expect(sharedFunctions(a.performance, b.performance)).toEqual([]);
+    (a.performance.getEntries as unknown as Record<string, unknown>).cleanup = () => a;
+    expect("cleanup" in b.performance.getEntries).toBe(false);
+  });
+
+  test("a getter and a method added to the host performance after an installation are delegated by the next installation", () => {
+    installSkipping();
+    defineOnHostPerformance("ctrlDomClockProbeGetter", { get: () => 42, enumerable: true });
+    defineOnHostPerformance("ctrlDomClockProbeMethod", {
+      value(this: unknown) {
+        return this;
+      },
+      writable: true,
+    });
+    const next = installSkipping().performance as unknown as Record<string, unknown>;
+    expect(next.ctrlDomClockProbeGetter).toBe(42);
+    expect((next.ctrlDomClockProbeMethod as () => unknown)()).toBe(performance);
+  });
+
+  test("a host mark replaced after an installation is the one the next installation's mark calls, with the virtual now as startTime", () => {
+    installSkipping();
+    const calls: unknown[][] = [];
+    defineOnHostPerformance("mark", {
+      value: (...args: unknown[]) => {
+        calls.push(args);
+      },
+      writable: true,
+    });
+    const next = installSkipping();
+    next.performance.mark("ctrl-dom-replaced-mark");
+    expect(calls).toEqual([["ctrl-dom-replaced-mark", { startTime: expect.any(Number) }]]);
+  });
+
+  test("the object has the host's shape: Performance.prototype as its prototype and every host member as an own enumerable property", () => {
+    const g = installSkipping();
+    expect(Object.getPrototypeOf(g.performance)).toBe(Object.getPrototypeOf(performance));
+    expect(Object.keys(g.performance)).toEqual(enumerableNames(performance));
+  });
+
+  test.each(["now", "mark", "measure"])("%s is an own writable, enumerable, configurable data property", (name) => {
+    const g = installSkipping();
+    expect(Object.getOwnPropertyDescriptor(g.performance, name)).toEqual({
+      value: expect.any(Function),
+      writable: true,
+      enumerable: true,
+      configurable: true,
+    });
+  });
+
+  test("installing with Performance.prototype frozen (child process) defines now, mark and measure on the object and replaces Date and performance", async () => {
+    const clockUrl = new URL("../../src/window/clock.ts", import.meta.url).href;
+    const script = `
+      Object.freeze(Performance.prototype);
+      const { VirtualClock, installClock } = await import(${JSON.stringify(clockUrl)});
+      const clock = new VirtualClock({ skip: true });
+      const g = { Date, performance };
+      const installed = installClock(clock, g);
+      clock.skipped += 5000;
+      console.log(JSON.stringify({
+        own: ["now", "mark", "measure"].filter((name) => Object.hasOwn(g.performance, name)),
+        performanceAhead: g.performance.now() - performance.now() > 4000,
+        dateAhead: g.Date.now() - Date.now() > 4000,
+      }));
+      installed.uninstall();
+    `;
+    const { stdout } = await runNode(process.execPath, ["--input-type=module", "-e", script], {
+      timeout: 8_000,
+    });
+    expect(JSON.parse(stdout)).toEqual({
+      own: ["now", "mark", "measure"],
+      performanceAhead: true,
+      dateAhead: true,
+    });
+  });
+});
+
+describe("async context —https://nodejs.org/api/async_context.html#class-asynclocalstorage", () => {
   test("a timer callback runs in the async context it was scheduled in, as Node's timers do", async () => {
     const { AsyncLocalStorage } = await import("node:async_hooks");
     for (const skip of [false, true]) {

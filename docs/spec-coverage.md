@@ -45,6 +45,7 @@ spec, `wai-aria-1.2` is `aria`), and links without a fragment are ignored. Secti
 | [W3C: DOM-Parsing](#w3c-dom-parsing) | 9 | 2 | 0 | 7 |
 | [CSS: css](#css-css) | 7 | 1 | 0 | 6 |
 | [RFC6265](#rfc6265) | 7 | 5 | 0 | 2 |
+| [ECMAScript](#ecmascript) | 7 | 6 | 0 | 1 |
 | [W3C: FileAPI](#w3c-fileapi) | 7 | 2 | 0 | 5 |
 | [W3C: pointerevents](#w3c-pointerevents) | 7 | 3 | 0 | 4 |
 | [W3C: clipboard-apis](#w3c-clipboard-apis) | 6 | 3 | 0 | 3 |
@@ -53,7 +54,6 @@ spec, `wai-aria-1.2` is `aria`), and links without a fragment are ignored. Secti
 | [CSS: css-fonts](#css-css-fonts) | 5 | 2 | 2 | 1 |
 | [CSS: css-values](#css-css-values) | 5 | 2 | 0 | 3 |
 | [Fetch Standard](#fetch-standard) | 5 | 3 | 0 | 2 |
-| [ECMAScript](#ecmascript) | 5 | 4 | 0 | 1 |
 | [W3C: xml](#w3c-xml) | 5 | 0 | 0 | 5 |
 | [CSS: css-nesting](#css-css-nesting) | 4 | 2 | 1 | 1 |
 | [CSS: css-position](#css-css-position) | 4 | 1 | 0 | 3 |
@@ -96,7 +96,7 @@ spec, `wai-aria-1.2` is `aria`), and links without a fragment are ignored. Secti
 | [W3C: webappsec-secure-contexts](#w3c-webappsec-secure-contexts) | 1 | 1 | 0 | 0 |
 | [W3C: webdriver](#w3c-webdriver) | 1 | 0 | 0 | 1 |
 | [WebSockets Standard](#websockets-standard) | 1 | 0 | 0 | 1 |
-| **All** | 1698 | 1204 | 115 | 379 |
+| **All** | 1700 | 1206 | 115 | 379 |
 
 ## Web-platform-tests fixtures
 
@@ -1890,6 +1890,20 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [sane-set-cookie-syntax](https://httpwg.org/specs/rfc6265.html#sane-set-cookie-syntax) | `dom/window/cookies.ts` | **untested** |
 | [storage-model](https://httpwg.org/specs/rfc6265.html#storage-model) | `dom/window/cookies.ts` | `dom/window/cookies.test.ts`, `compat/html/cookie.test.ts` |
 
+## ECMAScript
+
+<https://tc39.es/ecma262/> — 7 sections implemented, 6 tested, 0 by WPT only, 1 untested.
+
+| Section | Implemented in | Tests |
+| --- | --- | --- |
+| [array-index](https://tc39.es/ecma262/#array-index) | `dom/window/isolation.ts` | **untested** |
+| [sec-%arrayiteratorprototype%.next](https://tc39.es/ecma262/#sec-%25arrayiteratorprototype%25.next) | `dom/collections/iterator.ts` | `dom/collections/collections.test.ts` |
+| [sec-array.prototype.foreach](https://tc39.es/ecma262/#sec-array.prototype.foreach) | `dom/collections/iterator.ts` | `dom/collections/collections.test.ts` |
+| [sec-compiletocharset](https://tc39.es/ecma262/#sec-compiletocharset) | `jest-dom/matchers/content.ts`, `testing-library/matches.ts` | `jest-dom/matcher-shortcuts.test.ts`, `testing-library/unit/default-normalizer.test.ts` |
+| [sec-date-constructor](https://tc39.es/ecma262/#sec-date-constructor) | `dom/window/clock.ts` | `dom/window/clock.test.ts` |
+| [sec-string.prototype.tolowercase](https://tc39.es/ecma262/#sec-string.prototype.tolowercase) | `testing-library/matches.ts` | `testing-library/differential/matching.test.ts` |
+| [sec-todatestring](https://tc39.es/ecma262/#sec-todatestring) | `dom/window/clock.ts` | `dom/window/clock.test.ts` |
+
 ## W3C: FileAPI
 
 <https://w3c.github.io/FileAPI/> — 7 sections implemented, 2 tested, 0 by WPT only, 5 untested.
@@ -1990,18 +2004,6 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [forbidden-request-header](https://fetch.spec.whatwg.org/#forbidden-request-header) | `dom/window/xhr.ts` | **untested** |
 | [http-redirect-fetch](https://fetch.spec.whatwg.org/#http-redirect-fetch) | `dom/window/xhr.ts` | `compat/xhr/xhr.test.ts` |
 | [request-body-header-name](https://fetch.spec.whatwg.org/#request-body-header-name) | `dom/window/xhr.ts` | **untested** |
-
-## ECMAScript
-
-<https://tc39.es/ecma262/> — 5 sections implemented, 4 tested, 0 by WPT only, 1 untested.
-
-| Section | Implemented in | Tests |
-| --- | --- | --- |
-| [array-index](https://tc39.es/ecma262/#array-index) | `dom/window/isolation.ts` | **untested** |
-| [sec-%arrayiteratorprototype%.next](https://tc39.es/ecma262/#sec-%25arrayiteratorprototype%25.next) | `dom/collections/iterator.ts` | `dom/collections/collections.test.ts` |
-| [sec-array.prototype.foreach](https://tc39.es/ecma262/#sec-array.prototype.foreach) | `dom/collections/iterator.ts` | `dom/collections/collections.test.ts` |
-| [sec-compiletocharset](https://tc39.es/ecma262/#sec-compiletocharset) | `jest-dom/matchers/content.ts`, `testing-library/matches.ts` | `jest-dom/matcher-shortcuts.test.ts`, `testing-library/unit/default-normalizer.test.ts` |
-| [sec-string.prototype.tolowercase](https://tc39.es/ecma262/#sec-string.prototype.tolowercase) | `testing-library/matches.ts` | `testing-library/differential/matching.test.ts` |
 
 ## W3C: xml
 
