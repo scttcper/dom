@@ -7,7 +7,13 @@
  * window for good (docs/deviations.md), cancelling its animation frames, idle callbacks and tasks;
  * DOM remove (https://dom.spec.whatwg.org/#concept-node-remove); DOM remove an event listener
  * (https://dom.spec.whatwg.org/#remove-an-event-listener); CSSOM adoptedStyleSheets
- * (https://drafts.csswg.org/cssom/#dom-documentorshadowroot-adoptedstylesheets).
+ * (https://drafts.csswg.org/cssom/#dom-documentorshadowroot-adoptedstylesheets); HTML element
+ * constructors (https://html.spec.whatwg.org/#html-element-constructors) for custom element
+ * classes that outlive their window; deactivating event handlers
+ * (https://html.spec.whatwg.org/#deactivate-an-event-handler); property registration
+ * (https://drafts.css-houdini.org/css-properties-values-api/#the-registerproperty-function), whose
+ * registered names live on the window's document; the cascade's ancestor-filter survivors cache
+ * (https://drafts.csswg.org/selectors-4/#combinators).
  */
 import { assert, describe, expect, onTestFinished, test, vi } from "vitest";
 import {
@@ -1112,6 +1118,181 @@ describe("file lifetimes", () => {
       await bytes.promise;
     }
     expect(events).toEqual(["abort", "loadend"]);
+  });
+});
+
+/** `new X()` from user code: X's local name, or the error it throws. */
+function construct(X: new () => Element): string {
+  try {
+    return new X().localName;
+  } catch (e) {
+    return `${(e as Error).name}: ${(e as Error).message}`;
+  }
+}
+
+describe("custom element definitions after window.close() — https://html.spec.whatwg.org/#html-element-constructors", () => {
+  test("a long-lived custom element class does not retain a closed window, its document, registry or elements", async () => {
+    const tracker = new Tracker();
+    // Stays alive past every window (like an imported Web Component class at module scope).
+    class SharedWidget extends HTMLElement {}
+    (() => {
+      const w = tracker.track("window", createWindow());
+      const doc = tracker.track("document", w.document);
+      const registry = tracker.track("registry", w.customElements as CustomElementRegistry);
+      registry.define("x-shared-widget", SharedWidget);
+      const el = tracker.track("element", doc.createElement("x-shared-widget"));
+      doc.body!.append(el);
+      w.close();
+    })();
+    expect(await tracker.alive()).toEqual({});
+    expect(SharedWidget).toBeTypeOf("function");
+  });
+
+  // Window B (created last, so current) never defines X: `new X()` falls back to the definition
+  // of an open window's registry. Interface objects are shared, so the class alone cannot say
+  // which window it belongs to (docs/deviations.md); a closed window's definitions are dropped at
+  // close(). The outcome must not depend on whether a collection ran in between.
+  const keepOpen = (a: Window): Window[] => [a];
+  const closeNow = (a: Window): Window[] => {
+    a.close();
+    return [];
+  };
+  const noCollection = async (): Promise<void> => {};
+  test.each([
+    { a: "open and referenced", gc: "before", settle: keepOpen, collect: noCollection, expected: "x-lifetime" },
+    { a: "open and referenced", gc: "after", settle: keepOpen, collect: collectGarbage, expected: "x-lifetime" },
+    { a: "closed", gc: "before", settle: closeNow, collect: noCollection, expected: "TypeError: Illegal constructor" },
+    { a: "closed", gc: "after", settle: closeNow, collect: collectGarbage, expected: "TypeError: Illegal constructor" },
+  ])(
+    "steps 3–4: new X() from window B with X defined only in window A ($a), $gc a forced GC: $expected",
+    async ({ settle, collect, expected }) => {
+      class X extends HTMLElement {}
+      const a = createWindow();
+      (a.customElements as CustomElementRegistry).define("x-lifetime", X);
+      const open = settle(a);
+      const b = createWindow();
+      try {
+        await collect();
+        expect(construct(X)).toBe(expected);
+        expect(construct(X)).toBe(expected);
+        await collectGarbage();
+        expect(construct(X)).toBe(expected);
+      } finally {
+        b.close();
+        for (const w of open) w.close();
+      }
+    },
+  );
+
+  test("a window dropped without close() stays reachable from its classes, so new X() keeps constructing in its document after GC", async () => {
+    const tracker = new Tracker();
+    class X extends HTMLElement {}
+    (() => {
+      const a = tracker.track("window", createWindow());
+      (a.customElements as CustomElementRegistry).define("x-dropped", X);
+    })();
+    const b = createWindow();
+    try {
+      // As on the base commit and in jsdom: X → its definition → registry → window A.
+      expect(await tracker.alive()).toEqual({ window: 1 });
+      const created = (() => {
+        const el = new X();
+        return [el.localName, el.ownerDocument === b.document];
+      })();
+      expect(created).toEqual(["x-dropped", false]);
+    } finally {
+      // Closing it (through an element it creates) releases it.
+      (() => new X().ownerDocument!.defaultView!.close())();
+      b.close();
+    }
+    expect(await tracker.alive()).toEqual({});
+  });
+});
+
+describe("event handler IDL attributes — https://html.spec.whatwg.org/#deactivate-an-event-handler", () => {
+  // Pins closure release only: the base commit released the closures too (it kept an empty entry
+  // per target and type, which is not observable from outside).
+  test("deactivating IDL event handlers releases their closures while the target stays alive", async () => {
+    const tracker = new Tracker();
+    const w = createWindow();
+    const el = w.document.body!.appendChild(w.document.createElement("div")) as unknown as {
+      onclick: (() => unknown) | null;
+      oninput: (() => unknown) | null;
+    };
+    (() => {
+      const capturedA = tracker.track("capturedA", { big: new Array(1000).fill(1) });
+      const capturedB = tracker.track("capturedB", { big: new Array(1000).fill(2) });
+      el.onclick = () => capturedA;
+      el.oninput = () => capturedB;
+      el.onclick = null;
+      el.oninput = null;
+    })();
+    try {
+      expect(await tracker.alive()).toEqual({});
+      expect(el.onclick).toBeNull();
+      expect(el.oninput).toBeNull();
+    } finally {
+      w.close();
+    }
+  });
+});
+
+describe("CSS.registerProperty() — https://drafts.css-houdini.org/css-properties-values-api/#the-registerproperty-function", () => {
+  // The registered-name set lives on the current window's document (docs/deviations.md): it ends
+  // with the window, so a worker's next test file can register the same names.
+  test("a registration lives as long as its window: the closed window is collectable and the next window registers the name again", async () => {
+    type CssWithRegister = { CSS: { registerProperty(def: Record<string, unknown>): void } };
+    const tracker = new Tracker();
+    (() => {
+      const w1 = tracker.track("window1", createWindow());
+      const css1 = (w1 as unknown as CssWithRegister).CSS;
+      css1.registerProperty({ name: "--scoped-prop", syntax: "<color>", inherits: false, initialValue: "red" });
+      expect(() =>
+        css1.registerProperty({ name: "--scoped-prop", syntax: "<color>", inherits: false, initialValue: "blue" }),
+      ).toThrow();
+      w1.close();
+    })();
+    expect(await tracker.alive()).toEqual({});
+    const w2 = createWindow();
+    try {
+      const css2 = (w2 as unknown as CssWithRegister).CSS;
+      expect(() =>
+        css2.registerProperty({ name: "--scoped-prop", syntax: "<color>", inherits: false, initialValue: "green" }),
+      ).not.toThrow();
+    } finally {
+      w2.close();
+    }
+  });
+});
+
+describe("cascade ancestor-filter survivors — https://drafts.csswg.org/selectors-4/#combinators", () => {
+  // Lifetime only; the computed values (including after a rule is appended to the cached bucket)
+  // are pinned in packages/dom/test/css/cascade-matching-caches.test.ts.
+  test("a removed parent whose children were matched through the survivors cache is collectable while the window stays open", async () => {
+    const tracker = new Tracker();
+    const w = createWindow();
+    const doc = w.document;
+    const style = doc.head!.appendChild(doc.createElement("style")) as unknown as Element & {
+      sheet: { cssRules: { length: number }; insertRule(rule: string, index: number): number };
+    };
+    style.textContent = Array.from({ length: 24 }, (_, i) => `.anc-${i} .leaf { color: rgb(${i}, 0, 0); }`).join("\n");
+    (() => {
+      const parent = tracker.track("parent", doc.createElement("div"));
+      parent.className = "anc-3";
+      const child = tracker.track("child", doc.createElement("span"));
+      child.className = "leaf";
+      parent.append(child);
+      doc.body!.append(parent);
+      void w.getComputedStyle(child).color;
+      style.sheet.insertRule(".anc-3 .leaf { color: rgb(99, 0, 0); }", style.sheet.cssRules.length);
+      void w.getComputedStyle(child).color;
+      parent.remove();
+    })();
+    try {
+      expect(await tracker.alive()).toEqual({});
+    } finally {
+      w.close();
+    }
   });
 });
 

@@ -106,6 +106,20 @@ describe("ancestor filter (WebKit SelectorFilter) — https://drafts.csswg.org/s
     expect(color("s")).toBe("rgb(2, 0, 0)");
   });
 
+  test("a rule appended with insertRule after the parent's surviving candidates were cached applies (cascade order: the later rule wins)", () => {
+    // One bucket (.leaf) with more ancestor-hashed rules than the survivors cache's threshold.
+    setup(
+      Array.from({ length: 24 }, (_, i) => `.anc-${i} .leaf { color: rgb(${i}, 0, 0) }`).join("\n"),
+      `<div class=anc-3><span id=a class=leaf></span><span id=b class=leaf></span></div><div class=anc-5><span id=c class=leaf></span></div>`,
+    );
+    expect([color("a"), color("b"), color("c")]).toEqual(["rgb(3, 0, 0)", "rgb(3, 0, 0)", "rgb(5, 0, 0)"]);
+    const sheet = (document.querySelector("style") as AnyEl).sheet;
+    sheet.insertRule(".anc-3 .leaf { color: rgb(99, 0, 0) }", sheet.cssRules.length);
+    expect([color("a"), color("b"), color("c")]).toEqual(["rgb(99, 0, 0)", "rgb(99, 0, 0)", "rgb(5, 0, 0)"]);
+    sheet.insertRule(".anc-5 .leaf { color: rgb(55, 0, 0) }", sheet.cssRules.length);
+    expect([color("a"), color("c")]).toEqual(["rgb(99, 0, 0)", "rgb(55, 0, 0)"]);
+  });
+
   test("type selectors on mixed-case non-HTML ancestors (foreignObject)", () => {
     setup(
       `foreignObject p { color: rgb(5, 0, 0) } FOREIGNOBJECT i { color: rgb(6, 0, 0) }`,

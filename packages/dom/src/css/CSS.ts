@@ -6,6 +6,8 @@
 import { evaluateSupportsCondition, supportsDeclaration } from "./supports.ts";
 import { argumentsRequired } from "../webidl-runtime.ts";
 import { serializeIdentifier } from "../selectors/serialize.ts";
+import { currentWindowOrNull } from "../window/current.ts";
+import { docCSS } from "./stylesheets.ts";
 
 /** https://drafts.csswg.org/cssom/#serialize-an-identifier */
 export function escape(ident: string): string {
@@ -20,7 +22,7 @@ export function supports(conditionOrProperty: string, value?: string): boolean {
   return evaluateSupportsCondition(String(conditionOrProperty));
 }
 
-const registered = new Set<string>();
+const detachedRegistered = new Set<string>();
 
 /** https://drafts.css-houdini.org/css-properties-values-api/#dom-css-registerproperty — records the name only. */
 export function registerProperty(definition: {
@@ -37,6 +39,15 @@ export function registerProperty(definition: {
       `Failed to execute 'registerProperty' on 'CSS': Custom property names must start with '--'.`,
       "SyntaxError",
     );
+  }
+  const doc = currentWindowOrNull()?.document ?? null;
+  let registered: Set<string>;
+  if (doc !== null) {
+    const css = docCSS(doc);
+    registered = css.registeredProperties ??= new Set();
+  } else {
+    if (detachedRegistered.size >= 256) detachedRegistered.clear();
+    registered = detachedRegistered;
   }
   if (registered.has(definition.name)) {
     throw new DOMException(

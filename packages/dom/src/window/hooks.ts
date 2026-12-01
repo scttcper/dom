@@ -27,6 +27,8 @@ export interface WindowHooks {
   getComputedStyle: ((element: Element, pseudoElement: string | null | undefined, window: Window) => unknown) | null;
   /** html-elements: create the window's CustomElementRegistry on first `window.customElements` access. */
   createCustomElementRegistry: ((window: Window) => unknown) | null;
+  /** html-elements: window.close() for a window whose CustomElementRegistry was created. */
+  closeCustomElementRegistry: ((registry: unknown) => void) | null;
   /** css: how computed colors serialize ("specified" keeps the author's text, "rgb" resolves). */
   setComputedColorMode: ((mode: "specified" | "rgb") => void) | null;
 }
@@ -34,5 +36,6 @@ export interface WindowHooks {
 export const windowHooks: WindowHooks = {
   getComputedStyle: null,
   createCustomElementRegistry: null,
+  closeCustomElementRegistry: null,
   setComputedColorMode: null,
 };

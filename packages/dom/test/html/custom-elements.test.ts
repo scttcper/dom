@@ -7,14 +7,17 @@
  *   https://html.spec.whatwg.org/#html-element-constructors
  *   https://html.spec.whatwg.org/#concept-upgrade-an-element
  *   https://html.spec.whatwg.org/#custom-element-reactions
+ *   https://html.spec.whatwg.org/#invoke-custom-element-reactions
  *   https://html.spec.whatwg.org/#valid-custom-element-name
  *   https://html.spec.whatwg.org/#selector-defined
  *
  * Several cases port web-platform-tests custom-elements/ (links inline); the WPT helper
  * `define_new_custom_element` (custom-elements/resources/custom-elements-helpers.js) is
- * re-implemented below with the same log format.
+ * re-implemented below with the same log format. Cases marked "differential: jsdom" run the same
+ * scenario on jsdom and compare.
  */
 import { beforeEach, describe, expect, test } from "vitest";
+import { JSDOM } from "jsdom";
 import { createWindow } from "@ctrl/dom";
 import { isDefined } from "../../src/html/custom-elements.ts";
 import { $impl } from "../../src/keys.ts";
@@ -420,6 +423,76 @@ describe("custom element reactions — https://html.spec.whatwg.org/#custom-elem
     expect(() => document.body.appendChild(el)).not.toThrow();
     expect(el.isConnected).toBe(true);
     expect(errors).toHaveLength(1);
+  });
+});
+
+/**
+ * A customized built-in <details> whose attributeChangedCallback for `start` makes a DOM call
+ * (setAttribute, [CEReactions]: its reactions are invoked before it returns, a nested flush of the
+ * element's queue) and then clicks its <summary> (click() is not [CEReactions]: the details
+ * activation behavior sets `open`, whose reaction goes to the element queue without a flush point).
+ */
+async function nestedFlushThenActivation(w: any): Promise<string[]> {
+  const log: string[] = [];
+  class Details extends w.HTMLDetailsElement {
+    static observedAttributes = ["start", "nested", "open"];
+    attributeChangedCallback(name: string) {
+      log.push(name);
+      if (name !== "start") return;
+      this.setAttribute("nested", "");
+      this.firstElementChild.click();
+    }
+  }
+  w.customElements.define("nested-flush-details", Details, { extends: "details" });
+  const el = w.document.createElement("details", { is: "nested-flush-details" });
+  el.append(w.document.createElement("summary"));
+  w.document.body.append(el);
+  el.setAttribute("start", "");
+  await Promise.resolve();
+  w.close();
+  return log;
+}
+
+/** As above for an autonomous form-associated element: the click goes to a reset button of its form. */
+async function nestedFlushThenFormReset(): Promise<string[]> {
+  const log: string[] = [];
+  document.body.innerHTML = "<form><button type=reset></button></form>";
+  const form = document.body.firstChild;
+  const reset = form.firstChild;
+  class Field extends HTMLElement {
+    static formAssociated = true;
+    static observedAttributes = ["start", "nested"];
+    attributeChangedCallback(name: string) {
+      log.push(name);
+      if (name !== "start") return;
+      this.setAttribute("nested", "");
+      reset.click();
+    }
+    formResetCallback() {
+      log.push("formReset");
+    }
+  }
+  customElements.define("nested-flush-field", Field);
+  form.appendChild(document.createElement("nested-flush-field")).setAttribute("start", "");
+  await Promise.resolve();
+  return log;
+}
+
+describe("invoke custom element reactions — https://html.spec.whatwg.org/#invoke-custom-element-reactions", () => {
+  test("an element's reaction queue is processed until empty: a reaction enqueued after a nested invocation drained it still runs (differential: jsdom)", async () => {
+    const ours = await nestedFlushThenActivation(createWindow());
+    const jsdom = await nestedFlushThenActivation(new JSDOM("<!doctype html><body></body>").window);
+    expect(ours).toEqual(jsdom);
+    expect(ours).toEqual(["start", "nested", "open"]);
+  });
+
+  // jsdom has no formResetCallback: the expected log is the spec's. Resetting a form enqueues
+  // formResetCallback for its form-associated custom elements
+  // (https://html.spec.whatwg.org/#concept-form-reset,
+  // https://html.spec.whatwg.org/#form-associated-custom-elements), and a reset button's
+  // activation behavior is not a [CEReactions] call.
+  test("an element's reaction queue is processed until empty: an autonomous element's formResetCallback enqueued after a nested invocation still runs", async () => {
+    expect(await nestedFlushThenFormReset()).toEqual(["start", "nested", "formReset"]);
   });
 });
 
