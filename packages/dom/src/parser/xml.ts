@@ -144,16 +144,14 @@ class XMLParser {
         this.fail("invalid character reference");
       this.expect(";");
       const code = parseInt(digits, hex ? 16 : 10);
-      if (
-        !(
-          code === 0x9 ||
-          code === 0xa ||
-          code === 0xd ||
-          (code >= 0x20 && code <= 0xd7ff) ||
-          (code >= 0xe000 && code <= 0xfffd) ||
-          (code >= 0x10000 && code <= 0x10ffff)
-        )
-      ) {
+      if (!(
+        code === 0x9 ||
+        code === 0xa ||
+        code === 0xd ||
+        (code >= 0x20 && code <= 0xd7ff) ||
+        (code >= 0xe000 && code <= 0xfffd) ||
+        (code >= 0x10000 && code <= 0x10ffff)
+      )) {
         this.fail("character reference to an invalid character");
       }
       return String.fromCodePoint(code);
