@@ -24,7 +24,7 @@ spec, `wai-aria-1.2` is `aria`), and links without a fragment are ignored. Secti
 | --- | --: | --: | --: | --: |
 | [HTML Standard](#html-standard) | 787 | 612 | 53 | 122 |
 | [DOM Standard](#dom-standard) | 276 | 246 | 22 | 8 |
-| [CSS: cssom](#css-cssom) | 77 | 44 | 19 | 14 |
+| [CSS: cssom](#css-cssom) | 77 | 48 | 19 | 10 |
 | [CSS: geometry](#css-geometry) | 61 | 54 | 3 | 4 |
 | [Web IDL](#web-idl) | 40 | 31 | 1 | 8 |
 | [CSS: cssom-view](#css-cssom-view) | 35 | 22 | 2 | 11 |
@@ -74,7 +74,7 @@ spec, `wai-aria-1.2` is `aria`), and links without a fragment are ignored. Secti
 | [CSS: css-text](#css-css-text) | 2 | 0 | 1 | 1 |
 | [URL Standard](#url-standard) | 2 | 0 | 0 | 2 |
 | [CSS: css-contain](#css-css-contain) | 1 | 1 | 0 | 0 |
-| [CSS: css-content](#css-css-content) | 1 | 0 | 0 | 1 |
+| [CSS: css-content](#css-css-content) | 1 | 1 | 0 | 0 |
 | [CSS: css-easing](#css-css-easing) | 1 | 0 | 0 | 1 |
 | [CSS: css-inline](#css-css-inline) | 1 | 0 | 0 | 1 |
 | [CSS: css-lists](#css-css-lists) | 1 | 1 | 0 | 0 |
@@ -96,7 +96,7 @@ spec, `wai-aria-1.2` is `aria`), and links without a fragment are ignored. Secti
 | [W3C: webappsec-secure-contexts](#w3c-webappsec-secure-contexts) | 1 | 1 | 0 | 0 |
 | [W3C: webdriver](#w3c-webdriver) | 1 | 0 | 0 | 1 |
 | [WebSockets Standard](#websockets-standard) | 1 | 0 | 0 | 1 |
-| **All** | 1698 | 1199 | 115 | 384 |
+| **All** | 1698 | 1204 | 115 | 379 |
 
 ## Web-platform-tests fixtures
 
@@ -1240,11 +1240,11 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 
 ## CSS: cssom
 
-<https://drafts.csswg.org/cssom/> — 77 sections implemented, 44 tested, 19 by WPT only, 14 untested.
+<https://drafts.csswg.org/cssom/> — 77 sections implemented, 48 tested, 19 by WPT only, 10 untested.
 
 | Section | Implemented in | Tests |
 | --- | --- | --- |
-| [common-serializing-idioms](https://drafts.csswg.org/cssom/#common-serializing-idioms) | `dom/selectors/serialize.ts` | **untested** |
+| [common-serializing-idioms](https://drafts.csswg.org/cssom/#common-serializing-idioms) | `dom/selectors/serialize.ts` | `dom/css/serializing-idioms.test.ts` |
 | [concept-css-style-sheet-constructed-flag](https://drafts.csswg.org/cssom/#concept-css-style-sheet-constructed-flag) | `dom/css/cssom.ts` | `dom/css/cssom-stylesheet.test.ts` |
 | [concept-css-style-sheet-disallow-modification-flag](https://drafts.csswg.org/cssom/#concept-css-style-sheet-disallow-modification-flag) | `dom/css/cssom.ts` | `dom/css/cssom-stylesheet.test.ts` |
 | [concept-shorthands-preferred-order](https://drafts.csswg.org/cssom/#concept-shorthands-preferred-order) | `dom/css/shorthands.ts` | `dom/css/cssom-declaration.test.ts` |
@@ -1300,10 +1300,10 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [serialize-a-media-query](https://drafts.csswg.org/cssom/#serialize-a-media-query) | `dom/css/media.ts` | **untested** |
 | [serialize-a-media-query-list](https://drafts.csswg.org/cssom/#serialize-a-media-query-list) | `dom/css/media.ts` | `dom/css/media-queries.test.ts` |
 | [serialize-a-selector](https://drafts.csswg.org/cssom/#serialize-a-selector) | `dom/selectors/serialize.ts` | `dom/selectors/matching.test.ts` |
-| [serialize-a-simple-selector](https://drafts.csswg.org/cssom/#serialize-a-simple-selector) | `dom/selectors/serialize.ts` | **untested** |
-| [serialize-a-string](https://drafts.csswg.org/cssom/#serialize-a-string) | `dom/selectors/serialize.ts` | **untested** |
-| [serialize-a-url](https://drafts.csswg.org/cssom/#serialize-a-url) | `dom/css/values.ts` | **untested** |
-| [serialize-an-identifier](https://drafts.csswg.org/cssom/#serialize-an-identifier) | `dom/css/CSS.ts`, `dom/css/values.ts`, `dom/selectors/serialize.ts` +1 | `dom/selectors/parser.test.ts` |
+| [serialize-a-simple-selector](https://drafts.csswg.org/cssom/#serialize-a-simple-selector) | `dom/selectors/serialize.ts` | `dom/css/serializing-idioms.test.ts` |
+| [serialize-a-string](https://drafts.csswg.org/cssom/#serialize-a-string) | `dom/selectors/serialize.ts` | `dom/css/serializing-idioms.test.ts` |
+| [serialize-a-url](https://drafts.csswg.org/cssom/#serialize-a-url) | `dom/css/values.ts` | `dom/css/serializing-idioms.test.ts` |
+| [serialize-an-identifier](https://drafts.csswg.org/cssom/#serialize-an-identifier) | `dom/css/CSS.ts`, `dom/css/values.ts`, `dom/selectors/serialize.ts` +1 | `dom/css/serializing-idioms.test.ts`, `dom/selectors/parser.test.ts` |
 | [serializing-media-queries](https://drafts.csswg.org/cssom/#serializing-media-queries) | `dom/css/media.ts` | WPT: `css/cssom/mediaquery-sort-dedup.html` |
 | [set-a-css-declaration](https://drafts.csswg.org/cssom/#set-a-css-declaration) | `dom/css/declarations.ts` | WPT: `css/cssom/setproperty-custom-property-override-important.html` |
 | [synchronously-replace-the-rules-of-a-cssstylesheet](https://drafts.csswg.org/cssom/#synchronously-replace-the-rules-of-a-cssstylesheet) | `dom/css/cssom.ts` | `dom/css/cssom-stylesheet.test.ts` |
@@ -1531,7 +1531,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [consume-block-contents](https://drafts.csswg.org/css-syntax/#consume-block-contents) | `dom/css/parser.ts` | `dom/css/cssom-stylesheet.test.ts`, `dom/css/lazy-blocks.test.ts` |
 | [consume-comments](https://drafts.csswg.org/css-syntax/#consume-comments) | `dom/css/tokenizer.ts`, `dom/window/geometry.ts` | `dom/css/stylesheet-updates.test.ts`, `dom/window/dommatrix.test.ts` |
 | [consume-declaration](https://drafts.csswg.org/css-syntax/#consume-declaration) | `dom/css/parser.ts` | **untested** |
-| [consume-escaped-code-point](https://drafts.csswg.org/css-syntax/#consume-escaped-code-point) | `dom/css/tokenizer.ts` | `dom/selectors/parser.test.ts`; WPT: `dom/nodes/ParentNode-querySelector-escapes.html` |
+| [consume-escaped-code-point](https://drafts.csswg.org/css-syntax/#consume-escaped-code-point) | `dom/css/tokenizer.ts` | `dom/css/serializing-idioms.test.ts`, `dom/selectors/parser.test.ts`; WPT: `dom/nodes/ParentNode-querySelector-escapes.html` |
 | [consume-function](https://drafts.csswg.org/css-syntax/#consume-function) | `dom/window/geometry.ts` | `dom/window/dommatrix.test.ts` |
 | [consume-ident-like-token](https://drafts.csswg.org/css-syntax/#consume-ident-like-token) | `dom/css/tokenizer.ts` | **untested** |
 | [consume-name](https://drafts.csswg.org/css-syntax/#consume-name) | `dom/css/tokenizer.ts` | `dom/css/tokenizer.test.ts` |
@@ -1963,7 +1963,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | --- | --- | --- |
 | [absolute-size-mapping](https://drafts.csswg.org/css-fonts/#absolute-size-mapping) | `dom/css/cascade.ts` | `dom/css/computed-values.test.ts` |
 | [cssfontfacerule](https://drafts.csswg.org/css-fonts/#cssfontfacerule) | `dom/css/cssom.ts` | WPT: `css/cssom/CSSFontFaceRule.html` |
-| [font-family-prop](https://drafts.csswg.org/css-fonts/#font-family-prop) | `dom/css/shorthands.ts`, `dom/css/values.ts` | `dom/css/wpt-css-parsing.test.ts`; WPT: `css/css-fonts/parsing/font-family-invalid.html`, `css/css-fonts/parsing/font-family-valid.html` |
+| [font-family-prop](https://drafts.csswg.org/css-fonts/#font-family-prop) | `dom/css/shorthands.ts`, `dom/css/values.ts` | `dom/css/serializing-idioms.test.ts`, `dom/css/wpt-css-parsing.test.ts`; WPT: `css/css-fonts/parsing/font-family-invalid.html`, `css/css-fonts/parsing/font-family-valid.html` |
 | [font-prop](https://drafts.csswg.org/css-fonts/#font-prop) | `dom/css/shorthands.ts` | WPT: `css/cssom/style-font-shorthand.html` |
 | [generic-font-families](https://drafts.csswg.org/css-fonts/#generic-font-families) | `dom/css/values.ts` | **untested** |
 
@@ -2203,11 +2203,11 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 
 ## CSS: css-content
 
-<https://drafts.csswg.org/css-content/> — 1 sections implemented, 0 tested, 0 by WPT only, 1 untested.
+<https://drafts.csswg.org/css-content/> — 1 sections implemented, 1 tested, 0 by WPT only, 0 untested.
 
 | Section | Implemented in | Tests |
 | --- | --- | --- |
-| [content-property](https://drafts.csswg.org/css-content/#content-property) | `aria/style.ts`, `dom/css/cascade.ts`, `dom/css/values.ts` | **untested** |
+| [content-property](https://drafts.csswg.org/css-content/#content-property) | `aria/style.ts`, `dom/css/cascade.ts`, `dom/css/values.ts` | `dom/css/serializing-idioms.test.ts` |
 
 ## CSS: css-easing
 
