@@ -5,7 +5,6 @@
 const g = globalThis;
 g[Symbol.for("ctrl-dom.sentry.originals")] = {
   getComputedStyle: g.getComputedStyle,
-  matchMedia: g.matchMedia,
   IntersectionObserver: g.IntersectionObserver,
   ResizeObserver: g.ResizeObserver,
   setPointerCapture: g.HTMLElement?.prototype.setPointerCapture,

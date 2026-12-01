@@ -1,8 +1,8 @@
 // Shared helpers for the react-aria downstream repros.
 //
 // Jest-environment repros construct the environments directly (no Jest run): ours
-// (packages/jest-environment) and, as the oracle, jest-environment-jsdom from the upstream
-// checkout's frozen install (`pnpm downstream:react-aria --install`; the oracle cases are skipped
+// (packages/jest-environment) and, as the reference, jest-environment-jsdom from the upstream
+// checkout's frozen install (`pnpm downstream:react-aria --install`; the reference cases are skipped
 // when the checkout is missing). DOM repros use the jsdom from packages/react's devDependencies.
 import { existsSync } from "node:fs";
 import { createRequire } from "node:module";

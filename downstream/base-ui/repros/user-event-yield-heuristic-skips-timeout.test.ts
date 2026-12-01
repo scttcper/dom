@@ -14,7 +14,7 @@
  * restarts, a previous test's timer), the count is unchanged, the 0 ms callback has not run yet
  * and the assertion after `await user.keyboard()` sees stale state.
  *
- * Owner: user-event. Both cases run on @ctrl/dom; the oracle is stock user-event 14.6.8.
+ * Owner: user-event. Both cases run on @ctrl/dom; the comparison package is stock user-event 14.6.8.
  */
 import { afterEach, describe, expect, test } from "vitest";
 import { createWindow, installGlobals } from "../../../packages/dom/src/index.ts";

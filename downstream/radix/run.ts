@@ -2,13 +2,15 @@
 // Radix Primitives downstream suite: run the unmodified upstream `radix-ui/primitives` Vitest
 // `unit` project on
 //   jsdom     upstream baseline, unchanged (Vitest 4 + jsdom 29)
-//   ctrl-dom   only the DOM environment swapped to our stock `@ctrl/dom/vitest-environment`
-//             (stock Testing Library from upstream's lockfile)
-//   ctrl-dom-full  @ctrl/dom + our Testing Library packages aliased over
-//             @testing-library/{react,dom,user-event,jest-dom}
+//   ctrl-dom   the published @ctrl/dom with `ctrlDom({ testingLibrary: false })`: only the DOM
+//             environment swapped (stock Testing Library from upstream's lockfile)
+//   ctrl-dom-full  the published @ctrl/dom with `ctrlDom()`: its Testing Library packages aliased
+//             over @testing-library/{react,dom,user-event,jest-dom}
+// Both install `pnpm build`'s release/ctrl-dom into the checkout (../release.ts): never our
+// TypeScript sources.
 //
 //   node downstream/radix/run.ts [--install] [--latest] [--preset smoke|interactions|all]
-//        [--files a,b] [--modes jsdom,ctrl-dom,ctrl-dom-full] [--workers N] [--no-report]
+//        [--files a,b] [--modes jsdom,ctrl-dom,ctrl-dom-full] [--workers N] [--no-build] [--no-report]
 //
 // Structure copied from downstream/base-ui/run.ts (kept independent so the Base UI runner can stay
 // stable): pinned commit (manifest.json), unmodified upstream tests (refuses tracked local
@@ -18,12 +20,12 @@
 // userAgent, retry forced to 0).
 
 import { spawn, spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
 import { createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs, stripVTControlCharacters } from "node:util";
+import { buildRelease, describeRelease, installRelease } from "../release.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = resolve(here, "../..");
@@ -80,18 +82,22 @@ const { values } = parseArgs({
     rounds: { type: "string", default: "1" },
     latest: { type: "boolean", default: false },
     install: { type: "boolean", default: false },
-    "no-report": { type: "boolean", default: false },
+    build: { type: "boolean", default: true },
+    // `--no-report`. Declared as `report`: with allowNegative, parseArgs reads `--no-report` as
+    // report=false and never sets an option named "no-report".
+    report: { type: "boolean", default: true },
     "upstream-retry": { type: "boolean", default: false },
     shims: { type: "string", default: "react,dom,user-event,jest-dom" },
     grep: { type: "string" },
     help: { type: "boolean", short: "h", default: false },
   },
+  allowNegative: true,
 });
 
 if (values.help) {
   console.log(
     "node downstream/radix/run.ts [--install] [--latest] [--preset smoke|interactions|all | --files a,b] " +
-      "[--modes jsdom,ctrl-dom,ctrl-dom-full] [--workers N] [--rounds N] [--checkout PATH] [--no-report] [--upstream-retry] " +
+      "[--modes jsdom,ctrl-dom,ctrl-dom-full] [--workers N] [--rounds N] [--checkout PATH] [--no-build] [--no-report] [--upstream-retry] " +
       "[--shims react,dom,user-event,jest-dom] [--grep TEST_NAME_PATTERN]",
   );
   process.exit(0);
@@ -257,68 +263,97 @@ const versions = Object.fromEntries(
 const output = join(here, "output");
 const results = join(here, "results");
 // Generated files live in an untracked directory inside the checkout so Vitest's config loader
-// resolves upstream's own `vitest` and `vite` (a config outside the checkout would pick up our
-// workspace's Vitest 5). It is removed after the run.
+// resolves upstream's own `vitest` and `vite` and the installed `@ctrl/dom` (a config outside the
+// checkout would pick up our workspace's Vitest 5 and sources). It is removed after the run.
 const harness = join(checkout, ".ctrl-dom-harness");
 rmSync(harness, { recursive: true, force: true });
 mkdirSync(harness, { recursive: true });
 
-const P = (...parts: string[]): string => join(repo, "packages", ...parts);
-// Upstream runs Vitest 4.1; our `@ctrl/dom/vitest-environment` targets Vitest 5 but the Environment
-// contract it uses (`name`, `viteEnvironment`, `setup(global, options) -> { teardown }`) is the
-// same in Vitest 4, so the stock environment is used as is (no adapter).
-const CTRL_DOM_ENVIRONMENT = P("vitest-environment/src/index.ts");
-const SHIM_ALIASES: Array<[RegExp, string]> = [
-  [/^@testing-library\/react\/pure(\.js)?$/, P("react/src/pure.ts")],
-  [/^@testing-library\/react\/dont-cleanup-after-each(\.js)?$/, P("react/src/dont-cleanup-after-each.ts")],
-  [/^@testing-library\/react$/, P("react/src/index.ts")],
-  [/^@testing-library\/dom$/, P("testing-library/src/index.ts")],
-  [/^@testing-library\/user-event$/, P("user-event/src/index.ts")],
-  [/^@testing-library\/jest-dom\/vitest(\.js)?$/, P("jest-dom/src/vitest.ts")],
-  [/^@testing-library\/jest-dom\/matchers(\.js)?$/, P("jest-dom/src/matchers.ts")],
-  [/^@testing-library\/jest-dom$/, P("jest-dom/src/index.ts")],
-];
-// --shims selects which Testing Library packages ctrl-dom-full substitutes (bisecting a failure to one
-// of our packages); the default is all four.
+// The ctrl-dom modes run the published @ctrl/dom (../release.ts): `pnpm build`, then a copy in the
+// checkout's node_modules linked to the checkout's own react, react-dom and vitest (devDependencies
+// of the workspace root, which every package under packages/ resolves). Configured as its README
+// tells users: `ctrlDom()` for the whole stack, `ctrlDom({ testingLibrary: false })` for the DOM
+// alone. Upstream runs Vitest 4.1, below the package's `vitest >=5` peer range: the environment
+// contract and `configureVitest` are the same there, apart from one renamed hook the generated
+// config adapts (`vitest4` below).
+const ctrlDomModes = modes.some((m) => m !== "jsdom");
+if (ctrlDomModes) buildRelease(values.build!);
+const installed = ctrlDomModes ? installRelease(checkout, { from: [checkout] }) : null;
+const releaseInfo = ctrlDomModes ? describeRelease() : null;
+
+/** ctrlDom()'s own Testing Library aliases (packages/vitest-environment/src/plugin.ts), per --shims name. */
+const SHIM_ALIASES: Record<string, { find: RegExp; replacement: string; probes: Array<[string, string]> }> = {
+  // dont-cleanup-after-each is not probed: importing it turns the automatic cleanup off.
+  react: {
+    find: /^@testing-library\/react(\/.*)?$/,
+    replacement: "@ctrl/dom/react$1",
+    probes: [
+      ["@testing-library/react", "@ctrl/dom/react"],
+      ["@testing-library/react/pure", "@ctrl/dom/react/pure"],
+    ],
+  },
+  dom: {
+    find: /^@testing-library\/dom$/,
+    replacement: "@ctrl/dom/testing-library",
+    probes: [["@testing-library/dom", "@ctrl/dom/testing-library"]],
+  },
+  "user-event": {
+    find: /^@testing-library\/user-event$/,
+    replacement: "@ctrl/dom/user-event",
+    probes: [["@testing-library/user-event", "@ctrl/dom/user-event"]],
+  },
+  // The root is not probed: it calls a global `expect.extend` (Radix has no `globals: true`).
+  "jest-dom": {
+    find: /^@testing-library\/jest-dom(\/.*)?$/,
+    replacement: "@ctrl/dom/jest-dom$1",
+    probes: [
+      ["@testing-library/jest-dom/matchers", "@ctrl/dom/jest-dom/matchers"],
+      ["@testing-library/jest-dom/vitest", "@ctrl/dom/jest-dom/vitest"],
+    ],
+  },
+};
+// --shims selects which Testing Library packages ctrl-dom-full substitutes (bisecting a failure to
+// one of our packages); the default is all four, which is plain `ctrlDom()`.
 const shimSet = new Set(values.shims!.split(",").map((s) => s.trim()));
-for (const s of shimSet)
-  if (!["react", "dom", "user-event", "jest-dom"].includes(s)) throw new Error(`Unknown shim ${s}`);
-const ACTIVE_SHIMS = SHIM_ALIASES.filter(([re]) => shimSet.has(/@testing-library\\\/([a-z-]+)/.exec(re.source)![1]));
-const escape = (s: string): string => s.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
+for (const s of shimSet) if (!(s in SHIM_ALIASES)) throw new Error(`Unknown shim ${s}`);
+const allShims = shimSet.size === Object.keys(SHIM_ALIASES).length;
+const ACTIVE_SHIMS = [...shimSet].map((s) => SHIM_ALIASES[s]);
+/** Stock Testing Library packages, which ctrl-dom-full must never load. */
+const STOCK_TESTING_LIBRARY = /\/node_modules\/@testing-library\/(react|dom|user-event|jest-dom)\//;
 
 function writeHarness(mode: Mode, modeOut: string): string {
   const probe = join(harness, `${mode}-probe.ts`);
-  // Entry points with import-time side effects are not probed: dont-cleanup-after-each sets a
-  // flag, and the jest-dom root calls a global `expect.extend` (Radix has no `globals: true`).
-  const shimChecks = ACTIVE_SHIMS.filter(
-    ([, file]) => !file.includes("dont-cleanup") && !file.endsWith("jest-dom/src/index.ts"),
-  ).map(([re, file]) => [re.source.replace(/\\\//g, "/").replace(/^\^|\(\\\.js\)\?\$$|\$$/g, ""), file] as const);
+  const shimChecks = mode === "ctrl-dom-full" ? ACTIVE_SHIMS.flatMap((s) => s.probes) : [];
   writeFileSync(
     probe,
     `// Generated by downstream/radix/run.ts: proves which DOM / testing library this worker uses.
-import { appendFileSync } from 'node:fs';
+import { appendFileSync, realpathSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { dirname } from 'node:path';
 const mode = ${JSON.stringify(mode)};
 const g = globalThis as any;
 const receipt: Record<string, unknown> = { mode, userAgent: navigator.userAgent, documentConstructor: document.constructor.name, testPath: g.expect?.getState?.().testPath ?? null };
 if (mode === 'jsdom') {
   if (!navigator.userAgent.includes('jsdom')) throw new Error('Wrong DOM environment for jsdom mode');
 } else {
-  // The environment (@ctrl/dom/vitest-environment, loaded natively) and this test realm must share
-  // one @ctrl/dom module instance: the globals must be instances of the classes we import here.
-  const dom = await import(${JSON.stringify(P("dom/src/index.ts"))});
+  // The installed package (not this workspace's sources) is what the checkout resolves, and the
+  // environment and this test realm share its one DOM instance.
+  receipt.domPackage = realpathSync(dirname(createRequire(import.meta.url).resolve('@ctrl/dom/package.json')));
+  if (receipt.domPackage !== ${JSON.stringify(installed?.dom ?? null)}) throw new Error('@ctrl/dom does not resolve to the installed release: ' + receipt.domPackage);
+  const dom = await import('@ctrl/dom');
   receipt.singleDomInstance = document instanceof dom.Document && g.Node === dom.Node && g.window === g;
   if (!receipt.singleDomInstance) throw new Error('ctrl-dom mode is not running on a single @ctrl/dom instance (environment vs test realm)');
 }
 if (mode === 'ctrl-dom-full') {
   const checks: Record<string, boolean> = {};
-${(mode === "ctrl-dom-full" ? shimChecks : [])
+${shimChecks
   .map(
-    ([spec, file]) =>
-      `  checks[${JSON.stringify(spec)}] = (await import(${JSON.stringify(spec)})) === (await import(${JSON.stringify(file)}));`,
+    ([spec, ours]) =>
+      `  checks[${JSON.stringify(spec)}] = (await import(${JSON.stringify(spec)})) === (await import(${JSON.stringify(ours)}));`,
   )
   .join("\n")}
   receipt.shims = checks;
-  if (Object.values(checks).some((ok) => !ok)) throw new Error('Testing Library shim aliases did not apply: ' + JSON.stringify(checks));
+  if (Object.values(checks).some((ok) => !ok)) throw new Error('Testing Library aliases did not apply: ' + JSON.stringify(checks));
 }
 appendFileSync(${JSON.stringify(join(modeOut, "environments.jsonl"))}, JSON.stringify(receipt) + '\\n');
 `,
@@ -326,26 +361,52 @@ appendFileSync(${JSON.stringify(join(modeOut, "environments.jsonl"))}, JSON.stri
 
   const ctrlDom = mode !== "jsdom";
   const full = mode === "ctrl-dom-full";
+  // ctrl-dom-full with every shim is plain `ctrlDom()`. A --shims subset keeps the whole stack's
+  // environment options (compile cache) and aliases only the named packages.
+  const plugin = !ctrlDom
+    ? ""
+    : full && allShims
+      ? "ctrlDom()"
+      : full
+        ? "ctrlDom({ testingLibrary: false, compileCache: true })"
+        : "ctrlDom({ testingLibrary: false })";
   const resolutions = join(modeOut, "resolutions.jsonl");
   const config = join(harness, `${mode}.config.mts`);
   writeFileSync(
     config,
     `// Generated by downstream/radix/run.ts for mode ${mode}. Wraps upstream's config unmodified.
 import { appendFileSync } from 'node:fs';
-import { mergeConfig } from 'vitest/config';
+import { mergeConfig${ctrlDom ? ", type Plugin" : ""} } from 'vitest/config';
+${ctrlDom ? "import { ctrlDom } from '@ctrl/dom/vitest';" : ""}
 import upstream from '../vitest.config.mts';
-
-const repo = ${JSON.stringify(repo)};
+${
+  ctrlDom
+    ? `
+// Upstream pins Vitest 4.1, below @ctrl/dom's \`vitest >=5\` peer range, and Vitest 4 hands
+// configureVitest the transform cache's key hook as \`experimental_defineCacheKeyGenerator\`, which
+// Vitest 5 renamed to the \`defineCacheKeyGenerator\` ctrlDom() calls: without this the run stops
+// at startup ("t is not a function"). The plugin's only adaptation, a no-op on Vitest 5.
+// TODO(vitest-environment): accept the Vitest 4 name in plugin.ts, or keep the peer range and
+// drop this once the pin is on Vitest 5.
+const vitest4 = (plugin: Plugin): Plugin => {
+  const configureVitest = plugin.configureVitest as (context: any) => unknown;
+  plugin.configureVitest = (context: any) =>
+    configureVitest({ ...context, defineCacheKeyGenerator: context.defineCacheKeyGenerator ?? context.experimental_defineCacheKeyGenerator });
+  return plugin;
+};
+`
+    : ""
+}
 const seen = new Set<string>();
-// Records how react / react-dom / vitest / Testing Library imports resolve, so the report can
-// prove there is exactly one React and where every @testing-library/* import went.
+// Records how react / react-dom / vitest / Testing Library / @ctrl/dom imports resolve, so the
+// report can prove there is exactly one React, where every @testing-library/* import went, and that
+// nothing loads from this workspace instead of the installed package. Runs after Vite's aliases:
+// ctrlDom()'s rewrites arrive here as @ctrl/dom/* specifiers.
 const receipts = {
   name: 'ctrl-dom-downstream-resolution-receipts',
   enforce: 'pre' as const,
   async resolveId(source: string, importer: string | undefined, options: any) {
-    const bare = /^(react|react-dom|vitest|@testing-library\\/[a-z-]+)(\\/|$)/.test(source);
-    const ours = source.startsWith(repo + '/packages/');
-    if (!bare && !ours) return null;
+    if (!/^(react|react-dom|vitest|@testing-library\\/[a-z-]+|@ctrl\\/dom)(\\/|$)/.test(source)) return null;
     const resolved = await this.resolve(source, importer, { ...options, skipSelf: true });
     const line = JSON.stringify({ source, importer: importer?.replace(${JSON.stringify(checkout + "/")}, ''), id: resolved?.id?.split('?')[0] ?? null, external: resolved?.external ?? null });
     if (!seen.has(line)) { seen.add(line); appendFileSync(${JSON.stringify(resolutions)}, line + '\\n'); }
@@ -358,22 +419,18 @@ if (!unit) throw new Error('upstream vitest.config.mts has no ${manifest.project
 
 const project = mergeConfig(unit, {
   root: ${JSON.stringify(checkout)},
-  plugins: [receipts],
-  resolve: {
-    ${full ? `alias: [${ACTIVE_SHIMS.map(([re, file]) => `{ find: ${re.toString()}, replacement: ${JSON.stringify(file)} }`).join(", ")}],` : ""}
-    // Exactly one React (and one Vitest): our packages must resolve upstream's copies.
-    dedupe: ['react', 'react-dom', 'react/jsx-runtime', 'react/jsx-dev-runtime', 'react-dom/client', 'react-dom/test-utils', 'vitest'],
-  },
-  server: { fs: { allow: [${JSON.stringify(checkout)}, repo] } },
+  plugins: [${ctrlDom ? `vitest4(${plugin}), ` : ""}receipts],
+  ${full && !allShims ? `resolve: { alias: [${ACTIVE_SHIMS.map((s) => `{ find: ${s.find.toString()}, replacement: ${JSON.stringify(s.replacement)} }`).join(", ")}] },` : ""}
   test: {
-    ${ctrlDom ? `environment: ${JSON.stringify(CTRL_DOM_ENVIRONMENT)},` : ""}
+    // Upstream names jsdom, which ctrlDom() leaves alone: the name it answers for.
+    ${ctrlDom ? `environment: 'ctrl-dom',` : ""}
     ${
-      ctrlDom
+      full && !allShims
         ? `server: { deps: {
-      // One @ctrl/dom module instance: the environment (loaded by Vitest's environment loader) and
-      // the test realm must share it, so it is loaded natively by Node (which runs our .ts) in both.
-      external: [/${escape(join(repo, "packages") + "/")}(dom|vitest-environment)\\/src\\//],
-      ${full && shimSet.size < 4 ? `// With a --shims subset, the stock packages left in place are inlined so their imports of\n      // the substituted @testing-library/* go through the aliases above.\n      inline: [/@testing-library\\/(react|user-event|jest-dom|dom)/],` : ""}
+      // With a --shims subset, the stock packages left in place are inlined so their imports of
+      // the substituted @testing-library/* go through the aliases above (externalized, Node would
+      // load the stock copies next to them).
+      inline: [/@testing-library\\/(react|user-event|jest-dom|dom)\\//],
     } },`
         : ""
     }
@@ -422,27 +479,12 @@ interface ModeRun {
   userAgents?: string[];
   reactIds?: string[];
   stockTestingLibrary?: string[];
-  sourceStable?: boolean;
+  /** Resolutions that landed in this workspace (our sources) instead of the installed package. */
+  workspaceLoads?: string[];
   wallSamples?: number[];
   rssSamples?: number[];
   /** Tests whose status differed between rounds (intermittent on this engine). */
   unstable?: string[];
-}
-
-function sourceFingerprint(): string {
-  const hash = createHash("sha256");
-  const walk = (dir: string): void => {
-    for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
-      const path = join(dir, entry.name);
-      if (entry.isDirectory()) walk(path);
-      else if (/\.(ts|tsx|js|mjs|json)$/.test(entry.name)) hash.update(path).update(readFileSync(path));
-    }
-  };
-  for (const pkg of ["dom", "aria", "testing-library", "react", "user-event", "jest-dom", "vitest-environment"]) {
-    if (existsSync(P(pkg, "src"))) walk(P(pkg, "src"));
-  }
-  hash.update(readFileSync(join(here, "run.ts")));
-  return hash.digest("hex").slice(0, 16);
 }
 
 function componentOf(file: string): string {
@@ -510,7 +552,6 @@ try {
       console.log(
         `\n=== Radix ${preset}: ${mode}, round ${round}/${rounds} (unmodified upstream tests, ${workers} workers) ===`,
       );
-      const before = mode === "jsdom" ? null : sourceFingerprint();
       const start = performance.now();
       // /usr/bin/time -l (macOS) reports the peak RSS of vitest and the workers it reaps.
       // process.execPath (not the checkout's .nvmrc Node 24): @ctrl/dom runs on Node 26.
@@ -532,7 +573,6 @@ try {
         wallMs,
         peakRssBytes: rss ? Number(rss[1]) : null,
         reportFound: existsSync(jsonPath),
-        sourceStable: before === null ? undefined : before === sourceFingerprint(),
       };
       if (r.reportFound) {
         const report = JSON.parse(readFileSync(jsonPath, "utf8"));
@@ -571,15 +611,19 @@ try {
           .filter(Boolean)
           .map((l) => JSON.parse(l));
         r.reactIds = [...new Set(res.filter((x) => x.source === "react" && x.id).map((x) => x.id as string))];
-        // In ctrl-dom-full every @testing-library/* import must land in our packages/.
+        // In ctrl-dom-full no import may load a stock Testing Library package: ctrlDom()'s aliases
+        // send them all to @ctrl/dom.
         r.stockTestingLibrary = [
           ...new Set(
+            res.filter((x) => STOCK_TESTING_LIBRARY.test(x.id ?? "")).map((x) => `${x.source} <- ${x.importer}`),
+          ),
+        ];
+        // Nothing may come from this workspace (our TypeScript sources): only from the checkout.
+        r.workspaceLoads = [
+          ...new Set(
             res
-              .filter(
-                (x) =>
-                  x.source.startsWith("@testing-library/") && x.id && !x.id.startsWith(join(repo, "packages") + "/"),
-              )
-              .map((x) => `${x.source} <- ${x.importer}`),
+              .filter((x) => x.id?.startsWith(repo + "/") && !x.id.startsWith(checkout + "/"))
+              .map((x) => `${x.source} -> ${x.id}`),
           ),
         ];
       }
@@ -629,7 +673,9 @@ function signature(message: string): string {
 const guardFailures: string[] = [];
 for (const r of runs) {
   if ((r.reactIds?.length ?? 0) > 1) guardFailures.push(`${r.mode}: ${r.reactIds!.length} React module ids`);
-  if (r.mode === "ctrl-dom-full" && shimSet.size === 4 && r.stockTestingLibrary?.length) {
+  if (r.workspaceLoads?.length)
+    guardFailures.push(`${r.mode}: loaded from this workspace: ${r.workspaceLoads.join(", ")}`);
+  if (r.mode === "ctrl-dom-full" && allShims && r.stockTestingLibrary?.length) {
     guardFailures.push(`ctrl-dom-full: stock Testing Library imported: ${r.stockTestingLibrary.join(", ")}`);
   }
   if ((r.files ?? 0) > 0 && r.receipts === 0)
@@ -638,7 +684,7 @@ for (const r of runs) {
 
 const date = new Date().toLocaleDateString("sv-SE");
 const reportPath = join(results, `${date}-${preset}.md`);
-if (!values["no-report"]) {
+if (values.report) {
   mkdirSync(results, { recursive: true });
   rmSync(reportPath, { force: true });
   const baseline = runs.find((r) => r.mode === "jsdom")?.assertions;
@@ -662,10 +708,10 @@ if (!values["no-report"]) {
     `- node ${process.version}, workers ${workers}, upstream versions: ${Object.entries(versions)
       .map(([k, v]) => `${k}@${v}`)
       .join(", ")}`,
-    `- ctrl-dom environment: stock \`@ctrl/dom/vitest-environment\` (default options, default userAgent); ctrl-dom-full substitutes: ${[...shimSet].map((x) => `@testing-library/${x}`).join(", ")}`,
+    `- @ctrl/dom: the published package, installed in the checkout (${releaseInfo ?? "not used"}); ctrl-dom: \`ctrlDom({ testingLibrary: false })\`; ctrl-dom-full: ${allShims ? "`ctrlDom()`" : `\`ctrlDom({ testingLibrary: false, compileCache: true })\` + aliases for ${[...shimSet].map((x) => `@testing-library/${x}`).join(", ")}`} (default options, default userAgent)`,
     `- measurement: ${rounds} round(s), modes interleaved; wall/peak RSS are ${rounds > 1 ? "medians (wall range in parentheses)" : "single samples"}; ${workers} workers in every mode`,
     `- retry: ${values["upstream-retry"] ? "upstream (1)" : "0 (upstream's retry: 1 overridden in every mode)"}`,
-    `- guards: ${guardFailures.length ? "**FAILED** — " + guardFailures.join("; ") : "one React id per mode, single @ctrl/dom instance (probe), ctrl-dom-full imports only our @testing-library/* — all OK"}`,
+    `- guards: ${guardFailures.length ? "**FAILED** — " + guardFailures.join("; ") : "one React id per mode, the installed @ctrl/dom with a single instance (probe), nothing loaded from this workspace, ctrl-dom-full loads no stock Testing Library — all OK"}`,
     "",
   );
   md.push("## Per-mode results", "");
@@ -678,7 +724,6 @@ if (!values["no-report"]) {
     if (!r.reportFound) notes.push("**no JSON report**");
     if (r.reactIds?.length) notes.push(r.reactIds.length === 1 ? "1 React" : `**${r.reactIds.length} React ids**`);
     if (r.mode === "ctrl-dom-full") notes.push(`stock TL imports: ${r.stockTestingLibrary?.length ?? "?"}`);
-    if (r.sourceStable === false) notes.push("our sources changed during the run");
     if (r.unstable?.length) notes.push(`**${r.unstable.length} tests changed status between rounds**`);
     md.push(
       `| ${r.mode} | ${r.passed ?? "?"} | ${r.failed ?? "?"} | ${r.skipped ?? "?"} | ${r.total ?? "?"} | ${r.files ?? "?"} | ${r.suiteErrors?.length ?? "?"} | ${r.code ?? r.signal} | ${wall(r)} | ${mib(median(r.rssSamples ?? []))} | ${r.receipts ?? 0} | ${notes.join("; ")} |`,

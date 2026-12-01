@@ -1,5 +1,5 @@
 // Differential harness for the Sentry downstream repros: the same scenario on a jsdom window
-// (the oracle Sentry's suite was written against) and on an @ctrl/dom window. jsdom comes from
+// (the reference Sentry's suite was written against) and on an @ctrl/dom window. jsdom comes from
 // packages/react's devDependencies. Same shape as downstream/base-ui/repros/engines.ts.
 import { createRequire } from "node:module";
 import { describe } from "vitest";

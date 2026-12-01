@@ -1,8 +1,8 @@
 {
   "repository": "https://github.com/adobe/react-spectrum.git",
   "branch": "main",
-  "commit": "d5fb723a1c192e3a1a25c8cfdd4e26b900995307",
-  "pinnedAt": "2026-10-23",
+  "commit": "41437456ac83aa4ede752cc1496057da79a765c5",
+  "pinnedAt": "2026-11-30",
   "workspaces": [
     "react-spectrum-monorepo",
     "react-aria-components",

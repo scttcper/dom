@@ -4,89 +4,104 @@ How the runner works, every option and what it checks. How to run it and its lat
 
 Runs the unmodified upstream [`TanStack/query`](https://github.com/TanStack/query) Vitest projects
 of the React adapter packages (`react-query`, `react-query-persist-client`,
-`react-query-devtools`: 26 files, 477 tests) on three stacks and compares each with the jsdom
-baseline.
+`react-query-devtools`: 28 files) on three stacks and compares each with the jsdom baseline. The
+ctrl-dom modes use the published `@ctrl/dom`, built by `pnpm build` and installed into the
+checkout, configured as its README tells users to. Our TypeScript sources are never loaded.
 
 | mode | DOM | Testing Library |
 | --- | --- | --- |
-| `jsdom` | jsdom 27.4.0 (upstream configs, unchanged) | stock, from upstream's lockfile |
-| `ctrl-dom` | `@ctrl/dom` via the stock `@ctrl/dom/vitest-environment` | stock, from upstream's lockfile |
-| `ctrl-dom-full` | `@ctrl/dom` via the stock `@ctrl/dom/vitest-environment` | ours: `@testing-library/{react,dom,user-event,jest-dom}` (+ subpaths) aliased to `packages/*/src` |
+| `jsdom` | jsdom 27 (upstream configs, unchanged) | stock, from upstream's lockfile |
+| `ctrl-dom` | `@ctrl/dom` via `ctrlDom({ testingLibrary: false })` | stock, from upstream's lockfile |
+| `ctrl-dom-full` | `@ctrl/dom` via `ctrlDom()` | ours: the plugin's aliases send `@testing-library/{react,dom,user-event,jest-dom}` (+ subpaths) to `@ctrl/dom/*` |
 
 ## Why TanStack Query
 
-The existing suites are component libraries (Radix, Base UI, React Aria) and an app (Sentry).
-TanStack Query is the most used React data-fetching library and its tests are about asynchrony:
-fake timers (`vi.advanceTimersByTimeAsync`), Suspense, transitions, error boundaries, `act`-wrapped
-notification batching, hydration and persisters. Vitest 4 + jsdom + stock Testing Library, pnpm,
-packages resolve each other's `src/` through an export condition (no build).
-`react-query-next-experimental` has no tests.
+The other downstream suites are component libraries (Radix, Base UI, React Aria) and an app
+(Sentry). TanStack Query is the most used React data-fetching library and its tests are about
+asynchrony: fake timers (`vi.advanceTimersByTimeAsync`), Suspense, transitions, error boundaries,
+`act`-wrapped notification batching, hydration and persisters. Upstream uses Vitest 5, jsdom and
+stock Testing Library with pnpm; packages resolve each other's `src/` through an export condition,
+so no build is needed. `react-query-next-experimental` has no tests.
 
 ## Run
 
 ```bash
-node downstream/tanstack-query/run.ts --install            # first time: clone pinned commit + frozen install, smoke
+node downstream/tanstack-query/run.ts --install            # first time: clone the pinned commit, frozen install, smoke preset
 node downstream/tanstack-query/run.ts --preset all         # the three projects
 node downstream/tanstack-query/run.ts --files packages/react-query/src/__tests__/useQuery.test.tsx --modes ctrl-dom-full --grep 'should retry'
 node downstream/track.ts --suites tanstack-query           # compare the latest run with downstream/baseline.json
 ```
 
-Other flags: `--workers N` (default 4 in every mode), `--rounds N` (interleave the modes N times;
-median wall/RSS, tests that change status between rounds), `--latest` (upstream `main`),
-`--shims react,dom,user-event,jest-dom` (ctrl-dom-full subset), `--no-report`.
+| flag | meaning |
+| --- | --- |
+| `--preset smoke\|all` | `smoke` (default): four files; `all`: every file of the three projects |
+| `--files a,b` | checkout-relative test paths instead of a preset |
+| `--modes jsdom,ctrl-dom,ctrl-dom-full` | modes to run (default: all three) |
+| `--workers N` | `--maxWorkers` for every mode (default `min(4, cores)`) |
+| `--rounds N` | interleave the modes N times; median wall and RSS, tests that change status between rounds are listed |
+| `--grep PATTERN` | Vitest `--testNamePattern` |
+| `--latest` | upstream `main` instead of the pinned commit |
+| `--install` | run upstream's frozen install |
+| `--checkout PATH` | upstream checkout location (default `checkout/`) |
+| `--shims react,dom,user-event,jest-dom` | ctrl-dom-full with a subset: `ctrlDom({ testingLibrary: false, compileCache: true })` plus aliases for the named packages only |
+| `--no-build` | install what `release/` already holds instead of running `pnpm build` |
+| `--no-report` | skip `results/<date>-<preset>.md` |
 
 ## How it works
 
-- `manifest.json` pins the commit; the runner mirrors it into gitignored `checkout/` (shallow,
+- `manifest.json` pins the commit. The runner mirrors it into gitignored `checkout/` (shallow,
   detached) and refuses to run if tracked upstream files are modified.
-- `--install` runs upstream's exact `pnpm@12.4.2` with `--frozen-lockfile --ignore-scripts`,
-  filtered to the root and `{./packages/<tested>}...` (no examples, integrations or other
-  frameworks).
-- Per mode it writes `checkout/.ctrl-dom-harness/<mode>.config.mts` (deleted afterwards): it imports
-  each package's own `vite.config.ts`, `mergeConfig`s in the environment, the ctrl-dom-full aliases,
-  `resolve.dedupe` for React/Vitest, `test.server.deps.external` for
-  `packages/(dom|vitest-environment)/src` (one `@ctrl/dom` instance shared by the environment and
-  the test realm), anchors `dir`/`setupFiles` to the package, and runs the three as one Vitest
-  `projects` run. Filters are passed as absolute paths (each project matches them against its own
-  `src/`).
-- Differences from upstream's own setup: `typecheck.enabled` and CI coverage off; ctrl-dom-full pins
-  `react-dom` (see guards) and inlines `@testing-library/react-render-stream`.
-- Vitest runs with this process's Node (26), not the checkout's `.nvmrc` (24).
+- `--install` runs upstream's exact pnpm (its `packageManager` field) with
+  `--frozen-lockfile --ignore-scripts`, filtered to the root and `{./packages/<tested>}...` (no
+  examples, integrations or other frameworks).
+- When a ctrl-dom mode runs, the runner runs `pnpm build` and installs `release/ctrl-dom` into
+  `checkout/node_modules` through `../release.ts` (a copy under `node_modules/.ctrl-dom` with
+  `node_modules/@ctrl/dom` linked to it). Its React, React DOM and Vitest are the ones
+  `packages/react-query` resolves, so the other two packages, which depend on `react` only, get
+  the same React DOM.
+- Per mode it writes `checkout/.ctrl-dom-harness/<mode>.config.mts` (deleted afterwards). The
+  config lives inside the checkout so Vitest's config loader resolves upstream's `vitest` and
+  `vite`. It imports each package's own `vite.config.ts`, merges in the `ctrlDom()` plugin from
+  `@ctrl/dom/vitest` and `resolve.dedupe` for React and Vitest, anchors `dir` and `setupFiles` to
+  the package, and runs the three as one Vitest `projects` run. Filters are passed as absolute
+  paths because each project matches them against its own `src/`.
+- Differences from what a user would write: `typecheck.enabled` and CI coverage are off in every
+  mode (type tests never touch the DOM). The ctrl-dom modes set `environment: 'ctrl-dom'`, since
+  upstream names jsdom and the plugin only replaces an unset environment (a user would delete the
+  line). ctrl-dom-full inlines `@testing-library/react-render-stream`, so its own imports of
+  `@testing-library/react|dom` go through the aliases instead of loading the stock packages next
+  to ours.
+- Vitest runs with this process's Node (26), not the checkout's `.nvmrc` (24), with `TZ=UTC` and
+  `CI` unset (upstream's configs turn coverage on under CI).
 
 ## Startup costs (read before comparing modes)
 
-The 26 files spend ~1 s in their tests, so per-file loading decides the wall time:
+The tests themselves are fast, so per-file loading decides the wall time.
 
-- The ctrl-dom modes load @ctrl/dom from its TypeScript sources (`packages/*/src`, natively, with
-  types stripped in every worker): Vitest's `environment` phase is ~4.6 s summed over the files,
-  against ~0.9 s with the published bundles.
-- ctrl-dom-full also aliases our Testing Library to its sources, which Vite transforms and runs
-  through its module runner: `transform` 3.6 s vs 1.3 s, and `setup` +2.4 s summed (~90 ms per
-  file).
-- With the published package installed in the checkout instead (`release/ctrl-dom` and the stock
-  `ctrlDom()` plugin; 2026-10-26, 5 interleaved rounds), ctrl-dom took 3.63 s and ctrl-dom-full
-  3.52 s, against 4.77 s and 5.31 s here. ctrl-dom-full being slower than ctrl-dom in this
-  harness's results comes from loading the sources, not from the library: the tests themselves
-  run faster on ours (0.97 s vs 1.06 s summed).
 - Every mode loads jsdom: `@testing-library/react-render-stream`, which react-query's
-  `test-setup.ts` imports in every file, imports it statically (~400 CommonJS files per file).
-- `ctrlDom()`'s compile cache does not help on Vitest 4 (bench/README.md "Worker startup").
+  `test-setup.ts` imports in every file, imports its own jsdom statically.
+- `ctrlDom()` turns on Node's compile cache only with our Testing Library. With stock Testing
+  Library it measured slower with the cache than without, so the plugin leaves it off there.
 
 ## Guards (every run; any failure makes the exit code 1)
 
-- one `react` module id and one `react-dom` copy (inside the checkout) per mode, from the
-  resolution records (`output/<mode>/resolutions.jsonl`). react-dom matters here: two of the
-  packages depend on `react` only, so a bare `react-dom/client` import from our sources would
-  otherwise resolve to this workspace's react-dom and its React (TRIAGE.md);
-- a setup-file probe per test file (`output/<mode>/environments.jsonl`): jsdom mode is jsdom; ctrl-dom
-  modes run on the `@ctrl/dom` module the test realm imports;
-- ctrl-dom-full: each aliased specifier is our package entry, and no `@testing-library/*` import (other
-  than the render-stream add-on) resolved outside `packages/`;
-- discovered test counts equal jsdom's; the jsdom baseline must exit 0.
+- One `react` module id and one `react-dom` copy (inside the checkout) per mode, from the
+  resolution records (`output/<mode>/resolutions.jsonl`). react-dom matters here because two of
+  the packages depend on `react` only (TRIAGE.md).
+- Nothing resolves into this repository outside the checkout: no source or build of ours is
+  loaded other than the installed copy.
+- A setup-file probe per test file (`output/<mode>/environments.jsonl`): jsdom mode is jsdom; in
+  the ctrl-dom modes `@ctrl/dom` resolves to the installed copy and the test realm runs on the
+  environment's DOM instance.
+- ctrl-dom-full: each aliased specifier is the same module as its `@ctrl/dom/*` target, and no
+  import (other than of the render-stream add-on) resolves into a stock
+  `@testing-library/{react,dom,user-event,jest-dom}` package.
+- Discovered test counts equal jsdom's, and the jsdom baseline must exit 0.
 
 ## Output
 
-- `output/<mode>/` (gitignored): Vitest JSON, log, `summary.json`, records.
-- `results/<date>-<preset>.md`: per-mode counts, wall, peak RSS, tests that pass on jsdom but fail
-  on ctrl-dom, failures by file and error signature.
+- `output/<mode>/` (gitignored): Vitest JSON report, log, `summary.json`, resolution and
+  environment records.
+- `results/<date>-<preset>.md` (gitignored): per-mode counts, wall, peak RSS, tests that pass on
+  jsdom but fail on ctrl-dom, failures by file and error signature.
 - `TRIAGE.md`: what differs and why.

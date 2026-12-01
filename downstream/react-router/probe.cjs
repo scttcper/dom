@@ -1,12 +1,15 @@
 // Identity probe for the react-router downstream runner. Prepended to upstream's
 // setupFilesAfterEnv, so it runs first in every test file and fails the file when the wrong DOM,
-// a second @ctrl/dom instance, a second React, or a non-substituted Testing Library is loaded.
-// Each test file appends one receipt line to $CTRL_DOM_RR_RECEIPTS (the runner checks them).
+// a @ctrl/dom other than the installed release, a second @ctrl/dom instance, a second React, or a
+// non-substituted Testing Library is loaded. Each test file appends one receipt line to
+// $CTRL_DOM_RR_RECEIPTS (the runner checks them).
 "use strict";
 const { appendFileSync } = require("node:fs");
+const { join } = require("node:path");
 
 const mode = process.env.CTRL_DOM_RR_MODE;
-const repo = process.env.CTRL_DOM_RR_REPO;
+// The installed @ctrl/dom (its real path, inside the checkout's node_modules).
+const installed = process.env.CTRL_DOM_RR_INSTALLED;
 const g = globalThis;
 const modules = g[Symbol.for("ctrl-dom.dom.modules")];
 
@@ -40,8 +43,19 @@ if (mode === "jsdom") {
   if (modules !== undefined || !/jsdom/.test(navigator.userAgent)) fail("jsdom mode is not running on jsdom");
 } else {
   if (modules === undefined) fail("ctrl-dom mode is not running under @ctrl/dom-jest-environment");
+  // The test registry resolves @ctrl/dom to the installed copy (its bridge).
+  receipt.domPackage = require.resolve("@ctrl/dom");
+  if (!receipt.domPackage.startsWith(`${installed}/`))
+    fail(`@ctrl/dom resolved to ${receipt.domPackage}, not the installed ${installed}`);
+  // The environment, which Node loads outside the test registry, imported that same copy: Node's
+  // own require (not the test registry's) of the installed bridge returns the module the
+  // environment published, not a second load.
+  receipt.environmentDom =
+    process.getBuiltinModule("node:module").createRequire(__filename)(join(installed, "dist/bridge/index.js")) ===
+    modules.dom;
+  if (!receipt.environmentDom) fail(`@ctrl/dom-jest-environment did not load the installed @ctrl/dom (${installed})`);
   // One @ctrl/dom per worker: the module the test registry sees is the instance whose window the
-  // environment installed (the shim maps `@ctrl/dom` to it; this proves the mapping applies).
+  // environment installed (the published bridges return it; this proves they apply).
   const dom = require("@ctrl/dom");
   receipt.singleDomInstance =
     dom === modules.dom &&
@@ -68,7 +82,7 @@ if (mode === "ctrl-dom-full") {
   const shims = (process.env.CTRL_DOM_RR_SHIMS ?? "").split(",").filter(Boolean);
   for (const [spec, value] of Object.entries(receipt.testingLibrary)) {
     const pkg = /^@testing-library\/([a-z-]+)/.exec(spec)[1];
-    const ours = value.startsWith(`${repo}/packages/`);
+    const ours = value.startsWith(`${installed}/`);
     if (shims.includes(pkg) !== ours)
       fail(`${spec} resolved to ${value} (expected ${shims.includes(pkg) ? "ours" : "stock"})`);
   }

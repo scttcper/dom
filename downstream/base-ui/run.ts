@@ -1,11 +1,15 @@
 #!/usr/bin/env node
 // Base UI downstream suite: run the unmodified upstream `@base-ui/react` Vitest suite on
 //   jsdom     upstream baseline, unchanged
-//   ctrl-dom   only the DOM environment swapped to @ctrl/dom (stock Testing Library from upstream's lockfile)
-//   ctrl-dom-full  @ctrl/dom + our Testing Library shims (@testing-library/{react,dom,user-event,jest-dom})
+//   ctrl-dom   the published @ctrl/dom with `ctrlDom({ testingLibrary: false })`: only the DOM
+//             environment swapped (stock Testing Library from upstream's lockfile)
+//   ctrl-dom-full  the published @ctrl/dom with `ctrlDom()`: its Testing Library packages aliased
+//             over @testing-library/{react,dom,user-event,jest-dom}
+// Both install `pnpm build`'s release/ctrl-dom into the checkout (../release.ts): never our
+// TypeScript sources.
 //
 //   node downstream/base-ui/run.ts [--install] [--latest] [--preset smoke|interactions|all]
-//        [--files a,b] [--modes jsdom,ctrl-dom,ctrl-dom-full] [--workers N] [--no-report]
+//        [--files a,b] [--modes jsdom,ctrl-dom,ctrl-dom-full] [--workers N] [--no-build] [--no-report]
 //
 // Methodology (from ~/gh/vibedom/downstream/base-ui): pinned commit (manifest.json), unmodified
 // upstream tests (refuses tracked local changes), upstream's own frozen lockfile + exact pnpm,
@@ -13,8 +17,8 @@
 // against the jsdom baseline. See README.md.
 
 import { spawn, spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
 import {
+  copyFileSync,
   createWriteStream,
   existsSync,
   mkdirSync,
@@ -28,16 +32,20 @@ import { availableParallelism } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs, stripVTControlCharacters } from "node:util";
+import { buildRelease, describeRelease, installRelease } from "../release.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = resolve(here, "../..");
 // CTRL_DOM_SENTRY_REPORTER=1 (opt in, so a SENTRY_DSN in the shell never reports harness runs by
-// accident): @ctrl/sentry-tests' runner and reporter, sending to SENTRY_DSN / SENTRY_SPOTLIGHT.
+// accident): the published @ctrl/sentry-tests' runner and reporter (installed next to @ctrl/dom),
+// sending to SENTRY_DSN / SENTRY_SPOTLIGHT.
 const SENTRY_REPORTER = process.env.CTRL_DOM_SENTRY_REPORTER === "1";
-// CTRL_DOM_SHARED_WORKERS=1: the ctrl-dom modes run as the ctrlDom() plugin's `sharedWorkers` sets a
-// project up (`isolate: false`, its setup file first and transformed by Vitest). An experiment:
-// reports are labelled by hand, never tracked in downstream/baseline.json.
+// CTRL_DOM_SHARED_WORKERS=1: the ctrl-dom modes run with the ctrlDom() plugin's `sharedWorkers`
+// (`isolate: false`, its setup file first and transformed by Vitest). An experiment: reports are
+// labelled by hand, never tracked in downstream/baseline.json.
 const SHARED_WORKERS = process.env.CTRL_DOM_SHARED_WORKERS === "1";
+// CTRL_DOM_DOWNSTREAM_PROFILE=dir: a CPU profile of each ctrl-dom worker (ctrl-dom-environment.ts).
+const PROFILE = process.env.CTRL_DOM_DOWNSTREAM_PROFILE !== undefined;
 // Extra Vitest CLI arguments (space-separated), e.g. to profile workers:
 // CTRL_DOM_VITEST_ARGS="--execArgv=--cpu-prof --execArgv=--cpu-prof-dir=/tmp/prof".
 const EXTRA_VITEST_ARGS = process.env.CTRL_DOM_VITEST_ARGS?.split(" ").filter(Boolean) ?? [];
@@ -86,19 +94,22 @@ const { values } = parseArgs({
     workers: { type: "string", default: String(Math.max(2, Math.floor(availableParallelism() / 2))) },
     latest: { type: "boolean", default: false },
     install: { type: "boolean", default: false },
-    "no-report": { type: "boolean", default: false },
+    // --no-build and --no-report (allowNegative): `--no-report` sets `report` to false.
+    build: { type: "boolean", default: true },
+    report: { type: "boolean", default: true },
     cold: { type: "boolean", default: false },
     triage: { type: "boolean", default: false },
     shims: { type: "string", default: "react,dom,user-event,jest-dom" },
     grep: { type: "string" },
     help: { type: "boolean", short: "h", default: false },
   },
+  allowNegative: true,
 });
 
 if (values.help) {
   console.log(
     "node downstream/base-ui/run.ts [--install] [--latest] [--preset smoke|interactions|all | --files a,b] " +
-      "[--modes jsdom,ctrl-dom,ctrl-dom-full] [--workers N] [--checkout PATH] [--cold] [--no-report] [--triage] [--shims react,dom,user-event,jest-dom] [--grep TEST_NAME_PATTERN]",
+      "[--modes jsdom,ctrl-dom,ctrl-dom-full] [--workers N] [--checkout PATH] [--cold] [--no-build] [--no-report] [--triage] [--shims react,dom,user-event,jest-dom] [--grep TEST_NAME_PATTERN]",
   );
   process.exit(0);
 }
@@ -269,69 +280,132 @@ const versions = Object.fromEntries(
 );
 
 // ---------------------------------------------------------------------------------------------
-// 3. Generate the per-mode wrapper config (no upstream file is edited)
+// 3. Install the published @ctrl/dom and generate the per-mode wrapper config (no upstream file
+//    is edited)
 
 const output = join(here, "output");
 const results = join(here, "results");
 // Generated files live in an untracked directory inside the checkout so Vitest's config loader
 // resolves upstream's own `vitest`, `vite` and plugins (a config outside the checkout would pick
-// up our workspace's Vitest). It is removed after the run.
+// up our workspace's Vitest), and the installed @ctrl/dom. It is removed after the run.
 const harness = join(checkout, ".ctrl-dom-harness");
 rmSync(harness, { recursive: true, force: true });
 mkdirSync(harness, { recursive: true });
 
-const P = (...parts: string[]): string => join(repo, "packages", ...parts);
-const SHIM_ALIASES: Array<[RegExp, string]> = [
-  [/^@testing-library\/react\/pure(\.js)?$/, P("react/src/pure.ts")],
-  [/^@testing-library\/react\/dont-cleanup-after-each(\.js)?$/, P("react/src/dont-cleanup-after-each.ts")],
-  [/^@testing-library\/react$/, P("react/src/index.ts")],
-  [/^@testing-library\/dom$/, P("testing-library/src/index.ts")],
-  [/^@testing-library\/user-event$/, P("user-event/src/index.ts")],
-  [/^@testing-library\/jest-dom\/vitest(\.js)?$/, P("jest-dom/src/vitest.ts")],
-  [/^@testing-library\/jest-dom\/matchers(\.js)?$/, P("jest-dom/src/matchers.ts")],
-  [/^@testing-library\/jest-dom$/, P("jest-dom/src/index.ts")],
-];
+// The ctrl-dom modes run the published @ctrl/dom (../release.ts): `pnpm build`, then a copy in the
+// checkout's node_modules whose React is the one @base-ui/react resolves. Configured as its README
+// tells users: `ctrlDom()` for the whole stack, `ctrlDom({ testingLibrary: false })` for the DOM
+// alone. CTRL_DOM_SENTRY_REPORTER (every mode) also installs the published @ctrl/sentry-tests.
+const ctrlDomModes = modes.some((m) => m !== "jsdom");
+const needsRelease = ctrlDomModes || SENTRY_REPORTER;
+if (needsRelease) buildRelease(values.build!);
+const installed = needsRelease
+  ? installRelease(checkout, { from: [join(checkout, "packages/react"), checkout], sentryTests: SENTRY_REPORTER })
+  : null;
+const releaseInfo = needsRelease ? describeRelease() : null;
+
+// Environment options, as a Base UI user would pass them to ctrlDom(): upstream's own url (its
+// jsdom options), and a userAgent containing "jsdom". Base UI (and @mui/internal-test-utils)
+// branch on `/jsdom/.test(navigator.userAgent)` to skip tests that need real layout and to install
+// a headless requestAnimationFrame shim (test/setupVitest.ts). A UA containing "jsdom" makes
+// @ctrl/dom exercise exactly the tests and branches the jsdom baseline exercises: no tests,
+// assertions or skip conditions are edited, and the runner verifies identical discovered/skipped
+// counts. It measures jsdom replacement, not a claim of layout-capable browser behaviour.
+const USER_AGENT = "Mozilla/5.0 (darwin) ctrl-dom (jsdom-compatible headless)";
+const ENVIRONMENT_OPTIONS = `url: 'http://localhost', userAgent: ${JSON.stringify(USER_AGENT)}`;
+
+// --triage and CTRL_DOM_DOWNSTREAM_PROFILE need code around the environment's setup and teardown:
+// ctrl-dom-environment.ts, which wraps the installed `@ctrl/dom/vitest-environment`. It is copied
+// into the harness directory so its import resolves to the checkout's installed package. Runs
+// without either use the plugin's own environment.
+const WRAPPED = values.triage || PROFILE;
+const WRAPPER = join(harness, "ctrl-dom-environment.ts");
+if (ctrlDomModes && WRAPPED) copyFileSync(join(here, "ctrl-dom-environment.ts"), WRAPPER);
+
+/** ctrlDom()'s own Testing Library aliases (packages/vitest-environment/src/plugin.ts), per --shims name. */
+const SHIM_ALIASES: Record<string, { find: RegExp[]; replacement: string[]; probes: Array<[string, string]> }> = {
+  react: {
+    // @mui/internal-test-utils imports `@testing-library/react/pure.js` (see `pureJs` in writeHarness).
+    find: [/^@testing-library\/react\/pure\.js$/, /^@testing-library\/react(\/.*)?$/],
+    replacement: ["@ctrl/dom/react/pure", "@ctrl/dom/react$1"],
+    probes: [
+      ["@testing-library/react", "@ctrl/dom/react"],
+      ["@testing-library/react/pure", "@ctrl/dom/react/pure"],
+      ["@testing-library/react/pure.js", "@ctrl/dom/react/pure"],
+    ],
+  },
+  dom: {
+    find: [/^@testing-library\/dom$/],
+    replacement: ["@ctrl/dom/testing-library"],
+    probes: [["@testing-library/dom", "@ctrl/dom/testing-library"]],
+  },
+  "user-event": {
+    find: [/^@testing-library\/user-event$/],
+    replacement: ["@ctrl/dom/user-event"],
+    probes: [["@testing-library/user-event", "@ctrl/dom/user-event"]],
+  },
+  // Not probed: the root calls a global `expect.extend` (test/setupVitest.ts imports /vitest anyway).
+  "jest-dom": {
+    find: [/^@testing-library\/jest-dom(\/.*)?$/],
+    replacement: ["@ctrl/dom/jest-dom$1"],
+    probes: [
+      ["@testing-library/jest-dom/matchers", "@ctrl/dom/jest-dom/matchers"],
+      ["@testing-library/jest-dom/vitest", "@ctrl/dom/jest-dom/vitest"],
+    ],
+  },
+};
 // --shims selects which Testing Library packages ctrl-dom-full substitutes (bisecting a failure to one
 // of our packages); the default is all four.
 const shimSet = new Set(values.shims!.split(",").map((s) => s.trim()));
-for (const s of shimSet)
-  if (!["react", "dom", "user-event", "jest-dom"].includes(s)) throw new Error(`Unknown shim ${s}`);
-const ACTIVE_SHIMS = SHIM_ALIASES.filter(([re]) => shimSet.has(/@testing-library\\\/([a-z-]+)/.exec(re.source)![1]));
-const escape = (s: string): string => s.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
+for (const s of shimSet) if (!(s in SHIM_ALIASES)) throw new Error(`Unknown shim ${s}`);
+const allShims = shimSet.size === Object.keys(SHIM_ALIASES).length;
+const ACTIVE_SHIMS = [...shimSet].map((s) => SHIM_ALIASES[s]);
+/** Stock Testing Library packages, which ctrl-dom-full must never load. */
+const STOCK_TESTING_LIBRARY = /\/node_modules\/@testing-library\/(react|dom|user-event|jest-dom)\//;
 
 function writeHarness(mode: Mode, modeOut: string): string {
-  const environment = mode === "jsdom" ? "jsdom" : join(here, "ctrl-dom-environment.ts");
   const probe = join(harness, `${mode}-probe.ts`);
-  const shimChecks = ACTIVE_SHIMS.filter(([, file]) => !file.includes("dont-cleanup")).map(
-    ([re, file]) => [re.source.replace(/\\\//g, "/").replace(/^\^|\(\\\.js\)\?\$$|\$$/g, ""), file] as const,
-  );
+  const shimChecks = mode === "ctrl-dom-full" ? ACTIVE_SHIMS.flatMap((s) => s.probes) : [];
   writeFileSync(
     probe,
     `// Generated by downstream/base-ui/run.ts: proves which DOM / testing library this worker uses.
-import { appendFileSync } from 'node:fs';
+import { appendFileSync, realpathSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { dirname } from 'node:path';
 const mode = ${JSON.stringify(mode)};
 const g = globalThis as any;
-const receipt: Record<string, unknown> = { mode, userAgent: navigator.userAgent, documentConstructor: document.constructor.name, testPath: g.expect?.getState?.().testPath ?? null };
+const receipt: Record<string, unknown> = { mode, pid: process.pid, userAgent: navigator.userAgent, documentConstructor: document.constructor.name, testPath: g.expect?.getState?.().testPath ?? null };
 if (mode === 'jsdom') {
   if (g.__ctrlDomDownstream || !navigator.userAgent.includes('jsdom')) throw new Error('Wrong DOM environment for jsdom mode');
 } else {
-  const dom = await import(${JSON.stringify(P("dom/src/index.ts"))});
-  receipt.installer = g.__ctrlDomDownstream?.installer;
-  receipt.triage = g.__ctrlDomDownstream?.triageAdded ?? [];
-  receipt.singleDomInstance = g.__ctrlDomDownstream?.Document === dom.Document && document instanceof dom.Document && g.Node === dom.Node;
-  if (!g.__ctrlDomDownstream || g.__ctrlDomDownstream.document !== document) throw new Error('ctrl-dom mode is not running on the @ctrl/dom window created by ctrl-dom-environment.ts');
-  if (!receipt.singleDomInstance) throw new Error('Two @ctrl/dom module instances are loaded (environment vs test realm)');
+  // The installed package (not this workspace's sources) is what the checkout resolves, and the
+  // environment and this test realm share its one DOM instance: @ctrl/dom resolves to a bridge
+  // returning the modules the environment published (scripts/release.ts, writeBridges).
+  receipt.domPackage = realpathSync(dirname(createRequire(import.meta.url).resolve('@ctrl/dom/package.json')));
+  if (receipt.domPackage !== ${JSON.stringify(installed?.dom ?? null)}) throw new Error('@ctrl/dom does not resolve to the installed release: ' + receipt.domPackage);
+  // The environment options reached the window (Base UI's headless branches depend on the UA).
+  if (navigator.userAgent !== ${JSON.stringify(USER_AGENT)}) throw new Error('ctrl-dom environment options did not apply: userAgent ' + navigator.userAgent);
+  const dom = await import('@ctrl/dom');
+  receipt.singleDomInstance = g[Symbol.for('ctrl-dom.dom.modules')] !== undefined && document instanceof dom.Document && g.Node === dom.Node && g.window === g;
+  if (!receipt.singleDomInstance) throw new Error('ctrl-dom mode is not running on a single @ctrl/dom instance (environment vs test realm)');
+${
+  WRAPPED
+    ? `  // --triage / profiling: ctrl-dom-environment.ts created this window around the stock environment.
+  if (g.__ctrlDomDownstream?.document !== document) throw new Error('ctrl-dom mode is not running on the window created by ctrl-dom-environment.ts');
+  receipt.triage = g.__ctrlDomDownstream.triageAdded;`
+    : `  if (g.__ctrlDomDownstream) throw new Error('ctrl-dom-environment.ts is loaded, but this run uses the ctrlDom() environment');`
+}
 }
 if (mode === 'ctrl-dom-full') {
   const checks: Record<string, boolean> = {};
-${(mode === "ctrl-dom-full" ? shimChecks : [])
+${shimChecks
   .map(
-    ([spec, file]) =>
-      `  checks[${JSON.stringify(spec)}] = (await import(${JSON.stringify(spec)})) === (await import(${JSON.stringify(file)}));`,
+    ([spec, ours]) =>
+      `  checks[${JSON.stringify(spec)}] = (await import(${JSON.stringify(spec)})) === (await import(${JSON.stringify(ours)}));`,
   )
   .join("\n")}
   receipt.shims = checks;
-  if (Object.values(checks).some((ok) => !ok)) throw new Error('Testing Library shim aliases did not apply: ' + JSON.stringify(checks));
+  if (Object.values(checks).some((ok) => !ok)) throw new Error('Testing Library aliases did not apply: ' + JSON.stringify(checks));
 }
 appendFileSync(${JSON.stringify(join(modeOut, "environments.jsonl"))}, JSON.stringify(receipt) + '\\n');
 `,
@@ -339,6 +413,18 @@ appendFileSync(${JSON.stringify(join(modeOut, "environments.jsonl"))}, JSON.stri
 
   const ctrlDom = mode !== "jsdom";
   const full = mode === "ctrl-dom-full";
+  // ctrl-dom-full with every shim is plain `ctrlDom()`. A --shims subset keeps the whole stack's
+  // environment options (compile cache) and aliases only the named packages.
+  const plugin = full && allShims;
+  // CTRL_DOM_SHARED_WORKERS: ctrlDom({ sharedWorkers: true }). The plugin refuses the option
+  // without its Testing Library, so ctrl-dom and a --shims subset set it up by hand below.
+  const sharedByHand = ctrlDom && SHARED_WORKERS && !plugin;
+  const options = [
+    ...(plugin ? [] : ["testingLibrary: false"]),
+    ...(full && !allShims ? ["compileCache: true"] : []),
+    ENVIRONMENT_OPTIONS,
+    ...(plugin && SHARED_WORKERS ? ["sharedWorkers: true"] : []),
+  ].join(", ");
   const resolutions = join(modeOut, "resolutions.jsonl");
   const config = join(harness, `${mode}.config.mts`);
   writeFileSync(
@@ -346,63 +432,73 @@ appendFileSync(${JSON.stringify(join(modeOut, "environments.jsonl"))}, JSON.stri
     `// Generated by downstream/base-ui/run.ts for mode ${mode}. Wraps upstream's configs unmodified.
 import { appendFileSync } from 'node:fs';
 import { mergeConfig } from 'vitest/config';
+${ctrlDom ? "import { ctrlDom } from '@ctrl/dom/vitest';" : ""}
 import upstreamRoot from '../vitest.config.mts';
 import upstreamProject from '../packages/react/vitest.config.mts';
 
-const repo = ${JSON.stringify(repo)};
 const seen = new Set<string>();
-// Records how react / react-dom / vitest / Testing Library imports resolve, so the report can
-// prove there is exactly one React and that the shim aliases reached @mui/internal-test-utils.
+// Records how react / react-dom / vitest / Testing Library / @ctrl/dom imports resolve, so the
+// report can prove there is exactly one React, where every @testing-library/* import went, and that
+// nothing loads from this workspace instead of the installed package. Runs after Vite's aliases:
+// ctrlDom()'s rewrites arrive here as @ctrl/dom/* specifiers. Vitest's on-disk module cache skips
+// resolution for cached modules, so --cold records every import.
 const receipts = {
   name: 'ctrl-dom-downstream-resolution-receipts',
   enforce: 'pre' as const,
   async resolveId(source: string, importer: string | undefined, options: any) {
-    const bare = /^(react|react-dom|vitest|@testing-library\\/[a-z-]+)(\\/|$)/.test(source);
-    const ours = source.startsWith(repo + '/packages/');
-    if (!bare && !ours) return null;
+    if (!/^(react|react-dom|vitest|@testing-library\\/[a-z-]+|@ctrl\\/(dom|sentry-tests))(\\/|$)/.test(source)) return null;
     const resolved = await this.resolve(source, importer, { ...options, skipSelf: true });
     const line = JSON.stringify({ source, importer: importer?.replace(${JSON.stringify(checkout + "/")}, ''), id: resolved?.id?.split('?')[0] ?? null, external: resolved?.external ?? null });
     if (!seen.has(line)) { seen.add(line); appendFileSync(${JSON.stringify(resolutions)}, line + '\\n'); }
     return resolved;
   },
 };
-
 const project = mergeConfig(upstreamProject, {
   root: ${JSON.stringify(join(checkout, "packages/react"))},
-  plugins: [receipts],
+  plugins: [${ctrlDom ? `ctrlDom({ ${options} }), ` : ""}receipts],
   resolve: {
-    ${full ? `alias: [${ACTIVE_SHIMS.map(([re, file]) => `{ find: ${re.toString()}, replacement: ${JSON.stringify(file)} }`).join(", ")}],` : ""}
-    // Exactly one React (and one Vitest): our packages must resolve upstream's copies.
+    ${full && !allShims ? `alias: [${ACTIVE_SHIMS.flatMap((s) => s.find.map((find, i) => `{ find: ${find.toString()}, replacement: ${JSON.stringify(s.replacement[i])} }`)).join(", ")}],` : ""}
+    // Exactly one React (and one Vitest).
     dedupe: ['react', 'react-dom', 'react/jsx-runtime', 'react/jsx-dev-runtime', 'react-dom/client', 'vitest'],
   },
-  server: { fs: { allow: [${JSON.stringify(checkout)}, repo] } },
+  server: { fs: { allow: [${JSON.stringify(checkout)}] } },
   test: {
     name: '@base-ui/react',
-    environment: ${JSON.stringify(environment)},
-    ${ctrlDom ? `environmentOptions: { "ctrl-dom": { url: 'http://localhost'${values.triage ? ", triage: true" : ""} } },` : ""}
     ${
       ctrlDom
+        ? `// Upstream names jsdom, which ctrlDom() leaves alone: the name it answers for (or, for --triage
+    // and profiling, the wrapper around it).
+    environment: ${WRAPPED ? JSON.stringify(WRAPPER) : "'ctrl-dom'"},`
+        : ""
+    }
+    ${ctrlDom && values.triage ? `environmentOptions: { 'ctrl-dom-downstream': { triage: true } },` : ""}
+    ${
+      full
         ? `server: { deps: {
-      // One @ctrl/dom module instance: the environment (loaded by Vitest's environment loader) and
-      // the test realm must share it, so it is loaded natively by Node (which runs our .ts) in both.
-      external: [/${escape(join(repo, "packages") + "/")}(dom|vitest-environment)\\/src\\//],
-      ${
-        full
-          ? `// Its imports of @testing-library/* must go through the aliases above (with a --shims
-      // subset, the stock packages left in place are inlined too so they bind to the chosen
-      // @testing-library/dom).\n      inline: [/@mui\\/internal-test-utils/${shimSet.size < 4 ? ", /@testing-library\\/(react|user-event|jest-dom)/" : ""}],`
-          : ""
-      }
+      // @mui/internal-test-utils imports @testing-library/react|user-event itself: inline it so those
+      // imports go through the aliases (externalized, Node would load the stock copies next to it).
+      // With a --shims subset the stock packages left in place are inlined too, so they bind to the
+      // chosen @testing-library/dom.
+      inline: [/@mui\\/internal-test-utils/${allShims ? "" : ", /@testing-library\\/(react|user-event|jest-dom)/"}],
     } },`
         : ""
     }
   },
 });
 project.test.setupFiles = [${JSON.stringify(probe)}, ...(project.test.setupFiles ?? [])];${
-      ctrlDom && SHARED_WORKERS
-        ? `\nproject.test.isolate = false;\nproject.test.setupFiles.unshift(${JSON.stringify(join(repo, "packages/vitest-environment/src/shared-workers.ts"))});\nproject.test.server.deps.inline = [...(project.test.server.deps.inline ?? []), /vitest-environment\\/src\\/shared-workers\\.ts$/];`
+      sharedByHand
+        ? `
+// CTRL_DOM_SHARED_WORKERS with stock Testing Library: what ctrlDom({ sharedWorkers: true }) sets up
+// (packages/vitest-environment/src/plugin.ts), by hand, since the plugin refuses the option without
+// its Testing Library (stock @testing-library/react registers its auto cleanup for a worker's
+// first file only). Base UI does not rely on that: test/setupVitest.ts calls
+// @mui/internal-test-utils' setupVitest(), which registers cleanup for every file.
+project.test.isolate = false;
+project.test.setupFiles.unshift('@ctrl/dom/vitest-environment/shared-workers');
+project.test.server = { ...project.test.server, deps: { ...project.test.server?.deps, inline: [...(project.test.server?.deps?.inline ?? []), /\\/@ctrl\\/dom\\/dist\\/vitest-environment\\/shared-workers\\.js$/] } };
+if ((project.test.sequence?.hooks ?? 'stack') !== 'stack') project.test.env = { ...project.test.env, CTRL_DOM_SHARED_WORKERS_END: '0' };`
         : ""
-    }${SENTRY_REPORTER ? `\nproject.test.runner = ${JSON.stringify(join(repo, "packages/sentry-tests/src/vitest-runner.ts"))};` : ""}
+    }${SENTRY_REPORTER ? `\nproject.test.runner = '@ctrl/sentry-tests/vitest-runner';` : ""}
 
 export default {
   ...upstreamRoot,
@@ -441,27 +537,12 @@ interface ModeRun {
   suiteErrors?: Array<{ file: string; message: string }>;
   assertions?: Map<string, Assertion>;
   receipts?: number;
-  installer?: string[];
   triage?: string[];
   reactIds?: string[];
   shimHits?: Record<string, number>;
-  sourceStable?: boolean;
-}
-
-function sourceFingerprint(): string {
-  const hash = createHash("sha256");
-  const walk = (dir: string): void => {
-    for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
-      const path = join(dir, entry.name);
-      if (entry.isDirectory()) walk(path);
-      else if (/\.(ts|tsx|js|mjs|json)$/.test(entry.name)) hash.update(path).update(readFileSync(path));
-    }
-  };
-  for (const pkg of ["dom", "aria", "testing-library", "react", "user-event", "jest-dom"]) {
-    if (existsSync(P(pkg, "src"))) walk(P(pkg, "src"));
-  }
-  for (const file of ["run.ts", "ctrl-dom-environment.ts"]) hash.update(readFileSync(join(here, file)));
-  return hash.digest("hex").slice(0, 16);
+  stockTestingLibrary?: string[];
+  /** Resolutions that landed in this workspace (our sources) instead of the installed package. */
+  workspaceLoads?: string[];
 }
 
 function componentOf(file: string): string {
@@ -524,7 +605,7 @@ try {
         : ["--fsModuleCachePath", join(checkout, "node_modules/.vitest-cache-ctrl-dom", mode)]),
       "--reporter",
       "default",
-      ...(SENTRY_REPORTER ? ["--reporter", join(repo, "packages/sentry-tests/src/vitest.ts")] : []),
+      ...(SENTRY_REPORTER ? ["--reporter", "@ctrl/sentry-tests/vitest"] : []),
       "--reporter",
       "json",
       "--outputFile",
@@ -532,7 +613,6 @@ try {
       ...EXTRA_VITEST_ARGS,
     ];
     console.log(`\n=== Base UI ${preset}: ${mode} (unmodified upstream tests, ${workers} workers) ===`);
-    const before = mode === "jsdom" ? null : sourceFingerprint();
     const start = performance.now();
     // /usr/bin/time -l (macOS) reports the peak RSS of vitest and the workers it reaps.
     const timed = existsSync("/usr/bin/time") && process.platform === "darwin";
@@ -553,7 +633,6 @@ try {
       wallMs,
       peakRssBytes: rss ? Number(rss[1]) : null,
       reportFound: existsSync(jsonPath),
-      sourceStable: before === null ? undefined : before === sourceFingerprint(),
     };
     if (r.reportFound) {
       const report = JSON.parse(readFileSync(jsonPath, "utf8"));
@@ -582,7 +661,6 @@ try {
         .filter(Boolean)
         .map((l) => JSON.parse(l));
       r.receipts = receipts.length;
-      r.installer = [...new Set(receipts.map((x) => x.installer).filter(Boolean))];
       r.triage = [...new Set(receipts.flatMap((x) => x.triage ?? []))] as string[];
     } else r.receipts = 0;
     const resPath = join(modeOut, "resolutions.jsonl");
@@ -593,18 +671,30 @@ try {
         .filter(Boolean)
         .map((l) => JSON.parse(l));
       r.reactIds = [...new Set(res.filter((x) => x.source === "react" && x.id).map((x) => x.id as string))];
+      // Which @ctrl/dom files @mui/internal-test-utils' Testing Library imports reached (--cold).
       const hits: Record<string, number> = {};
       for (const x of res) {
-        if (
-          x.id &&
-          x.id.startsWith(join(repo, "packages") + "/") &&
-          (x.importer ?? "").includes("internal-test-utils")
-        ) {
-          const k = relative(repo, x.id);
+        if (installed && x.id?.startsWith(installed.dom + "/") && (x.importer ?? "").includes("internal-test-utils")) {
+          const k = relative(installed.dom, x.id);
           hits[k] = (hits[k] ?? 0) + 1;
         }
       }
       r.shimHits = hits;
+      // In ctrl-dom-full no import may load a stock Testing Library package: the aliases send them
+      // all to @ctrl/dom.
+      r.stockTestingLibrary = [
+        ...new Set(
+          res.filter((x) => STOCK_TESTING_LIBRARY.test(x.id ?? "")).map((x) => `${x.source} <- ${x.importer}`),
+        ),
+      ];
+      // Nothing may come from this workspace (our TypeScript sources): only from the checkout.
+      r.workspaceLoads = [
+        ...new Set(
+          res
+            .filter((x) => x.id?.startsWith(repo) && !x.id.startsWith(checkout + "/"))
+            .map((x) => `${x.source} -> ${x.id}`),
+        ),
+      ];
     }
     runs.push(r);
     writeFileSync(
@@ -637,10 +727,29 @@ export function signature(message: string): string {
     .replace(/'[^']{40,}'/g, "'…'");
 }
 
+const guardFailures: string[] = [];
+for (const r of runs) {
+  if ((r.reactIds?.length ?? 0) > 1)
+    guardFailures.push(`${r.mode}: ${r.reactIds!.length} React module ids (${r.reactIds!.join(", ")})`);
+  if (r.workspaceLoads?.length)
+    guardFailures.push(`${r.mode}: loaded from this workspace: ${r.workspaceLoads.join(", ")}`);
+  if (r.mode === "ctrl-dom-full" && allShims && r.stockTestingLibrary?.length)
+    guardFailures.push(`ctrl-dom-full: stock Testing Library imported: ${r.stockTestingLibrary.join(", ")}`);
+  if ((r.files ?? 0) > 0 && r.receipts === 0)
+    guardFailures.push(`${r.mode}: no environment receipts (probe never ran)`);
+}
+
+const ctrlDomSetup = [
+  "ctrl-dom: `ctrlDom({ testingLibrary: false, url, userAgent })`",
+  `ctrl-dom-full: ${allShims ? "`ctrlDom({ url, userAgent })`" : `\`ctrlDom({ testingLibrary: false, compileCache: true, url, userAgent })\` + aliases for ${[...shimSet].map((x) => `@testing-library/${x}`).join(", ")}`}`,
+  ...(SHARED_WORKERS ? ["`sharedWorkers`"] : []),
+  ...(WRAPPED ? ["environment wrapped by `ctrl-dom-environment.ts`"] : []),
+].join("; ");
+
 const date = new Date().toLocaleDateString("sv-SE");
 const triage = values.triage;
 const reportPath = join(results, `${date}-${preset}${triage ? "-triage" : ""}.md`);
-if (!values["no-report"]) {
+if (values.report) {
   mkdirSync(results, { recursive: true });
   rmSync(reportPath, { force: true });
   const baseline = runs.find((r) => r.mode === "jsdom")?.assertions;
@@ -660,8 +769,9 @@ if (!values["no-report"]) {
     `- node ${process.version}, workers ${workers}, upstream versions: ${Object.entries(versions)
       .map(([k, v]) => `${k}@${v}`)
       .join(", ")}`,
-    `- ctrl-dom-full substitutes: ${[...shimSet].map((x) => `@testing-library/${x}`).join(", ")}`,
+    `- @ctrl/dom: the published package, installed in the checkout (${releaseInfo ?? "not used"}); ${ctrlDomSetup}`,
     `- ctrl-dom modes run with userAgent containing "jsdom" (same headless branches as the baseline; see README).`,
+    `- guards: ${guardFailures.length ? "**FAILED** — " + guardFailures.join("; ") : "one React id per mode, the installed @ctrl/dom with a single instance (probe), nothing loaded from this workspace, ctrl-dom-full loads no stock Testing Library — all OK"}${values.cold ? "" : " (resolutions recorded on module cache misses only; --cold records all)"}`,
     "",
   );
   md.push("## Per-mode results", "");
@@ -672,12 +782,10 @@ if (!values["no-report"]) {
   for (const r of runs) {
     const notes: string[] = [];
     if (!r.reportFound) notes.push("**no JSON report**");
-    if (r.installer?.length) notes.push(`installer: ${r.installer.join(",")}`);
     if (r.triage?.length) notes.push(`triage shims patched: ${r.triage.join(", ")}`);
     if (r.reactIds?.length) notes.push(r.reactIds.length === 1 ? "1 React" : `**${r.reactIds.length} React ids**`);
     if (r.mode === "ctrl-dom-full" && values.cold)
       notes.push(`shim files imported by internal-test-utils: ${Object.keys(r.shimHits ?? {}).length}`);
-    if (r.sourceStable === false) notes.push("our sources changed during the run");
     md.push(
       `| ${r.mode} | ${r.passed ?? "?"} | ${r.failed ?? "?"} | ${r.skipped ?? "?"} | ${r.total ?? "?"} | ${r.files ?? "?"} | ${r.suiteErrors?.length ?? "?"} | ${r.code ?? r.signal} | ${(r.wallMs / 1000).toFixed(1)}s | ${mib(r.peakRssBytes)} | ${r.receipts ?? 0} | ${notes.join("; ")} |`,
     );
@@ -754,15 +862,18 @@ if (!values["no-report"]) {
   console.log(`\nReport: ${relative(repo, reportPath)}`);
 }
 
-// Exit non-zero when a run produced no report, the environment could not be verified, or the
-// discovered test set differs from jsdom (assertion failures alone are expected for ctrl-dom modes).
+if (guardFailures.length) console.error(`\nGuard failures:\n- ${guardFailures.join("\n- ")}`);
+
+// Exit non-zero when a run produced no report, a guard failed (including an environment that
+// could not be verified), the jsdom baseline failed, or the discovered test set differs from jsdom
+// (assertion failures alone are expected for ctrl-dom modes).
 const baselineRun = runs.find((r) => r.mode === "jsdom");
-process.exitCode = runs.some(
-  (r) =>
-    !r.reportFound ||
-    ((r.files ?? 0) > 0 && r.receipts === 0) ||
-    (r.mode === "jsdom" && r.code !== 0) ||
-    (baselineRun?.assertions && r.assertions && r.assertions.size !== baselineRun.assertions.size),
-)
-  ? 1
-  : 0;
+process.exitCode =
+  runs.some(
+    (r) =>
+      !r.reportFound ||
+      (r.mode === "jsdom" && r.code !== 0) ||
+      (baselineRun?.assertions && r.assertions && r.assertions.size !== baselineRun.assertions.size),
+  ) || guardFailures.length
+    ? 1
+    : 0;

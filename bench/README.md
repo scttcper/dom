@@ -123,10 +123,15 @@ Vitest's default pool forks once per test file. Measured 2026-10-23 at e68c6fc o
 Apple M4 Max, Node 26.12.1: medians of fresh interleaved processes and profiles from 100
 comparison/ suite workers (`COMPARE_EXEC_ARGV="--cpu-prof ..."`).
 
-These timings use published bundles. In `downstream/*`, Node strips @ctrl/dom's TypeScript
-every worker (~150 ms more per file), and in `ctrl-dom-full` Vite transforms our Testing
-Library sources (~90 ms more). These costs skew full vs ctrl-dom comparisons on short
-files (downstream/tanstack-query/HARNESS.md). Environment `setup()` per file: ~22 ms with
+These timings use published bundles, as `downstream/*` has since 2026-11-30
+(`downstream/release.ts` installs `pnpm build`'s release/ into each checkout). Before that,
+Node stripped @ctrl/dom's TypeScript in every downstream worker (~150 ms more per file), and in
+`ctrl-dom-full` Vite also transformed our Testing Library sources (~90 ms more, and all of them
+whenever its transform cache was empty), which skewed full vs ctrl-dom comparisons on short
+files (downstream/tanstack-query/HARNESS.md). An empty transform cache also raises the peak
+RSS a downstream run reports for the ctrl-dom modes, because the largest process is then
+Vitest's main one rather than a worker: Base UI reads 496 to 573 MiB cold and about 330 MiB warm
+(downstream/base-ui/HARNESS.md, "Caveats"). Environment `setup()` per file: ~22 ms with
 @ctrl/dom's Testing Library (compile cache on) and ~32 ms with stock (off).
 
 | step | ms | notes |

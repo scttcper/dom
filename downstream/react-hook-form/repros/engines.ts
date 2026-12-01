@@ -1,5 +1,5 @@
 // Copied from downstream/radix/repros/engines.ts (kept independent of the other runners).
-// Differential harness for downstream repros: the same scenario on a jsdom window (oracle) and
+// Differential harness for downstream repros: the same scenario on a jsdom window (the reference) and
 // on an @ctrl/dom window. jsdom comes from packages/react's devDependencies.
 import { createRequire } from "node:module";
 import { describe } from "vitest";

@@ -1,17 +1,28 @@
 // Identity probe for the react-hook-form downstream runner. Prepended to upstream's
 // setupFilesAfterEnv, so it runs first in every test file and fails the file when the wrong DOM,
-// a second @ctrl/dom instance, a second React, or a non-substituted Testing Library is loaded.
-// Each test file appends one receipt line to $CTRL_DOM_RHF_RECEIPTS (the runner checks them).
+// a @ctrl/dom other than the installed package, a second @ctrl/dom instance, a second React, or a
+// non-substituted Testing Library is loaded. Each test file appends one receipt line to
+// $CTRL_DOM_RHF_RECEIPTS, and after its tests one line to $CTRL_DOM_RHF_LOADS listing what it
+// loaded from this repository outside the checkout (the runner checks both).
 "use strict";
 const { appendFileSync } = require("node:fs");
 
 const mode = process.env.CTRL_DOM_RHF_MODE;
 const repo = process.env.CTRL_DOM_RHF_REPO;
+const checkout = process.env.CTRL_DOM_RHF_CHECKOUT;
+/** The installed packages' real paths (downstream/release.ts installRelease). */
+const installedDom = process.env.CTRL_DOM_RHF_DOM;
+const installedJestEnvironment = process.env.CTRL_DOM_RHF_JEST_ENVIRONMENT;
+const shims = (process.env.CTRL_DOM_RHF_SHIMS ?? "").split(",").filter(Boolean);
 const g = globalThis;
 const modules = g[Symbol.for("ctrl-dom.dom.modules")];
+// Jest's `require('module')` is a stand-in; this is the worker's real one, whose cache holds what
+// the worker loaded outside the test registry (the environment and the DOM it imported).
+const outerCache = process.getBuiltinModule("node:module")._cache;
+const testPath = expect.getState().testPath;
 const receipt = {
   mode,
-  testPath: expect.getState().testPath,
+  testPath,
   userAgent: navigator.userAgent,
   documentConstructor: document.constructor.name,
   react: require.resolve("react"),
@@ -28,8 +39,15 @@ if (mode === "jsdom") {
   if (modules !== undefined || !/jsdom/.test(navigator.userAgent)) fail("jsdom mode is not running on jsdom");
 } else {
   if (modules === undefined) fail("ctrl-dom mode is not running under @ctrl/dom-jest-environment");
-  // One @ctrl/dom per worker: the module the test registry sees is the instance whose window the
-  // environment installed (the shim maps `@ctrl/dom` to it; this proves the mapping applies).
+  // The environment Jest loaded is the installed package (its entry is in the worker's cache).
+  receipt.environment = Object.keys(outerCache).find((path) => path.startsWith(`${installedJestEnvironment}/`));
+  if (receipt.environment === undefined)
+    fail(`the installed @ctrl/dom-jest-environment (${installedJestEnvironment}) is not what Jest loaded`);
+  // The test registry resolves @ctrl/dom to the installed package, whose bridge hands out the
+  // instance whose window the environment installed: one @ctrl/dom per worker.
+  receipt.dom = require.resolve("@ctrl/dom");
+  if (!receipt.dom.startsWith(`${installedDom}/`))
+    fail(`@ctrl/dom resolved to ${receipt.dom}, not the installed package`);
   const dom = require("@ctrl/dom");
   receipt.singleDomInstance =
     dom === modules.dom &&
@@ -53,12 +71,11 @@ for (const spec of [
   }
 }
 if (mode === "ctrl-dom-full") {
-  const shims = (process.env.CTRL_DOM_RHF_SHIMS ?? "").split(",").filter(Boolean);
   for (const [spec, value] of Object.entries(receipt.testingLibrary)) {
     const pkg = /^@testing-library\/([a-z-]+)/.exec(spec)[1];
-    const ours = value.startsWith(`${repo}/packages/`);
+    const ours = value.startsWith(`${installedDom}/dist/`);
     if (shims.includes(pkg) !== ours)
-      fail(`${spec} resolved to ${value} (expected ${shims.includes(pkg) ? "ours" : "stock"})`);
+      fail(`${spec} resolved to ${value} (expected ${shims.includes(pkg) ? "the installed @ctrl/dom's" : "stock"})`);
   }
 }
 
@@ -83,3 +100,23 @@ if (mode === "ctrl-dom-full") {
 }
 
 appendFileSync(process.env.CTRL_DOM_RHF_RECEIPTS, JSON.stringify(receipt) + "\n");
+
+// After the file's tests, everything loaded is known: the test registry (Jest's `require.cache`
+// lists it) and the worker's own modules. None may come from this repository outside the checkout
+// (our TypeScript sources, per-package dist files), and with every --shims package ctrl-dom-full
+// must not load a stock Testing Library module, even indirectly.
+afterAll(() => {
+  const registry = Object.keys(require.cache);
+  const loads = {
+    mode,
+    testPath,
+    workspace: [...new Set([...registry, ...Object.keys(outerCache)])].filter(
+      (path) => path.startsWith(`${repo}/`) && !path.startsWith(`${checkout}/`),
+    ),
+  };
+  if (mode === "ctrl-dom-full")
+    loads.stockTestingLibrary = registry.filter((path) =>
+      /\/node_modules\/@testing-library\/(react|dom|user-event|jest-dom)\//.test(path),
+    );
+  appendFileSync(process.env.CTRL_DOM_RHF_LOADS, JSON.stringify(loads) + "\n");
+});
