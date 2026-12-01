@@ -31,13 +31,42 @@ export const LISTENER_REMOVED = 8;
 
 const LISTENER_SIGNAL = 16;
 
-const CHAIN_INDEX_THRESHOLD = 16;
-const CHAIN_INDEX_DOWNGRADE = 4;
+// Long chains. Adding walks the chain for step 5's duplicate check and to find the tail, and
+// removing walks it to find the callback, so building and tearing down N distinct listeners is
+// O(N²): 133 µs for N = 500 and 2,978 µs for N = 2,000. Appending the listener that takes a chain
+// past CHAIN_INDEX_THRESHOLD hangs a ChainIndex on the target's slot array (`slots.chains`), which
+// finds a callback, its predecessor and the tail in O(1): 65 µs and 264 µs. Removal drops it again
+// once the chain is down to CHAIN_INDEX_DOWNGRADE.
+//
+// The callback maps are WeakMaps because V8's Map degrades to O(size) when the same key is set and
+// deleted repeatedly: a deleted entry stays chained in its key's bucket until the table is rehashed.
+// `m.set(k, 1); m.delete(k)` on a 513-entry Map costs 1.1 to 1.7 µs per round against 25 ns with a
+// fresh key each time, and 25 ns on a WeakMap either way. Adding and removing the same callback is
+// the common case (a component subscribing and unsubscribing), and with Maps it cost more than the
+// walk at every length (one add + remove at the end of a chain of 512: 1,370 ns against 970). With
+// WeakMaps it is flat at about 95 ns from 64 to 512 listeners. WeakMaps have no size, hence
+// `count`. `prev` stays a Map: its keys are new Listener objects, which never hit that pattern.
+//
+// Thresholds: the walk beats the index for adding and removing one callback below about 45
+// listeners (47 ns at 16, 145 ns at 64), and for building a chain below about 170, so 64 keeps the
+// 17 to 63 range that documents and windows reach in real apps on the walk. Dropping at 16, a
+// quarter of the threshold, keeps a chain that hovers around one length from rebuilding the O(N)
+// index on every add. Removal never empties an indexed chain (it is dropped first), so an indexed
+// chain always has a head after any removal, and a one-element slot array (below) always holds an
+// indexed chain.
+const CHAIN_INDEX_THRESHOLD = 64;
+const CHAIN_INDEX_DOWNGRADE = 16;
 
+/** O(1) lookups for one long chain, kept in step with its links (see above). */
 interface ChainIndex {
   tail: Listener;
-  bubble: Map<EventListenerOrEventListenerObject, Listener>;
-  capture: Map<EventListenerOrEventListenerObject, Listener>;
+  /** Listeners in the chain. */
+  count: number;
+  /** Bubble listeners by callback (step 5's duplicate check, removeEventListener). */
+  bubble: WeakMap<object, Listener>;
+  /** Capture listeners by callback. */
+  capture: WeakMap<object, Listener>;
+  /** Each listener but the head, to its predecessor. */
   prev: Map<Listener, Listener>;
 }
 
@@ -55,16 +84,18 @@ function buildChainIndex(
     arr = [head];
     target[$listeners] = arr;
   }
-  const bubble = new Map<EventListenerOrEventListenerObject, Listener>();
-  const capture = new Map<EventListenerOrEventListenerObject, Listener>();
+  const bubble = new WeakMap<object, Listener>();
+  const capture = new WeakMap<object, Listener>();
   const prev = new Map<Listener, Listener>();
   let p: Listener | null = null;
+  let count = 0;
   for (let l: Listener | null = head; l !== null; p = l, l = l.next) {
+    count++;
     if (p !== null) prev.set(l, p);
     if ((l.flags & LISTENER_CAPTURE) !== 0) capture.set(l.callback, l);
     else bubble.set(l.callback, l);
   }
-  const idx: ChainIndex = { tail, bubble, capture, prev };
+  const idx: ChainIndex = { tail, count, bubble, capture, prev };
   (arr.chains ??= new Map()).set(id, idx);
   return idx;
 }
@@ -73,14 +104,17 @@ function chainIndexOf(slots: ListenerSlots, id: ListenerType): ChainIndex | unde
   return Array.isArray(slots) && slots.chains !== undefined ? slots.chains.get(id) : undefined;
 }
 
+/**
+ * Drops the index of chain `id`. `slots` is the array `target` holds: only adding a type replaces
+ * it (carrying `chains` over), and removal never does.
+ */
 function deleteChainIndex(target: EventTarget, slots: SlotArray, id: ListenerType): void {
-  const chains = slots.chains;
-  if (chains === undefined) return;
+  const chains = slots.chains!;
   chains.delete(id);
-  if (chains.size === 0) {
-    slots.chains = undefined;
-    if (slots.length === 1 && target[$listeners] === slots) target[$listeners] = slots[0];
-  }
+  if (chains.size !== 0) return;
+  slots.chains = undefined;
+  // A target with one type holds its chain directly again.
+  if (slots.length === 1) target[$listeners] = slots[0];
 }
 
 /** Insertion counter behind Listener.seq. */
@@ -200,11 +234,13 @@ export function listenerAborted(listener: Listener): boolean {
  * React adds just one event type (invalid) to each input, select and textarea. Store that
  * type's listener chain directly. Two to four types use an array of chain heads. From
  * the fifth type on, a sparse array indexed by type ID serves large targets like React roots.
+ * Chains longer than CHAIN_INDEX_THRESHOLD keep their ChainIndex on the array (`chains`), so a
+ * target with one such type holds a one-element array until the index is dropped.
  */
 export type ListenerType = number | string;
 type SlotArray = (Listener | undefined)[] & {
   custom?: Map<string, Listener>;
-  /** Target-owned O(1) indexes for chains exceeding CHAIN_INDEX_THRESHOLD (no global WeakMap). */
+  /** Indexes of this target's long chains, by type; never empty (undefined instead). */
   chains?: Map<ListenerType, ChainIndex>;
 };
 export type ListenerSlots = Listener | SlotArray;
@@ -288,7 +324,7 @@ function setFirstListener(
   for (let i = 0; i < length; i++) {
     if (slots[i]!.id !== id) continue;
     if (head !== undefined) slots[i] = head;
-    else if (length === 1) target[$listeners] = undefined;
+    // With `chains`, keep the array that holds them (a one-element array never empties).
     else if (length === 2 && slots.chains === undefined) target[$listeners] = slots[1 - i];
     else slots.splice(i, 1);
     return;
@@ -449,11 +485,13 @@ function addFlattened(
   const listener =
     signal === null ? new Listener(id, callback, flags) : new SignalListener(id, callback, flags, target, signal);
   if (tail !== undefined) {
+    // This listener takes the chain past the threshold: index the `depth` listeners before it.
     if (idx === undefined && depth >= CHAIN_INDEX_THRESHOLD) idx = buildChainIndex(target, slots!, id, head!, tail);
     tail.next = listener;
     if (idx !== undefined) {
       idx.prev.set(listener, tail);
       idx.tail = listener;
+      idx.count++;
       (capture ? idx.capture : idx.bubble).set(callback, listener);
     }
   } else if (slots == null) target[$listeners] = listener;
@@ -530,27 +568,23 @@ function unlinkIndexed(
   idx: ChainIndex,
   listener: Listener,
 ): void {
-  markRemoved(listener);
   ((listener.flags & LISTENER_CAPTURE) !== 0 ? idx.capture : idx.bubble).delete(listener.callback);
-  const prev = idx.prev.get(listener) ?? null;
+  idx.count--;
+  const prev = idx.prev.get(listener);
+  // An indexed chain has more than CHAIN_INDEX_DOWNGRADE listeners, so a removed head has a next.
   const next = listener.next;
-  idx.prev.delete(listener);
-  // `listener.next` stays: a dispatch standing on it continues from there (see the header).
-  if (prev === null) {
-    if (next !== null) idx.prev.delete(next);
-    setFirstListener(target, slots, id, next ?? undefined);
-    if (next === null || idx.bubble.size + idx.capture.size <= CHAIN_INDEX_DOWNGRADE) {
-      deleteChainIndex(target, slots, id);
-    }
-    if (next === null) target[$listenerTypesChanged]?.();
-    return;
+  if (prev === undefined) {
+    idx.prev.delete(next!);
+    setFirstListener(target, slots, id, next!);
+  } else {
+    idx.prev.delete(listener);
+    prev.next = next;
+    if (next !== null) idx.prev.set(next, prev);
+    else idx.tail = prev;
   }
-  prev.next = next;
-  if (next !== null) idx.prev.set(next, prev);
-  else idx.tail = prev;
-  if (idx.bubble.size + idx.capture.size <= CHAIN_INDEX_DOWNGRADE) {
-    deleteChainIndex(target, slots, id);
-  }
+  if (idx.count <= CHAIN_INDEX_DOWNGRADE) deleteChainIndex(target, slots, id);
+  // Step 2: set removed. `listener.next` stays: a dispatch standing on it continues from there.
+  markRemoved(listener);
 }
 
 function unlink(
@@ -620,13 +654,17 @@ export function listenerCount(target: EventTarget): number {
   const slots = target[$listeners];
   if (slots == null) return 0;
   let count = 0;
+  const chains = Array.isArray(slots) ? slots.chains : undefined;
+  if (chains === undefined) {
+    eachHead(slots, (head) => {
+      for (let l: Listener | null = head; l !== null; l = l.next) count++;
+    });
+    return count;
+  }
   eachHead(slots, (head) => {
-    const idx = chainIndexOf(slots, head.id);
-    if (idx !== undefined) {
-      count += idx.bubble.size + idx.capture.size;
-      return;
-    }
-    for (let l: Listener | null = head; l !== null; l = l.next) count++;
+    const idx = chains.get(head.id);
+    if (idx !== undefined) count += idx.count;
+    else for (let l: Listener | null = head; l !== null; l = l.next) count++;
   });
   return count;
 }
