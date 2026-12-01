@@ -1396,7 +1396,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | Section | Implemented in | Tests |
 | --- | --- | --- |
 | [LegacyPlatformObjectGetOwnProperty](https://webidl.spec.whatwg.org/#LegacyPlatformObjectGetOwnProperty) | `dom/window/Storage.ts` | **untested** |
-| [Replaceable](https://webidl.spec.whatwg.org/#Replaceable) | `dom/window/Navigator.ts` | `dom/window/window.test.ts` |
+| [Replaceable](https://webidl.spec.whatwg.org/#Replaceable) | `dom/window/Navigator.ts` | `dom/window/globals.test.ts`, `dom/window/window.test.ts` |
 | [abstract-opdef-converttoint](https://webidl.spec.whatwg.org/#abstract-opdef-converttoint) | `dom/window/abort.ts` | `dom/window/abort.test.ts` |
 | [default-tojson-steps](https://webidl.spec.whatwg.org/#default-tojson-steps) | `dom/window/quad.ts` | `dom/window/geometry.test.ts` |
 | [dfn-array-index-property-name](https://webidl.spec.whatwg.org/#dfn-array-index-property-name) | `dom/collections/NamedNodeMap.ts` | **untested** |
@@ -1411,7 +1411,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [es-double](https://webidl.spec.whatwg.org/#es-double) | `dom/webidl-convert.ts` | `dom/events/event-path.test.ts` |
 | [es-float](https://webidl.spec.whatwg.org/#es-float) | `dom/html/svg-types.ts`, `dom/webidl-convert.ts` | `dom/events/event-path.test.ts` |
 | [es-interface-call](https://webidl.spec.whatwg.org/#es-interface-call) | `dom/events/Event.ts`, `dom/nodes/Node.ts`, `dom/webidl-runtime.ts` | `dom/events/wpt-uievents.test.ts` |
-| [es-interfaces](https://webidl.spec.whatwg.org/#es-interfaces) | `dom/window/interfaces.ts` | `dom/window/globals.test.ts`, `dom/window/isolation.test.ts`, `vitest-environment/environment.test.ts`, `compat/surface/profiles.test.ts` |
+| [es-interfaces](https://webidl.spec.whatwg.org/#es-interfaces) | `dom/window/interfaces.ts` | `dom/window/globals.test.ts`, `dom/window/isolation.test.ts`, `jest-environment/environment.test.ts`, `vitest-environment/environment.test.ts` +1 |
 | [es-iterable](https://webidl.spec.whatwg.org/#es-iterable) | `dom/collections/NamedNodeMap.ts`, `dom/collections/NodeList.ts`, `dom/collections/iterator.ts` | `dom/collections/collections.test.ts`, `dom/collections/wpt-lists.test.ts`, `dom/nodes/wpt-nodelist-tampered.test.ts` |
 | [es-iterator](https://webidl.spec.whatwg.org/#es-iterator) | `dom/collections/iterator.ts` | WPT: `dom/collections/HTMLCollection-iterator.html` |
 | [es-legacy-platform-objects](https://webidl.spec.whatwg.org/#es-legacy-platform-objects) | `dom/window/Storage.ts` | `dom/window/storage.test.ts`, `dom/window/wpt-webstorage.test.ts` |

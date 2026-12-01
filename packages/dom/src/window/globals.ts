@@ -37,7 +37,7 @@ import { installedWindowMethods, recordHostOriginal } from "./host-originals.ts"
 import { Window, windowInterfaces, HOST_DELEGATES, installedWindows } from "./Window.ts";
 import { currentWindowOrNull, setCurrentWindow } from "./current.ts";
 import { $globalObject, $host, $options } from "../keys.ts";
-import { hiddenGlobals, installCompatMembers } from "./compat.ts";
+import { type CompatProfile, hiddenGlobals, installCompatMembers } from "./compat.ts";
 import { hideDevtoolsConsole } from "./devtools-console.ts";
 import { optInInterfaces } from "./interfaces.ts";
 import { shareAccessors } from "./shared-accessors.ts";
@@ -115,56 +115,76 @@ function hasSetter(window: Window, key: string): boolean {
 }
 
 /**
+ * What a compat profile installs, worked out once per profile: names and descriptors only. The
+ * attribute accessors are made per installation (see installGlobals).
+ */
+type ProfilePlan = {
+  /** [name, descriptor] of the interface objects the profile exposes. */
+  interfaces: Array<[string, PropertyDescriptor]>;
+  methods: string[];
+  /** Attributes the profile exposes. */
+  attributes: string[];
+  /**
+   * Attributes the profile hides, plus the opt-in `visualViewport`: installed only when the
+   * window has its own (createWindow({ visualViewport: true }) asked for it explicitly).
+   */
+  ownOnlyAttributes: string[];
+};
+
+const profilePlans = new Map<CompatProfile, ProfilePlan>();
+
+function profilePlan(profile: CompatProfile): ProfilePlan {
+  let plan = profilePlans.get(profile);
+  if (plan !== undefined) return plan;
+  const hidden = hiddenGlobals(profile);
+  const interfaceEntries: Array<[string, PropertyDescriptor]> = [];
+  for (const objects of [windowInterfaces(), optInInterfaces()]) {
+    for (const name in objects) {
+      if (hidden.has(name)) continue;
+      interfaceEntries.push([name, { value: objects[name], writable: true, enumerable: false, configurable: true }]);
+    }
+  }
+  const methods = METHODS.filter((key) => !hidden.has(key));
+  const attributes: string[] = [];
+  const ownOnlyAttributes: string[] = [];
+  for (const key of windowAttributes()) (hidden.has(key) ? ownOnlyAttributes : attributes).push(key);
+  ownOnlyAttributes.push("visualViewport");
+  plan = { interfaces: interfaceEntries, methods, attributes, ownOnlyAttributes };
+  profilePlans.set(profile, plan);
+  return plan;
+}
+
+/**
  * Make `window` the host global, exposing what its compat profile allows (window/compat.ts).
  * Returns `uninstall()`, which restores every property it replaced, the shared prototypes'
  * profile-gated members and the previously current window.
  */
 export function installGlobals(window: Window, target: Record<PropertyKey, unknown> = globalThis as never): () => void {
-  const saved = new Map<string, PropertyDescriptor | undefined>();
+  // What each defined key was before (undefined: absent), in definition order. Restored in reverse,
+  // so a key defined twice ends up as it was before the first definition.
+  const savedKeys: string[] = [];
+  const savedDescriptors: Array<PropertyDescriptor | undefined> = [];
   const previousWindow = currentWindowOrNull();
+  const isGlobalThis = target === (globalThis as never);
 
   const define = (key: string, descriptor: PropertyDescriptor): void => {
-    const existing = Object.getOwnPropertyDescriptor(target, key);
-    if (existing !== undefined && !existing.configurable) return;
-    if (!saved.has(key)) saved.set(key, existing);
-    if (existing !== undefined && "value" in existing && target === (globalThis as never))
-      recordHostOriginal(key, existing.value);
+    let existing: PropertyDescriptor | undefined;
+    if (Object.hasOwn(target, key)) {
+      existing = Object.getOwnPropertyDescriptor(target, key)!;
+      if (!existing.configurable) return;
+      if (isGlobalThis && "value" in existing) recordHostOriginal(key, existing.value);
+    }
+    savedKeys.push(key);
+    savedDescriptors.push(existing);
     Object.defineProperty(target, key, descriptor);
   };
 
-  for (const key of SELF_REFERENCES)
-    define(key, { value: target, writable: true, enumerable: true, configurable: true });
-
-  define("document", { value: window.document, writable: true, enumerable: true, configurable: true });
-
-  const profile = window[$options].compat;
-  const hidden = hiddenGlobals(profile);
-  const interfaces = windowInterfaces();
-  for (const name in interfaces) {
-    if (hidden.has(name)) continue;
-    define(name, { value: interfaces[name], writable: true, enumerable: false, configurable: true });
-  }
-  const optIn = optInInterfaces();
-  for (const name in optIn) {
-    if (hidden.has(name)) continue;
-    define(name, { value: optIn[name], writable: true, enumerable: false, configurable: true });
-  }
-  const restoreMembers = installCompatMembers(profile, interfaces);
-
-  const w = window as unknown as Record<string, (...args: unknown[]) => unknown>;
-  for (const key of METHODS) {
-    if (hidden.has(key)) continue;
-    const bound = w[key].bind(window);
-    installedWindowMethods.add(bound);
-    define(key, { value: bound, writable: true, enumerable: true, configurable: true });
-  }
-
-  const attributes = windowAttributes();
-  // Opt-in own accessors (createWindow({ visualViewport: true })).
-  const keys = Object.hasOwn(window, "visualViewport") ? [...attributes, "visualViewport"] : attributes;
-  for (const key of keys) {
-    // An own accessor (createWindow({ visualViewport: true })) was asked for explicitly.
-    if (hidden.has(key) && !Object.hasOwn(window, key)) continue;
+  // Window attributes: accessors made for this installation, closed over its window and target
+  // (not shared between installations: a file could hang state on them, and `this` is not always
+  // the target: Object.create(global), a Proxy of it, a contextified global's sandbox).
+  // Whether an assignment reaches the window or replaces the property ([Replaceable]) follows
+  // this window's own properties and prototype chain.
+  const defineAttribute = (key: string): void => {
     const forwardSet = hasSetter(window, key);
     define(key, {
       get() {
@@ -180,7 +200,32 @@ export function installGlobals(window: Window, target: Record<PropertyKey, unkno
       enumerable: true,
       configurable: true,
     });
+  };
+
+  for (const key of SELF_REFERENCES)
+    define(key, { value: target, writable: true, enumerable: true, configurable: true });
+
+  define("document", { value: window.document, writable: true, enumerable: true, configurable: true });
+
+  const profile = window[$options].compat;
+  const plan = profilePlan(profile);
+  const interfaceEntries = plan.interfaces;
+  for (let i = 0; i < interfaceEntries.length; i++) define(interfaceEntries[i][0], interfaceEntries[i][1]);
+  const restoreMembers = installCompatMembers(profile, windowInterfaces());
+
+  const w = window as unknown as Record<string, (...args: unknown[]) => unknown>;
+  const methods = plan.methods;
+  for (let i = 0; i < methods.length; i++) {
+    const key = methods[i];
+    const bound = w[key].bind(window);
+    installedWindowMethods.add(bound);
+    define(key, { value: bound, writable: true, enumerable: true, configurable: true });
   }
+
+  const attributes = plan.attributes;
+  for (let i = 0; i < attributes.length; i++) defineAttribute(attributes[i]);
+  const ownOnly = plan.ownOnlyAttributes;
+  for (let i = 0; i < ownOnly.length; i++) if (Object.hasOwn(window, ownOnly[i])) defineAttribute(ownOnly[i]);
 
   // https://html.spec.whatwg.org/#dom-document-defaultview — the WindowProxy is the host global.
   const doc = window.document;
@@ -207,11 +252,15 @@ export function installGlobals(window: Window, target: Record<PropertyKey, unkno
     if (!installed) return;
     installed = false;
     delete (doc as unknown as Record<string, unknown>).defaultView;
-    for (const [key, descriptor] of saved) {
-      if (descriptor === undefined) delete target[key];
-      else Object.defineProperty(target, key, descriptor);
+    // Reflect's forms return false instead of throwing: a key the test made non-configurable stays
+    // as it is, and every other key is still restored.
+    for (let i = savedKeys.length - 1; i >= 0; i--) {
+      const descriptor = savedDescriptors[i];
+      if (descriptor === undefined) Reflect.deleteProperty(target, savedKeys[i]);
+      else Reflect.defineProperty(target, savedKeys[i], descriptor);
     }
-    saved.clear();
+    savedKeys.length = 0;
+    savedDescriptors.length = 0;
     restoreMembers();
     unshareAccessors?.();
     showDevtoolsConsole?.();

@@ -3,9 +3,11 @@
  *
  * Spec: HTML Standard §7.2 "The Window object"
  *   https://html.spec.whatwg.org/#the-window-object
+ *   (https://html.spec.whatwg.org/multipage/nav-history-apis.html#the-window-object)
  *   https://html.spec.whatwg.org/#dom-window (window/self/frames), #dom-parent, #dom-top
  *   https://webidl.spec.whatwg.org/#es-interfaces (interface objects on the global)
  *   https://html.spec.whatwg.org/#dom-document-defaultview
+ *   https://webidl.spec.whatwg.org/#Replaceable (read-only attributes assigned through the global)
  *
  * Contract (src/window/globals.ts): the host global becomes the window; DOM interface objects
  * replace Node's DOM-ish globals while installed; Node's timers/URL/fetch/DOMException stay;
@@ -13,6 +15,8 @@
  * window's compat profile (src/window/compat.ts) decides which APIs beyond jsdom's are installed;
  * tests/compat/test/surface/ checks each profile against the real jsdom.
  */
+import { execFileSync } from "node:child_process";
+import { constants as vmConstants, createContext, runInContext } from "node:vm";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import {
   createWindow,
@@ -286,6 +290,177 @@ describe("attributes — https://drafts.csswg.org/cssom-view/#extensions-to-the-
     const { target } = installOn();
     expect("event" in target).toBe(true);
     expect(target.event).toBeUndefined();
+  });
+});
+
+type Target = Record<PropertyKey, unknown>;
+
+// The kinds of object environments install on: Vitest's node-environment global (a plain object
+// here), the inner global of a contextified vm context (its accessors run with the sandbox object
+// as `this`), and the global of a DONT_CONTEXTIFY context (@ctrl/dom-jest-environment, Vitest VM pools).
+const TARGET_KINDS: Array<[string, () => Target]> = [
+  ["plain objects", () => ({})],
+  ["the inner globalThis of contextified vm contexts", () => runInContext("globalThis", createContext({})) as Target],
+  ["DONT_CONTEXTIFY vm contexts", () => createContext(vmConstants.DONT_CONTEXTIFY) as unknown as Target],
+];
+
+/** Window A on one target, then window B on another, both installed at once. */
+function installTwo(
+  makeTarget: () => Target,
+  onTestFinished: (fn: () => void) => void,
+): { a: Window; b: Window; targetA: Target; targetB: Target; uninstallA: () => void; uninstallB: () => void } {
+  const a = createWindow();
+  const b = createWindow();
+  Object.assign(a, { innerWidth: 320, name: "a" });
+  Object.assign(b, { innerWidth: 1440, name: "b" });
+  const targetA = makeTarget();
+  const targetB = makeTarget();
+  const uninstallA = installGlobals(a, targetA);
+  const uninstallB = installGlobals(b, targetB);
+  onTestFinished(() => {
+    uninstallB();
+    uninstallA();
+    a.close();
+    b.close();
+  });
+  return { a, b, targetA, targetB, uninstallA, uninstallB };
+}
+
+/** The global itself, an object inheriting from it, and a Proxy of it. */
+const receivers = (global: Target): Target[] => [global, Object.create(global) as Target, new Proxy(global, {})];
+
+describe("window attributes on the global belong to their installation's window — https://html.spec.whatwg.org/multipage/nav-history-apis.html#the-window-object", () => {
+  test.for(TARGET_KINDS)(
+    "with two windows installed on two %s, reads through each global, an object inheriting from it and a Proxy of it see that global's window",
+    ([, makeTarget], { onTestFinished }) => {
+      const { targetA, targetB } = installTwo(makeTarget, onTestFinished);
+      expect(receivers(targetA).map((r) => [r.innerWidth, r.name])).toEqual([
+        [320, "a"],
+        [320, "a"],
+        [320, "a"],
+      ]);
+      expect(receivers(targetB).map((r) => [r.innerWidth, r.name])).toEqual([
+        [1440, "b"],
+        [1440, "b"],
+        [1440, "b"],
+      ]);
+    },
+  );
+
+  // A contextified global's interceptors do not run an inherited accessor's setter for an object
+  // inheriting from it (the assignment is dropped) or for a Proxy of it (TypeError), with or
+  // without @ctrl/dom: Node's vm, so only the global itself is assigned through there.
+  test.for<[string, () => Target, (global: Target) => Target[], Array<[number, number]>]>([
+    [
+      "plain objects",
+      TARGET_KINDS[0][1],
+      receivers,
+      [
+        [500, 1440],
+        [501, 1440],
+        [502, 1440],
+      ],
+    ],
+    ["the inner globalThis of contextified vm contexts", TARGET_KINDS[1][1], (global) => [global], [[500, 1440]]],
+    [
+      "DONT_CONTEXTIFY vm contexts",
+      TARGET_KINDS[2][1],
+      receivers,
+      [
+        [500, 1440],
+        [501, 1440],
+        [502, 1440],
+      ],
+    ],
+  ])(
+    "with two windows installed on two %s, assignments through each global (and, where the host runs the setter, an object inheriting from it and a Proxy of it) reach that global's window",
+    ([, makeTarget, assignThrough, expected], { onTestFinished }) => {
+      const { a, b, targetA } = installTwo(makeTarget, onTestFinished);
+      const seen = assignThrough(targetA).map((r, i) => {
+        r.innerWidth = 500 + i;
+        return [a.innerWidth, b.innerWidth];
+      });
+      expect(seen).toEqual(expected);
+    },
+  );
+
+  test.for(TARGET_KINDS)(
+    "on %s, a getter captured from an installation still reads its own window after both are uninstalled",
+    ([, makeTarget], { onTestFinished }) => {
+      const { targetA, uninstallA, uninstallB } = installTwo(makeTarget, onTestFinished);
+      const get = Object.getOwnPropertyDescriptor(targetA, "innerWidth")!.get!;
+      uninstallB();
+      uninstallA();
+      expect([get.call(targetA), get.call(undefined)]).toEqual([320, 320]);
+    },
+  );
+
+  test("two installations get distinct accessor functions: an expando on one's onresize getter is not on the other's", ({
+    onTestFinished,
+  }) => {
+    const { targetA, targetB } = installTwo(() => ({}), onTestFinished);
+    const getA = Object.getOwnPropertyDescriptor(targetA, "onresize")!.get! as { saved?: unknown };
+    const getB = Object.getOwnPropertyDescriptor(targetB, "onresize")!.get! as { saved?: unknown };
+    getA.saved = targetA;
+    expect(getB).not.toBe(getA);
+    expect(getB.saved).toBeUndefined();
+  });
+
+  // Whether an assignment reaches the window or replaces the global's property ([Replaceable],
+  // https://webidl.spec.whatwg.org/#Replaceable) follows the window being installed, own properties included.
+  test.each<[string, string, PropertyDescriptor, unknown, [unknown, unknown]]>([
+    [
+      "an own writable screen on the window receives the assignment",
+      "screen",
+      { value: "own", writable: true, enumerable: true, configurable: true },
+      42,
+      [42, 42],
+    ],
+    [
+      "an own getter-only innerWidth on the window makes the assignment replace the global's property",
+      "innerWidth",
+      { get: () => 1, enumerable: true, configurable: true },
+      5,
+      [1, 5],
+    ],
+  ])("%s ([window value, global value] after assigning through the global)", (_label, key, own, value, expected) => {
+    const window = createWindow();
+    Object.defineProperty(window, key, own);
+    const { target } = installOn({}, window);
+    target[key] = value;
+    expect([(window as unknown as G)[key], target[key]]).toEqual(expected);
+  });
+});
+
+describe("uninstall() restores the target as it was before installGlobals", () => {
+  test("a key defined twice in one installation (a `name` getter on Window.prototype) is put back to its state before the first definition", () => {
+    // Window.prototype's attributes are collected once per process, at the first installGlobals.
+    const domUrl = new URL("../../src/index.ts", import.meta.url).href;
+    const script = `
+      import assert from "node:assert/strict";
+      const { createWindow, installGlobals, Window } = await import(${JSON.stringify(domUrl)});
+      const window = createWindow();
+      Object.defineProperty(Window.prototype, "name", { get() { return ""; }, set() {}, configurable: true });
+      const target = {};
+      installGlobals(window, target)();
+      assert.deepEqual(Reflect.ownKeys(target), []);
+    `;
+    execFileSync(process.execPath, ["--input-type=module", "-e", script], { timeout: 10_000 });
+  });
+
+  test("an installed key made non-configurable by the test leaves every other key and the profile's prototype members restored", () => {
+    const hostEvent = function Event() {};
+    const window = createWindow({ compat: "modern" });
+    const target: G = { Event: hostEvent };
+    const uninstall = installGlobals(window, target);
+    const prototype = (target.HTMLElement as { prototype: object }).prototype;
+    expect("inert" in prototype).toBe(true);
+    Object.defineProperty(target, "name", { configurable: false });
+    uninstall();
+    window.close();
+    expect(target.Event).toBe(hostEvent);
+    expect(Reflect.ownKeys(target)).toEqual(["Event", "name"]);
+    expect("inert" in prototype).toBe(false);
   });
 });
 

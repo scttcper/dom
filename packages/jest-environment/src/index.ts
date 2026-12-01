@@ -148,13 +148,65 @@ for (const name of [
   LAZY_NODE_GLOBALS.set(name, false);
 }
 
-let nodeGlobals: [string, PropertyDescriptor | null][] | null = null;
+/**
+ * A Node global to copy. `descriptor` null: installed as a lazy getter (LAZY_NODE_GLOBALS, whose
+ * descriptors are never read, and every configurable one); otherwise defined as it is on the host.
+ */
+type NodeGlobal = { name: string; enumerable: boolean; descriptor: PropertyDescriptor | null };
 
-/** [name, descriptor] for Node's globals (descriptor null: lazy, see LAZY_NODE_GLOBALS). */
-function nodeGlobalDescriptors(): [string, PropertyDescriptor | null][] {
-  return (nodeGlobals ??= Object.getOwnPropertyNames(globalThis)
-    .filter((name) => !NODE_GLOBAL_DENY.has(name))
-    .map((name) => [name, LAZY_NODE_GLOBALS.has(name) ? null : Object.getOwnPropertyDescriptor(globalThis, name)!]));
+/** Node's globals in the host's order, with and without JSDOM_ABSENT_GLOBALS. */
+let nodeGlobals: { withFetch: NodeGlobal[]; withoutFetch: NodeGlobal[] } | null = null;
+
+/**
+ * One snapshot of the host global per worker, taken by the first environment (like
+ * jest-environment-node's module-level `nodeGlobals`): the deny list and the names a new realm
+ * already defines (Object, Array, ...; the same for every vm context) are filtered out, and lazy
+ * versus fixed is decided once. Both nodeFetch variants come from it.
+ */
+function nodeGlobalList(global: Record<string, unknown>, includeFetch: boolean): NodeGlobal[] {
+  if (nodeGlobals === null) {
+    const realmOwn = new Set(Object.getOwnPropertyNames(global));
+    const withFetch: NodeGlobal[] = [];
+    const withoutFetch: NodeGlobal[] = [];
+    for (const name of Object.getOwnPropertyNames(globalThis)) {
+      if (NODE_GLOBAL_DENY.has(name) || realmOwn.has(name)) continue;
+      const lazyEnumerable = LAZY_NODE_GLOBALS.get(name);
+      let entry: NodeGlobal;
+      if (lazyEnumerable !== undefined) entry = { name, enumerable: lazyEnumerable, descriptor: null };
+      else {
+        const descriptor = Object.getOwnPropertyDescriptor(globalThis, name)!;
+        entry = {
+          name,
+          enumerable: Boolean(descriptor.enumerable),
+          descriptor: descriptor.configurable ? null : descriptor,
+        };
+      }
+      withFetch.push(entry);
+      if (!JSDOM_ABSENT_GLOBALS.has(name)) withoutFetch.push(entry);
+    }
+    nodeGlobals = { withFetch, withoutFetch };
+  }
+  return includeFetch ? nodeGlobals.withFetch : nodeGlobals.withoutFetch;
+}
+
+function defineLazyNodeGlobal(
+  global: Record<string, unknown>,
+  host: Record<string, unknown>,
+  name: string,
+  enumerable: boolean,
+): void {
+  const settle = (value: unknown) =>
+    Object.defineProperty(global, name, { value, writable: true, enumerable, configurable: true });
+  Object.defineProperty(global, name, {
+    get() {
+      const value = host[name];
+      settle(value);
+      return value;
+    },
+    set: settle,
+    enumerable,
+    configurable: true,
+  });
 }
 
 /**
@@ -162,28 +214,13 @@ function nodeGlobalDescriptors(): [string, PropertyDescriptor | null][] {
  * as getters that read the outer value on first use and replace themselves with a data property;
  * names the new realm already defines (Object, Array, ...) keep the realm's own.
  */
-function installNodeGlobals(global: Record<string, unknown>, skip: Set<string>): void {
-  const realmOwn = new Set(Object.getOwnPropertyNames(global));
+function installNodeGlobals(global: Record<string, unknown>, includeFetch: boolean): void {
+  const list = nodeGlobalList(global, includeFetch);
   const host = globalThis as unknown as Record<string, unknown>;
-  for (const [name, descriptor] of nodeGlobalDescriptors()) {
-    if (realmOwn.has(name) || skip.has(name)) continue;
-    const enumerable = descriptor === null ? LAZY_NODE_GLOBALS.get(name)! : descriptor.enumerable;
-    if (descriptor === null || descriptor.configurable) {
-      const settle = (value: unknown) =>
-        Object.defineProperty(global, name, { value, writable: true, enumerable, configurable: true });
-      Object.defineProperty(global, name, {
-        get() {
-          const value = host[name];
-          settle(value);
-          return value;
-        },
-        set: settle,
-        enumerable,
-        configurable: true,
-      });
-    } else {
-      Object.defineProperty(global, name, descriptor);
-    }
+  for (let i = 0; i < list.length; i++) {
+    const { name, enumerable, descriptor } = list[i];
+    if (descriptor === null) defineLazyNodeGlobal(global, host, name, enumerable);
+    else Object.defineProperty(global, name, descriptor);
   }
   global.global = global;
   global.Buffer = Buffer;
@@ -299,7 +336,7 @@ export default class CtrlDomEnvironment implements JestEnvironment<number> {
     this.context = context;
     const global = context as unknown as Record<PropertyKey, unknown>;
     this.global = global as unknown as Global.Global;
-    installNodeGlobals(global as Record<string, unknown>, nodeFetch === true ? new Set() : JSDOM_ABSENT_GLOBALS);
+    installNodeGlobals(global as Record<string, unknown>, nodeFetch === true);
     installCommonGlobals(this.global as unknown as typeof globalThis, projectConfig.globals);
     const realmSymbol = global.Symbol as SymbolConstructor & { asyncDispose?: symbol; dispose?: symbol };
     if (!("asyncDispose" in realmSymbol)) {
