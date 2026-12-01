@@ -5,6 +5,8 @@
  *   HTML Standard — Timers: https://html.spec.whatwg.org/#timers (timer initialisation steps,
  *     https://html.spec.whatwg.org/#timer-initialisation-steps; ordering by due time then
  *     creation, "run steps after a timeout": https://html.spec.whatwg.org/#run-steps-after-a-timeout)
+ *   HTML Standard — Event loop processing model (what runs before a 0 ms timer's task):
+ *     https://html.spec.whatwg.org/multipage/webappapis.html#event-loop-processing-model
  *   Node.js — class Timeout (ref/unref/hasRef/refresh/close/Symbol.toPrimitive):
  *     https://nodejs.org/api/timers.html#class-timeout
  *   High Resolution Time — performance.now(): https://w3c.github.io/hr-time/#dom-performance-now
@@ -14,7 +16,7 @@
  */
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { afterEach, describe, expect, test, vi } from "vitest";
+import { afterEach, describe, expect, onTestFinished, test, vi } from "vitest";
 import { VirtualClock, installClock, type InstalledClock } from "@ctrl/dom/internal";
 import {
   canSkipZeroDelayWait,
@@ -157,7 +159,7 @@ describe("timer initialisation steps, the timeout — https://html.spec.whatwg.o
   });
 });
 
-describe("idle time skipping (timeSkip: true)", () => {
+describe("idle time skipping (timeSkip: true) — https://html.spec.whatwg.org/#timers", () => {
   test("every setTimeout(0) hop advances time by 1 ms, as on Node: a 16 ms animation frame runs within 16 chained hops", async () => {
     // user-event waits with setTimeout(0) between actions; React Aria restores focus in an
     // animation frame after a menu closes. Without the minimum, hops would cost no virtual time
@@ -364,6 +366,92 @@ describe("idle time skipping (timeSkip: true)", () => {
     expect(order).toEqual(["sibling", "task", "timer"]);
   });
 
+  test("driverTurn does not queue another driver turn after firing the last timer", () => {
+    const g = setup(true);
+    const clock = installed!.clock;
+    // The loop counts as idle whatever the runner has in flight.
+    vi.spyOn(clock, "busy").mockReturnValue(null);
+    let fired = false;
+    g.setTimeout(() => (fired = true), 50);
+    // The driver skips on its second idle turn: this is that turn.
+    clock.idleTurns = 1;
+    clock.driverTurn();
+    expect(fired).toBe(true);
+    expect(clock.size).toBe(0);
+    expect(clock.driverScheduled).toBe(false);
+    expect(clock.driverImmediate).toBe(false);
+  });
+
+  test("a finished user-agent task leaves the numeric timer index (clearTimeout by number), so it cannot keep its window", async () => {
+    const g = setup(true);
+    const clock = installed!.clock as unknown as { indexed: Map<number, unknown> | null };
+    const handle = g.setTimeout(() => {}, 1000);
+    let ran = false;
+    queueUserAgentTask(() => (ran = true));
+    // Clearing by number builds the index from every pending record, the task's included.
+    g.clearTimeout(Number(handle));
+    await sleep(g, 5);
+    expect([ran, clock.indexed?.size]).toEqual([true, 0]);
+  });
+
+  test("microtasks drain between timers that become due together", async () => {
+    const g = setup(true);
+    const order: string[] = [];
+    g.setTimeout(() => {
+      order.push("t1");
+      queueMicrotask(() => order.push("micro"));
+    }, 100);
+    g.setTimeout(() => order.push("t2"), 100);
+    await sleep(g, 200);
+    expect(order).toEqual(["t1", "micro", "t2"]);
+  });
+
+  test("intervals keep their period in virtual time", async () => {
+    const g = setup(true);
+    const times: number[] = [];
+    const start = g.performance.now();
+    const i = g.setInterval(() => {
+      times.push(Math.round(g.performance.now() - start));
+      if (times.length === 4) g.clearInterval(i);
+    }, 250);
+    await sleep(g, 2_000);
+    expect(times.length).toBe(4);
+    for (let k = 0; k < 4; k++) expect(times[k]).toBeGreaterThanOrEqual(250 * (k + 1));
+  });
+
+  test("unref'd timers (RPC/request timeouts) stay on real time: skipping past their due time never fires them", async () => {
+    const g = setup(true);
+    const fired: string[] = [];
+    g.setTimeout(() => fired.push("rpc-timeout"), 1_000).unref();
+    await sleep(g, 60_000);
+    expect(fired).toEqual([]);
+    const h = g.setTimeout(() => fired.push("unref-short"), 5);
+    h.unref();
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(fired).toEqual(["unref-short"]);
+  });
+
+  test("uninstall restores the global and drops pending timers", async () => {
+    const global = { Date, performance, setTimeout: globalThis.setTimeout } as unknown as Record<PropertyKey, unknown>;
+    const inst = installClock(new VirtualClock({ skip: true }), global);
+    let fired = false;
+    (global.setTimeout as G["setTimeout"])(() => (fired = true), 5);
+    inst.uninstall();
+    expect(global.setTimeout).toBe(globalThis.setTimeout);
+    expect(global.Date).toBe(Date);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(fired).toBe(false);
+  });
+});
+
+describe("yieldZeroDelay: a 0 ms timer's wait without the timer — https://html.spec.whatwg.org/multipage/timers-and-user-prompts.html#timers, https://html.spec.whatwg.org/multipage/webappapis.html#event-loop-processing-model", () => {
+  /** Busy-waits `ms` of real time: a slow machine, or a callback doing work. */
+  const stall = (ms: number) => {
+    const end = performance.now() + ms;
+    while (performance.now() < end);
+  };
+  const wait = () => new Promise<boolean>((resolve) => yieldZeroDelay(resolve));
+
   test("yieldZeroDelay flushes due user-agent tasks inline and falls back for due app timers", async () => {
     const g = setup(true);
     const order: string[] = [];
@@ -427,65 +515,282 @@ describe("idle time skipping (timeSkip: true)", () => {
     expect(order).toEqual(["A", "wait over"]);
   });
 
-  test("a finished user-agent task leaves the numeric timer index (clearTimeout by number), so it cannot keep its window", async () => {
-    const g = setup(true);
-    const clock = installed!.clock as unknown as { indexed: Map<number, unknown> | null };
-    const handle = g.setTimeout(() => {}, 1000);
-    let ran = false;
-    queueUserAgentTask(() => (ran = true));
-    // Clearing by number builds the index from every pending record, the task's included.
-    g.clearTimeout(Number(handle));
-    await sleep(g, 5);
-    expect([ran, clock.indexed?.size]).toEqual([true, 0]);
+  test("an immediate queued before the wait (React's passive effects) runs first, without the wait falling back to a timer", async () => {
+    setup(true);
+    const clock = installed!.clock;
+    const order: string[] = [];
+    let skippedInImmediate = -1;
+    let fellBack = false;
+    setImmediate(() => {
+      order.push("immediate");
+      skippedInImmediate = clock.skipped;
+    });
+    await new Promise<boolean>((resolve) =>
+      yieldZeroDelay(resolve, () => {
+        fellBack = true;
+        resolve(true);
+      }),
+    );
+    order.push("wait over");
+    expect(order).toEqual(["immediate", "wait over"]);
+    expect(skippedInImmediate).toBe(0);
+    expect(fellBack).toBe(false);
+    expect(clock.yieldImmediates).toBe(0);
+    expect(clock.yieldWaiters).toEqual([]);
   });
 
-  test("microtasks drain between timers that become due together", async () => {
+  test("what that immediate queues runs first too while the wait's millisecond lasts, and after the wait once it has passed (a 0 ms timer would have fired)", async () => {
+    // Load the clock with a controlled performance.now() in a fresh process so Vitest's
+    // monotonic clock stays real. The module captures the function on import.
+    const clockUrl = new URL("../../src/window/clock.ts", import.meta.url).href;
+    const script = `
+      let now = 100;
+      const descriptor = Object.getOwnPropertyDescriptor(performance, "now");
+      Object.defineProperty(performance, "now", { configurable: true, value: () => now });
+      const { VirtualClock, installClock, loopTurn, yieldZeroDelay } = await import(${JSON.stringify(clockUrl)});
+      if (descriptor === undefined) delete performance.now;
+      else Object.defineProperty(performance, "now", descriptor);
+
+      // The immediate queued before the wait takes "work" ms of real time.
+      async function run(work) {
+        // With no clock installed, loopTurn takes a real turn and records its time.
+        await new Promise((resolve) => loopTurn(resolve));
+        const installed = installClock(new VirtualClock({ skip: true }), { Date, performance });
+        try {
+          const order = [];
+          setImmediate(() => {
+            order.push("immediate");
+            now += work;
+            queueMicrotask(() => setImmediate(() => order.push("queued by it")));
+          });
+          await new Promise((resolve) => yieldZeroDelay(resolve));
+          order.push("wait over");
+          for (let i = 0; i < 3; i++) await new Promise((resolve) => setImmediate(resolve));
+          return order;
+        } finally {
+          installed.uninstall();
+        }
+      }
+
+      console.log(JSON.stringify([await run(0), await run(0.999), await run(1)]));
+    `;
+    const { stdout } = await runNode(process.execPath, ["--input-type=module", "-e", script], {
+      timeout: 4_000,
+    });
+    expect(JSON.parse(stdout)).toEqual([
+      ["immediate", "queued by it", "wait over"],
+      ["immediate", "queued by it", "wait over"],
+      ["immediate", "wait over", "queued by it"],
+    ]);
+  });
+
+  test("a 0 ms timer set by the immediate the wait is behind, which then works 3 ms and queues another, runs after the wait and before that other immediate: Node's 0 ms timer order", async () => {
     const g = setup(true);
     const order: string[] = [];
-    g.setTimeout(() => {
-      order.push("t1");
-      queueMicrotask(() => order.push("micro"));
-    }, 100);
-    g.setTimeout(() => order.push("t2"), 100);
-    await sleep(g, 200);
-    expect(order).toEqual(["t1", "micro", "t2"]);
+    setImmediate(() => {
+      order.push("immediate");
+      g.setTimeout(() => order.push("timer"), 0);
+      stall(3);
+      setImmediate(() => order.push("next immediate"));
+    });
+    await wait();
+    order.push("wait over");
+    await sleep(g, 5);
+    expect(order).toEqual(["immediate", "wait over", "timer", "next immediate"]);
   });
 
-  test("intervals keep their period in virtual time", async () => {
+  test("waits end in the order they began: one begun in the immediate the first waits behind ends after it", async () => {
+    setup(true);
+    const order: string[] = [];
+    let second!: Promise<void>;
+    setImmediate(() => {
+      second = wait().then(() => void order.push("second"));
+    });
+    await wait().then(() => void order.push("first"));
+    await second;
+    expect(order).toEqual(["first", "second"]);
+    expect(installed!.clock.yieldWaiters).toEqual([]);
+  });
+
+  test("waits end in the order they began: three, each begun in an immediate the one before waits behind", async () => {
+    setup(true);
+    const order: string[] = [];
+    let second!: Promise<void>;
+    let third!: Promise<void>;
+    const { promise: thirdBegun, resolve: beginThird } = Promise.withResolvers<void>();
+    setImmediate(() => {
+      second = wait().then(() => void order.push("second"));
+      setImmediate(() => {
+        third = wait().then(() => void order.push("third"));
+        beginThird();
+      });
+    });
+    await wait().then(() => void order.push("first"));
+    await thirdBegun;
+    await second;
+    await third;
+    expect(order).toEqual(["first", "second", "third"]);
+    expect(installed!.clock.yieldWaiters).toEqual([]);
+  });
+
+  test("yieldZeroDelay does not skip past a timer scheduled by a foreign immediate and resolves before that timer", async () => {
     const g = setup(true);
-    const times: number[] = [];
-    const start = g.performance.now();
-    const i = g.setInterval(() => {
-      times.push(Math.round(g.performance.now() - start));
-      if (times.length === 4) g.clearInterval(i);
-    }, 250);
-    await sleep(g, 2_000);
-    expect(times.length).toBe(4);
-    for (let k = 0; k < 4; k++) expect(times[k]).toBeGreaterThanOrEqual(250 * (k + 1));
+    const order: string[] = [];
+    let timerDueAtSchedule = 0;
+    let nowAtTimerFire = 0;
+    let fallbackCalled = false;
+    setImmediate(() => {
+      order.push("imm");
+      timerDueAtSchedule = g.performance.now() + 1;
+      g.setTimeout(() => {
+        nowAtTimerFire = g.performance.now();
+        order.push("later-timer");
+      }, 0);
+    });
+    await new Promise<void>((resolve) =>
+      yieldZeroDelay(
+        () => {
+          order.push("yield-done");
+          resolve();
+        },
+        () => {
+          fallbackCalled = true;
+          resolve();
+        },
+      ),
+    );
+    expect(fallbackCalled).toBe(false);
+    expect(order).toEqual(["imm", "yield-done"]);
+    await sleep(g, 5);
+    expect(order).toEqual(["imm", "yield-done", "later-timer"]);
+    expect(nowAtTimerFire).toBeGreaterThanOrEqual(timerDueAtSchedule);
   });
 
-  test("unref'd timers (RPC/request timeouts) stay on real time: skipping past their due time never fires them", async () => {
-    const g = setup(true);
-    const fired: string[] = [];
-    g.setTimeout(() => fired.push("rpc-timeout"), 1_000).unref();
-    await sleep(g, 60_000);
-    expect(fired).toEqual([]);
-    const h = g.setTimeout(() => fired.push("unref-short"), 5);
-    h.unref();
-    await new Promise((resolve) => setTimeout(resolve, 30));
-    expect(fired).toEqual(["unref-short"]);
+  test("concurrent yieldZeroDelay waits behind a foreign immediate settle without ping-ponging or falling back", async () => {
+    setup(true);
+    const clock = installed!.clock;
+    const order: string[] = [];
+    let fallbacks = 0;
+    setImmediate(() => order.push("imm"));
+    const waitOne = (label: string) =>
+      new Promise<boolean>((resolve) =>
+        yieldZeroDelay(
+          (tookFallback) => {
+            order.push(label);
+            resolve(tookFallback);
+          },
+          () => {
+            fallbacks++;
+            resolve(true);
+          },
+        ),
+      );
+    const results = await Promise.all([waitOne("w1"), waitOne("w2")]);
+    expect(order).toEqual(["imm", "w1", "w2"]);
+    expect(results).toEqual([false, false]);
+    expect(fallbacks).toBe(0);
+    expect(clock.yieldImmediates).toBe(0);
   });
 
-  test("uninstall restores the global and drops pending timers", async () => {
-    const global = { Date, performance, setTimeout: globalThis.setTimeout } as unknown as Record<PropertyKey, unknown>;
-    const inst = installClock(new VirtualClock({ skip: true }), global);
-    let fired = false;
-    (global.setTimeout as G["setTimeout"])(() => (fired = true), 5);
-    inst.uninstall();
-    expect(global.setTimeout).toBe(globalThis.setTimeout);
-    expect(global.Date).toBe(Date);
-    await new Promise((r) => setTimeout(r, 20));
-    expect(fired).toBe(false);
+  test("yieldZeroDelay still falls back when real I/O is active or opened by a foreign immediate", async () => {
+    setup(true);
+    const { createServer } = await import("node:net");
+    const server = createServer();
+    let fallbackCalled = false;
+    try {
+      setImmediate(() => {
+        server.listen(0);
+      });
+      await new Promise<void>((resolve) =>
+        yieldZeroDelay(
+          () => resolve(),
+          () => {
+            fallbackCalled = true;
+            resolve();
+          },
+        ),
+      );
+      expect(fallbackCalled).toBe(true);
+    } finally {
+      server.close();
+    }
+  });
+
+  test("behind an immediate that reschedules itself and works 2 ms each time, a wait ends after one callback, where its 0 ms timer would have fired, and reports immediates left", async () => {
+    setup(true);
+    let callbacks = 0;
+    const work = () => {
+      callbacks++;
+      stall(2);
+      handle = setImmediate(work);
+    };
+    let handle = setImmediate(work);
+    onTestFinished(() => clearImmediate(handle));
+    const immediatesLeft = await wait();
+    expect(callbacks).toBe(1);
+    expect(immediatesLeft).toBe(true);
+  });
+
+  test("behind an immediate that reschedules itself, a wait follows it for its millisecond of real time, then ends without falling back to a timer", async () => {
+    setup(true);
+    let callbacks = 0;
+    const spin = () => {
+      callbacks++;
+      handle = setImmediate(spin);
+    };
+    let handle = setImmediate(spin);
+    onTestFinished(() => clearImmediate(handle));
+    let fellBack = false;
+    const start = performance.now();
+    const immediatesLeft = await new Promise<boolean>((resolve) =>
+      yieldZeroDelay(resolve, () => {
+        fellBack = true;
+        resolve(true);
+      }),
+    );
+    expect(performance.now() - start).toBeGreaterThanOrEqual(1);
+    expect(fellBack).toBe(false);
+    expect(immediatesLeft).toBe(true);
+    expect(callbacks).toBeGreaterThan(0);
+    expect(installed!.clock.yieldWaiters).toEqual([]);
+  });
+
+  test.each([
+    ["it resolves on an idle loop", () => {}],
+    ["it waits behind an immediate", (sample: () => void) => void setImmediate(sample)],
+    [
+      "it waits behind an immediate that works 3 ms",
+      (sample: () => void) =>
+        void setImmediate(() => {
+          sample();
+          stall(3);
+          sample();
+        }),
+    ],
+  ])(
+    "performance.now() and Date.now() move on by at least 1 ms across a wait, never back, when %s",
+    async (_case, queue: (sample: () => void) => void) => {
+      const g = setup(true);
+      const times: number[] = [];
+      const sample = () => void times.push(g.performance.now());
+      const date = g.Date.now();
+      sample();
+      queue(sample);
+      await wait();
+      sample();
+      expect(times.at(-1)! - times[0]!).toBeGreaterThanOrEqual(1);
+      expect(times).toEqual(times.toSorted((a, b) => a - b));
+      expect(g.Date.now() - date).toBeGreaterThanOrEqual(1);
+    },
+  );
+
+  test("a wait that spent 3 ms behind an immediate lets no more time pass on the clock: its millisecond went by in real time", async () => {
+    setup(true);
+    const clock = installed!.clock;
+    setImmediate(() => stall(3));
+    const skipped = clock.skipped;
+    await wait();
+    expect(clock.skipped).toBe(skipped);
   });
 });
 

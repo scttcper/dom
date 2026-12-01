@@ -921,7 +921,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [the-window-object](https://html.spec.whatwg.org/#the-window-object) | `dom/window/Window.ts` | `dom/window/globals.test.ts`, `dom/window/window.test.ts`, `jest-environment/jest.test.ts`, `register/register.test.ts` +2 |
 | [timer-initialisation-steps](https://html.spec.whatwg.org/#timer-initialisation-steps) | `dom/window/clock.ts`, `dom/window/timers.ts` | `dom/window/clock.test.ts`, `dom/window/timers.test.ts`, `dom/window/window-apis.test.ts`, `dom/window/wpt-timers.test.ts` |
 | [timeranges](https://html.spec.whatwg.org/#timeranges) | `dom/html/media.ts` | `compat/html/elements.test.ts` |
-| [timers](https://html.spec.whatwg.org/#timers) | `dom/window/Window.ts`, `dom/window/clock.ts`, `dom/window/timers.ts` | `dom/window/clock.test.ts`, `dom/window/file-reset.test.ts`, `dom/window/timers.test.ts`, `dom/window/window-apis.test.ts` +2 |
+| [timers](https://html.spec.whatwg.org/#timers) | `dom/window/Window.ts`, `dom/window/clock.ts`, `dom/window/timers.ts` | `dom/window/clock.test.ts`, `dom/window/file-reset.test.ts`, `dom/window/timers.test.ts`, `dom/window/window-apis.test.ts` +4 |
 | [tokenization](https://html.spec.whatwg.org/#tokenization) | `dom/parser/tokenizer.ts` | `dom/parser/html5lib-tokenizer.test.ts` |
 | [top-layer](https://html.spec.whatwg.org/#top-layer) | `dom/html/top-layer.ts` | `dom/html/invokers-toggle.test.ts` |
 | [topmost-auto-or-hint-popover](https://html.spec.whatwg.org/#topmost-auto-or-hint-popover) | `dom/html/top-layer.ts` | `dom/html/invokers-toggle.test.ts` |

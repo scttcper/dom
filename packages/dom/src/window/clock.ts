@@ -220,6 +220,14 @@ export class VirtualClock {
   declare driverScheduled: boolean;
   /** The driver's next turn is a queued immediate (not the 1 ms timer it waits on during I/O). */
   declare driverImmediate: boolean;
+  /** yieldZeroDelay turns (immediates) queued and not yet run: the clock's own, for busy(). */
+  declare yieldImmediates: number;
+  /** Tickets of the yieldZeroDelay waits that have taken a turn and not ended, oldest first: they end in this order. */
+  declare yieldWaiters: number[];
+  /** The next yieldZeroDelay ticket. */
+  declare yieldTicket: number;
+  /** Bumped by clearAll(): a yieldZeroDelay wait begun before it never ends, like a timer it dropped. */
+  declare generation: number;
   declare idleTurns: number;
   declare disposed: boolean;
   /**
@@ -245,6 +253,10 @@ export class VirtualClock {
     this.continuation = false;
     this.driverScheduled = false;
     this.driverImmediate = false;
+    this.yieldImmediates = 0;
+    this.yieldWaiters = [];
+    this.yieldTicket = 0;
+    this.generation = 0;
     this.idleTurns = 0;
     this.disposed = false;
     this.ioTypes = [];
@@ -475,6 +487,8 @@ export class VirtualClock {
     this.heap.length = 0;
     this.indexed?.clear();
     this.refCount = 0;
+    this.yieldWaiters.length = 0;
+    this.generation++;
   }
 
   dispose(): void {
@@ -579,9 +593,9 @@ export class VirtualClock {
     hostSetImmediate(this.driverTurn);
   }
 
-  /** Immediates this clock has queued itself: the driver's next turn and a due-timer continuation. */
+  /** Immediates this clock has queued itself: the driver's next turn, a due-timer continuation, and yield turns. */
   get ownImmediates(): number {
-    return (this.driverImmediate ? 1 : 0) + (this.continuation ? 1 : 0);
+    return (this.driverImmediate ? 1 : 0) + (this.continuation ? 1 : 0) + this.yieldImmediates;
   }
 
   /**
@@ -625,7 +639,7 @@ export class VirtualClock {
       this.fireNext();
     } finally {
       // A throwing callback (an uncaught exception for Node) must not stop the skipping.
-      this.kickDriver();
+      if (this.heap.length > 0) this.kickDriver();
     }
   };
 
@@ -900,27 +914,72 @@ function realTurn(resolve: () => void): void {
   });
 }
 
+function yieldTurn(clock: VirtualClock, resolve: () => void): void {
+  clock.yieldImmediates++;
+  hostSetImmediate(() => {
+    clock.yieldImmediates--;
+    lastLoopTurn = realNow();
+    resolve();
+  });
+}
+
+/** A yieldZeroDelay wait takes a turn, in line behind the waits out on theirs from its first on. Returns its ticket. */
+function takeYieldTurn(clock: VirtualClock, ticket: number, step: () => void): number {
+  if (ticket === -1) clock.yieldWaiters.push((ticket = clock.yieldTicket++));
+  yieldTurn(clock, step);
+  return ticket;
+}
+
+/** A yieldZeroDelay wait that took a turn has ended, resolved or fallen back: out of line. */
+function leaveYieldLine(clock: VirtualClock, ticket: number): void {
+  const waiters = clock.yieldWaiters;
+  const i = waiters.indexOf(ticket);
+  if (i !== -1) waiters.splice(i, 1);
+}
+
 /**
  * A 0 ms macrotask yield on the active skipping clock (user-event's `yieldBetweenActions` and
- * RTL's `finishAsyncWrapper`). Drains microtasks and nextTicks, flushes any earlier due
- * user-agent task (such as `selectionchange`) as its own macrotask, advances virtual time by
- * 1 ms, and avoids spinning libuv turns while the loop is idle. Takes one real `setImmediate`
- * turn every MAX_TURNLESS_MS so Node's timers and IPC are never starved, and falls back to
- * `onFallback` (or a clock 0 ms timer) when foreign immediates, I/O, or an app timer are due.
+ * RTL's `finishAsyncWrapper`): `resolve` runs where a `setTimeout(resolve, 0)` would have run it,
+ * with the clock 1 ms on, without that timer and the two idle driver turns that skip to it, and
+ * without an event-loop turn while the loop is idle.
+ *
+ * - Microtasks and ticks queued so far run first (`resolve` is called from a tick queued from a
+ *   microtask), and so does a due user-agent task (selectionchange), as a task of its own.
+ * - Immediates other code has queued (React's scheduler: passive effects after a commit) run
+ *   first, as before the timer: the wait takes a `setImmediate` turn behind them. What they queue
+ *   runs first too while the timer would still be pending, until the wait's millisecond has
+ *   passed in real time; after that the timer would have fired ahead of the next immediate and
+ *   of any timer set since, so the wait ends where it stands.
+ * - A real turn is taken every MAX_TURNLESS_MS regardless, so Node's timers and IPC are never
+ *   starved. Waits that have taken a turn end in the order they began.
+ * - An application timer due before the wait's, or I/O beyond the baseline: `onFallback`
+ *   (default: a 0 ms timer of the clock's, in the wait's place among the timers).
+ * - A wait begun before clearAll() (the next test file's reset) never ends, as its timer would
+ *   not have run; one whose clock is uninstalled or disposed under it falls back.
+ *
+ * Virtual time moves on to the end of the wait's millisecond: by 1 ms when no real turn was taken,
+ * by what is left of it after one. `resolve` gets true when the wait ended through the 0 ms timer
+ * or with others' immediates still queued (user-event then yields for those, as after its own
+ * timer), false when the loop was idle.
  */
-export function yieldZeroDelay(resolve: (tookRealTurn: boolean) => void, onFallback?: () => void): void {
+export function yieldZeroDelay(resolve: (immediatesMayRemain: boolean) => void, onFallback?: () => void): void {
   const clock = activeClock;
   if (clock === null || !clock.skip || clock.disposed) {
     if (onFallback !== undefined) onFallback();
     else realTurn(() => resolve(true));
     return;
   }
+  const startReal = realNow();
   const targetDue = clock.now() + 1;
   const cutoffSeq = clock.seq++;
+  const generation = clock.generation;
   let advanced = false;
   // Whether the microtasks and ticks queued so far have had a second round to run (see step).
   let drained = false;
+  /** The wait's ticket in clock.yieldWaiters from its first real turn on, -1 before it. */
+  let ticket = -1;
   const fallback = (): void => {
+    if (ticket !== -1) leaveYieldLine(clock, ticket);
     if (onFallback !== undefined) onFallback();
     else if (activeClock === clock && !clock.disposed)
       clock.scheduleInternal(() => resolve(true), targetDue, cutoffSeq);
@@ -942,6 +1001,8 @@ export function yieldZeroDelay(resolve: (tookRealTurn: boolean) => void, onFallb
       fallback();
       return;
     }
+    // The clock's timers were dropped under this wait (the next test file's reset).
+    if (clock.generation !== generation) return;
     const first = clock.heap[0];
     const firstDueBeforeUs =
       first !== undefined && (first.due < targetDue || (first.due === targetDue && first.seq < cutoffSeq));
@@ -952,21 +1013,37 @@ export function yieldZeroDelay(resolve: (tookRealTurn: boolean) => void, onFallb
       return;
     }
     if (realNow() - lastLoopTurn > MAX_TURNLESS_MS) {
-      realTurn(step);
+      ticket = takeYieldTurn(clock, ticket, step);
       return;
     }
-    if (clock.busy(clock.ownImmediates) !== null) {
+    // A wait out on its turn since before this one took its own: this one ends after it.
+    const waiters = clock.yieldWaiters;
+    if (waiters.length !== 0 && waiters[0] !== ticket) {
+      ticket = takeYieldTurn(clock, ticket, step);
+      return;
+    }
+    const busy = clock.busy(clock.ownImmediates);
+    if (busy === "io") {
       fallback();
       return;
     }
+    // Others' immediates: behind those queued before the wait's first turn, and behind those they
+    // queue while its millisecond lasts.
+    if (busy === "immediate" && (ticket === -1 || realNow() - startReal < 1)) {
+      ticket = takeYieldTurn(clock, ticket, step);
+      return;
+    }
     if (!firstDueBeforeUs) {
-      if (!advanced) {
+      // No real turn and nothing due within the millisecond: let it pass whole. Otherwise only
+      // what is left of it, so a turn's real time is not counted twice.
+      if (!advanced && ticket === -1 && (first === undefined || first.due > clock.now() + 1)) {
         clock.skipped += 1;
       } else {
         const gap = targetDue - clock.now();
         if (gap > 0) clock.skipped += gap;
       }
-      resolve(false);
+      if (ticket !== -1) leaveYieldLine(clock, ticket);
+      resolve(busy === "immediate");
       return;
     }
     // A user-agent task is due. As a real task it would run after everything the current one

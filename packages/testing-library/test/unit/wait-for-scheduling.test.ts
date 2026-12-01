@@ -2,6 +2,8 @@
  * Compatibility checks for Testing Library's Async Methods.
  * waitFor — https://testing-library.com/docs/dom-testing-library/api-async/#waitfor
  * waitForElementToBeRemoved — https://testing-library.com/docs/dom-testing-library/api-async/#waitforelementtoberemoved
+ * HTML Standard — Timers (waitFor's timeout and interval on the environment's clock):
+ *   https://html.spec.whatwg.org/multipage/timers-and-user-prompts.html#timers
  */
 import { setImmediate as nextTurn } from "node:timers/promises";
 import { afterEach, describe, expect, test, vi } from "vitest";
@@ -35,6 +37,45 @@ describe("waitFor — https://testing-library.com/docs/dom-testing-library/api-a
 
     await expect(result).resolves.toBe("ready");
     expect(checksAfterFirstTick).toBe(2);
+  });
+});
+
+describe("waitFor's timeout and interval on the environment's clock — https://testing-library.com/docs/dom-testing-library/api-async/#waitfor, https://html.spec.whatwg.org/multipage/timers-and-user-prompts.html#timers", () => {
+  /** Busy-waits `ms` of real time. */
+  const stall = (ms: number) => {
+    const end = performance.now() + ms;
+    while (performance.now() < end);
+  };
+  /** Throws for the first `failures` calls, then returns "ready". */
+  const readyAfter = (failures: number) => {
+    const callback = vi.fn<() => string>(() => "ready");
+    for (let i = 0; i < failures; i++)
+      callback.mockImplementationOnce(() => {
+        throw new Error("not ready");
+      });
+    return callback;
+  };
+
+  test("the timeout is set before the interval, as upstream: with interval 50 and timeout 100 it ends the wait before a third check, even when 2 ms of real time pass after the interval is set", async () => {
+    const setInterval = globalThis.setInterval;
+    vi.stubGlobal("setInterval", (...args: Parameters<typeof setInterval>) => {
+      const id = setInterval(...args);
+      stall(2);
+      return id;
+    });
+    const callback = readyAfter(2);
+    await expect(waitFor(callback, { interval: 50, timeout: 100, onTimeout: (error) => error })).rejects.toThrow(
+      "not ready",
+    );
+    expect(callback).toHaveBeenCalledTimes(2);
+  });
+
+  test("interval 1.1 and timeout 1.9 both wait 1 ms: the timeout, set first, ends the wait before the interval's check", async () => {
+    const callback = readyAfter(1);
+    await expect(waitFor(callback, { interval: 1.1, timeout: 1.9, onTimeout: (error) => error })).rejects.toThrow(
+      "not ready",
+    );
+    expect(callback).toHaveBeenCalledTimes(1);
   });
 });
 
