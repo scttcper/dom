@@ -42,20 +42,12 @@ const LBRACKET = 0x5b;
 const RBRACKET = 0x5d;
 const COLON = 0x3a;
 
+const NON_ASCII_SPACE = /\s/;
+
 /** RegExp `\s` (= what String.prototype.trim strips). */
 function isSpace(c: number): boolean {
   if (c <= 0x20) return c === 0x20 || (c >= 0x09 && c <= 0x0d);
-  return (
-    c === 0xa0 ||
-    c === 0x1680 ||
-    (c >= 0x2000 && c <= 0x200a) ||
-    c === 0x2028 ||
-    c === 0x2029 ||
-    c === 0x202f ||
-    c === 0x205f ||
-    c === 0x3000 ||
-    c === 0xfeff
-  );
+  return c >= 0xa0 && NON_ASCII_SPACE.test(String.fromCharCode(c));
 }
 
 /** RegExp `\w` and `-`. */
@@ -241,8 +233,7 @@ class Parser {
       if (src.charCodeAt(this.pos) !== RBRACE) this.fail(`@${name} missing '}'`);
       this.pos++;
     } else {
-      while (this.pos < src.length && (src.charCodeAt(this.pos) === SEMI || isSpace(src.charCodeAt(this.pos))))
-        this.pos++;
+      this.pos = skipSemis(src, this.pos);
     }
     this.whitespace();
     return true;
@@ -275,9 +266,7 @@ class Parser {
       value = stripComments(src.slice(this.pos, end).trim());
       this.pos = end;
     }
-    this.whitespace();
-    while (this.pos < src.length && (src.charCodeAt(this.pos) === SEMI || isSpace(src.charCodeAt(this.pos))))
-      this.pos++;
+    this.pos = skipSemis(src, this.pos);
 
     // Upstream: `Object.assign(obj, { [property]: value })`, the same [[Set]] (`__proto__` included).
     if (out !== null) out[property] = value;
@@ -290,7 +279,58 @@ class Parser {
  * `selector { ${css} }` as css-tools 4.5.0 parses them; throws CSSParseError on the first error.
  */
 export function parseDeclarations(css: unknown): Record<string, string> {
+  if (typeof css === "string") {
+    const plain = parsePlain(css);
+    if (plain !== null) return plain;
+  }
   const out: Record<string, string> = {};
   new Parser(`selector { ${css} }`).stylesheet(out);
   return out;
+}
+
+/**
+ * Fast path for `name: value; …` text, the usual toHaveStyle argument: what the Parser returns for
+ * it, or null (take the Parser, which also reports every error) at anything else — a property
+ * outside `[\w-]`, a value with quotes, `\`, `/`, braces, `@` or an unclosed parenthesis.
+ * Parentheses hide ";" as in findOutside.
+ */
+function parsePlain(css: string): Record<string, string> | null {
+  const out: Record<string, string> = {};
+  const length = css.length;
+  let i = skipSemis(css, 0);
+  while (i < length) {
+    const start = i;
+    while (i < length && isNameChar(css.charCodeAt(i))) i++;
+    if (i === start) return null;
+    const property = css.slice(start, i);
+    while (i < length && isSpace(css.charCodeAt(i))) i++;
+    if (css.charCodeAt(i) !== COLON) return null;
+    const valueStart = ++i;
+    let depth = 0;
+    for (let c = 0; i < length && ((c = css.charCodeAt(i)) !== SEMI || depth > 0); i++) {
+      if (c === LPAREN) depth++;
+      else if (c === RPAREN) {
+        if (depth > 0) depth--;
+      } else if (
+        c === DQUOTE ||
+        c === SQUOTE ||
+        c === BACKSLASH ||
+        c === SLASH ||
+        c === LBRACE ||
+        c === RBRACE ||
+        c === AT
+      )
+        return null;
+    }
+    if (depth > 0) return null;
+    out[property] = css.slice(valueStart, i).trim();
+    i = skipSemis(css, i);
+  }
+  return out;
+}
+
+/** The first index at or after `i` that is neither ";" nor whitespace. */
+function skipSemis(src: string, i: number): number {
+  for (let c = 0; i < src.length && ((c = src.charCodeAt(i)) === SEMI || isSpace(c)); i++);
+  return i;
 }

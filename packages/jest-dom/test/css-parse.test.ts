@@ -97,6 +97,14 @@ describe("parseDeclarations — css-tools 4.5.0 parse() of `selector { css }`, a
     "color: ;",
     // A missing ";" runs the value into the next line.
     "color: red\n  display: none",
+    // Where parsePlain (the fast path) hands over to the full parser.
+    "width: calc((100% - 2px) / 2); color: red",
+    "color: rgb(1, 2, 3; display: none",
+    "color: red); display: none",
+    "color: red;\n\n  display: none　",
+    "__proto__: red; color: blue",
+    "color:red;font-weight bold",
+    "a-b_c: 1; -x: 2; 3: 4",
     // Nested rules and generic at-rules are parsed and skipped.
     "a { color: red }",
     "color: blue; a { color: red } display: none",
