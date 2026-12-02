@@ -131,7 +131,7 @@ interface NormalizedStyleEntry {
 
 // Ours: pre-normalized expectations for @ctrl/dom elements (kept separate from foreign jsdom
 // documents whose CSSStyleDeclaration may serialize colors differently). Keyed by exact CSS
-// string (skipping @adobe/css-tools + createElement('div')) or serialized object key (skipping
+// string (skipping the CSS-text parse + createElement('div')) or serialized object key (skipping
 // createElement('div') + shallow copy + Object.keys + idlToCssProp). Only plain string/number
 // values are cached so setters/coercions on exotic values still run.
 const normalizedByString = new Map<string, NormalizedStyleEntry[]>();

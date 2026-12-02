@@ -51,7 +51,6 @@
     }
   },
   "dependencies": {
-    "@adobe/css-tools": "^4.4.0",
     "@ctrl/dom": "workspace:*",
     "dom-accessibility-api": "^0.7.1"
   },
