@@ -8,6 +8,7 @@
  * Query suggestions — https://testing-library.com/docs/dom-testing-library/api-configuration/#throwsuggestions-experimental
  */
 import { describe, expect, test } from "vitest";
+import { isInaccessible } from "@ctrl/dom/testing-library";
 import { configure, createEvent, getConfig, getSuggestedQuery, prettyDOM, within } from "../../src/index.ts";
 
 describe("event data transfer — https://github.com/testing-library/dom-testing-library/blob/main/src/events.js", () => {
@@ -22,6 +23,12 @@ describe("event data transfer — https://github.com/testing-library/dom-testing
     expect(Object.getOwnPropertyDescriptor(event.dataTransfer, "items")?.enumerable).toBe(false);
     expect(event.dataTransfer.items[0]).toBe(item);
   });
+});
+
+test("isInaccessible can be passed directly to Array.filter", () => {
+  const container = document.createElement("div");
+  container.innerHTML = '<button>Visible</button><button aria-hidden="true">Hidden</button>';
+  expect(Array.from(container.children).filter(isInaccessible)).toEqual([container.lastElementChild]);
 });
 
 describe("prettyDOM truncation — https://github.com/testing-library/dom-testing-library/blob/main/src/pretty-dom.js", () => {

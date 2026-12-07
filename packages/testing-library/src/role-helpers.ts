@@ -55,9 +55,9 @@ export function isInaccessibleChecked(element: NodeImpl): boolean {
 
 export function isInaccessible(
   element: any,
-  options: { isSubtreeInaccessible?: (element: any) => boolean } = {},
+  { isSubtreeInaccessible }: { isSubtreeInaccessible?: (element: any) => boolean } = {},
 ): boolean {
-  return ariaIsInaccessible(element, options);
+  return ariaIsInaccessible(element, isSubtreeInaccessible === undefined ? undefined : { isSubtreeInaccessible });
 }
 
 /** Explicit role token or implicit role, as `getRoles` groups them ("" for `role=""`). */
