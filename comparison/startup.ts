@@ -27,7 +27,6 @@ export async function startup(contenders: Contender[], samples: number): Promise
         "--expose-gc",
         "--no-warnings",
         ...(c.preload ?? []).flatMap((p) => ["--import", p]),
-        ...(c.execArgv ?? []),
         `${here}lib/startup-worker.ts`,
         c.id,
       ];

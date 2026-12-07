@@ -1,12 +1,7 @@
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { defineConfig } from "vitest/config";
 
-// Node's on-disk compile cache, for each worker from its first module and for the processes tests
-// spawn (Jest, node --test, the ctrl-dom CLI), which load @ctrl/dom's TypeScript sources natively:
-// stripping types and compiling would otherwise repeat in every one of them (~11% of a serial run
-// here). Set before the workers fork; Vitest's `env` only reaches them once they run.
-process.env.NODE_COMPILE_CACHE ??= join(tmpdir(), "node-compile-cache");
+// No NODE_COMPILE_CACHE: it paid ~11% of a run on `forks`, but on fastforks, whose processes
+// keep compiled code across files, the whole suite ran ~6% faster without it (bench/README.md).
 
 export default defineConfig({
   test: {

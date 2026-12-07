@@ -138,7 +138,8 @@ files (downstream/tanstack-query/HARNESS.md). An empty transform cache also rais
 RSS a downstream run reports for the ctrl-dom modes, because the largest process is then
 Vitest's main one rather than a worker: Base UI reads 496 to 573 MiB cold and about 330 MiB warm
 (downstream/base-ui/HARNESS.md, "Caveats"). Environment `setup()` per file: ~22 ms with
-@ctrl/dom's Testing Library (compile cache on) and ~32 ms with stock (off).
+@ctrl/dom's Testing Library and ~32 ms with stock (measured while `ctrlDom()` still turned the
+compile cache on for the former; it no longer does).
 
 | step | ms | notes |
 | --- | ---: | --- |
@@ -278,7 +279,9 @@ measured total CPU 18.24 → 16.67 s (young generation), 17.22 s (compile cache 
 
   Removed with warm workers: on Base UI ctrl-dom-full (13 workers, 3 interleaved runs) it was flat
   on `forks` (21.5 s with, 21.4 s without) and slower on vitest-pool-fastforks (14.8 s with,
-  13.3 s without), which keeps compiled code in its reused processes anyway.
+  13.3 s without), which keeps compiled code in its reused processes anyway. This repository's
+  own suite dropped its `NODE_COMPILE_CACHE` the same day: on fastforks `vitest run` took 23.4 s
+  with it and 22.0 s without (medians, 4 interleaved pairs).
 - **`--min-semi-space-size=16`.** Most allocations in one-file workers die young. Starting at
   16 MB instead of growing from 1 MB skips most scavenges. Forks only (`forks`, `vmForks`) because
   threads reject V8 flags in `execArgv`.

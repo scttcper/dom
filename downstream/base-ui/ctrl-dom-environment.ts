@@ -5,7 +5,7 @@
 // run.ts copies this file into the checkout's `.ctrl-dom-harness/` and points `test.environment`
 // at the copy, so `@ctrl/dom/vitest-environment` below resolves to the published package installed
 // in the checkout, never this workspace's sources. It runs that environment with the options the
-// plugin passes (`environmentOptions["ctrl-dom"]`: url, userAgent, compile cache), so the window,
+// plugin passes (`environmentOptions["ctrl-dom"]`: url, userAgent), so the window,
 // the virtual clock and error forwarding are what users get, and adds only:
 //
 //   - the `--triage` shims (`environmentOptions["ctrl-dom-downstream"].triage`);
