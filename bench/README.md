@@ -300,25 +300,6 @@ The young generation flag saved 6% worker CPU with no wall gain and +13 MB RSS p
 (+11%), against the memory half of priority 1. Pass `--min-semi-space-size=16` in `execArgv` if
 CPU matters more than memory.
 
-### Starting workers ahead of time
-
-Forking a spare worker ahead of each file (patching Vitest's `ForksPoolWorker.start()`) and
-loading the DOM in it on idle cores only pays off when there are idle cores: on Base UI
-(ctrl-dom-full, Apple M4 Max, 14 cores) 27.6 vs 33.3 s at 4 workers, flat at 13 (21.8 vs
-21.6 s), flat on Radix and React Hook Form.
-
-[vitest-pool-fastforks](https://github.com/magurotuna/vitest-pool-fastforks) 0.1.6 cuts the same
-per-file startup by reusing processes and creating a new Node.js environment per file. Base UI
-ctrl-dom-full, interleaved, 3 pairs, Node 26.14:
-
-| workers | `forks` | fastforks | peak RSS (largest process) |
-| --- | ---: | ---: | ---: |
-| 4 | 32.5–36.5 s | 20.2–23.2 s | 320 → 510 MiB |
-| 13 | 21.3–22.6 s | 13.8–15.2 s | 325 → 465–500 MiB |
-
-Same results: the only failures were the popover tab-backward tests `downstream/baseline.json`
-already lists as flaky. The READMEs recommend it.
-
 ## Where real suites spend their time
 
 Profile downstream before optimizing. bench/ workloads exaggerate the DOM's share.
