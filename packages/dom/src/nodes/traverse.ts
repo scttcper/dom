@@ -46,11 +46,13 @@ export function previousInTree(n: NodeImpl, root: NodeImpl): NodeImpl | null {
 
 /** Next element in tree order within `root`'s subtree, or null. */
 export function nextElementInTree(n: NodeImpl, root: NodeImpl): NodeImpl | null {
-  const child = firstElementChild(n);
-  if (child !== null) return child;
+  // Only elements and documents have children (shadow roots and template contents are not
+  // children), so the first element below `n` is an element child; past that, the first element
+  // sibling of `n` or of its nearest ancestor that has one. Inline loops: queries call this
+  // once per element.
+  for (let c = n.first; c !== null; c = c.next) if (c.type === ELEMENT_NODE) return c;
   for (let cur: NodeImpl | null = n; cur !== root && cur !== null; cur = cur.parent) {
-    const sibling = nextElementSibling(cur);
-    if (sibling !== null) return sibling;
+    for (let s = cur.next; s !== null; s = s.next) if (s.type === ELEMENT_NODE) return s;
   }
   return null;
 }
