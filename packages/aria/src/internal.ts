@@ -27,7 +27,7 @@ export {
   computeAccessibleDescriptionImpl,
   computeTextAlternativeImpl,
   fastVisibleLeafNameImpl,
-  directAriaLabel,
+  directAriaLabelMayMatch,
   withStyleOverride,
 } from "./accname.ts";
 export { isInaccessibleImpl, isSubtreeInaccessibleImpl, isInaccessibleWithStyle } from "./hidden.ts";
@@ -52,28 +52,54 @@ export { labelsOf, labelMapForTree, inputType, isLabelable } from "./forms.ts";
 export { isDisplayNone, isVisibilityHidden, isDisplayInline } from "./style.ts";
 export { implOf, queryIdRefs } from "./tree.ts";
 
-import { attr, ELEMENT_NODE, F_ROLE_ATTR, tagId, type NodeImpl } from "@ctrl/dom/internal";
+import { attr, ELEMENT_NODE, F_ROLE_ATTR, T, tagId, type NodeImpl } from "@ctrl/dom/internal";
 import { ROLE_TAGS } from "./data/aria-query.generated.ts";
-import { implicitRole, roleAttribute, anyTag } from "./role.ts";
+import { implicitRole, roleAttribute } from "./role.ts";
 
 // Index only the requested roles. Most elements can be accepted or skipped by tag alone.
 // Conditional tags (e.g. input) need the full implicit-role check.
 const FIXED = 1;
 const CONDITIONAL = 2;
-const tagsByRole = new Map<string, number[]>();
-const noTags: number[] = [];
 
-function implicitRoleTags(role: string): number[] {
+interface RoleTags {
+  /** FIXED / CONDITIONAL / 0 by tag id (`tagId`); 0 also for id 0, elements outside the table. */
+  byTag: Uint8Array;
+  /** Bit `c - 0x61` set when a name in the table starts with ASCII lowercase letter `c`. */
+  firstLetters: number;
+}
+
+const tagsByRole = new Map<string, RoleTags>();
+// One slot per tag id: T maps every name, "" (id 0) included, to its id.
+const TAG_COUNT = Object.keys(T).length;
+const noTags: RoleTags = { byTag: new Uint8Array(TAG_COUNT), firstLetters: 0 };
+
+function implicitRoleTags(role: string): RoleTags {
   const cached = tagsByRole.get(role);
   if (cached !== undefined) return cached;
   const names = ROLE_TAGS.get(role);
   if (names === undefined) return noTags;
-  const tags: number[] = [];
+  const tags: RoleTags = { byTag: new Uint8Array(TAG_COUNT), firstLetters: 0 };
   const [fixed, conditional] = names;
-  for (const name of fixed) tags[tagId(name)] = FIXED;
-  for (const name of conditional) tags[tagId(name)] = CONDITIONAL;
+  for (const name of fixed) addRoleTag(tags, name, FIXED);
+  for (const name of conditional) addRoleTag(tags, name, CONDITIONAL);
   tagsByRole.set(role, tags);
   return tags;
+}
+
+function addRoleTag(tags: RoleTags, name: string, kind: number): void {
+  tags.byTag[tagId(name)] = kind;
+  tags.firstLetters |= 1 << (name.charCodeAt(0) - 0x61);
+}
+
+/**
+ * The tag id for an element `NodeImpl.tag` leaves at 0 (SVG, MathML, custom elements), which
+ * still matches the table when an SVG or MathML element reuses an HTML name (SVG `a`, `title`).
+ * The name lookup is skipped when no name in the table starts with the element's first letter.
+ */
+function untaggedId(impl: NodeImpl, tags: RoleTags): number {
+  const c = impl.name.charCodeAt(0) - 0x61;
+  if (c >= 0 && c < 26 && (tags.firstLetters & (1 << c)) === 0) return 0;
+  return tagId(impl.name);
 }
 
 /**
@@ -102,7 +128,7 @@ const never = (): boolean => false;
 export function tlRoleMatcher(role: string, queryFallbacks: boolean): (impl: NodeImpl) => boolean {
   if (!isRoleToken(role)) return never;
   const tags = implicitRoleTags(role);
-  if (tags.length === 0) {
+  if (tags.firstLetters === 0) {
     // Purely explicit role (e.g. menuitem, tab, tabpanel, switch, treeitem, alert, tooltip):
     // elements without a `role` attribute skip in a single bit check.
     if (!queryFallbacks) {
@@ -129,7 +155,7 @@ export function tlRoleMatcher(role: string, queryFallbacks: boolean): (impl: Nod
           return value === role || (value.length > len && value.charCodeAt(len) === 0x20 && value.startsWith(role));
         }
       }
-      const match = tags[impl.tag !== 0 ? impl.tag : tagId(impl.name)];
+      const match = tags.byTag[impl.tag !== 0 ? impl.tag : untaggedId(impl, tags)];
       return match === FIXED || (match === CONDITIONAL && implicitRole(impl) === role);
     };
   }
@@ -146,10 +172,10 @@ export function tlRoleMatches(impl: NodeImpl, role: string, queryFallbacks: bool
   return matchesElementRole(impl, role, queryFallbacks, implicitRoleTags(role));
 }
 
-function matchesElementRole(impl: NodeImpl, role: string, queryFallbacks: boolean, tags: number[]): boolean {
+function matchesElementRole(impl: NodeImpl, role: string, queryFallbacks: boolean, tags: RoleTags): boolean {
   const value = roleAttribute(impl);
   if (value !== null) return explicitRoleMatches(value, role, queryFallbacks);
-  const match = tags[anyTag(impl)];
+  const match = tags.byTag[impl.tag !== 0 ? impl.tag : untaggedId(impl, tags)];
   return match === FIXED || (match === CONDITIONAL && implicitRole(impl) === role);
 }
 
