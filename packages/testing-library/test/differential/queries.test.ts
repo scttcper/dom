@@ -322,6 +322,33 @@ describe("ByRole — https://github.com/testing-library/dom-testing-library/blob
         return [before, withoutSvgLink, roles()];
       },
     },
+    {
+      name: "an icon button follows its current label, references, and ancestor visibility",
+      html: `<div hidden><button aria-label="Edit item"></button></div>gap<!--gap-->
+        <section><button aria-label="  Edit   item  "><svg></svg></button></section>
+        <span id="action">Delete item</span>`,
+      run: (l, c) => {
+        const button = c.querySelector("section button");
+        const names = () => ["Edit item", "Delete item"].map((name) => l.queryAllByRole(c, "button", { name }).length);
+        const initial = names();
+        button.setAttribute("aria-labelledby", "action");
+        const referenced = names();
+        button.removeAttribute("aria-labelledby");
+        button.setAttribute("aria-label", "Delete item");
+        const renamed = names();
+        button.parentElement.style.display = "none";
+        return [initial, referenced, renamed, names()];
+      },
+    },
+    {
+      name: "blank aria-label falls back to contents and a prohibited name stays empty",
+      html: '<button aria-label="  "><span>Save</span></button><p aria-label="Save">Paragraph</p>',
+      run: (l, c) => [
+        l.queryAllByRole(c, "button", { name: "Save" }),
+        l.queryAllByRole(c, "paragraph", { name: "Save" }),
+        l.queryAllByRole(c, "paragraph", { name: "" }),
+      ],
+    },
     { name: "all buttons (hidden excluded)", html: FORM, run: (l, c) => l.getAllByRole(c, "button") },
     { name: "hidden: true", html: FORM, run: (l, c) => l.getAllByRole(c, "button", { hidden: true }) },
     { name: "textboxes", html: FORM, run: (l, c) => l.getAllByRole(c, "textbox") },

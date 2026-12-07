@@ -27,6 +27,7 @@ export {
   computeAccessibleDescriptionImpl,
   computeTextAlternativeImpl,
   fastVisibleLeafNameImpl,
+  directAriaLabel,
   withStyleOverride,
 } from "./accname.ts";
 export { isInaccessibleImpl, isSubtreeInaccessibleImpl, isInaccessibleWithStyle } from "./hidden.ts";

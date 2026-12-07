@@ -808,6 +808,45 @@ const textQueries: Workload = {
   },
 };
 
+const iconButtonQueries: Workload = {
+  id: "react/icon-button-queries",
+  title: "Find and relabel ten icon buttons in a 200-row list",
+  kind: "react",
+  warmup: 5,
+  iterations: 30,
+  setup({ React, rtl }) {
+    const h = React.createElement;
+    const rows = Array.from({ length: 200 }, (_, i) =>
+      h("li", { key: i }, h("button", { "aria-label": `Star item ${i}` }, h("svg", null, h("path")))),
+    );
+    const view = rtl.render(h("ul", null, rows));
+    const buttons = view.container.querySelectorAll("button");
+    const picks = Array.from({ length: 10 }, (_, k) => (k * 37 + 11) % rows.length);
+    let starred = false;
+    return {
+      run() {
+        const before = starred ? "Unstar" : "Star";
+        const after = starred ? "Star" : "Unstar";
+        const found = [];
+        for (const i of picks) {
+          const button = view.getByRole("button", { name: `${before} item ${i}` });
+          button.setAttribute("aria-label", `${after} item ${i}`);
+          found.push(button);
+        }
+        starred = !starred;
+        return found;
+      },
+      verify(found: any) {
+        for (let k = 0; k < picks.length; k++) eq(found[k], buttons[picks[k]], "relabeled button");
+      },
+      close() {
+        view.unmount();
+        view.container.remove();
+      },
+    };
+  },
+};
+
 const asyncFlows: Workload = {
   id: "react/findby-waitfor",
   title: "findBy* + waitFor flows (async load, 5 async saves)",
@@ -1091,6 +1130,7 @@ export const reactWorkloads: Workload[] = [
   tabRadioGroups,
   chooseProject,
   textQueries,
+  iconButtonQueries,
   jestDomMatchers,
   asyncFlows,
   churn,

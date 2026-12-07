@@ -1,7 +1,15 @@
 // Port of @testing-library/dom src/queries/display-value.ts (MIT).
 // https://github.com/testing-library/dom-testing-library/blob/main/src/queries/display-value.ts
 
-import { ELEMENT_NODE, HTML_NS, listOfOptions, nextInTree, optionSelected, T, type NodeImpl } from "@ctrl/dom/internal";
+import {
+  HTML_NS,
+  listOfOptions,
+  firstElementChild,
+  nextElementInTree,
+  optionSelected,
+  T,
+  type NodeImpl,
+} from "@ctrl/dom/internal";
 import { wrapAllByQueryWithSuggestion, buildQueries, type GetErrorFunction } from "../query-helpers.ts";
 import { checkContainerType, implOf, NO_OPTIONS } from "../helpers.ts";
 import { resolveNormalizer, textMatcher, type Matcher, type MatcherOptions } from "../matches.ts";
@@ -17,8 +25,7 @@ function queryAllByDisplayValue(
   const root = implOf(container);
   const out: any[] = [];
   let opts: NodeImpl[] | null = null;
-  for (let n = root.first; n !== null; n = nextInTree(n, root)) {
-    if (n.type !== ELEMENT_NODE) continue;
+  for (let n = firstElementChild(root); n !== null; n = nextElementInTree(n, root)) {
     // `querySelectorAll('input,textarea,select')`
     const name = n.name;
     if (name !== "input" && name !== "textarea" && name !== "select") continue;

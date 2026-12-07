@@ -628,6 +628,14 @@ function isDefaultOptions(options: ComputeTextAlternativeOptions | undefined): b
   );
 }
 
+/** The normalized aria-label when there is no aria-labelledby attribute to resolve first. */
+export function directAriaLabel(root: NodeImpl): string | null {
+  if ((root.flags & F_ARIA_ATTRS) === 0) return null;
+  const label = ariaAttr(root, "aria-label");
+  if (label === null || findAttr(root, "aria-labelledby") !== null) return null;
+  return asFlatString(label) || null;
+}
+
 /**
  * When `root` is a single-text-node leaf whose visible accessible name is purely its flat text
  * (no `aria-label`/`aria-labelledby`/`aria-owns`, no host-language special alt/label), returns
