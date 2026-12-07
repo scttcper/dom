@@ -12,7 +12,7 @@ import {
   computeAccessibleNameImpl,
   computeAccessibleDescriptionImpl,
   fastVisibleLeafNameImpl,
-  directAriaLabel,
+  directAriaLabelMayMatch,
   isInaccessibleImpl,
   isSubtreeInaccessibleImpl,
   isInaccessibleWithStyle,
@@ -70,10 +70,10 @@ export const aria = {
   /** Called for names that cannot match "". Null leaves the full accessible-name check to the caller. */
   precheckName(el: NodeImpl, name: unknown, match: (name: string, node: unknown) => boolean): boolean | null {
     if (typeof name === "string") {
-      const label = directAriaLabel(el);
       // With no labelledby reference, the name is either the label or "" (hidden or prohibited).
       // A matching label still needs the normal visibility and accessible-name checks.
-      if (label !== null) return label === name ? null : false;
+      const labelMayMatch = directAriaLabelMayMatch(el, name);
+      if (labelMayMatch !== null) return labelMayMatch ? null : false;
     }
     const leafName = fastVisibleLeafNameImpl(el, 5);
     return leafName === null ? null : match(leafName, el.node);

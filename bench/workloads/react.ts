@@ -847,6 +847,64 @@ const iconButtonQueries: Workload = {
   },
 };
 
+const iconTextButtonQueries: Workload = {
+  id: "react/icon-text-button-queries",
+  title: "Find and rename ten text buttons with icons in a 200-row list",
+  kind: "react",
+  warmup: 5,
+  iterations: 30,
+  setup({ React, rtl }) {
+    const h = React.createElement;
+    // Shaped like an icon library's output (lucide-react): presentation attributes and several shapes.
+    const icon = () =>
+      h(
+        "svg",
+        {
+          xmlns: "http://www.w3.org/2000/svg",
+          width: 16,
+          height: 16,
+          viewBox: "0 0 24 24",
+          fill: "none",
+          stroke: "currentColor",
+          strokeWidth: 2,
+          strokeLinecap: "round",
+          strokeLinejoin: "round",
+        },
+        h("path", { d: "M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" }),
+        h("path", { d: "m15 5 4 4" }),
+        h("circle", { cx: 12, cy: 12, r: 3 }),
+      );
+    const rows = Array.from({ length: 200 }, (_, i) =>
+      h("li", { key: i }, h("button", null, icon(), h("span", null, `Edit item ${i}`))),
+    );
+    const view = rtl.render(h("ul", null, rows));
+    const buttons = view.container.querySelectorAll("button");
+    const picks = Array.from({ length: 10 }, (_, k) => (k * 37 + 11) % rows.length);
+    let renamed = false;
+    return {
+      run() {
+        const before = renamed ? "Rename" : "Edit";
+        const after = renamed ? "Edit" : "Rename";
+        const found = [];
+        for (const i of picks) {
+          const button = view.getByRole("button", { name: `${before} item ${i}` });
+          button.querySelector("span").textContent = `${after} item ${i}`;
+          found.push(button);
+        }
+        renamed = !renamed;
+        return found;
+      },
+      verify(found: any) {
+        for (let k = 0; k < picks.length; k++) eq(found[k], buttons[picks[k]], "renamed button");
+      },
+      close() {
+        view.unmount();
+        view.container.remove();
+      },
+    };
+  },
+};
+
 const asyncFlows: Workload = {
   id: "react/findby-waitfor",
   title: "findBy* + waitFor flows (async load, 5 async saves)",
@@ -1131,6 +1189,7 @@ export const reactWorkloads: Workload[] = [
   chooseProject,
   textQueries,
   iconButtonQueries,
+  iconTextButtonQueries,
   jestDomMatchers,
   asyncFlows,
   churn,

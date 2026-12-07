@@ -10,7 +10,8 @@ import { implOf } from "./helpers.ts";
 export function isButtonLikeInput(impl: NodeImpl): boolean {
   if (impl.tag !== T.input || impl.ns !== HTML_NS) return false;
   const type = attr(impl, "type");
-  if (type === null) return false;
+  // "submit" and "button" have 6 characters, "reset" 5: other types skip lowercasing.
+  if (type === null || (type.length !== 6 && type.length !== 5)) return false;
   // `type` is matched ASCII case-insensitively by attribute selectors in HTML documents
   // (https://html.spec.whatwg.org/#case-sensitivity-of-selectors).
   const t = asciiLowercase(type);

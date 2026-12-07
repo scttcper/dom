@@ -11,8 +11,11 @@
 //   https://www.w3.org/TR/svg-aam-1.0/#mapping_additional_nd
 
 import {
+  COMMENT_NODE,
   ELEMENT_NODE,
   F_ARIA_ATTRS,
+  F_HIDDEN_OR_POPOVER,
+  F_ROLE_ATTR,
   HTML_NS,
   SVG_NS,
   TEXT_NODE,
@@ -22,6 +25,7 @@ import {
   attr,
   nextInTree,
   nodeCache,
+  tagId,
   type AttrRecord,
   type NodeCache,
   type NodeImpl,
@@ -170,7 +174,8 @@ function wrapperOf(n: NodeImpl): Element {
 /** dom-accessibility-api isHidden (2A). */
 function isHidden(ctx: Ctx, n: NodeImpl): boolean {
   if (n.type !== ELEMENT_NODE) return false;
-  if (attr(n, "hidden") !== null || ariaAttr(n, "aria-hidden") === "true") return true;
+  if (((n.flags & F_HIDDEN_OR_POPOVER) !== 0 && attr(n, "hidden") !== null) || ariaAttr(n, "aria-hidden") === "true")
+    return true;
   const gcs = ctx.gcs;
   if (gcs !== null) {
     const style = gcs(wrapperOf(n));
@@ -228,6 +233,27 @@ function useAttribute(ctx: Ctx, n: NodeImpl, name: string): string | null {
 }
 
 // --- the computation ---------------------------------------------------------------------
+
+/**
+ * Whether an SVG subtree computes to "" in a name-from-content recursion, whether or not it is
+ * hidden: SVG elements and comments only, no text, no `aria-*` or `role` attribute (labels,
+ * references, roles with values), no local name shared with an HTML element other than `svg`
+ * (`title` gives the svg its name, `a` is a link, `image`, `style`...), and no `id`, so no idref
+ * can visit one of its elements again, where the consulted set would matter.
+ */
+function isSilentSvg(root: NodeImpl): boolean {
+  for (let n: NodeImpl | null = root; n !== null; n = nextInTree(n, root)) {
+    if (n.type === ELEMENT_NODE) {
+      if (n.ns !== SVG_NS || (n.flags & (F_ARIA_ATTRS | F_ROLE_ATTR)) !== 0) return false;
+      const tag = tagId(n.name);
+      // `NodeImpl.id` mirrors the id attribute; an empty id matches no idref.
+      if ((tag !== 0 && tag !== T.svg) || n.id !== "") return false;
+    } else if (n.type !== COMMENT_NODE) {
+      return false;
+    }
+  }
+  return true;
+}
 
 /** 2F.i: name from content (plus aria-owns, slots and CSS generated content). */
 function computeMiscTextAlternative(ctx: Ctx, node: NodeImpl, isEmbeddedInLabel: boolean): string {
@@ -406,6 +432,12 @@ function computeTextAlternative(
 ): string {
   const consulted = ctx.consulted;
   if (consulted.has(current)) return "";
+
+  // Ours: an icon inside a control (`<button><svg><path/>...</svg>Save</button>`) adds nothing
+  // to a name from content, but every shape would pay the hidden, role and display checks.
+  // Skipping it is exact when nothing in it can be revisited (see isSilentSvg) and no
+  // user-supplied getComputedStyle or pseudo-element content can observe the skipped calls.
+  if (recursion && current.ns === SVG_NS && ctx.gcs === null && !ctx.pseudo && isSilentSvg(current)) return "";
 
   // 2A: https://w3c.github.io/accname/#step2A
   if (!ctx.hidden && !isReferenced && isHidden(ctx, current)) {
@@ -628,12 +660,21 @@ function isDefaultOptions(options: ComputeTextAlternativeOptions | undefined): b
   );
 }
 
-/** The normalized aria-label when there is no aria-labelledby attribute to resolve first. */
-export function directAriaLabel(root: NodeImpl): string | null {
+/**
+ * Whether `root`'s aria-label can make its accessible name `name`, when there is no
+ * aria-labelledby to resolve first: false when it cannot, true when it may (the caller still
+ * runs the full check), null when the label is absent or blank (the name comes from elsewhere).
+ */
+export function directAriaLabelMayMatch(root: NodeImpl, name: string): boolean | null {
   if ((root.flags & F_ARIA_ATTRS) === 0) return null;
   const label = ariaAttr(root, "aria-label");
   if (label === null || findAttr(root, "aria-labelledby") !== null) return null;
-  return asFlatString(label) || null;
+  if (label === name) return true;
+  // Flattening only removes characters, so a different label no longer than `name` cannot
+  // flatten to it; one that starts with a non-whitespace character is not blank.
+  if (label.length !== 0 && label.length <= name.length && !isRegExpWs(label.charCodeAt(0))) return false;
+  const flat = asFlatString(label);
+  return flat === "" ? null : flat === name;
 }
 
 /**
