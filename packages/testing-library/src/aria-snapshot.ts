@@ -209,14 +209,14 @@ function rootImpl(container: any): NodeImpl {
     throw new TypeError(`Expected an element, document or fragment but got ${node === null ? "null" : typeof node}`);
   // A document (or its <html>, which prettyDOM passes) prints its body.
   if (impl.type === DOCUMENT_NODE || (impl.tag === T.html && impl.ns === HTML_NS)) {
-    const body = (impl.doc as any)?.body;
+    const body = impl.doc.body;
     return body ? body[$impl] : impl;
   }
   return impl;
 }
 
 function bodyOf(impl: NodeImpl): NodeImpl | null {
-  const body = (impl.doc as any)?.body;
+  const body = impl.doc.body;
   return body ? body[$impl] : null;
 }
 

@@ -29,7 +29,7 @@ import {
 } from "../nodes/constants.ts";
 import { T, isTableCollapseTag } from "../nodes/tags.ts";
 import { attr, classTokens, asciiLowercase } from "../nodes/attributes.ts";
-import { nextElementInTree } from "../nodes/traverse.ts";
+import { isInclusiveAncestor, nextElementInTree, shadowHostImpl, shadowRootImpl, treeRoot } from "../nodes/traverse.ts";
 import {
   beginStateDeps,
   buildAncestorFilter,
@@ -120,7 +120,6 @@ import {
   $css,
   $disabled,
   $tableCollapseTagSeen,
-  $host,
   $impl,
   $matches,
   $media,
@@ -130,7 +129,6 @@ import {
   $queries,
   $rebuildVersion,
   $rules,
-  $shadowRoot,
   $style,
   $styleVersion,
   $version,
@@ -751,8 +749,10 @@ export function uaDisplay(el: NodeImpl): string {
     case T.td:
     case T.th:
       return "table-cell";
-    case T.input:
-      return attr(el, "type") !== null && asciiLowercase(attr(el, "type")!) === "hidden" ? "none" : "inline-block";
+    case T.input: {
+      const t = attr(el, "type");
+      return t !== null && asciiLowercase(t) === "hidden" ? "none" : "inline-block";
+    }
     case T.button:
     case T.select:
     case T.textarea:
@@ -958,33 +958,24 @@ export function inheritanceParent(el: NodeImpl): NodeImpl | null {
   const p = el.parent;
   if (p === null) return null;
   if (p.type === ELEMENT_NODE) return p;
-  if ((p.flags & F_SHADOW_ROOT) !== 0) {
-    const host = (p.node as unknown as { [$host]?: Element | null })[$host];
-    return host ? host[$impl] : null;
-  }
-  return null;
+  return shadowHostImpl(p);
 }
 
 /** Tree root styles of an element, and whether that tree is connected to a document. */
 function rootOf(el: NodeImpl): RootStyles | null {
-  let top = el;
-  while (top.parent !== null) top = top.parent;
-  if (top.type === DOCUMENT_NODE) return rootStylesFor(top, false);
-  if ((top.flags & F_SHADOW_ROOT) !== 0) return rootStylesFor(top, false);
+  const top = treeRoot(el);
+  if (top.type === DOCUMENT_NODE || (top.flags & F_SHADOW_ROOT) !== 0) return rootStylesFor(top, false);
   return null;
 }
 
 /** Shadow root of a host element when that shadow tree has style sheets. */
 function shadowStylesOf(el: NodeImpl): RootStyles | null {
-  const sr = (el.node as unknown as { [$shadowRoot]?: { [$impl]: NodeImpl } | null })[$shadowRoot];
-  if (sr === null || sr === undefined) return null;
-  return rootStylesFor(sr[$impl], false);
+  const sr = shadowRootImpl(el);
+  return sr === null ? null : rootStylesFor(sr, false);
 }
 
 function hostOf(rs: RootStyles): NodeImpl | null {
-  if (rs.root.type === DOCUMENT_NODE) return null;
-  const host = (rs.root.node as unknown as { [$host]?: Element | null })[$host];
-  return host ? host[$impl] : null;
+  return shadowHostImpl(rs.root);
 }
 
 /**
@@ -1492,17 +1483,12 @@ function computeRecord(el: NodeImpl, pseudo: number, styleVersion: number): Styl
   return rec;
 }
 
-function isAncestorOf(ancestor: NodeImpl, el: NodeImpl): boolean {
-  for (let n: NodeImpl | null = el; n !== null; n = n.parent) if (n === ancestor) return true;
-  return false;
-}
-
 function depsOnAncestors(deps: StateDeps, el: NodeImpl): boolean {
-  if (!isAncestorOf(deps.el0, el)) return false;
+  if (!isInclusiveAncestor(deps.el0, el)) return false;
   const els = deps.els;
   if (els !== null) {
     for (let i = 0; i < els.length; i++) {
-      if (!isAncestorOf(els[i], el)) return false;
+      if (!isInclusiveAncestor(els[i], el)) return false;
     }
   }
   return true;
@@ -2284,9 +2270,7 @@ const SIMPLE_DISPLAY = new Set([
 ]);
 
 function inDocumentTree(el: NodeImpl): boolean {
-  let p = el;
-  while (p.parent !== null) p = p.parent;
-  return p.type === DOCUMENT_NODE;
+  return treeRoot(el).type === DOCUMENT_NODE;
 }
 
 function singleMatchIn(
@@ -2657,30 +2641,15 @@ export function computedValueCanonical(el: NodeImpl, prop: string, pseudo?: stri
       } else if (!PENDING_LONGHANDS.has(prop) && !UA_STYLED_PROPS.has(prop)) {
         const info = propertyInfo(prop);
         if (info === undefined) return "";
-        if (!info.inherited) {
-          if (info.initial === "") return "";
-          if ((grammarFor(prop).types & G_COLOR) === 0) return info.initial;
-          if (info.initial.toLowerCase() !== "currentcolor") {
-            return computedColorMode === "specified" ? info.initial : computeColor(info.initial, "");
-          }
-        } else if (inlineStyleCount(el.doc) === 0) {
-          if (info.initial === "") return "";
-          if ((grammarFor(prop).types & G_COLOR) === 0) return info.initial;
-          if (info.initial.toLowerCase() !== "currentcolor") {
-            return computedColorMode === "specified" ? info.initial : computeColor(info.initial, "");
-          }
-        } else {
+        if (info.inherited && inlineStyleCount(el.doc) !== 0) {
           let p = inheritanceParent(el);
           while (p !== null && plain(p)) p = inheritanceParent(p);
-          if (p === null) {
-            if (info.initial === "") return "";
-            if ((grammarFor(prop).types & G_COLOR) === 0) return info.initial;
-            if (info.initial.toLowerCase() !== "currentcolor") {
-              return computedColorMode === "specified" ? info.initial : computeColor(info.initial, "");
-            }
-          } else {
-            return computedValueOf(styleRecord(p), prop);
-          }
+          if (p !== null) return computedValueOf(styleRecord(p), prop);
+        }
+        if (info.initial === "") return "";
+        if ((grammarFor(prop).types & G_COLOR) === 0) return info.initial;
+        if (asciiLowercase(info.initial) !== "currentcolor") {
+          return computedColorMode === "specified" ? info.initial : computeColor(info.initial, "");
         }
       }
     }
@@ -2690,7 +2659,7 @@ export function computedValueCanonical(el: NodeImpl, prop: string, pseudo?: stri
 
 /** Computed value of `property` for an element (or its ::before/::after). "" for unknown pseudo-elements. */
 export function computedValue(el: NodeImpl, property: string, pseudo?: string | null): string {
-  const prop = isCustomPropertyName(property) ? property : canonicalPropertyName(property.toLowerCase());
+  const prop = isCustomPropertyName(property) ? property : canonicalPropertyName(asciiLowercase(property));
   return computedValueCanonical(el, prop, pseudo);
 }
 
@@ -2745,13 +2714,8 @@ export function contentText(el: NodeImpl, v: string): string {
     if (c.type === TK_STRING) out += c.value;
     else if (c.type === TK_FUNCTION && c.lower === "attr") {
       const name = c.text.slice(5, -1).trim().split(/\s|,/)[0];
-      out += attr(el, name.toLowerCase()) ?? "";
+      out += attr(el, asciiLowercase(name)) ?? "";
     }
   }
   return out;
-}
-
-/** Number of elements with a cached style record is not tracked; exposed for tests of the fast path. */
-function _hasStyleRecord(el: NodeImpl): boolean {
-  return el.cache !== null && (el.cache as NodeCache).style !== null;
 }

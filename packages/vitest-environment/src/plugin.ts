@@ -125,13 +125,7 @@ export { enableWarmForks };
  * start (with `compileCache`), in every pool. Exported for comparison/, which mirrors the plugin's
  * setup without loading Vitest's config machinery.
  */
-export function workerExecArgv({
-  compileCache = false,
-}: {
-  pool?: unknown;
-  execArgv?: readonly string[];
-  compileCache?: boolean;
-}): string[] {
+export function workerExecArgv({ compileCache = false }: { compileCache?: boolean } = {}): string[] {
   const flags: string[] = [];
   // The same override as the environment's own compileCache option.
   const env = process.env.CTRL_DOM_COMPILE_CACHE;
@@ -256,8 +250,6 @@ export function ctrlDom(options: CtrlDomPluginOptions = {}): Plugin {
         if (config.sequence.hooks !== "stack") config.env = { ...config.env, CTRL_DOM_SHARED_WORKERS_END: "0" };
       }
       const flags = workerExecArgv({
-        pool: config.pool,
-        execArgv: config.execArgv,
         compileCache: environmentOptions.compileCache === true,
       });
       if (flags.length > 0) config.execArgv = [...(config.execArgv ?? []), ...flags];

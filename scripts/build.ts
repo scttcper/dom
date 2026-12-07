@@ -51,23 +51,6 @@ const { values: flags } = parseArgs({
   },
 });
 
-/**
- * Packages that also get CommonJS bundles. Jest (without `--experimental-vm-modules`) cannot
- * `require()` an ES module from a test file: its runtime implements `require(esm)` only on top
- * of `vm.SourceTextModule`, which Node 26 still hides behind that flag. So everything a Jest
- * test file `require`s needs a CJS build. @ctrl/dom does not: published, its CommonJS entry is a
- * bridge returning the environment's own (ESM) instance (scripts/release.ts, writeBridges), and
- * in the workspace @ctrl/dom-jest-environment's preset maps it to an equivalent shim. The environments
- * themselves are loaded by Node in the outer realm, where `require(esm)` works.
- */
-const CJS_PACKAGES = new Set([
-  "@ctrl/dom/aria",
-  "@ctrl/dom/testing-library",
-  "@ctrl/dom/react",
-  "@ctrl/dom/user-event",
-  "@ctrl/dom/jest-dom",
-]);
-
 const external = (id: string) => !id.startsWith(".") && !isAbsolute(id) && !id.startsWith("\0");
 
 /**
@@ -258,7 +241,7 @@ for (const pkg of selected) {
   const formats: OutputOptions[] = [
     { format: "esm", entryFileNames: "[name].js", chunkFileNames: "_chunks/[name]-[hash].js" },
   ];
-  if (CJS_PACKAGES.has(pkg.name) && !flags["no-cjs"]) {
+  if (pkg.hasCjs && !flags["no-cjs"]) {
     formats.push({
       format: "cjs",
       exports: "named",

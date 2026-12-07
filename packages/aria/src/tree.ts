@@ -26,7 +26,7 @@ export function implOf(node: Node | Element): NodeImpl {
 export function elementByIdInRoot(root: NodeImpl, id: string): NodeImpl | null {
   if (id === "") return null;
   if (root.type === DOCUMENT_NODE) {
-    return (root.node as unknown as { _idLookup(id: string): NodeImpl | null })._idLookup(id);
+    return root.doc._idLookup(id);
   }
   for (let n = root.first; n !== null; n = nextInTree(n, root)) {
     if (n.type === ELEMENT_NODE && n.id === id) return n;

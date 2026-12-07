@@ -63,6 +63,3 @@ export function pseudoText(impl: NodeImpl, pseudo: "::before" | "::after"): stri
   if (/^["'].*["']$/.test(content)) return content.slice(1, -1);
   return "";
 }
-
-/** Whether author style sheets (`<style>`, `<link rel=stylesheet>`) are applied. */
-export const AUTHOR_STYLES_SUPPORTED: boolean = true;

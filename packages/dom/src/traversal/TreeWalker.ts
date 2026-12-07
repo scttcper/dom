@@ -10,7 +10,7 @@ import type { Node } from "../nodes/Node.ts";
 import type { NodeImpl } from "../nodes/NodeImpl.ts";
 import { nextInTree, previousInTree } from "../nodes/traverse.ts";
 import { registerNodeIterator, type IteratorState } from "./live.ts";
-import { setToStringTag } from "../events/Event.ts";
+import { setToStringTag } from "../webidl-runtime.ts";
 import {
   $active,
   $current,

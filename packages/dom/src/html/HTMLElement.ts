@@ -146,15 +146,9 @@ export class HTMLElement extends Element {
       faceStateMaybeChanged(this[$impl]);
   }
 
-  // --- ElementCSSInlineStyle ------------------------------------------------------------
+  // --- ElementCSSInlineStyle (installed by installHTMLOrSVGElement) ---------------------
 
-  get style(): CSSStyleDeclaration {
-    return (this[$style] ??= new CSSStyleDeclaration(this));
-  }
-
-  set style(value: string) {
-    this.style.cssText = String(value);
-  }
+  declare style: CSSStyleDeclaration;
 
   // --- metadata attributes ---------------------------------------------------------------
 
@@ -740,6 +734,17 @@ export function installHTMLOrSVGElement(C: ElementCtor): void {
       setAttribute(this[$impl], "tabindex", String(Number(v) | 0));
     },
   );
+  // ElementCSSInlineStyle (https://drafts.csswg.org/cssom/#elementcssinlinestyle): shared by HTML, SVG, MathML.
+  Object.defineProperty(C.prototype, "style", {
+    get(this: Element): CSSStyleDeclaration {
+      return (this[$style] ??= new CSSStyleDeclaration(this));
+    },
+    set(this: Element, value: string): void {
+      (this[$style] ??= new CSSStyleDeclaration(this)).cssText = String(value);
+    },
+    enumerable: true,
+    configurable: true,
+  });
   Object.defineProperty(C.prototype, "focus", {
     /** https://html.spec.whatwg.org/#dom-focus */
     value: function focus(this: Element, options?: { preventScroll?: boolean; focusVisible?: boolean }): void {

@@ -35,33 +35,10 @@ function matchesFocusableAttrs(
 
 /**
  * NodeImpl fast path equivalent to `element.matches(FOCUSABLE_SELECTOR)` (selector.ts).
- * Matches all 9 selector branches identically, falling back to `matches()` for non-HTML nodes.
+ * Shares all branch logic with `checkFocusableForTab`.
  */
 export function isFocusableImpl(impl: NodeImpl): boolean {
-  if ((impl.flags & F_HTML) === 0) return matches(impl, FOCUSABLE_SELECTOR)
-  const tag = impl.tag
-  if (tag === T.input) {
-    if (implAttr(impl, 'disabled') !== null) return matchesContentEditable(impl)
-    const t = implAttr(impl, 'type')
-    if (
-      t !== null &&
-      t.length === 6 &&
-      (t === 'hidden' || asciiLowercase(t) === 'hidden')
-    ) {
-      return matchesFocusableAttrs(impl, false)
-    }
-    return true
-  }
-  if (tag === T.button || tag === T.select || tag === T.textarea) {
-    if (implAttr(impl, 'disabled') === null) return true
-    return matchesContentEditable(impl)
-  }
-  if (tag === T.a && implAttr(impl, 'href') !== null) return true
-  if (tag === T.summary) {
-    const p = impl.parent
-    if (p !== null && p.type === 1 && p.name === 'details') return true
-  }
-  return matchesFocusableAttrs(impl, true)
+  return (checkFocusableForTab(impl) & 1) !== 0
 }
 
 /**

@@ -16,6 +16,7 @@
 import type { Element } from "../../nodes/Element.ts";
 import type { NodeImpl } from "../../nodes/NodeImpl.ts";
 import { F_FACE, HTML_NS } from "../../nodes/constants.ts";
+import { isShadowIncludingInclusiveAncestor } from "../../nodes/traverse.ts";
 import { attr } from "../../nodes/attributes.ts";
 import { enqueueFormCallback, flushReactions, setFaceUpgradeHook } from "../custom-elements.ts";
 import { fireEvent } from "./common.ts";
@@ -35,7 +36,7 @@ import {
   V_VALUE_MISSING,
   type Validatable,
 } from "./validation.ts";
-import { $customValidity, $host, $impl, $validity } from "../../keys.ts";
+import { $customValidity, $impl, $validity } from "../../keys.ts";
 
 /** ValidityStateFlags dictionary keys in V_* bit order. */
 const FLAG_NAMES: [string, number][] = [
@@ -190,18 +191,7 @@ export function internalsSetValidity(
       );
     }
     // Step 3: the anchor must be a shadow-including inclusive descendant of the element.
-    let inside = false;
-    for (
-      let n: NodeImpl | null = a;
-      n !== null;
-      n = n.parent ?? (n.node as unknown as { [$host]?: { [$impl]: NodeImpl } | null })[$host]?.[$impl] ?? null
-    ) {
-      if (n === impl) {
-        inside = true;
-        break;
-      }
-    }
-    if (!inside)
+    if (!isShadowIncludingInclusiveAncestor(impl, a))
       throw new DOMException(
         "Failed to execute 'setValidity' on 'ElementInternals': The validation anchor is not a shadow-including descendant of the element.",
         "NotFoundError",

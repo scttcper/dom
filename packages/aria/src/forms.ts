@@ -6,93 +6,33 @@
 //   https://html.spec.whatwg.org/multipage/form-elements.html#concept-option-selectedness
 //   https://html.spec.whatwg.org/multipage/forms.html#category-label
 //   https://html.spec.whatwg.org/multipage/forms.html#labeled-control
-//
-// Labels come from html-forms (`isLabelable`, `labeledControl`, `labelsFor` in @ctrl/dom/internal).
-// TODO(aria): switch the state reads to html-forms' NodeImpl-level exports too (`inputType`,
-// value/checkedness/selectedness from `src/html/forms/state.ts`, `listOfOptions`) once they are
-// re-exported from `@ctrl/dom/internal`.
-// Until then dynamic state (value, checkedness, indeterminate, selectedness) is read
-// from the wrapper's IDL attributes when the element class implements them, falling back
-// to the content attributes (the initial state) otherwise.
 
 import {
   ELEMENT_NODE,
   DOCUMENT_NODE,
-  HTML_NS,
   T,
+  INPUT_TYPE_NAMES,
   attr,
+  controlValue,
+  inputChecked as checkedness,
+  inputIndeterminate as indeterminate,
+  inputType as domInputType,
   isLabelable,
   labeledControl,
   labelsFor,
+  listOfOptions,
   nextInTree,
+  optionSelected,
   treeRoot,
   type NodeImpl,
 } from "@ctrl/dom/internal";
-import { $impl, $labelsVersion, $treeVersion, derivedCache } from "@ctrl/dom/internal";
+import { $labelsVersion, $treeVersion, derivedCache } from "@ctrl/dom/internal";
 
-export { isLabelable };
+export { checkedness, controlValue, indeterminate, isLabelable, optionSelected };
 
 /** Canonical `type` IDL value of an HTML input: https://html.spec.whatwg.org/multipage/input.html#attr-input-type */
-// oxfmt-ignore
-const INPUT_TYPES = new Set([
-  "hidden", "text", "search", "tel", "url", "email", "password", "date", "month", "week", "time",
-  "datetime-local", "number", "range", "color", "checkbox", "radio", "file", "submit", "image",
-  "reset", "button",
-]);
-
 export function inputType(impl: NodeImpl): string {
-  const t = attr(impl, "type");
-  if (t === null) return "text";
-  if (INPUT_TYPES.has(t)) return t;
-  const lower = t.toLowerCase();
-  return INPUT_TYPES.has(lower) ? lower : "text";
-}
-
-interface StateWrapper {
-  value?: unknown;
-  checked?: unknown;
-  indeterminate?: unknown;
-  selected?: unknown;
-  selectedOptions?: ArrayLike<{ [$impl]: NodeImpl }>;
-}
-
-/** Child text content (https://dom.spec.whatwg.org/#concept-child-text-content). */
-function childTextContent(impl: NodeImpl): string {
-  let s = "";
-  for (let c = impl.first; c !== null; c = c.next) if (c.type === 3 || c.type === 4) s += c.data;
-  return s;
-}
-
-/** `input.value` / `textarea.value`. */
-export function controlValue(impl: NodeImpl): string {
-  const v = (impl.node as unknown as StateWrapper).value;
-  if (typeof v === "string") return v;
-  if (impl.tag === T.textarea) return childTextContent(impl);
-  return attr(impl, "value") ?? "";
-}
-
-/** `input.checked` (checkedness). */
-export function checkedness(impl: NodeImpl): boolean {
-  const v = (impl.node as unknown as StateWrapper).checked;
-  if (typeof v === "boolean") return v;
-  return attr(impl, "checked") !== null;
-}
-
-/** `input.indeterminate` (IDL-only flag, never reflected). */
-export function indeterminate(impl: NodeImpl): boolean {
-  return (impl.node as unknown as StateWrapper).indeterminate === true;
-}
-
-/** The select's list of options: https://html.spec.whatwg.org/multipage/form-elements.html#concept-select-option-list */
-export function listOfOptions(select: NodeImpl, out: NodeImpl[]): NodeImpl[] {
-  for (let c = select.first; c !== null; c = c.next) {
-    if (c.ns !== HTML_NS) continue;
-    if (c.tag === T.option) out.push(c);
-    else if (c.tag === T.optgroup) {
-      for (let o = c.first; o !== null; o = o.next) if (o.tag === T.option && o.ns === HTML_NS) out.push(o);
-    }
-  }
-  return out;
+  return INPUT_TYPE_NAMES[domInputType(impl)];
 }
 
 /** Display size: https://html.spec.whatwg.org/multipage/form-elements.html#concept-select-size */
@@ -105,50 +45,8 @@ export function selectSize(impl: NodeImpl): number {
   return n > 2147483647 ? 0 : n;
 }
 
-/** Selectedness of each option per the HTML "selectedness setting algorithm" applied to the initial (attribute) state. */
-function fallbackSelected(select: NodeImpl | null, option: NodeImpl): boolean {
-  if (select === null) return attr(option, "selected") !== null;
-  const options = listOfOptions(select, []);
-  if (attr(select, "multiple") !== null) return attr(option, "selected") !== null;
-  // Single select: the last option with `selected` wins; with none and display size 1, the
-  // first non-disabled option is selected.
-  let chosen: NodeImpl | null = null;
-  for (const o of options) if (attr(o, "selected") !== null) chosen = o;
-  if (chosen === null && selectSize(select) <= 1) {
-    for (const o of options) {
-      if (attr(o, "disabled") !== null) continue;
-      if (o.parent !== null && o.parent.tag === T.optgroup && attr(o.parent, "disabled") !== null) continue;
-      chosen = o;
-      break;
-    }
-  }
-  return chosen === option;
-}
-
-function owningSelect(option: NodeImpl): NodeImpl | null {
-  const p = option.parent;
-  if (p === null) return null;
-  if (p.tag === T.select && p.ns === HTML_NS) return p;
-  if (p.tag === T.optgroup && p.parent !== null && p.parent.tag === T.select && p.parent.ns === HTML_NS)
-    return p.parent;
-  return null;
-}
-
-/** `option.selected` (selectedness). */
-export function optionSelected(option: NodeImpl): boolean {
-  const v = (option.node as unknown as StateWrapper).selected;
-  if (typeof v === "boolean") return v;
-  return fallbackSelected(owningSelect(option), option);
-}
-
 /** `select.selectedOptions`, in tree order. */
 export function selectedOptions(select: NodeImpl): NodeImpl[] {
-  const so = (select.node as unknown as StateWrapper).selectedOptions;
-  if (so !== undefined && so !== null && typeof so.length === "number") {
-    const out: NodeImpl[] = [];
-    for (let i = 0; i < so.length; i++) out.push(so[i][$impl]);
-    return out;
-  }
   const out: NodeImpl[] = [];
   for (const o of listOfOptions(select, [])) if (optionSelected(o)) out.push(o);
   return out;
@@ -178,8 +76,7 @@ export function labelMapForTree(impl: NodeImpl): Map<NodeImpl, NodeImpl[]> {
   // Kept in the document's derived caches (dropped on removal, nodes/derived.ts); callers treat
   // the map and its lists as read-only.
   const doc = root.doc;
-  const versions = doc as unknown as { [$treeVersion]: number; [$labelsVersion]: number };
-  const version = versions[$treeVersion] + versions[$labelsVersion];
+  const version = doc[$treeVersion] + doc[$labelsVersion];
   const maps = derivedCache(doc, LABEL_MAPS, newLabelMaps);
   const cached = maps.get(root);
   if (cached !== undefined && cached.version === version) return cached.map;

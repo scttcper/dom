@@ -4,10 +4,11 @@
 import {
   $version,
   F_TABINDEX_ATTR,
+  INPUT_TYPE_NAMES,
   type NodeImpl,
-  asciiLowercase,
   derivedCache,
   inputChecked,
+  inputType,
   nextElementInTree,
 } from '@ctrl/dom/internal'
 import type {Document, Element} from '../../dom-types.ts'
@@ -19,12 +20,7 @@ import {checkFocusableForTab} from './isFocusable.ts'
 import {FOCUSABLE_SELECTOR} from './selector.ts'
 
 function isRadioInputImpl(impl: NodeImpl): boolean {
-  const t = implAttr(impl, 'type')
-  return (
-    t !== null &&
-    t.length === 5 &&
-    (t === 'radio' || asciiLowercase(t) === 'radio')
-  )
+  return INPUT_TYPE_NAMES[inputType(impl)] === 'radio'
 }
 
 function tabIndexAttrImpl(impl: NodeImpl): number {

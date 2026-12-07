@@ -8,17 +8,8 @@
 //     Document returns its Window (except for "load"), Window returns null.
 // Listener storage is in listeners.ts, the dispatch algorithm in dispatch.ts.
 
-import { argumentsRequired, exposeMembers } from "../webidl-runtime.ts";
-import {
-  EF_DISPATCH,
-  EF_INITIALIZED,
-  EF_TRUSTED,
-  type Event,
-  NONE,
-  eventStateOf,
-  setToStringTag,
-  setTrusted,
-} from "./Event.ts";
+import { argumentsRequired, exposeMembers, setToStringTag } from "../webidl-runtime.ts";
+import { EF_DISPATCH, EF_INITIALIZED, EF_TRUSTED, type Event, NONE, eventStateOf, setTrusted } from "./Event.ts";
 import type { AddEventListenerOptions, EventListenerOptions, EventListenerOrEventListenerObject } from "../webidl.ts";
 import { addEventListener, removeEventListener, type ListenerSlots } from "./listeners.ts";
 import { dispatchWithState } from "./dispatch.ts";

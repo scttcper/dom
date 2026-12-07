@@ -25,7 +25,7 @@ import type { Document } from "../nodes/Document.ts";
 import type { Element } from "../nodes/Element.ts";
 import type { NodeImpl } from "../nodes/NodeImpl.ts";
 import { ceParserCreated, createElementImpl, createHtmlElementByTag } from "../nodes/create.ts";
-import { append, appendDetached, insertDetached, remove, adopt } from "../nodes/tree.ts";
+import { append, appendDetached, insertDetached, remove, replaceAll, adopt } from "../nodes/tree.ts";
 import {
   appendAttributeDetached,
   setAttributesDetached,
@@ -309,8 +309,6 @@ class DomSink extends TreeSink {
   }
 
   override associateForm(element: number, form: number): void {
-    // TODO(html-forms): implement `_parserAssociateForm(form)` on form-associated elements
-    // (https://html.spec.whatwg.org/#create-an-element-for-the-token, the "parser inserted" form owner).
     const el = this.nodes[element].node as unknown as { _parserAssociateForm?: (form: unknown) => void };
     if (typeof el._parserAssociateForm === "function") el._parserAssociateForm(this.nodes[form].node);
   }
@@ -436,7 +434,7 @@ export function setHTMLUnsafe(target: NodeImpl, html: string): void {
     const content = (target.node as unknown as { content?: DocumentFragment }).content;
     if (content !== undefined) dest = content[$impl];
   }
-  (dest.node as unknown as { _replaceAll(node: unknown): void })._replaceAll(fragment.node);
+  replaceAll(fragment, dest);
 }
 
 /**

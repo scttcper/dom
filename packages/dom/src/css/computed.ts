@@ -4,6 +4,7 @@
 
 import type { Element } from "../nodes/Element.ts";
 import type { NodeImpl } from "../nodes/NodeImpl.ts";
+import { asciiLowercase } from "../nodes/attributes.ts";
 import { nodeCache } from "../nodes/cache.ts";
 import { DeclBlock } from "./declarations.ts";
 import { CSSStyleDeclaration } from "./CSSStyleDeclaration.ts";
@@ -94,7 +95,7 @@ export function getComputedStyle(element: Element, pseudoElement?: string | null
   let pseudo =
     pseudoElement === undefined || pseudoElement === null || pseudoElement === "" ? null : String(pseudoElement);
   if (pseudo !== null) {
-    const lower = pseudo.toLowerCase();
+    const lower = asciiLowercase(pseudo);
     if (lower.charCodeAt(0) !== 0x3a) pseudo = null;
     else if (lower !== "::before" && lower !== "::after" && lower !== ":before" && lower !== ":after") pseudo = INVALID;
   }

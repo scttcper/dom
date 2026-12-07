@@ -5,7 +5,10 @@ import {
   DOCUMENT_POSITION_FOLLOWING,
   DOCUMENT_POSITION_PRECEDING,
   ELEMENT_NODE,
+  F_HAS_SHADOW,
+  F_SHADOW_ROOT,
 } from "./constants.ts";
+import { $host, $impl, $shadowRoot } from "../keys.ts";
 import type { NodeImpl } from "./NodeImpl.ts";
 
 // Allocation-free tree-order (preorder) iteration helpers over NodeImpl.
@@ -93,6 +96,45 @@ export function treeRoot(n: NodeImpl): NodeImpl {
   let cur = n;
   while (cur.parent !== null) cur = cur.parent;
   return cur;
+}
+
+/** Host element impl of a ShadowRoot impl, or null. */
+export function shadowHostImpl(sr: NodeImpl): NodeImpl | null {
+  if ((sr.flags & F_SHADOW_ROOT) === 0) return null;
+  const host = (sr.node as unknown as { [$host]: { [$impl]: NodeImpl } | null })[$host];
+  return host === null ? null : host[$impl];
+}
+
+/** Attached shadow root impl of an Element impl, or null. */
+export function shadowRootImpl(el: NodeImpl): NodeImpl | null {
+  if ((el.flags & F_HAS_SHADOW) === 0) return null;
+  const sr = (el.node as unknown as { [$shadowRoot]?: { [$impl]: NodeImpl } | null })[$shadowRoot];
+  return sr == null ? null : sr[$impl];
+}
+
+/** Parent in tree, or host when `n` is a ShadowRoot (the shadow-including parent). */
+export function parentOrHost(n: NodeImpl): NodeImpl | null {
+  if (n.parent !== null) return n.parent;
+  return shadowHostImpl(n);
+}
+
+/** https://dom.spec.whatwg.org/#concept-shadow-including-root */
+export function shadowIncludingRoot(n: NodeImpl): NodeImpl {
+  let root = treeRoot(n);
+  while ((root.flags & F_SHADOW_ROOT) !== 0) {
+    const host = shadowHostImpl(root);
+    if (host === null) break;
+    root = treeRoot(host);
+  }
+  return root;
+}
+
+/** https://dom.spec.whatwg.org/#concept-shadow-including-inclusive-ancestor */
+export function isShadowIncludingInclusiveAncestor(a: NodeImpl, b: NodeImpl): boolean {
+  for (let cur: NodeImpl | null = b; cur !== null; cur = parentOrHost(cur)) {
+    if (cur === a) return true;
+  }
+  return false;
 }
 
 /** Whether `a` is an inclusive ancestor of `b`. */

@@ -58,7 +58,6 @@ export default class CtrlDomDebugReporter {
     process.stdout.write(
       formatReport({
         runner: "jest",
-        root: this.root,
         failures,
         errors,
         logs,

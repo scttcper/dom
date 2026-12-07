@@ -40,16 +40,14 @@ export function computeAriaBusy(impl: NodeImpl): boolean {
 }
 
 /**
- * false/true if (not)checked, undefined if not checkable. HTML `<input>` elements of every
- * type use their checkedness (undefined while indeterminate); others read `aria-checked`
- * (`"mixed"` → undefined, as in Testing Library).
+ * Testing Library reads the live IDL properties, including those provided by custom controls.
+ * An indeterminate control or an `aria-checked="mixed"` attribute has no boolean state.
  */
 export function computeAriaChecked(impl: NodeImpl): boolean | undefined {
   // https://www.w3.org/TR/html-aam-1.0/#details-id-56, #details-id-67
-  if (isHTMLTag(impl, T.input)) {
-    if (indeterminate(impl)) return undefined;
-    return checkedness(impl);
-  }
+  const element = impl.node as { indeterminate?: boolean; checked?: boolean };
+  if (element.indeterminate) return undefined;
+  if ("checked" in element) return element.checked;
   return checkBooleanAttribute(impl, "aria-checked");
 }
 

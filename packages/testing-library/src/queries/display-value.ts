@@ -1,23 +1,22 @@
 // Port of @testing-library/dom src/queries/display-value.ts (MIT).
 // https://github.com/testing-library/dom-testing-library/blob/main/src/queries/display-value.ts
 
-import { ELEMENT_NODE, HTML_NS, nextInTree, T } from "@ctrl/dom/internal";
+import { ELEMENT_NODE, HTML_NS, listOfOptions, nextInTree, optionSelected, T, type NodeImpl } from "@ctrl/dom/internal";
 import { wrapAllByQueryWithSuggestion, buildQueries, type GetErrorFunction } from "../query-helpers.ts";
-import { checkContainerType, implOf } from "../helpers.ts";
-import { makeNormalizer, textMatcher, type Matcher, type MatcherOptions } from "../matches.ts";
+import { checkContainerType, implOf, NO_OPTIONS } from "../helpers.ts";
+import { resolveNormalizer, textMatcher, type Matcher, type MatcherOptions } from "../matches.ts";
 import { getNodeTextImpl } from "../get-node-text.ts";
-import { $impl } from "@ctrl/dom/internal";
 
 function queryAllByDisplayValue(
   container: any,
   value: Matcher,
-  { exact = true, collapseWhitespace, trim, normalizer }: MatcherOptions = {},
+  { exact = true, collapseWhitespace, trim, normalizer }: MatcherOptions = NO_OPTIONS,
 ): any[] {
   checkContainerType(container);
-  const matchNormalizer = makeNormalizer({ collapseWhitespace, trim, normalizer });
-  const match = textMatcher(exact, value, matchNormalizer);
+  const match = textMatcher(exact, value, resolveNormalizer(trim, collapseWhitespace, normalizer));
   const root = implOf(container);
   const out: any[] = [];
+  let opts: NodeImpl[] | null = null;
   for (let n = root.first; n !== null; n = nextInTree(n, root)) {
     if (n.type !== ELEMENT_NODE) continue;
     // `querySelectorAll('input,textarea,select')`
@@ -26,11 +25,13 @@ function queryAllByDisplayValue(
     const node = n.node as any;
     if (n.tag === T.select && n.ns === HTML_NS) {
       // `Array.from(select.options).filter(o => o.selected)`
-      const options = node.options;
+      if (opts === null) opts = [];
+      else opts.length = 0;
+      listOfOptions(n, opts);
       let found = false;
-      for (let i = 0; i < options.length; i++) {
-        const option = options[i];
-        if (option.selected && match(getNodeTextImpl(option[$impl]), option)) {
+      for (let i = 0; i < opts.length; i++) {
+        const option = opts[i];
+        if (optionSelected(option) && match(getNodeTextImpl(option), option.node)) {
           found = true;
           break;
         }

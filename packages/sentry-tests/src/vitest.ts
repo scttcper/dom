@@ -46,7 +46,7 @@ export function sentryTests(options: SentryTestsOptions = {}): Plugin {
     configureVitest({ vitest }) {
       if (resolved === null || registered.has(vitest)) return;
       registered.add(vitest);
-      vitest.config.reporters.push(new SentryReporter(options) as never);
+      vitest.config.reporters.push(new SentryReporter(resolved) as never);
     },
   };
 }
@@ -63,8 +63,8 @@ export class SentryReporter implements Reporter {
   /** Each test's console output, by task id, until its file is reported. */
   #console = new Map<string, ConsoleEntry[]>();
 
-  constructor(options: SentryTestsOptions = {}) {
-    this.options = resolveOptions(options);
+  constructor(options: SentryTestsOptions | ResolvedOptions = {}) {
+    this.options = "targets" in options ? (options as ResolvedOptions) : resolveOptions(options);
     this.#delivery = this.options === null ? null : new Delivery(this.options, sendEnvelope);
   }
 
@@ -116,6 +116,7 @@ export class SentryReporter implements Reporter {
   }
 
   async onTestRunEnd(): Promise<void> {
+    this.#console.clear();
     if (this.#delivery === null) return;
     const summary = await this.#delivery.flush();
     if (summary !== null) (this.#vitest?.logger ?? console).log(summary);

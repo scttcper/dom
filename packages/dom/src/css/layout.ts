@@ -24,11 +24,11 @@
 import type { Document } from "../nodes/Document.ts";
 import type { NodeImpl } from "../nodes/NodeImpl.ts";
 import { derivedCache, peekDerivedCache } from "../nodes/derived.ts";
+import { shadowRootImpl, treeRoot } from "../nodes/traverse.ts";
 import {
   CDATA_SECTION_NODE,
   ELEMENT_NODE,
   F_CONNECTED,
-  F_HAS_SHADOW,
   F_HAS_STYLE_ATTR,
   F_SHADOW_ROOT,
   HTML_NS,
@@ -48,7 +48,7 @@ import {
 } from "./cascade.ts";
 import { absoluteLength } from "./values.ts";
 import { layoutEnabled } from "./layout-mode.ts";
-import { $impl, $innerHeight, $innerWidth, $options, $shadowRoot, $version, $window } from "../keys.ts";
+import { $impl, $innerHeight, $innerWidth, $options, $version, $window } from "../keys.ts";
 import type { Window } from "../window/Window.ts";
 
 export const BOX_SCROLLER = 1;
@@ -790,11 +790,7 @@ let poolDepth = 0;
 
 /** The element's layout children: flat-tree children with display: contents flattened. */
 function collect(el: NodeImpl, out: NodeImpl[]): void {
-  let start: NodeImpl = el;
-  if ((el.flags & F_HAS_SHADOW) !== 0) {
-    const sr = (el.node as unknown as { [$shadowRoot]?: { [$impl]: NodeImpl } | null })[$shadowRoot];
-    if (sr != null) start = sr[$impl];
-  }
+  const start = shadowRootImpl(el) ?? el;
   for (let c = start.first; c !== null; c = c.next) collectNode(c, out);
 }
 
@@ -817,9 +813,7 @@ function collectNode(c: NodeImpl, out: NodeImpl[]): void {
 }
 
 function isInShadowTree(n: NodeImpl): boolean {
-  let top = n;
-  while (top.parent !== null) top = top.parent;
-  return (top.flags & F_SHADOW_ROOT) !== 0;
+  return (treeRoot(n).flags & F_SHADOW_ROOT) !== 0;
 }
 
 function children(el: NodeImpl): NodeImpl[] {

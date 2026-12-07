@@ -315,6 +315,13 @@ describe("popover target attributes — https://html.spec.whatwg.org/#popover-ta
     doc.body.innerHTML = `<div id=p popover></div><div id=q popover></div><button id=b popovertarget=q></button>`;
     $("b").popoverTargetElement = $("p");
     expect([$("b").getAttribute("popovertarget"), $("b").popoverTargetElement.id]).toEqual(["", "p"]);
+    // Overwriting the content attribute clears the explicit reference.
+    $("b").setAttribute("popovertarget", "q");
+    expect($("b").popoverTargetElement.id).toBe("q");
+    // Non-Element values throw TypeError.
+    expect(() => {
+      $("b").popoverTargetElement = "not-an-element";
+    }).toThrow(TypeError);
     $("b").popoverTargetElement = null;
     expect([$("b").hasAttribute("popovertarget"), $("b").popoverTargetElement]).toEqual([false, null]);
   });

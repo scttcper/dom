@@ -5,6 +5,9 @@ import type {Blob, FileReader} from '../../dom-types.ts'
 // jsdom does not implement Blob.text()
 
 export function readBlobText(blob: Blob, FileReader: {new (): FileReader}) {
+  if (typeof (blob as {text?: () => Promise<string>}).text === 'function') {
+    return (blob as {text: () => Promise<string>}).text()
+  }
   return new Promise<string>((res, rej) => {
     const fr = new FileReader()
     fr.onerror = rej

@@ -7,7 +7,7 @@ import { T } from "../../nodes/tags.ts";
 import { nextElementInTree } from "../../nodes/traverse.ts";
 import { contentAttr } from "../reflect.ts";
 import { isEditable } from "../shared.ts";
-import { formControls, isActuallyDisabled } from "./form-associated.ts";
+import { formControls, formOwner, isActuallyDisabled } from "./form-associated.ts";
 import {
   I_CHECKBOX,
   I_HIDDEN,
@@ -27,7 +27,7 @@ import { isFACE, validatableOf } from "./face.ts";
 import type { HTMLInputElement } from "./HTMLInputElement.ts";
 import { radioGroupHasNoChecked } from "./HTMLInputElement.ts";
 import type { HTMLOptionElement } from "./HTMLOptionElement.ts";
-import { $control, $impl } from "../../keys.ts";
+import { $control } from "../../keys.ts";
 
 /** `:disabled` — https://html.spec.whatwg.org/#selector-disabled */
 export function isDisabled(el: NodeImpl): boolean {
@@ -222,9 +222,8 @@ export function isDefault(el: NodeImpl): boolean {
 
 function isDefaultButton(el: NodeImpl): boolean {
   if (!isSubmitButton(el)) return false;
-  const node = el.node as unknown as { form: { [$impl]: NodeImpl } | null };
-  const form = node.form;
-  return form !== null && defaultButton(form[$impl]) === el;
+  const form = formOwner(el);
+  return form !== null && defaultButton(form) === el;
 }
 
 /** `:placeholder-shown` — https://html.spec.whatwg.org/#selector-placeholder-shown */
@@ -281,5 +280,5 @@ export function inputIndeterminate(el: NodeImpl): boolean {
 
 /** Selectedness of an option. */
 export function optionSelected(el: NodeImpl): boolean {
-  return el.tag === T.option && (el.node as HTMLOptionElement)._selectednessNow();
+  return el.tag === T.option && (el.node as HTMLOptionElement).selected;
 }

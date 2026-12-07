@@ -10,7 +10,7 @@ import type { Element } from "./Element.ts";
 import type { NodeImpl } from "./NodeImpl.ts";
 import { DocumentFragment } from "./DocumentFragment.ts";
 import { treeRoot } from "./traverse.ts";
-import { setToStringTag } from "../events/Event.ts";
+import { setToStringTag } from "../webidl-runtime.ts";
 import { parseFragment, setHTMLUnsafe } from "../parser/index.ts";
 import { getHTML, serializeChildren, type GetHTMLOptions } from "../serializer/index.ts";
 import {

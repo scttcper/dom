@@ -6,6 +6,7 @@
 // elements pay for it (the wrapper returned by the constructor IS the proxy, and
 // `NodeImpl.node` points at it so every internal path hands out the same object).
 
+import { arrayIndex } from "../../collections/indexed.ts";
 import { cachedSnapshot, storeSnapshot } from "../../nodes/derived.ts";
 import { HTMLElement } from "../HTMLElement.ts";
 import { flushFaceReactions } from "./face.ts";
@@ -19,7 +20,7 @@ import { reportNotImplemented, stubbedMethod } from "../../window/not-implemente
 const SUBMIT_NOT_IMPLEMENTED = stubbedMethod("HTMLFormElement", "submit");
 import { rememberName, type PastName } from "./past-names.ts";
 import { reflectActionURL } from "./common.ts";
-import { formControls, type FormControlsSnapshot } from "./form-associated.ts";
+import { formControls, formOwner, type FormControlsSnapshot } from "./form-associated.ts";
 import {
   createFormControlsCollection,
   namedControl,
@@ -151,7 +152,7 @@ export class HTMLFormElement extends HTMLElement {
           "Failed to execute 'requestSubmit' on 'HTMLFormElement': The specified element is not a submit button.",
         );
       }
-      if ((submitter as unknown as { form: Element | null }).form !== this) {
+      if (formOwner(impl) !== this[$impl]) {
         throw new DOMException(
           "Failed to execute 'requestSubmit' on 'HTMLFormElement': The specified element is not owned by this form element.",
           "NotFoundError",
@@ -196,13 +197,6 @@ function indexedOrNamedValue(target: HTMLFormElement, key: string): unknown {
   const i = arrayIndex(key);
   if (i !== -1) return target._controls()[i]?.node;
   return target._namedProperty(key);
-}
-
-function arrayIndex(key: string): number {
-  const c = key.charCodeAt(0);
-  if (c < 48 || c > 57) return -1;
-  const n = Number(key);
-  return Number.isInteger(n) && String(n) === key ? n : -1;
 }
 
 // Every trap settles the common case — a built-in member, a React expando (`__reactFiber$`,

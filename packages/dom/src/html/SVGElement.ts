@@ -13,12 +13,12 @@
 
 import { Element } from "../nodes/Element.ts";
 import type { NodeImpl } from "../nodes/NodeImpl.ts";
-import { CSSStyleDeclaration } from "../css/CSSStyleDeclaration.ts";
+import type { CSSStyleDeclaration } from "../css/CSSStyleDeclaration.ts";
 import { setAttribute } from "../nodes/attributes.ts";
 import { ELEMENT_NODE, SVG_NS, XLINK_NS } from "../nodes/constants.ts";
 import { contentAttr } from "./reflect.ts";
 import { installHTMLOrSVGElement } from "./HTMLElement.ts";
-import { $attr, $el, $impl, $style } from "../keys.ts";
+import { $attr, $el, $impl } from "../keys.ts";
 import { DOMMatrix, DOMPoint, DOMRect } from "../window/geometry.ts";
 import { SVGNumber, installFitToViewBox } from "./svg-types.ts";
 
@@ -55,13 +55,7 @@ const CLASS_NAME = Symbol("className");
 const HREF = Symbol("href");
 
 export class SVGElement extends Element {
-  get style(): CSSStyleDeclaration {
-    return (this[$style] ??= new CSSStyleDeclaration(this));
-  }
-
-  set style(value: string) {
-    this.style.cssText = String(value);
-  }
+  declare style: CSSStyleDeclaration;
 
   /** https://svgwg.org/svg2-draft/types.html#__svg__SVGElement__className */
   override get className(): string {

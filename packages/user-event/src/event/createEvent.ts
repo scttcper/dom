@@ -1,6 +1,20 @@
 // Ported from @testing-library/user-event v14.6.8 (MIT)
 // https://github.com/testing-library/user-event/blob/v14.6.8/src/event/createEvent.ts
 
+import {
+  M_ALT,
+  M_ALT_GRAPH,
+  M_CAPS_LOCK,
+  M_CTRL,
+  M_FN,
+  M_FN_LOCK,
+  M_META,
+  M_NUM_LOCK,
+  M_SCROLL_LOCK,
+  M_SHIFT,
+  M_SYMBOL,
+  M_SYMBOL_LOCK,
+} from '@ctrl/dom/internal'
 import type {
   ClipboardEvent,
   ClipboardEventInit,
@@ -162,18 +176,18 @@ const EMPTY_INIT: NativeInit = Object.freeze({})
 
 function modsFromSystem(m: ModifierFlags): number {
   let mask = 0
-  if (m.Control) mask |= 1 << 0
-  if (m.Shift) mask |= 1 << 1
-  if (m.Alt) mask |= 1 << 2
-  if (m.Meta) mask |= 1 << 3
-  if (m.AltGraph) mask |= 1 << 4
-  if (m.CapsLock) mask |= 1 << 5
-  if (m.Fn) mask |= 1 << 6
-  if (m.FnLock) mask |= 1 << 7
-  if (m.NumLock) mask |= 1 << 9
-  if (m.ScrollLock) mask |= 1 << 10
-  if (m.Symbol) mask |= 1 << 12
-  if (m.SymbolLock) mask |= 1 << 13
+  if (m.Control) mask |= M_CTRL
+  if (m.Shift) mask |= M_SHIFT
+  if (m.Alt) mask |= M_ALT
+  if (m.Meta) mask |= M_META
+  if (m.AltGraph) mask |= M_ALT_GRAPH
+  if (m.CapsLock) mask |= M_CAPS_LOCK
+  if (m.Fn) mask |= M_FN
+  if (m.FnLock) mask |= M_FN_LOCK
+  if (m.NumLock) mask |= M_NUM_LOCK
+  if (m.ScrollLock) mask |= M_SCROLL_LOCK
+  if (m.Symbol) mask |= M_SYMBOL
+  if (m.SymbolLock) mask |= M_SYMBOL_LOCK
   return mask
 }
 
@@ -407,41 +421,113 @@ function setLayoutMembers(event: Event, i: LayoutInit) {
 
 type NativeInit = Record<string, unknown>
 
+// Module-level scratch dicts with fixed object-literal shapes so createNativeEvent allocates
+// zero intermediate 27-39 property objects per event. Object references (view, relatedTarget,
+// dataTransfer, coalesced/predictedEvents) are cleared in finally so module state never
+// retains a window or DOM node.
+const KB_DICT = {
+  bubbles: false as boolean | undefined,
+  cancelable: false as boolean | undefined,
+  composed: false as boolean | undefined,
+  view: undefined as unknown,
+  detail: undefined as unknown,
+  which: undefined as unknown,
+  ctrlKey: undefined as unknown,
+  shiftKey: undefined as unknown,
+  altKey: undefined as unknown,
+  metaKey: undefined as unknown,
+  modifierAltGraph: undefined as unknown,
+  modifierCapsLock: undefined as unknown,
+  modifierFn: undefined as unknown,
+  modifierFnLock: undefined as unknown,
+  modifierHyper: undefined as unknown,
+  modifierNumLock: undefined as unknown,
+  modifierScrollLock: undefined as unknown,
+  modifierSuper: undefined as unknown,
+  modifierSymbol: undefined as unknown,
+  modifierSymbolLock: undefined as unknown,
+  key: 'undefined' as unknown,
+  code: 'undefined' as unknown,
+  location: undefined as unknown,
+  repeat: undefined as unknown,
+  isComposing: undefined as unknown,
+  charCode: undefined as unknown,
+  keyCode: undefined as unknown,
+}
+
+const MOUSE_DICT = {
+  bubbles: false as boolean | undefined,
+  cancelable: false as boolean | undefined,
+  composed: false as boolean | undefined,
+  view: undefined as unknown,
+  detail: undefined as unknown,
+  which: undefined as unknown,
+  screenX: undefined as unknown,
+  screenY: undefined as unknown,
+  clientX: undefined as unknown,
+  clientY: undefined as unknown,
+  ctrlKey: undefined as unknown,
+  shiftKey: undefined as unknown,
+  altKey: undefined as unknown,
+  metaKey: undefined as unknown,
+  modifierAltGraph: undefined as unknown,
+  modifierCapsLock: undefined as unknown,
+  modifierFn: undefined as unknown,
+  modifierFnLock: undefined as unknown,
+  modifierHyper: undefined as unknown,
+  modifierNumLock: undefined as unknown,
+  modifierScrollLock: undefined as unknown,
+  modifierSuper: undefined as unknown,
+  modifierSymbol: undefined as unknown,
+  modifierSymbolLock: undefined as unknown,
+  button: undefined as unknown,
+  buttons: undefined as unknown,
+  movementX: undefined as unknown,
+  movementY: undefined as unknown,
+  relatedTarget: undefined as unknown,
+}
+
+const POINTER_DICT = {
+  ...MOUSE_DICT,
+  pointerId: undefined as unknown,
+  width: undefined as unknown,
+  height: undefined as unknown,
+  pressure: 0 as unknown,
+  tangentialPressure: undefined as unknown,
+  tiltX: undefined as unknown,
+  tiltY: undefined as unknown,
+  altitudeAngle: undefined as unknown,
+  azimuthAngle: undefined as unknown,
+  twist: undefined as unknown,
+  pointerType: undefined as unknown,
+  isPrimary: undefined as unknown,
+  persistentDeviceId: undefined as unknown,
+  coalescedEvents: undefined as unknown,
+  predictedEvents: undefined as unknown,
+}
+
+const INPUT_DICT = {
+  bubbles: false as boolean | undefined,
+  cancelable: false as boolean | undefined,
+  composed: false as boolean | undefined,
+  view: undefined as unknown,
+  detail: undefined as unknown,
+  which: undefined as unknown,
+  data: undefined as unknown,
+  isComposing: undefined as unknown,
+  inputType: 'undefined' as unknown,
+  dataTransfer: undefined as unknown,
+}
+
 /** @internal UIEventInit and EventModifierInit members of a keyboard event. */
 export function keyboardEventDict(
   i: NativeInit,
   d: EventInit,
   m: ModifierFlags | undefined,
 ) {
-  return {
-    bubbles: d.bubbles,
-    cancelable: d.cancelable,
-    composed: d.composed,
-    view: i.view,
-    detail: i.detail,
-    which: i.which,
-    ctrlKey: m === undefined ? i.ctrlKey : m.Control,
-    shiftKey: m === undefined ? i.shiftKey : m.Shift,
-    altKey: m === undefined ? i.altKey : m.Alt,
-    metaKey: m === undefined ? i.metaKey : m.Meta,
-    modifierAltGraph: m === undefined ? i.modifierAltGraph : m.AltGraph,
-    modifierCapsLock: m === undefined ? i.modifierCapsLock : m.CapsLock,
-    modifierFn: m === undefined ? i.modifierFn : m.Fn,
-    modifierFnLock: m === undefined ? i.modifierFnLock : m.FnLock,
-    modifierHyper: i.modifierHyper,
-    modifierNumLock: m === undefined ? i.modifierNumLock : m.NumLock,
-    modifierScrollLock: m === undefined ? i.modifierScrollLock : m.ScrollLock,
-    modifierSuper: i.modifierSuper,
-    modifierSymbol: m === undefined ? i.modifierSymbol : m.Symbol,
-    modifierSymbolLock: m === undefined ? i.modifierSymbolLock : m.SymbolLock,
-    key: i.key === undefined ? 'undefined' : i.key,
-    code: i.code === undefined ? 'undefined' : i.code,
-    location: i.location,
-    repeat: i.repeat,
-    isComposing: i.isComposing,
-    charCode: i.charCode,
-    keyCode: i.keyCode,
-  }
+  const out = {...KB_DICT}
+  fillKeyboardEventDict(out, i, d, m)
+  return out
 }
 
 /** @internal MouseEventInit members (with UIEventInit and EventModifierInit). */
@@ -450,37 +536,9 @@ export function mouseEventDict(
   d: EventInit,
   m: ModifierFlags | undefined,
 ) {
-  return {
-    bubbles: d.bubbles,
-    cancelable: d.cancelable,
-    composed: d.composed,
-    view: i.view,
-    detail: i.detail,
-    which: i.which,
-    screenX: i.screenX,
-    screenY: i.screenY,
-    clientX: i.clientX === undefined ? i.x : i.clientX,
-    clientY: i.clientY === undefined ? i.y : i.clientY,
-    ctrlKey: m === undefined ? i.ctrlKey : m.Control,
-    shiftKey: m === undefined ? i.shiftKey : m.Shift,
-    altKey: m === undefined ? i.altKey : m.Alt,
-    metaKey: m === undefined ? i.metaKey : m.Meta,
-    modifierAltGraph: m === undefined ? i.modifierAltGraph : m.AltGraph,
-    modifierCapsLock: m === undefined ? i.modifierCapsLock : m.CapsLock,
-    modifierFn: m === undefined ? i.modifierFn : m.Fn,
-    modifierFnLock: m === undefined ? i.modifierFnLock : m.FnLock,
-    modifierHyper: i.modifierHyper,
-    modifierNumLock: m === undefined ? i.modifierNumLock : m.NumLock,
-    modifierScrollLock: m === undefined ? i.modifierScrollLock : m.ScrollLock,
-    modifierSuper: i.modifierSuper,
-    modifierSymbol: m === undefined ? i.modifierSymbol : m.Symbol,
-    modifierSymbolLock: m === undefined ? i.modifierSymbolLock : m.SymbolLock,
-    button: i.button,
-    buttons: i.buttons,
-    movementX: i.movementX,
-    movementY: i.movementY,
-    relatedTarget: i.relatedTarget,
-  }
+  const out = {...MOUSE_DICT}
+  fillMouseEventDict(out, i, d, m)
+  return out
 }
 
 /** @internal PointerEventInit members (with MouseEventInit's). */
@@ -489,83 +547,17 @@ export function pointerEventDict(
   d: EventInit,
   m: ModifierFlags | undefined,
 ) {
-  return {
-    bubbles: d.bubbles,
-    cancelable: d.cancelable,
-    composed: d.composed,
-    view: i.view,
-    detail: i.detail,
-    which: i.which,
-    screenX: i.screenX,
-    screenY: i.screenY,
-    clientX: i.clientX === undefined ? i.x : i.clientX,
-    clientY: i.clientY === undefined ? i.y : i.clientY,
-    ctrlKey: m === undefined ? i.ctrlKey : m.Control,
-    shiftKey: m === undefined ? i.shiftKey : m.Shift,
-    altKey: m === undefined ? i.altKey : m.Alt,
-    metaKey: m === undefined ? i.metaKey : m.Meta,
-    modifierAltGraph: m === undefined ? i.modifierAltGraph : m.AltGraph,
-    modifierCapsLock: m === undefined ? i.modifierCapsLock : m.CapsLock,
-    modifierFn: m === undefined ? i.modifierFn : m.Fn,
-    modifierFnLock: m === undefined ? i.modifierFnLock : m.FnLock,
-    modifierHyper: i.modifierHyper,
-    modifierNumLock: m === undefined ? i.modifierNumLock : m.NumLock,
-    modifierScrollLock: m === undefined ? i.modifierScrollLock : m.ScrollLock,
-    modifierSuper: i.modifierSuper,
-    modifierSymbol: m === undefined ? i.modifierSymbol : m.Symbol,
-    modifierSymbolLock: m === undefined ? i.modifierSymbolLock : m.SymbolLock,
-    button: i.button,
-    buttons: i.buttons,
-    movementX: i.movementX,
-    movementY: i.movementY,
-    relatedTarget: i.relatedTarget,
-    pointerId: i.pointerId,
-    width: i.width,
-    height: i.height,
-    pressure: i.pressure === undefined ? (i.buttons ? 0.5 : 0) : i.pressure,
-    tangentialPressure: i.tangentialPressure,
-    tiltX: i.tiltX,
-    tiltY: i.tiltY,
-    altitudeAngle: i.altitudeAngle,
-    azimuthAngle: i.azimuthAngle,
-    twist: i.twist,
-    pointerType: i.pointerType,
-    isPrimary: i.isPrimary,
-    persistentDeviceId: i.persistentDeviceId,
-    coalescedEvents: i.coalescedEvents,
-    predictedEvents: i.predictedEvents,
-  }
+  const out = {...POINTER_DICT}
+  fillPointerEventDict(out, i, d, m)
+  return out
 }
 
 /** @internal InputEventInit members (with UIEventInit's). */
 export function inputEventDict(i: NativeInit, d: EventInit) {
-  return {
-    bubbles: d.bubbles,
-    cancelable: d.cancelable,
-    composed: d.composed,
-    view: i.view,
-    detail: i.detail,
-    which: i.which,
-    data: i.data,
-    isComposing: i.isComposing,
-    inputType: i.inputType === undefined ? 'undefined' : i.inputType,
-    dataTransfer: i.dataTransfer,
-  }
+  const out = {...INPUT_DICT}
+  fillInputEventDict(out, i, d)
+  return out
 }
-
-// Module-level scratch dicts with the exact same shapes as the exported builders above so
-// createNativeEvent allocates zero intermediate 27-39 property objects per event. Object
-// references (view, relatedTarget, dataTransfer, coalesced/predictedEvents) are cleared in
-// finally so module state never retains a window or DOM node.
-const NO_EVENT_INIT: EventInit = {
-  bubbles: false,
-  cancelable: false,
-  composed: false,
-}
-const KB_DICT = keyboardEventDict(EMPTY_INIT, NO_EVENT_INIT, undefined)
-const MOUSE_DICT = mouseEventDict(EMPTY_INIT, NO_EVENT_INIT, undefined)
-const POINTER_DICT = pointerEventDict(EMPTY_INIT, NO_EVENT_INIT, undefined)
-const INPUT_DICT = inputEventDict(EMPTY_INIT, NO_EVENT_INIT)
 
 function fillKeyboardEventDict(
   t: typeof KB_DICT,

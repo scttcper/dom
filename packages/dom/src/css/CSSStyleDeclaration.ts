@@ -225,7 +225,7 @@ export class CSSStyleDeclaration {
     if (priority !== "" && priority !== null) {
       const prio = typeof priority === "string" ? priority : idlString(priority);
       if (prio !== "") {
-        if (prio.toLowerCase() !== "important") return;
+        if (asciiLowercase(prio) !== "important") return;
         important = true;
       }
     }
@@ -238,16 +238,7 @@ export class CSSStyleDeclaration {
       if (activeObservers !== 0) this._syncBeforeObservedMutation();
       const change = block.putKnown(p, normV, important, 0, nameBit(p));
       if (change === 0) return;
-      if (change === 2) {
-        const idx = block.names.length - 1;
-        if (block.namesSynced === idx && this[$indexed] === idx) {
-          (this as unknown as Record<number, string>)[idx] = p;
-          this[$indexed] = idx + 1;
-          block.namesSynced = idx + 1;
-        } else {
-          this._syncIndices();
-        }
-      }
+      if (change === 2) this._appendIndex(block, p);
       this._changedAfterSync();
       return;
     }
@@ -279,7 +270,7 @@ export class CSSStyleDeclaration {
   }
 
   set cssFloat(value: string) {
-    this._setNamed("float", value);
+    this._setLonghand("float", value, FLOAT_FAMILY, FLOAT_BIT, (floatNorm ??= propNormCache("float")));
   }
 
   /**
@@ -293,21 +284,15 @@ export class CSSStyleDeclaration {
     return this[$block].getPropertyValue(name);
   }
 
-  /** Setter steps of the camel-cased / dashed attributes (https://drafts.csswg.org/cssom/#dom-cssstyledeclaration-camel-cased-attribute). */
-  _setNamed(property: string, value: unknown): void {
-    // Computed declarations ignore named assignments (jsdom-compatible; browsers throw).
-    if (this[$readonly]) return;
-    // `[LegacyNullToEmptyString] attribute CSSOMString` (https://drafts.csswg.org/cssom/#dom-cssstyledeclaration-camel-cased-attribute).
-    const v = typeof value === "string" ? value : value === null ? "" : idlString(value);
-    if (v === "") {
-      if (activeObservers !== 0) this._syncBeforeObservedMutation();
-      if (this[$block].remove(property)) this._changed();
-      return;
+  _appendIndex(block: DeclBlock, name: string): void {
+    const idx = block.names.length - 1;
+    if (block.namesSynced === idx && this[$indexed] === idx) {
+      (this as unknown as Record<number, string>)[idx] = name;
+      this[$indexed] = idx + 1;
+      block.namesSynced = idx + 1;
+    } else {
+      this._syncIndices();
     }
-    const block = this[$block];
-    if (activeObservers !== 0) this._syncBeforeObservedMutation();
-    block.dirty = false;
-    if (block.setValue(property, v, false, false) && block.dirty) this._changed();
   }
 
   /** Fast `_setNamed` for non-expanded-shorthand properties with closure-cached metadata and norm cache. */
@@ -325,16 +310,7 @@ export class CSSStyleDeclaration {
     const block = this[$block];
     const change = block.putKnown(canonical, normalized, false, family, bit);
     if (change === 0) return;
-    if (change === 2) {
-      const idx = block.names.length - 1;
-      if (block.namesSynced === idx && this[$indexed] === idx) {
-        (this as unknown as Record<number, string>)[idx] = canonical;
-        this[$indexed] = idx + 1;
-        block.namesSynced = idx + 1;
-      } else {
-        this._syncIndices();
-      }
-    }
+    if (change === 2) this._appendIndex(block, canonical);
     this._changedAfterSync();
   }
 
@@ -429,6 +405,10 @@ function installAccessors(): void {
   Object.setPrototypeOf(holder, Object.getPrototypeOf(proto));
   Object.setPrototypeOf(proto, holder);
 }
+
+const FLOAT_FAMILY = shorthandFamily("float");
+const FLOAT_BIT = FLOAT_FAMILY === 0 ? nameBit("float") : 0;
+let floatNorm: PropNormCache | null = null;
 
 /** Named property accessors (installed at runtime from the property list) and indexed access. */
 export interface CSSStyleDeclaration {

@@ -25,11 +25,10 @@ function formatError(error: TestError): string {
 }
 
 function frameOf(error: TestError, root: string, testFile?: string): string | null {
-  const stack =
-    Array.isArray(error?.stacks) && error.stacks.length > 0
-      ? error.stacks.map((s) => `    at ${s.file}:${s.line}:${s.column}`).join("\n")
-      : error?.stack;
-  return firstProjectFrame(stack, root, testFile);
+  if (Array.isArray(error?.stacks) && error.stacks.length > 0) {
+    return firstProjectFrame(error.stacks, root, testFile);
+  }
+  return firstProjectFrame(error?.stack, root, testFile);
 }
 
 export default class CtrlDomDebugReporter implements Reporter {
@@ -83,7 +82,6 @@ export default class CtrlDomDebugReporter implements Reporter {
     process.stdout.write(
       formatReport({
         runner: "vitest",
-        root: this.root,
         failures,
         errors,
         logs,

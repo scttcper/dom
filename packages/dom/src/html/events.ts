@@ -16,8 +16,14 @@ import { currentWindowOrNull } from "../window/current.ts";
 import { $impl, $window } from "../keys.ts";
 
 /** https://dom.spec.whatwg.org/#concept-event-fire — returns false if canceled. */
-export function fireEvent(target: EventTarget, type: string, bubbles = false, cancelable = false): boolean {
-  return fireAnEvent(type, target, undefined, { bubbles, cancelable });
+export function fireEvent(
+  target: EventTarget,
+  type: string,
+  bubbles = false,
+  cancelable = false,
+  composed = false,
+): boolean {
+  return fireAnEvent(type, target, undefined, { bubbles, cancelable, composed });
 }
 
 /** https://html.spec.whatwg.org/#fire-a-focus-event (composed, `view` = the window). */

@@ -13,7 +13,6 @@ import { F_CONNECTED } from "../../nodes/constants.ts";
 import { T } from "../../nodes/tags.ts";
 import { nextElementInTree } from "../../nodes/traverse.ts";
 import { asciiLowercase, attr } from "../../nodes/attributes.ts";
-import { Event } from "../../events/Event.ts";
 import { SubmitEvent } from "../../events/events.ts";
 import type { EnumSpec } from "../reflect.ts";
 import { dispatchTrusted, fireEvent } from "./common.ts";
@@ -250,7 +249,7 @@ export function implicitSubmission(form: NodeImpl): void {
   if (button !== null) {
     // Fire a synthetic click at the default button (unless it is disabled).
     if (isActuallyDisabled(button)) return;
-    syntheticClick(button.node as Element);
+    (button.node as unknown as { click(): void }).click();
     return;
   }
   const controls = (form.node as unknown as FormLike)._controls();
@@ -261,26 +260,6 @@ export function implicitSubmission(form: NodeImpl): void {
   }
   if (blocking > 1) return;
   submitForm(form, form, false);
-}
-
-interface Activatable {
-  _activationBehavior(event: Event | null): void;
-}
-
-/**
- * Run synthetic click activation steps on `el`. Uses HTMLElement.click() when the
- * html-elements/events agents provide it; otherwise dispatches a click and runs the element's
- * activation behavior directly.
- */
-export function syntheticClick(el: Element): void {
-  const click = (el as unknown as { click?: () => void }).click;
-  if (typeof click === "function") {
-    click.call(el);
-    return;
-  }
-  // TODO(events): remove once HTMLElement.prototype.click runs the activation algorithm.
-  const event = new Event("click", { bubbles: true, cancelable: true, composed: true });
-  if (el.dispatchEvent(event)) (el as unknown as Activatable)._activationBehavior?.(event);
 }
 
 // --- entry list ------------------------------------------------------------------------------

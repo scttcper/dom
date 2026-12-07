@@ -270,38 +270,34 @@ export function buildReport(report: TestFileReport, options: ResolvedOptions): B
     const testSpan = attempt === undefined ? undefined : byId.get(attempt);
     const eventId = uuid();
     const items: EnvelopeItem[] = [
-      {
-        type: "event",
-        payload: {
-          ...base,
-          event_id: eventId,
-          timestamp: testSpan?.timestamp ?? Date.now() / 1000,
-          level: failed ? "error" : "warning",
-          logger: `${report.runner}.test`,
-          transaction: `${file} > ${test.name}`,
-          fingerprint: [failed ? "sentry-tests.test-failure" : "sentry-tests.flaky-test", file, test.name],
-          exception: { values: [exception] },
-          tags: { ...tags, "test.name": tag(test.name), flaky: String(test.flaky), retries: String(test.retries) },
-          contexts: {
-            ...base.contexts,
-            ...context?.contexts,
-            ...(traced && attempt !== undefined
-              ? {
-                  trace: {
-                    trace_id: traceId,
-                    span_id: attempt,
-                    parent_span_id: sentParent.get(attempt),
-                    op: "test.case",
-                  },
-                }
-              : {}),
-            test: { name: test.name, file, duration_ms: test.duration, retries: test.retries, flaky: test.flaky },
-          },
-          breadcrumbs: {
-            values: breadcrumbs((attempt !== undefined && groups.get(attempt)) || [], test.console ?? []),
-          },
+      makeEventItem({
+        base,
+        eventId,
+        timestamp: testSpan?.timestamp ?? Date.now() / 1000,
+        level: failed ? "error" : "warning",
+        runner: report.runner,
+        file,
+        name: test.name,
+        fingerprintKind: failed ? "sentry-tests.test-failure" : "sentry-tests.flaky-test",
+        exception,
+        tags: { ...tags, "test.name": tag(test.name), flaky: String(test.flaky), retries: String(test.retries) },
+        contexts: {
+          ...base.contexts,
+          ...context?.contexts,
+          ...(traced && attempt !== undefined
+            ? {
+                trace: {
+                  trace_id: traceId,
+                  span_id: attempt,
+                  parent_span_id: sentParent.get(attempt),
+                  op: "test.case",
+                },
+              }
+            : {}),
+          test: { name: test.name, file, duration_ms: test.duration, retries: test.retries, flaky: test.flaky },
         },
-      },
+        breadcrumbs: breadcrumbs((attempt !== undefined && groups.get(attempt)) || [], test.console ?? []),
+      }),
     ];
     for (const a of attached)
       items.push({ type: "attachment", filename: a.filename, contentType: a.contentType, payload: a.data });
@@ -316,27 +312,57 @@ export function buildReport(report: TestFileReport, options: ResolvedOptions): B
       out.envelopes.push({
         eventId,
         items: [
-          {
-            type: "event",
-            payload: {
-              ...base,
-              event_id: eventId,
-              timestamp: Date.now() / 1000,
-              level: "error",
-              logger: `${report.runner}.test`,
-              transaction: `${file} > ${name}`,
-              fingerprint: ["sentry-tests.test-failure", file, name],
-              exception: { values: [toException(error, report.root)] },
-              tags: { ...tags, "test.name": tag(name), flaky: "false", retries: "0" },
-              contexts: { ...base.contexts, test: { name, file } },
-            },
-          },
+          makeEventItem({
+            base,
+            eventId,
+            timestamp: Date.now() / 1000,
+            level: "error",
+            runner: report.runner,
+            file,
+            name,
+            fingerprintKind: "sentry-tests.test-failure",
+            exception: toException(error, report.root),
+            tags: { ...tags, "test.name": tag(name), flaky: "false", retries: "0" },
+            contexts: { ...base.contexts, test: { name, file } },
+          }),
         ],
       });
       out.failures++;
     }
   }
   return out;
+}
+
+function makeEventItem(args: {
+  base: Record<string, unknown>;
+  eventId: string;
+  timestamp: number;
+  level: "error" | "warning";
+  runner: string;
+  file: string;
+  name: string;
+  fingerprintKind: string;
+  exception: Record<string, unknown>;
+  tags: Record<string, string>;
+  contexts: Record<string, unknown>;
+  breadcrumbs?: unknown[];
+}): EnvelopeItem {
+  return {
+    type: "event",
+    payload: {
+      ...args.base,
+      event_id: args.eventId,
+      timestamp: args.timestamp,
+      level: args.level,
+      logger: `${args.runner}.test`,
+      transaction: `${args.file} > ${args.name}`,
+      fingerprint: [args.fingerprintKind, args.file, args.name],
+      exception: { values: [args.exception] },
+      tags: args.tags,
+      contexts: args.contexts,
+      ...(args.breadcrumbs !== undefined ? { breadcrumbs: { values: args.breadcrumbs } } : {}),
+    },
+  };
 }
 
 /** A part transaction's extent: its spans' earliest start and latest end. */
@@ -358,8 +384,7 @@ function tag(value: string): string {
  * Where a Testing Library message starts dumping the page: the DOM (`Ignored nodes: …` then the
  * markup), the role listing, or @ctrl/dom's agent mode snapshot. Redundant once the page is attached.
  */
-const PAGE_DUMP =
-  /\n\n(?:Ignored nodes: |Here are the accessible roles:|Accessibility snapshot of <body>|DOM of <body>|<body)/;
+const PAGE_DUMP = /\n\n(?:Ignored nodes: |Here are the accessible roles:|Accessibility snapshot of |DOM of |<body)/;
 
 function toException(
   error: ErrorInfo,

@@ -32,9 +32,11 @@ import {
   TK_STRING,
   TK_URL,
   TK_WHITESPACE,
+  isIdentChar,
+  isIdentStart,
 } from "./tokenizer.ts";
+import { asciiLowercase } from "../nodes/attributes.ts";
 import { normalizeColor } from "./colors.ts";
-import { isIdentChar, isIdentStart } from "./tokenizer.ts";
 import { serializeString } from "../selectors/serialize.ts";
 
 // --- components ---------------------------------------------------------------------------
@@ -97,7 +99,7 @@ export function splitComponents(value: string): Comp[] | null {
       case TK_LPAREN:
       case TK_LBRACKET: {
         const start = t.start;
-        const lower = type === TK_FUNCTION ? t.value.toLowerCase() : "";
+        const lower = type === TK_FUNCTION ? asciiLowercase(t.value) : "";
         stack.length = 0;
         stack.push(type === TK_LBRACKET ? TK_RBRACKET : TK_RPAREN);
         while (stack.length > 0) {
@@ -122,7 +124,7 @@ export function splitComponents(value: string): Comp[] | null {
           new Comp(
             type,
             value.slice(t.start, t.end),
-            type === TK_IDENT ? t.value.toLowerCase() : type === TK_DIMENSION ? t.unit.toLowerCase() : "",
+            type === TK_IDENT ? asciiLowercase(t.value) : type === TK_DIMENSION ? asciiLowercase(t.unit) : "",
             t.num,
             t.isInteger,
             t.value,

@@ -18,17 +18,15 @@ export function parseFloatStrict(s: string): number {
   return Number.isFinite(n) ? n : NaN;
 }
 
+import { parseFloatingPoint } from "../reflect.ts";
+
 /**
  * https://html.spec.whatwg.org/#rules-for-parsing-floating-point-number-values (lenient: used for
  * min/max/step attributes, which accept leading whitespace-free prefixes like "1.5abc"). NaN on error.
  */
 export function parseFloatLenient(s: string): number {
-  // https://html.spec.whatwg.org/#rules-for-parsing-floating-point-number-values: leading ASCII
-  // whitespace is skipped and one leading "+" is allowed.
-  const m = /^[\t\n\f\r ]*([-+]?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][-+]?\d+)?)/.exec(s);
-  if (m === null) return NaN;
-  const n = Number(m[1]);
-  return Number.isFinite(n) ? (n === 0 ? 0 : n) : NaN;
+  const n = parseFloatingPoint(s);
+  return n === null ? NaN : n === 0 ? 0 : n;
 }
 
 /** https://html.spec.whatwg.org/#best-representation-of-the-number-as-a-floating-point-number */

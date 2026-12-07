@@ -12,7 +12,7 @@
 //   (re-entrant) dispatches stack naturally and steady-state dispatch allocates nothing.
 
 import { clockNow } from "../window/clock.ts";
-import { argumentsRequired, exposeMembers } from "../webidl-runtime.ts";
+import { argumentsRequired, exposeConstants, exposeMembers, setToStringTag } from "../webidl-runtime.ts";
 import type { EventInit } from "../webidl.ts";
 import type { EventTarget } from "./EventTarget.ts";
 import { toDOMString } from "../webidl-convert.ts";
@@ -390,31 +390,6 @@ export function setTrusted(event: Event, trusted = true): void {
   if (trusted) s.flags |= EF_TRUSTED;
   else s.flags &= ~EF_TRUSTED;
   (event as { isTrusted: boolean }).isTrusted = trusted;
-}
-
-/**
- * https://webidl.spec.whatwg.org/#es-constants: constants live on the interface object AND its
- * prototype. Copies an interface's constant statics (its upper-case own properties) to the
- * prototype as read-only enumerable properties. Used by the node and range interfaces too.
- */
-export function exposeConstants(ctor: { prototype: object }): void {
-  for (const key of Object.getOwnPropertyNames(ctor)) {
-    if (/^[A-Z_]+$/.test(key)) {
-      Object.defineProperty(ctor.prototype, key, { value: (ctor as Record<string, unknown>)[key], enumerable: true });
-    }
-  }
-}
-
-/**
- * @@toStringTag on the prototype (https://webidl.spec.whatwg.org/#dfn-class-string): the class
- * name, so `Object.prototype.toString` gives `[object Name]`. Used by interfaces across the
- * DOM, not only events.
- */
-export function setToStringTag(ctor: { prototype: object; name: string }, requiredArgs?: number): void {
-  Object.defineProperty(ctor.prototype, Symbol.toStringTag, { value: ctor.name, configurable: true });
-  // https://webidl.spec.whatwg.org/#es-interface-call step "length": the shortest constructor
-  // argument list (`constructor(type, optional init)` → 1; TS `init?` params would count as 2).
-  if (requiredArgs !== undefined) Object.defineProperty(ctor, "length", { value: requiredArgs, configurable: true });
 }
 
 setToStringTag(Event, 1);

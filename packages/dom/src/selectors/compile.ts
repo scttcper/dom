@@ -23,11 +23,13 @@ import {
   F_HTML,
   F_SHADOW_ROOT,
   F_STYLE_DIRTY,
+  HTML_NS,
   TEXT_NODE,
   CDATA_SECTION_NODE,
 } from "../nodes/constants.ts";
 import type { NodeImpl } from "../nodes/NodeImpl.ts";
 import type { Document } from "../nodes/Document.ts";
+import { nextInTree, shadowRootImpl } from "../nodes/traverse.ts";
 import {
   attr,
   classTokens,
@@ -113,7 +115,7 @@ import {
   parentOrHost,
   shadowHost,
 } from "./state.ts";
-import { $impl, $mode, $shadowRoot, $version } from "../keys.ts";
+import { $mode, $version } from "../keys.ts";
 import { classHash, idHash, tagHash } from "./filter.ts";
 
 // --- test opcodes ------------------------------------------------------------------------
@@ -1402,8 +1404,8 @@ function featurelessCompound(tests: Test[], el: NodeImpl): number {
         break;
       case O_HAS: {
         // :host:has(...) looks into the host's shadow tree (its descendants in that context).
-        const sr = (el.node as unknown as { [$shadowRoot]?: { [$impl]: NodeImpl } | null })[$shadowRoot];
-        if (r === 1 && !matchHas(t.list!, sr ? sr[$impl] : el)) r = 0;
+        const sr = shadowRootImpl(el);
+        if (r === 1 && !matchHas(t.list!, sr ?? el)) r = 0;
         break;
       }
       case O_IS: {
@@ -1546,7 +1548,7 @@ function headingLevel(el: NodeImpl): number {
 function headingOffset(el: NodeImpl): number {
   let offset = 0;
   for (let n: NodeImpl | null = el; n !== null; n = parentOrHost(n)) {
-    if (n.type !== ELEMENT_NODE || n.tag === 0 || n.attrs === null) continue;
+    if (n.type !== ELEMENT_NODE || n.ns !== HTML_NS || n.attrs === null) continue;
     const v = attr(n, "headingoffset");
     if (v !== null) {
       const parsed = parseNonNegativeInteger(v);
@@ -1597,19 +1599,9 @@ function attrValueMatches(t: Test, v: string, want: string): boolean {
   switch (t.attrOp) {
     case OP_EQUALS:
       return v === want;
-    case OP_INCLUDES: {
+    case OP_INCLUDES:
       // https://drafts.csswg.org/selectors-4/#attribute-representation — whitespace-separated list
-      const len = v.length;
-      const wl = want.length;
-      let i = 0;
-      while (i < len) {
-        while (i < len && isAsciiWhitespace(v.charCodeAt(i))) i++;
-        const start = i;
-        while (i < len && !isAsciiWhitespace(v.charCodeAt(i))) i++;
-        if (i - start === wl && v.startsWith(want, start)) return true;
-      }
-      return false;
-    }
+      return includesToken(v, want);
     case OP_DASH:
       return v === want || (v.length > want.length && v.charCodeAt(want.length) === 0x2d && v.startsWith(want));
     case OP_PREFIX:
@@ -1704,7 +1696,7 @@ function matchHas(list: CList, anchor: NodeImpl): boolean {
             r = true;
             break;
           }
-          c = nextIn(c, anchor);
+          c = nextInTree(c, anchor);
         }
         break;
       case H_NEXT_SIBLING: {
@@ -1733,7 +1725,7 @@ function matchHas(list: CList, anchor: NodeImpl): boolean {
               r = true;
               break;
             }
-            c = nextIn(c, s);
+            c = nextInTree(c, s);
           }
         }
         break;
@@ -1741,18 +1733,6 @@ function matchHas(list: CList, anchor: NodeImpl): boolean {
   }
   hasAnchor = saved;
   return r;
-}
-
-function nextIn(n: NodeImpl, root: NodeImpl): NodeImpl | null {
-  const f = n.first;
-  if (f !== null) return f;
-  let cur: NodeImpl | null = n;
-  while (cur !== null && cur !== root) {
-    const nx: NodeImpl | null = cur.next;
-    if (nx !== null) return nx;
-    cur = cur.parent;
-  }
-  return null;
 }
 
 // --- analysis for fast paths and rule bucketing ------------------------------------------

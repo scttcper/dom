@@ -22,7 +22,6 @@ import {
   F_PAST_NAMES,
   F_RANGE,
   F_RANGE_MARKS,
-  F_SHADOW_ROOT,
   HTML_NS,
   TEXT_NODE,
   CDATA_SECTION_NODE,
@@ -30,13 +29,13 @@ import {
   PROCESSING_INSTRUCTION_NODE,
 } from "./constants.ts";
 import { noteInlineStyle } from "../css/inline-count.ts";
-import { findAttributeByNamespace } from "./attributes.ts";
+import { findAttributeByNamespace, flushBlankedName } from "./attributes.ts";
 import type { NodeCache } from "./cache.ts";
 import type { DocCSS } from "../css/stylesheets.ts";
 import type { Document } from "./Document.ts";
 import type { Element } from "./Element.ts";
 import type { NodeImpl } from "./NodeImpl.ts";
-import { nextInTree, snapshotChildren, treeRoot } from "./traverse.ts";
+import { nextInTree, shadowIncludingRoot, snapshotChildren } from "./traverse.ts";
 import { ceReactionsPending, flushCEReactions } from "./create.ts";
 import { activeObservers, addTransientObservers, queueTreeMutationRecord } from "../observers/queue.ts";
 import { NodeList } from "../collections/NodeList.ts";
@@ -51,7 +50,6 @@ import {
 import { slotsAfterInsert, slotsAfterRemove } from "./slots.ts";
 import {
   $childNodes,
-  $controlNamesVersion,
   $css,
   $derived,
   $disabledFieldsetSeen,
@@ -65,7 +63,6 @@ import {
   $impl,
   $isHTML,
   $iterators,
-  $nameBlanked,
   $observed,
   $ranges,
   $customSeen,
@@ -322,19 +319,13 @@ export function insert(node: NodeImpl, parent: NodeImpl, child: NodeImpl | null,
     !parent.doc[$externalFormNames]?.groups.size
   ) {
     const doc = parent.doc;
-    if (doc[$nameBlanked] !== null) {
-      doc[$nameBlanked] = null;
-      doc[$controlNamesVersion]++;
-    }
+    flushBlankedName(doc);
     // What removing the children from the fragment (step 4.1) did for the fragment's document:
     // its pending blanked name, its versions (a live `fragment.children` is stamped with them) and
     // its derived caches, which may hold the children.
     const source = node.doc;
     if (source !== doc) {
-      if (source[$nameBlanked] !== null) {
-        source[$nameBlanked] = null;
-        source[$controlNamesVersion]++;
-      }
+      flushBlankedName(source);
       source[$version]++;
       source[$treeVersion]++;
     }
@@ -570,11 +561,7 @@ export function remove(node: NodeImpl, suppressObservers: boolean): void {
     rangesBeforeRemove(node, parent);
   if (doc[$iterators] !== null) iteratorsBeforeRemove(node);
   // An element whose `name` is "" for now must not be kept by the document once it is removed.
-  // (attributes.ts flushBlankedName, inlined: this module does not import that one.)
-  if (doc[$nameBlanked] !== null) {
-    doc[$nameBlanked] = null;
-    doc[$controlNamesVersion]++;
-  }
+  flushBlankedName(doc);
   // Steps 7-8.
   const oldPrevious = node.prev;
   const oldNext = node.next;
@@ -618,17 +605,6 @@ export function remove(node: NodeImpl, suppressObservers: boolean): void {
   // earlier by the calling API (e.g. for the fragment children an insert detaches first) wait
   // for that API's own flush point, as with [CEReactions].
   if (ceReactionsPending && wasConnected) flushCEReactions();
-}
-
-/** https://dom.spec.whatwg.org/#concept-shadow-including-root */
-function shadowIncludingRoot(n: NodeImpl): NodeImpl {
-  let root = treeRoot(n);
-  while ((root.flags & F_SHADOW_ROOT) !== 0) {
-    const host = (root.node as unknown as { [$host]: { [$impl]: NodeImpl } | null })[$host];
-    if (host === null) break;
-    root = treeRoot(host[$impl]);
-  }
-  return root;
 }
 
 /**
@@ -748,10 +724,7 @@ export function replaceAll(node: NodeImpl | null, parent: NodeImpl): void {
     !parent.doc[$externalFormNames]?.groups.size
   ) {
     const doc = parent.doc;
-    if (doc[$nameBlanked] !== null) {
-      doc[$nameBlanked] = null;
-      doc[$controlNamesVersion]++;
-    }
+    flushBlankedName(doc);
     const bit = suspendChildList(parent);
     const connected = (parent.flags & F_CONNECTED) !== 0;
     while (parent.first !== null) {

@@ -187,6 +187,7 @@ const FAST_PSEUDOS = new Map<string, boolean>([
   ["read-only", false],
   ["read-write", false],
   ["open", false],
+  ["default", false],
   ["link", false],
   ["any-link", false],
   ["visited", false],

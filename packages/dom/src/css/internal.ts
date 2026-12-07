@@ -35,17 +35,4 @@ export {
 export { matchMediaText, parseMediaQueryList, evaluateMediaQueryList, type MediaEnvironment } from "./media.ts";
 export { getComputedStyle } from "./computed.ts";
 export { DeclBlock, parseDeclBlock } from "./declarations.ts";
-
-import type { NodeImpl } from "../nodes/NodeImpl.ts";
-import { createOwnerSheet, removeOwnerSheet } from "./stylesheets.ts";
-import type { CSSStyleSheet } from "./cssom.ts";
-
-/** A <style> element's text/connection changed: (re)create its sheet. Returns the sheet. */
-export function styleElementUpdated(el: NodeImpl, text: string, media = ""): CSSStyleSheet {
-  return createOwnerSheet(el, text, media);
-}
-
-/** A <style>/<link> element's sheet is going away. */
-export function styleElementRemoved(el: NodeImpl, sheet: CSSStyleSheet): void {
-  removeOwnerSheet(el, sheet);
-}
+export { canonicalColor } from "./colors.ts";

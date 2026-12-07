@@ -27,8 +27,15 @@ describe("CSS.supports(property, value) — https://drafts.csswg.org/css-conditi
     expect(CSS.supports("color", "red !important")).toBe(false);
   });
 
-  test("custom properties accept a balanced block and a dimension", () => {
-    expect([CSS.supports("--Any", "{ not: css }"), CSS.supports("--x", "1px")]).toEqual([true, true]);
+  test("custom properties accept a balanced block and a dimension, and reject unbalanced closers or top-level delimiters", () => {
+    expect([
+      CSS.supports("--Any", "{ not: css }"),
+      CSS.supports("--x", "1px"),
+      CSS.supports("--x", "}"),
+      CSS.supports("--x", "a; b"),
+      CSS.supports("--x", "1 !important"),
+      CSS.supports("bac\u212aground", "red"),
+    ]).toEqual([true, true, false, false, false, false]);
   });
 });
 

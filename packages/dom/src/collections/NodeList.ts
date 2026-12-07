@@ -67,7 +67,7 @@ export class NodeList {
    * @internal Use `NodeList._static` / `NodeList._live`. Subclasses call `super(null)` and
    * override `_snapshot()`.
    */
-  constructor(parent: NodeImpl | null, _items?: Node[] | null) {
+  constructor(parent: NodeImpl | null) {
     this.#parent = parent;
     this.#length = 0;
     const lazy = new.target !== NodeList;

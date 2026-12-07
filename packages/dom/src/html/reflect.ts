@@ -21,9 +21,14 @@
 // Used by every element interface in src/html (including src/html/forms).
 
 import type { NodeImpl } from "../nodes/NodeImpl.ts";
-import { setAttributeValue, removeAttributeByLocalName, isAsciiWhitespace, prefixFlag } from "../nodes/attributes.ts";
+import {
+  asciiLowercase,
+  isAsciiWhitespace,
+  prefixFlag,
+  removeAttributeByLocalName,
+  setAttributeValue,
+} from "../nodes/attributes.ts";
 import { DOMTokenList } from "../collections/DOMTokenList.ts";
-import {} from "../nodes/constants.ts";
 import { $impl } from "../keys.ts";
 
 type Ctor = { prototype: object };
@@ -53,21 +58,12 @@ export function removeContentAttr(el: NodeImpl, localName: string): void {
   removeAttributeByLocalName(el, localName);
 }
 
-/** Lowercase only ASCII letters; returns the input unchanged when already lowercase. */
-function lower(s: string): string {
-  for (let i = 0; i < s.length; i++) {
-    const c = s.charCodeAt(i);
-    if (c >= 65 && c <= 90) return s.replace(/[A-Z]+/g, (m) => m.toLowerCase());
-  }
-  return s;
-}
-
 function names(list: string): [idl: string, content: string][] {
   const out: [string, string][] = [];
   for (const item of list.split(" ")) {
     if (item === "") continue;
     const eq = item.indexOf("=");
-    if (eq === -1) out.push([item, lower(item)]);
+    if (eq === -1) out.push([item, asciiLowercase(item)]);
     else out.push([item.slice(0, eq), item.slice(eq + 1)]);
   }
   return out;
@@ -352,7 +348,7 @@ export function enumerated(C: Ctor, list: string, spec: EnumSpec): void {
         const v = contentAttr(this[$impl], content);
         if (v === null) return missing;
         if (v === "") return map.get("") ?? empty;
-        return map.get(lower(v)) ?? invalid;
+        return map.get(asciiLowercase(v)) ?? invalid;
       },
       function (v) {
         if (nullable && (v === null || v === undefined)) removeContentAttr(this[$impl], content);

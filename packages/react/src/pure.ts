@@ -32,6 +32,8 @@ import act, {
   setReactActEnvironment,
 } from "./act-compat.ts";
 import {
+  advanceFakeTimers,
+  areFakeTimersEnabled,
   isClockTimer,
   listenerCount,
   registerTestHooks,
@@ -217,22 +219,8 @@ declare const jest: any;
 declare const document: any;
 
 function advanceFakeTimersIfEnabled(): void {
-  if (typeof jest !== "undefined" && jest !== null) {
-    if (
-      // legacy timers
-      (setTimeout as any)._isMockFunction === true ||
-      // modern timers
-      Object.prototype.hasOwnProperty.call(setTimeout, "clock")
-    ) {
-      jest.advanceTimersByTime(0);
-    }
-    return;
-  }
-  // Divergence (intentional), as in @ctrl/dom/testing-library's helpers.ts: also advance the
-  // @sinonjs/fake-timers clock `vi.useFakeTimers()` installs. Upstream's asyncWrapper waits on a
-  // faked `setTimeout(0)` it never advances there, so every waitFor/findBy hangs.
-  const clock = (setTimeout as any).clock;
-  if (typeof clock?.tick === "function") clock.tick(0);
+  const j = typeof jest !== "undefined" ? jest : undefined;
+  if (areFakeTimersEnabled(j, globalThis)) advanceFakeTimers(j, globalThis, 0);
 }
 
 function drainWithTimer(resolve: () => void): void {

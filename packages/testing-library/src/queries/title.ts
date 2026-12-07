@@ -3,8 +3,8 @@
 
 import { asciiLowercase, attr, ELEMENT_NODE, nextInTree, type NodeImpl } from "@ctrl/dom/internal";
 import { wrapAllByQueryWithSuggestion, buildQueries, type GetErrorFunction } from "../query-helpers.ts";
-import { checkContainerType, implOf } from "../helpers.ts";
-import { makeNormalizer, textMatcher, type Matcher, type MatcherOptions } from "../matches.ts";
+import { checkContainerType, implOf, NO_OPTIONS } from "../helpers.ts";
+import { resolveNormalizer, textMatcher, type Matcher, type MatcherOptions } from "../matches.ts";
 import { getNodeTextImpl } from "../get-node-text.ts";
 
 /** `node.tagName.toLowerCase() === 'title' && node.parentElement?.tagName.toLowerCase() === 'svg'` */
@@ -21,11 +21,10 @@ function isSvgTitle(n: NodeImpl): boolean {
 function queryAllByTitle(
   container: any,
   text: Matcher,
-  { exact = true, collapseWhitespace, trim, normalizer }: MatcherOptions = {},
+  { exact = true, collapseWhitespace, trim, normalizer }: MatcherOptions = NO_OPTIONS,
 ): any[] {
   checkContainerType(container);
-  const matchNormalizer = makeNormalizer({ collapseWhitespace, trim, normalizer });
-  const match = textMatcher(exact, text, matchNormalizer);
+  const match = textMatcher(exact, text, resolveNormalizer(trim, collapseWhitespace, normalizer));
   const root = implOf(container);
   const out: any[] = [];
   for (let n = root.first; n !== null; n = nextInTree(n, root)) {

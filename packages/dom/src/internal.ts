@@ -223,17 +223,11 @@ export {
 export { listOfOptions } from "./html/forms/collections.ts";
 export { implicitSubmission, constructEntryList, defaultButton, isSubmitButton } from "./html/forms/form-submission.ts";
 export {
-  isEditable as isEditableControl,
-  supportsSelection,
-  hasUIValue,
   getUIValue,
   setUIValue,
   clearUIValue,
   getUISelection,
   setUISelection,
-  setFilesFromUI,
-  setOptionSelectedFromUI,
-  setCheckedFromUI,
   type UISelection,
 } from "./html/forms/ui.ts";
 
@@ -278,7 +272,7 @@ let memoResult: WeakRef<ComputedStyleOverride> | null = null;
  * installGlobals put on a host global) or there is no window / no function.
  */
 export function getComputedStyleOverride(node: NodeImplType): ComputedStyleOverride | null {
-  const view = (node.doc as unknown as { defaultView: Record<string, unknown> | null }).defaultView;
+  const view = node.doc.defaultView as unknown as Record<string, unknown> | null;
   if (view === null || view === undefined) return null;
   const fn = view.getComputedStyle;
   if (fn === OWN_GET_COMPUTED_STYLE || typeof fn !== "function" || installedWindowMethods.has(fn)) return null;
@@ -291,4 +285,62 @@ export function getComputedStyleOverride(node: NodeImplType): ComputedStyleOverr
   memoFn = new WeakRef(fn);
   memoResult = new WeakRef(result);
   return result;
+}
+
+export {
+  DOM_MODULES,
+  publishDomModules,
+  resolveTimeSkip,
+  defineLazyGlobal,
+  bridgeErrorRealms,
+  reportUncaughtToHost,
+  forwardNotImplemented,
+} from "./window/environment.ts";
+
+// --- modifier key bitmask constants (events/UIEvents.ts, shared with @ctrl/dom/user-event) ---
+export {
+  M_CTRL,
+  M_SHIFT,
+  M_ALT,
+  M_META,
+  M_ALT_GRAPH,
+  M_CAPS_LOCK,
+  M_FN,
+  M_FN_LOCK,
+  M_HYPER,
+  M_NUM_LOCK,
+  M_SCROLL_LOCK,
+  M_SUPER,
+  M_SYMBOL,
+  M_SYMBOL_LOCK,
+} from "./events/UIEvents.ts";
+
+// --- fake timer detection / advancing (shared by testing-library and react; realm-safe) ---
+type FakeJestLike = { advanceTimersByTime?: (ms: number) => void } | null | undefined;
+type FakeTimerFn = { _isMockFunction?: unknown; clock?: { tick?: (ms: number) => void } } | undefined;
+
+export function areFakeTimersEnabled(jestRef: FakeJestLike, g: Record<string, unknown>): boolean {
+  const st = g.setTimeout as FakeTimerFn;
+  if (st == null) return false;
+  if (jestRef != null) return st._isMockFunction === true || Object.hasOwn(st, "clock");
+  return st.clock != null && typeof st.clock.tick === "function";
+}
+
+export function advanceFakeTimers(jestRef: FakeJestLike, g: Record<string, unknown>, ms: number): void {
+  if (jestRef != null && typeof jestRef.advanceTimersByTime === "function") {
+    jestRef.advanceTimersByTime(ms);
+    return;
+  }
+  const vi = g.vi as { advanceTimersByTime?: (ms: number) => void; isFakeTimers?: () => boolean } | null | undefined;
+  if (
+    vi != null &&
+    typeof vi.advanceTimersByTime === "function" &&
+    typeof vi.isFakeTimers === "function" &&
+    vi.isFakeTimers()
+  ) {
+    vi.advanceTimersByTime(ms);
+    return;
+  }
+  const clock = (g.setTimeout as FakeTimerFn)?.clock;
+  if (typeof clock?.tick === "function") clock.tick(ms);
 }

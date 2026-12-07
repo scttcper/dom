@@ -53,8 +53,10 @@ describe("setup(global, options) / teardown", () => {
   test("setupVM: files with different profiles each see their own prototypes", async () => {
     const proto = () => (vm.getVmContext() as { HTMLElement: { prototype: object } }).HTMLElement.prototype;
     let vm = await environment.setupVM!({ "ctrl-dom": { compat: "modern" } });
-    expect("inert" in proto()).toBe(true);
+    const sharedPrototype = proto();
+    expect("inert" in sharedPrototype).toBe(true);
     await vm.teardown();
+    expect("inert" in sharedPrototype).toBe(false);
     vm = await environment.setupVM!({ "ctrl-dom": { compat: "jsdom-26" } });
     expect("inert" in proto()).toBe(false);
     expect("onpointerdown" in proto()).toBe(false);

@@ -16,8 +16,8 @@
 // https://html.spec.whatwg.org/#the-beforeunloadevent-interface
 // https://websockets.spec.whatwg.org/#the-closeevent-interface
 
-import { argumentsRequired, exposeMembers } from "../webidl-runtime.ts";
-import { EF_DISPATCH, Event, initializeEvent, isInternalConstruct, setToStringTag } from "./Event.ts";
+import { argumentsRequired, exposeMembers, setToStringTag } from "../webidl-runtime.ts";
+import { EF_DISPATCH, Event, initializeEvent, isInternalConstruct } from "./Event.ts";
 import type { EventInit } from "../webidl.ts";
 import { requireArgs } from "./UIEvents.ts";
 import { toDOMString, toDouble, toUnsignedLong, toUnsignedShort } from "../webidl-convert.ts";

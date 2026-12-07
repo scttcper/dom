@@ -11,7 +11,6 @@ import { T } from "../../nodes/tags.ts";
 import { contentAttr, str } from "../reflect.ts";
 import { formOwner, isActuallyDisabled, labeledControl } from "./form-associated.ts";
 import { I_HIDDEN, inputType } from "./input-type.ts";
-import { syntheticClick } from "./form-submission.ts";
 import { $customSeen, $forLabels, $impl, $labelsVersion } from "../../keys.ts";
 
 /** https://html.spec.whatwg.org/#interactive-content */
@@ -128,7 +127,7 @@ export class HTMLLabelElement extends HTMLElement {
     if (isActuallyDisabled(control)) return;
     // Platform label behavior: a synthetic click on the labeled control (which also focuses it
     // through the control's own activation in browsers).
-    syntheticClick(control.node as Element);
+    (control.node as HTMLElement).click();
   }
 }
 

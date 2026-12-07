@@ -256,20 +256,13 @@ function matchesState(element: NodeImpl, s: StateFilter): boolean {
   return true;
 }
 
-const getNameHint = (name: ByRoleOptions["name"]): string => {
-  let nameHint = "";
-  if (name === undefined) {
-    nameHint = "";
-  } else if (typeof name === "string") {
-    nameHint = ` and name "${name}"`;
-  } else {
-    nameHint = ` and name \`${name}\``;
-  }
-  return nameHint;
+const getOptionHint = (label: string, value: ByRoleOptions["name"]): string => {
+  if (value === undefined) return "";
+  return typeof value === "string" ? ` and ${label} "${value}"` : ` and ${label} \`${value}\``;
 };
 
 const getMultipleError: GetErrorFunction<[any, ByRoleOptions?]> = (c, role, { name } = {}) => {
-  return `Found multiple elements with the role "${role}"${getNameHint(name)}`;
+  return `Found multiple elements with the role "${role}"${getOptionHint("name", name)}`;
 };
 
 const getMissingError: GetErrorFunction<[any, ByRoleOptions?]> = (container, role, options = {}) => {
@@ -278,7 +271,7 @@ const getMissingError: GetErrorFunction<[any, ByRoleOptions?]> = (container, rol
   // context that follows is the accessibility snapshot), also inside waitFor.
   if (envDebugFormat() !== null) return agentMissingError(container, role, options, hidden);
   if (getConfig()._disableExpensiveErrorDiagnostics) {
-    return `Unable to find role="${role}"${getNameHint(name)}`;
+    return `Unable to find role="${role}"${getOptionHint("name", name)}`;
   }
 
   let roles = "";
@@ -307,26 +300,8 @@ Here are the ${hidden === false ? "accessible" : "available"} roles:
 `.trim();
   }
 
-  let nameHint = "";
-  if (name === undefined) {
-    nameHint = "";
-  } else if (typeof name === "string") {
-    nameHint = ` and name "${name}"`;
-  } else {
-    nameHint = ` and name \`${name}\``;
-  }
-
-  let descriptionHint = "";
-  if (description === undefined) {
-    descriptionHint = "";
-  } else if (typeof description === "string") {
-    descriptionHint = ` and description "${description}"`;
-  } else {
-    descriptionHint = ` and description \`${description}\``;
-  }
-
   return `
-Unable to find an ${hidden === false ? "accessible " : ""}element with the role "${role}"${nameHint}${descriptionHint}
+Unable to find an ${hidden === false ? "accessible " : ""}element with the role "${role}"${getOptionHint("name", name)}${getOptionHint("description", description)}
 
 ${roleMessage}`.trim();
 };
@@ -356,13 +331,7 @@ function agentMissingError(container: any, role: any, options: ByRoleOptions, hi
     .filter(([, v]) => v !== undefined)
     .map(([k, v]) => `${k}: ${JSON.stringify(v)}`)
     .join(", ");
-  const descriptionHint =
-    description === undefined
-      ? ""
-      : typeof description === "string"
-        ? ` and description "${description}"`
-        : ` and description \`${description}\``;
-  const head = `Unable to find an ${hidden === false ? "accessible " : ""}element with the role "${role}"${getNameHint(name)}${descriptionHint}`;
+  const head = `Unable to find an ${hidden === false ? "accessible " : ""}element with the role "${role}"${getOptionHint("name", name)}${getOptionHint("description", description)}`;
   const candidates = roleCandidates(container, {
     role: String(role),
     name: name as Matcher | undefined,

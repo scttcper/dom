@@ -60,7 +60,7 @@ import type { EventTarget } from "./EventTarget.ts";
 import { mayHaveActivationBehavior, type ActivationTarget, type InputActivationState } from "./activation.ts";
 import type { NodeImpl } from "../nodes/NodeImpl.ts";
 import { DOCUMENT_NODE, ELEMENT_NODE, F_HAS_SHADOW, F_SHADOW_ROOT, TEXT_NODE } from "../nodes/constants.ts";
-import { treeRoot } from "../nodes/traverse.ts";
+import { isShadowIncludingInclusiveAncestor, treeRoot } from "../nodes/traverse.ts";
 import { reportException } from "./report.ts";
 import {
   LISTENER_CAPTURE,
@@ -171,20 +171,6 @@ function nodeParentOf(impl: NodeImpl, node: EventTarget, event: Event): EventTar
 /** `Node._getTheParent` delegates here (the dispatch algorithm itself inlines it). */
 export function nodeGetTheParent(node: NodeLike, event: Event): EventTarget | null {
   return nodeParentOf(node[$impl], node, event);
-}
-
-/** https://dom.spec.whatwg.org/#concept-shadow-including-inclusive-ancestor */
-function isShadowIncludingInclusiveAncestor(a: NodeImpl, b: NodeImpl): boolean {
-  let cur: NodeImpl | null = b;
-  while (cur !== null) {
-    if (cur === a) return true;
-    if (cur.parent !== null) cur = cur.parent;
-    else if ((cur.flags & F_SHADOW_ROOT) !== 0) {
-      const host = (cur.node as unknown as ShadowRootLike)[$host] as MaybeNode | null;
-      cur = host === null || host[$impl] === undefined ? null : host[$impl];
-    } else cur = null;
-  }
-  return false;
 }
 
 /** Whether retargeting `a` can ever change it (it is a node in a shadow tree). */

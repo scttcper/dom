@@ -7,7 +7,7 @@
 
 import { F_DATA_ATTRS } from "../nodes/constants.ts";
 import type { NodeImpl } from "../nodes/NodeImpl.ts";
-import { setToStringTag } from "../events/Event.ts";
+import { setToStringTag } from "../webidl-runtime.ts";
 import {
   findAttributeByNamespace,
   isValidAttributeLocalName,

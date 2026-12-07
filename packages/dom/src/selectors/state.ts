@@ -15,8 +15,8 @@
 import {
   DOCUMENT_NODE,
   ELEMENT_NODE,
-  F_HTML,
   F_SHADOW_ROOT,
+  HTML_NS,
   SVG_NS,
   TEXT_NODE,
   XLINK_NS,
@@ -25,11 +25,10 @@ import {
 import type { NodeImpl } from "../nodes/NodeImpl.ts";
 import { T } from "../nodes/tags.ts";
 import { attr, asciiLowercase, findAttributeByNamespace } from "../nodes/attributes.ts";
-import { nextInTree, nextSkippingChildren } from "../nodes/traverse.ts";
+import { nextInTree, nextSkippingChildren, shadowHostImpl } from "../nodes/traverse.ts";
 // The <input type> table only (it imports no element classes, see above).
 import { INPUT_TYPE_NAMES, inputType } from "../html/forms/input-type.ts";
-import {} from "./index.ts";
-import { $host, $impl, $url } from "../keys.ts";
+import { $impl, $url } from "../keys.ts";
 
 export type Predicate = (el: NodeImpl) => boolean;
 
@@ -60,10 +59,7 @@ export function setActiveTarget(el: NodeImpl | null): void {
 }
 
 /** Host element of a shadow root impl, or null. */
-export function shadowHost(sr: NodeImpl): NodeImpl | null {
-  const host = wrapperProp(sr, $host) as { [$impl]: NodeImpl } | null | undefined;
-  return host === null || host === undefined ? null : host[$impl];
-}
+export const shadowHost = shadowHostImpl;
 
 /** Parent in the flat tree approximation: parent element, or the host of a shadow root. */
 export function parentOrHost(n: NodeImpl): NodeImpl | null {
@@ -147,7 +143,7 @@ export function inputTypeName(el: NodeImpl): string {
 }
 
 function isHTML(el: NodeImpl): boolean {
-  return el.tag !== 0;
+  return el.ns === HTML_NS;
 }
 
 /** Current value of a text control: the wrapper's value (dirty value) if exposed, else its default. */
@@ -213,8 +209,7 @@ export function elementLanguage(el: NodeImpl): string | null {
     for (let i = 0; i < attrs.length; i++) {
       const a = attrs[i];
       if (a.ns === XML_NS && a.localName === "lang") return a.value;
-      if (a.ns === null && a.localName === "lang" && (n.flags & F_HTML) !== 0) lang = a.value;
-      else if (a.ns === null && a.localName === "lang" && n.tag !== 0) lang = a.value;
+      if (a.ns === null && a.localName === "lang" && n.ns === HTML_NS) lang = a.value;
     }
     if (lang !== null) return lang;
   }

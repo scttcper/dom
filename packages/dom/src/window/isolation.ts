@@ -11,6 +11,7 @@
 // test code) and restore at teardown.
 
 import { constants as vmConstants, createContext, runInContext } from "node:vm";
+import { isArrayIndex } from "../collections/indexed.ts";
 import { sharedAccessor, unsharedDefineProperty } from "./shared-accessors.ts";
 import { windowInterfaces, Window } from "./Window.ts";
 import { defineHidden } from "../webidl-runtime.ts";
@@ -149,13 +150,6 @@ export function guardInterfaceDefinitions(realm: RealmGlobal): void {
   defineHidden(O, "defineProperty", wrappers.defineProperty);
   defineHidden(O, "defineProperties", wrappers.defineProperties);
   defineHidden(R, "defineProperty", wrappers.reflectDefineProperty);
-}
-
-/** https://tc39.es/ecma262/#array-index (canonical numeric strings below 2^32 - 1). */
-function isArrayIndex(key: PropertyKey): boolean {
-  if (typeof key !== "string" || key === "" || key.length > 10) return false;
-  const n = Number(key);
-  return n >>> 0 === n && n !== 4294967295 && String(n) === key;
 }
 
 function sameDescriptor(a: PropertyDescriptor, b: PropertyDescriptor): boolean {

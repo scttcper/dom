@@ -29,23 +29,16 @@
 
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { pathToFileURL } from "node:url";
 import { parseSync } from "rolldown/experimental";
+import { memberPackageDirs, repoRoot } from "./packages.ts";
 
-const repoRoot = fileURLToPath(new URL("../", import.meta.url));
 export const releaseDir = join(repoRoot, "release");
 
 /** @ctrl/dom's members: packages/<dir> → its subpath ("" is the package root). */
-const MEMBERS: Record<string, string> = {
-  dom: "",
-  aria: "aria",
-  "testing-library": "testing-library",
-  react: "react",
-  "user-event": "user-event",
-  "jest-dom": "jest-dom",
-  "vitest-environment": "vitest-environment",
-  register: "register",
-};
+const MEMBERS: Record<string, string> = Object.fromEntries(
+  memberPackageDirs(false).map((dir) => [dir, dir === "dom" ? "" : dir]),
+);
 
 /** Member exports published under another subpath. */
 const RENAMED: Record<string, string> = { "./vitest-environment/plugin": "./vitest" };
@@ -240,7 +233,7 @@ function relativizeSelfReferences(ctrlDom: string, exportsMap: Json): void {
       if (file === undefined) {
         throw new Error(`${relative(ctrlDom, path)} imports @ctrl/dom${sub}, which exports does not name`);
       }
-      const target = relative(e.parentPath, join(ctrlDom, file));
+      const target = relative(e.parentPath, join(ctrlDom, file)).replaceAll("\\", "/");
       const specifier = target.startsWith(".") ? target : `./${target}`;
       code = `${code.slice(0, span.start)}${quote}${specifier}${quote}${code.slice(span.end)}`;
       rewritten++;

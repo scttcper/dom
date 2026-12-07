@@ -22,7 +22,7 @@ import {
 } from "../nodes/constants.ts";
 import type { Document } from "../nodes/Document.ts";
 import type { DocumentFragment } from "../nodes/DocumentFragment.ts";
-import { exposeConstants, setToStringTag } from "../events/Event.ts";
+import { exposeConstants, setToStringTag } from "../webidl-runtime.ts";
 import { argumentsRequired } from "../webidl-runtime.ts";
 import type { Node } from "../nodes/Node.ts";
 import type { NodeImpl } from "../nodes/NodeImpl.ts";

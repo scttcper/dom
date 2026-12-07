@@ -13,68 +13,26 @@ import type { Element } from "../nodes/Element.ts";
 import type { EventTarget } from "../events/EventTarget.ts";
 import { ELEMENT_NODE, F_CONNECTED, HTML_NS } from "../nodes/constants.ts";
 import { T } from "../nodes/tags.ts";
-import { treeRoot } from "../nodes/traverse.ts";
-import { removeAttribute, setAttribute } from "../nodes/attributes.ts";
+import { asciiLowercase, setAttribute } from "../nodes/attributes.ts";
+import { attrAssociatedElement, reflectElement } from "./aria-reflection.ts";
 import { contentAttr, defineAccessor, enumerated } from "./reflect.ts";
 import { hidePopover, isPopoverShowing, P_NONE, popoverState, showPopover } from "./top-layer.ts";
 import { fireAnEvent } from "../events/fire.ts";
 import { Event } from "../events/Event.ts";
-import { setToStringTag } from "../events/Event.ts";
+import { setToStringTag } from "../webidl-runtime.ts";
 import { requireArgs } from "../events/UIEvents.ts";
 import { retarget } from "../events/dispatch.ts";
-import { elementByIdInTree, formOwner, isActuallyDisabled } from "./forms/form-associated.ts";
+import { formOwner, isActuallyDisabled } from "./forms/form-associated.ts";
 import { isSubmitButton } from "./forms/form-submission.ts";
 import { inputType, I_BUTTON, I_IMAGE, I_RESET, I_SUBMIT } from "./forms/input-type.ts";
 import { isShadowIncludingInclusiveAncestor } from "./shared.ts";
 import { $impl } from "../keys.ts";
 
-type Ctor = { prototype: object };
-
-/** Explicitly set attr-associated elements (https://html.spec.whatwg.org/#explicitly-set-attr-element). */
-const explicit = new WeakMap<NodeImpl, Map<string, WeakRef<Element>>>();
-
-/** https://html.spec.whatwg.org/#attr-associated-element */
-function attrAssociated(el: NodeImpl, attr: string): NodeImpl | null {
-  // 1-2. An explicitly set element counts while it is a descendant of a shadow-including
-  // ancestor of the element (i.e. in the element's tree or an ancestor tree).
-  const ref = explicit.get(el)?.get(attr)?.deref();
-  if (ref !== undefined) {
-    const impl = ref[$impl];
-    const root = treeRoot(impl);
-    return isShadowIncludingInclusiveAncestor(root, el) ? impl : null;
-  }
-  // 3. Else the first element in the same tree with the content attribute's value as its id.
-  const id = contentAttr(el, attr);
-  return id === null ? null : elementByIdInTree(el, id);
-}
-
-/** Element-valued reflection (https://html.spec.whatwg.org/#reflecting-content-attributes-in-idl-attributes, Element?). */
-function elementReflection(C: Ctor, idl: string, content: string): void {
-  defineAccessor(
-    C,
-    idl,
-    function () {
-      const n = attrAssociated(this[$impl], content);
-      return n === null ? null : n.node;
-    },
-    function (v: Element | null) {
-      const impl = this[$impl];
-      let map = explicit.get(impl);
-      if (v === null || v === undefined) {
-        map?.delete(content);
-        removeAttribute(impl, content);
-        return;
-      }
-      if (map === undefined) explicit.set(impl, (map = new Map()));
-      setAttribute(impl, content, "");
-      map.set(content, new WeakRef(v));
-    },
-  );
-}
+type Ctor = { prototype: object; name?: string };
 
 /** PopoverTargetAttributes: popoverTargetElement, popoverTargetAction. */
 export function installPopoverInvoker(C: Ctor): void {
-  elementReflection(C, "popoverTargetElement", "popovertarget");
+  reflectElement(C, "popoverTargetElement", "popovertarget");
   enumerated(C, "popoverTargetAction=popovertargetaction", {
     keywords: ["toggle", "show", "hide"],
     missing: "toggle",
@@ -89,13 +47,13 @@ function commandState(el: NodeImpl): string {
   const v = contentAttr(el, "command");
   if (v === null) return "";
   if (v.startsWith("--")) return v;
-  const k = v.toLowerCase();
+  const k = asciiLowercase(v);
   return BUILTIN_COMMANDS.includes(k) ? k : "";
 }
 
 /** commandForElement and command on <button>. */
 export function installCommandInvoker(C: Ctor): void {
-  elementReflection(C, "commandForElement", "commandfor");
+  reflectElement(C, "commandForElement", "commandfor");
   defineAccessor(
     C,
     "command",
@@ -131,7 +89,7 @@ export function popoverTargetElement(node: NodeImpl): NodeImpl | null {
   // activation behavior returns after resetting; browsers and WPT agree for <input type=reset>).
   if (formOwner(node) !== null && (isSubmitButton(node) || isResetButton(node))) return null;
   // 4-7.
-  const popover = attrAssociated(node, "popovertarget");
+  const popover = attrAssociatedElement(node, "popovertarget");
   if (popover === null || popover.type !== ELEMENT_NODE || popoverState(popover) === P_NONE) return null;
   return popover;
 }
@@ -150,7 +108,7 @@ export function popoverTargetAttributeActivation(node: NodeImpl, eventTarget: No
   )
     return;
   // 4-5.
-  const action = (contentAttr(node, "popovertargetaction") ?? "").toLowerCase();
+  const action = asciiLowercase(contentAttr(node, "popovertargetaction") ?? "");
   const showing = isPopoverShowing(popover);
   if (action === "show" && showing) return;
   if (action === "hide" && !showing) return;
@@ -171,7 +129,7 @@ export function targetPopover(node: NodeImpl): NodeImpl | null {
   if (node.ns !== HTML_NS || node.tag !== T.button) return isButton(node) ? popoverTargetElement(node) : null;
   // 2-4.
   if (isActuallyDisabled(node)) return null;
-  const target = attrAssociated(node, "commandfor");
+  const target = attrAssociatedElement(node, "commandfor");
   if (target === null) return popoverTargetElement(node);
   // 5.
   if (formOwner(node) !== null) {
@@ -187,7 +145,8 @@ export function targetPopover(node: NodeImpl): NodeImpl | null {
 
 /** The button `type` attribute's state: "submit", "reset", "button", or "auto" (missing/invalid). */
 function buttonTypeAttrState(el: NodeImpl): string {
-  const v = contentAttr(el, "type")?.toLowerCase();
+  const raw = contentAttr(el, "type");
+  const v = raw === null ? null : asciiLowercase(raw);
   return v === "submit" || v === "reset" || v === "button" ? v : "auto";
 }
 
@@ -268,7 +227,7 @@ export function buttonInvokerActivation(button: NodeImpl, eventTarget: NodeImpl 
   // 3.3. A button with a form owner in the Auto state does nothing more.
   if (formOwner(button) !== null && buttonTypeAttrState(button) === "auto") return;
   // 4.
-  const target = attrAssociated(button, "commandfor");
+  const target = attrAssociatedElement(button, "commandfor");
   if (target === null) {
     // 6.
     popoverTargetAttributeActivation(button, eventTarget);
