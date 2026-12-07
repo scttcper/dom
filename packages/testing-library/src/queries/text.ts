@@ -3,7 +3,7 @@
 //
 // Plain matchers with the default selector and ignore list can scan elements directly.
 
-import { ELEMENT_NODE, F_HTML, firstElementChild, nextElementInTree, T, type NodeImpl } from "@ctrl/dom/internal";
+import { F_HTML, firstElementChild, nextElementInTree, T, type NodeImpl } from "@ctrl/dom/internal";
 import { wrapAllByQueryWithSuggestion, buildQueries, type GetErrorFunction } from "../query-helpers.ts";
 import { checkContainerType, implOf, NO_OPTIONS } from "../helpers.ts";
 import { isPureTextMatcher, makeNormalizer, resolveNormalizer, textMatcher, type Matcher } from "../matches.ts";
@@ -49,10 +49,10 @@ function queryAllByText(
   checkContainerType(container);
   const match = textMatcher(exact, text, resolveNormalizer(trim, collapseWhitespace, normalizer));
   const root = implOf(container);
+  const includeRoot = typeof container.matches === "function" && container.matches(selector);
   if (selector === "*" && isScriptStyleIgnore(ignore) && !normalizer && isPureTextMatcher(text)) {
     const out: any[] = [];
-    if (root.type === ELEMENT_NODE && !isScriptOrStyle(root) && match(getNodeTextImpl(root), root.node))
-      out.push(root.node);
+    if (includeRoot && !isScriptOrStyle(root) && match(getNodeTextImpl(root), root.node)) out.push(root.node);
     for (let n = firstElementChild(root); n !== null; n = nextElementInTree(n, root)) {
       if (!isScriptOrStyle(n) && match(getNodeTextImpl(n), n.node)) out.push(n.node);
     }
@@ -60,7 +60,6 @@ function queryAllByText(
   }
   // Match the selector relative to the container. Upstream filters ignored nodes before any
   // matcher or normalizer runs, so callbacks may detach or reclassify later candidates.
-  const includeRoot = root.type === ELEMENT_NODE && container.matches(selector);
   const candidates = Array.from<Element>(container.querySelectorAll(selector));
   if (includeRoot) candidates.unshift(container);
   const eligible = ignore ? candidates.filter((node) => !node.matches(ignore as string)) : candidates;

@@ -162,6 +162,14 @@ describe("ByText — https://github.com/testing-library/dom-testing-library/blob
         return [matched, l.queryAllByText(c, /./, options)];
       },
     },
+    {
+      name: "a container without a callable matches still searches its descendants",
+      html: "Hello<span>Hello</span>",
+      run: (l, c) => {
+        Object.defineProperty(c, "matches", { value: undefined });
+        return [l.queryAllByText(c, "Hello"), l.queryAllByText(c, "Hello", { selector: "span" })];
+      },
+    },
     { name: "selector", html: FORM, run: (l, c) => l.getAllByText(c, /./, { selector: "li" }) },
     {
       name: "ignore false includes script",
