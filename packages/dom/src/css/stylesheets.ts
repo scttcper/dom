@@ -10,6 +10,7 @@ import type { Document } from "../nodes/Document.ts";
 import type { Element } from "../nodes/Element.ts";
 import type { NodeImpl } from "../nodes/NodeImpl.ts";
 import { DOCUMENT_NODE, F_SHADOW_ROOT } from "../nodes/constants.ts";
+import { treeRoot } from "../nodes/traverse.ts";
 import { compareTreeOrder } from "../nodes/traverse.ts";
 import { CSSStyleSheet, StyleSheetList } from "./cssom.ts";
 import { ShadowAttributeNames, type ShadowAttributeUses } from "./style-deps.ts";
@@ -240,12 +241,7 @@ export function discardSheetRuleIndexes(sheet: CSSStyleSheet): void {
   }
 }
 
-/** Top of the (shadow-scoped) tree containing `n`. */
-export function treeTop(n: NodeImpl): NodeImpl {
-  let p = n;
-  while (p.parent !== null) p = p.parent;
-  return p;
-}
+export const treeTop = treeRoot;
 
 /** Is `top` a tree root whose sheets apply (a document, or a shadow root)? */
 export function isStyleRoot(top: NodeImpl): boolean {

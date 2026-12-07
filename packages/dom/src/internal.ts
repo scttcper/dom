@@ -223,17 +223,11 @@ export {
 export { listOfOptions } from "./html/forms/collections.ts";
 export { implicitSubmission, constructEntryList, defaultButton, isSubmitButton } from "./html/forms/form-submission.ts";
 export {
-  isEditable as isEditableControl,
-  supportsSelection,
-  hasUIValue,
   getUIValue,
   setUIValue,
   clearUIValue,
   getUISelection,
   setUISelection,
-  setFilesFromUI,
-  setOptionSelectedFromUI,
-  setCheckedFromUI,
   type UISelection,
 } from "./html/forms/ui.ts";
 

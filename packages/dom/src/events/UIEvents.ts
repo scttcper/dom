@@ -13,7 +13,7 @@
 // it does in browsers and `Object.defineProperty(event, ...)` (Testing Library) still works.
 // No layout: pageX/offsetX mirror clientX like jsdom (docs/deviations.md).
 
-import { argumentsRequired, exposeMembers } from "../webidl-runtime.ts";
+import { argumentsRequired, exposeConstants, exposeMembers, setToStringTag } from "../webidl-runtime.ts";
 import {
   EF_BUBBLES,
   EF_CANCELABLE,
@@ -24,11 +24,9 @@ import {
   EF_TOUCH_EVENT,
   Event,
   FAST_INIT,
-  exposeConstants,
   initializeEvent,
   isInternalConstruct,
   setFastEventFlags,
-  setToStringTag,
   withInternalConstruct as withConstruct,
 } from "./Event.ts";
 import type { EventTarget } from "./EventTarget.ts";

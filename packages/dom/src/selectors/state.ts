@@ -25,11 +25,10 @@ import {
 import type { NodeImpl } from "../nodes/NodeImpl.ts";
 import { T } from "../nodes/tags.ts";
 import { attr, asciiLowercase, findAttributeByNamespace } from "../nodes/attributes.ts";
-import { nextInTree, nextSkippingChildren } from "../nodes/traverse.ts";
+import { nextInTree, nextSkippingChildren, shadowHostImpl } from "../nodes/traverse.ts";
 // The <input type> table only (it imports no element classes, see above).
 import { INPUT_TYPE_NAMES, inputType } from "../html/forms/input-type.ts";
-import {} from "./index.ts";
-import { $host, $impl, $url } from "../keys.ts";
+import { $impl, $url } from "../keys.ts";
 
 export type Predicate = (el: NodeImpl) => boolean;
 
@@ -60,10 +59,7 @@ export function setActiveTarget(el: NodeImpl | null): void {
 }
 
 /** Host element of a shadow root impl, or null. */
-export function shadowHost(sr: NodeImpl): NodeImpl | null {
-  const host = wrapperProp(sr, $host) as { [$impl]: NodeImpl } | null | undefined;
-  return host === null || host === undefined ? null : host[$impl];
-}
+export const shadowHost = shadowHostImpl;
 
 /** Parent in the flat tree approximation: parent element, or the host of a shadow root. */
 export function parentOrHost(n: NodeImpl): NodeImpl | null {

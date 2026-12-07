@@ -49,7 +49,8 @@ import { T, tagId } from "./tags.ts";
 import type { NodeList } from "../collections/NodeList.ts";
 import { NameNodeList } from "../html/forms/collections.ts";
 import type { ElementCreationOptions } from "../webidl.ts";
-import { setToStringTag, type Event } from "../events/Event.ts";
+import { setToStringTag } from "../webidl-runtime.ts";
+import type { Event } from "../events/Event.ts";
 import { createEvent } from "../events/createEvent.ts";
 import { parseDocument } from "../parser/index.ts";
 import {

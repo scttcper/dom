@@ -869,10 +869,7 @@ export class Window extends EventTarget {
    * it closed (like jsdom's/happy-dom's `window.close()`; docs/deviations.md). Test
    * environments call this on teardown.
    */
-  close(): void {
-    if (this == null || this[$closed] === undefined) return receiver(this, "close").close();
-    if (this[$closed]) return;
-    this[$closed] = true;
+  _clearPendingWork(): void {
     clearTimers(this);
     const tasks = this[$tasks];
     if (tasks !== null) {
@@ -883,6 +880,13 @@ export class Window extends EventTarget {
     this[$runningFrame] = null;
     this[$frameTask] = null;
     this[$idleCallbacks] = null;
+  }
+
+  close(): void {
+    if (this == null || this[$closed] === undefined) return receiver(this, "close").close();
+    if (this[$closed]) return;
+    this[$closed] = true;
+    this._clearPendingWork();
     this[$mediaQueryLists]?.clear();
     this[$mediaQueryLists] = null;
     this[$shed]?.leave();

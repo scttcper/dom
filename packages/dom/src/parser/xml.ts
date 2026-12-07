@@ -13,6 +13,7 @@
 
 import { ELEMENT_NODE, HTML_NS, XMLNS_NS, XML_NS } from "../nodes/constants.ts";
 import type { Document } from "../nodes/Document.ts";
+import { normalizeNewlines } from "./tokenizer.ts";
 import type { NodeImpl } from "../nodes/NodeImpl.ts";
 import { createElementImpl } from "../nodes/create.ts";
 import { append, appendDetached } from "../nodes/tree.ts";
@@ -88,7 +89,7 @@ class XMLParser {
 
   constructor(src: string, doc: Document) {
     // https://www.w3.org/TR/xml/#sec-line-ends
-    this.src = src.replace(/\r\n?/g, "\n");
+    this.src = normalizeNewlines(src);
     this.pos = 0;
     this.doc = doc;
     this.entities = new Map();

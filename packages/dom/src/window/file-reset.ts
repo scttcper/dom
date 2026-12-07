@@ -23,18 +23,8 @@
 import type { Element } from "../nodes/Element.ts";
 import { clearActiveClockTimers } from "./clock.ts";
 import { currentWindowOrNull } from "./current.ts";
-import { clearTimers } from "./timers.ts";
 import type { Window } from "./Window.ts";
-import {
-  $cookieJar,
-  $entries,
-  $frameCallbacks,
-  $frameTask,
-  $idleCallbacks,
-  $index,
-  $runningFrame,
-  $tasks,
-} from "../keys.ts";
+import { $cookieJar, $entries, $index } from "../keys.ts";
 
 /**
  * What a testing library does around tests, for a runner hook to call. A library registers these
@@ -101,16 +91,7 @@ export function resetWindowBetweenFiles(window: Window): void {
 
   // Timers on the clock the file's globals use, then what the window scheduled itself.
   clearActiveClockTimers();
-  clearTimers(window);
-  const tasks = window[$tasks];
-  if (tasks !== null) {
-    for (const task of tasks) task.clear(task.handle as never);
-    tasks.clear();
-  }
-  window[$frameCallbacks] = null;
-  window[$runningFrame] = null;
-  window[$frameTask] = null;
-  window[$idleCallbacks] = null;
+  window._clearPendingWork();
 
   const document = window.document;
   document.getSelection()?.removeAllRanges();

@@ -20,7 +20,7 @@ import { reportNotImplemented, stubbedMethod } from "../../window/not-implemente
 const SUBMIT_NOT_IMPLEMENTED = stubbedMethod("HTMLFormElement", "submit");
 import { rememberName, type PastName } from "./past-names.ts";
 import { reflectActionURL } from "./common.ts";
-import { formControls, type FormControlsSnapshot } from "./form-associated.ts";
+import { formControls, formOwner, type FormControlsSnapshot } from "./form-associated.ts";
 import {
   createFormControlsCollection,
   namedControl,
@@ -152,7 +152,7 @@ export class HTMLFormElement extends HTMLElement {
           "Failed to execute 'requestSubmit' on 'HTMLFormElement': The specified element is not a submit button.",
         );
       }
-      if ((submitter as unknown as { form: Element | null }).form !== this) {
+      if (formOwner(impl) !== this[$impl]) {
         throw new DOMException(
           "Failed to execute 'requestSubmit' on 'HTMLFormElement': The specified element is not owned by this form element.",
           "NotFoundError",

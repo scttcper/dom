@@ -353,12 +353,14 @@ export class VirtualClock {
     if (this.hostDue === record.due && first !== undefined) this.hostDue = first.due;
   }
 
-  /** Pop and invoke the earliest heap timer without queuing a continuation immediate. */
-  fireTop(): void {
-    const first = this.heap[0]!;
+  /** Pop `first` from the heap, advance skipped time if needed, and reschedule or complete it. */
+  private dequeueTop(first: TimerRecord): void {
+    // While skipping, a timer run up to 1 ms early moves the clock to its due time, so a
+    // callback never sees less time elapsed than its delay.
     if (this.skip && first.due > this.now()) this.skipped += first.due - this.now();
     this.pop();
     if (first.repeat) {
+      // Node re-arms an interval one period after this run, not after its missed deadline.
       first.due = this.now() + first.delay;
       first.seq = this.seq++;
       this.push(first);
@@ -366,6 +368,12 @@ export class VirtualClock {
       this.complete(first);
       if (first.ref) this.refCount--;
     }
+  }
+
+  /** Pop and invoke the earliest heap timer without queuing a continuation immediate. */
+  fireTop(): void {
+    const first = this.heap[0]!;
+    this.dequeueTop(first);
     this.armHost();
     first.invoke();
   }
@@ -582,21 +590,7 @@ export class VirtualClock {
       this.armHost();
       return;
     }
-    // While skipping, a timer run up to 1 ms early (the host timer's ms granularity, or the
-    // continuation below) moves the clock to its due time, so a callback never sees less time
-    // elapsed than its delay.
-    if (this.skip && first.due > this.now()) this.skipped += first.due - this.now();
-    this.pop();
-    if (first.repeat) {
-      // Node re-arms an interval one period after this run, not after its missed deadline: a
-      // stalled interval does not fire back to back to catch up.
-      first.due = this.now() + first.delay;
-      first.seq = this.seq++;
-      this.push(first);
-    } else {
-      this.complete(first);
-      if (first.ref) this.refCount--;
-    }
+    this.dequeueTop(first);
     const next = this.heap[0];
     // Only a skipping clock runs the next timer up to 1 ms early: in real time that would
     // shorten every hop of a chain of 1 ms timers.

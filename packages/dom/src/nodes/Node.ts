@@ -32,20 +32,27 @@ import { UPPER_TAG_NAMES } from "./tags.ts";
 import type { Document } from "./Document.ts";
 import type { Element } from "./Element.ts";
 import { NodeImpl } from "./NodeImpl.ts";
-import { isInclusiveAncestor, nextInTree, nextSkippingChildren, relativeTreePosition, treeRoot } from "./traverse.ts";
+import {
+  isInclusiveAncestor,
+  nextInTree,
+  nextSkippingChildren,
+  relativeTreePosition,
+  shadowIncludingRoot,
+  treeRoot,
+} from "./traverse.ts";
 import { preInsert, preRemove, replace, replaceAll } from "./tree.ts";
 import { cloneNode, isEqualNode } from "./clone.ts";
 import { NodeList } from "../collections/NodeList.ts";
 import type { GetRootNodeOptions } from "../webidl.ts";
-import { exposeConstants, type Event } from "../events/Event.ts";
+import type { Event } from "../events/Event.ts";
 import { remove } from "./tree.ts";
 import { replaceData } from "./character-data.ts";
 import { liveRangeCount, rangesNormalizeMerge } from "../traversal/live.ts";
 import { nodeGetTheParent } from "../events/dispatch.ts";
 import { inspectNode } from "./inspect.ts";
-import { argumentsRequired } from "../webidl-runtime.ts";
+import { argumentsRequired, exposeConstants } from "../webidl-runtime.ts";
 import { XML_NS, XMLNS_NS } from "./constants.ts";
-import { $childNodes, $host, $impl, $owner, $record } from "../keys.ts";
+import { $childNodes, $impl, $owner, $record } from "../keys.ts";
 import { F_STYLE_DIRTY } from "./constants.ts";
 import { changeAttribute, syncStyleAttribute } from "./attributes.ts";
 import type { AttrRecord } from "./NodeImpl.ts";
@@ -154,14 +161,7 @@ export abstract class Node extends EventTarget {
 
   /** https://dom.spec.whatwg.org/#dom-node-getrootnode */
   getRootNode(options?: GetRootNodeOptions): Node {
-    let root = treeRoot(this[$impl]);
-    if (options?.composed) {
-      // Shadow-including root: https://dom.spec.whatwg.org/#concept-shadow-including-root
-      while ((root.flags & F_SHADOW_ROOT) !== 0) {
-        const host = (root.node as unknown as { [$host]: Element })[$host];
-        root = treeRoot(host[$impl]);
-      }
-    }
+    const root = options?.composed ? shadowIncludingRoot(this[$impl]) : treeRoot(this[$impl]);
     return root.node;
   }
 

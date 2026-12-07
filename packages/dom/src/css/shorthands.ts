@@ -409,7 +409,6 @@ function parseBackgroundLayer(parts: Comp[], final: boolean): string[] | null {
   return vals;
 }
 
-const SYSTEM_FONTS = new Set(["caption", "icon", "menu", "message-box", "small-caption", "status-bar"]);
 const FONT_STYLE = new Set(["italic", "oblique"]);
 const FONT_VARIANT = new Set(["small-caps"]);
 const FONT_WEIGHT = new Set(["bold", "bolder", "lighter"]);
@@ -428,7 +427,6 @@ const FONT_STRETCH = new Set([
 function expandFont(value: string): string[] | null {
   const parts = items(value);
   if (parts === null || parts.length < 2) return null;
-  if (parts.length === 1 && parts[0].type === TK_IDENT && SYSTEM_FONTS.has(parts[0].lower)) return null;
   let style = "";
   let variant = "";
   let weight = "";

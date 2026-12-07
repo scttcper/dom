@@ -19,7 +19,7 @@ import { contentAttr, defineAccessor, enumerated } from "./reflect.ts";
 import { hidePopover, isPopoverShowing, P_NONE, popoverState, showPopover } from "./top-layer.ts";
 import { fireAnEvent } from "../events/fire.ts";
 import { Event } from "../events/Event.ts";
-import { setToStringTag } from "../events/Event.ts";
+import { setToStringTag } from "../webidl-runtime.ts";
 import { requireArgs } from "../events/UIEvents.ts";
 import { retarget } from "../events/dispatch.ts";
 import { formOwner, isActuallyDisabled } from "./forms/form-associated.ts";

@@ -23,6 +23,7 @@ import {
   XML_NS,
 } from "../nodes/constants.ts";
 import type { NodeImpl } from "../nodes/NodeImpl.ts";
+import { isXMLName } from "../nodes/names.ts";
 import { syncStyleAttribute } from "../nodes/attributes.ts";
 import { T } from "../nodes/tags.ts";
 import {
@@ -252,7 +253,7 @@ function runHtml(node: NodeImpl, serializable: boolean, roots: readonly unknown[
 
 /** Is `node`'s node document an HTML document? */
 function inHTMLDocument(node: NodeImpl): boolean {
-  return (node.doc as unknown as { [$isHTML]: boolean })[$isHTML];
+  return node.doc[$isHTML];
 }
 
 /**
@@ -354,22 +355,6 @@ function hasInvalidXmlChars(s: string): boolean {
   return false;
 }
 
-function isNameStart(c: number): boolean {
-  return (
-    (c >= 97 && c <= 122) || (c >= 65 && c <= 90) || c === 58 || c === 95 || (c >= 0xc0 && c !== 0xd7 && c !== 0xf7)
-  );
-}
-
-/** XML `Name` production (approximation over UTF-16 code units). */
-function isXmlName(s: string): boolean {
-  if (s.length === 0 || !isNameStart(s.charCodeAt(0))) return false;
-  for (let i = 1; i < s.length; i++) {
-    const c = s.charCodeAt(i);
-    if (!(isNameStart(c) || (c >= 48 && c <= 57) || c === 45 || c === 46 || c === 0xb7)) return false;
-  }
-  return true;
-}
-
 /** XML escaping of `&`, `<` and `>`, and in an attribute value (`attr`) also `"`, tab, LF and CR. */
 function escapeXml(s: string, attr: boolean): string {
   let out = "";
@@ -406,12 +391,6 @@ function prefixBound(map: PrefixMap, prefix: string): boolean {
   for (const list of map.values()) if (list.includes(prefix)) return true;
   return false;
 }
-
-// oxfmt-ignore
-const XML_VOID = new Set([
-  "area", "base", "basefont", "bgsound", "br", "col", "embed", "frame", "hr", "img", "input", "keygen", "link",
-  "menuitem", "meta", "param", "source", "track", "wbr",
-]);
 
 /** https://w3c.github.io/DOM-Parsing/#dfn-recording-the-namespace-information */
 function recordNamespaceInformation(el: NodeImpl, map: PrefixMap, localPrefixes: Map<string, string>): string | null {
@@ -496,7 +475,7 @@ function serializeAttributes(
     }
     result += " ";
     if (candidate !== null) result += candidate + ":";
-    if (rwf && (a.localName.includes(":") || !isXmlName(a.localName) || (a.localName === "xmlns" && attrNs === null))) {
+    if (rwf && (a.localName.includes(":") || !isXMLName(a.localName))) {
       invalid("invalid attribute name");
     }
     result += a.localName + '="' + serializeAttrValue(a.value, rwf) + '"';
@@ -512,7 +491,7 @@ function serializeElementXML(
   rwf: boolean,
 ): string {
   const localName = el.name;
-  if (rwf && (localName.includes(":") || !isXmlName(localName))) invalid("invalid element name");
+  if (rwf && (localName.includes(":") || !isXMLName(localName))) invalid("invalid element name");
   let markup = "<";
   let qualifiedName = "";
   let skipEndTag = false;
@@ -558,7 +537,7 @@ function serializeElementXML(
   markup += serializeAttributes(el, map, index, localPrefixes, ignoreNsDefinition, rwf);
   const isTemplate = ns === HTML_NS && localName === "template";
   const children = isTemplate ? templateContentsOf(el) : el;
-  if (ns === HTML_NS && children.first === null && XML_VOID.has(localName)) {
+  if (ns === HTML_NS && children.first === null && (isVoidTag(el.tag) || el.tag === T.menuitem)) {
     markup += " /";
     skipEndTag = true;
   } else if (ns !== HTML_NS && children.first === null) {

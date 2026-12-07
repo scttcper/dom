@@ -44,13 +44,12 @@ import type { Attr } from "./Attr.ts";
 import { attrNode, removeAttributeNode, setAttributeNode } from "./attr-nodes.ts";
 import { validateAndExtract } from "./names.ts";
 import type { DOMRect, DOMRectList } from "../window/geometry.ts";
-import { _shadowRootAttached, assignedSlot as slotOf, assignedSlotForEventPath } from "./slots.ts";
+import { _shadowRootAttached, assignedSlotForEventPath, openAssignedSlot } from "./slots.ts";
 import { setAssignedSlotLookup } from "../events/dispatch.ts";
 import type { CSSStyleDeclaration } from "../css/CSSStyleDeclaration.ts";
 import type { ShadowRootInit } from "../webidl.ts";
 import {
   $tableCollapseTagSeen,
-  $shadowSeen,
   $attributes,
   $children,
   $classList,
@@ -431,12 +430,7 @@ export class Element extends Node {
 
   /** https://dom.spec.whatwg.org/#dom-slotable-assignedslot */
   get assignedSlot(): Element | null {
-    if (!this[$impl].doc[$shadowSeen]) return null;
-    const slot = slotOf(this[$impl]);
-    if (slot === null) return null;
-    const host = this[$impl].parent;
-    const shadow = host === null || (host.flags & F_HAS_SHADOW) === 0 ? null : (host.node as Element)[$shadowRoot];
-    return shadow != null && shadow.mode === "open" ? (slot.node as Element) : null;
+    return (openAssignedSlot(this[$impl])?.node as Element | undefined) ?? null;
   }
 
   // --- hooks for subclasses (see constants.ts F_*_HOOK) -----------------------------------

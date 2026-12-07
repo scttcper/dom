@@ -15,7 +15,7 @@ import {
   removeTransientRegistrations,
 } from "./queue.ts";
 import { $callback, $transients, $id, $impl, $nodes, $records } from "../keys.ts";
-import { setToStringTag } from "../events/Event.ts";
+import { setToStringTag } from "../webidl-runtime.ts";
 
 export interface MutationObserverInit {
   childList?: boolean;

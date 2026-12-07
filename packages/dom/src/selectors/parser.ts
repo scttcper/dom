@@ -527,17 +527,6 @@ export class SelectorParser {
     return list;
   }
 
-  /** <relative-selector-list> at top level (e.g. for @scope/nesting consumers). */
-  parseRelativeSelectorList(): SelectorList | null {
-    const list = this.parseComplexList(IN_HAS | NO_PSEUDO_ELEMENTS, true);
-    if (list === null) return null;
-    if (this.peekType() !== TK_EOF) {
-      this.fail("unexpected token");
-      return null;
-    }
-    return list;
-  }
-
   /** Comma-separated complex (or relative) selectors; stops before `)` or EOF. Unforgiving. */
   parseComplexList(ctx: number, relative: boolean): SelectorList | null {
     const list = new SelectorList();

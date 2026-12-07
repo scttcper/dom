@@ -18,6 +18,7 @@ import type { NodeImpl } from "../nodes/NodeImpl.ts";
 import { connectingRoot } from "../nodes/tree.ts";
 import { attr, classTokensFromValue, isAsciiWhitespace, prefixFlag, syncStyleAttribute } from "../nodes/attributes.ts";
 import { NodeList } from "../collections/NodeList.ts";
+import { treeRoot } from "../nodes/traverse.ts";
 import { OP_EQUALS, SelectorParser } from "./parser.ts";
 import {
   type CList,
@@ -190,7 +191,7 @@ function attrMatch(el: NodeImpl, t: Test, exists: boolean): boolean {
   if (!exists && (el.flags & F_STYLE_DIRTY) !== 0 && name === "style") syncStyleAttribute(el);
   for (let i = 0; i < attrs.length; i++) {
     const a = attrs[i];
-    if (a.localName === name && a.ns === null) return exists || a.value === t.value;
+    if (a.localName === name && (a.rare === null || a.rare.ns === null)) return exists || a.value === t.value;
   }
   return false;
 }
@@ -338,11 +339,7 @@ export function indexedDescendantById(root: NodeImpl, id: string): NodeImpl | nu
  */
 function idRootFor(root: NodeImpl, id: string): NodeImpl | null {
   if ((root.flags & F_CONNECTED) === 0 || isQuirks(root) || connectingRoot() !== null) return root;
-  if (root.type !== DOCUMENT_NODE) {
-    let top = root;
-    while (top.parent !== null) top = top.parent;
-    if (top.type !== DOCUMENT_NODE) return root;
-  }
+  if (root.type !== DOCUMENT_NODE && treeRoot(root).type !== DOCUMENT_NODE) return root;
   const ids = root.doc._idIndex();
   const found = ids.get(id);
   if (found === undefined) return null;

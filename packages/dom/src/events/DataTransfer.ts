@@ -7,9 +7,8 @@
 // DataTransfer objects). `getAsString` invokes its callback in a microtask instead of a task
 // so it also completes under fake timers (docs/deviations.md).
 
-import { createFileList, type FileList } from "../html/forms/FileList.ts";
-import { argumentsRequired, defineHidden, exposeMembers } from "../webidl-runtime.ts";
-import { setToStringTag } from "./Event.ts";
+import { createFileList, type FileList } from "../window/FileList.ts";
+import { argumentsRequired, defineHidden, exposeMembers, setToStringTag } from "../webidl-runtime.ts";
 import { asciiLowercase } from "../nodes/attributes.ts";
 import {
   $data,

@@ -32,10 +32,11 @@ import {
   TK_STRING,
   TK_URL,
   TK_WHITESPACE,
+  isIdentChar,
+  isIdentStart,
 } from "./tokenizer.ts";
 import { asciiLowercase } from "../nodes/attributes.ts";
 import { normalizeColor } from "./colors.ts";
-import { isIdentChar, isIdentStart } from "./tokenizer.ts";
 import { serializeString } from "../selectors/serialize.ts";
 
 // --- components ---------------------------------------------------------------------------

@@ -9,7 +9,7 @@
 // HTMLSlotElement (html agent) implements assignedNodes()/assignedElements()/assign() on top of
 // the exported functions; `Element.assignedSlot` / `Text.assignedSlot` use `findSlot`.
 
-import { DOCUMENT_FRAGMENT_NODE, ELEMENT_NODE, F_HAS_SHADOW, F_SHADOW_ROOT, HTML_NS, TEXT_NODE } from "./constants.ts";
+import { ELEMENT_NODE, F_HAS_SHADOW, F_SHADOW_ROOT, HTML_NS, TEXT_NODE } from "./constants.ts";
 import type { NodeImpl } from "./NodeImpl.ts";
 import type { Element } from "./Element.ts";
 import type { ShadowRoot } from "./ShadowRoot.ts";
@@ -285,6 +285,17 @@ export function assignedSlot(n: NodeImpl): NodeImpl | null {
   return assignedSlotOf.get(n) ?? null;
 }
 
+/** https://dom.spec.whatwg.org/#dom-slotable-assignedslot — assigned slot only when its shadow root is open. */
+export function openAssignedSlot(n: NodeImpl): NodeImpl | null {
+  if (!n.doc[$shadowSeen]) return null;
+  const slot = assignedSlotOf.get(n);
+  if (slot === undefined) return null;
+  const host = n.parent;
+  if (host === null || (host.flags & F_HAS_SHADOW) === 0) return null;
+  const shadow = (host.node as unknown as { [$shadowRoot]?: { mode?: string } | null })[$shadowRoot];
+  return shadow != null && shadow.mode === "open" ? slot : null;
+}
+
 /** https://html.spec.whatwg.org/#dom-slot-assignednodes */
 export function assignedNodes(slot: NodeImpl, flatten: boolean): NodeImpl[] {
   if (!flatten) return (assignedNodesOf.get(slot) ?? EMPTY).slice();
@@ -348,8 +359,4 @@ export function assignedSlotForEventPath(n: NodeImpl): NodeImpl | null {
   const p = n.parent;
   if (p === null || (p.flags & F_HAS_SHADOW) === 0) return null;
   return assignedSlotOf.get(n) ?? null;
-}
-
-export function isShadowRootImpl(n: NodeImpl): boolean {
-  return n.type === DOCUMENT_FRAGMENT_NODE && (n.flags & F_SHADOW_ROOT) !== 0;
 }

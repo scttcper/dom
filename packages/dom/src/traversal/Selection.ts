@@ -7,11 +7,10 @@
 // (https://w3c.github.io/selection-api/#selectionchange-event), like jsdom; mutations of the
 // associated range itself do not schedule one.
 
-import { F_SHADOW_ROOT } from "../nodes/constants.ts";
 import type { Document } from "../nodes/Document.ts";
 import type { Node } from "../nodes/Node.ts";
 import type { NodeImpl } from "../nodes/NodeImpl.ts";
-import { treeRoot } from "../nodes/traverse.ts";
+import { shadowIncludingRoot, treeRoot } from "../nodes/traverse.ts";
 import { fireAnEvent } from "../events/fire.ts";
 // A user agent task on Node's own timer, not the (possibly faked or spied-on) global one: like
 // jsdom's internal task queue, selectionchange tasks are invisible to fake timers and setTimeout
@@ -20,8 +19,8 @@ import { queueUserAgentTask } from "../window/clock.ts";
 import type { EventTarget } from "../events/EventTarget.ts";
 import { refileRange, retireLiveRange } from "./live.ts";
 import { Range, StaticRange, checkBoundary, compareBoundaryPoints, nodeLength, toNodeImpl } from "./Range.ts";
-import { $ec, $eo, $host, $impl, $sc, $so } from "../keys.ts";
-import { setToStringTag } from "../events/Event.ts";
+import { $ec, $eo, $impl, $sc, $so } from "../keys.ts";
+import { setToStringTag } from "../webidl-runtime.ts";
 import { argumentsRequired } from "../webidl-runtime.ts";
 
 const DIR_NONE = 0;
@@ -57,13 +56,7 @@ export class Selection {
 
   /** Whether the selection's document is a shadow-including inclusive ancestor of `n`. */
   #inDocument(n: NodeImpl): boolean {
-    let root = treeRoot(n);
-    while ((root.flags & F_SHADOW_ROOT) !== 0) {
-      const host = (root.node as unknown as { [$host]: { [$impl]: NodeImpl } | null })[$host];
-      if (host === null) return false;
-      root = treeRoot(host[$impl]);
-    }
-    return root === this.#doc[$impl];
+    return shadowIncludingRoot(n) === this.#doc[$impl];
   }
 
   #setNewRange(sc: NodeImpl, so: number, ec: NodeImpl, eo: number, direction: number): void {

@@ -65,6 +65,34 @@ export function defineConstants(ctor: Ctor, constants: Readonly<Record<string, n
   }
 }
 
+/**
+ * Copies an interface's own upper-case static constant fields to its prototype and locks both
+ * sides as non-writable, enumerable, non-configurable WebIDL constants.
+ */
+export function exposeConstants(ctor: Ctor): void {
+  for (const key of Object.getOwnPropertyNames(ctor)) {
+    if (/^[A-Z_]+$/.test(key)) {
+      const d = {
+        value: (ctor as Record<string, unknown>)[key],
+        writable: false,
+        enumerable: true,
+        configurable: false,
+      };
+      Object.defineProperty(ctor, key, d);
+      Object.defineProperty(ctor.prototype, key, d);
+    }
+  }
+}
+
+/**
+ * @@toStringTag on the prototype (https://webidl.spec.whatwg.org/#dfn-class-string), plus
+ * optional constructor `length` (https://webidl.spec.whatwg.org/#es-interface-call).
+ */
+export function setToStringTag(ctor: Ctor & { name: string }, requiredArgs?: number): void {
+  Object.defineProperty(ctor.prototype, Symbol.toStringTag, { value: ctor.name, configurable: true });
+  if (requiredArgs !== undefined) setLength(ctor as unknown as Function, requiredArgs);
+}
+
 const nativeDefineProperty = Object.defineProperty;
 
 function setLength(fn: Function, length: number): void {
