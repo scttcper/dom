@@ -1,9 +1,11 @@
 import { defineProject } from "vitest/config";
+import { fastForks } from "vitest-pool-fastforks";
 import { ctrlDom } from "@ctrl/dom/vitest";
 
 export default defineProject({
   plugins: [ctrlDom({ testingLibrary: false })],
   test: {
+    pool: fastForks(),
     name: "@ctrl/dom/vitest-environment",
     include: ["test/**/*.test.{ts,tsx}", "src/**/*.test.{ts,tsx}"],
     // Tests opt into the environment per file (`// @vitest-environment ctrl-dom`).

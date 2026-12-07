@@ -1,4 +1,5 @@
 import { defineProject } from "vitest/config";
+import { fastForks } from "vitest-pool-fastforks";
 import { ctrlDom } from "@ctrl/dom/vitest";
 
 // Leak suite: proves windows, documents, nodes, React roots and testing-library state are
@@ -7,6 +8,7 @@ import { ctrlDom } from "@ctrl/dom/vitest";
 export default defineProject({
   plugins: [ctrlDom({ testingLibrary: false })],
   test: {
+    pool: fastForks(),
     name: "compat:leaks",
     include: ["test/leaks/**/*.test.{ts,tsx}"],
     environment: "node",

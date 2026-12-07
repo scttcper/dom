@@ -1,9 +1,11 @@
 import { defineProject } from "vitest/config";
+import { fastForks } from "vitest-pool-fastforks";
 import { ctrlDom } from "@ctrl/dom/vitest";
 
 export default defineProject({
   plugins: [ctrlDom({ testingLibrary: false })],
   test: {
+    pool: fastForks(),
     name: "@ctrl/dom/testing-library",
     // Ported upstream tests stay JavaScript (test/upstream/*.test.js) to keep them diffable
     // against https://github.com/testing-library/dom-testing-library/tree/main/src/__tests__.
