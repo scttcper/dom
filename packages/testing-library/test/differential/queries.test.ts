@@ -465,21 +465,6 @@ describe("other queries", () => {
       html: `<i data-testid="a1"></i><i data-testid="a2"></i>`,
       run: (l, c) => l.getAllByTestId(c, /a\d/),
     },
-    {
-      name: "snapshots elements by attribute and reads their current values during matching",
-      html: '<i data-testid="first"></i><i data-testid="second"></i><i></i>',
-      run: (l, c) => {
-        const matched = l.queryAllByTestId(c, (value, node) => {
-          if (value === "first") {
-            node!.remove();
-            c.firstElementChild.setAttribute("data-testid", "updated");
-            c.lastElementChild.setAttribute("data-testid", "new");
-          }
-          return value !== "second";
-        });
-        return [matched, l.queryAllByTestId(c, /./)];
-      },
-    },
     { name: "test id missing", html: FORM, run: (l, c) => l.getByTestId(c, "nope") },
     {
       name: "test id multiple",

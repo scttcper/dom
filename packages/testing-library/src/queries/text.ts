@@ -1,12 +1,13 @@
 // Port of @testing-library/dom src/queries/text.ts (MIT).
 // https://github.com/testing-library/dom-testing-library/blob/main/src/queries/text.ts
 //
-// Plain matchers with the default selector and ignore list can scan elements directly.
+// With the default `selector` ('*') and `ignore` ('script, style') the query is a single
+// NodeImpl walk; other values use `querySelectorAll` relative to the container, like upstream.
 
 import { F_HTML, firstElementChild, nextElementInTree, T, type NodeImpl } from "@ctrl/dom/internal";
 import { wrapAllByQueryWithSuggestion, buildQueries, type GetErrorFunction } from "../query-helpers.ts";
 import { checkContainerType, implOf, NO_OPTIONS } from "../helpers.ts";
-import { isPureTextMatcher, makeNormalizer, resolveNormalizer, textMatcher, type Matcher } from "../matches.ts";
+import { makeNormalizer, resolveNormalizer, textMatcher, type Matcher } from "../matches.ts";
 import { getNodeTextImpl } from "../get-node-text.ts";
 import { getConfig } from "../config.ts";
 import { envDebugFormat } from "../agent-debug.ts";
@@ -50,7 +51,9 @@ function queryAllByText(
   const match = textMatcher(exact, text, resolveNormalizer(trim, collapseWhitespace, normalizer));
   const root = implOf(container);
   const includeRoot = typeof container.matches === "function" && container.matches(selector);
-  if (selector === "*" && isScriptStyleIgnore(ignore) && !normalizer && isPureTextMatcher(text)) {
+  if (selector === "*" && isScriptStyleIgnore(ignore)) {
+    // Ours: one walk with the matcher run inline. Upstream collects the candidates first; the
+    // results differ only if a matcher or normalizer edits the tree (docs/deviations.md).
     const out: any[] = [];
     if (includeRoot && !isScriptOrStyle(root) && match(getNodeTextImpl(root), root.node)) out.push(root.node);
     for (let n = firstElementChild(root); n !== null; n = nextElementInTree(n, root)) {

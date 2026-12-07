@@ -18,7 +18,7 @@ import {
   type SpanContext,
 } from "@ctrl/dom/internal";
 import { getSuggestedQuery, type Variant } from "./suggestions.ts";
-import { isPureTextMatcher, resolveNormalizer, textMatcher, type Matcher, type MatcherOptions } from "./matches.ts";
+import { resolveNormalizer, textMatcher, type Matcher, type MatcherOptions } from "./matches.ts";
 import { waitForInSpan } from "./wait-for.ts";
 import { getConfig } from "./config.ts";
 import { implOf, NO_OPTIONS } from "./helpers.ts";
@@ -47,15 +47,12 @@ export function queryAllByAttribute(
   const matchNormalizer = resolveNormalizer(trim, collapseWhitespace, normalizer);
   const match = textMatcher(exact, text, matchNormalizer);
   const root = implOf(container);
-  if (normalizer || !isPureTextMatcher(text)) {
-    // Snapshot attribute presence before invoking user code, then read each value as it is matched.
-    const candidates = Array.from<Element>(container.querySelectorAll(`[${attribute}]`));
-    return candidates.filter((node) => match(node.getAttribute(attribute), node));
-  }
   const lower = asciiLowercase(attribute);
   // Ours: elements without any aria-* / data-* attribute are skipped without a scan.
   const lowerFlag = prefixFlag(lower);
   const exactFlag = prefixFlag(attribute);
+  // Ours: the matcher runs during the walk. Upstream collects `[attribute]` first; the results
+  // differ only if a matcher or normalizer edits the tree (docs/deviations.md).
   const out: any[] = [];
   for (let n = firstElementChild(root); n !== null; n = nextElementInTree(n, root)) {
     if (n.attrs === null) continue;
