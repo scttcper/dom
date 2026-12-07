@@ -9,7 +9,7 @@
  * character set: https://tc39.es/ecma262/#sec-compiletocharset,
  * https://tc39.es/ecma262/#sec-string.prototype.trim
  */
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { getDefaultNormalizer } from "../../src/index.ts";
 import { fuzzyMatches, matches, makeNormalizer, textMatcher } from "../../src/matches.ts";
 
@@ -102,11 +102,19 @@ describe("textMatcher — same answers as matches / fuzzyMatches", () => {
     const ours = regexes().map((m) => textMatcher(true, m, normalizer));
     const theirs = regexes();
     const order = [...texts, "", "", null, "", "Row 12"];
-    for (let i = 0; i < ours.length; i++) {
-      for (const t of order) {
-        const expected = matches(t, null, theirs[i]!, normalizer);
-        expect(ours[i]!(t, null), `${String(theirs[i])} vs ${JSON.stringify(t)}`).toBe(expected);
+    // Both sides warn each time they reset a global RegExp's lastIndex (`/12/g` here), as
+    // upstream does: keep the warnings out of the test output.
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      for (let i = 0; i < ours.length; i++) {
+        for (const t of order) {
+          const expected = matches(t, null, theirs[i]!, normalizer);
+          expect(ours[i]!(t, null), `${String(theirs[i])} vs ${JSON.stringify(t)}`).toBe(expected);
+        }
       }
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining("reset the lastIndex"));
+    } finally {
+      warn.mockRestore();
     }
     // An own `exec` runs for every candidate, empty ones included (no shortcut).
     expect(execCalls).toBe(2 * order.filter((t) => typeof t === "string").length);
