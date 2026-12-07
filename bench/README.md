@@ -138,8 +138,7 @@ files (downstream/tanstack-query/HARNESS.md). An empty transform cache also rais
 RSS a downstream run reports for the ctrl-dom modes, because the largest process is then
 Vitest's main one rather than a worker: Base UI reads 496 to 573 MiB cold and about 330 MiB warm
 (downstream/base-ui/HARNESS.md, "Caveats"). Environment `setup()` per file: ~22 ms with
-@ctrl/dom's Testing Library and ~32 ms with stock (measured while `ctrlDom()` still turned the
-compile cache on for the former; it no longer does).
+@ctrl/dom's Testing Library (compile cache on) and ~32 ms with stock (off).
 
 | step | ms | notes |
 | --- | ---: | --- |
@@ -249,7 +248,7 @@ Skipped: no other stage sped up, CPU stayed flat, wall time stayed within noise 
 rose 14–20 MB. Deserialization eats most of the ~4 ms bundle evaluation saving. Node boot,
 Vitest worker modules, undici and test-file imports are outside the DOM snapshot.
 
-### Worker flags (`ctrlDom()`, removed 2026-12-07)
+### Worker flags
 
 Self time per worker across 100 profiles: Node resolution and compilation ~31 ms, @ctrl/dom
 import and tests ~17 ms, Vitest ~12 ms, react-dom ~10 ms, undici ~5 ms, GC ~4.4 ms. Profiling
@@ -261,7 +260,7 @@ inflates times but preserves proportions. Flag runs: comparison/ suite, whole st
 | none | 201.6 ms [184.5–232.3] | 21.27 s [19.83–24.45] | 5.94 s [5.54–7.09] | 108.5 MB |
 | compile cache from start | 197.6 ms [156.9–207.9] | 20.87 s [16.50–22.13] | 5.86 s [4.55–6.41] | 108.9 MB |
 | `--min-semi-space-size=16` | 186.1 ms [148.0–207.8] | 19.76 s [15.69–21.88] | 5.87 s [4.67–6.56] | 121.2 MB |
-| both (what `ctrlDom()` adds) | 187.0 ms [145.3–222.2] | 19.86 s [15.50–23.41] | 5.93 s [4.54–7.60] | 121.7 MB |
+| both | 187.0 ms [145.3–222.2] | 19.86 s [15.50–23.41] | 5.93 s [4.54–7.60] | 121.7 MB |
 
 Worker CPU per file is end-of-file `process.cpuUsage()` (lib/suite-setup.ts), least sensitive to
 load. Wall time stayed flat on a saturated machine (load ~10 on 14 cores). An earlier comparison
@@ -270,40 +269,18 @@ measured total CPU 18.24 → 16.67 s (young generation), 17.22 s (compile cache 
 3.92 → 3.73 s, cold start 56.1 → 53.2 ms. Unchanged ctrl-dom with stock Testing Library went
 7.00 → 6.78 s in those runs, so ~2% was the machine.
 
-- **Compile cache from process start.** The environment already caches before importing the DOM
-  with @ctrl/dom's Testing Library. The `--import=data:` preload also caches Vitest's runner, chai
-  and the module runner, loaded before the environment. Vitest 5 calls `module.flushCompileCache()`
-  before stopping workers. Vitest 4 kills forks with SIGTERM before Node writes the cache, so
-  every module misses: TanStack Query full mode (Vitest 4, published bundles) took 3.54 s with
-  preload, 3.17 s without. Peer range vitest >=5, so no workaround.
-
-  Removed with warm workers: on Base UI ctrl-dom-full (13 workers, 3 interleaved runs) it was flat
-  on `forks` (21.5 s with, 21.4 s without) and slower on vitest-pool-fastforks (14.8 s with,
-  13.3 s without), which keeps compiled code in its reused processes anyway. This repository's
-  own suite dropped its `NODE_COMPILE_CACHE` the same day: on fastforks `vitest run` took 23.4 s
-  with it and 22.0 s without (medians, 4 interleaved pairs).
+- **Compile cache from process start** (an `--import=data:` preload calling
+  `module.enableCompileCache()`): it also caches Vitest's runner, chai and the module runner.
+  Vitest 5 calls `module.flushCompileCache()` before stopping workers; Vitest 4 kills forks with
+  SIGTERM before Node writes the cache, so every module misses (TanStack Query full mode on
+  Vitest 4: 3.54 s with, 3.17 s without). On Base UI ctrl-dom-full (13 workers, 3 interleaved
+  runs) it is flat on `forks` (21.5 s with, 21.4 s without) and slower on vitest-pool-fastforks
+  (14.8 s with, 13.3 s without), whose processes keep compiled code across files. This
+  repository's own suite on fastforks: 23.4 s with `NODE_COMPILE_CACHE`, 22.0 s without (medians,
+  4 interleaved pairs).
 - **`--min-semi-space-size=16`.** Most allocations in one-file workers die young. Starting at
   16 MB instead of growing from 1 MB skips most scavenges. Forks only (`forks`, `vmForks`) because
   threads reject V8 flags in `execArgv`.
-
-### Warm workers (removed 2026-12-07)
-
-`ctrlDom()` used to fork a spare worker ahead of each file (a `ForksPoolWorker.start()` patch)
-and load the DOM in it on idle cores. It only paid off with idle cores: on Base UI
-(ctrl-dom-full, Apple M4 Max, 14 cores) 27.6 vs 33.3 s at 4 workers, flat at 13 (21.8 vs
-21.6 s); flat on Radix and React Hook Form. It patched Vitest internals, so it went.
-
-[vitest-pool-fastforks](https://github.com/magurotuna/vitest-pool-fastforks) 0.1.6 attacks the
-same per-file startup by reusing processes and creating a new Node.js environment per file.
-Base UI ctrl-dom-full, interleaved, 3 pairs, Node 26.14:
-
-| workers | `forks` | fastforks | peak RSS (largest process) |
-| --- | ---: | ---: | ---: |
-| 4 | 32.5–36.5 s | 20.2–23.2 s | 320 → 510 MiB |
-| 13 | 21.3–22.6 s | 13.8–15.2 s | 325 → 465–500 MiB |
-
-Same results: the only failures were the popover tab-backward tests `downstream/baseline.json`
-already lists as flaky. The READMEs recommend it instead.
 
 Skipped experiments:
 
@@ -319,9 +296,28 @@ Skipped experiments:
 On this machine's `powersave` governor the first worker batch takes twice the CPU time of
 later ones (cold cores). `--cpu-prof` makes V8 reject the compile cache.
 
-`ctrlDom()` adds no worker flags. The young generation flag saved 6% worker CPU with no wall
-gain and +13 MB RSS per worker (+11%), against the memory half of priority 1. Pass
-`--min-semi-space-size=16` in `execArgv` if CPU matters more than memory.
+The young generation flag saved 6% worker CPU with no wall gain and +13 MB RSS per worker
+(+11%), against the memory half of priority 1. Pass `--min-semi-space-size=16` in `execArgv` if
+CPU matters more than memory.
+
+### Starting workers ahead of time
+
+Forking a spare worker ahead of each file (patching Vitest's `ForksPoolWorker.start()`) and
+loading the DOM in it on idle cores only pays off when there are idle cores: on Base UI
+(ctrl-dom-full, Apple M4 Max, 14 cores) 27.6 vs 33.3 s at 4 workers, flat at 13 (21.8 vs
+21.6 s), flat on Radix and React Hook Form.
+
+[vitest-pool-fastforks](https://github.com/magurotuna/vitest-pool-fastforks) 0.1.6 cuts the same
+per-file startup by reusing processes and creating a new Node.js environment per file. Base UI
+ctrl-dom-full, interleaved, 3 pairs, Node 26.14:
+
+| workers | `forks` | fastforks | peak RSS (largest process) |
+| --- | ---: | ---: | ---: |
+| 4 | 32.5–36.5 s | 20.2–23.2 s | 320 → 510 MiB |
+| 13 | 21.3–22.6 s | 13.8–15.2 s | 325 → 465–500 MiB |
+
+Same results: the only failures were the popover tab-backward tests `downstream/baseline.json`
+already lists as flaky. The READMEs recommend it.
 
 ## Where real suites spend their time
 

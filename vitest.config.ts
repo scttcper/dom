@@ -1,8 +1,5 @@
 import { defineConfig } from "vitest/config";
 
-// No NODE_COMPILE_CACHE: it paid ~11% of a run on `forks`, but on fastforks, whose processes
-// keep compiled code across files, the whole suite ran ~6% faster without it (bench/README.md).
-
 export default defineConfig({
   test: {
     // Config files rather than `packages/*`: a directory glob also matches the short-lived

@@ -1,6 +1,6 @@
 /**
- * The ctrlDom() Vitest plugin (src/plugin.ts, published as `@ctrl/dom/vitest`): what it changes on
- * the resolved project config, `sharedWorkers` and the JSX runtime copies.
+ * The ctrlDom() Vitest plugin (src/plugin.ts, published as `@ctrl/dom/vitest`): `sharedWorkers`
+ * and the JSX runtime copies.
  *
  * Spec: Vitest plugin API — `configureVitest({ project })`, https://vitest.dev/api/advanced/plugin.
  */
@@ -8,19 +8,6 @@ import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 import { ctrlDom } from "../src/plugin.ts";
-
-describe("ctrlDom().configureVitest — the resolved project config, https://vitest.dev/api/advanced/plugin", () => {
-  type Hook = (context: {
-    project: { config: Record<string, unknown> };
-    defineCacheKeyGenerator: (generate: () => string) => void;
-  }) => void;
-
-  test.each(["forks", "threads", "vmThreads"])("adds no Node flags to the workers (pool %s)", (pool) => {
-    const config = { pool, execArgv: ["--conditions=dev"], setupFiles: [], sequence: { hooks: "stack" } };
-    (ctrlDom({}).configureVitest as unknown as Hook)({ project: { config }, defineCacheKeyGenerator() {} });
-    expect(config.execArgv).toEqual(["--conditions=dev"]);
-  });
-});
 
 describe("ctrlDom({ sharedWorkers }) — Vitest `isolate: false` with the plugin's setup file first, https://vitest.dev/config/#isolate", () => {
   type Config = { test: { isolate?: boolean; server: { deps: { inline?: RegExp[]; external?: RegExp[] } } } };
@@ -39,7 +26,6 @@ describe("ctrlDom({ sharedWorkers }) — Vitest `isolate: false` with the plugin
   };
   const project = (extra: Record<string, unknown> = {}) => ({
     pool: "forks",
-    execArgv: [],
     setupFiles: ["/project/setup.ts"],
     sequence: { hooks: "stack" },
     ...extra,
@@ -95,7 +81,7 @@ describe("ctrlDom({ jsxRuntime }) — React's JSX runtime as an ES module withou
     const plugin = ctrlDom(options);
     const keys: string[] = [];
     (plugin.configureVitest as unknown as Hook)({
-      project: { config: { pool: "forks", execArgv: [], setupFiles: [], sequence: { hooks: "stack" } } },
+      project: { config: { pool: "forks", setupFiles: [], sequence: { hooks: "stack" } } },
       defineCacheKeyGenerator: (generate) => keys.push(generate()),
     });
     const context = { resolve: async (id: string) => (resolved(id) === null ? null : { id: resolved(id)! }) };
