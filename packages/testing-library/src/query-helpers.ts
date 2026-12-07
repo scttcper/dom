@@ -8,9 +8,9 @@ import {
   asciiLowercase,
   attr,
   describeCall,
-  ELEMENT_NODE,
   F_HTML,
-  nextInTree,
+  firstElementChild,
+  nextElementInTree,
   prefixFlag,
   tracePromise,
   traceSync,
@@ -51,9 +51,11 @@ export function queryAllByAttribute(
   // Ours: elements without any aria-* / data-* attribute are skipped without a scan.
   const lowerFlag = prefixFlag(lower);
   const exactFlag = prefixFlag(attribute);
+  // Ours: the matcher runs during the walk. Upstream collects `[attribute]` first; the results
+  // differ only if a matcher or normalizer edits the tree (docs/deviations.md).
   const out: any[] = [];
-  for (let n = root.first; n !== null; n = nextInTree(n, root)) {
-    if (n.type !== ELEMENT_NODE || n.attrs === null) continue;
+  for (let n = firstElementChild(root); n !== null; n = nextElementInTree(n, root)) {
+    if (n.attrs === null) continue;
     const html = (n.flags & F_HTML) !== 0;
     const flag = html ? lowerFlag : exactFlag;
     if (flag !== 0 && (n.flags & flag) === 0) continue;

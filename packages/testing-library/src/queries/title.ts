@@ -1,7 +1,14 @@
 // Port of @testing-library/dom src/queries/title.ts (MIT).
 // https://github.com/testing-library/dom-testing-library/blob/main/src/queries/title.ts
 
-import { asciiLowercase, attr, ELEMENT_NODE, nextInTree, type NodeImpl } from "@ctrl/dom/internal";
+import {
+  asciiLowercase,
+  attr,
+  ELEMENT_NODE,
+  firstElementChild,
+  nextElementInTree,
+  type NodeImpl,
+} from "@ctrl/dom/internal";
 import { wrapAllByQueryWithSuggestion, buildQueries, type GetErrorFunction } from "../query-helpers.ts";
 import { checkContainerType, implOf, NO_OPTIONS } from "../helpers.ts";
 import { resolveNormalizer, textMatcher, type Matcher, type MatcherOptions } from "../matches.ts";
@@ -27,8 +34,7 @@ function queryAllByTitle(
   const match = textMatcher(exact, text, resolveNormalizer(trim, collapseWhitespace, normalizer));
   const root = implOf(container);
   const out: any[] = [];
-  for (let n = root.first; n !== null; n = nextInTree(n, root)) {
-    if (n.type !== ELEMENT_NODE) continue;
+  for (let n = firstElementChild(root); n !== null; n = nextElementInTree(n, root)) {
     // `querySelectorAll('[title], svg > title')`
     const title = n.attrs === null ? null : attr(n, "title");
     const svgTitle =

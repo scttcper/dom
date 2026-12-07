@@ -13,8 +13,10 @@ import {
   attr,
   ELEMENT_NODE,
   F_ARIA_ATTRS,
+  F_HIDDEN_OR_POPOVER,
   HTML_NS,
-  nextInTree,
+  firstElementChild,
+  nextElementInTree,
   nextSkippingChildren,
   type NodeImpl,
 } from "@ctrl/dom/internal";
@@ -148,39 +150,36 @@ function queryAllByRole(
   // Skipping a hidden container's subtree leaves its elements out of the state filter, which
   // upstream runs before the hidden one: fine unless the filter is user code or a stateful RegExp.
   const pruneHidden = fastHidden && (valueText === undefined || isPureTextMatcher(valueText));
-  const precheckLeafName =
+  const canPrecheckName =
     fastHidden && !pseudo && nameMatch !== null && isPureTextMatcher(name) && !nameMatch("", null);
-  for (let el = root.first; el !== null;) {
-    if (el.type !== ELEMENT_NODE) {
-      el = nextInTree(el, root);
-      continue;
-    }
+  for (let el = firstElementChild(root); el !== null;) {
     // Skip entire subtrees excluded by `hidden` or `aria-hidden="true"` on containers
     // (elements that actually hold child elements, so leaf controls pay no attribute scan).
     if (
       pruneHidden &&
-      el.attrs !== null &&
+      (el.flags & (F_ARIA_ATTRS | F_HIDDEN_OR_POPOVER)) !== 0 &&
       el.first !== null &&
       (el.first.type === ELEMENT_NODE || el.first !== el.last) &&
       (((el.flags & F_ARIA_ATTRS) !== 0 && ariaAttr(el, "aria-hidden") === "true") ||
         (el.ns === HTML_NS && attr(el, "hidden") !== null))
     ) {
       el = nextSkippingChildren(el, root);
+      if (el !== null && el.type !== ELEMENT_NODE) el = nextElementInTree(el, root);
       continue;
     }
     if (matchesRole(el)) {
       if (state === null || matchesState(el, state)) {
-        if (precheckLeafName) {
-          const leafName = aria.fastVisibleLeafName(el);
-          if (leafName !== null) {
+        if (canPrecheckName) {
+          const nameMatches = aria.precheckName(el, name, nameMatch!);
+          if (nameMatches !== null) {
             if (
-              nameMatch!(leafName, el.node) &&
+              nameMatches &&
               !isInaccessibleImpl(el) &&
               (descMatch === null || descMatch(aria.computeAccessibleDescription(el, pseudo, gcs), el.node))
             ) {
               out.push(el.node);
             }
-            el = nextInTree(el, root);
+            el = nextElementInTree(el, root);
             continue;
           }
         }
@@ -194,7 +193,7 @@ function queryAllByRole(
         }
       }
     }
-    el = nextInTree(el, root);
+    el = nextElementInTree(el, root);
   }
   return out;
 }

@@ -12,6 +12,7 @@ import {
   computeAccessibleNameImpl,
   computeAccessibleDescriptionImpl,
   fastVisibleLeafNameImpl,
+  directAriaLabelMayMatch,
   isInaccessibleImpl,
   isSubtreeInaccessibleImpl,
   isInaccessibleWithStyle,
@@ -66,9 +67,16 @@ export const aria = {
   ): string {
     return computeAccessibleDescriptionImpl(el, nameOptions(computedStyleSupportsPseudoElements, gcs), 5);
   },
-  /** Fast visible-text leaf name without CSS visibility checks, or null if full accname is needed. */
-  fastVisibleLeafName(el: NodeImpl): string | null {
-    return fastVisibleLeafNameImpl(el, 5);
+  /** Called for names that cannot match "". Null leaves the full accessible-name check to the caller. */
+  precheckName(el: NodeImpl, name: unknown, match: (name: string, node: unknown) => boolean): boolean | null {
+    if (typeof name === "string") {
+      // With no labelledby reference, the name is either the label or "" (hidden or prohibited).
+      // A matching label still needs the normal visibility and accessible-name checks.
+      const labelMayMatch = directAriaLabelMayMatch(el, name);
+      if (labelMayMatch !== null) return labelMayMatch ? null : false;
+    }
+    const leafName = fastVisibleLeafNameImpl(el, 5);
+    return leafName === null ? null : match(leafName, el.node);
   },
   /** Testing Library's `isInaccessible(element)` (default subtree check, memoized per node). */
   isInaccessible: isInaccessibleImpl,

@@ -61,6 +61,10 @@ React + testing-library (unmodified development React 19; unmount and resets unt
   node identity.
 - `react/text-queries`: 10 each of `getByText`, `getByLabelText`, `getByTestId` over a mounted
   200-row tree (query time only).
+- `react/icon-button-queries` finds ten buttons by accessible name in a 200-row list, changing
+  each button’s star/unstar label before the next lookup.
+- `react/icon-text-button-queries` finds ten text buttons with icons by accessible name in a
+  200-row list, renaming each one before the next lookup.
 - `react/jest-dom-matchers`: ten jest-dom matchers (visibility, accessible name and description,
   role, disabled, checked, required, text content) on a login form, after a mutation that
   invalidates cached roles, names and styles.

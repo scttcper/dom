@@ -6,7 +6,16 @@
 // Ported from @testing-library/dom role-helpers.js and
 // https://github.com/eps1lon/dom-accessibility-api/blob/main/sources/is-inaccessible.ts
 
-import { ELEMENT_NODE, HTML_NS, ariaAttr, attr, nodeCache, type NodeCache, type NodeImpl } from "@ctrl/dom/internal";
+import {
+  ELEMENT_NODE,
+  F_HIDDEN_OR_POPOVER,
+  HTML_NS,
+  ariaAttr,
+  attr,
+  nodeCache,
+  type NodeCache,
+  type NodeImpl,
+} from "@ctrl/dom/internal";
 import type { Element } from "@ctrl/dom";
 import { isDisplayNone, isVisibilityHidden } from "./style.ts";
 import type { GetComputedStyle } from "./accname.ts";
@@ -18,7 +27,7 @@ import { $styleVersion, $version, $window, getComputedStyleOverride } from "@ctr
  * `aria-hidden="true"`, or computed `display: none`.
  */
 export function isSubtreeInaccessibleImpl(impl: NodeImpl): boolean {
-  if (impl.ns === HTML_NS && attr(impl, "hidden") !== null) return true;
+  if ((impl.flags & F_HIDDEN_OR_POPOVER) !== 0 && impl.ns === HTML_NS && attr(impl, "hidden") !== null) return true;
   if (ariaAttr(impl, "aria-hidden") === "true") return true;
   return isDisplayNone(impl);
 }
@@ -84,7 +93,7 @@ export function isInaccessibleWithStyle(
 
 /** role-helpers.js `isSubtreeInaccessible` reading `display` through `gcs`. */
 function isSubtreeInaccessibleWithStyle(impl: NodeImpl, gcs: GetComputedStyle): boolean {
-  if (impl.ns === HTML_NS && attr(impl, "hidden") !== null) return true;
+  if ((impl.flags & F_HIDDEN_OR_POPOVER) !== 0 && impl.ns === HTML_NS && attr(impl, "hidden") !== null) return true;
   if (ariaAttr(impl, "aria-hidden") === "true") return true;
   return gcs(impl.node as unknown as Element).display === "none";
 }
@@ -126,7 +135,7 @@ export function isSubtreeInaccessible(element: Element, options?: IsSubtreeInacc
   const impl = implOf(element);
   const gcs = checkGetComputedStyle(impl, options);
   if (gcs === null) return isSubtreeInaccessibleImpl(impl);
-  if (impl.ns === HTML_NS && attr(impl, "hidden") !== null) return true;
+  if ((impl.flags & F_HIDDEN_OR_POPOVER) !== 0 && impl.ns === HTML_NS && attr(impl, "hidden") !== null) return true;
   if (ariaAttr(impl, "aria-hidden") === "true") return true;
   return gcs(element).display === "none";
 }

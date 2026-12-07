@@ -141,6 +141,35 @@ describe("ByText — https://github.com/testing-library/dom-testing-library/blob
       html: FORM,
       run: (l, c) => l.queryAllByText(c, (content, el) => el?.tagName === "LI" && content.length > 2),
     },
+    {
+      name: "scopes the selector and snapshots eligible elements before matching",
+      html: "<p>first</p><p>second</p><p hidden>third</p><section><p>nested</p></section>",
+      run: (l, c) => {
+        const options = { selector: ":scope > p", ignore: "[hidden]" };
+        const matched = l.queryAllByText(
+          c,
+          (text, node) => {
+            if (text === "first") {
+              node!.remove();
+              c.firstElementChild.hidden = true;
+              c.children[1].hidden = false;
+              c.appendChild(c.ownerDocument.createElement("p")).textContent = "new";
+            }
+            return true;
+          },
+          options,
+        );
+        return [matched, l.queryAllByText(c, /./, options)];
+      },
+    },
+    {
+      name: "a container without a callable matches still searches its descendants",
+      html: "Hello<span>Hello</span>",
+      run: (l, c) => {
+        Object.defineProperty(c, "matches", { value: undefined });
+        return [l.queryAllByText(c, "Hello"), l.queryAllByText(c, "Hello", { selector: "span" })];
+      },
+    },
     { name: "selector", html: FORM, run: (l, c) => l.getAllByText(c, /./, { selector: "li" }) },
     {
       name: "ignore false includes script",
@@ -301,6 +330,90 @@ describe("ByRole — https://github.com/testing-library/dom-testing-library/blob
         return [before, withoutSvgLink, roles()];
       },
     },
+    {
+      name: "an icon button follows its current label, references, and ancestor visibility",
+      html: `<div hidden><button aria-label="Edit item"></button></div>gap<!--gap-->
+        <section><button aria-label="  Edit   item  "><svg></svg></button></section>
+        <span id="action">Delete item</span>`,
+      run: (l, c) => {
+        const button = c.querySelector("section button");
+        const names = () => ["Edit item", "Delete item"].map((name) => l.queryAllByRole(c, "button", { name }).length);
+        const initial = names();
+        button.setAttribute("aria-labelledby", "action");
+        const referenced = names();
+        button.removeAttribute("aria-labelledby");
+        button.setAttribute("aria-label", "Delete item");
+        const renamed = names();
+        button.parentElement.style.display = "none";
+        return [initial, referenced, renamed, names()];
+      },
+    },
+    // An icon in a control adds nothing to its name from content (aria/src/accname.ts isSilentSvg
+    // skips it); each button below has an SVG that must not be skipped, or one that may.
+    {
+      name: "names from content skip silent icons but read SVG titles, text, labels, roles, references and embedded controls",
+      html: `<button><svg viewBox="0 0 24 24"><path d="M0 0"></path><!--c--><g><circle r="1"></circle></g></svg>Plain</button>
+        <button><svg><title>Pencil</title><path></path></svg>Titled</button>
+        <button><svg><text>Label</text></svg>Texted</button>
+        <button><svg><path aria-label="Shape"></path></svg>Labelled</button>
+        <button><svg><g role="img" aria-label="Group"></g></svg>Role</button>
+        <button><svg><path id="p1" title="Tip"></path></svg><span aria-labelledby="p1">Ref</span></button>
+        <button><svg><foreignObject><input value="typed"></foreignObject></svg>Embedded</button>
+        <button><svg><a href="#"><path></path></a></svg>Anchor</button>
+        <button>Before<svg style="display: block"><path></path></svg>After</button>
+        <button>Inline<svg><path></path></svg>Joined</button>`,
+      run: (l, c) => {
+        // SVG-namespace elements with HTML names that name themselves (the parser would move an
+        // <img> out of the <svg>).
+        for (const [local, attribute, value] of [
+          ["img", "alt", "Alt"],
+          ["progress", "value", "7"],
+          ["optgroup", "label", "Group"],
+        ]) {
+          const button = c.appendChild(c.ownerDocument.createElement("button"));
+          const svg = button.appendChild(c.ownerDocument.createElementNS("http://www.w3.org/2000/svg", "svg"));
+          svg
+            .appendChild(c.ownerDocument.createElementNS("http://www.w3.org/2000/svg", local))
+            .setAttribute(attribute, value);
+          button.append(local);
+        }
+        const names: string[] = [];
+        l.queryAllByRole(c, "button", { name: (name) => names.push(name) > 0 });
+        return [
+          names,
+          l.queryAllByRole(c, "button", { name: "PlainPlain" }),
+          l.queryAllByRole(c, "button", { name: "Plain" }),
+        ];
+      },
+    },
+    {
+      name: "SVG and custom elements with and without HTML local names get implicit roles by name",
+      html: `<svg><a href="#">svg link</a><g><path></path><title>Tip</title><text>t</text></g><image href="x.png"></image></svg>
+        <x-link>custom</x-link><math><mi>x</mi></math><a href="#">html link</a><section aria-label="s"><span>s</span></section>`,
+      run: (l, c) =>
+        ["link", "img", "graphics-document", "generic", "region", "math", "presentation"].map((role) =>
+          l.queryAllByRole(c, role, { hidden: true }),
+        ),
+    },
+    {
+      name: "aria-labels longer, shorter or as long as the name match only after whitespace is flattened",
+      html: `<button aria-label="Save  file"></button><button aria-label=" Save"></button>
+        <button aria-label="&nbsp;Open"></button><button aria-label="Sav"></button>
+        <button aria-label="Savf"></button><button aria-label=" ">Save</button><button aria-label="Close ">x</button>`,
+      run: (l, c) =>
+        ["Save file", "Save", "Open", "Sav", "Savf", " Save", "Close", "Close "].map((name) =>
+          l.queryAllByRole(c, "button", { name }),
+        ),
+    },
+    {
+      name: "blank aria-label falls back to contents and a prohibited name stays empty",
+      html: '<button aria-label="  "><span>Save</span></button><p aria-label="Save">Paragraph</p>',
+      run: (l, c) => [
+        l.queryAllByRole(c, "button", { name: "Save" }),
+        l.queryAllByRole(c, "paragraph", { name: "Save" }),
+        l.queryAllByRole(c, "paragraph", { name: "" }),
+      ],
+    },
     { name: "all buttons (hidden excluded)", html: FORM, run: (l, c) => l.getAllByRole(c, "button") },
     { name: "hidden: true", html: FORM, run: (l, c) => l.getAllByRole(c, "button", { hidden: true }) },
     { name: "textboxes", html: FORM, run: (l, c) => l.getAllByRole(c, "textbox") },
@@ -395,6 +508,14 @@ describe("ByRole — https://github.com/testing-library/dom-testing-library/blob
 
 describe("other queries", () => {
   differential([
+    {
+      name: "visits nested elements in tree order and stops at the query container",
+      html: `<section>before<!--a--><div><b data-testid="a">Hit</b></div><!--b--><b data-testid="b">Hit</b>after</section><b data-testid="outside">Hit</b>`,
+      run: (l, c) => {
+        const within = l.within(c.firstElementChild);
+        return [within.queryAllByText("Hit"), within.queryAllByTestId(/./)];
+      },
+    },
     { name: "test id", html: FORM, run: (l, c) => l.getByTestId(c, "submit") },
     {
       name: "test id regex",
