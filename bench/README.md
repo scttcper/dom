@@ -248,12 +248,12 @@ Skipped: no other stage sped up, CPU stayed flat, wall time stayed within noise 
 rose 14–20 MB. Deserialization eats most of the ~4 ms bundle evaluation saving. Node boot,
 Vitest worker modules, undici and test-file imports are outside the DOM snapshot.
 
-### Worker flags (`ctrlDom()`)
+### Worker flags (`ctrlDom()`, removed 2026-12-07)
 
 Self time per worker across 100 profiles: Node resolution and compilation ~31 ms, @ctrl/dom
 import and tests ~17 ms, Vitest ~12 ms, react-dom ~10 ms, undici ~5 ms, GC ~4.4 ms. Profiling
 inflates times but preserves proportions. Flag runs: comparison/ suite, whole stack, 3 workers,
-9 interleaved runs each, selected with `COMPARE_WORKER_FLAGS=0` / `COMPARE_EXEC_ARGV`.
+9 interleaved runs each, selected with `COMPARE_EXEC_ARGV`.
 
 | flags | worker CPU per file | CPU over the run | wall | worker RSS |
 | --- | ---: | ---: | ---: | ---: |
@@ -275,29 +275,32 @@ measured total CPU 18.24 → 16.67 s (young generation), 17.22 s (compile cache 
   before stopping workers. Vitest 4 kills forks with SIGTERM before Node writes the cache, so
   every module misses: TanStack Query full mode (Vitest 4, published bundles) took 3.54 s with
   preload, 3.17 s without. Peer range vitest >=5, so no workaround.
+
+  Removed with warm workers: on Base UI ctrl-dom-full (13 workers, 3 interleaved runs) it was flat
+  on `forks` (21.5 s with, 21.4 s without) and slower on vitest-pool-fastforks (14.8 s with,
+  13.3 s without), which keeps compiled code in its reused processes anyway.
 - **`--min-semi-space-size=16`.** Most allocations in one-file workers die young. Starting at
   16 MB instead of growing from 1 MB skips most scavenges. Forks only (`forks`, `vmForks`) because
   threads reject V8 flags in `execArgv`.
 
-### Warm workers (`ctrlDom()`)
+### Warm workers (removed 2026-12-07)
 
-With `isolate: true`, scheduling a file normally waits for `ForksPoolWorker.start()` to fork.
-In packages/vitest-environment/src/warm-forks.ts, `start()` takes a spare forked ahead with
-the same entry point, flags and environment. src/prewarm.ts loads DOM and undici on idle cores
-while previous tests run. Each fork still handles one file. Comparison/ suite, whole stack,
-medians of 7 interleaved runs pinned to listed cores (i5-12600K, Node 26.13.1):
+`ctrlDom()` used to fork a spare worker ahead of each file (a `ForksPoolWorker.start()` patch)
+and load the DOM in it on idle cores. It only paid off with idle cores: on Base UI
+(ctrl-dom-full, Apple M4 Max, 14 cores) 27.6 vs 33.3 s at 4 workers, flat at 13 (21.8 vs
+21.6 s); flat on Radix and React Hook Form. It patched Vitest internals, so it went.
 
-| workers / cores | without | with | CPU without → with |
+[vitest-pool-fastforks](https://github.com/magurotuna/vitest-pool-fastforks) 0.1.6 attacks the
+same per-file startup by reusing processes and creating a new Node.js environment per file.
+Base UI ctrl-dom-full, interleaved, 3 pairs, Node 26.14:
+
+| workers | `forks` | fastforks | peak RSS (largest process) |
 | --- | ---: | ---: | ---: |
-| 4 / 12 | 4.22 s | 2.94 s | 20.9 → 23.3 s |
-| 8 / 16 | 3.10 s | 2.51 s | 25.7 → 26.0 s |
-| 15 / 16 (Vitest's default for `vitest run`) | 2.55 s | 2.42 s | 29.8 → 28.0 s |
-| 1 file | 0.94 s | 0.90 s | 1.25 → 1.27 s |
+| 4 | 32.5–36.5 s | 20.2–23.2 s | 320 → 510 MiB |
+| 13 | 21.3–22.6 s | 13.8–15.2 s | 325 → 465–500 MiB |
 
-Prewarming shifts CPU earlier. Saturated machines gain nothing, and spares are capped by idle
-cores, remaining files and 4 so they do not compete with tests. `--pool threads`: 3.78 s at 4
-workers on the same suite, without process isolation. Linux `spawn` still blocks Vitest's main
-thread ~5.5 ms per fork (551 ms over 100 files in the main-process profile).
+Same results: the only failures were the popover tab-backward tests `downstream/baseline.json`
+already lists as flaky. The READMEs recommend it instead.
 
 Skipped experiments:
 
@@ -313,11 +316,9 @@ Skipped experiments:
 On this machine's `powersave` governor the first worker batch takes twice the CPU time of
 later ones (cold cores). `--cpu-prof` makes V8 reject the compile cache.
 
-`configureVitest` knows the resolved pool and adds only the compile-cache preload for our
-Testing Library (`compileCache`), off for stock. The young generation flag saved 6% worker CPU
-with no wall gain and +13 MB RSS per worker (+11%), against the memory half of priority 1.
-Pass `--min-semi-space-size=16` in `execArgv` if CPU matters more than memory. Comparison/'s
-`ctrl-dom-stack` mirrors `workerExecArgv` from packages/vitest-environment/src/plugin.ts.
+`ctrlDom()` adds no worker flags. The young generation flag saved 6% worker CPU with no wall
+gain and +13 MB RSS per worker (+11%), against the memory half of priority 1. Pass
+`--min-semi-space-size=16` in `execArgv` if CPU matters more than memory.
 
 ## Where real suites spend their time
 

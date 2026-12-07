@@ -27,7 +27,7 @@ node downstream/base-ui/run.ts --files packages/react/src/tabs/list/TabsList.tes
 | `--workers N` | Vitest `--maxWorkers`, identical for every mode (default: half the cores, at least 2) |
 | `--checkout PATH` | use another checkout directory (default `checkout/`) |
 | `--grep PATTERN` | Vitest `--testNamePattern` |
-| `--shims react,dom,user-event,jest-dom` | ctrl-dom-full: substitute only some of our packages (bisect a failure to one package): `ctrlDom({ testingLibrary: false, compileCache: true, url, userAgent })` plus aliases for those packages only; the stock packages left in place are inlined so they bind to the chosen `@testing-library/dom` |
+| `--shims react,dom,user-event,jest-dom` | ctrl-dom-full: substitute only some of our packages (bisect a failure to one package): `ctrlDom({ testingLibrary: false, url, userAgent })` plus aliases for those packages only; the stock packages left in place are inlined so they bind to the chosen `@testing-library/dom` |
 | `--cold` | disable Vitest's on-disk module cache (every resolve receipt is recorded; slower) |
 | `--triage` | apply the workarounds in `ctrl-dom-environment.ts` (workarounds for blockers already filed in `TRIAGE.md`) to see the failures behind them. Reports are written as `results/<date>-<preset>-triage.md` and labelled; they are **not** compatibility results |
 | `--no-build` | install what `release/` already holds instead of running `pnpm build` first |
@@ -36,7 +36,7 @@ node downstream/base-ui/run.ts --files packages/react/src/tabs/list/TabsList.tes
 `CTRL_DOM_VITEST_ARGS` appends Vitest CLI arguments (space-separated). `CTRL_DOM_DOWNSTREAM_PROFILE=dir`
 writes a CPU profile per worker (ctrl-dom modes), from environment setup to teardown, into `dir`:
 Vitest ends its workers before `--cpu-prof` would write one. Like `--triage`, it runs the
-environment through `ctrl-dom-environment.ts`, which turns the plugin's warm workers off.
+environment through `ctrl-dom-environment.ts`.
 
 `CTRL_DOM_SHARED_WORKERS=1` runs the ctrl-dom modes with `ctrlDom({ sharedWorkers: true })`
 (`isolate: false`, its setup file first): an experiment, not what the tracked results run. The
@@ -134,7 +134,7 @@ environment it does not own alone, and still passes its options). It runs that e
 the plugin's options, so the window, the virtual clock (idle time skipping) and error forwarding
 are what users get, and adds the triage shims, the per-worker CPU profile, and
 `globalThis.__ctrlDomDownstream` (the probe checks the test realm runs on the window it created and
-records which shims patched anything). The plugin's warm workers are off under it.
+records which shims patched anything).
 
 ## Caveats
 

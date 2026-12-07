@@ -413,15 +413,14 @@ appendFileSync(${JSON.stringify(join(modeOut, "environments.jsonl"))}, JSON.stri
 
   const ctrlDom = mode !== "jsdom";
   const full = mode === "ctrl-dom-full";
-  // ctrl-dom-full with every shim is plain `ctrlDom()`. A --shims subset keeps the whole stack's
-  // environment options (compile cache) and aliases only the named packages.
+  // ctrl-dom-full with every shim is plain `ctrlDom()`. A --shims subset aliases only the named
+  // packages.
   const plugin = full && allShims;
   // CTRL_DOM_SHARED_WORKERS: ctrlDom({ sharedWorkers: true }). The plugin refuses the option
   // without its Testing Library, so ctrl-dom and a --shims subset set it up by hand below.
   const sharedByHand = ctrlDom && SHARED_WORKERS && !plugin;
   const options = [
     ...(plugin ? [] : ["testingLibrary: false"]),
-    ...(full && !allShims ? ["compileCache: true"] : []),
     ENVIRONMENT_OPTIONS,
     ...(plugin && SHARED_WORKERS ? ["sharedWorkers: true"] : []),
   ].join(", ");
@@ -741,7 +740,7 @@ for (const r of runs) {
 
 const ctrlDomSetup = [
   "ctrl-dom: `ctrlDom({ testingLibrary: false, url, userAgent })`",
-  `ctrl-dom-full: ${allShims ? "`ctrlDom({ url, userAgent })`" : `\`ctrlDom({ testingLibrary: false, compileCache: true, url, userAgent })\` + aliases for ${[...shimSet].map((x) => `@testing-library/${x}`).join(", ")}`}`,
+  `ctrl-dom-full: ${allShims ? "`ctrlDom({ url, userAgent })`" : `\`ctrlDom({ testingLibrary: false, url, userAgent })\` + aliases for ${[...shimSet].map((x) => `@testing-library/${x}`).join(", ")}`}`,
   ...(SHARED_WORKERS ? ["`sharedWorkers`"] : []),
   ...(WRAPPED ? ["environment wrapped by `ctrl-dom-environment.ts`"] : []),
 ].join("; ");

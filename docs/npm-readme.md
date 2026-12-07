@@ -54,11 +54,6 @@ Options go to the plugin: `ctrlDom({ url: "http://localhost:3000/", width: 1280 
 plugin installed, a file can also pick the environment itself: `// @vitest-environment ctrl-dom`.
 An `environment` you set in the config other than `"ctrl-dom"` stays the project's default.
 
-The plugin also looks after Vitest's workers, since the default pool starts one per test file:
-with its Testing Library it turns Node's compile cache on as each worker starts (so Vitest's own
-worker modules load from it too, not only the DOM), and it starts the next files' workers ahead
-of time ([warm workers](#warm-workers)).
-
 ### Faster runs
 
 `ctrlDom()` alone is the safe setup: a new process for every test file, as Vitest does by default.
@@ -70,6 +65,21 @@ matters most for component tests:
   (`Duration … environment, import, tests`) and has a guide to
   [profiling](https://vitest.dev/guide/profiling-test-performance). For short component tests it
   is usually starting a worker for every file, not the tests.
+- **[vitest-pool-fastforks](https://github.com/magurotuna/vitest-pool-fastforks).** Isolates
+  every test file like Vitest's default `forks` pool, but reuses the worker processes: each file
+  gets a new Node.js environment inside a running process instead of a new process. Base UI's
+  9,700 tests on @ctrl/dom went from 22.3 s to 14.6 s at 13 workers and from 33.6 s to 20.9 s at
+  4, with the same results (Apple M4 Max, Node 26.14, medians of 3). The reused workers grow
+  larger: about 480 MiB for the biggest process instead of 320 MiB (its `memoryLimit` option
+  recycles them). It is experimental, needs Node `^26.11` and a prebuilt native addon, and falls
+  back to `forks` without them.
+
+  ```ts
+  import { fastForks } from "vitest-pool-fastforks";
+
+  export default defineConfig({ plugins: [ctrlDom()], test: { pool: fastForks() } });
+  ```
+
 - **[Pool](https://vitest.dev/guide/improving-performance#pool).** With many test files this is
   the setting that matters. `pool: "vmThreads"` reuses workers and gives each file a fresh
   context: 1,000 short React test files went from 18.9 s to 4.2 s on an Apple M4 Max (13 workers).
@@ -199,8 +209,7 @@ const { window } = register({ url: "http://localhost:5173/", compat: "modern", w
 unregister(); // closes the window and restores every global it replaced
 ```
 
-`register(options)` takes the [environment options](#options) (except `compileCache` and
-`nodeFetch`) plus `testHooks` (default `false` here, `true` for `@ctrl/dom/register`), and replaces
+`register(options)` takes the [environment options](#options) (except `nodeFetch`) plus `testHooks` (default `false` here, `true` for `@ctrl/dom/register`), and replaces
 any previous registration.
 
 ### Storybook
@@ -286,7 +295,6 @@ Jest):
 | `timeSkip` | `true` | skip idle time on a virtual clock; `false` keeps real-time timers. `CTRL_DOM_TIME_SKIP=0/1` overrides |
 | `compat` | `"jsdom-30"` (Vitest), `"jsdom-26"` (Jest) | which APIs beyond jsdom's are exposed: see below |
 | `layout` | off | `"lite"`: an approximate box model for geometry (`getBoundingClientRect`, `offset*`, `client*`, `scroll*`, ResizeObserver), so virtualizers (TanStack Virtual, react-window) and positioning libraries work without hand-written mocks. Off, geometry is zeros as in jsdom. Details: [docs/layout.md](https://github.com/scttcper/dom/blob/main/docs/layout.md) |
-| `compileCache` (Vitest) | `true` with the plugin's Testing Library, else `false` | enable Node's compile cache before importing the DOM (with the plugin: as each worker starts), for every worker after the first. It stays on for everything the worker loads, which only pays off for large files (stock Testing Library's many small ones load slower). `CTRL_DOM_COMPILE_CACHE=0/1` overrides |
 | `nodeFetch` (Jest) | `false` | keep Node's `fetch`/`Request`/`Response` (absent under jest-environment-jsdom) |
 
 Options of the Vitest plugin alone (`ctrlDom({ ... })`):
@@ -295,39 +303,8 @@ Options of the Vitest plugin alone (`ctrlDom({ ... })`):
 | --- | --- | --- |
 | `testingLibrary` | `true` | route stock `@testing-library/*` imports to @ctrl/dom's implementations; `false` swaps only the DOM |
 | `jsxRuntime` | `true` | resolve `react/jsx-runtime` and `react/jsx-dev-runtime` to ES module copies of them. Vitest hands test and application code a Proxy over a CommonJS dependency, so every JSX element otherwise goes through the Proxy's `get` trap; a hooks-heavy render is 8% faster without it. Left alone when the project resolves the runtime to anything but its React |
-| `warmWorkers` | `true` | start the next test files' worker processes ahead of time, with the DOM already loaded: see below |
 | `sharedWorkers` | `false` | run a worker's test files one after another in the same realm instead of starting a worker per file: see below |
 | `debug` | off | `"aria"` or `"compact"`: [debugging with coding agents](#debugging-with-coding-agents) |
-
-### Warm workers
-
-Vitest's default pool gives every test file a fresh worker process, started when the file's turn
-comes. The file then waits about 100 ms while Node boots, Vitest's runtime loads and the DOM is
-set up: longer than a short component test takes to run.
-
-The plugin starts those processes ahead of time instead. While one file's tests run, the next
-file's worker boots on a core Vitest is not using and loads the DOM; when its turn comes it starts
-at once. Nothing is shared or reused: each file still runs in its own new process and window,
-exactly as without the option (`isolate` stays on), and a worker that is never needed is not
-started.
-
-| 100 React test files | without | with |
-| --- | ---: | ---: |
-| 4 workers on 14 cores | 3.52 s | 2.29 s |
-| 7 workers on 14 cores (what `vitest` in watch mode uses) | 2.47 s | 2.14 s |
-| 13 workers on 14 cores (what `vitest run` uses) | 2.15 s | 2.07 s |
-
-Medians of 5 runs, 2026-11-21, Apple M4 Max, Node 26.13.1.
-
-It needs idle cores to boot on, so it helps most where Vitest runs fewer workers than the machine
-has cores: watch mode, a `maxWorkers` setting, CI machines. In watch mode one worker stays ready
-between runs, so the file you just saved starts immediately. When every core already has a
-worker, runs take what they took.
-
-It applies to `pool: "forks"` (Vitest's default) and turns itself off under a debugger or
-profiler (`--inspect`, `--cpu-prof`). `ctrlDom({ warmWorkers: false })` or
-`CTRL_DOM_WARM_WORKERS=0` turns it off; `CTRL_DOM_WARM_WORKERS=debug` prints how many workers
-started ahead of their file.
 
 ### Shared workers
 

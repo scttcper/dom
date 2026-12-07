@@ -8,10 +8,9 @@
 
 import { realpathSync } from "node:fs";
 import { createRequire } from "node:module";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import type { Plugin } from "vitest/config";
 import type { CtrlDomEnvironmentOptions } from "./index.ts";
-import { enableWarmForks } from "./warm-forks.ts";
 
 export type { CtrlDomEnvironmentOptions };
 
@@ -50,20 +49,6 @@ export interface CtrlDomPluginOptions extends CtrlDomEnvironmentOptions {
    * (`testingLibrary`), and does nothing in the VM pools, which reuse workers already.
    */
   sharedWorkers?: boolean;
-  /**
-   * Fork the next test files' workers ahead of time, with the DOM already loaded (default true;
-   * ./warm-forks.ts). Vitest's default pool forks a process per test file when the file is
-   * scheduled, and the file then waits ~100 ms for Node, Vitest's runtime and the environment
-   * before its first test. Each file still gets its own fresh process, exactly as without this:
-   * only when the process starts changes. It uses cores Vitest leaves idle, so it speeds up runs
-   * with fewer workers than cores (`vitest` in watch mode, `maxWorkers`, CI machines with two
-   * cores and one worker: 100 React test files with 4 workers on 12 cores take 2.85 s instead of
-   * 4.39 s) and the first file of every run, and changes nothing when every core already has a
-   * worker. Applies to `pool: "forks"` (Vitest's default) when the project's environment is this
-   * one; off under a debugger or profiler (`--inspect`, `--cpu-prof`), and with
-   * `CTRL_DOM_WARM_WORKERS=0` in the environment (`=debug` prints how many workers started warm).
-   */
-  warmWorkers?: boolean;
 }
 
 // The environment and agent debug mode's failure snapshots (docs/agent-debugging.md: a setup file
@@ -73,8 +58,6 @@ const extension = import.meta.url.endsWith(".ts") ? ".ts" : ".js";
 const environment = fileURLToPath(new URL(`./index${extension}`, import.meta.url));
 const failureSnapshot = fileURLToPath(new URL(`./failure-snapshot${extension}`, import.meta.url));
 const sharedWorkersSetup = fileURLToPath(new URL(`./shared-workers${extension}`, import.meta.url));
-/** The warm workers' preload (./prewarm.ts), as the URL `--import` takes. */
-const prewarm = pathToFileURL(fileURLToPath(new URL(`./prewarm${extension}`, import.meta.url))).href;
 /** React's JSX runtimes as ES modules without a default export (./jsx-runtime.ts has the reason). */
 const JSX_RUNTIMES: Record<string, string> = {
   "react/jsx-runtime": fileURLToPath(new URL(`./jsx-runtime${extension}`, import.meta.url)),
@@ -92,50 +75,6 @@ const TESTING_LIBRARY = [
 ];
 
 /**
- * Turns on Node's compile cache as the worker process starts, before Vitest's own worker modules
- * load, rather than at environment setup (CtrlDomEnvironmentOptions.compileCache): Vitest's
- * runner, chai and the module runner then load from it too. A `data:` URL, so there is no file to
- * resolve. Node ignores it under NODE_DISABLE_COMPILE_CACHE (Vitest's v8 coverage sets that).
- *
- * When Node cannot use its default directory (NODE_COMPILE_CACHE, else
- * `<tmpdir>/node-compile-cache`), a per-user `node-compile-cache-<uid>` beside it. GitHub's Ubuntu
- * 26.04 runner images ship a root-owned /tmp/node-compile-cache, where the runner user cannot
- * create its own directory: the image build's software report runs npm, which turns the cache on
- * for itself, as root after the /tmp cleanup, and /tmp stays on disk since
- * actions/runner-images#14814. The same steps as enableNodeCompileCache in ./index.ts.
- *
- * Node writes the cache at a normal exit or on `module.flushCompileCache()`. Vitest 5 flushes
- * before stopping a fork worker; Vitest 4 SIGTERMs it, so there every worker misses on every
- * module and the cache only costs time (TanStack Query's suite on Vitest 4: 3.54 s with it, 3.17 s
- * without). Not worked around: the peer range is vitest >=5.
- */
-const COMPILE_CACHE_IMPORT =
-  '--import=data:text/javascript,import{constants,enableCompileCache}from"node:module";import{tmpdir}from"node:os";' +
-  "if(enableCompileCache().status===constants.compileCacheStatus.FAILED&&process.getuid)" +
-  'enableCompileCache(tmpdir()+"/node-compile-cache-"+process.getuid())';
-
-/**
- * @internal Warm workers for a project, as the plugin's `configureVitest` turns them on (./warm-forks.ts).
- * Exported for comparison/, like workerExecArgv.
- */
-export { enableWarmForks };
-
-/**
- * @internal The Node flags the plugin adds to a project's workers: the compile cache from process
- * start (with `compileCache`), in every pool. Exported for comparison/, which mirrors the plugin's
- * setup without loading Vitest's config machinery.
- */
-export function workerExecArgv({ compileCache = false }: { compileCache?: boolean } = {}): string[] {
-  const flags: string[] = [];
-  // The same override as the environment's own compileCache option.
-  const env = process.env.CTRL_DOM_COMPILE_CACHE;
-  if (env === "1" || (env !== "0" && compileCache)) flags.push(COMPILE_CACHE_IMPORT);
-  // Not added: `--min-semi-space-size=16` (−7% worker CPU, +13 MB RSS per worker, no measurable
-  // wall time; bench/README.md "Worker startup").
-  return flags;
-}
-
-/**
  * The file Node loads for `specifier` from `from`, symlinks resolved, or null. The JSX runtime
  * copies import React from where they are, so they stand in for the project's only when both
  * resolve to one file.
@@ -150,14 +89,7 @@ function resolvedFrom(from: string, specifier: string): string | null {
 
 /** @ctrl/dom's Vitest environment plus (by default) the Testing Library aliases. */
 export function ctrlDom(options: CtrlDomPluginOptions = {}): Plugin {
-  const {
-    testingLibrary = true,
-    debug,
-    jsxRuntime = true,
-    sharedWorkers = false,
-    warmWorkers = true,
-    ...rest
-  } = options;
+  const { testingLibrary = true, debug, jsxRuntime = true, sharedWorkers = false, ...rest } = options;
   if (sharedWorkers && !testingLibrary) {
     throw new Error(
       "@ctrl/dom: `sharedWorkers` needs `testingLibrary` (the default): stock @testing-library/react registers its cleanup for the first test file of a worker only.",
@@ -167,9 +99,7 @@ export function ctrlDom(options: CtrlDomPluginOptions = {}): Plugin {
   let underVitest = false;
   /** What React's own runtime resolves to from a JSX runtime copy, per specifier (null: not installed). */
   const reactRuntime = new Map<string, string | null>();
-  // The compile cache pays off for @ctrl/dom's few large bundles, not for stock Testing Library's
-  // many small files (CtrlDomEnvironmentOptions.compileCache).
-  const environmentOptions: CtrlDomEnvironmentOptions = { compileCache: testingLibrary, ...rest };
+  const environmentOptions: CtrlDomEnvironmentOptions = rest;
   // Agent debug output (docs/agent-debugging.md); a CTRL_DOM_DEBUG set in the shell wins (it is
   // how `npx ctrl-dom debug` turns it on).
   const shellDebug = process.env.CTRL_DOM_DEBUG;
@@ -233,8 +163,8 @@ export function ctrlDom(options: CtrlDomPluginOptions = {}): Plugin {
         },
       };
     },
-    // Worker flags go on the resolved project config (a CLI `--pool` included), known only here.
-    async configureVitest({ project, defineCacheKeyGenerator }) {
+    // The resolved project config (a CLI `--pool` included) is known only here.
+    configureVitest({ project, defineCacheKeyGenerator }) {
       const config = project.config;
       if (config.browser?.enabled) return;
       underVitest = true;
@@ -249,16 +179,6 @@ export function ctrlDom(options: CtrlDomPluginOptions = {}): Plugin {
         // Its end-of-file reset is an afterAll hook that must run last (./shared-workers.ts).
         if (config.sequence.hooks !== "stack") config.env = { ...config.env, CTRL_DOM_SHARED_WORKERS_END: "0" };
       }
-      const flags = workerExecArgv({
-        compileCache: environmentOptions.compileCache === true,
-      });
-      if (flags.length > 0) config.execArgv = [...(config.execArgv ?? []), ...flags];
-      // After the compile cache's flag, so what the preload loads comes from the cache. Only where
-      // this environment is the project's: a project of `environment: "node"` files with a few
-      // ctrl-dom docblocks would load the DOM in every worker for nothing.
-      const ours = config.environment === environment || config.environment === ENVIRONMENT_NAME;
-      if (warmWorkers && ours && process.env.CTRL_DOM_WARM_WORKERS !== "0")
-        await enableWarmForks(project as never, prewarm);
     },
   };
 }

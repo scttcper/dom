@@ -94,7 +94,7 @@
         "benches/*.bench.{ts,tsx}"
       ],
       "project": ["**/*.{ts,tsx,js,cjs}"],
-      "ignoreDependencies": ["jest"]
+      "ignoreDependencies": ["jest", "@ctrl/dom"]
     },
     "tests/compat": {
       "entry": ["test/**/*.test.{ts,tsx}", "vitest.*.config.ts"],
