@@ -80,7 +80,7 @@ describe("workerExecArgv — worker flags per pool", () => {
   });
 
   test("the compile-cache preload is a valid --import: Node runs it and the cache is on, in Node's default directory", () => {
-    const [flag] = workerExecArgv({ pool: "threads", compileCache: true });
+    const [flag] = workerExecArgv({ compileCache: true });
     expect(compileCacheAfter([flag!, "-e", REPORT])).toEqual({
       status: ALREADY_ENABLED,
       directory: expect.stringMatching(/^<tmp>\/node-compile-cache\//),
@@ -92,7 +92,7 @@ describe("the compile cache when Node cannot use its default directory — modul
   // GitHub's Ubuntu 26.04 runner images ship a root-owned /tmp/node-compile-cache: the runner user
   // cannot create its own directory in it, and enableCompileCache() fails without a word.
   test("the worker preload turns it on in a per-user node-compile-cache-<uid> beside the default directory", () => {
-    const [flag] = workerExecArgv({ pool: "threads", compileCache: true });
+    const [flag] = workerExecArgv({ compileCache: true });
     expect(compileCacheAfter([flag!, "-e", REPORT], othersDefaultDirectory)).toEqual({
       status: ALREADY_ENABLED,
       directory: expect.stringMatching(perUserDirectory),

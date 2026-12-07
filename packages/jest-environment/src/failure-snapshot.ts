@@ -34,7 +34,7 @@ export function failureSnapshotHandler(
     const document = getDocument();
     if (document == null) return;
     if (event.name === "test_start") {
-      agent.resetFailureSnapshot(document as never);
+      agent.resetFailureSnapshot(document);
       return;
     }
     const error: unknown = event.error;
@@ -42,7 +42,7 @@ export function failureSnapshotHandler(
       error !== null && typeof error === "object" && typeof (error as Error).message === "string"
         ? (error as Error).message
         : "";
-    const snapshot = agent.captureFailureSnapshot(document as never);
+    const snapshot = agent.captureFailureSnapshot(document);
     if (snapshot !== null) agent.appendToErrorMessage(error, agent.formatFailureSnapshot(snapshot, message));
   };
 }

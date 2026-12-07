@@ -30,7 +30,7 @@ declare const document: unknown;
 
 if (envDebugFormat() !== null) installFailureSnapshots();
 
-function currentDocument(): any {
+function currentDocument(): unknown {
   return typeof document === "undefined" ? undefined : document;
 }
 

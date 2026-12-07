@@ -2,17 +2,9 @@
 // into release/<dir>; a commit releases a package only if it touches one of its paths (and its
 // conventional commit type calls for a release), so each package keeps its own version.
 
-const MEMBERS = [
-  "dom",
-  "aria",
-  "testing-library",
-  "react",
-  "user-event",
-  "jest-dom",
-  "vitest-environment",
-  "register",
-  "cli",
-];
+import { memberPackageDirs } from "../../scripts/packages.ts";
+
+const MEMBERS = memberPackageDirs();
 const member = (dir: string) => [`packages/${dir}/src`, `packages/${dir}/types`, `packages/${dir}/package.json`];
 /** How every package is built and assembled: a fix here can change any published package. */
 const BUILD = ["scripts/build.ts", "scripts/release.ts", "scripts/packages.ts", "tsconfig.base.json"];

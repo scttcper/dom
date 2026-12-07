@@ -23,10 +23,24 @@ export interface WorkspaceExport {
 export interface WorkspacePackage {
   /** The published name: @ctrl/dom's members are its subpaths ("@ctrl/dom/aria"). */
   name: string;
+  /** Directory name under packages/ (e.g. "aria", "jest-environment"). */
+  dirName: string;
   dir: string;
+  /** True for packages bundled inside @ctrl/dom (no `name` of their own). */
+  isMember: boolean;
+  /** True when the package ships a CLI `bin`. */
+  hasBin: boolean;
+  /** True when publishConfig.exports declares a CommonJS `require` target. */
+  hasCjs: boolean;
   exports: WorkspaceExport[];
   /** Every module the build bundles: the exports, plus a command's `bin` and the modules it hands other programs by path. */
   entries: { entryName: string; source: string }[];
+}
+
+function hasRequireExport(pkg: Record<string, any>): boolean {
+  const pubExports = pkg.publishConfig?.exports;
+  if (pubExports == null || typeof pubExports !== "object") return false;
+  return Object.values<unknown>(pubExports).some((v) => typeof v === "object" && v !== null && "require" in v);
 }
 
 /** A string target, or the `import`/`default` branch of a conditional export. */
@@ -76,8 +90,19 @@ export function workspacePackages(): WorkspacePackage[] {
     const pkgPath = join(dir, "package.json");
     if (!existsSync(pkgPath)) continue;
     const pkg = JSON.parse(readFileSync(pkgPath, "utf8"));
+    const isMember = pkg.name === undefined;
+    const hasCjs = hasRequireExport(pkg);
     if (pkg.bin !== undefined) {
-      out.push({ name: entry.name, dir, exports: [], entries: commandEntries(dir, pkg) });
+      out.push({
+        name: entry.name,
+        dirName: entry.name,
+        dir,
+        isMember,
+        hasBin: true,
+        hasCjs,
+        exports: [],
+        entries: commandEntries(dir, pkg),
+      });
       continue;
     }
     const exportsField: Record<string, unknown> =
@@ -101,12 +126,24 @@ export function workspacePackages(): WorkspacePackage[] {
     }
     out.push({
       name: pkg.name ?? exports.find((e) => e.entryName === "index")?.specifier ?? exports[0]?.specifier ?? entry.name,
+      dirName: entry.name,
       dir,
+      isMember,
+      hasBin: false,
+      hasCjs,
       exports,
       entries: exports.map(({ entryName, source }) => ({ entryName, source })),
     });
   }
   return out;
+}
+
+/** Directory names under packages/ that ship inside @ctrl/dom (`dom` first, then alphabetical). */
+export function memberPackageDirs(includeBin = true): string[] {
+  return workspacePackages()
+    .filter((p) => p.isMember && (includeBin || !p.hasBin))
+    .map((p) => p.dirName)
+    .sort((a, b) => (a === "dom" ? -1 : b === "dom" ? 1 : a.localeCompare(b)));
 }
 
 /** CTRL_DOM_DIST_MAP for lib/dist-preload.js: every workspace export's specifier → its bundle. */

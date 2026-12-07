@@ -754,7 +754,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [rendered-text-fragment](https://html.spec.whatwg.org/#rendered-text-fragment) | `dom/html/innerText.ts` | `dom/html/global-attributes-focus.test.ts` |
 | [rendering](https://html.spec.whatwg.org/#rendering) | `aria/style.ts`, `dom/css/cascade.ts` | `dom/css/cascade.test.ts`, `dom/css/computed-fast-paths.test.ts` |
 | [rendering-opportunity](https://html.spec.whatwg.org/#rendering-opportunity) | `dom/window/Window.ts` | `dom/window/timers.test.ts` |
-| [report-an-exception](https://html.spec.whatwg.org/#report-an-exception) | `dom/events/report.ts`, `dom/html/custom-elements.ts`, `jest-environment/index.ts` +2 | `dom/events/dispatch.test.ts`, `jest-environment/jest.test.ts`, `register/register.test.ts`, `vitest-environment/react.test.tsx` |
+| [report-an-exception](https://html.spec.whatwg.org/#report-an-exception) | `dom/events/report.ts`, `dom/html/custom-elements.ts`, `dom/window/environment.ts` +1 | `dom/events/dispatch.test.ts`, `jest-environment/jest.test.ts`, `register/register.test.ts`, `vitest-environment/react.test.tsx` |
 | [report-the-error](https://html.spec.whatwg.org/#report-the-error) | `dom/events/report.ts` | **untested** |
 | [request-close-return-value](https://html.spec.whatwg.org/#request-close-return-value) | `dom/html/interactive.ts` | `dom/html/invokers-toggle.test.ts` |
 | [request-close-source-element](https://html.spec.whatwg.org/#request-close-source-element) | `dom/html/interactive.ts` | `dom/html/invokers-toggle.test.ts` |

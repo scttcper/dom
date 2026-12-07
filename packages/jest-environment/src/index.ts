@@ -32,7 +32,7 @@ import type { CompatProfile, Window, WindowOptions } from "@ctrl/dom";
 import { failureSnapshotHandler } from "./failure-snapshot.ts";
 
 /** The vm-global key the bridges and shims read. */
-export const CTRL_DOM_MODULES = Symbol.for("ctrl-dom.dom.modules");
+export const CTRL_DOM_MODULES = internal.DOM_MODULES;
 
 export interface CtrlDomTestEnvironmentOptions extends Omit<WindowOptions, "shareStorageWith"> {
   customExportConditions?: string[];
@@ -48,7 +48,7 @@ export interface CtrlDomTestEnvironmentOptions extends Omit<WindowOptions, "shar
    * with Date and performance.now() advancing by the same amount. findBy/waitFor, user-event
    * delays, debounces and timeouts stop costing wall time; ordering and app-visible time are
    * unchanged. `false` keeps real-time timers (waitFor polls in real time). The CTRL_DOM_TIME_SKIP
-   * environment variable ("0"/"1"; also CTRL_DOM_TIME_SKIP) overrides it. See
+   * environment variable ("0"/"1") overrides it. See
    * packages/dom/src/window/clock.ts.
    */
   timeSkip?: boolean;
@@ -189,26 +189,6 @@ function nodeGlobalList(global: Record<string, unknown>, includeFetch: boolean):
   return includeFetch ? nodeGlobals.withFetch : nodeGlobals.withoutFetch;
 }
 
-function defineLazyNodeGlobal(
-  global: Record<string, unknown>,
-  host: Record<string, unknown>,
-  name: string,
-  enumerable: boolean,
-): void {
-  const settle = (value: unknown) =>
-    Object.defineProperty(global, name, { value, writable: true, enumerable, configurable: true });
-  Object.defineProperty(global, name, {
-    get() {
-      const value = host[name];
-      settle(value);
-      return value;
-    },
-    set: settle,
-    enumerable,
-    configurable: true,
-  });
-}
-
 /**
  * Copy Node's globals onto the test global the way jest-environment-node does: configurable ones
  * as getters that read the outer value on first use and replace themselves with a data property;
@@ -219,7 +199,7 @@ function installNodeGlobals(global: Record<string, unknown>, includeFetch: boole
   const host = globalThis as unknown as Record<string, unknown>;
   for (let i = 0; i < list.length; i++) {
     const { name, enumerable, descriptor } = list[i];
-    if (descriptor === null) defineLazyNodeGlobal(global, host, name, enumerable);
+    if (descriptor === null) internal.defineLazyGlobal(global, host, name, enumerable);
     else Object.defineProperty(global, name, descriptor);
   }
   global.global = global;
@@ -232,16 +212,6 @@ function installNodeGlobals(global: Record<string, unknown>, includeFetch: boole
 
 /** Same default URL as jest-environment-jsdom. */
 const DEFAULT_URL = "http://localhost/";
-
-/**
- * Exceptions nobody handled (listener exceptions, reportError(), React's uncaught errors) are
- * re-emitted on the worker process, which jest-circus turns into a test failure — what
- * jest-environment-jsdom does with its window "error" listener.
- * https://html.spec.whatwg.org/#report-an-exception
- */
-function reportToHost(error: unknown): void {
-  process.emit("uncaughtException", error as Error, "uncaughtException");
-}
 
 /**
  * jsdom's "Not implemented" diagnostics (navigation, window.alert, form submission, ...; only
@@ -258,35 +228,6 @@ function forwardNotImplemented(global: Record<PropertyKey, unknown>): (error: Er
     if (compat !== "jsdom-26") console.error(error.message);
     console.error(error);
   };
-}
-
-// Error constructors whose instances our DOM throws from the outer realm.
-const ERROR_CONSTRUCTORS = [
-  "Error",
-  "TypeError",
-  "RangeError",
-  "SyntaxError",
-  "ReferenceError",
-  "EvalError",
-  "URIError",
-] as const;
-
-/**
- * Our DOM runs in the worker's realm while test code runs in the vm context, so a TypeError
- * thrown by @ctrl/dom is not `instanceof` the test realm's TypeError (`expect(fn).toThrow(TypeError)`
- * would fail). Give the context's error constructors a Symbol.hasInstance that also accepts the
- * outer realm's instances; errors created in the context keep working as before.
- */
-function bridgeErrorRealms(global: Record<string, unknown>): void {
-  for (const name of ERROR_CONSTRUCTORS) {
-    const inner = global[name] as (new () => unknown) | undefined;
-    const outer = globalThis[name] as unknown as new () => unknown;
-    if (typeof inner !== "function" || inner === outer) continue;
-    Object.defineProperty(inner, Symbol.hasInstance, {
-      value: (value: unknown) => Function.prototype[Symbol.hasInstance].call(inner, value) || value instanceof outer,
-      configurable: true,
-    });
-  }
 }
 
 function createDom(window: Window): CtrlDomDom {
@@ -359,19 +300,15 @@ export default class CtrlDomEnvironment implements JestEnvironment<number> {
     // at teardown (44 under jsdom-26): 0.81 → 0.55 ms of prototype work per test file. A file with
     // another profile changes them, and its teardown puts them back.
     internal.captureInterfaceBaseline();
-    Object.defineProperty(global, CTRL_DOM_MODULES, {
-      value: { dom, internal },
-      configurable: true,
-      enumerable: false,
-      writable: false,
-    });
-    bridgeErrorRealms(global as Record<string, unknown>);
+    internal.publishDomModules(global, { dom, internal });
+    internal.bridgeErrorRealms(global as Record<string, unknown>);
     // The file's timers live on a virtual clock (idle time skipping unless timeSkip is false):
     // window.setTimeout & co. delegate to these globals, and teardown disposes the clock, so a
     // long app timer (TanStack Query GC, polling) cannot keep this vm context alive.
-    const envSkip = process.env.CTRL_DOM_TIME_SKIP;
-    const skip = envSkip === "1" ? true : envSkip === "0" ? false : timeSkip !== false;
-    this.clock = internal.installClock(new internal.VirtualClock({ skip }), global).clock;
+    this.clock = internal.installClock(
+      new internal.VirtualClock({ skip: internal.resolveTimeSkip(timeSkip) }),
+      global,
+    ).clock;
 
     // Fake timers are built after the window is installed: @sinonjs/fake-timers snapshots which
     // timer functions the global has (so jest.useFakeTimers() fakes requestAnimationFrame /
@@ -390,7 +327,7 @@ export default class CtrlDomEnvironment implements JestEnvironment<number> {
     });
     // Definitions on interface objects stay configurable, so teardown can undo them.
     internal.guardInterfaceDefinitions(global as never);
-    internal.setUncaughtExceptionHandler(reportToHost);
+    internal.setUncaughtExceptionHandler(internal.reportUncaughtToHost);
     internal.setNotImplementedHandler(forwardNotImplemented(global));
     const onTestEvent = failureSnapshotHandler(() => this.ctrlDomWindow?.document);
     if (onTestEvent !== undefined) this.handleTestEvent = onTestEvent;

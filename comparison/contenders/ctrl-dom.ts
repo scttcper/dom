@@ -110,7 +110,7 @@ export const ctrlDomStack: Contender = {
   // the compile cache, and its worker flags for Vitest's default (forks) pool.
   environmentOptions: { "ctrl-dom": { compileCache: true } },
   // COMPARE_WORKER_FLAGS=0 leaves them out (to measure what they buy).
-  execArgv: process.env.COMPARE_WORKER_FLAGS === "0" ? [] : workerExecArgv({ pool: "forks", compileCache: true }),
+  execArgv: process.env.COMPARE_WORKER_FLAGS === "0" ? [] : workerExecArgv({ compileCache: true }),
   // ... and its warm workers (forks pool only), with the bundled preload. COMPARE_WARM_WORKERS=0
   // leaves them out.
   configureVitest: (project) =>

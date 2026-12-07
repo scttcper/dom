@@ -10,20 +10,47 @@ export function stripAnsi(text: unknown): string {
   return stripVTControlCharacters(String(text));
 }
 
-const FRAME = /^\s*at (?:(.*?) \()?(?:file:\/\/)?(\/[^():]+|[A-Za-z]:\\[^():]+):(\d+):(\d+)\)?\s*$/;
+const FRAME = /^\s*at (?:(.*?) \()?(?:file:\/\/)?(\/[^:]+|[A-Za-z]:\\[^:]+):(\d+):(\d+)\)?\s*$/;
+
+export interface ParsedStackFrame {
+  file: string;
+  line: number;
+  column: number;
+}
+
+function isNodeModules(file: string): boolean {
+  return file.includes(`${sep}node_modules${sep}`) || file.includes("/node_modules/");
+}
+
+function formatFrame(file: string, line: number | string, column: number | string, root: string): string {
+  return `${relative(root, file) || file}:${line}:${column}`;
+}
 
 /**
  * `file:line:column`, relative to `root`, of the first stack frame in `testFile`, else of the first
- * frame outside node_modules and Node internals.
+ * frame outside node_modules and Node internals. Accepts either parsed frames or a raw stack string.
  */
-export function firstProjectFrame(stack: unknown, root: string, testFile?: string): string | null {
+export function firstProjectFrame(
+  stack: readonly ParsedStackFrame[] | unknown,
+  root: string,
+  testFile?: string,
+): string | null {
   let fallback: string | null = null;
+  if (Array.isArray(stack)) {
+    for (const s of stack as readonly ParsedStackFrame[]) {
+      if (!s || typeof s.file !== "string" || isNodeModules(s.file)) continue;
+      const at = formatFrame(s.file, s.line, s.column, root);
+      if (testFile === undefined || s.file === testFile) return at;
+      fallback ??= at;
+    }
+    return fallback;
+  }
   for (const line of String(stack ?? "").split("\n")) {
     const m = FRAME.exec(line);
     if (m === null) continue;
     const file = m[2];
-    if (file.includes(`${sep}node_modules${sep}`) || file.includes("/node_modules/")) continue;
-    const at = `${relative(root, file) || file}:${m[3]}:${m[4]}`;
+    if (isNodeModules(file)) continue;
+    const at = formatFrame(file, m[3], m[4], root);
     if (testFile === undefined || file === testFile) return at;
     fallback ??= at;
   }
@@ -53,9 +80,12 @@ export function budget(text: string, max: number): string {
   return `${lines.slice(0, max).join("\n")}\n… ${lines.length - max} more lines`;
 }
 
-const CONSOLE_MAX_LINES =
-  Number(process.env.CTRL_DOM_DEBUG_CONSOLE_LINES) > 0 ? Number(process.env.CTRL_DOM_DEBUG_CONSOLE_LINES) : 150;
 const FAILURE_MAX_LINES = 400;
+
+function consoleMaxLines(): number {
+  const n = Number(process.env.CTRL_DOM_DEBUG_CONSOLE_LINES);
+  return n > 0 ? n : 150;
+}
 
 /** A failed test or a load error: its message and where it was thrown, relative to the root. */
 export interface Failure {
@@ -66,7 +96,6 @@ export interface Failure {
 
 export interface Report {
   runner: "vitest" | "jest";
-  root: string;
   failures: Failure[];
   errors: Failure[];
   logs: { name: string; type: string; content: string }[];
@@ -91,13 +120,14 @@ export function formatReport(r: Report): string {
     out.push("");
   }
   if (r.logs.length > 0) {
+    const maxLines = consoleMaxLines();
     let used = 0;
     let cut = 0;
     const parts: string[] = [];
     for (const log of r.logs) {
       const content = stripAnsi(log.content).replace(/\n$/, "");
       const lines = content.split("\n").length + 1;
-      if (used + lines > CONSOLE_MAX_LINES) {
+      if (used + lines > maxLines) {
         cut++;
         continue;
       }
@@ -118,9 +148,12 @@ export function formatReport(r: Report): string {
   return `${out.join("\n")}\n`;
 }
 
+const DEBUG_FORMATS = new Set(["aria", "compact", "html"]);
+
 /** A hint when failures came without the snapshot a failure should carry in agent mode. */
 export function missingSnapshotHint(failures: Failure[], runner: Report["runner"]): string {
-  if (failures.length === 0 || process.env.CTRL_DOM_DEBUG === undefined) return "";
+  const mode = process.env.CTRL_DOM_DEBUG?.trim().toLowerCase();
+  if (failures.length === 0 || mode === undefined || !DEBUG_FORMATS.has(mode)) return "";
   if (failures.some((f) => f.message.includes("when the test failed"))) return "";
   if (runner === "vitest") {
     return 'Note: no failure snapshots. Use ctrlDom() from "@ctrl/dom/vitest", or add "@ctrl/dom/vitest-environment/failure-snapshot" to test.setupFiles (the ctrl-dom environment is required).\n';

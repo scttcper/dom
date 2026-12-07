@@ -287,6 +287,16 @@ export function getComputedStyleOverride(node: NodeImplType): ComputedStyleOverr
   return result;
 }
 
+export {
+  DOM_MODULES,
+  publishDomModules,
+  resolveTimeSkip,
+  defineLazyGlobal,
+  bridgeErrorRealms,
+  reportUncaughtToHost,
+  forwardNotImplemented,
+} from "./window/environment.ts";
+
 // --- modifier key bitmask constants (events/UIEvents.ts, shared with @ctrl/dom/user-event) ---
 export {
   M_CTRL,

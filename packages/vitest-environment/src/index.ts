@@ -62,51 +62,6 @@ export function enableNodeCompileCache(): void {
     enableCompileCache(join(tmpdir(), `node-compile-cache-${process.getuid()}`));
 }
 
-/**
- * The global key under which the environment publishes the DOM modules it loaded (the same one
- * @ctrl/dom-jest-environment uses). In VM pools Vitest evaluates a test file's modules inside the vm
- * context, so an import of @ctrl/dom from test code (or from our Testing Library bundles) would
- * otherwise evaluate a second DOM: its classes fail `instanceof` against the installed globals and
- * every file pays for the evaluation. Published `@ctrl/dom` and `@ctrl/dom/internal` resolve to
- * bridges that return these objects (scripts/release.ts, writeBridges).
- */
-const DOM_MODULES = Symbol.for("ctrl-dom.dom.modules");
-
-function publishModules(global: object): void {
-  Object.defineProperty(global, DOM_MODULES, {
-    value: { dom: dom!, internal: internal! },
-    configurable: true,
-    enumerable: false,
-    writable: false,
-  });
-}
-
-/**
- * Exceptions nobody handled (listener exceptions, reportError(), React's uncaught errors) go to
- * the worker as `uncaughtException`, which Vitest reports as an unhandled error that fails the
- * run — what Vitest's jsdom environment does with its window "error" listener.
- * https://html.spec.whatwg.org/#report-an-exception
- */
-function reportToHost(error: unknown): void {
-  process.emit("uncaughtException", error as Error, "uncaughtException");
-}
-
-/**
- * jsdom's "Not implemented" diagnostics (navigation, window.alert, form submission, ...; only
- * under the jsdom profiles, @ctrl/dom window/not-implemented.ts), forwarded as under Vitest's
- * jsdom environment. Its JSDOM gets jsdom's default virtual console, bound to the console of the
- * moment the environment is set up: Vitest swaps in its per-test console afterwards, so these
- * reach the worker's stderr, never a test's console spies (vitest-fail-on-console). jsdom 27+
- * prints the message, jsdom 26 the stack and detail.
- * https://github.com/jsdom/jsdom/blob/30.1.3/lib/jsdom/virtual-console.js (forwardTo)
- */
-function forwardNotImplemented(console: Console): (error: Error & { detail?: unknown }, compat: string) => void {
-  return (error, compat) => {
-    if (compat === "jsdom-26") console.error(error.stack, error.detail);
-    else console.error(error.message);
-  };
-}
-
 export interface CtrlDomEnvironmentOptions extends Omit<WindowOptions, "shareStorageWith"> {
   /**
    * Skip idle time (default true): timers live on a virtual clock that jumps to the next timer
@@ -127,8 +82,8 @@ export interface CtrlDomEnvironmentOptions extends Omit<WindowOptions, "shareSto
    * Vitest plugin turns it on when it routes Testing Library to @ctrl/dom's bundles). It applies to
    * every module the worker loads afterwards: a win for a few large bundles, a loss for many small
    * CommonJS files such as stock Testing Library's. The CTRL_DOM_COMPILE_CACHE environment
-   * variable ("0"/"1"; also CTRL_DOM_COMPILE_CACHE) overrides it; NODE_COMPILE_CACHE enables it for the
-   * whole process regardless.
+   * variable ("0"/"1") overrides it; NODE_COMPILE_CACHE enables it for the whole process
+   * regardless.
    */
   compileCache?: boolean;
 }
@@ -147,13 +102,6 @@ function ownOptions(options: Record<string, unknown> | undefined): CtrlDomEnviro
 function windowOptions(options: Record<string, unknown>): WindowOptions {
   const { timeSkip: _timeSkip, compileCache: _compileCache, ...rest } = ownOptions(options);
   return { ...rest, compat: rest.compat ?? "jsdom-30", url: rest.url ?? DEFAULT_URL };
-}
-
-function timeSkip(options: Record<string, unknown>): boolean {
-  const env = process.env.CTRL_DOM_TIME_SKIP;
-  if (env === "1") return true;
-  if (env === "0") return false;
-  return ownOptions(options).timeSkip !== false;
 }
 
 function compileCache(options: Record<string, unknown>): boolean {
@@ -208,18 +156,28 @@ const environment: Environment = {
   async setup(global, options) {
     await load(options);
     const { createWindow, installGlobals } = dom!;
-    const { setUncaughtExceptionHandler, setNotImplementedHandler, installClock, VirtualClock, subscribeTestFailures } =
-      internal!;
+    const {
+      DOM_MODULES,
+      forwardNotImplemented,
+      installClock,
+      publishDomModules,
+      reportUncaughtToHost,
+      resolveTimeSkip,
+      setNotImplementedHandler,
+      setUncaughtExceptionHandler,
+      subscribeTestFailures,
+      VirtualClock,
+    } = internal!;
     const window = createWindow(windowOptions(options));
     const uninstall = installGlobals(window, global);
-    publishModules(global);
+    publishDomModules(global, { dom: dom!, internal: internal! });
     // The worker's timers, Date and performance move onto the virtual clock until teardown
     // (Vitest's own runner keeps the timers it captured at startup).
-    const clock = installClock(new VirtualClock({ skip: timeSkip(options) }), global);
+    const clock = installClock(new VirtualClock({ skip: resolveTimeSkip(ownOptions(options).timeSkip) }), global);
     // No interface snapshot here: Vitest runs setup/teardown once per worker (on "start"/"stop"),
     // so a restore at teardown could never sit between two files — every file the worker runs
     // shares this window, as with jsdom's environment.
-    setUncaughtExceptionHandler(reportToHost);
+    setUncaughtExceptionHandler(reportUncaughtToHost);
     setNotImplementedHandler(forwardNotImplemented((global as { console: Console }).console));
     // @ctrl/sentry-tests' failure reports get the accessibility snapshot and the clock.
     const unsubscribeFailures = subscribeTestFailures(() => window.document);
@@ -240,51 +198,50 @@ const environment: Environment = {
     await load(options);
     const { createWindow, installGlobals } = dom!;
     const {
-      setUncaughtExceptionHandler,
-      setNotImplementedHandler,
+      bridgeErrorRealms,
       captureInterfaceBaseline,
+      defineLazyGlobal,
+      forwardNotImplemented,
       guardInterfaceDefinitions,
-      restoreInterfaces,
       installClock,
-      VirtualClock,
+      publishDomModules,
+      reportUncaughtToHost,
+      resolveTimeSkip,
+      restoreInterfaces,
+      setNotImplementedHandler,
+      setUncaughtExceptionHandler,
       subscribeTestFailures,
+      VirtualClock,
     } = internal!;
     const window = createWindow(windowOptions(options));
     // https://nodejs.org/api/vm.html#vmconstantsdont_contextify: the new realm's own global object
     // (usable wherever a contextified object is), so global lookups in test and app code are
     // ordinary property loads instead of going through the contextified sandbox's interceptors.
     const context: Context = createContext(vmConstants.DONT_CONTEXTIFY);
+    const ctx = context as Record<string, unknown>;
     const host = globalThis as unknown as Record<string, unknown>;
     for (const name of VM_HOST_GLOBALS) {
       // Forwarded on first read: in Node 26 most of these (fetch, Request, FormData, the streams,
       // crypto, MessageChannel...) are lazy, and reading one builds it (undici alone is ~130
       // modules). Most files never touch them, and the window replaces several right below.
       if (!Object.hasOwn(host, name)) continue;
-      const settle = (value: unknown) =>
-        Object.defineProperty(context, name, { value, writable: true, enumerable: false, configurable: true });
-      Object.defineProperty(context, name, {
-        get() {
-          const value = host[name];
-          settle(value);
-          return value;
-        },
-        set: settle,
-        enumerable: false,
-        configurable: true,
-      });
+      defineLazyGlobal(ctx, host, name, false);
     }
-    // VM pools call setupVM per file in a long-lived worker, and the interface objects are shared
-    // module classes: snapshot once (before the compat profile adjusts prototype members) and
-    // undo each file's prototype patches at teardown.
-    captureInterfaceBaseline();
     const uninstall = installGlobals(window, context as Record<PropertyKey, unknown>);
-    publishModules(context);
+    // Snapshot once the compat profile has adjusted interface prototype members so files with the
+    // same profile avoid deleting and restoring those members on every test file.
+    captureInterfaceBaseline();
+    publishDomModules(context, { dom: dom!, internal: internal! });
+    bridgeErrorRealms(ctx);
     // The file's timers live on its own virtual clock: disposing it at teardown drops pending
     // ones, so they cannot keep the discarded context alive in the long-lived worker.
-    const clock = installClock(new VirtualClock({ skip: timeSkip(options) }), context as Record<PropertyKey, unknown>);
+    const clock = installClock(
+      new VirtualClock({ skip: resolveTimeSkip(ownOptions(options).timeSkip) }),
+      context as Record<PropertyKey, unknown>,
+    );
     // Definitions on interface objects stay configurable, so teardown can undo them.
     guardInterfaceDefinitions(context as never);
-    setUncaughtExceptionHandler(reportToHost);
+    setUncaughtExceptionHandler(reportUncaughtToHost);
     // Vitest's jsdom setupVM builds its JSDOM in the worker's realm: the host console.
     setNotImplementedHandler(forwardNotImplemented(console));
     const unsubscribeFailures = subscribeTestFailures(() => window.document);

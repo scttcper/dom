@@ -53,19 +53,9 @@ export interface Registration {
 /** Same default URL as Vitest's jsdom, happy-dom and ctrl-dom environments. */
 const DEFAULT_URL = "http://localhost:3000/";
 
-/** The key @ctrl/dom's bridges read (shared with both environments). */
-const DOM_MODULES = Symbol.for("ctrl-dom.dom.modules");
-
 const host = globalThis as unknown as Record<PropertyKey, unknown>;
 
 let current: { registration: Registration; close: () => void; teardown: () => void } | null = null;
-
-function timeSkip(option: boolean | undefined): boolean {
-  const env = process.env.CTRL_DOM_TIME_SKIP;
-  if (env === "1") return true;
-  if (env === "0") return false;
-  return option !== false;
-}
 
 /**
  * https://html.spec.whatwg.org/#report-an-exception: exceptions nobody handled (listener
@@ -80,7 +70,7 @@ function reportToHost(error: unknown): void {
     });
     return;
   }
-  process.emit("uncaughtException", error as Error, "uncaughtException");
+  internal.reportUncaughtToHost(error);
 }
 
 /** Install `window` as the global. Replaces a previous registration. */
@@ -89,15 +79,10 @@ export function register(options: RegisterOptions = {}): Registration {
   const { timeSkip: skip, testHooks, ...rest } = options;
   const window = dom.createWindow({ ...rest, compat: rest.compat ?? "jsdom-30", url: rest.url ?? DEFAULT_URL });
   const uninstall = dom.installGlobals(window, host);
-  Object.defineProperty(host, DOM_MODULES, {
-    value: { dom, internal },
-    configurable: true,
-    enumerable: false,
-    writable: false,
-  });
-  const clock = internal.installClock(new internal.VirtualClock({ skip: timeSkip(skip) }), host);
+  internal.publishDomModules(host, { dom, internal });
+  const clock = internal.installClock(new internal.VirtualClock({ skip: internal.resolveTimeSkip(skip) }), host);
   internal.setUncaughtExceptionHandler(reportToHost);
-  internal.setNotImplementedHandler((error: Error & { detail?: unknown }) => console.error(error.stack, error.detail));
+  internal.setNotImplementedHandler(internal.forwardNotImplemented(console));
   const removeHooks = testHooks ? installTestHooks() : null;
   const registration: Registration = {
     window,
@@ -120,7 +105,7 @@ export function register(options: RegisterOptions = {}): Registration {
       internal.setNotImplementedHandler(null);
       close();
       uninstall();
-      delete host[DOM_MODULES];
+      delete host[internal.DOM_MODULES];
       removeHooks?.();
     },
   };

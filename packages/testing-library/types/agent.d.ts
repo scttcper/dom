@@ -44,10 +44,10 @@ export interface FailureSnapshot {
 }
 
 /** Forget the previous snapshot (call when a test starts). */
-export function resetFailureSnapshot(document: Document): void
+export function resetFailureSnapshot(document: unknown): void
 
 /** Snapshot `document.body`; null when `CTRL_DOM_DEBUG` is unset. */
-export function captureFailureSnapshot(document: Document): FailureSnapshot | null
+export function captureFailureSnapshot(document: unknown): FailureSnapshot | null
 
 /** The report appended to a failing test's error message. */
 export function formatFailureSnapshot(snapshot: FailureSnapshot, errorMessage: string): string
