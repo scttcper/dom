@@ -46,9 +46,13 @@ export function previousInTree(n: NodeImpl, root: NodeImpl): NodeImpl | null {
 
 /** Next element in tree order within `root`'s subtree, or null. */
 export function nextElementInTree(n: NodeImpl, root: NodeImpl): NodeImpl | null {
-  let cur = nextInTree(n, root);
-  while (cur !== null && cur.type !== ELEMENT_NODE) cur = nextInTree(cur, root);
-  return cur;
+  const child = firstElementChild(n);
+  if (child !== null) return child;
+  for (let cur: NodeImpl | null = n; cur !== root && cur !== null; cur = cur.parent) {
+    const sibling = nextElementSibling(cur);
+    if (sibling !== null) return sibling;
+  }
+  return null;
 }
 
 export function firstElementChild(n: NodeImpl): NodeImpl | null {

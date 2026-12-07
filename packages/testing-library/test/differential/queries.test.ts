@@ -141,6 +141,27 @@ describe("ByText — https://github.com/testing-library/dom-testing-library/blob
       html: FORM,
       run: (l, c) => l.queryAllByText(c, (content, el) => el?.tagName === "LI" && content.length > 2),
     },
+    {
+      name: "scopes the selector and snapshots eligible elements before matching",
+      html: "<p>first</p><p>second</p><p hidden>third</p><section><p>nested</p></section>",
+      run: (l, c) => {
+        const options = { selector: ":scope > p", ignore: "[hidden]" };
+        const matched = l.queryAllByText(
+          c,
+          (text, node) => {
+            if (text === "first") {
+              node!.remove();
+              c.firstElementChild.hidden = true;
+              c.children[1].hidden = false;
+              c.appendChild(c.ownerDocument.createElement("p")).textContent = "new";
+            }
+            return true;
+          },
+          options,
+        );
+        return [matched, l.queryAllByText(c, /./, options)];
+      },
+    },
     { name: "selector", html: FORM, run: (l, c) => l.getAllByText(c, /./, { selector: "li" }) },
     {
       name: "ignore false includes script",
@@ -395,11 +416,34 @@ describe("ByRole — https://github.com/testing-library/dom-testing-library/blob
 
 describe("other queries", () => {
   differential([
+    {
+      name: "visits nested elements in tree order and stops at the query container",
+      html: `<section>before<!--a--><div><b data-testid="a">Hit</b></div><!--b--><b data-testid="b">Hit</b>after</section><b data-testid="outside">Hit</b>`,
+      run: (l, c) => {
+        const within = l.within(c.firstElementChild);
+        return [within.queryAllByText("Hit"), within.queryAllByTestId(/./)];
+      },
+    },
     { name: "test id", html: FORM, run: (l, c) => l.getByTestId(c, "submit") },
     {
       name: "test id regex",
       html: `<i data-testid="a1"></i><i data-testid="a2"></i>`,
       run: (l, c) => l.getAllByTestId(c, /a\d/),
+    },
+    {
+      name: "snapshots elements by attribute and reads their current values during matching",
+      html: '<i data-testid="first"></i><i data-testid="second"></i><i></i>',
+      run: (l, c) => {
+        const matched = l.queryAllByTestId(c, (value, node) => {
+          if (value === "first") {
+            node!.remove();
+            c.firstElementChild.setAttribute("data-testid", "updated");
+            c.lastElementChild.setAttribute("data-testid", "new");
+          }
+          return value !== "second";
+        });
+        return [matched, l.queryAllByTestId(c, /./)];
+      },
     },
     { name: "test id missing", html: FORM, run: (l, c) => l.getByTestId(c, "nope") },
     {

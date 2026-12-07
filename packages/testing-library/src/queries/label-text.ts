@@ -4,7 +4,7 @@
 // Same matching semantics as upstream; LabelContext resolves labels from aria's labelMapForTree
 // (one walk of the tree, reused until the document changes).
 
-import { ariaAttr, ELEMENT_NODE, F_ARIA_ATTRS, nextInTree, type NodeImpl } from "@ctrl/dom/internal";
+import { ariaAttr, F_ARIA_ATTRS, firstElementChild, nextElementInTree, type NodeImpl } from "@ctrl/dom/internal";
 import { isLabelable } from "@ctrl/dom/aria/internal";
 import { getConfig } from "../config.ts";
 import { checkContainerType, implOf, NO_OPTIONS } from "../helpers.ts";
@@ -27,8 +27,8 @@ function queryAllLabels(container: any): { textToMatch: string | null; node: any
   // `container.querySelectorAll('label,input')`
   const root = implOf(container);
   const out: { textToMatch: string | null; node: any }[] = [];
-  for (let n = root.first; n !== null; n = nextInTree(n, root)) {
-    if (n.type !== ELEMENT_NODE || (n.name !== "label" && n.name !== "input")) continue;
+  for (let n = firstElementChild(root); n !== null; n = nextElementInTree(n, root)) {
+    if (n.name !== "label" && n.name !== "input") continue;
     const textToMatch = getLabelContentImpl(n);
     if (textToMatch !== null) out.push({ node: n.node, textToMatch });
   }
@@ -65,8 +65,7 @@ function queryAllByLabelText(
   // here and matched after the labelled ones, in upstream's order (a matcher function sees the
   // same calls).
   let ariaLabelled: NodeImpl[] | null = null;
-  for (let n = root.first; n !== null; n = nextInTree(n, root)) {
-    if (n.type !== ELEMENT_NODE) continue;
+  for (let n = firstElementChild(root); n !== null; n = nextElementInTree(n, root)) {
     let labelledBy: string | null = null;
     if ((n.flags & F_ARIA_ATTRS) !== 0) {
       if (ariaAttr(n, "aria-label") !== null) (ariaLabelled ??= []).push(n);

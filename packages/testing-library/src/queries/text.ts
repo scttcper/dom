@@ -1,16 +1,14 @@
 // Port of @testing-library/dom src/queries/text.ts (MIT).
 // https://github.com/testing-library/dom-testing-library/blob/main/src/queries/text.ts
 //
-// With the default `selector` ('*') and `ignore` ('script, style') the query is a single
-// NodeImpl walk with no selector matching; other values go through the selector engine.
+// Plain matchers with the default selector and ignore list can scan elements directly.
 
-import { ELEMENT_NODE, F_HTML, nextInTree, T, type NodeImpl } from "@ctrl/dom/internal";
+import { ELEMENT_NODE, F_HTML, firstElementChild, nextElementInTree, T, type NodeImpl } from "@ctrl/dom/internal";
 import { wrapAllByQueryWithSuggestion, buildQueries, type GetErrorFunction } from "../query-helpers.ts";
 import { checkContainerType, implOf, NO_OPTIONS } from "../helpers.ts";
-import { makeNormalizer, resolveNormalizer, textMatcher, type Matcher } from "../matches.ts";
+import { isPureTextMatcher, makeNormalizer, resolveNormalizer, textMatcher, type Matcher } from "../matches.ts";
 import { getNodeTextImpl } from "../get-node-text.ts";
 import { getConfig } from "../config.ts";
-import { matchesSelector } from "../selectors.ts";
 import { envDebugFormat } from "../agent-debug.ts";
 import { textCandidates } from "../candidates.ts";
 
@@ -36,13 +34,6 @@ function isScriptOrStyle(n: NodeImpl): boolean {
   return name === "script" || name === "style";
 }
 
-/** `n.matches(selector) && !(ignore && n.matches(ignore))`, without the selector engine for the defaults. */
-function isCandidate(n: NodeImpl, selector: string, ignore: boolean | string): boolean {
-  if (selector !== "*" && !matchesSelector(n, selector)) return false;
-  if (!ignore) return true;
-  return isScriptStyleIgnore(ignore) ? !isScriptOrStyle(n) : !matchesSelector(n, ignore as string);
-}
-
 function queryAllByText(
   container: any,
   text: Matcher,
@@ -58,29 +49,22 @@ function queryAllByText(
   checkContainerType(container);
   const match = textMatcher(exact, text, resolveNormalizer(trim, collapseWhitespace, normalizer));
   const root = implOf(container);
-  const out: any[] = [];
-  if (selector === "*" && isScriptStyleIgnore(ignore)) {
-    // Default fast path: no selector matching, inline script/style check.
+  if (selector === "*" && isScriptStyleIgnore(ignore) && !normalizer && isPureTextMatcher(text)) {
+    const out: any[] = [];
     if (root.type === ELEMENT_NODE && !isScriptOrStyle(root) && match(getNodeTextImpl(root), root.node))
       out.push(root.node);
-    for (let n = root.first; n !== null; n = nextInTree(n, root)) {
-      if (n.type !== ELEMENT_NODE) continue;
-      if (
-        (n.flags & F_HTML) !== 0 ? n.tag === T.script || n.tag === T.style : n.name === "script" || n.name === "style"
-      )
-        continue;
-      if (match(getNodeTextImpl(n), n.node)) out.push(n.node);
+    for (let n = firstElementChild(root); n !== null; n = nextElementInTree(n, root)) {
+      if (!isScriptOrStyle(n) && match(getNodeTextImpl(n), n.node)) out.push(n.node);
     }
     return out;
   }
-  // `container.matches(selector)`: the container itself is a candidate when it is an element.
-  if (root.type === ELEMENT_NODE && isCandidate(root, selector, ignore) && match(getNodeTextImpl(root), root.node))
-    out.push(root.node);
-  for (let n = root.first; n !== null; n = nextInTree(n, root)) {
-    if (n.type === ELEMENT_NODE && isCandidate(n, selector, ignore) && match(getNodeTextImpl(n), n.node))
-      out.push(n.node);
-  }
-  return out;
+  // Match the selector relative to the container. Upstream filters ignored nodes before any
+  // matcher or normalizer runs, so callbacks may detach or reclassify later candidates.
+  const includeRoot = root.type === ELEMENT_NODE && container.matches(selector);
+  const candidates = Array.from<Element>(container.querySelectorAll(selector));
+  if (includeRoot) candidates.unshift(container);
+  const eligible = ignore ? candidates.filter((node) => !node.matches(ignore as string)) : candidates;
+  return eligible.filter((node) => match(getNodeTextImpl(implOf(node)), node));
 }
 
 const getMultipleError: GetErrorFunction<[unknown]> = (c, text) => `Found multiple elements with the text: ${text}`;
