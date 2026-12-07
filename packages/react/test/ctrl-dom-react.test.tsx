@@ -41,6 +41,14 @@ describe("entry points", () => {
 });
 
 describe("render result", () => {
+  test("hydrating a container previously mounted with createRoot throws the upstream error", () => {
+    const container = document.createElement("div");
+    main.render(<p>client</p>, { container });
+    expect(() => main.render(<p>server</p>, { container, hydrate: true })).toThrow(
+      "Attempted to hydrate a non-hydrateable root. This is a bug in `@testing-library/react`.",
+    );
+  });
+
   test("query functions are own enumerable properties bound to baseElement, shared across renders", () => {
     const a = main.render(<p>one</p>);
     const b = main.render(<p>two</p>);

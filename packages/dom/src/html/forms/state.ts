@@ -280,5 +280,5 @@ export function inputIndeterminate(el: NodeImpl): boolean {
 
 /** Selectedness of an option. */
 export function optionSelected(el: NodeImpl): boolean {
-  return el.tag === T.option && (el.node as HTMLOptionElement)._selectednessNow();
+  return el.tag === T.option && (el.node as HTMLOptionElement).selected;
 }

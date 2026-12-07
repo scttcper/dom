@@ -227,10 +227,9 @@ const environment: Environment = {
       if (!Object.hasOwn(host, name)) continue;
       defineLazyGlobal(ctx, host, name, false);
     }
-    const uninstall = installGlobals(window, context as Record<PropertyKey, unknown>);
-    // Snapshot once the compat profile has adjusted interface prototype members so files with the
-    // same profile avoid deleting and restoring those members on every test file.
+    // Teardown restores the shared prototypes to their state before any VM profile was applied.
     captureInterfaceBaseline();
+    const uninstall = installGlobals(window, context as Record<PropertyKey, unknown>);
     publishDomModules(context, { dom: dom!, internal: internal! });
     bridgeErrorRealms(ctx);
     // The file's timers live on its own virtual clock: disposing it at teardown drops pending
