@@ -18,6 +18,7 @@ import {
   TEXT_NODE,
   T,
   ariaAttr,
+  assignedNodes,
   attr,
   nextInTree,
   nodeCache,
@@ -25,17 +26,19 @@ import {
   type NodeCache,
   type NodeImpl,
 } from "@ctrl/dom/internal";
-import type { Element, Node } from "@ctrl/dom";
+import type { Element } from "@ctrl/dom";
 import { daaGetRole, anyTag, type Flavor } from "./role.ts";
 import { controlValue, inputType, isLabelable, labelsOf, selectedOptions } from "./forms.ts";
 import { queryIdRefs, textContent } from "./tree.ts";
 import { isDisplayInline, isDisplayNone, isVisibilityHidden, pseudoText } from "./style.ts";
-import { $impl, $styleVersion, $version, getComputedStyleOverride } from "@ctrl/dom/internal";
+import { $styleVersion, $version, getComputedStyleOverride } from "@ctrl/dom/internal";
 
 /** Minimal CSSStyleDeclaration shape read from a user-supplied `getComputedStyle`. */
 export interface StyleLike {
   getPropertyValue(property: string): string;
-  [property: string]: unknown;
+  display?: string;
+  visibility?: string;
+  content?: string;
 }
 export type GetComputedStyle = (element: Element, pseudoElement?: string) => StyleLike;
 
@@ -274,12 +277,7 @@ function childText(ctx: Ctx, child: NodeImpl, isEmbeddedInLabel: boolean): strin
 }
 
 function slotAssignedNodes(slot: NodeImpl): NodeImpl[] | null {
-  const fn = (slot.node as unknown as { assignedNodes?: () => ArrayLike<Node> }).assignedNodes;
-  if (typeof fn !== "function") return null;
-  const nodes = fn.call(slot.node);
-  const out: NodeImpl[] = [];
-  for (let i = 0; i < nodes.length; i++) out.push((nodes[i] as unknown as { [$impl]: NodeImpl })[$impl]);
-  return out;
+  return slot.ns === HTML_NS && slot.tag === T.slot ? assignedNodes(slot, false) : null;
 }
 
 function computeTooltipAttributeValue(ctx: Ctx, n: NodeImpl): string | null {
@@ -615,7 +613,7 @@ export function withStyleOverride(
   if (gcs === null) return options;
   return {
     ...options,
-    getComputedStyle: gcs as unknown as GetComputedStyle,
+    getComputedStyle: gcs,
     computedStyleSupportsPseudoElements: options?.computedStyleSupportsPseudoElements ?? false,
   };
 }

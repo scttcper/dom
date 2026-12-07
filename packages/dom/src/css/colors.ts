@@ -758,3 +758,32 @@ export function computeColor(specified: string, currentColor: string): string {
   }
   return s;
 }
+
+function canonicalKey(c: RGBA): string {
+  return `${Math.round(clamp(c.r, 0, 255))},${Math.round(clamp(c.g, 0, 255))},${Math.round(clamp(c.b, 0, 255))},${Math.round(clamp(c.a, 0, 1) * 1000)}`;
+}
+
+/**
+ * Canonical `"r,g,b,alpha*1000"` key for a single sRGB color value, or null if `text` is not one.
+ * Used by `@ctrl/dom/jest-dom` `toHaveStyle` to compare equivalent color serializations.
+ */
+export function canonicalColor(text: unknown): string | null {
+  if (typeof text !== "string") return null;
+  const s = text.trim().toLowerCase();
+  if (s === "") return null;
+  if (s === "transparent") return "0,0,0,0";
+  if (s.charCodeAt(0) === 0x23) {
+    const rgba = parseHex(s.slice(1));
+    return rgba === null ? null : canonicalKey(rgba);
+  }
+  const paren = s.indexOf("(");
+  if (paren === -1) {
+    const packed = NAMED[s];
+    return packed === undefined ? null : canonicalKey(fromPacked(packed, 1));
+  }
+  if (!s.endsWith(")")) return null;
+  const name = s.slice(0, paren);
+  if (name !== "rgb" && name !== "rgba" && name !== "hsl" && name !== "hsla") return null;
+  const rgba = parseColorFunction(name, s.slice(paren + 1, -1));
+  return rgba === null ? null : canonicalKey(rgba);
+}

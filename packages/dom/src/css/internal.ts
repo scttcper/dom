@@ -35,6 +35,7 @@ export {
 export { matchMediaText, parseMediaQueryList, evaluateMediaQueryList, type MediaEnvironment } from "./media.ts";
 export { getComputedStyle } from "./computed.ts";
 export { DeclBlock, parseDeclBlock } from "./declarations.ts";
+export { canonicalColor } from "./colors.ts";
 
 import type { NodeImpl } from "../nodes/NodeImpl.ts";
 import { createOwnerSheet, removeOwnerSheet } from "./stylesheets.ts";

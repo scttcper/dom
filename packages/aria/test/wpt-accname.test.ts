@@ -20,7 +20,6 @@ import { readFileSync } from "node:fs";
 import { afterAll, describe, expect, test } from "vitest";
 import { computeAccessibleDescription, computeAccessibleName } from "@ctrl/dom/aria";
 import { loadOracle, withCtrlDom, withJsdom } from "./helpers.ts";
-import { AUTHOR_STYLES_SUPPORTED } from "../src/style.ts";
 
 interface Case {
   file: string;
@@ -52,17 +51,12 @@ describe("WPT accname — https://w3c.github.io/accname/#computation-steps", () 
   const specResults = new Map<string, boolean>();
 
   for (const c of cases) {
-    // These cases need author stylesheet support when a rule hides content.
-    const needsAuthorStyles = /<style[\s\S]*?(display|visibility)[\s\S]*?<\/style>/.test(c.html);
-    test.skipIf(needsAuthorStyles && !AUTHOR_STYLES_SUPPORTED)(
-      `${c.file}: ${c.kind} equals dom-accessibility-api@0.5.16 on jsdom`,
-      () => {
-        const expected = upstream(c);
-        const actual = ours(c);
-        specResults.set(c.file, actual === c.expected);
-        expect(actual).toBe(expected);
-      },
-    );
+    test(`${c.file}: ${c.kind} equals dom-accessibility-api@0.5.16 on jsdom`, () => {
+      const expected = upstream(c);
+      const actual = ours(c);
+      specResults.set(c.file, actual === c.expected);
+      expect(actual).toBe(expected);
+    });
   }
 
   test("spec conformance report has WPT fixtures", () => {

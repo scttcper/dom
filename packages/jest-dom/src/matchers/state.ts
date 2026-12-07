@@ -13,7 +13,7 @@
 // already cheap on @ctrl/dom.
 
 import { $impl, ELEMENT_NODE, F_HTML, T, getAttribute, type NodeImpl } from "@ctrl/dom/internal";
-import { roles } from "@ctrl/dom/aria";
+import { roleSupportsProp, roles } from "@ctrl/dom/aria";
 import {
   checkHtmlElement,
   getMessage,
@@ -40,7 +40,29 @@ function checkedRoles(): string[] {
 }
 
 function roleSupportsChecked(role: string | null): boolean {
-  return role !== null && checkedRoles().includes(role);
+  return role !== null && roleSupportsProp(role, "aria-checked");
+}
+
+function receivedStateResult(
+  context: MatcherContext,
+  matcherName: string,
+  element: DOMNode,
+  pass: boolean,
+  stateLabel: string,
+  currentState: () => boolean = () => pass,
+): MatcherResult {
+  return {
+    pass,
+    message: () => {
+      const is = currentState() ? "is" : "is not";
+      return [
+        context.utils.matcherHint(`${context.isNot ? ".not" : ""}.${matcherName}`, "element", ""),
+        "",
+        `Received element ${is} ${stateLabel}:`,
+        `  ${context.utils.printReceived(element.cloneNode(false))}`,
+      ].join("\n");
+    },
+  };
 }
 
 function supportedRolesSentence(): string {
@@ -81,18 +103,14 @@ export function toBeChecked(this: MatcherContext, element: DOMNode): MatcherResu
       ? element.checked
       : (impl !== undefined ? getAttribute(impl, "aria-checked") : element.getAttribute("aria-checked")) === "true";
 
-  return {
-    pass: validInput ? element.checked : ariaChecked === "true",
-    message: () => {
-      const is = isChecked() ? "is" : "is not";
-      return [
-        this.utils.matcherHint(`${this.isNot ? ".not" : ""}.toBeChecked`, "element", ""),
-        "",
-        `Received element ${is} checked:`,
-        `  ${this.utils.printReceived(element.cloneNode(false))}`,
-      ].join("\n");
-    },
-  };
+  return receivedStateResult(
+    this,
+    "toBeChecked",
+    element,
+    validInput ? element.checked : ariaChecked === "true",
+    "checked",
+    isChecked,
+  );
 }
 
 export function toBePartiallyChecked(this: MatcherContext, element: DOMNode): MatcherResult {
@@ -124,18 +142,14 @@ export function toBePartiallyChecked(this: MatcherContext, element: DOMNode): Ma
     return isAriaMixed;
   };
 
-  return {
-    pass: isPartiallyChecked(),
-    message: () => {
-      const is = isPartiallyChecked() ? "is" : "is not";
-      return [
-        this.utils.matcherHint(`${this.isNot ? ".not" : ""}.toBePartiallyChecked`, "element", ""),
-        "",
-        `Received element ${is} partially checked:`,
-        `  ${this.utils.printReceived(element.cloneNode(false))}`,
-      ].join("\n");
-    },
-  };
+  return receivedStateResult(
+    this,
+    "toBePartiallyChecked",
+    element,
+    isPartiallyChecked(),
+    "partially checked",
+    isPartiallyChecked,
+  );
 }
 
 function isButtonLike(element: DOMNode): boolean {
@@ -345,18 +359,7 @@ export function toBeDisabled(this: MatcherContext, element: DOMNode): MatcherRes
 
   const isDisabled = isElementOrAncestorDisabled(element);
 
-  return {
-    pass: isDisabled,
-    message: () => {
-      const is = isDisabled ? "is" : "is not";
-      return [
-        this.utils.matcherHint(`${this.isNot ? ".not" : ""}.toBeDisabled`, "element", ""),
-        "",
-        `Received element ${is} disabled:`,
-        `  ${this.utils.printReceived(element.cloneNode(false))}`,
-      ].join("\n");
-    },
-  };
+  return receivedStateResult(this, "toBeDisabled", element, isDisabled, "disabled");
 }
 
 export function toBeEnabled(this: MatcherContext, element: DOMNode): MatcherResult {
@@ -364,18 +367,7 @@ export function toBeEnabled(this: MatcherContext, element: DOMNode): MatcherResu
 
   const isEnabled = !isElementOrAncestorDisabled(element);
 
-  return {
-    pass: isEnabled,
-    message: () => {
-      const is = isEnabled ? "is" : "is not";
-      return [
-        this.utils.matcherHint(`${this.isNot ? ".not" : ""}.toBeEnabled`, "element", ""),
-        "",
-        `Received element ${is} enabled:`,
-        `  ${this.utils.printReceived(element.cloneNode(false))}`,
-      ].join("\n");
-    },
-  };
+  return receivedStateResult(this, "toBeEnabled", element, isEnabled, "enabled");
 }
 
 // --- toBeRequired -----------------------------------------------------------------------
@@ -423,18 +415,7 @@ export function toBeRequired(this: MatcherContext, element: DOMNode): MatcherRes
   const isRequired =
     isRequiredOnFormTagsExceptInput(element) || isRequiredOnSupportedInput(element) || isElementRequiredByARIA(element);
 
-  return {
-    pass: isRequired,
-    message: () => {
-      const is = isRequired ? "is" : "is not";
-      return [
-        this.utils.matcherHint(`${this.isNot ? ".not" : ""}.toBeRequired`, "element", ""),
-        "",
-        `Received element ${is} required:`,
-        `  ${this.utils.printReceived(element.cloneNode(false))}`,
-      ].join("\n");
-    },
-  };
+  return receivedStateResult(this, "toBeRequired", element, isRequired, "required");
 }
 
 // --- toBeInvalid / toBeValid ------------------------------------------------------------
@@ -458,18 +439,7 @@ export function toBeInvalid(this: MatcherContext, element: DOMNode): MatcherResu
 
   const isInvalid = isElementInvalid(element);
 
-  return {
-    pass: isInvalid,
-    message: () => {
-      const is = isInvalid ? "is" : "is not";
-      return [
-        this.utils.matcherHint(`${this.isNot ? ".not" : ""}.toBeInvalid`, "element", ""),
-        "",
-        `Received element ${is} currently invalid:`,
-        `  ${this.utils.printReceived(element.cloneNode(false))}`,
-      ].join("\n");
-    },
-  };
+  return receivedStateResult(this, "toBeInvalid", element, isInvalid, "currently invalid");
 }
 
 export function toBeValid(this: MatcherContext, element: DOMNode): MatcherResult {
@@ -477,16 +447,5 @@ export function toBeValid(this: MatcherContext, element: DOMNode): MatcherResult
 
   const isValid = !isElementInvalid(element);
 
-  return {
-    pass: isValid,
-    message: () => {
-      const is = isValid ? "is" : "is not";
-      return [
-        this.utils.matcherHint(`${this.isNot ? ".not" : ""}.toBeValid`, "element", ""),
-        "",
-        `Received element ${is} currently valid:`,
-        `  ${this.utils.printReceived(element.cloneNode(false))}`,
-      ].join("\n");
-    },
-  };
+  return receivedStateResult(this, "toBeValid", element, isValid, "currently valid");
 }

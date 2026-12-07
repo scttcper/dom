@@ -119,26 +119,20 @@ const float = (v: unknown, k: string, iface: Iface, def = 0): number => {
 // --- modifier keys ----------------------------------------------------------------------
 // https://w3c.github.io/uievents/#dom-eventmodifierinit-modifieraltgraph etc.
 
-const M_CTRL = 1 << 0;
-const M_SHIFT = 1 << 1;
-const M_ALT = 1 << 2;
-const M_META = 1 << 3;
-const MODIFIER_INIT: ReadonlyArray<readonly [string, number]> = [
-  ["ctrlKey", M_CTRL],
-  ["shiftKey", M_SHIFT],
-  ["altKey", M_ALT],
-  ["metaKey", M_META],
-  ["modifierAltGraph", 1 << 4],
-  ["modifierCapsLock", 1 << 5],
-  ["modifierFn", 1 << 6],
-  ["modifierFnLock", 1 << 7],
-  ["modifierHyper", 1 << 8],
-  ["modifierNumLock", 1 << 9],
-  ["modifierScrollLock", 1 << 10],
-  ["modifierSuper", 1 << 11],
-  ["modifierSymbol", 1 << 12],
-  ["modifierSymbolLock", 1 << 13],
-];
+export const M_CTRL = 1 << 0;
+export const M_SHIFT = 1 << 1;
+export const M_ALT = 1 << 2;
+export const M_META = 1 << 3;
+export const M_ALT_GRAPH = 1 << 4;
+export const M_CAPS_LOCK = 1 << 5;
+export const M_FN = 1 << 6;
+export const M_FN_LOCK = 1 << 7;
+export const M_HYPER = 1 << 8;
+export const M_NUM_LOCK = 1 << 9;
+export const M_SCROLL_LOCK = 1 << 10;
+export const M_SUPER = 1 << 11;
+export const M_SYMBOL = 1 << 12;
+export const M_SYMBOL_LOCK = 1 << 13;
 
 /** EventModifierInit's members, read in lexicographic (WebIDL dictionary) order. */
 function modifiers(d: Dict): number {
@@ -146,16 +140,16 @@ function modifiers(d: Dict): number {
   if (d.altKey) m |= M_ALT;
   if (d.ctrlKey) m |= M_CTRL;
   if (d.metaKey) m |= M_META;
-  if (d.modifierAltGraph) m |= 1 << 4;
-  if (d.modifierCapsLock) m |= 1 << 5;
-  if (d.modifierFn) m |= 1 << 6;
-  if (d.modifierFnLock) m |= 1 << 7;
-  if (d.modifierHyper) m |= 1 << 8;
-  if (d.modifierNumLock) m |= 1 << 9;
-  if (d.modifierScrollLock) m |= 1 << 10;
-  if (d.modifierSuper) m |= 1 << 11;
-  if (d.modifierSymbol) m |= 1 << 12;
-  if (d.modifierSymbolLock) m |= 1 << 13;
+  if (d.modifierAltGraph) m |= M_ALT_GRAPH;
+  if (d.modifierCapsLock) m |= M_CAPS_LOCK;
+  if (d.modifierFn) m |= M_FN;
+  if (d.modifierFnLock) m |= M_FN_LOCK;
+  if (d.modifierHyper) m |= M_HYPER;
+  if (d.modifierNumLock) m |= M_NUM_LOCK;
+  if (d.modifierScrollLock) m |= M_SCROLL_LOCK;
+  if (d.modifierSuper) m |= M_SUPER;
+  if (d.modifierSymbol) m |= M_SYMBOL;
+  if (d.modifierSymbolLock) m |= M_SYMBOL_LOCK;
   if (d.shiftKey) m |= M_SHIFT;
   return m;
 }
@@ -176,11 +170,38 @@ function modifierState(mods: number, key: string): boolean {
     case "Meta":
       bit = M_META;
       break;
-    default: {
-      const entry = MODIFIER_INIT.find((e) => e[0] === "modifier" + key);
-      if (entry === undefined) return false;
-      bit = entry[1];
-    }
+    case "AltGraph":
+      bit = M_ALT_GRAPH;
+      break;
+    case "CapsLock":
+      bit = M_CAPS_LOCK;
+      break;
+    case "Fn":
+      bit = M_FN;
+      break;
+    case "FnLock":
+      bit = M_FN_LOCK;
+      break;
+    case "Hyper":
+      bit = M_HYPER;
+      break;
+    case "NumLock":
+      bit = M_NUM_LOCK;
+      break;
+    case "ScrollLock":
+      bit = M_SCROLL_LOCK;
+      break;
+    case "Super":
+      bit = M_SUPER;
+      break;
+    case "Symbol":
+      bit = M_SYMBOL;
+      break;
+    case "SymbolLock":
+      bit = M_SYMBOL_LOCK;
+      break;
+    default:
+      return false;
   }
   return (mods & bit) !== 0;
 }

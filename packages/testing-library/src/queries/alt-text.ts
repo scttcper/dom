@@ -7,13 +7,13 @@ import {
   buildQueries,
   type GetErrorFunction,
 } from "../query-helpers.ts";
-import { checkContainerType } from "../helpers.ts";
+import { checkContainerType, NO_OPTIONS } from "../helpers.ts";
 import type { Matcher, MatcherOptions } from "../matches.ts";
 
 // Valid tags are img, input, area and custom elements
 const VALID_TAG_REGEXP = /^(img|input|area|.+-.+)$/i;
 
-function queryAllByAltText(container: any, alt: Matcher, options: MatcherOptions = {}): any[] {
+function queryAllByAltText(container: any, alt: Matcher, options: MatcherOptions = NO_OPTIONS): any[] {
   checkContainerType(container);
   return queryAllByAttribute("alt", container, alt, options).filter((node) => VALID_TAG_REGEXP.test(node.tagName));
 }

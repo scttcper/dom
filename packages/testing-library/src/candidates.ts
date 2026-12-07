@@ -10,7 +10,7 @@
 // https://www.w3.org/TR/html-aam-1.0/#html-element-role-mappings; accname,
 // https://w3c.github.io/accname/#mapping_additional_nd_name).
 
-import { ELEMENT_NODE, attr, nextInTree, type NodeImpl } from "@ctrl/dom/internal";
+import { ELEMENT_NODE, attr, isInclusiveAncestor, nextInTree, type NodeImpl } from "@ctrl/dom/internal";
 import { computeAccessibleNameImpl, isInaccessibleImpl, tlRole, tlRoleMatches } from "@ctrl/dom/aria/internal";
 import {
   describeElement,
@@ -203,7 +203,7 @@ export function textCandidates(
   for (let i = 0; i < split.length; i++) {
     const el = split[i];
     let hasDeeper = false;
-    for (let j = i + 1; j < split.length && !hasDeeper; j++) if (isAncestor(el, split[j])) hasDeeper = true;
+    for (let j = i + 1; j < split.length && !hasDeeper; j++) if (isInclusiveAncestor(el, split[j])) hasDeeper = true;
     if (hasDeeper) continue;
     out.push({
       line: `- ${roleOrTag(el)}: ${quote(truncate(normalizer((el.node as any).textContent), MAX_TEXT))}  # text split across child elements of ${describeElement(el)}: use a function matcher or getByRole`,
@@ -211,11 +211,6 @@ export function textCandidates(
     });
   }
   return format("Closest matches", out);
-}
-
-function isAncestor(a: NodeImpl, b: NodeImpl): boolean {
-  for (let p = b.parent; p !== null; p = p.parent) if (p === a) return true;
-  return false;
 }
 
 const LABELLABLE_ROLES = new Set([

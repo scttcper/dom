@@ -112,7 +112,7 @@ function checkGetComputedStyle(
     if (typeof gcs !== "function") throw new TypeError(NO_WINDOW);
     return gcs;
   }
-  if ((impl.doc as unknown as { [$window]: unknown })[$window] === null) throw new TypeError(NO_WINDOW);
+  if (impl.doc[$window] === null) throw new TypeError(NO_WINDOW);
   // Default: `element.ownerDocument.defaultView.getComputedStyle`; only a user-replaced one
   // leaves the fast path.
   return getComputedStyleOverride(impl);

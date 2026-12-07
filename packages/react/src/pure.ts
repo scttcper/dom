@@ -32,6 +32,8 @@ import act, {
   setReactActEnvironment,
 } from "./act-compat.ts";
 import {
+  advanceFakeTimers,
+  areFakeTimersEnabled,
   isClockTimer,
   listenerCount,
   registerTestHooks,
@@ -217,22 +219,8 @@ declare const jest: any;
 declare const document: any;
 
 function advanceFakeTimersIfEnabled(): void {
-  if (typeof jest !== "undefined" && jest !== null) {
-    if (
-      // legacy timers
-      (setTimeout as any)._isMockFunction === true ||
-      // modern timers
-      Object.prototype.hasOwnProperty.call(setTimeout, "clock")
-    ) {
-      jest.advanceTimersByTime(0);
-    }
-    return;
-  }
-  // Divergence (intentional), as in @ctrl/dom/testing-library's helpers.ts: also advance the
-  // @sinonjs/fake-timers clock `vi.useFakeTimers()` installs. Upstream's asyncWrapper waits on a
-  // faked `setTimeout(0)` it never advances there, so every waitFor/findBy hangs.
-  const clock = (setTimeout as any).clock;
-  if (typeof clock?.tick === "function") clock.tick(0);
+  const j = typeof jest !== "undefined" ? jest : undefined;
+  if (areFakeTimersEnabled(j, globalThis)) advanceFakeTimers(j, globalThis, 0);
 }
 
 function drainWithTimer(resolve: () => void): void {
@@ -310,7 +298,6 @@ configureDTL({
 } as Partial<Config>);
 
 interface RootHandle {
-  hydrate(): void;
   render(element: React.ReactNode): void;
   unmount(): void;
 }
@@ -384,19 +371,13 @@ function createConcurrentRoot(
     actRoots.add(root);
   }
 
-  return wrapRoot(root, hydrate);
+  return wrapRoot(root);
 }
 
 // Root methods survive rerenders and unmount. Keep the initial UI and hydration options
 // out of their closure so the root handle cannot retain the initial element's props.
-function wrapRoot(root: ReactDOMClient.Root, hydrate: boolean): RootHandle {
+function wrapRoot(root: ReactDOMClient.Root): RootHandle {
   return {
-    hydrate() {
-      if (!hydrate) {
-        throw new Error("Attempted to hydrate a non-hydrateable root. This is a bug in `@testing-library/react`.");
-      }
-      // Nothing to do since hydration happens when creating the root object.
-    },
     render(element) {
       root.render(element);
     },
@@ -449,16 +430,11 @@ interface RenderRootOptions {
 function actRender(
   ui: React.ReactNode,
   root: RootHandle,
-  hydrate: boolean | undefined,
   WrapperComponent: RenderOptions["wrapper"],
   reactStrictMode: boolean | undefined,
 ): void {
   actReleasingSuspendedWork(() => {
-    if (hydrate) {
-      root.hydrate();
-    } else {
-      root.render(strictModeIfNeeded(wrapUiIfNeeded(ui, WrapperComponent), reactStrictMode));
-    }
+    root.render(strictModeIfNeeded(wrapUiIfNeeded(ui, WrapperComponent), reactStrictMode));
   });
 }
 
@@ -466,7 +442,8 @@ function renderRoot(
   ui: React.ReactNode,
   { baseElement, container, hydrate, queries, root, wrapper: WrapperComponent, reactStrictMode }: RenderRootOptions,
 ): RenderResult<any, any, any> {
-  actRender(ui, root, hydrate, WrapperComponent, reactStrictMode);
+  // Hydration already ran inside actReleasingSuspendedWork in createConcurrentRoot.
+  if (!hydrate) actRender(ui, root, WrapperComponent, reactStrictMode);
 
   const debug = (el: unknown = baseElement, maxLength?: number, options?: PrettyDOMOptions) =>
     Array.isArray(el)
@@ -481,7 +458,7 @@ function renderRoot(
   };
   const rerender = (rerenderUi: React.ReactNode) => {
     // Upstream calls renderRoot here and drops the result; building it copies every bound query.
-    const rerender = () => actRender(rerenderUi, root, false, WrapperComponent, reactStrictMode);
+    const rerender = () => actRender(rerenderUi, root, WrapperComponent, reactStrictMode);
     // Ours: a span when something subscribes to @ctrl/dom's tracing channel.
     if (tracing()) traceSync("react.rerender", `rerender(${describeElement(rerenderUi)})`, rerender);
     else rerender();

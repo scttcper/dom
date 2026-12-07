@@ -1,8 +1,7 @@
 // Port of @testing-library/dom src/helpers.ts (MIT).
 // https://github.com/testing-library/dom-testing-library/blob/main/src/helpers.ts
 
-import type { NodeImpl } from "@ctrl/dom/internal";
-import { $impl } from "@ctrl/dom/internal";
+import { $impl, advanceFakeTimers, areFakeTimersEnabled, type NodeImpl } from "@ctrl/dom/internal";
 
 declare const jest: any;
 
@@ -20,35 +19,12 @@ export const NO_OPTIONS: {} = Object.freeze({});
  * fake timers; ours advances them like it does for Jest.
  */
 export function jestFakeTimersAreEnabled(): boolean {
-  if (typeof jest !== "undefined" && jest !== null) {
-    return (
-      // legacy timers
-      (setTimeout as any)._isMockFunction === true ||
-      // modern timers
-      Object.hasOwn(setTimeout, "clock")
-    );
-  }
-  const clock = (setTimeout as any).clock;
-  return clock != null && typeof clock.tick === "function";
+  return areFakeTimersEnabled(typeof jest !== "undefined" ? jest : undefined, globalThis);
 }
 
 /** Advance whichever fake clock `jestFakeTimersAreEnabled` detected by `ms`. */
 export function advanceFakeTimersByTime(ms: number): void {
-  if (typeof jest !== "undefined" && jest !== null) {
-    jest.advanceTimersByTime(ms);
-    return;
-  }
-  const vi = (globalThis as any).vi;
-  if (
-    vi != null &&
-    typeof vi.advanceTimersByTime === "function" &&
-    typeof vi.isFakeTimers === "function" &&
-    vi.isFakeTimers()
-  ) {
-    vi.advanceTimersByTime(ms);
-    return;
-  }
-  (setTimeout as any).clock.tick(ms);
+  advanceFakeTimers(typeof jest !== "undefined" ? jest : undefined, globalThis, ms);
 }
 
 export function getDocument(): any {

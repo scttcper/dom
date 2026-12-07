@@ -16,6 +16,7 @@ import {
   normalize,
   type DOMNode,
   type MatcherContext,
+  type MatcherFn,
   type MatcherResult,
 } from "../utils.ts";
 import { $impl, type NodeImpl } from "@ctrl/dom/internal";
@@ -154,42 +155,52 @@ export function toHaveRole(this: MatcherContext, htmlElement: DOMNode, expectedR
 
 // --- toHaveAccessibleName / toHaveAccessibleDescription ---------------------------------
 
+function checkAccessibleText(
+  context: MatcherContext,
+  matcherFn: MatcherFn,
+  htmlElement: DOMNode,
+  actual: string,
+  kind: "name" | "description",
+  hasExpected: boolean,
+  expected: unknown,
+): MatcherResult {
+  const pass = !hasExpected
+    ? actual !== ""
+    : expected instanceof RegExp
+      ? expected.test(actual)
+      : context.equals(actual, expected);
+
+  return {
+    pass,
+    message: () => {
+      const to = context.isNot ? "not to" : "to";
+      return getMessage(
+        context,
+        context.utils.matcherHint(`${context.isNot ? ".not" : ""}.${matcherFn.name}`, "element", ""),
+        `Expected element ${to} have accessible ${kind}`,
+        expected,
+        "Received",
+        actual,
+      );
+    },
+  };
+}
+
 export function toHaveAccessibleName(
   this: MatcherContext,
   htmlElement: DOMNode,
   expectedAccessibleName?: unknown,
 ): MatcherResult {
   checkHtmlElement(htmlElement, toHaveAccessibleName, this);
-  const actualAccessibleName = computeAccessibleName(htmlElement);
-  const missingExpectedValue = arguments.length === 1;
-
-  let pass = false;
-  if (missingExpectedValue) {
-    // When called without an expected value we only want to validate that the element has an
-    // accessible name, whatever it may be.
-    pass = actualAccessibleName !== "";
-  } else {
-    pass =
-      expectedAccessibleName instanceof RegExp
-        ? expectedAccessibleName.test(actualAccessibleName)
-        : this.equals(actualAccessibleName, expectedAccessibleName);
-  }
-
-  return {
-    pass,
-
-    message: () => {
-      const to = this.isNot ? "not to" : "to";
-      return getMessage(
-        this,
-        this.utils.matcherHint(`${this.isNot ? ".not" : ""}.${toHaveAccessibleName.name}`, "element", ""),
-        `Expected element ${to} have accessible name`,
-        expectedAccessibleName,
-        "Received",
-        actualAccessibleName,
-      );
-    },
-  };
+  return checkAccessibleText(
+    this,
+    toHaveAccessibleName,
+    htmlElement,
+    computeAccessibleName(htmlElement),
+    "name",
+    arguments.length > 1,
+    expectedAccessibleName,
+  );
 }
 
 export function toHaveAccessibleDescription(
@@ -198,36 +209,15 @@ export function toHaveAccessibleDescription(
   expectedAccessibleDescription?: unknown,
 ): MatcherResult {
   checkHtmlElement(htmlElement, toHaveAccessibleDescription, this);
-  const actualAccessibleDescription = computeAccessibleDescription(htmlElement);
-  const missingExpectedValue = arguments.length === 1;
-
-  let pass = false;
-  if (missingExpectedValue) {
-    // When called without an expected value we only want to validate that the element has an
-    // accessible description, whatever it may be.
-    pass = actualAccessibleDescription !== "";
-  } else {
-    pass =
-      expectedAccessibleDescription instanceof RegExp
-        ? expectedAccessibleDescription.test(actualAccessibleDescription)
-        : this.equals(actualAccessibleDescription, expectedAccessibleDescription);
-  }
-
-  return {
-    pass,
-
-    message: () => {
-      const to = this.isNot ? "not to" : "to";
-      return getMessage(
-        this,
-        this.utils.matcherHint(`${this.isNot ? ".not" : ""}.${toHaveAccessibleDescription.name}`, "element", ""),
-        `Expected element ${to} have accessible description`,
-        expectedAccessibleDescription,
-        "Received",
-        actualAccessibleDescription,
-      );
-    },
-  };
+  return checkAccessibleText(
+    this,
+    toHaveAccessibleDescription,
+    htmlElement,
+    computeAccessibleDescription(htmlElement),
+    "description",
+    arguments.length > 1,
+    expectedAccessibleDescription,
+  );
 }
 
 // --- toHaveAccessibleErrorMessage -------------------------------------------------------

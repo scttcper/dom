@@ -15,7 +15,6 @@ import {
   isInaccessibleImpl,
   isSubtreeInaccessibleImpl,
   isInaccessibleWithStyle,
-  isVisibilityHidden,
 } from "@ctrl/dom/aria/internal";
 
 const PSEUDO_OPTIONS = { computedStyleSupportsPseudoElements: true };
@@ -27,7 +26,7 @@ const PSEUDO_OPTIONS = { computedStyleSupportsPseudoElements: true };
  * Callers check once per query/call and pass the result to the functions below.
  */
 export function styleOverride(el: NodeImpl): GetComputedStyle | null {
-  return getComputedStyleOverride(el) as unknown as GetComputedStyle | null;
+  return getComputedStyleOverride(el);
 }
 
 /** dom-accessibility-api 0.5 options for testing-library's `computedStyleSupportsPseudoElements` config. */
@@ -80,5 +79,3 @@ export const aria = {
   isInaccessibleWithStyle,
   isSubtreeInaccessible: isSubtreeInaccessibleImpl,
 };
-
-export { isVisibilityHidden };
