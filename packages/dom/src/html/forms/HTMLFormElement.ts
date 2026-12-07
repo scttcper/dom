@@ -6,6 +6,7 @@
 // elements pay for it (the wrapper returned by the constructor IS the proxy, and
 // `NodeImpl.node` points at it so every internal path hands out the same object).
 
+import { arrayIndex } from "../../collections/indexed.ts";
 import { cachedSnapshot, storeSnapshot } from "../../nodes/derived.ts";
 import { HTMLElement } from "../HTMLElement.ts";
 import { flushFaceReactions } from "./face.ts";
@@ -196,13 +197,6 @@ function indexedOrNamedValue(target: HTMLFormElement, key: string): unknown {
   const i = arrayIndex(key);
   if (i !== -1) return target._controls()[i]?.node;
   return target._namedProperty(key);
-}
-
-function arrayIndex(key: string): number {
-  const c = key.charCodeAt(0);
-  if (c < 48 || c > 57) return -1;
-  const n = Number(key);
-  return Number.isInteger(n) && String(n) === key ? n : -1;
 }
 
 // Every trap settles the common case — a built-in member, a React expando (`__reactFiber$`,

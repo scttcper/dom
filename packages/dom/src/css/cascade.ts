@@ -2690,7 +2690,7 @@ export function computedValueCanonical(el: NodeImpl, prop: string, pseudo?: stri
 
 /** Computed value of `property` for an element (or its ::before/::after). "" for unknown pseudo-elements. */
 export function computedValue(el: NodeImpl, property: string, pseudo?: string | null): string {
-  const prop = isCustomPropertyName(property) ? property : canonicalPropertyName(property.toLowerCase());
+  const prop = isCustomPropertyName(property) ? property : canonicalPropertyName(asciiLowercase(property));
   return computedValueCanonical(el, prop, pseudo);
 }
 

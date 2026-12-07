@@ -178,9 +178,9 @@ const remainingFiles = (): number => plannedFiles() + rerunFiles - stats.started
 const early: Template[] = [];
 let earlyScheduled = false;
 let exitHooked = false;
+const hookedVitest = new WeakSet<object>();
 
-let preloadFlag = "";
-const flagOf = (execArgv: readonly string[]): string => (execArgv.includes(preloadFlag) ? preloadFlag : "");
+const flagOf = (execArgv: readonly string[]): string => execArgv.find((arg) => projects.has(arg)) ?? "";
 
 interface WarmProject {
   config: {
@@ -228,31 +228,34 @@ export async function enableWarmForks(project: WarmProject, preload: string): Pr
   if (node.ForksPoolWorker === undefined || node.distDir !== project.vitest.distPath) return false;
   if (!wrapStart(node.ForksPoolWorker)) return false;
 
-  preloadFlag = `--import=${preload}`;
-  config.execArgv = [...(config.execArgv ?? []), preloadFlag];
+  const flag = `--import=${preload}`;
+  config.execArgv = [...(config.execArgv ?? []), flag];
   // Spares only where Vitest leaves cores idle, and never more than it runs workers. Without
   // isolation Vitest keeps a worker for many files: only the first one can start warm.
   const workers = Math.max(1, config.maxWorkers ?? 1);
   const isolated = config.isolate !== false;
   const watch = project.vitest.config.watch === true;
-  projects.set(preloadFlag, {
+  projects.set(flag, {
     spares: isolated ? Math.max(1, Math.min(MAX_SPARES, workers, availableParallelism() - workers)) : 0,
     idle: isolated && watch ? 1 : 0,
   });
   draining = false;
-  const state = project.vitest.state;
-  plannedFiles = () => state?.pathsSet?.size ?? state?.getPaths?.().length ?? Infinity;
-  // A rerun's files are already in the state's set of paths.
-  project.vitest.onTestsRerun?.((specifications) => {
-    rerunFiles += specifications.length;
-  });
-  project.vitest.onClose(() => {
-    if (draining) return;
-    draining = true;
-    drainWarmForks();
-    if (process.env.CTRL_DOM_WARM_WORKERS === "debug")
-      process.stderr.write(`[ctrl-dom] warm workers: ${JSON.stringify(stats)}\n`);
-  });
+  if (!hookedVitest.has(project.vitest)) {
+    hookedVitest.add(project.vitest);
+    const state = project.vitest.state;
+    plannedFiles = () => state?.pathsSet?.size ?? state?.getPaths?.().length ?? Infinity;
+    // A rerun's files are already in the state's set of paths.
+    project.vitest.onTestsRerun?.((specifications) => {
+      rerunFiles += specifications.length;
+    });
+    project.vitest.onClose(() => {
+      if (draining) return;
+      draining = true;
+      drainWarmForks();
+      if (process.env.CTRL_DOM_WARM_WORKERS === "debug")
+        process.stderr.write(`[ctrl-dom] warm workers: ${JSON.stringify(stats)}\n`);
+    });
+  }
   if (!exitHooked) {
     exitHooked = true;
     process.once("exit", drainWarmForks);

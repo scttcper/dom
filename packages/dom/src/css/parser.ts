@@ -12,6 +12,7 @@
 // block, declarations and nested rules may be interleaved; an item that fails to parse as a
 // declaration is re-parsed as a nested qualified rule.
 
+import { asciiLowercase } from "../nodes/attributes.ts";
 import {
   CSSTokenizer,
   TK_AT_KEYWORD,
@@ -240,7 +241,7 @@ function needsSeparator(a: number, b: number): boolean {
 }
 
 function isAsciiCaseInsensitive(a: string, lower: string): boolean {
-  return a.length === lower.length && a.toLowerCase() === lower;
+  return a.length === lower.length && asciiLowercase(a) === lower;
 }
 
 export class CSSParser {

@@ -245,6 +245,23 @@ describe("live ranges — https://dom.spec.whatwg.org/#concept-live-range", () =
     ]);
   });
 
+  test("setBaseAndExtent across disjoint trees (light DOM and shadow root) collapses cleanly to focus", () => {
+    document.body!.innerHTML = "<div id=host></div><p>light</p>";
+    const host = document.getElementById("host")!;
+    const shadow = host.attachShadow({ mode: "open" });
+    shadow.innerHTML = "<span>shadow</span>";
+    const lightText = document.body!.lastChild!.firstChild!;
+    const shadowText = shadow.firstChild!.firstChild!;
+    const selection = document.getSelection()!;
+    selection.setBaseAndExtent(lightText, 1, shadowText, 3);
+    expect([selection.anchorNode, selection.anchorOffset, selection.focusNode, selection.focusOffset]).toEqual([
+      shadowText,
+      3,
+      shadowText,
+      3,
+    ]);
+  });
+
   test("a move in place takes the boundary marks along: removing an ancestor of the new position moves the selection to the parent (https://dom.spec.whatwg.org/#concept-node-remove steps 4-5)", () => {
     document.body!.innerHTML = "<p>first</p><div><section><b>deep</b></section></div><p>last</p>";
     const [first, div, last] = [...document.body!.childNodes];

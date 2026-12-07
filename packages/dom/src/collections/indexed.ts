@@ -12,6 +12,22 @@
 //
 // Deviation: `i in list` is true for every installed index, not only i < length.
 
+/**
+ * https://tc39.es/ecma262/#array-index / https://webidl.spec.whatwg.org/#dfn-array-index-property-name:
+ * returns the numeric index (0 <= n < 2^32 - 1) for a canonical array index string, or -1.
+ */
+export function arrayIndex(key: PropertyKey): number {
+  if (typeof key !== "string" || key === "" || key.length > 10) return -1;
+  const c = key.charCodeAt(0);
+  if (c < 48 || c > 57) return -1;
+  const n = Number(key);
+  return n >>> 0 === n && n !== 4294967295 && String(n) === key ? n : -1;
+}
+
+export function isArrayIndex(key: PropertyKey): boolean {
+  return arrayIndex(key) !== -1;
+}
+
 export interface IndexGetterTable {
   proto: object;
   count: number;

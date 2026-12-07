@@ -10,6 +10,8 @@
 // lazily: CR, CRLF and FF count as one newline wherever newlines matter, and U+0000 /
 // surrogates are replaced with U+FFFD only in decoded token values.
 
+import { asciiLowercase } from "../nodes/attributes.ts";
+
 export const TK_EOF = 0;
 export const TK_IDENT = 1;
 export const TK_FUNCTION = 2;
@@ -534,5 +536,5 @@ export class CSSTokenizer {
 }
 
 function asciiLower3(s: string): string {
-  return s.toLowerCase();
+  return asciiLowercase(s);
 }

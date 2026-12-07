@@ -12,11 +12,9 @@
 import { Element } from "../nodes/Element.ts";
 import type { NodeImpl } from "../nodes/NodeImpl.ts";
 import type { AttrRecord } from "../nodes/NodeImpl.ts";
-import type { Document } from "../nodes/Document.ts";
 import { removeAttribute, setAttribute, splitOnAsciiWhitespace } from "../nodes/attributes.ts";
-import { DOCUMENT_NODE, ELEMENT_NODE } from "../nodes/constants.ts";
-import { nextElementInTree } from "../nodes/traverse.ts";
 import { $impl } from "../keys.ts";
+import { elementByIdInTree } from "./forms/form-associated.ts";
 import { defineAccessor, nullableStr } from "./reflect.ts";
 import { parentOrHost } from "./shared.ts";
 
@@ -117,19 +115,6 @@ function isValidReference(el: NodeImpl, target: NodeImpl): boolean {
   return false;
 }
 
-/** The first element in tree order in `el`'s tree whose ID is `id`. */
-function firstById(el: NodeImpl, id: string): NodeImpl | null {
-  if (id === "") return null;
-  let root = el;
-  while (root.parent !== null) root = root.parent;
-  if (root.type === DOCUMENT_NODE) return (root.node as unknown as Document)._idLookup(id);
-  if (root.type === ELEMENT_NODE && root.id === id) return root;
-  for (let n = nextElementInTree(root, root); n !== null; n = nextElementInTree(n, root)) {
-    if (n.id === id) return n;
-  }
-  return null;
-}
-
 /**
  * https://html.spec.whatwg.org/#attr-associated-element — for `Element?` reflection.
  */
@@ -142,7 +127,7 @@ export function attrAssociatedElement(el: NodeImpl, localName: string): NodeImpl
   }
   // 2. Otherwise, the first element in el's tree with the content attribute's value as ID.
   const value = findRecord(el, localName)?.value;
-  return value === undefined ? null : firstById(el, value);
+  return value === undefined ? null : elementByIdInTree(el, value);
 }
 
 /**
@@ -164,7 +149,7 @@ export function attrAssociatedElements(el: NodeImpl, localName: string): NodeImp
   const value = findRecord(el, localName)?.value;
   if (value === undefined) return null;
   for (const id of splitOnAsciiWhitespace(value)) {
-    const target = firstById(el, id);
+    const target = elementByIdInTree(el, id);
     if (target !== null) out.push(target);
   }
   return out;
@@ -184,16 +169,20 @@ function sameContents(a: readonly Element[], b: NodeImpl[]): boolean {
   return true;
 }
 
-function toElement(v: unknown, prop: string): NodeImpl {
+function toElement(v: unknown, prop: string, iface = "Element"): NodeImpl {
   if (!(v instanceof Element))
-    throw new TypeError(`Failed to set the '${prop}' property on 'Element': Failed to convert value to 'Element'.`);
+    throw new TypeError(`Failed to set the '${prop}' property on '${iface}': Failed to convert value to 'Element'.`);
   return v[$impl];
 }
 
-for (const [idl, content, many] of ARIA_ELEMENT_REFS) {
-  if (many) continue;
+/**
+ * Element-valued reflection (https://html.spec.whatwg.org/#reflecting-content-attributes-in-idl-attributes,
+ * `Element?` case): shared by ARIAMixin and PopoverTargetAttributes / commandForElement.
+ */
+export function reflectElement(C: { prototype: object; name?: string }, idl: string, content: string): void {
+  const iface = C.name || "Element";
   defineAccessor(
-    Element,
+    C,
     idl,
     function () {
       // Getter: the attr-associated element.
@@ -202,9 +191,13 @@ for (const [idl, content, many] of ARIA_ELEMENT_REFS) {
     function (v) {
       // Setter: null clears; otherwise set "" and remember the element.
       if (v === null || v === undefined) clearExplicit(this[$impl], content);
-      else setExplicit(this[$impl], content, [new WeakRef(toElement(v, idl))]);
+      else setExplicit(this[$impl], content, [new WeakRef(toElement(v, idl, iface))]);
     },
   );
+}
+
+for (const [idl, content, many] of ARIA_ELEMENT_REFS) {
+  if (!many) reflectElement(Element, idl, content);
 }
 
 for (const [idl, content, many] of ARIA_ELEMENT_REFS) {

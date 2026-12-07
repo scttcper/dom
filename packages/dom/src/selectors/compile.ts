@@ -23,6 +23,7 @@ import {
   F_HTML,
   F_SHADOW_ROOT,
   F_STYLE_DIRTY,
+  HTML_NS,
   TEXT_NODE,
   CDATA_SECTION_NODE,
 } from "../nodes/constants.ts";
@@ -1546,7 +1547,7 @@ function headingLevel(el: NodeImpl): number {
 function headingOffset(el: NodeImpl): number {
   let offset = 0;
   for (let n: NodeImpl | null = el; n !== null; n = parentOrHost(n)) {
-    if (n.type !== ELEMENT_NODE || n.tag === 0 || n.attrs === null) continue;
+    if (n.type !== ELEMENT_NODE || n.ns !== HTML_NS || n.attrs === null) continue;
     const v = attr(n, "headingoffset");
     if (v !== null) {
       const parsed = parseNonNegativeInteger(v);

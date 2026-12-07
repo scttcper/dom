@@ -22,9 +22,6 @@
   "Should not have a .dataset on random elements"
  ],
  "html/dom/elements/global-attributes/dir-assorted.window.js": [
-  "Element without direction has parent element direction",
-  "Non-HTML element without direction has parent element direction",
-  "Non-HTML element text contents influence dir=auto",
   "directionality of bdi elements: dir=auto empty in rtl parent",
   "directionality of bdi elements: dir=auto numbers in rtl parent"
  ],

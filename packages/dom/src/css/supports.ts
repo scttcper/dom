@@ -5,24 +5,55 @@
 
 import {
   CSSTokenizer,
+  TK_BAD_STRING,
+  TK_BAD_URL,
   TK_COLON,
+  TK_DELIM,
   TK_EOF,
   TK_FUNCTION,
   TK_IDENT,
-  TK_LPAREN,
-  TK_RPAREN,
-  TK_WHITESPACE,
+  TK_LBRACE,
   TK_LBRACKET,
+  TK_LPAREN,
+  TK_RBRACE,
   TK_RBRACKET,
+  TK_RPAREN,
+  TK_SEMICOLON,
+  TK_WHITESPACE,
 } from "./tokenizer.ts";
 import { DeclBlock } from "./declarations.ts";
 import { isCustomPropertyName } from "./properties.ts";
+import { asciiLowercase } from "../nodes/attributes.ts";
 import { isSupportedSelector } from "../selectors/internal.ts";
+
+/**
+ * Valid `<declaration-value>?` for a custom property in `CSS.supports()` / `@supports`
+ * (https://drafts.csswg.org/css-variables-2/#defining-variables): balanced blocks, no bad tokens,
+ * and no top-level `;` or `!`.
+ */
+function isValidCustomDeclValue(value: string): boolean {
+  const t = new CSSTokenizer(value);
+  const stack: number[] = [];
+  while (true) {
+    const type = t.next();
+    if (type === TK_EOF) return true;
+    if (type === TK_BAD_STRING || type === TK_BAD_URL) return false;
+    if (type === TK_FUNCTION || type === TK_LPAREN) stack.push(TK_RPAREN);
+    else if (type === TK_LBRACKET) stack.push(TK_RBRACKET);
+    else if (type === TK_LBRACE) stack.push(TK_RBRACE);
+    else if (type === TK_RPAREN || type === TK_RBRACKET || type === TK_RBRACE) {
+      if (stack.length === 0 || stack[stack.length - 1] !== type) return false;
+      stack.pop();
+    } else if (stack.length === 0 && (type === TK_SEMICOLON || (type === TK_DELIM && t.value === "!"))) {
+      return false;
+    }
+  }
+}
 
 /** https://drafts.csswg.org/css-conditional-3/#dom-css-supports — property/value form. */
 export function supportsDeclaration(property: string, value: string): boolean {
-  const p = isCustomPropertyName(property) ? property : property.toLowerCase();
-  if (isCustomPropertyName(p)) return value.trim() !== "" || true;
+  const p = isCustomPropertyName(property) ? property : asciiLowercase(property);
+  if (isCustomPropertyName(p)) return isValidCustomDeclValue(value);
   const block = new DeclBlock();
   return block.setValue(p, value, false, false);
 }
@@ -62,7 +93,7 @@ class Cursor {
 
 /** Kleene result: 1 true, 0 false, -1 parse failure. */
 function condition(c: Cursor): number {
-  if (c.type === TK_IDENT && c.t.value.toLowerCase() === "not") {
+  if (c.type === TK_IDENT && asciiLowercase(c.t.value) === "not") {
     c.next();
     const v = inParens(c);
     return v === -1 ? -1 : 1 - v;
@@ -70,9 +101,9 @@ function condition(c: Cursor): number {
   let v = inParens(c);
   if (v === -1) return -1;
   if (c.type !== TK_IDENT) return v;
-  const op = c.t.value.toLowerCase();
+  const op = asciiLowercase(c.t.value);
   if (op !== "and" && op !== "or") return -1;
-  while (c.type === TK_IDENT && c.t.value.toLowerCase() === op) {
+  while (c.type === TK_IDENT && asciiLowercase(c.t.value) === op) {
     c.next();
     const w = inParens(c);
     if (w === -1) return -1;
@@ -84,7 +115,7 @@ function condition(c: Cursor): number {
 
 function inParens(c: Cursor): number {
   if (c.type === TK_FUNCTION) {
-    const name = c.t.value.toLowerCase();
+    const name = asciiLowercase(c.t.value);
     const inner = c.block();
     if (inner === null) return -1;
     if (name === "selector") return isSupportedSelector(inner.trim()) ? 1 : 0;
@@ -99,7 +130,7 @@ function inParens(c: Cursor): number {
   const isNested =
     sub.type === TK_LPAREN ||
     sub.type === TK_FUNCTION ||
-    (sub.type === TK_IDENT && sub.t.value.toLowerCase() === "not");
+    (sub.type === TK_IDENT && asciiLowercase(sub.t.value) === "not");
   if (isNested) {
     const v = condition(sub);
     if (v !== -1 && sub.type === TK_EOF) return v;

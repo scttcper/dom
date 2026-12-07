@@ -18,14 +18,11 @@ import type { NodeImpl } from "../nodes/NodeImpl.ts";
 import type { Attr } from "../nodes/Attr.ts";
 import { asciiLowercase, findAttributeByName, findAttributeNS, removeAttributeRecord } from "../nodes/attributes.ts";
 import { attrNode, setAttributeNode } from "../nodes/attr-nodes.ts";
-import { ensureIndexGetters, indexGetterTable, type IndexGetterTable } from "./indexed.ts";
+import { ensureIndexGetters, indexGetterTable, isArrayIndex, type IndexGetterTable } from "./indexed.ts";
 import { defineCollectionIterator } from "./iterator.ts";
 
 let table: IndexGetterTable | null = null;
 const $el = Symbol("NamedNodeMap.element");
-
-/** https://webidl.spec.whatwg.org/#dfn-array-index-property-name: indexed, never named. */
-const isArrayIndex = (key: string): boolean => /^(?:0|[1-9]\d*)$/.test(key) && Number(key) < 4294967295;
 
 /**
  * The attribute a supported property name names, or null.
@@ -52,7 +49,7 @@ const handler: ProxyHandler<NamedNodeMap> = {
     // Members and index getters run with the target as `this` (not the Proxy), so `attributes[i]`
     // costs one trap instead of a trap per inner `this.item` / `this[$el]` read — and one chain
     // walk: only an undefined result needs `in` to tell an absent key (maybe a name) from a member.
-    const value = (target as any)[key];
+    const value = Reflect.get(target, key, target);
     if (value !== undefined || typeof key === "symbol" || key in target) return value;
     const a = isArrayIndex(key) ? null : namedAttribute(target, key);
     return a === null ? undefined : attrNode(target[$el], a);

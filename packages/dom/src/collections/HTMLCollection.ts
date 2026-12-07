@@ -33,7 +33,7 @@ import type { Element } from "../nodes/Element.ts";
 import type { NodeImpl } from "../nodes/NodeImpl.ts";
 import { attr } from "../nodes/attributes.ts";
 import { nextElementInTree } from "../nodes/traverse.ts";
-import { ensureIndexGetters, indexGetterTable, type IndexGetterTable } from "./indexed.ts";
+import { ensureIndexGetters, indexGetterTable, isArrayIndex, type IndexGetterTable } from "./indexed.ts";
 import { CollectionIterator, defineCollectionIterator, iterableTarget } from "./iterator.ts";
 import { $coll, $impl, $items, $treeVersion, $version } from "../keys.ts";
 
@@ -196,13 +196,6 @@ function tableItem(self: object, i: number): unknown {
 /** @internal Make sure prototype index getters cover `n` items (subclasses that override both `_snapshot` and `length`). */
 export function ensureCollectionIndexGetters(n: number): void {
   if (table !== null) ensureIndexGetters(table, n);
-}
-
-function isArrayIndex(key: string): boolean {
-  const c = key.charCodeAt(0);
-  if (c < 48 || c > 57) return false;
-  const n = Number(key);
-  return Number.isInteger(n) && n >= 0 && n < 4294967295 && String(n) === key;
 }
 
 /**

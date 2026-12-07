@@ -15,8 +15,8 @@
 import {
   DOCUMENT_NODE,
   ELEMENT_NODE,
-  F_HTML,
   F_SHADOW_ROOT,
+  HTML_NS,
   SVG_NS,
   TEXT_NODE,
   XLINK_NS,
@@ -147,7 +147,7 @@ export function inputTypeName(el: NodeImpl): string {
 }
 
 function isHTML(el: NodeImpl): boolean {
-  return el.tag !== 0;
+  return el.ns === HTML_NS;
 }
 
 /** Current value of a text control: the wrapper's value (dirty value) if exposed, else its default. */
@@ -213,8 +213,7 @@ export function elementLanguage(el: NodeImpl): string | null {
     for (let i = 0; i < attrs.length; i++) {
       const a = attrs[i];
       if (a.ns === XML_NS && a.localName === "lang") return a.value;
-      if (a.ns === null && a.localName === "lang" && (n.flags & F_HTML) !== 0) lang = a.value;
-      else if (a.ns === null && a.localName === "lang" && n.tag !== 0) lang = a.value;
+      if (a.ns === null && a.localName === "lang" && n.ns === HTML_NS) lang = a.value;
     }
     if (lang !== null) return lang;
   }

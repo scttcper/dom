@@ -225,7 +225,7 @@ export class CSSStyleDeclaration {
     if (priority !== "" && priority !== null) {
       const prio = typeof priority === "string" ? priority : idlString(priority);
       if (prio !== "") {
-        if (prio.toLowerCase() !== "important") return;
+        if (asciiLowercase(prio) !== "important") return;
         important = true;
       }
     }

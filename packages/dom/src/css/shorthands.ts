@@ -174,12 +174,12 @@ function parseBorderSide(value: string, outline: boolean): string[] | null {
   const gw = grammarFor("border-top-width");
   for (const p of parts) {
     if (
+      style === "" &&
       p.type === TK_IDENT &&
       (outline
         ? p.lower !== "hidden" && (p.lower === "auto" || STYLE_KEYWORDS.has(p.lower))
         : STYLE_KEYWORDS.has(p.lower))
     ) {
-      if (style !== "") return null;
       style = p.lower;
       continue;
     }
@@ -187,6 +187,11 @@ function parseBorderSide(value: string, outline: boolean): string[] | null {
     if (w !== null) {
       if (width !== "") return null;
       width = w;
+      continue;
+    }
+    if (outline && p.type === TK_IDENT && p.lower === "auto") {
+      if (color !== "") return null;
+      color = "auto";
       continue;
     }
     const c = normalizeColor(p.text);
