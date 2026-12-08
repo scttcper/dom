@@ -1,7 +1,7 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "ignore": ["downstream/**", "tools/release/**", "**/*.fixture.*", "tests/pack/fixture/**"],
-  "ignoreDependencies": ["vitest-environment-ctrl-dom", "ctrl-dom", "@arethetypeswrong/cli"],
+  "ignore": ["downstream/**", "tools/release/**", "**/*.fixture.*", "tests/pack/**"],
+  "ignoreDependencies": ["vitest-environment-ctrl-dom", "ctrl-dom", "@ctrl/dom"],
   "ignoreExportsUsedInFile": true,
   "workspaces": {
     ".": {
@@ -26,7 +26,7 @@
       "ignoreDependencies": ["dom-accessibility-api", "@babel/code-frame"]
     },
     "packages/jest-environment": {
-      "entry": ["test/**/*.test.{ts,tsx,js}", "jest/*.cjs"],
+      "entry": ["test/**/*.test.{ts,tsx,js}", "jest/*.cjs", "jest-preset.cjs", "src/shims/*.cjs"],
       "project": ["**/*.{ts,tsx,js,cjs,mjs}"]
     },
     "packages/sentry-tests": {

@@ -11,6 +11,12 @@ export default defineConfig({
     globals: true,
     environment: fileURLToPath(new URL('../../../src/vitest-environment/index.ts', import.meta.url)),
     setupFiles: [fileURLToPath(new URL('../../../src/vitest-environment/failure-snapshot.ts', import.meta.url))],
-    server: { deps: { external: [/\/packages\/dom\/src\/(?!aria|jest-dom|react|testing-library|user-event)/] } },
+    server: {
+      deps: {
+        external: [
+          /\/packages\/dom\/(?:dist\/(?:dom|bridge|vitest-environment|register)\/|src\/(?!aria|jest-dom|react|testing-library|user-event))/,
+        ],
+      },
+    },
   },
 });

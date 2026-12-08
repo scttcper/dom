@@ -20,7 +20,7 @@
  * ./wpt.test.ts stays.
  */
 import { describe, expect, test } from 'vitest';
-import type { MutationObserver } from '@ctrl/dom';
+import type { MutationObserver } from '../../src/index.ts';
 import { $nodes } from '../../src/keys.ts';
 import { defineWPT, runWPT } from '../wpt/harness.ts';
 

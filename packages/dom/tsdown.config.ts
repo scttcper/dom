@@ -83,7 +83,7 @@ function relativizeSelfReferences(exportsMap: Record<string, any>): void {
         file = typeof entry === 'string' ? entry : (entry?.import?.default ?? entry?.default);
       }
       if (file === undefined) {
-        throw new Error(`${relative(pkgDir, path)} imports @ctrl/dom${sub}, which publishConfig.exports does not name`);
+        throw new Error(`${relative(pkgDir, path)} imports @ctrl/dom${sub}, which exports does not name`);
       }
       const target = relative(e.parentPath, join(pkgDir, file)).replaceAll('\\', '/');
       const specifier = target.startsWith('.') ? target : `./${target}`;
@@ -114,7 +114,7 @@ async function onGroupSuccess(): Promise<void> {
 
   // Mirror `.d.cts` counterparts for every dual-format export that did not emit CJS `.d.cts` via tsdown.
   const pkg = JSON.parse(readFileSync(join(pkgDir, 'package.json'), 'utf8'));
-  const exportsMap = pkg.publishConfig.exports as Record<string, any>;
+  const exportsMap = pkg.exports as Record<string, any>;
   for (const value of Object.values(exportsMap)) {
     const dts = value?.import?.types;
     const cts = value?.require?.types;

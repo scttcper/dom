@@ -44,6 +44,12 @@ export default defineProject({
     setupFiles: [join(import.meta.dirname, '_setup.ts')],
     // Keep @ctrl/dom and the environment out of Vite's module graph so tests share the single
     // @ctrl/dom instance @ctrl/dom/vitest-environment installed (otherwise Vite inlines a second copy).
-    server: { deps: { external: [/\/packages\/dom\/src\/(?!aria|jest-dom|react|testing-library|user-event)/] } },
+    server: {
+      deps: {
+        external: [
+          /\/packages\/dom\/(?:dist\/(?:dom|bridge|vitest-environment|register)\/|src\/(?!aria|jest-dom|react|testing-library|user-event))/,
+        ],
+      },
+    },
   },
 });

@@ -42,7 +42,7 @@ import {
 } from '@ctrl/dom';
 import { $css, listenerCount } from '@ctrl/dom/internal';
 import { queryAllByLabelText } from '@ctrl/dom/testing-library';
-import { activeObservers, subtreeObservers } from '../../../../packages/dom/src/observers/queue.ts';
+import { getActiveObservers, getSubtreeObservers } from '@ctrl/dom/internal';
 import { Tracker, collectGarbage, heapSlope } from './gc.ts';
 
 const HTML = `<!doctype html><html><head><style>.a { color: red } @media (min-width: 10px) { .b { display: none } }</style></head>
@@ -423,18 +423,18 @@ describe('remove — https://dom.spec.whatwg.org/#concept-node-remove', () => {
     const w = createWindow();
     const tracker = new Tracker();
     await collectGarbage();
-    const counts = [activeObservers, subtreeObservers];
+    const counts = [getActiveObservers(), getSubtreeObservers()];
     (() => {
       const row = tracker.track('observed row', w.document.createElement('div'));
       const callback = tracker.track('callback', () => row.textContent);
       const observer = tracker.track('observer', new MutationObserver(callback));
       observer.observe(row, { subtree: true, attributes: true });
       observer.observe(w.document.createElement('input'), { childList: true });
-      expect([activeObservers, subtreeObservers]).toEqual(counts.map((n) => n + 1));
+      expect([getActiveObservers(), getSubtreeObservers()]).toEqual(counts.map((n) => n + 1));
     })();
     expect(await tracker.alive()).toEqual({});
     await collectGarbage();
-    expect([activeObservers, subtreeObservers]).toEqual(counts);
+    expect([getActiveObservers(), getSubtreeObservers()]).toEqual(counts);
     w.close();
   });
 

@@ -15,7 +15,13 @@ export default defineProject({
     // Share ONE @ctrl/dom instance between @ctrl/dom/vitest-environment and the tests: load @ctrl/dom and
     // the environment natively instead of letting Vite inline a second copy. Other workspace
     // sources stay inlined so vi.mock still reaches their imports.
-    server: { deps: { external: [/\/packages\/dom\/src\/(?!aria|jest-dom|react|testing-library|user-event)/] } },
+    server: {
+      deps: {
+        external: [
+          /\/packages\/dom\/(?:dist\/(?:dom|bridge|vitest-environment|register)\/|src\/(?!aria|jest-dom|react|testing-library|user-event))/,
+        ],
+      },
+    },
     environment: 'ctrl-dom',
     setupFiles: [join(import.meta.dirname, 'setup.ts')],
     // Failure messages are compared as text (inline snapshots, oracle files): no colors, though

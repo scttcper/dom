@@ -9,11 +9,11 @@
   "scripts": {
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:pack": "node tests/pack/src/run.ts",
+    "test:pack": "pnpm lint:pkg && pnpm --filter ./tests/pack test",
     "test:release": "node --test tools/release/release.test.ts",
     "typecheck": "tsrs -p tsconfig.json",
     "lint": "oxlint",
-    "lint:pkg": "node tests/pack/src/run.ts --no-build --lint-only",
+    "lint:pkg": "publint --strict packages/dom && publint --strict packages/jest-environment && publint --strict packages/sentry-tests && attw --pack packages/dom --profile node16 --ignore-rules cjs-resolves-to-esm && attw --pack packages/jest-environment --profile node16 --ignore-rules cjs-resolves-to-esm && attw --pack packages/sentry-tests --profile node16 --ignore-rules cjs-resolves-to-esm",
     "knip": "knip",
     "fmt": "oxfmt",
     "fmt:check": "oxfmt --check",

@@ -1,0 +1,23 @@
+{
+  "name": "ctrl-dom-pack-smoke",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run --config vitest.plugin.config.ts && jest --config jest.preset.config.cjs && node --import @ctrl/dom/register --test node.test.ts && tsrs --noEmit -p tsconfig.json --skipLibCheck false"
+  },
+  "dependencies": {
+    "@ctrl/dom": "workspace:*",
+    "@ctrl/dom-jest-environment": "workspace:*",
+    "@ctrl/sentry-tests": "workspace:*",
+    "@jest/globals": "^30.0.0",
+    "@types/node": "26.6.11",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "expect": "30.5.2",
+    "jest": "30.5.2",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "tsrs": "7.1.0-rc.1",
+    "vitest": "5.1.2"
+  }
+}

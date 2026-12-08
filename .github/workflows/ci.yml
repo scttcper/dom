@@ -29,6 +29,7 @@ jobs:
             tools/release/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
       - run: pnpm install --dir tools/release --ignore-workspace --frozen-lockfile --config.minimum-release-age=0
+      - run: pnpm build
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm knip
@@ -51,6 +52,7 @@ jobs:
         with:
           path: node_modules/.vitest-cache
           key: test-${{ runner.os }}-${{ runner.arch }}-node${{ steps.node.outputs.node-version }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - run: pnpm build
       - run: pnpm test
 
   pack:
@@ -65,4 +67,4 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
-      - run: pnpm test:pack --no-build
+      - run: pnpm test:pack

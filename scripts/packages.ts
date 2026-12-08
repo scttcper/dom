@@ -6,7 +6,6 @@ export const repoRoot = fileURLToPath(new URL('../', import.meta.url));
 
 export interface WorkspaceExport {
   specifier: string;
-  source: string;
   dist: string;
 }
 
@@ -36,16 +35,12 @@ export function workspacePackages(): WorkspacePackage[] {
   cached = PACKAGE_DIRS.map((dirName) => {
     const dir = join(repoRoot, 'packages', dirName);
     const pkg = readJson(join(dir, 'package.json'));
-    const pubExports = pkg.publishConfig?.exports ?? {};
     const exports: WorkspaceExport[] = [];
     for (const [key, raw] of Object.entries<unknown>(pkg.exports ?? {})) {
-      const sourceRel = targetOf(raw);
-      if (!sourceRel?.endsWith('.ts')) continue;
-      const distRel = targetOf(pubExports[key]);
-      if (!distRel) continue;
+      const distRel = targetOf(raw);
+      if (!distRel?.endsWith('.js')) continue;
       exports.push({
         specifier: key === '.' ? pkg.name : `${pkg.name}/${key.slice(2)}`,
-        source: join(dir, sourceRel),
         // For @ctrl/dom `.` and `./internal`, bench/comparison load the DOM entry directly (not the bridge).
         dist: join(dir, distRel.replace(/^\.\/dist\/bridge\/(index|internal)\.js$/, './dist/dom/$1.js')),
       });

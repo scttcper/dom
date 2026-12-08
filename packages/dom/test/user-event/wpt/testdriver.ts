@@ -14,7 +14,7 @@
  *
  * WebDriver key codes: https://w3c.github.io/webdriver/#keyboard-actions
  */
-import type * as dom from '@ctrl/dom';
+import type * as dom from '../../../src/index.ts';
 import { userEvent } from '../../../src/user-event/index.ts';
 
 /** WebDriver's normalized key values (https://w3c.github.io/webdriver/#keyboard-actions) → user-event key names. */

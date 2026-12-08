@@ -4,8 +4,8 @@
  * CSSOM, resolved declarations and enumeration — https://drafts.csswg.org/cssom/#dom-window-getcomputedstyle
  */
 import { describe, expect, onTestFinished, test } from 'vitest';
-import { createWindow, type HTMLElement } from '@ctrl/dom';
-import { $impl } from '@ctrl/dom/internal';
+import { createWindow, type HTMLElement } from '../../src/index.ts';
+import { $impl } from '../../src/internal.ts';
 import { computedValueOf, customPropertyNames, styleRecord } from '../../src/css/cascade.ts';
 
 function page(css: string) {

@@ -315,6 +315,11 @@ export {
   M_SYMBOL_LOCK,
 } from './events/UIEvents.ts';
 
+import { activeObservers, subtreeObservers } from './observers/queue.ts';
+export const getActiveObservers = (): number => activeObservers;
+export const getSubtreeObservers = (): number => subtreeObservers;
+export { boxOf } from './css/layout.ts';
+
 // --- fake timer detection / advancing (shared by testing-library and react; realm-safe) ---
 type FakeJestLike = { advanceTimersByTime?: (ms: number) => void } | null | undefined;
 type FakeTimerFn = { _isMockFunction?: unknown; clock?: { tick?: (ms: number) => void } } | undefined;

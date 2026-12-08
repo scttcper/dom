@@ -4,10 +4,9 @@
 const stock = process.env.JEST_DOM_IMPL === 'stock'
 
 async function resolveHtmlElementTypeError() {
-  if (!stock)
-    return (await import('../../../../src/jest-dom/utils.ts'))
-      .HtmlElementTypeError
-  const {toBeInTheDocument} = await import('@testing-library/jest-dom/matchers')
+  const {toBeInTheDocument} = await import(
+    stock ? '@testing-library/jest-dom/matchers' : '@ctrl/dom/jest-dom/matchers'
+  )
   const context = {
     isNot: false,
     utils: {
@@ -22,7 +21,7 @@ async function resolveHtmlElementTypeError() {
   } catch (error) {
     return error.constructor
   }
-  throw new Error('stock toBeInTheDocument did not throw for a non-element')
+  throw new Error('toBeInTheDocument did not throw for a non-element')
 }
 
 export const HtmlElementTypeError = await resolveHtmlElementTypeError()

@@ -10,8 +10,8 @@
  *   - CSSOM View Range geometry — https://drafts.csswg.org/cssom-view/#extensions-to-the-range-interface
  */
 import { afterEach, beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
-import { createWindow, installGlobals, Range, StaticRange, type Document } from '@ctrl/dom';
-import { VirtualClock, installClock } from '@ctrl/dom/internal';
+import { createWindow, installGlobals, Range, StaticRange, type Document } from '../../src/index.ts';
+import { VirtualClock, installClock } from '../../src/internal.ts';
 import { $ranges } from '../../src/keys.ts';
 import { liveRangeCount } from '../../src/traversal/live.ts';
 

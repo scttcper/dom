@@ -22,12 +22,29 @@
   },
   "author": "Scott Cooper <scttcper@gmail.com>",
   "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
   "exports": {
-    ".": "./src/index.ts",
-    "./vitest": "./src/vitest.ts",
-    "./vitest-runner": "./src/vitest-runner.ts",
-    "./jest": "./src/jest.ts",
-    "./jest-runner": "./src/jest-runner.ts",
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./vitest": {
+      "types": "./dist/vitest.d.ts",
+      "default": "./dist/vitest.js"
+    },
+    "./vitest-runner": {
+      "types": "./dist/vitest-runner.d.ts",
+      "default": "./dist/vitest-runner.js"
+    },
+    "./jest": {
+      "types": "./dist/jest.d.ts",
+      "default": "./dist/jest.js"
+    },
+    "./jest-runner": {
+      "types": "./dist/jest-runner.d.ts",
+      "default": "./dist/jest-runner.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [
@@ -40,32 +57,7 @@
     "node": ">=26"
   },
   "publishConfig": {
-    "access": "public",
-    "main": "./dist/index.js",
-    "types": "./dist/index.d.ts",
-    "exports": {
-      ".": {
-        "types": "./dist/index.d.ts",
-        "default": "./dist/index.js"
-      },
-      "./vitest": {
-        "types": "./dist/vitest.d.ts",
-        "default": "./dist/vitest.js"
-      },
-      "./vitest-runner": {
-        "types": "./dist/vitest-runner.d.ts",
-        "default": "./dist/vitest-runner.js"
-      },
-      "./jest": {
-        "types": "./dist/jest.d.ts",
-        "default": "./dist/jest.js"
-      },
-      "./jest-runner": {
-        "types": "./dist/jest-runner.d.ts",
-        "default": "./dist/jest-runner.js"
-      },
-      "./package.json": "./package.json"
-    }
+    "access": "public"
   },
   "devDependencies": {
     "@ctrl/dom": "workspace:*",

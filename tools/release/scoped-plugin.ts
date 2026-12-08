@@ -119,13 +119,6 @@ function githubRepository(context: any): string {
 export function prepare(options: Options, context: any) {
   const file = join(context.cwd, options.pkgRoot, 'package.json');
   const pkg = JSON.parse(readFileSync(file, 'utf8'));
-  // @semantic-release/npm runs `npm publish`, which does not promote pnpm's publishConfig overrides.
-  for (const field of ['main', 'types', 'exports'] as const) {
-    if (pkg.publishConfig?.[field] !== undefined) {
-      pkg[field] = pkg.publishConfig[field];
-      delete pkg.publishConfig[field];
-    }
-  }
   pkg.repository = { ...pkg.repository, type: 'git', url: `git+${githubRepository(context)}.git` };
   context.logger.log(`repository = ${pkg.repository.url}`);
   if (options.peersOnCtrlDom) {

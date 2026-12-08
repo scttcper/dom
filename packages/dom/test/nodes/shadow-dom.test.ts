@@ -15,8 +15,8 @@
  * HTML Standard: assignedNodes()/assign() — https://html.spec.whatwg.org/#the-slot-element
  */
 import { beforeEach, describe, expect, test } from 'vitest';
-import { createWindow, Event, type Document, type Element, type HTMLSlotElement } from '@ctrl/dom';
-import { assignedNodes } from '@ctrl/dom/internal';
+import { createWindow, Event, type Document, type Element, type HTMLSlotElement } from '../../src/index.ts';
+import { assignedNodes } from '../../src/internal.ts';
 import { $impl } from '../../src/keys.ts';
 
 let document: Document;

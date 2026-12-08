@@ -15,6 +15,12 @@ export default defineConfig({
     maxWorkers: 1,
     fileParallelism: false,
     isolate: false,
-    server: { deps: { external: [/\/packages\/dom\/src\/(?!aria|jest-dom|react|testing-library|user-event)/] } },
+    server: {
+      deps: {
+        external: [
+          /\/packages\/dom\/(?:dist\/(?:dom|bridge|vitest-environment|register)\/|src\/(?!aria|jest-dom|react|testing-library|user-event))/,
+        ],
+      },
+    },
   },
 });

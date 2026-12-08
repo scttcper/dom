@@ -18,7 +18,7 @@ import { PointerEventsCheckLevel, userEvent } from '@ctrl/dom/user-event';
 import { collectGarbage, Tracker, heapSlope } from './gc.ts';
 import { getByRole, prettyDOM } from '@ctrl/dom/testing-library';
 import { createWindow, currentWindowOrNull, setCurrentWindow } from '@ctrl/dom';
-import { activeObservers } from '../../../../packages/dom/src/observers/queue.ts';
+import { getActiveObservers } from '@ctrl/dom/internal';
 
 afterEach(cleanup);
 
@@ -551,13 +551,13 @@ describe('render → interact → cleanup — https://testing-library.com/docs/r
           tracker.track('committed hook payload', result.current.box);
 
           const el = tracker.track('detached', document.body.appendChild(document.createElement('div')));
-          const before = activeObservers;
+          const before = getActiveObservers();
           const detached = waitFor(() => expect(el.isConnected).toBe(false));
           el.remove();
-          const observing = activeObservers;
+          const observing = getActiveObservers();
           await detached;
           expect(observing, 'waitFor registered a mutation observer').toBe(before + 1);
-          expect(activeObservers, 'waitFor disconnected its mutation observer').toBe(before);
+          expect(getActiveObservers(), 'waitFor disconnected its mutation observer').toBe(before);
           cleanup();
         })();
       }

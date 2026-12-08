@@ -28,7 +28,6 @@ import {
   realpathSync,
   rmSync,
   symlinkSync,
-  writeFileSync,
 } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, relative } from 'node:path';
@@ -145,10 +144,7 @@ export function installRelease(
       const from = join(src, entry);
       if (existsSync(from)) cpSync(from, join(dst, entry), { recursive: true, mode: constants.COPYFILE_FICLONE });
     }
-    for (const field of ['main', 'types', 'exports'] as const) {
-      if (pkg.publishConfig?.[field] !== undefined) pkg[field] = pkg.publishConfig[field];
-    }
-    writeFileSync(join(dst, 'package.json'), `${JSON.stringify(pkg, null, 2)}\n`);
+    cpSync(join(src, 'package.json'), join(dst, 'package.json'), { mode: constants.COPYFILE_FICLONE });
   }
 
   const links: Record<string, string> = {};

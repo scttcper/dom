@@ -162,23 +162,11 @@ describe('scoped-plugin', () => {
         join(dir, opts.pkgRoot, 'package.json'),
         JSON.stringify({
           name: '@ctrl/dom-jest-environment',
-          exports: { '.': './src/index.ts' },
-          publishConfig: {
-            access: 'public',
-            main: './dist/index.js',
-            types: './dist/index.d.ts',
-            exports: { '.': { types: './dist/index.d.ts', default: './dist/index.js' } },
-          },
           repository: { directory: 'packages/jest-environment' },
         }),
       );
       prepare(opts, context);
       const manifest = JSON.parse(readFileSync(join(dir, opts.pkgRoot, 'package.json'), 'utf8'));
-      assert.equal(manifest.main, './dist/index.js');
-      assert.equal(manifest.types, './dist/index.d.ts');
-      assert.deepEqual(manifest.exports, { '.': { types: './dist/index.d.ts', default: './dist/index.js' } });
-      assert.equal(manifest.publishConfig.exports, undefined);
-      assert.equal(manifest.publishConfig.access, 'public');
       assert.equal(manifest.peerDependencies['@ctrl/dom'], '^0.5.0');
       assert.equal(manifest.repository.url, 'git+https://github.com/scttcper/dom.git');
       assert.equal(manifest.repository.directory, 'packages/jest-environment');
