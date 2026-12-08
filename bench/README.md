@@ -90,7 +90,7 @@ DOM micro workloads from `~/gh/dom-bench` and `~/gh/vibedom/bench/dom-bench`:
   and close (10 times per iteration, modeling a reused worker per file). `heapSlopeKBPerWindow` is
   the least-squares slope of heap-after-GC per closed window (≈0 if `close()` releases everything).
   The leak suite (`tests/compat/test/leaks`) asserts retention.
-  Run `pnpm vitest run --project compat:leaks`.
+  Run `pnpm test --project compat:leaks`.
 - `dom/sanitize-then-render`: 20 DOMPurify-style passes (parse into a throwaway document, walk it with
   a held NodeIterator, remove a node), then replace 250 rows with `innerHTML` on the page.
 
@@ -881,9 +881,9 @@ The CI step was 7:45 with 30 rows and 9 samples each, and 1:41 before the screen
     most 0.2% of the rows that all 9 pairs fail, for 13–31% fewer processes on unchanged code.
   - Otherwise once the 9-sample verdict can only be a pass: 5 ratios are already within the
     threshold, or the medians can no longer end a floor apart (`decided`). This one is exact.
-- `--bundles` (CI) loads every row from `packages/*/dist`, which the workflow has just built
-  for both checkouts: 45 → 31 s. Local runs default to sources, so a checkout edited and not
-  rebuilt is not measured stale. Allocation per iteration is the same either way; times differ per row (`react/text-queries` ran 21% lower from the bundle), and the config column says which was measured.
+- `--bundles` (CI) makes a checkout from before package exports pointed at `dist/` load every row
+  from its bundles too, which the workflow has just built for both checkouts: 45 → 31 s. Later
+  checkouts always run from `dist/`, so rebuild an edited checkout before comparing. Allocation per iteration is the same either way; times differ per row (`react/text-queries` ran 21% lower from the bundle), and the config column says which was measured.
 - `NODE_COMPILE_CACHE` for non-startup rows (one directory per checkout, deleted after).
   Timed iterations are ~5% of process time. The cache cuts about a quarter of the rest,
   Node startup and several hundred imports. Startup rows time those imports with the cache
@@ -904,7 +904,7 @@ What a process costs now: about 280 ms fixed (Node, imports, environment, two GC
 ## Bundling (`pnpm build`)
 
 Turborepo runs each package's `tsdown` config (`packages/*/tsdown.config.ts`, sharing
-`tsdown.base.ts`), building ESM/CJS bundles and `.d.ts`/`.d.cts` declarations into
+`tsdown.base.ts`; `@ctrl/dom` then runs `scripts/postbuild.ts`), building ESM/CJS bundles and `.d.ts`/`.d.cts` declarations into
 `packages/<pkg>/dist/`, minified by default. Bare specifiers stay external so `@ctrl/dom/react`
 imports one DOM from `@ctrl/dom`. Entries within a package share chunks (`@ctrl/dom` +
 `@ctrl/dom/internal`).

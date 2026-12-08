@@ -9,7 +9,7 @@
   "scripts": {
     "test": "turbo run build && vitest run",
     "test:changed": "turbo run build && vitest run --changed",
-    "test:watch": "vitest",
+    "test:watch": "turbo watch vitest:watch",
     "test:pack": "turbo run test --filter=ctrl-dom-pack-smoke",
     "typecheck": "turbo run build && tsrs -p tsconfig.json",
     "lint": "oxlint",
@@ -17,7 +17,7 @@
     "knip": "knip",
     "fmt": "oxfmt",
     "fmt:check": "oxfmt --check",
-    "bench": "pnpm --filter ./bench run bench",
+    "bench": "turbo run build && pnpm --filter ./bench run bench",
     "build": "turbo run build",
     "docs:compat": "node scripts/compat-doc.ts",
     "docs:spec": "node scripts/spec-coverage.ts",
@@ -30,7 +30,8 @@
     "downstream:react-aria": "node downstream/react-aria/run.ts",
     "downstream:react-hook-form": "node downstream/react-hook-form/run.ts",
     "downstream:react-router": "node downstream/react-router/run.ts",
-    "downstream:tanstack-query": "node downstream/tanstack-query/run.ts"
+    "downstream:tanstack-query": "node downstream/tanstack-query/run.ts",
+    "vitest:watch": "vitest"
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "^0.18.5",

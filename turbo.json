@@ -10,6 +10,7 @@
         "types/**",
         "package.json",
         "tsdown.config.ts",
+        "scripts/postbuild.ts",
         "jest-preset.*",
         "$TURBO_ROOT$/tsdown.base.ts",
         "$TURBO_ROOT$/tsconfig.base.json",
@@ -29,6 +30,12 @@
     },
     "test": {
       "dependsOn": ["^build"],
+      "cache": false
+    },
+    "//#vitest:watch": {
+      "dependsOn": ["@ctrl/dom#build", "@ctrl/dom-jest-environment#build", "@ctrl/sentry-tests#build"],
+      "persistent": true,
+      "interruptible": true,
       "cache": false
     }
   }

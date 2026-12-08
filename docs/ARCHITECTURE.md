@@ -43,7 +43,7 @@ handles `// @vitest-environment ctrl-dom` docblocks.
 
 Built bundles keep cross-subpath imports external, rewrite `@ctrl/dom/*` ESM self-references to
 relative paths, and route `@ctrl/dom` and `@ctrl/dom/internal` through generated bridges that return
-the active environment's DOM instance from the test global (`packages/dom/tsdown.config.ts`). That
+the active environment's DOM instance from the test global (`packages/dom/scripts/postbuild.ts`). That
 keeps `instanceof` checks and internal state shared across Jest and Vitest VM contexts (falling back
 to loading the DOM directly when no environment is active). `pnpm test:pack` validates all three
 packages with `publint --strict` and `@arethetypeswrong/cli`, then `pnpm deploy`s the `tests/pack`

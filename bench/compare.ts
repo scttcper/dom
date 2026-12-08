@@ -18,9 +18,9 @@
 // the gate (`clear` below), and otherwise as soon as the verdict from all of them can only be "not
 // regressed" (`decided`), which for a flat row is a little over half.
 //
-// --bundles measures every row from packages/*/dist, as the startup rows always are: what CI
-// does, having just built both checkouts. Without it rows load the sources, so a local checkout
-// that was edited and not rebuilt is not measured stale.
+// --bundles makes a checkout from before package exports pointed at dist/ measure every row from
+// packages/*/dist too, as the startup rows always are: what CI does, having just built both
+// checkouts. Later checkouts always load dist/, so rebuild an edited checkout before comparing.
 
 import { spawn } from "node:child_process";
 import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";

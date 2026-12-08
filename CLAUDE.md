@@ -35,11 +35,11 @@ the DOM implementation with `/react`, `/testing-library`, `/user-event`, `/jest-
 ## Tests
 
 - Vitest. Tests live in `packages/<pkg>/test/**/*.test.ts(x)` (with sub-projects under
-  `packages/dom/test/<subpkg>/`); run a single project with `pnpm vitest run --project <name>`
+  `packages/dom/test/<subpkg>/`); run a single project with `pnpm test --project <name>`
   (`@ctrl/dom`, `@ctrl/dom/react`, `@ctrl/dom-jest-environment`, `@ctrl/sentry-tests`, etc.).
   Package `exports` point directly to `dist/`, and `pnpm test` / `pnpm typecheck` run a cached
   `turbo run build` automatically so tests run against the real build without rebuilding unchanged
-  packages.
+  packages. Bare `pnpm vitest` skips that build and runs against whatever `dist/` holds.
 - Spec test files start with a docblock naming the spec(s) and linking sections under test;
   `describe` blocks include the section title and URL, and test names state the step or behavior
   pinned (see `packages/dom/test/nodes/tree.test.ts`).
@@ -65,13 +65,14 @@ alongside time. See `bench/README.md`.
 pnpm build                                  # tsdown per package, cached by Turborepo
 pnpm test                                   # cached build + all Vitest projects
 pnpm test:changed                           # cached build + Vitest tests affected by git diff
-pnpm vitest run --project @ctrl/dom         # one project
+pnpm test --project @ctrl/dom               # cached build + one project (any Vitest args)
+pnpm test:watch -- --project @ctrl/dom      # turbo watch: rebuild on change, restart Vitest
 pnpm test:pack                              # publint --strict, attw, and tests/pack smoke suite
 pnpm typecheck                              # cached build + tsrs across workspace
 pnpm lint                                   # oxlint
 pnpm knip                                   # unused files, exports, dependencies (knip.json)
 pnpm fmt                                    # oxfmt (CI runs pnpm fmt:check)
-pnpm bench                                  # benchmarks (bench/)
+pnpm bench                                  # cached build + benchmarks (bench/)
 pnpm bench:compare --base ../base --head .  # regression check between two clean checkouts
 pnpm docs:compat                            # regenerate compat table in docs/deviations.md
 pnpm docs:spec                              # regenerate docs/spec-coverage.md

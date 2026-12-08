@@ -39,7 +39,7 @@
     "node": ">=26"
   },
   "scripts": {
-    "build": "tsdown",
+    "build": "tsdown && node scripts/postbuild.ts",
     "lint:pkg": "publint --strict && attw --pack --profile node16 --ignore-rules cjs-resolves-to-esm"
   },
   "files": [
