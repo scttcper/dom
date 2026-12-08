@@ -46,8 +46,10 @@ relative paths, and route `@ctrl/dom` and `@ctrl/dom/internal` through generated
 the active environment's DOM instance from the test global (`packages/dom/tsdown.config.ts`). That
 keeps `instanceof` checks and internal state shared across Jest and Vitest VM contexts (falling back
 to loading the DOM directly when no environment is active). `pnpm test:pack` validates all three
-packages with `publint --strict` and `@arethetypeswrong/cli`, then runs the `tests/pack` workspace
-smoke suite (Vitest plugin, Jest preset, `node:test`, and `tsrs --noEmit --skipLibCheck false`).
+packages with `publint --strict` and `@arethetypeswrong/cli`, then `pnpm deploy`s the `tests/pack`
+workspace to a temporary directory outside the repository, so its smoke suite sees only packed files:
+the README setups (Vitest plugin and Jest preset, each with `@ctrl/sentry-tests`; Jest under native
+ESM; `node:test`) and `tsrs --noEmit --skipLibCheck false`.
 
 All three packages are released independently via a manually triggered `release-please` workflow
 (`.github/workflows/release.yml`, `release-please-config.json`, `.release-please-manifest.json`),

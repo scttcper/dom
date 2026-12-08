@@ -1,5 +1,5 @@
-// (d1) `testEnvironment: "@ctrl/dom-jest-environment"` with stock Testing Library (CommonJS, no transform); (d2) the
-// same file under `preset: "@ctrl/dom"`, which routes @testing-library/* to @ctrl/dom.
+// The README's Jest setup: `preset: "@ctrl/dom"` routes @testing-library/* to @ctrl/dom's CommonJS
+// builds (jest.preset.config.cjs).
 "use strict";
 const { render, screen } = require("@testing-library/react");
 const userEvent = require("@testing-library/user-event").default;
