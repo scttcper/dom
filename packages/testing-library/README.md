@@ -1,6 +1,6 @@
 # @ctrl/dom/testing-library
 
-Drop-in replacement for `@testing-library/dom` 10.4 (same exports, behaviour, error messages and
+Drop-in replacement for `@testing-library/dom` 10.4 (same exports, behavior, error messages and
 `prettyDOM` output, same types), built on `@ctrl/dom`.
 
 ```ts

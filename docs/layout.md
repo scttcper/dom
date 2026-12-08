@@ -1,56 +1,56 @@
 # Layout-lite
 
-By default @ctrl/dom has no layout, like jsdom and happy-dom: every geometry API returns zero. That
-is right for most component tests and costs nothing. It is wrong for the libraries whose output
-depends on geometry:
+By default `@ctrl/dom` has no layout engine (like jsdom and happy-dom), so geometry APIs return
+zeros. Opt-in `layout: "lite"` replaces those zeros with a simple, deterministic box model for
+components whose behavior depends on geometry without mocking prototypes by hand:
 
-- **Virtualizers** (TanStack Virtual, react-window, react-virtuoso, React Aria's `Virtualizer`)
-  read the scroll element's `offsetHeight`/`clientHeight`, `scrollTop`, `scrollHeight` and
-  ResizeObserver entries. On zeros they see a 0px viewport and render only their overscan (or
-  nothing), and scrolling never moves the window.
-- **Positioning** (Floating UI, Radix popper, Base UI positioners) reads `getBoundingClientRect`,
-  `offsetParent`, `offsetWidth/Height`, `clientWidth/Height` of the document element and
-  `scrollTop/Left` of scroll ancestors. On zeros everything is placed at 0,0.
-- **Scroll areas and focus-into-view helpers** compare `scrollHeight` with `clientHeight` and call
-  `scrollIntoView`.
+- **Virtualizers** (TanStack Virtual, react-window, react-virtuoso, React Aria `Virtualizer`):
+  `offsetHeight`/`clientHeight`, `scrollTop`, `scrollHeight`, and `ResizeObserver`.
+- **Positioning** (Floating UI, Radix popper, Base UI positioners): `getBoundingClientRect()`,
+  `offsetParent`, `offsetWidth`/`offsetHeight`, `clientWidth`/`clientHeight`, and ancestor scroll
+  offsets.
+- **Scroll containers & `scrollIntoView()`:** comparing `scrollHeight` against `clientHeight` and
+  clamping scroll offsets.
 
-So suites mock prototypes by hand. In the downstream suites this repo tracks, test files spy on
-`HTMLElement.prototype` geometry getters (`clientHeight`, `scrollHeight`, `offsetWidth`, ...) in
-react-aria (39 files) and sentry (28), mention `getBoundingClientRect` in base-ui (42), react-aria
-(34), sentry (21) and radix (3), and sentry installs its own ResizeObserver mock (18 files).
+Layout-lite is a predictable approximation, not a browser layout engine. Tests depending on real
+typography, wrapping, or pixel-exact layout belong in a browser.
 
-`layout: "lite"` replaces those zeros with a simple, predictable box model. It is an
-approximation, not a browser: the rules below are the whole model, so a test can state the
-numbers it expects.
+## Enabling
 
-## Turning it on
-
-Off by default in every compat profile (`jsdom-26`, `jsdom-30`, `modern`).
+Off (`"none"`) by default in every compat profile (`jsdom-26`, `jsdom-30`, `modern`):
 
 | Where | Option |
 | --- | --- |
 | `createWindow` | `createWindow({ layout: "lite" })` |
-| Vitest config | `environmentOptions: { "ctrl-dom": { layout: "lite" } }` |
 | Vitest plugin | `plugins: [ctrlDom({ layout: "lite" })]` |
-| Vitest, one file | `// @vitest-environment-options {"layout":"lite"}` (Vitest files docblock options under the environment's name and replaces the config's) |
+| Vitest config | `environmentOptions: { "ctrl-dom": { layout: "lite" } }` |
+| Vitest, single file | `// @vitest-environment-options {"layout":"lite"}` (replaces config options for that file) |
 | Jest (`@ctrl/dom-jest-environment`) | `testEnvironmentOptions: { layout: "lite" }` |
 
-`layout: "none"` (or leaving it out) is the default. Iframes inherit their parent window's mode.
-ResizeObserver delivery needs a ResizeObserver global: the `modern` profile exposes one; under the
-jsdom profiles (no global, as on jsdom) TanStack Virtual and friends fall back to synchronous
-`offsetWidth/offsetHeight` reads, which layout-lite also answers.
+Iframes inherit their parent window's layout mode. `ResizeObserver` delivery requires the
+`ResizeObserver` global (`compat: "modern"`); under jsdom compat profiles (where `ResizeObserver`
+is absent), libraries like TanStack Virtual fall back to synchronous `offsetWidth`/`offsetHeight`
+reads, which layout-lite answers directly.
 
-## What a virtualizer test looks like
+## Example
 
 ```tsx
 function List() {
   const parentRef = useRef<HTMLDivElement>(null);
-  const v = useVirtualizer({ count: 1000, getScrollElement: () => parentRef.current, estimateSize: () => 35 });
+  const v = useVirtualizer({
+    count: 1000,
+    getScrollElement: () => parentRef.current,
+    estimateSize: () => 35,
+  });
   return (
     <div ref={parentRef} data-testid="scroller" style={{ height: 400, overflow: "auto" }}>
       <div style={{ height: v.getTotalSize(), position: "relative" }}>
         {v.getVirtualItems().map((item) => (
-          <div key={item.key} role="row" style={{ position: "absolute", top: 0, height: 35, transform: `translateY(${item.start}px)` }}>
+          <div
+            key={item.key}
+            role="row"
+            style={{ position: "absolute", top: 0, height: 35, transform: `translateY(${item.start}px)` }}
+          >
             Row {item.index}
           </div>
         ))}
@@ -61,96 +61,68 @@ function List() {
 
 test("renders the visible window and follows scrolling", () => {
   render(<List />);
-  expect(screen.getAllByRole("row")).toHaveLength(12 + 1); // 400 / 35, plus overscan
+  expect(screen.getAllByRole("row")).toHaveLength(12 + 1); // 400 / 35 + overscan
   act(() => {
-    screen.getByTestId("scroller").scrollTop = 3500; // clamps, fires `scroll`
+    screen.getByTestId("scroller").scrollTop = 3500; // clamps and fires `scroll`
   });
   expect(screen.getAllByRole("row")[0]).toHaveTextContent("Row 99");
 });
 ```
 
-Without layout-lite the same test renders one row and scrolling changes nothing, unless the suite
-first mocks `HTMLElement.prototype.offsetHeight`, `clientHeight` and `scrollHeight` (and, for
-react-window, makes the mocked `scrollTop` agree with them). tests/compat/layout/ has both
-versions, plus a react-window style list and ResizeObserver-driven item measurement.
+## Model
 
-## The model
+Layout runs lazily on the first geometry read after a change to `Document[$version]` (any DOM or
+inline-style mutation), `Document[$styleVersion]` (stylesheets or media queries), or viewport size,
+and caches boxes in `WeakMap`s until the next invalidation. Mutations never trigger layout, and
+scrolling applies offsets at read time without relayout. When disabled, geometry getters return
+zeros with no layout overhead.
 
-Layout runs lazily: the whole document is laid out on the first geometry read after
-`Document._version` (any DOM mutation, including inline style changes), the style version (sheets,
-media rules) or the viewport size changed, and the boxes are cached until then. Mutations never
-trigger work. Scrolling does not invalidate the layout: scroll offsets are applied when a
-position is read.
+### Inputs
 
-### What feeds it
-
-| Input | Used for |
+| Input | Behavior |
 | --- | --- |
-| computed `display` | `none`: no box for the element or its subtree. `contents`: the children lay out in the parent. `flex`/`inline-flex`: flex layout. `table-row`: cells share the width. `inline-block`/`inline-flex`/`inline-grid`/`inline-table` and replaced elements: atomic inline boxes. `inline`: inline boxes (an inline element containing a block-level child is treated as a block). Everything else (`block`, `grid`, `table`, `list-item`, `flow-root`, ...) is a block. |
-| `width`, `height`, `min-*`, `max-*` | px, em, rem, ex/ch (0.5em), %, vw/vh/vmin/vmax, absolute units, `calc()`/`min()`/`max()`/`clamp()` over them. `auto` width fills the containing block; `auto` height is the content height. Percent heights need a definite containing block height, else act as `auto`. |
+| Computed `display` | `none`: no box for element or subtree. `contents`: children lay out in parent. `flex`/`inline-flex`: single-line flex. `table-row`: cells split width evenly. `inline-block`/`inline-flex`/`inline-grid`/`inline-table` and replaced elements: atomic inline boxes. `inline`: inline boxes (treated as block if containing a block child). Everything else (`block`, `grid`, `table`, `list-item`, `flow-root`, etc.): block. |
+| `width`, `height`, `min-*`, `max-*` | `px`, `em`, `rem`, `ex`/`ch` (`0.5em`), `%`, `vw`/`vh`/`vmin`/`vmax`, absolute units, and `calc()`/`min()`/`max()`/`clamp()`. `auto` width fills the containing block; `auto` height fits content. Percentage heights require a definite containing block height. |
 | `box-sizing` | `border-box` subtracts padding and border from `width`/`height`. |
-| `margin-*`, `padding-*`, `border-*-width` | Resolved per side (percentages against the containing block width). Margins never collapse. `margin: 0 auto` centers a definite width. Border widths are 0 when the style is `none`. |
-| `font-size`, `line-height` | A text run is one line box `line-height` tall (`normal` = 1.2 × font-size). |
-| `position`, `top`/`right`/`bottom`/`left` | `relative` offsets the box and its subtree. `absolute` lays out against the nearest positioned (or transformed) ancestor's padding box, else the viewport; auto offsets keep the static position; `left`+`right` / `top`+`bottom` size an auto width/height; an otherwise auto width shrinks to fit. `fixed` lays out against the viewport and ignores window scrolling. `sticky` is treated as static. |
-| `flex-direction`, `flex-grow`/`-shrink`/`-basis`, `gap`, `justify-content`, `align-items`/`align-self` | One flex line (no wrapping; `*-reverse` reverses the order). Base sizes come from `flex-basis`, else `width`/`height`, else the content. Free space in a definite main size is distributed by grow factors, or overflow taken back by shrink × base size (no min-content floor). Cross size: the container's definite size, else the largest item; `stretch` (the default) fills it. `center`/`flex-end`/`space-*` distribute leftover space. |
-| `overflow-x`/`-y` | Anything but `visible`/`clip` makes a scroll container (its size does not grow past a definite height; its descendants scroll). |
-| `transform` | `translate()`, `translateX/Y()`, `translate3d()` and `matrix()` translations move `getBoundingClientRect()` (with the subtree), not `offsetTop`/`offsetLeft`. Other functions are ignored. |
-| Text | 0.5 × font-size per character after collapsing white space; each text node drops its leading and trailing white space. Runs of inline-level siblings form one line (no wrapping); `<br>` ends a line. |
-| Replaced elements | `img`: `width`/`height` attributes (0 without), scaled by a CSS width or height. `canvas`, `video`, `iframe`, `embed`, `object`, `svg`: attributes or 300×150. `audio` 300×54. `input`: checkbox/radio 13×13, buttons their value's text, others `size` (20) × 0.5em wide; `textarea` `cols` × 0.5em by `rows` lines; `select` the longest option + 20px, one line (or `size` lines). |
-| Viewport | `innerWidth`/`innerHeight` (`createWindow({ width, height })`, default 1024×768) is the initial containing block and the root element's client box. There are no UA margins (`body` has no 8px margin, as in our UA style sheet) and no scrollbars. |
-| Shadow trees | A host lays out its shadow root's children; a `<slot>` lays out its assigned nodes (or its fallback content). |
+| `margin-*`, `padding-*`, `border-*-width` | Resolved per side (percentages against containing block width). No margin collapsing; `margin: 0 auto` centers definite widths; border width is `0` when style is `none`. |
+| `font-size`, `line-height` | Each text run forms a single line box of height `line-height` (`normal` = `1.2 × font-size`). |
+| `position`, `top`/`right`/`bottom`/`left` | `relative` offsets the box and subtree. `absolute` positions against the nearest positioned/transformed ancestor's padding box (or viewport); `left`+`right` / `top`+`bottom` size `auto` dimensions; otherwise `auto` width shrinks to fit. `fixed` positions against the viewport and ignores window scroll. `sticky` behaves as `static`. |
+| Flex (`flex-direction`, `flex-grow`/`-shrink`/`-basis`, `gap`, `justify-content`, `align-items`/`align-self`) | Single flex line (no wrapping; `*-reverse` reverses order). Base size uses `flex-basis`, then `width`/`height`, then content. Free space distributes via `flex-grow`; overflow shrinks by `flex-shrink × base` (no `min-content` floor). Cross size uses definite container size or tallest item (`stretch` default). |
+| `overflow-x`/`-y` | Anything other than `visible`/`clip` creates a scroll container. |
+| `transform` | `translate()`, `translateX()`/`Y()`, `translate3d()`, and `matrix()` translations shift `getBoundingClientRect()` (and subtree), not `offsetTop`/`offsetLeft`. Other transforms are ignored. |
+| Text | `0.5 × font-size` per character after whitespace collapse (leading/trailing whitespace trimmed per text node). Inline siblings share one line (no wrapping); `<br>` breaks the line. |
+| Replaced elements | `img`: `width`/`height` attributes (`0` if absent), scaled by CSS size. `canvas`, `video`, `iframe`, `embed`, `object`, `svg`: attributes or `300×150`. `audio`: `300×54`. `input`: checkbox/radio `13×13`, buttons fit value text, others `size` (20) × `0.5em`. `textarea`: `cols × 0.5em` by `rows` lines. `select`: longest option + `20px`, 1 line (or `size` lines). |
+| Viewport | `innerWidth`/`innerHeight` (default `1024×768`) is the initial containing block and root client box. No UA `body` margin and no scrollbars. |
+| Shadow trees | Shadow hosts lay out shadow root children; `<slot>` lays out assigned nodes (or fallback content). |
 
-### What each API returns
+### API behavior
 
-All values are 0 / empty for elements without a box (`display: none` and their descendants,
-disconnected elements, elements inside replaced elements such as `<select>` options or SVG
-content) and for every element of a window without layout-lite.
+Elements without a box (`display: none` and descendants, disconnected nodes, `<select>` options,
+SVG internals) return zeros / empty rects.
 
-| API | Returns |
+| API | Behavior |
 | --- | --- |
-| `getBoundingClientRect()` | The border box, transforms applied, minus the scroll offsets of scroll-container ancestors and the window's `scrollX`/`scrollY` (not for `position: fixed` boxes). |
-| `getClientRects()` | One rect equal to `getBoundingClientRect()` (no per-line fragments). |
-| `offsetWidth`, `offsetHeight` | The border box size, rounded. |
-| `offsetTop`, `offsetLeft` | The border edge relative to `offsetParent`'s padding edge (or to the document origin when `offsetParent` is null or `body`), rounded, transforms and scrolling ignored. `offsetParent` is unchanged (it never needed layout). |
-| `clientTop`, `clientLeft` | The top/left border widths. |
-| `clientWidth`, `clientHeight` | The padding box (no scrollbars). The root element: the viewport. Inline boxes: 0. |
-| `scrollWidth`, `scrollHeight` | The content extent (descendant margin boxes, not descending into nested scroll containers or fixed boxes) plus the end padding, at least `clientWidth`/`clientHeight`. The root element covers the whole document. |
-| `scrollTop`, `scrollLeft` (get) | The stored offset clamped to `[0, scrollHeight − clientHeight]`, re-clamped when content shrinks. |
-| `scrollTop`, `scrollLeft` (set), `scroll()`, `scrollTo()`, `scrollBy()` | Clamp the same way; when the position changes, fire one `scroll` event at the element synchronously. The root element's offsets do not move `window.scrollX/Y`. |
-| `scrollIntoView(arg)` | Scrolls each scroll-container ancestor, innermost first, so the border box is in view: `block` `start` (default) / `end` (`false`) / `center` / `nearest`, `inline` `nearest` by default. Does not scroll the window. |
-| `ResizeObserver` | Each new observation delivers once (its last reported size starts at −1×−1), then whenever the observed box (`content-box`, `border-box` or `device-pixel-content-box`) changes. Checks run in a microtask after `observe()` and after each layout recomputation of a document with observations — so after a change, something has to read geometry (a re-render that measures, or the test) before the next entry. `contentRect` is the content box at the padding offset. A chain of more than 32 consecutive delivering rounds stops until the next `observe()`. |
-| `getComputedStyle()` | Unchanged: computed values keep their specified form (`width: auto` stays `auto`, docs/deviations.md), as before. |
+| `getBoundingClientRect()` | Border box with transforms applied, minus ancestor scroll offsets and `window.scrollX`/`Y` (except `position: fixed`). |
+| `getClientRects()` | Single rect equal to `getBoundingClientRect()`. |
+| `offsetWidth`, `offsetHeight` | Rounded border box dimensions. |
+| `offsetTop`, `offsetLeft` | Rounded border edge relative to `offsetParent`'s padding edge (or document origin), ignoring transforms and scroll. |
+| `clientTop`, `clientLeft` | Top/left border widths. |
+| `clientWidth`, `clientHeight` | Padding box (viewport on root element; `0` on inline boxes). |
+| `scrollWidth`, `scrollHeight` | Content extent (descendant margin boxes, excluding nested scroll containers and fixed boxes) plus end padding, at least `clientWidth`/`clientHeight`. |
+| `scrollTop`, `scrollLeft` (get) | Clamped to `[0, scrollHeight - clientHeight]` (re-clamped if content shrinks). |
+| `scrollTop`, `scrollLeft` (set), `scroll()`, `scrollTo()`, `scrollBy()` | Clamp and synchronously dispatch `scroll` when changed. Root element scroll offsets do not change `window.scrollX`/`Y`. |
+| `scrollIntoView(arg)` | Scrolls ancestor scroll containers (innermost first) to bring border box into view (`block`: `start` default / `end` / `center` / `nearest`; `inline`: `nearest`). Does not scroll `window`. |
+| `ResizeObserver` | Delivers once on `observe()`, then on box size changes (`content-box`, `border-box`, `device-pixel-content-box`) in a microtask after `observe()` and after layout recomputations (capped at 32 consecutive rounds). |
+| `getComputedStyle()` | Unchanged (keeps specified values such as `width: auto`; see [deviations.md](deviations.md)). |
 
-Unchanged with layout-lite: `IntersectionObserver` (never reports), `window.scroll*` (records the
-position, no clamping), `visualViewport` (profile-gated), SVG geometry (`getBBox` and friends),
-`Range.getBoundingClientRect()`.
+Unchanged under `layout: "lite"`: `IntersectionObserver` (no-op), `window.scroll*` (no clamping),
+`visualViewport` (profile-gated), SVG geometry (`getBBox`, etc.), and `Range.getBoundingClientRect()`.
 
 ### Known limits
 
-No margin collapsing, floats, line wrapping, multi-line flex, grid tracks (grid is a block),
-table column sizing (cells of a row are equal), writing modes / RTL, `position: sticky`,
-`min-width: auto` for flex items, scale/rotate transforms, scrollbars, intrinsic sizes of
-fonts (all text is 0.5em per character), `:hover`/`:focus`-dependent styles changing a box
-without a DOM mutation (layout is stamped by version, like computed styles), or absolutely
-positioned descendants whose containing block is outside a flex item that a later flex pass moves
-(they keep the static position measured before the move). Absolutely positioned boxes count
-towards `scrollHeight` only of their containing block and its ancestors.
-
-## Cost
-
-Measured with a fresh process per sample (7 samples, median [min..max]), Node 26, on a 1,000-element
-tree (an app shell with a scrolling list of 330 flex rows and a style sheet):
-
-| Scenario | layout-lite |
-| --- | --- |
-| first geometry read (cold: computed styles + layout) | 13.3 ms [12.9..14.5] |
-| read after a mutation (relayout of the whole document) | 3.7 ms [3.5..4.4] |
-| `getBoundingClientRect()` on an unchanged layout | 1.6 µs [1.4..2.4] (of which ~0.7 µs is the DOMRect) |
-| `offsetHeight` of all 1,000 elements, unchanged layout | 0.27 ms total |
-| heap after GC / RSS | 19.4 MB / 150 MB |
-
-With the option off, geometry getters check one module binding before returning zero:
-`offsetHeight + clientWidth + scrollTop` reads cost 5.1 ns [4.7..5.5] per triple against
-5.4 ns [5.0..5.7] before layout-lite existed, `getBoundingClientRect()` 768 ns vs 807 ns (both the
-DOMRect allocation), heap after GC 16.65 MB vs 16.48 MB (the added module code), RSS the same.
-Boxes and resolved styles live in WeakMaps keyed by node (tests/compat/test/leaks/layout.test.ts).
+No margin collapsing, floats, line wrapping, multi-line flex, grid tracks (treated as block),
+intrinsic table column sizing, writing modes/RTL, `position: sticky`, `min-width: auto` on flex
+items, scale/rotate transforms, scrollbars, real font metrics, or `:hover`/`:focus` relayout
+without a DOM mutation. Absolutely positioned descendants whose containing block lies outside a
+flex item keep their pre-flex static position and contribute to `scrollHeight` only on their
+containing block and its ancestors.
