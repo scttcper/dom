@@ -42,7 +42,8 @@ configs, startup all six.
 
 Startup (one cold sample per fresh process, timed from before the first import):
 
-- `startup/import`: `await import()` of the DOM library alone.
+- `startup/import`: `await import()` of the DOM library alone (for @ctrl/dom, the bundle its
+  environment imports, not the `@ctrl/dom` bridge).
 - `startup/env`: import, create window, install globals (Vitest per-file setup).
   Extras: `importMs`, `setupMs`.
 - `startup/first-render`: `startup/env` + import React, react-dom and the testing stack, render and

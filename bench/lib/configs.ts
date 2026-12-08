@@ -72,7 +72,9 @@ export interface StartupTimings {
 export function domSpecifier(c: ConfigName): string {
   if (c === "jsdom") return "jsdom";
   if (c === "happy-dom") return "happy-dom";
-  return "@ctrl/dom";
+  // The bundle the environment's setup() imports, by its own relative specifier. The `@ctrl/dom`
+  // export is a bridge to the active environment's DOM, loading this through require() when none is.
+  return new URL("../dom/index.js", import.meta.resolve("@ctrl/dom/vitest-environment")).href;
 }
 
 let vitestRuntime: any = null;
