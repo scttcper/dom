@@ -1,10 +1,10 @@
 // `pnpm test:pack`: packs the 3 published packages, validates them with publint + attw,
-// installs the tarballs into a temp project outside the repo, and runs parallel smoke checks
+// installs the tarballs into a temp project outside the repo, and runs smoke checks
 // (Vitest plugin, Jest preset, node:test register, and tsrs typecheck without skipLibCheck).
 //
 // Flags: --no-build, --lint-only, --keep, --dir <path>.
 
-import { spawn, spawnSync, type SpawnSyncOptions } from 'node:child_process';
+import { spawnSync, type SpawnSyncOptions } from 'node:child_process';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -35,15 +35,10 @@ function run(cmd: string, args: string[], options: SpawnSyncOptions & { quiet?: 
   return result;
 }
 
-function runAsync(cmd: string, args: string[], cwd: string): Promise<{ status: number; output: string; ms: number }> {
-  return new Promise((resolve) => {
-    const t0 = performance.now();
-    const child = spawn(cmd, args, { cwd, env: { ...process.env, CI: '1' }, stdio: ['ignore', 'pipe', 'pipe'] });
-    let output = '';
-    child.stdout.on('data', (d) => (output += d));
-    child.stderr.on('data', (d) => (output += d));
-    child.on('close', (code) => resolve({ status: code ?? 1, output, ms: performance.now() - t0 }));
-  });
+function runCheck(cmd: string, args: string[], cwd: string): { status: number; output: string; ms: number } {
+  const t0 = performance.now();
+  const proc = spawnSync(cmd, args, { cwd, encoding: 'utf8', env: { ...process.env, CI: '1' } });
+  return { status: proc.status ?? 1, output: `${proc.stdout ?? ''}${proc.stderr ?? ''}`, ms: performance.now() - t0 };
 }
 
 if (!flags['no-build']) run('pnpm', ['build'], { cwd: repoRoot });
@@ -142,15 +137,15 @@ try {
       },
     ];
 
-    const results = await Promise.all(checks.map(async (c) => ({ ...c, ...(await runAsync(c.cmd, c.args, project)) })));
     let failed = 0;
-    for (const r of results) {
+    for (const c of checks) {
+      const r = runCheck(c.cmd, c.args, project);
       const ok = r.status === 0;
       if (!ok) failed++;
-      console.log(`${ok ? 'PASS' : 'FAIL'} ${r.name}  ${(r.ms / 1000).toFixed(1)} s`);
+      console.log(`${ok ? 'PASS' : 'FAIL'} ${c.name}  ${(r.ms / 1000).toFixed(1)} s`);
       if (!ok) console.log(r.output);
     }
-    console.log(`\n${results.length - failed}/${results.length} checks passed`);
+    console.log(`\n${checks.length - failed}/${checks.length} checks passed`);
     if (failed > 0) process.exitCode = 1;
   }
 } finally {
