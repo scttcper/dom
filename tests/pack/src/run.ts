@@ -4,7 +4,7 @@
 //    published packages (@ctrl/dom, @ctrl/dom-jest-environment, @ctrl/sentry-tests).
 // 2. A fresh project OUTSIDE the repository (os.tmpdir()) installs the tarballs (pnpm overrides
 //    pin the Jest environment's @ctrl/dom peer to its tarball) plus react, react-dom, vitest, jest,
-//    typescript and the stock @testing-library/* packages from the registry, at the versions the
+//    tsrs and the stock @testing-library/* packages from the registry, at the versions the
 //    repo uses.
 // 3. Runs, from tests/pack/fixture:
 //    (a)  Vitest, ctrlDom({ testingLibrary: false }), stock @testing-library/react + user-event +
@@ -34,7 +34,7 @@
 //         server (sentry.check.mjs)
 //    (s2) @ctrl/sentry-tests: Jest's reporter and test runner under the preset, against a fake
 //         Sentry server
-//    (e)  tsc --noEmit over a TS test file and type-level checks using our declarations
+//    (e)  tsrs --noEmit over a TS test file and type-level checks using our declarations
 //    (es) (e) without skipLibCheck: our .d.ts files (and the module augmentations they make to
 //         vitest and jest) type-check too
 //    Every run records the files it loads (Node loader hook, Vite transform hook, Jest
@@ -153,7 +153,7 @@ writeFileSync(
         ["expect", registerPkg.devDependencies.expect],
         // For (e)'s Jest typings (types.jest.check.ts); released with @jest/environment.
         ["@jest/globals", jestEnvPkg.dependencies["@jest/environment"]],
-        ["typescript", rootPkg.devDependencies.typescript],
+        ["tsrs", rootPkg.devDependencies.tsrs],
       ]),
     },
     null,
@@ -374,8 +374,8 @@ const checks: Check[] = [
   },
   {
     id: "e",
-    title: "tsc --noEmit with our declarations",
-    cmd: ["tsc", "--noEmit", "-p", "tsconfig.json"],
+    title: "tsrs --noEmit with our declarations",
+    cmd: ["tsrs", "--noEmit", "-p", "tsconfig.json"],
     mustLoad: [],
   },
   {
@@ -397,7 +397,7 @@ const checks: Check[] = [
   {
     id: "es",
     title: "(e) without skipLibCheck",
-    cmd: ["tsc", "--noEmit", "-p", "tsconfig.json", "--skipLibCheck", "false"],
+    cmd: ["tsrs", "--noEmit", "-p", "tsconfig.json", "--skipLibCheck", "false"],
     mustLoad: [],
   },
 ];
