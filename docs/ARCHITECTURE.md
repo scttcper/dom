@@ -40,7 +40,7 @@ Vitest cannot resolve custom environment names from scoped packages (`vitest-env
 must be unscoped), so `@ctrl/dom/vitest`'s `ctrlDom()` plugin resolves the environment by path and
 handles `// @vitest-environment ctrl-dom` docblocks.
 
-Built bundles keep cross-package imports as published self-references (`scripts/build.ts`) and
+Built bundles keep cross-package imports as published self-references (`tsdown.config.ts`) and
 route `@ctrl/dom` and `@ctrl/dom/internal` through generated bridges that return the active
 environment's DOM instance from the test global. That keeps `instanceof` checks and internal state
 shared across Jest and Vitest VM contexts (falling back to loading the DOM directly when no

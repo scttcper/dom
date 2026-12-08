@@ -87,7 +87,7 @@ function run(cmd: string, args: string[], options: SpawnSyncOptions & { quiet?: 
 }
 
 // ── 1. build + pack ───────────────────────────────────────────────────────────────────────────
-if (!flags["no-build"]) run("node", [join(repoRoot, "scripts/build.ts")]);
+if (!flags["no-build"]) run("pnpm", ["build"]);
 
 const root = flags.dir ?? mkdtempSync(join(tmpdir(), "ctrl-dom-pack-"));
 const tarballs = join(root, "tarballs");

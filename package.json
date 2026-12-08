@@ -82,7 +82,7 @@
     "fmt": "oxfmt",
     "fmt:check": "oxfmt --check",
     "bench": "pnpm --filter ./bench run bench",
-    "build": "node scripts/build.ts",
+    "build": "tsdown && node scripts/release.ts",
     "docs:compat": "node scripts/compat-doc.ts",
     "docs:spec": "node scripts/spec-coverage.ts",
     "bench:compare": "node bench/compare.ts",

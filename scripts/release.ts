@@ -18,7 +18,7 @@
 // The workspace uses the published names: the root package.json is @ctrl/dom, its exports send
 // each subpath to a member's sources, and @ctrl/dom's members (packages/<dir> without a name of
 // their own) import each other as `@ctrl/dom/aria` and so on. Every bundle and declaration keeps
-// those imports as bare specifiers (scripts/build.ts), which inside the published @ctrl/dom are
+// those imports as bare specifiers (tsdown.config.ts), which inside the published @ctrl/dom are
 // self-references, so each member still exists exactly once; the ES bundles' are then rewritten
 // to the relative paths they resolve to (relativizeSelfReferences). `@ctrl/dom` and
 // `@ctrl/dom/internal` themselves resolve to generated bridges (writeBridges) that hand every

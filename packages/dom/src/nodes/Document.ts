@@ -45,6 +45,7 @@ import { TreeWalker, NodeIterator, type NodeFilterArg } from "../traversal/TreeW
 import { Selection } from "../traversal/Selection.ts";
 import { withNamedProperties, type HTMLCollection } from "../collections/HTMLCollection.ts";
 import type { Window } from "../window/Window.ts";
+import type { Location } from "../window/Location.ts";
 import { T, tagId } from "./tags.ts";
 import type { NodeList } from "../collections/NodeList.ts";
 import { NameNodeList } from "../html/forms/collections.ts";
@@ -687,7 +688,22 @@ export class Document extends Node {
   }
 }
 
-export interface Document extends ParentNode, NonElementParentNode {}
+type DocumentReadyState = "loading" | "interactive" | "complete";
+type DocumentVisibilityState = "visible" | "hidden";
+
+export interface Document extends ParentNode, NonElementParentNode {
+  cookie: string;
+  readonly referrer: string;
+  readonly currentScript: null;
+  readonly readyState: DocumentReadyState;
+  readonly visibilityState: DocumentVisibilityState;
+  readonly hidden: boolean;
+  get location(): Location | null;
+  set location(value: string);
+  readonly lastModified: string;
+  domain: string;
+  designMode: string;
+}
 installParentNode(Document);
 installNonElementParentNode(Document);
 installEventHandlers(Document.prototype, "document"); // GlobalEventHandlers + onreadystatechange/onvisibilitychange

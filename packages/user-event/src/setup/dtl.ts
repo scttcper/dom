@@ -7,7 +7,7 @@
 //
 // The import is static on purpose: a top-level `await import()` here made the package an
 // async ES module, which `require()` (Node's require(esm), Jest) cannot load and which cannot
-// be bundled to CommonJS (scripts/build.ts).
+// be bundled to CommonJS (tsdown.config.ts).
 
 import {getConfig as importedGetConfig} from '@ctrl/dom/testing-library'
 import type {Element} from '../dom-types.ts'
