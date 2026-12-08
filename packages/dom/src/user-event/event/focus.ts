@@ -1,5 +1,5 @@
-// Ported from @testing-library/user-event v14.6.8 (MIT)
-// https://github.com/testing-library/user-event/blob/v14.6.8/src/event/focus.ts
+// Ported from @testing-library/user-event v14.6.14 (MIT)
+// https://github.com/testing-library/user-event/blob/v14.6.14/src/event/focus.ts
 
 import {implOf} from '../ctrl-dom.ts'
 import type {Document, Element, HTMLElement} from '../dom-types.ts'

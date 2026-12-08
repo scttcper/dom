@@ -1,5 +1,5 @@
-// Ported from @testing-library/user-event v14.6.8 (MIT)
-// https://github.com/testing-library/user-event/blob/v14.6.8/tests/react/index.tsx
+// Ported from @testing-library/user-event v14.6.14 (MIT)
+// https://github.com/testing-library/user-event/blob/v14.6.14/tests/react/index.tsx
 //
 // @ts-nocheck -- ported verbatim; upstream types these tests against lib.dom, which this monorepo
 // does not load (we are the DOM). Vitest does not typecheck; src/ is fully typed.
@@ -8,7 +8,7 @@ import React, {useLayoutEffect, useRef, useState} from 'react'
 import {render, screen, waitFor} from '#testHelpers/react.ts' // divergence: see _helpers/react.ts
 import userEvent from '#src/index.ts'
 import {getUISelection, getUIValue} from '#src/document/index.ts'
-import {addListeners} from '#testHelpers'
+import {addListeners, isCtrlDomEnv} from '#testHelpers'
 
 // Run twice to verify we handle this correctly no matter
 // if React applies its magic before or after our document preparation.
@@ -65,6 +65,40 @@ test.each(['1.5', '1e5'])(
     await user.keyboard(input)
     expect(getUIValue(screen.getByRole('spinbutton'))).toBe(input)
     expect(screen.getByRole('spinbutton')).toHaveValue(Number(input))
+  },
+)
+
+test.each([
+  ['.80', ['.8', '.80']],
+  // divergence: '1.' sanitizes to '' on @ctrl/dom (see utility/type.test.ts), a change React reports
+  ['1.50', isCtrlDomEnv() ? ['1', '', '1.5', '1.50'] : ['1', '1.5', '1.50']],
+  ['007', ['0', '00', '007']],
+  ['1e3', ['1', '', '1e3']],
+] as const)(
+  'call onChange per string value of controlled `<input type="number"/>`: %s',
+  async (input, expectedValues) => {
+    const values: string[] = []
+    function Input() {
+      const [val, setVal] = useState('')
+
+      return (
+        <input
+          type="number"
+          value={val}
+          onChange={e => {
+            values.push(e.target.value)
+            setVal(e.target.value)
+          }}
+        />
+      )
+    }
+    render(<Input />)
+    const user = userEvent.setup()
+    screen.getByRole('spinbutton').focus()
+
+    await user.keyboard(input)
+    expect(values).toEqual(expectedValues)
+    expect(screen.getByRole<HTMLInputElement>('spinbutton').value).toBe(input)
   },
 )
 

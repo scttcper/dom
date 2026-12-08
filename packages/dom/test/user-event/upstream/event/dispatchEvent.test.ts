@@ -1,5 +1,5 @@
-// Ported from @testing-library/user-event v14.6.8 (MIT)
-// https://github.com/testing-library/user-event/blob/v14.6.8/tests/event/dispatchEvent.ts
+// Ported from @testing-library/user-event v14.6.14 (MIT)
+// https://github.com/testing-library/user-event/blob/v14.6.14/tests/event/dispatchEvent.ts
 //
 // @ts-nocheck -- ported verbatim; upstream types these tests against lib.dom, which this monorepo
 // does not load (we are the DOM). Vitest does not typecheck; src/ is fully typed.

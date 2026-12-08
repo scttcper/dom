@@ -1,5 +1,5 @@
-// Ported from @testing-library/user-event v14.6.8 (MIT)
-// https://github.com/testing-library/user-event/tree/v14.6.8/src
+// Ported from @testing-library/user-event v14.6.14 (MIT)
+// https://github.com/testing-library/user-event/tree/v14.6.14/src
 
 export type DOM_KEY_LOCATION = 0 | 1 | 2 | 3;
 

@@ -4,7 +4,7 @@
  * @ctrl/dom/user-event may replace upstream's `setTimeout(resolve, 0)` with `setImmediate`
  * (src/utils/misc/wait.ts; docs/deviations.md, "user-event `delay: 0`"): every timer upstream's
  * wait would run must still run before the next action. Each scenario runs with
- * @ctrl/dom/user-event and with stock @testing-library/user-event@14.6.8; the assertions are
+ * @ctrl/dom/user-event and with stock @testing-library/user-event; the assertions are
  * identical, except where a row is marked as @ctrl/dom's own promise.
  */
 

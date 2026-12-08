@@ -1,5 +1,5 @@
-// Ported from @testing-library/user-event v14.6.8 (MIT)
-// https://github.com/testing-library/user-event/blob/v14.6.8/src/event/types.ts
+// Ported from @testing-library/user-event v14.6.14 (MIT)
+// https://github.com/testing-library/user-event/blob/v14.6.14/src/event/types.ts
 
 import type {
   ClipboardEvent,

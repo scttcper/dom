@@ -1,7 +1,7 @@
 /**
  * HTML Standard, the DataTransferItem interface, getAsString():
  * https://html.spec.whatwg.org/multipage/dnd.html#dom-datatransferitem-getasstring
- * Upstream: https://github.com/testing-library/user-event/blob/v14.6.8/tests/utils/dataTransfer/DataTransfer.ts
+ * Upstream: https://github.com/testing-library/user-event/blob/v14.6.14/tests/utils/dataTransfer/DataTransfer.ts
  */
 import {describe, expect, test, vi} from 'vitest'
 import {createDataTransfer} from '../../../src/user-event/utils/dataTransfer/DataTransfer.ts'

@@ -6,7 +6,7 @@
  * React Aria's suite takes; the @ctrl/dom fast path must not drop pointerType/width/pressure there.
  *
  * Specs: Pointer Events — PointerEventInit: https://w3c.github.io/pointerevents/#pointerevent-interface
- * Upstream: https://github.com/testing-library/user-event/blob/v14.6.8/src/event/createEvent.ts
+ * Upstream: https://github.com/testing-library/user-event/blob/v14.6.14/src/event/createEvent.ts
  */
 import {describe, expect, test} from 'vitest'
 import {createTestWindow} from '../../create-test-window.ts'

@@ -1,10 +1,10 @@
-// Ported from @testing-library/user-event v14.6.8 (MIT)
-// https://github.com/testing-library/user-event/blob/v14.6.8/tests/utility/type.ts
+// Ported from @testing-library/user-event v14.6.14 (MIT)
+// https://github.com/testing-library/user-event/blob/v14.6.14/tests/utility/type.ts
 //
 // @ts-nocheck -- ported verbatim; upstream types these tests against lib.dom, which this monorepo
 // does not load (we are the DOM). Vitest does not typecheck; src/ is fully typed.
 
-import {setup} from '#testHelpers'
+import {isCtrlDomEnv, setup} from '#testHelpers'
 
 test('type into input', async () => {
   const {element, getEventSnapshot, user} = setup('<input value="foo"/>', {
@@ -95,3 +95,50 @@ test('do nothing on disabled element', async () => {
 
   expect(getEvents()).toHaveLength(0)
 })
+
+test('type into textarea in shadow DOM after value is reset', async () => {
+  const {element: host, user} = setup('<div></div>')
+  const element = host
+    .attachShadow({mode: 'open'})
+    .appendChild(document.createElement('textarea'))
+
+  await user.type(element, 'hello')
+  expect(element).toHaveValue('hello')
+
+  element.value = ''
+
+  await user.type(element, 'world')
+  expect(element).toHaveValue('world')
+})
+
+test.each([
+  ['.80', ['', '.8', '.80']],
+  // divergence: upstream's jsdom workaround stores String(Number('1.')) = '1'; @ctrl/dom sanitizes
+  // like the browser ('1.' is not a valid floating-point number -> ''). docs/deviations.md
+  [
+    '1.50',
+    isCtrlDomEnv() ? ['1', '', '1.5', '1.50'] : ['1', '1', '1.5', '1.50'],
+  ],
+  ['007', ['0', '00', '007']],
+  ['-0', ['', '-0']],
+  ['-.5', ['', '', '-.5']],
+  ['1e3', ['1', '', '1e3']],
+] as const)(
+  'keep the typed string in `<input type="number"/>`: %s',
+  async (text, expectedValues) => {
+    const values: string[] = []
+    const {element, user} = setup<HTMLInputElement>(`<input type="number"/>`, {
+      eventHandlers: {
+        input: e => {
+          values.push((e.target as HTMLInputElement).value)
+        },
+      },
+    })
+
+    await user.type(element, text)
+
+    // `value` at each `input` event
+    expect(values).toEqual(expectedValues)
+    expect(element.value).toBe(text)
+  },
+)

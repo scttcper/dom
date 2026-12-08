@@ -1,5 +1,5 @@
-// Ported from @testing-library/user-event v14.6.8 (MIT)
-// https://github.com/testing-library/user-event/blob/v14.6.8/src/pointer/parseKeyDef.ts
+// Ported from @testing-library/user-event v14.6.14 (MIT)
+// https://github.com/testing-library/user-event/blob/v14.6.14/src/pointer/parseKeyDef.ts
 
 import {type pointerKey} from '../system/pointer/index.ts'
 import type {PointerAction} from './index.ts'

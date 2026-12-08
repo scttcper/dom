@@ -4,7 +4,7 @@
  * user-event implements an event's default behavior itself (typing a key, activating a label's
  * control) and has to keep the DOM from doing it too. Upstream cancels the event before
  * dispatching it and fakes `defaultPrevented` / `preventDefault` with two own properties per
- * event (https://github.com/testing-library/user-event/blob/v14.6.8/src/event/dispatchEvent.ts).
+ * event (https://github.com/testing-library/user-event/blob/v14.6.14/src/event/dispatchEvent.ts).
  * On @ctrl/dom the event carries a flag that makes dispatch skip activation behavior instead
  * (packages/dom/src/events/Event.ts `suppressActivation`), and the canceled flag is the
  * listeners' own. The tests listen to events that have a behavior in user-event: `keypress`

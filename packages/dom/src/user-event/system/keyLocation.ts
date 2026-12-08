@@ -1,5 +1,5 @@
-// Ported from @testing-library/user-event v14.6.8 (MIT)
-// https://github.com/testing-library/user-event/blob/v14.6.8/src/system/keyboard.ts
+// Ported from @testing-library/user-event v14.6.14 (MIT)
+// https://github.com/testing-library/user-event/blob/v14.6.14/src/system/keyboard.ts
 //
 // Split out of system/keyboard.ts: keyboard/keyMap.ts needs it while system/keyboard.ts is
 // still being evaluated (import cycle setup → keyMap → system/keyboard → utils → setup).

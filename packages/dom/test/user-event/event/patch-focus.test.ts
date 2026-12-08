@@ -1,6 +1,6 @@
 /**
  * HTML Standard — Focus update steps: https://html.spec.whatwg.org/#focus-update-steps
- * Upstream focus patch tests: https://github.com/testing-library/user-event/blob/v14.6.8/tests/document/patchFocus.ts
+ * Upstream focus patch tests: https://github.com/testing-library/user-event/blob/v14.6.14/tests/document/patchFocus.ts
  */
 import {createWindow, HTMLElement, type CustomElementRegistry} from '@ctrl/dom'
 import {describe, expect, onTestFinished, test} from 'vitest'

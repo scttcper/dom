@@ -4,18 +4,18 @@
  * Autocomplete "async filtering … autofocus the first item when typing forward",
  * downstream/react-aria/TRIAGE.md, cluster 10).
  *
- * Finding: user-event version pin, not our port. user-event 14.6.8 dispatches that `change`
- * through `dispatchDOMEvent` → `wrapEvent` → RTL's `eventWrapper`, a synchronous `act()`. It
- * runs while the outer async act is flushing its queue at scope depth 0, so when it finishes it
- * clears React's act queue, and every update the flush schedules afterwards warns "An update to
- * … inside a test was not wrapped in act(...)". react-spectrum pins 14.6.5, whose CommonJS build
- * (the one Jest loads) dispatches `new Event('change')` directly, without `act()` (its ESM build
- * already used `dispatchDOMEvent`). This test pins that @ctrl/dom/user-event and stock 14.6.8 produce
- * the same act() warnings. React also logs "A component suspended inside an `act` scope …" for
- * the first such nested act() in a process; that warning is deduplicated, so only the per-update
+ * Finding: user-event version pin, not our port. user-event 14.6.8 and later dispatch that `change`
+ * through `dispatchDOMEvent` → `wrapEvent` → RTL's `eventWrapper`, a synchronous `act()`. It runs
+ * while the outer async act is flushing its queue at scope depth 0, so when it finishes it clears
+ * React's act queue, and every update the flush schedules afterwards warns "An update to … inside a
+ * test was not wrapped in act(...)". react-spectrum pins 14.6.5, whose CommonJS build (the one Jest
+ * loads) dispatches `new Event('change')` directly, without `act()` (its ESM build already used
+ * `dispatchDOMEvent`). This test pins that @ctrl/dom/user-event and stock user-event produce the
+ * same act() warnings. React also logs "A component suspended inside an `act` scope …" for the
+ * first such nested act() in a process; that warning is deduplicated, so only the per-update
  * warnings are compared.
  *
- * Upstream: https://github.com/testing-library/user-event/blob/v14.6.8/src/document/prepareDocument.ts
+ * Upstream: https://github.com/testing-library/user-event/blob/v14.6.14/src/document/prepareDocument.ts
  */
 
 import React, {useEffect, useRef, useState} from 'react'
@@ -92,7 +92,7 @@ async function run([, userEvent, {render, screen, cleanup, act}]: [
 }
 
 describe('change on blur from an effect inside an async act() flush (React)', () => {
-  test('same events and act() warnings as stock 14.6.8', async () => {
+  test('same events and act() warnings as stock user-event', async () => {
     const ours = await run(impls[0])
     const stock = await run(impls[1])
     expect(ours).toEqual(stock)

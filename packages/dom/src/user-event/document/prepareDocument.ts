@@ -1,10 +1,10 @@
-// Ported from @testing-library/user-event v14.6.8 (MIT)
-// https://github.com/testing-library/user-event/blob/v14.6.8/src/document/prepareDocument.ts
+// Ported from @testing-library/user-event v14.6.14 (MIT)
+// https://github.com/testing-library/user-event/blob/v14.6.14/src/document/prepareDocument.ts
 
 import type {Document, Element, Event, HTMLInputElement} from '../dom-types.ts'
 import {hasCtrlDomUI} from '../ctrl-dom.ts'
 import {dispatchDOMEvent} from '../event/index.ts'
-import {isElementType} from '../utils/index.ts'
+import {getActiveElement, isElementType} from '../utils/index.ts'
 import {
   prepareRangeTextInterceptor,
   prepareSelectionInterceptor,
@@ -24,7 +24,8 @@ export function prepareDocument(document: Document) {
   document.addEventListener(
     'focus',
     (e: Event) => {
-      const el = e.target as Element
+      // Focus on elements in a shadow tree is retargeted to the shadow host.
+      const el = (e.composedPath()[0] ?? e.target) as Element
 
       prepareElement(el)
     },
@@ -36,15 +37,16 @@ export function prepareDocument(document: Document) {
 
   // Our test environment defaults to `document.body` as `activeElement`.
   // In other environments this might be `null` when preparing.
+  const activeElement = getActiveElement(document)
   // istanbul ignore else
-  if (document.activeElement) {
-    prepareElement(document.activeElement)
+  if (activeElement) {
+    prepareElement(activeElement)
   }
 
   document.addEventListener(
     'blur',
     (e: Event) => {
-      const el = e.target as HTMLInputElement
+      const el = (e.composedPath()[0] ?? e.target) as HTMLInputElement
       const initialValue = getInitialValue(el)
       if (initialValue !== undefined) {
         if (el.value !== initialValue) {

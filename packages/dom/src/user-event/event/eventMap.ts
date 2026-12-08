@@ -1,5 +1,5 @@
-// Ported from @testing-library/user-event v14.6.8 (MIT)
-// https://github.com/testing-library/user-event/blob/v14.6.8/src/event/eventMap.ts
+// Ported from @testing-library/user-event v14.6.14 (MIT)
+// https://github.com/testing-library/user-event/blob/v14.6.14/src/event/eventMap.ts
 //
 // Ours: the entries share their `defaultInit` objects (read-only: createEvent passes them to
 // constructors and reads their members) and are built by one helper, instead of a separate

@@ -9,10 +9,10 @@
  * Finding: upstream awaits `wait(config)`'s promise itself between actions and at the end of each
  * call. @ctrl/dom/user-event awaited it inside an async helper, a turn or two more per wait, so
  * the same work settled at a different point of the call. This test pins that @ctrl/dom/user-event
- * and stock 14.6.8 take the same turns and produce the same act() warnings.
+ * and stock user-event take the same turns and produce the same act() warnings.
  *
- * Upstream: https://github.com/testing-library/user-event/blob/v14.6.8/src/utils/misc/wait.ts,
- * https://github.com/testing-library/user-event/blob/v14.6.8/src/setup/setup.ts (wrapAndBindImpl)
+ * Upstream: https://github.com/testing-library/user-event/blob/v14.6.14/src/utils/misc/wait.ts,
+ * https://github.com/testing-library/user-event/blob/v14.6.14/src/setup/setup.ts (wrapAndBindImpl)
  */
 
 import React, {useState} from 'react'
@@ -115,7 +115,7 @@ async function run(
 }
 
 describe('promise work a click starts, under fake timers with advanceTimers (React)', () => {
-  test('a click takes as many microtask turns as stock 14.6.8, so the same work settles before the act environment is restored and the same work warns', async () => {
+  test('a click takes as many microtask turns as stock user-event, so the same work settles before the act environment is restored and the same work warns', async () => {
     const shapes: Array<[number, boolean]> = [
       [0, false],
       [6, false],

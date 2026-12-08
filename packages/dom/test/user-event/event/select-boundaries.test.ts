@@ -6,7 +6,7 @@
  * Specs:
  *   Selection.addRange — https://w3c.github.io/selection-api/#dom-selection-addrange
  *   Selection.setBaseAndExtent — https://w3c.github.io/selection-api/#dom-selection-setbaseandextent
- * Upstream: https://github.com/testing-library/user-event/blob/v14.6.8/src/event/selection/setSelectionPerMouse.ts
+ * Upstream: https://github.com/testing-library/user-event/blob/v14.6.14/src/event/selection/setSelectionPerMouse.ts
  *   and modifySelectionPerMouse.ts
  */
 import {describe, expect, onTestFinished, test} from 'vitest'

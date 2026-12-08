@@ -357,7 +357,7 @@ still work; navigation is still a no-op). `modern` and standalone `createWindow(
   suppressed internally) instead of defining own `preventDefault`/`defaultPrevented` properties on
   every dispatched event. Matches browser behavior for `returnValue = false`, inline handlers
   returning `false`, and `{ passive: true }` listeners.
-- **`user-event` `<input type="number">`:** Intermediate invalid strings (`"-1."`, `"1e"`) sanitize
+- **`user-event` `<input type="number">`:** Intermediate invalid strings (`"-1."`, `"1."`) sanitize
   `value` to `""` per the HTML spec instead of upstream's jsdom workaround (`String(Number(v))`).
 - **`prettyDOM` without `pretty-format`:** `@ctrl/dom` formats DOM trees itself without requiring
   `pretty-format` (`^27` is an optional peer). Only `prettyFormat` re-exports, custom `plugins`, or

@@ -583,7 +583,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [face-state](https://html.spec.whatwg.org/#face-state) | `dom/html/forms/face.ts` | `dom/html/forms/face-autofill.test.ts` |
 | [face-submission-value](https://html.spec.whatwg.org/#face-submission-value) | `dom/html/forms/face.ts` | `dom/html/forms/face-autofill.test.ts` |
 | [fallback-base-url](https://html.spec.whatwg.org/#fallback-base-url) | `dom/nodes/Document.ts` | **untested** |
-| [field-that-blocks-implicit-submission](https://html.spec.whatwg.org/#field-that-blocks-implicit-submission) | `dom/html/forms/form-submission.ts` | `dom/html/forms/controls-details.test.ts` |
+| [field-that-blocks-implicit-submission](https://html.spec.whatwg.org/#field-that-blocks-implicit-submission) | `dom/html/forms/form-submission.ts`, `dom/user-event/event/behavior/keypress.ts` | `dom/html/forms/controls-details.test.ts` |
 | [fire-a-focus-event](https://html.spec.whatwg.org/#fire-a-focus-event) | `dom/html/events.ts` | `compat/html/focus.test.ts` |
 | [fire-a-synthetic-pointer-event](https://html.spec.whatwg.org/#fire-a-synthetic-pointer-event) | `dom/events/activation.ts`, `dom/events/fire.ts`, `dom/html/events.ts` | `dom/events/activation.test.ts` |
 | [firing-submission-events](https://html.spec.whatwg.org/#firing-submission-events) | `dom/html/forms/HTMLFormElement.ts` | `compat/forms/form-algorithms.test.ts` |
@@ -943,7 +943,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [valid-custom-element-name](https://html.spec.whatwg.org/#valid-custom-element-name) | `dom/html/custom-elements.ts` | `dom/html/custom-elements.test.ts`, `compat/html/custom-elements.test.ts` |
 | [valid-date-string](https://html.spec.whatwg.org/#valid-date-string) | `dom/html/forms/microsyntaxes.ts` | `compat/forms/input-microsyntaxes.test.ts` |
 | [valid-e-mail-address](https://html.spec.whatwg.org/#valid-e-mail-address) | `dom/html/forms/microsyntaxes.ts` | `compat/forms/input-microsyntaxes.test.ts` |
-| [valid-floating-point-number](https://html.spec.whatwg.org/#valid-floating-point-number) | `dom/html/forms/microsyntaxes.ts` | `compat/forms/input-microsyntaxes.test.ts` |
+| [valid-floating-point-number](https://html.spec.whatwg.org/#valid-floating-point-number) | `dom/html/forms/microsyntaxes.ts`, `dom/user-event/document/interceptor.ts` | `compat/forms/input-microsyntaxes.test.ts` |
 | [valid-month-string](https://html.spec.whatwg.org/#valid-month-string) | `dom/html/forms/microsyntaxes.ts` | `compat/forms/input-microsyntaxes.test.ts` |
 | [valid-normalised-local-date-and-time-string](https://html.spec.whatwg.org/#valid-normalised-local-date-and-time-string) | `dom/html/forms/microsyntaxes.ts` | `compat/forms/input-microsyntaxes.test.ts` |
 | [valid-simple-colour](https://html.spec.whatwg.org/#valid-simple-colour) | `dom/html/forms/microsyntaxes.ts` | `compat/forms/input-microsyntaxes.test.ts` |

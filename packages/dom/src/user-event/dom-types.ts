@@ -117,6 +117,7 @@ export interface Event {
   readonly isTrusted: boolean
   readonly eventPhase: number
   readonly timeStamp: number
+  composedPath(): EventTarget[]
   preventDefault(): void
   stopPropagation(): void
   stopImmediatePropagation(): void

@@ -5,7 +5,7 @@
  *
  * Specs: HTML — the disabled attribute: https://html.spec.whatwg.org/#enabling-and-disabling-form-controls:-the-disabled-attribute
  *   (a disabled fieldset's first legend child: https://html.spec.whatwg.org/#the-fieldset-element)
- * Upstream: https://github.com/testing-library/user-event/blob/v14.6.8/src/utils/misc/isDisabled.ts
+ * Upstream: https://github.com/testing-library/user-event/blob/v14.6.14/src/utils/misc/isDisabled.ts
  */
 import {describe, expect, test} from 'vitest'
 import {createTestWindow} from '../../create-test-window.ts'

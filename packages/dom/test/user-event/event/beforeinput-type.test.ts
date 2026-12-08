@@ -6,7 +6,7 @@
  * Specs:
  *   Input Events, beforeinput — https://w3c.github.io/input-events/#event-type-beforeinput
  *   HTML, input type change — https://html.spec.whatwg.org/#input-type-change
- * Upstream: https://github.com/testing-library/user-event/blob/v14.6.8/src/event/input.ts
+ * Upstream: https://github.com/testing-library/user-event/blob/v14.6.14/src/event/input.ts
  */
 import {describe, expect, test} from 'vitest'
 import userEvent from '../../../src/user-event/index.ts'

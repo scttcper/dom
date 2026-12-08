@@ -1,5 +1,5 @@
-// Ported from @testing-library/user-event v14.6.8 (MIT)
-// https://github.com/testing-library/user-event/blob/v14.6.8/src/setup/directApi.ts
+// Ported from @testing-library/user-event v14.6.14 (MIT)
+// https://github.com/testing-library/user-event/blob/v14.6.14/src/setup/directApi.ts
 
 import type {DataTransfer, Element, File, HTMLElement} from '../dom-types.ts'
 import {type Options} from '../options.ts'

@@ -1,5 +1,5 @@
-// Ported from @testing-library/user-event v14.6.8 (MIT)
-// https://github.com/testing-library/user-event/blob/v14.6.8/tests/clipboard/paste.ts
+// Ported from @testing-library/user-event v14.6.14 (MIT)
+// https://github.com/testing-library/user-event/blob/v14.6.14/tests/clipboard/paste.ts
 //
 // @ts-nocheck -- ported verbatim; upstream types these tests against lib.dom, which this monorepo
 // does not load (we are the DOM). Vitest does not typecheck; src/ is fully typed.
@@ -135,6 +135,20 @@ test.each(['input', 'textarea'])(
   },
 )
 
+test('should type and paste text in <input type="tel"> up to maxLength', async () => {
+  const {element, getEvents, user} = setup<HTMLInputElement>(
+    `<input type="tel" maxlength="3" />`,
+  )
+
+  await user.type(element, '12345')
+  expect(element).toHaveValue('123')
+  expect(getEvents('input')).toHaveLength(3)
+
+  element.value = ''
+  await user.paste('12345')
+  expect(element).toHaveValue('123')
+})
+
 test('should replace selected text all at once', async () => {
   const {element, user} = setup<HTMLInputElement>(
     '<input value="hello world" />',
@@ -164,4 +178,12 @@ describe('without Clipboard API', () => {
     )
     expect(getEvents()).toHaveLength(0)
   })
+})
+
+test('paste keeps the pasted text in <input type="number"/>', async () => {
+  const {element, user} = setup<HTMLInputElement>(`<input type="number"/>`)
+
+  await user.paste('.80')
+
+  expect(element.value).toBe('.80')
 })

@@ -7,9 +7,10 @@
  * pins @testing-library/user-event 14.6.5, whose `click` after a Space keyup has
  * `pointerType: "undefined"` (`String(undefined)`); 14.6.8 fixed it to `""`
  * (testing-library/user-event#1325, 71a5475). React Aria's `isVirtualClick()` treats
- * `detail === 0 && !pointerType` as a virtual click and presses again, so stock 14.6.8 — the
- * version @ctrl/dom/user-event is a drop-in for — fires `onPress` twice exactly like we do.
- * This test pins that @ctrl/dom/user-event and stock 14.6.8 produce the same React-visible sequence.
+ * `detail === 0 && !pointerType` as a virtual click and presses again, so stock 14.6.8 and
+ * later — the versions @ctrl/dom/user-event is a drop-in for — fire `onPress` twice exactly like
+ * we do. This test pins that @ctrl/dom/user-event and stock user-event produce the same
+ * React-visible sequence.
  */
 
 import React, {useRef} from 'react'
@@ -100,7 +101,7 @@ async function run([, userEvent, {render, screen, cleanup}]: [
 }
 
 describe('Space press on a checkbox inside a usePress-like label (React)', () => {
-  test('same React-visible event sequence and press count as stock 14.6.8', async () => {
+  test('same React-visible event sequence and press count as stock user-event', async () => {
     const ours = await run(impls[0])
     const stock = await run(impls[1])
     expect(ours).toEqual(stock)

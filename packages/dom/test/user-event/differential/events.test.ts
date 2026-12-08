@@ -1,7 +1,7 @@
 /**
  * Differential tests: identical user-event scenarios, recorded event sequences compared.
  *
- * Oracle: stock @testing-library/user-event@14.6.8 on jsdom (what people run today).
+ * Oracle: stock @testing-library/user-event on jsdom (what people run today).
  * Subjects:
  *   - @ctrl/dom/user-event on jsdom — the port itself must produce the same events, defaults and
  *     DOM state as upstream on the same DOM;

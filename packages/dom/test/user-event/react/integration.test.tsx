@@ -2,7 +2,7 @@
  * React integration tests for @ctrl/dom/user-event.
  *
  * Every scenario runs twice in the same environment: with @ctrl/dom/user-event and with stock
- * @testing-library/user-event@14.6.8 (each paired with the React Testing Library adapter that
+ * @testing-library/user-event (each paired with the React Testing Library adapter that
  * configures the Testing Library DOM module it reads `asyncWrapper`/`eventWrapper` from). The
  * assertions are identical, so a difference in how React observes the simulated input — e.g.
  * React's `_valueTracker` missing a change, `onChange` firing a different number of times,

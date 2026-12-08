@@ -1,5 +1,5 @@
-// Ported from @testing-library/user-event v14.6.8 (MIT)
-// https://github.com/testing-library/user-event/blob/v14.6.8/src/document/UI.ts
+// Ported from @testing-library/user-event v14.6.14 (MIT)
+// https://github.com/testing-library/user-event/blob/v14.6.14/src/document/UI.ts
 //
 // Two implementations behind one API:
 // - @ctrl/dom elements (when html-forms provides the hooks, see ../ctrl-dom.ts): the UI value and UI

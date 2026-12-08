@@ -7,7 +7,7 @@ import {assertPointerEvents} from '../../../src/user-event/utils/pointer/cssPoin
 
 // Modern DOMs resolve inherited values in getComputedStyle. Force the fallback style walk to
 // exercise the inherited diagnostics in the upstream suite.
-// https://github.com/testing-library/user-event/blob/v14.6.8/tests/utils/pointer/cssPointerEvents.ts
+// https://github.com/testing-library/user-event/blob/v14.6.14/tests/utils/pointer/cssPointerEvents.ts
 test.each([
   ['span[data-testid]', ['   SPAN(testId=target)']],
   ['button', ['   BUTTON(label=foo)']],

@@ -1,6 +1,6 @@
 // Vitest setup for @ctrl/dom/user-event's tests.
 //
-// Mirrors upstream's test environment (https://github.com/testing-library/user-event/tree/v14.6.8/testenv):
+// Mirrors upstream's test environment (https://github.com/testing-library/user-event/tree/v14.6.14/testenv):
 // jest-dom matchers (@ctrl/dom's drop-in: a third of the stock package's import cost per file), and upstream's own `toMatchInlineSnapshot` /
 // `toThrowErrorMatchingInlineSnapshot` (testenv/modules/inlineSnapshot.js), which compare
 // against the `.snapshot` string of the listener helpers with indentation stripped instead of

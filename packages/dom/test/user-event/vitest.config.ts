@@ -11,7 +11,7 @@ import { ctrlDom } from "@ctrl/dom/vitest";
 const stack = process.env.CTRL_DOM_STACK ?? "ctrl-dom";
 
 // Oracle mode for the ported suite: CTRL_DOM_UE_IMPL=stock runs test/upstream/** against the stock
-// @testing-library/user-event@14.6.8 build (its dist/esm has the same module layout as src/),
+// @testing-library/user-event build (its dist/esm has the same module layout as src/),
 // so differences caused by the environment (jsdom 30 vs the jsdom 20 upstream was written
 // against) can be told apart from differences in our port.
 const impl = process.env.CTRL_DOM_UE_IMPL ?? "ctrl-dom";

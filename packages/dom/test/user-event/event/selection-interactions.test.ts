@@ -2,7 +2,7 @@ import {expect, test, vi} from 'vitest'
 import userEvent from '../../../src/user-event/index.ts'
 
 // The upstream clear test patches an input's setSelectionRange, which native UI selection bypasses.
-// https://github.com/testing-library/user-event/blob/v14.6.8/tests/utility/clear.ts
+// https://github.com/testing-library/user-event/blob/v14.6.14/tests/utility/clear.ts
 test('clear rejects when a contenteditable selection cannot be set', async () => {
   document.body.innerHTML = '<div contenteditable>hello</div>'
   const editable = document.querySelector('div')!
@@ -19,7 +19,7 @@ test('clear rejects when a contenteditable selection cannot be set', async () =>
   expect(editable.textContent).toBe('hello')
 })
 
-// https://github.com/testing-library/user-event/blob/v14.6.8/tests/utility/selectOptions/select.ts
+// https://github.com/testing-library/user-event/blob/v14.6.14/tests/utility/selectOptions/select.ts
 test('selectOptions accepts an option element and switches to it', async () => {
   document.body.innerHTML = `
     <select><option>First</option><option selected>Second</option><option>Third</option></select>
@@ -35,7 +35,7 @@ test('selectOptions accepts an option element and switches to it', async () => {
   expect(third.selected).toBe(false)
 })
 
-// https://github.com/testing-library/user-event/blob/v14.6.8/tests/pointer/select.ts
+// https://github.com/testing-library/user-event/blob/v14.6.14/tests/pointer/select.ts
 test.each([
   ['mouse', '[MouseLeft]'],
   ['touch', '[TouchA]'],

@@ -6,7 +6,7 @@
  *
  * Specs: HTML — sequential focus navigation order: https://html.spec.whatwg.org/#sequential-focus-navigation-order
  *   (user-event approximates it; the oracle here is upstream, not the spec)
- * Upstream: https://github.com/testing-library/user-event/blob/v14.6.8/src/utils/focus/getTabDestination.ts
+ * Upstream: https://github.com/testing-library/user-event/blob/v14.6.14/src/utils/focus/getTabDestination.ts
  */
 import {getTabDestination as upstream} from '@testing-library/user-event/dist/esm/utils/focus/getTabDestination.js'
 import {describe, expect, test, vi} from 'vitest'
