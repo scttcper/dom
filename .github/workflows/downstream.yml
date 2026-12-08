@@ -8,8 +8,6 @@ name: Downstream
 # `node downstream/track.ts --update`).
 
 on:
-  schedule:
-    - cron: "0 8 * * 1"
   workflow_dispatch:
     inputs:
       suites:
@@ -29,7 +27,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: ${{ fromJSON(inputs.suites || '["base-ui","radix","react-aria","sentry","tanstack-query","react-hook-form","react-router"]') }}
+        suite: ${{ fromJSON(inputs.suites) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
