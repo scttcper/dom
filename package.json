@@ -78,6 +78,7 @@
     "test:pack": "node tests/pack/src/run.ts",
     "typecheck": "tsc -p tsconfig.json",
     "lint": "oxlint",
+    "lint:pkg": "publint --strict release/ctrl-dom && publint --strict release/dom-jest-environment && publint --strict release/sentry-tests && attw --pack release/ctrl-dom --profile node16 --ignore-rules cjs-resolves-to-esm && attw --pack release/dom-jest-environment --profile node16 --ignore-rules cjs-resolves-to-esm && attw --pack release/sentry-tests --profile node16 --ignore-rules cjs-resolves-to-esm",
     "knip": "knip",
     "fmt": "oxfmt",
     "fmt:check": "oxfmt --check",
@@ -97,11 +98,13 @@
     "downstream:tanstack-query": "node downstream/tanstack-query/run.ts"
   },
   "devDependencies": {
+    "@arethetypeswrong/cli": "^0.18.5",
     "@types/node": "26.6.11",
     "jsdom": "31.0.1",
     "knip": "^6.49.0",
     "oxfmt": "0.81.0",
     "oxlint": "1.96.0",
+    "publint": "^0.3.25",
     "tsdown": "^0.23.8",
     "typescript": "7.0.2",
     "vitest": "5.1.2",

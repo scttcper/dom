@@ -2,7 +2,7 @@
 // https://github.com/testing-library/jest-dom/blob/v7.0.1/types/jest.d.ts
 /// <reference types="jest" />
 
-import {type TestingLibraryMatchers} from './matchers'
+import {type TestingLibraryMatchers} from './matchers.js'
 
 declare global {
   namespace jest {

@@ -105,6 +105,8 @@ for (const dir of PUBLISHED) {
   // The tarball carries bundles, declarations and plain JS only — never TypeScript sources.
   const sources = info.files.map((f) => f.path).filter((p) => /\.[cm]?tsx?$/.test(p) && !/\.d\.[cm]?ts$/.test(p));
   if (sources.length > 0) throw new Error(`${name}: tarball contains TypeScript sources: ${sources.join(", ")}`);
+  run("pnpm", ["exec", "publint", "--strict", pkgDir], { quiet: true });
+  run("pnpm", ["exec", "attw", tgz, "--profile", "node16", "--ignore-rules", "cjs-resolves-to-esm"], { quiet: true });
   packed.set(name, tgz);
 }
 
@@ -403,7 +405,7 @@ const checks: Check[] = [
 const OURS = /\/node_modules\/(@ctrl\/dom-jest-environment|@ctrl\/dom)\/(.*)$/;
 const ENVIRONMENT = /\/node_modules\/@ctrl\/dom\/dist\/(vitest-environment|register)\//;
 const BRIDGE = /\/node_modules\/@ctrl\/dom\/dist\/bridge\//;
-const ALLOWED = /^(dist\/.*\.(?:c?js|d\.ts)|jest-preset\.cjs|package\.json)$/;
+const ALLOWED = /^(dist\/.*\.(?:c?js|d\.c?ts)|jest-preset\.(?:cjs|d\.cts)|package\.json)$/;
 
 function verifyLoads(check: Check, log: string): string[] {
   const problems: string[] = [];

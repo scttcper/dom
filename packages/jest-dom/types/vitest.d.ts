@@ -1,7 +1,7 @@
 // Copied from @testing-library/jest-dom@7.0.1 types/vitest.d.ts (MIT) — the public types of this drop-in.
 // https://github.com/testing-library/jest-dom/blob/v7.0.1/types/vitest.d.ts
 import 'vitest'
-import {type TestingLibraryMatchers} from './matchers'
+import {type TestingLibraryMatchers} from './matchers.js'
 
 // Intentional difference: Vitest 5 declares `Assertion<R, T>` and routes custom matchers
 // through `Matchers<R, T>`, which `Assertion` and `AsymmetricMatchersContaining` both extend.

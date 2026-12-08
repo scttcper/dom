@@ -2,5 +2,5 @@ import { defineConfig } from "tsdown";
 
 export default defineConfig({
   entry: ["src/index.ts", "src/internal.ts"],
-  format: { esm: {}, cjs: { dts: false } },
+  format: ["esm", "cjs"],
 });

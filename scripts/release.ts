@@ -28,7 +28,7 @@
 // the repository's).
 
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { join, relative, sep } from "node:path";
+import { dirname, join, relative, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { memberPackageDirs, repoRoot } from "./packages.ts";
 
@@ -65,16 +65,47 @@ function copyTree(from: string, to: string): void {
   cpSync(from, to, { recursive: true });
 }
 
+const RELATIVE_DTS_IMPORT_RE = /(?<=\b(?:from|import)\s*|\bimport\(\s*)(["'])(\.[^"']+)\.js\1/g;
+
+/** Ensure a `.d.cts` declaration graph exists for CJS consumers of a dual-format export. */
+function ensureCtsDeclaration(ctrlDom: string, dtsRel: string): string {
+  const ctsRel = dtsRel.replace(/\.d\.ts$/, ".d.cts");
+  const ctsPath = join(ctrlDom, ctsRel);
+  if (existsSync(ctsPath)) return ctsRel;
+  const dtsPath = join(ctrlDom, dtsRel);
+  const src = readFileSync(dtsPath, "utf8");
+  const deps: string[] = [];
+  const rewritten = src.replace(RELATIVE_DTS_IMPORT_RE, (_m, quote: string, spec: string) => {
+    const depDts = relative(ctrlDom, join(dirname(dtsPath), `${spec}.d.ts`)).replaceAll("\\", "/");
+    if (existsSync(join(ctrlDom, depDts))) {
+      deps.push(depDts);
+      return `${quote}${spec}.cjs${quote}`;
+    }
+    return `${quote}${spec}.js${quote}`;
+  });
+  writeFileSync(ctsPath, rewritten);
+  for (const dep of deps) ensureCtsDeclaration(ctrlDom, dep);
+  return ctsRel;
+}
+
 /** A member's dist-based `exports` (publishConfig), moved under ./dist/<distDir>/ and ./<sub>. */
-function memberExports(pkg: Json, sub: string, distDir: string): Json {
+function memberExports(ctrlDom: string, pkg: Json, sub: string, distDir: string): Json {
   const out: Json = {};
   const move = (value: unknown): unknown => {
     if (typeof value === "string")
       return value.replace(/^\.\/(dist|types)\//, (_, d: string) =>
         d === "dist" ? `./dist/${distDir}/` : `./dist/${distDir}/types/`,
       );
-    if (value && typeof value === "object")
-      return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, move(v)]));
+    if (value && typeof value === "object") {
+      const moved = Object.fromEntries(Object.entries(value).map(([k, v]) => [k, move(v)]));
+      if (typeof moved.require === "string" && typeof moved.default === "string" && typeof moved.types === "string") {
+        return {
+          import: { types: moved.types, default: moved.default },
+          require: { types: ensureCtsDeclaration(ctrlDom, moved.types), default: moved.require },
+        };
+      }
+      return moved;
+    }
     return value;
   };
   for (const [key, value] of Object.entries(pkg.publishConfig?.exports ?? {})) {
@@ -214,7 +245,7 @@ function relativizeSelfReferences(ctrlDom: string, exportsMap: Json): void {
         pinned.set(member, pinned.get(member)! + 1);
       } else {
         const entry = exportsMap[sub === "" ? "." : `.${sub}`];
-        file = typeof entry === "string" ? entry : entry?.default;
+        file = typeof entry === "string" ? entry : (entry?.import?.default ?? entry?.default);
       }
       if (file === undefined) {
         throw new Error(`${relative(ctrlDom, path)} imports @ctrl/dom${sub}, which exports does not name`);
@@ -266,14 +297,16 @@ function writeJestPreset(ctrlDom: string): void {
       '"use strict";',
       'const path = require("node:path");',
       'const dist = (file) => path.join(__dirname, "dist", file);',
-      "module.exports = {",
-      '  testEnvironment: "@ctrl/dom-jest-environment",',
-      "  moduleNameMapper: {",
+      'exports.testEnvironment = "@ctrl/dom-jest-environment";',
+      "exports.moduleNameMapper = {",
       ...lines,
-      "  },",
       "};",
       "",
     ].join("\n"),
+  );
+  writeFileSync(
+    join(ctrlDom, "jest-preset.d.cts"),
+    "export declare const testEnvironment: string;\nexport declare const moduleNameMapper: Record<string, string>;\n",
   );
 }
 
@@ -296,7 +329,7 @@ export async function assembleRelease(): Promise<string[]> {
     copyTree(join(pkgDir, "dist"), join(ctrlDom, "dist", distDir));
     // Hand-maintained, upstream-identical typings (their exports name ./types/...).
     if (existsSync(join(pkgDir, "types"))) copyTree(join(pkgDir, "types"), join(ctrlDom, "dist", distDir, "types"));
-    const own = memberExports(pkg, sub, distDir);
+    const own = memberExports(ctrlDom, pkg, sub, distDir);
     if (JS_SUBPATHS.has(sub)) {
       for (const [key, value] of Object.entries(own)) if (key !== `./${sub}`) own[`${key}.js`] = value;
     }
@@ -305,13 +338,13 @@ export async function assembleRelease(): Promise<string[]> {
   await writeBridges(ctrlDom);
   for (const key of [".", "./internal"]) {
     const entry = key === "." ? "index" : "internal";
+    const dts = exportsMap[key].types as string;
     exportsMap[key] = {
-      types: exportsMap[key].types,
-      require: `./dist/bridge/${entry}.cjs`,
-      default: `./dist/bridge/${entry}.js`,
+      import: { types: dts, default: `./dist/bridge/${entry}.js` },
+      require: { types: ensureCtsDeclaration(ctrlDom, dts), default: `./dist/bridge/${entry}.cjs` },
     };
   }
-  exportsMap["./jest-preset"] = "./jest-preset.cjs";
+  exportsMap["./jest-preset"] = { types: "./jest-preset.d.cts", default: "./jest-preset.cjs" };
   exportsMap["./package.json"] = "./package.json";
   relativizeSelfReferences(ctrlDom, exportsMap);
   const { dependencies, peerDependencies } = mergeDependencies(members);
@@ -322,7 +355,7 @@ export async function assembleRelease(): Promise<string[]> {
     main: "./dist/bridge/index.js",
     types: "./dist/dom/index.d.ts",
     exports: exportsMap,
-    files: ["dist", "jest-preset.cjs", "README.md", "NOTICE", "LICENSE"],
+    files: ["dist", "jest-preset.cjs", "jest-preset.d.cts", "README.md", "NOTICE", "LICENSE"],
     dependencies: sorted(dependencies),
     // Nothing is required to use the DOM alone: React for @ctrl/dom/react, Vitest or Jest for theirs.
     peerDependencies: sorted(peerDependencies),

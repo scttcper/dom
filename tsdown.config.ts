@@ -32,7 +32,7 @@ export default defineConfig({
   fixedExtension: false,
   tsconfig,
   dts: { tsconfig },
-  deps: { neverBundle: [/^[^./]/] },
+  deps: { neverBundle: [/^(?!src\/)[^./]/] },
   minify: true,
   cjsDefault: false,
   plugins: [crossRealmInterop, defaultIsModuleExports],

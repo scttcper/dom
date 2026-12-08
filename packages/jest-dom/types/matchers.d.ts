@@ -1074,8 +1074,4 @@ declare namespace matchers {
   }
 }
 
-// Needs to extend Record<string, any> to be accepted by expect.extend()
-// as it requires a string index signature.
-declare const matchers: matchers.TestingLibraryMatchers<any, void> &
-  Record<string, any>
-export = matchers
+export type TestingLibraryMatchers<E, R> = matchers.TestingLibraryMatchers<E, R>
