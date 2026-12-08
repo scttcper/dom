@@ -16,12 +16,14 @@ const stack = process.env.CTRL_DOM_STACK ?? 'ctrl-dom';
 // against) can be told apart from differences in our port.
 const impl = process.env.CTRL_DOM_UE_IMPL ?? 'ctrl-dom';
 const stockDist = fileURLToPath(new URL('../../node_modules/@testing-library/user-event/dist/esm/', import.meta.url));
+const userEventSrc = fileURLToPath(new URL('../../src/user-event/', import.meta.url));
+const testHelpersDir = fileURLToPath(new URL('./upstream/_helpers/', import.meta.url));
 
 export default defineProject({
   plugins: [ctrlDom({ testingLibrary: false })],
   resolve: {
-    alias:
-      impl === 'stock'
+    alias: [
+      ...(impl === 'stock'
         ? [
             {
               find: '#testHelpers/react.ts',
@@ -33,7 +35,10 @@ export default defineProject({
             },
             { find: /^#src\/(.*)\.ts$/, replacement: `${stockDist}$1.js` },
           ]
-        : [],
+        : [{ find: /^#src\/(.*)$/, replacement: `${userEventSrc}$1` }]),
+      { find: /^#testHelpers$/, replacement: `${testHelpersDir}index.ts` },
+      { find: /^#testHelpers\/(.*)$/, replacement: `${testHelpersDir}$1` },
+    ],
   },
   test: {
     pool: fastForks(),

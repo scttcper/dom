@@ -1,6 +1,13 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "ignore": ["downstream/**", "tools/release/**", "**/*.fixture.*", "tests/pack/**"],
+  "ignore": [
+    "downstream/**",
+    "**/fixtures/**",
+    "**/*.fixture.*",
+    "tests/pack/**",
+    "packages/dom/test/**/wpt/**/*.js",
+    "packages/dom/test/selectors/wpt/selectors.data.d.ts"
+  ],
   "ignoreDependencies": ["vitest-environment-ctrl-dom", "ctrl-dom", "@ctrl/dom"],
   "ignoreExportsUsedInFile": true,
   "workspaces": {
@@ -18,6 +25,7 @@
         "test/**/_setup.ts",
         "test/**/{global-setup,record,counter,scenario}.{ts,tsx}",
         "test/perf/*.ts",
+        "test/wpt/survey.ts",
         "test/testing-library/types/*.ts",
         "types/**/*.d.ts",
         "jest-preset.{cjs,d.cts}"
@@ -26,7 +34,7 @@
       "ignoreDependencies": ["dom-accessibility-api", "@babel/code-frame"]
     },
     "packages/jest-environment": {
-      "entry": ["test/**/*.test.{ts,tsx,js}", "jest/*.cjs", "jest-preset.cjs", "src/shims/*.cjs"],
+      "entry": ["test/**/*.test.{ts,tsx,js}", "jest/*.cjs"],
       "project": ["**/*.{ts,tsx,js,cjs,mjs}"]
     },
     "packages/sentry-tests": {

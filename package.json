@@ -11,7 +11,6 @@
     "test:changed": "turbo run build && vitest run --changed",
     "test:watch": "vitest",
     "test:pack": "turbo run test --filter=ctrl-dom-pack-smoke",
-    "test:release": "node --test tools/release/release.test.ts",
     "typecheck": "turbo run build && tsrs -p tsconfig.json",
     "lint": "oxlint",
     "lint:pkg": "turbo run lint:pkg",

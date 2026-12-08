@@ -1,5 +1,12 @@
 {
   "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "paths": {
+      "#src/*": ["./packages/dom/src/user-event/*"],
+      "#testHelpers": ["./packages/dom/test/user-event/upstream/_helpers/index.ts"],
+      "#testHelpers/*": ["./packages/dom/test/user-event/upstream/_helpers/*"]
+    }
+  },
   "include": [
     "tsdown.base.ts",
     "vitest.config.ts",

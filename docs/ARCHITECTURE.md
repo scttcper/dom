@@ -49,10 +49,10 @@ to loading the DOM directly when no environment is active). `pnpm test:pack` val
 packages with `publint --strict` and `@arethetypeswrong/cli`, then runs the `tests/pack` workspace
 smoke suite (Vitest plugin, Jest preset, `node:test`, and `tsrs --noEmit --skipLibCheck false`).
 
-All three packages are released independently via a manually triggered semantic-release workflow
-(`.github/workflows/release.yml`, `tools/release`), scoped to commits touching each package's inputs,
-with `@ctrl/dom-jest-environment` bumping its `^<latest @ctrl/dom>` peer range only when `@ctrl/dom`
-crosses a caret boundary.
+All three packages are released independently via a manually triggered `release-please` workflow
+(`.github/workflows/release.yml`, `release-please-config.json`, `.release-please-manifest.json`),
+which opens Release PRs from conventional commits, tags `<name>@<version>` releases on merge, and
+publishes changed packages via `pnpm publish -r --provenance` with npm OIDC trusted publishing.
 
 ## Why pure TypeScript
 

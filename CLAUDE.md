@@ -67,7 +67,6 @@ pnpm test                                   # cached build + all Vitest projects
 pnpm test:changed                           # cached build + Vitest tests affected by git diff
 pnpm vitest run --project @ctrl/dom         # one project
 pnpm test:pack                              # publint --strict, attw, and tests/pack smoke suite
-pnpm test:release                           # tools/release unit & git tests
 pnpm typecheck                              # cached build + tsrs across workspace
 pnpm lint                                   # oxlint
 pnpm knip                                   # unused files, exports, dependencies (knip.json)

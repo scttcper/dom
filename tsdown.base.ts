@@ -43,7 +43,8 @@ export const baseConfig: UserConfig = {
       ...(format === 'cjs' ? { exports: 'named' } : {}),
     };
   },
-  // Keep side-effectful internal src/ registration modules when package.json declares dist/ sideEffects.
-  inputOptions: { checks: { pluginTimings: false }, treeshake: { moduleSideEffects: () => true } },
+  // Keep side-effectful internal src/ registration modules when package.json declares dist/ sideEffects,
+  // while still allowing Rolldown to tree-shake unused external imports (e.g. node:module in runtime helpers).
+  inputOptions: { checks: { pluginTimings: false }, treeshake: { moduleSideEffects: (_id, external) => !external } },
   suppressWarnings: [/recommend using the ESM format/i],
 };

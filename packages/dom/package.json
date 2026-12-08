@@ -1,6 +1,6 @@
 {
   "name": "@ctrl/dom",
-  "version": "0.0.0",
+  "version": "0.4.11",
   "description": "A fast DOM for testing React components: a drop-in replacement for jsdom and happy-dom, with Testing Library, user-event and jest-dom built in.",
   "keywords": [
     "dom",
@@ -250,11 +250,6 @@
       "default": "./jest-preset.cjs"
     },
     "./package.json": "./package.json"
-  },
-  "imports": {
-    "#src/*": "./src/user-event/*",
-    "#testHelpers": "./test/user-event/upstream/_helpers/index.ts",
-    "#testHelpers/*": "./test/user-event/upstream/_helpers/*"
   },
   "publishConfig": {
     "access": "public"
