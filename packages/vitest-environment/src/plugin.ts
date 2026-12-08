@@ -100,8 +100,7 @@ export function ctrlDom(options: CtrlDomPluginOptions = {}): Plugin {
   /** What React's own runtime resolves to from a JSX runtime copy, per specifier (null: not installed). */
   const reactRuntime = new Map<string, string | null>();
   const environmentOptions: CtrlDomEnvironmentOptions = rest;
-  // Agent debug output (docs/agent-debugging.md); a CTRL_DOM_DEBUG set in the shell wins (it is
-  // how `npx ctrl-dom debug` turns it on).
+  // Agent debug output (docs/agent-debugging.md); a CTRL_DOM_DEBUG set in the shell wins.
   const shellDebug = process.env.CTRL_DOM_DEBUG;
   const agentMode = DEBUG_FORMATS.has(
     String(shellDebug ?? debug ?? "")

@@ -4,8 +4,8 @@
 //   release/ctrl-dom                     @ctrl/dom: packages/dom at the root, the other runtime
 //                                        packages under subpaths (@ctrl/dom/react, /user-event,
 //                                        /jest-dom, /testing-library, /aria, /vitest-environment,
-//                                        /register), the Vitest plugin (@ctrl/dom/vitest), the
-//                                        `ctrl-dom` bin (packages/cli) and a generated Jest preset
+//                                        /register), the Vitest plugin (@ctrl/dom/vitest), and a
+//                                        generated Jest preset
 //   release/dom-jest-environment         @ctrl/dom-jest-environment: packages/jest-environment
 //                                        (Jest's dependencies stay out of @ctrl/dom for Vitest users)
 //   release/sentry-tests                 @ctrl/sentry-tests: packages/sentry-tests, standalone (it
@@ -37,7 +37,7 @@ export const releaseDir = join(repoRoot, "release");
 
 /** @ctrl/dom's members: packages/<dir> → its subpath ("" is the package root). */
 const MEMBERS: Record<string, string> = Object.fromEntries(
-  memberPackageDirs(false).map((dir) => [dir, dir === "dom" ? "" : dir]),
+  memberPackageDirs().map((dir) => [dir, dir === "dom" ? "" : dir]),
 );
 
 /** Member exports published under another subpath. */
@@ -332,21 +332,11 @@ export async function assembleRelease(): Promise<string[]> {
   relativizeSelfReferences(ctrlDom, exportsMap);
   const { dependencies, peerDependencies } = mergeDependencies(members);
   writeJestPreset(ctrlDom);
-  // The `ctrl-dom` bin (`npx ctrl-dom debug <test file>`, docs/agent-debugging.md) and the
-  // reporters it hands the test runners by path.
-  const cliPkg = readJson(join(repoRoot, "packages/cli/package.json"));
-  copyTree(join(repoRoot, "packages/cli/dist"), join(ctrlDom, "dist", "cli"));
   copyPublishFiles("docs/npm-readme.md", ctrlDom);
   writeJson(join(ctrlDom, "package.json"), {
     ...about(readJson(join(repoRoot, "package.json"))),
     main: "./dist/bridge/index.js",
     types: "./dist/dom/types/index.d.ts",
-    bin: Object.fromEntries(
-      Object.entries<string>(cliPkg.publishConfig.bin).map(([name, path]) => [
-        name,
-        path.replace("./dist/", "dist/cli/"),
-      ]),
-    ),
     exports: exportsMap,
     files: ["dist", "jest-preset.cjs", "README.md", "NOTICE", "LICENSE"],
     dependencies: sorted(dependencies),

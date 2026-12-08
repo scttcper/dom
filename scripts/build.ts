@@ -214,7 +214,6 @@ function copyDeclarations(emitRoot: string, pkg: WorkspacePackage): void {
 const selected = workspacePackages().filter(
   (p) => p.entries.length > 0 && (!flags.filter || p.name.includes(flags.filter)),
 );
-// A command (packages/cli) has nothing to import, so no declarations.
 const dtsPackages = flags["no-dts"] ? [] : selected.filter((p) => p.exports.length > 0 && !shipsOwnTypes(p));
 
 let failed = 0;

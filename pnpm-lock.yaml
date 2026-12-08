@@ -321,8 +321,6 @@ importers:
         specifier: 31.0.1
         version: 31.0.1
 
-  packages/cli: {}
-
   packages/dom:
     devDependencies:
       '@ctrl/dom':

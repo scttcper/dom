@@ -1,4 +1,4 @@
-// (f1) expected to FAIL: `ctrl-dom debug` on a Vitest project with the ctrlDom() plugin
+// (f1) expected to FAIL: CTRL_DOM_DEBUG=aria on a Vitest project with the ctrlDom() plugin
 // (vitest.debug.config.ts). The stock Testing Library imports are routed to @ctrl/dom, whose
 // cleanup runs before onTestFailed: the report must still show the rendered form.
 import { render, screen } from "@testing-library/react";

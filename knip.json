@@ -20,10 +20,6 @@
       "entry": ["scripts/*.{ts,cjs}", "test/**/*.test.{ts,tsx,js}"],
       "project": ["**/*.{ts,tsx,js,cjs,mjs}"]
     },
-    "packages/cli": {
-      "entry": [],
-      "project": ["**/*.{ts,tsx,js,cjs,mjs}"]
-    },
     "packages/dom": {
       "entry": [
         "src/**/generate*.ts",
