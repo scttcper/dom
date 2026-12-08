@@ -26,7 +26,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
-import { build } from "rolldown";
+import { Rolldown } from "tsdown";
 import { repoRoot } from "../scripts/packages.ts";
 import { fmt, summarize } from "./lib/stats.ts";
 
@@ -109,7 +109,7 @@ console.log(JSON.stringify({ snapshot: globalThis[Symbol.for("ctrl-dom.dom.snaps
 );
 
 let t = performance.now();
-await build({
+await Rolldown.build({
   input: join(dir, "entry.mjs"),
   platform: "node",
   logLevel: "warn",

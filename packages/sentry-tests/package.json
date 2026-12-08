@@ -8,8 +8,7 @@
     "jest",
     "tracing",
     "flaky-tests",
-    "test-observability",
-    "spotlight"
+    "test-observability"
   ],
   "license": "MIT",
   "homepage": "https://github.com/scttcper/dom/tree/main/packages/sentry-tests#readme",
@@ -41,26 +40,26 @@
   "publishConfig": {
     "access": "public",
     "main": "./dist/index.js",
-    "types": "./dist/types/index.d.ts",
+    "types": "./dist/index.d.ts",
     "exports": {
       ".": {
-        "types": "./dist/types/index.d.ts",
+        "types": "./dist/index.d.ts",
         "default": "./dist/index.js"
       },
       "./vitest": {
-        "types": "./dist/types/vitest.d.ts",
+        "types": "./dist/vitest.d.ts",
         "default": "./dist/vitest.js"
       },
       "./vitest-runner": {
-        "types": "./dist/types/vitest-runner.d.ts",
+        "types": "./dist/vitest-runner.d.ts",
         "default": "./dist/vitest-runner.js"
       },
       "./jest": {
-        "types": "./dist/types/jest.d.ts",
+        "types": "./dist/jest.d.ts",
         "default": "./dist/jest.js"
       },
       "./jest-runner": {
-        "types": "./dist/types/jest-runner.d.ts",
+        "types": "./dist/jest-runner.d.ts",
         "default": "./dist/jest-runner.js"
       },
       "./package.json": "./package.json"

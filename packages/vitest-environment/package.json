@@ -17,27 +17,27 @@
   "publishConfig": {
     "exports": {
       ".": {
-        "types": "./dist/types/index.d.ts",
+        "types": "./dist/index.d.ts",
         "default": "./dist/index.js"
       },
       "./plugin": {
-        "types": "./dist/types/plugin.d.ts",
+        "types": "./dist/plugin.d.ts",
         "default": "./dist/plugin.js"
       },
       "./failure-snapshot": {
-        "types": "./dist/types/failure-snapshot.d.ts",
+        "types": "./dist/failure-snapshot.d.ts",
         "default": "./dist/failure-snapshot.js"
       },
       "./jsx-runtime": {
-        "types": "./dist/types/jsx-runtime.d.ts",
+        "types": "./dist/jsx-runtime.d.ts",
         "default": "./dist/jsx-runtime.js"
       },
       "./jsx-dev-runtime": {
-        "types": "./dist/types/jsx-dev-runtime.d.ts",
+        "types": "./dist/jsx-dev-runtime.d.ts",
         "default": "./dist/jsx-dev-runtime.js"
       },
       "./shared-workers": {
-        "types": "./dist/types/shared-workers.d.ts",
+        "types": "./dist/shared-workers.d.ts",
         "default": "./dist/shared-workers.js"
       },
       "./package.json": "./package.json"

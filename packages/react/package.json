@@ -15,17 +15,17 @@
   "publishConfig": {
     "exports": {
       ".": {
-        "types": "./dist/types/index.d.ts",
+        "types": "./dist/index.d.ts",
         "require": "./dist/index.cjs",
         "default": "./dist/index.js"
       },
       "./pure": {
-        "types": "./dist/types/pure.d.ts",
+        "types": "./dist/pure.d.ts",
         "require": "./dist/pure.cjs",
         "default": "./dist/pure.js"
       },
       "./dont-cleanup-after-each": {
-        "types": "./dist/types/dont-cleanup-after-each.d.ts",
+        "types": "./dist/dont-cleanup-after-each.d.ts",
         "require": "./dist/dont-cleanup-after-each.cjs",
         "default": "./dist/dont-cleanup-after-each.js"
       },

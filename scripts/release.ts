@@ -30,7 +30,6 @@
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { pathToFileURL } from "node:url";
-import { parseSync } from "rolldown/experimental";
 import { memberPackageDirs, repoRoot } from "./packages.ts";
 
 export const releaseDir = join(repoRoot, "release");
@@ -197,31 +196,18 @@ const LOADS_THE_DOM = ["vitest-environment", "register"];
  * DOM's own entry for the members that load it (LOADS_THE_DOM). The ES bundles only: Jest
  * resolves the CommonJS builds itself, and declarations keep the names.
  */
+const SELF_IMPORT_RE = /(?<=\b(?:from|import)\s*|\bimport\(\s*)(["'`])@ctrl\/dom((?:\/[\w-]+)*)\1/g;
+
 function relativizeSelfReferences(ctrlDom: string, exportsMap: Json): void {
   let rewritten = 0;
   const pinned = new Map(LOADS_THE_DOM.map((member) => [member, 0]));
   for (const e of readdirSync(join(ctrlDom, "dist"), { withFileTypes: true, recursive: true })) {
     if (!e.isFile() || !e.name.endsWith(".js")) continue;
     const path = join(e.parentPath, e.name);
-    let code = readFileSync(path, "utf8");
+    const code = readFileSync(path, "utf8");
     if (!code.includes("@ctrl/dom")) continue;
     const member = relative(join(ctrlDom, "dist"), path).split(sep)[0];
-    // Parsed rather than matched: messages quote import lines too (`from "@ctrl/dom/vitest"`),
-    // and the plugin's own name is the string "@ctrl/dom".
-    const { module } = parseSync(path, code);
-    const requests = [
-      ...module.staticImports.map((i) => i.moduleRequest),
-      ...module.staticExports.flatMap((x) => x.entries.map((entry) => entry.moduleRequest)),
-      ...module.dynamicImports.map((i) => i.moduleRequest),
-    ];
-    // Spans cover the quotes. Last first, so the offsets before an edit stay valid.
-    const starts = new Set<number>();
-    for (const span of requests.filter((r) => r != null).sort((x, y) => y.start - x.start)) {
-      if (starts.has(span.start)) continue;
-      starts.add(span.start);
-      const m = /^(["'`])@ctrl\/dom((?:\/[\w-]+)*)\1$/.exec(code.slice(span.start, span.end));
-      if (m === null) continue;
-      const [, quote, sub] = m;
+    const next = code.replace(SELF_IMPORT_RE, (_match, quote: string, sub: string) => {
       let file: string | undefined;
       if (pinned.has(member) && (sub === "" || sub === "/internal")) {
         file = `./dist/dom/${sub === "" ? "index" : "internal"}.js`;
@@ -235,14 +221,12 @@ function relativizeSelfReferences(ctrlDom: string, exportsMap: Json): void {
       }
       const target = relative(e.parentPath, join(ctrlDom, file)).replaceAll("\\", "/");
       const specifier = target.startsWith(".") ? target : `./${target}`;
-      code = `${code.slice(0, span.start)}${quote}${specifier}${quote}${code.slice(span.end)}`;
       rewritten++;
-    }
-    writeFileSync(path, code);
+      return `${quote}${specifier}${quote}`;
+    });
+    if (next !== code) writeFileSync(path, next);
   }
-  // None found means the parser's module record changed and every edge is a bare specifier again.
   if (rewritten === 0) throw new Error("relativizeSelfReferences: no @ctrl/dom import found in dist");
-  // These load the DOM themselves: none found, and they would quietly go through the bridge.
   for (const [member, count] of pinned) {
     if (count === 0) throw new Error(`relativizeSelfReferences: no @ctrl/dom import found in dist/${member}`);
   }
@@ -336,7 +320,7 @@ export async function assembleRelease(): Promise<string[]> {
   writeJson(join(ctrlDom, "package.json"), {
     ...about(readJson(join(repoRoot, "package.json"))),
     main: "./dist/bridge/index.js",
-    types: "./dist/dom/types/index.d.ts",
+    types: "./dist/dom/index.d.ts",
     exports: exportsMap,
     files: ["dist", "jest-preset.cjs", "README.md", "NOTICE", "LICENSE"],
     dependencies: sorted(dependencies),
@@ -355,9 +339,9 @@ export async function assembleRelease(): Promise<string[]> {
   writeJson(join(jestEnv, "package.json"), {
     ...about(jestPkg),
     main: "./dist/index.js",
-    types: "./dist/types/index.d.ts",
+    types: "./dist/index.d.ts",
     exports: {
-      ".": { types: "./dist/types/index.d.ts", default: "./dist/index.js" },
+      ".": { types: "./dist/index.d.ts", default: "./dist/index.js" },
       "./package.json": "./package.json",
     },
     files: ["dist", "README.md", "NOTICE", "LICENSE"],

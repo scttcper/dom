@@ -59,7 +59,7 @@
       "ignoreDependencies": ["@babel/code-frame"]
     },
     "packages/user-event": {
-      "entry": ["test/**/*.test.{ts,tsx,js}"],
+      "entry": ["test/**/*.test.{ts,tsx,js}", "types/*.d.ts"],
       "project": ["**/*.{ts,tsx,js,cjs,mjs}"]
     },
     "packages/vitest-environment": {

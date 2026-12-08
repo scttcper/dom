@@ -1,113 +1,93 @@
-// Workspace package discovery shared by the build (build.ts), the release assembly and the
-// "dist" bench configurations (bench/lib/dist-hooks.ts), so all agree on where each export's
-// bundle lives.
-
-import { readFileSync, readdirSync, existsSync } from "node:fs";
-import { join, relative } from "node:path";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const repoRoot = fileURLToPath(new URL("../", import.meta.url));
-export const packagesDir = join(repoRoot, "packages");
 
 export interface WorkspaceExport {
-  /** Full specifier, e.g. "@ctrl/dom/internal". */
   specifier: string;
-  /** Absolute path of the TypeScript source entry. */
   source: string;
-  /** Entry name inside dist/, e.g. "internal" → dist/internal.js. */
   entryName: string;
-  /** Absolute path of the bundled entry. */
   dist: string;
 }
 
 export interface WorkspacePackage {
-  /** The published name: @ctrl/dom's members are its subpaths ("@ctrl/dom/aria"). */
   name: string;
-  /** Directory name under packages/ (e.g. "aria", "jest-environment"). */
   dirName: string;
   dir: string;
-  /** True for packages bundled inside @ctrl/dom (no `name` of their own). */
   isMember: boolean;
-  /** True when publishConfig.exports declares a CommonJS `require` target. */
   hasCjs: boolean;
   exports: WorkspaceExport[];
-  entries: { entryName: string; source: string }[];
 }
 
-function hasRequireExport(pkg: Record<string, any>): boolean {
-  const pubExports = pkg.publishConfig?.exports;
-  if (pubExports == null || typeof pubExports !== "object") return false;
-  return Object.values<unknown>(pubExports).some((v) => typeof v === "object" && v !== null && "require" in v);
-}
+const CJS_MEMBERS = new Set(["aria", "jest-dom", "react", "testing-library", "user-event"]);
+const STANDALONE_DIRS = ["jest-environment", "sentry-tests"];
 
-/** A string target, or the `import`/`default` branch of a conditional export. */
-function resolveTarget(raw: unknown): string | undefined {
-  if (typeof raw === "string") return raw;
-  if (raw && typeof raw === "object") {
-    const o = raw as Record<string, unknown>;
-    return resolveTarget(o.import) ?? resolveTarget(o.node) ?? resolveTarget(o.default);
-  }
-  return undefined;
-}
+const readJson = (path: string): Record<string, any> => JSON.parse(readFileSync(path, "utf8"));
+const targetOf = (raw: unknown): string | undefined =>
+  typeof raw === "string"
+    ? raw
+    : typeof raw === "object" && raw !== null
+      ? (raw as Record<string, string>).default
+      : undefined;
 
-/**
- * @ctrl/dom's members (packages without a name of their own) by what they export, from the root
- * package.json, which is @ctrl/dom inside the workspace: "./packages/aria/src/index.ts" → "@ctrl/dom/aria".
- */
-function rootSpecifiers(): Map<string, string> {
-  const root = JSON.parse(readFileSync(join(repoRoot, "package.json"), "utf8"));
-  const out = new Map<string, string>();
-  for (const [key, raw] of Object.entries<unknown>(root.exports ?? {})) {
-    const target = resolveTarget(raw);
-    if (target !== undefined) out.set(join(repoRoot, target), key === "." ? root.name : `${root.name}/${key.slice(2)}`);
-  }
-  return out;
-}
+let cached: WorkspacePackage[] | undefined;
 
 export function workspacePackages(): WorkspacePackage[] {
-  const out: WorkspacePackage[] = [];
-  const members = rootSpecifiers();
-  for (const entry of readdirSync(packagesDir, { withFileTypes: true })) {
-    if (!entry.isDirectory()) continue;
-    const dir = join(packagesDir, entry.name);
-    const pkgPath = join(dir, "package.json");
-    if (!existsSync(pkgPath)) continue;
-    const pkg = JSON.parse(readFileSync(pkgPath, "utf8"));
-    const isMember = pkg.name === undefined;
-    const hasCjs = hasRequireExport(pkg);
-    const exportsField: Record<string, unknown> =
-      typeof pkg.exports === "string" ? { ".": pkg.exports } : (pkg.exports ?? {});
-    const exports: WorkspaceExport[] = [];
-    for (const [key, raw] of Object.entries(exportsField)) {
-      const target = resolveTarget(raw);
-      if (target === undefined || !target.endsWith(".ts") || target.endsWith(".d.ts")) continue;
-      const source = join(dir, target);
-      const rel = relative(join(dir, "src"), source).replace(/\.ts$/, "");
-      const specifier =
-        pkg.name !== undefined ? (key === "." ? pkg.name : `${pkg.name}/${key.slice(2)}`) : members.get(source);
-      if (specifier === undefined)
-        throw new Error(`packages/${entry.name} exports ${key}, which the root package.json (@ctrl/dom) does not`);
-      exports.push({
-        specifier,
-        source,
-        entryName: rel,
-        dist: join(dir, "dist", `${rel}.js`),
-      });
+  if (cached) return cached;
+
+  const byDir = new Map<string, WorkspacePackage>();
+  const root = readJson(join(repoRoot, "package.json"));
+  for (const [key, raw] of Object.entries<unknown>(root.exports ?? {})) {
+    const target = targetOf(raw);
+    const match = target?.match(/^\.\/packages\/([^/]+)\/src\/(.+)\.ts$/);
+    if (!match) continue;
+    const [, dirName, entryName] = match;
+    const dir = join(repoRoot, "packages", dirName);
+    const specifier = key === "." ? root.name : `${root.name}/${key.slice(2)}`;
+    let pkg = byDir.get(dirName);
+    if (!pkg) {
+      pkg = {
+        name: dirName === "dom" ? root.name : `${root.name}/${dirName}`,
+        dirName,
+        dir,
+        isMember: true,
+        hasCjs: CJS_MEMBERS.has(dirName),
+        exports: [],
+      };
+      byDir.set(dirName, pkg);
     }
-    out.push({
-      name: pkg.name ?? exports.find((e) => e.entryName === "index")?.specifier ?? exports[0]?.specifier ?? entry.name,
-      dirName: entry.name,
-      dir,
-      isMember,
-      hasCjs,
-      exports,
-      entries: exports.map(({ entryName, source }) => ({ entryName, source })),
+    pkg.exports.push({
+      specifier,
+      source: join(repoRoot, target!),
+      entryName,
+      dist: join(dir, "dist", `${entryName}.js`),
     });
   }
-  return out;
+
+  for (const dirName of STANDALONE_DIRS) {
+    const dir = join(repoRoot, "packages", dirName);
+    const pkg = readJson(join(dir, "package.json"));
+    const exports: WorkspaceExport[] = [];
+    for (const [key, raw] of Object.entries<unknown>(pkg.exports ?? {})) {
+      const target = targetOf(raw);
+      const match = target?.match(/^\.\/src\/(.+)\.ts$/);
+      if (!match) continue;
+      const entryName = match[1];
+      exports.push({
+        specifier: key === "." ? pkg.name : `${pkg.name}/${key.slice(2)}`,
+        source: join(dir, target!),
+        entryName,
+        dist: join(dir, "dist", `${entryName}.js`),
+      });
+    }
+    byDir.set(dirName, { name: pkg.name, dirName, dir, isMember: false, hasCjs: false, exports });
+  }
+
+  cached = [...byDir.values()].sort((a, b) => a.dirName.localeCompare(b.dirName));
+  return cached;
 }
 
-/** Directory names under packages/ that ship inside @ctrl/dom (`dom` first, then alphabetical). */
 export function memberPackageDirs(): string[] {
   return workspacePackages()
     .filter((p) => p.isMember)
@@ -115,7 +95,6 @@ export function memberPackageDirs(): string[] {
     .sort((a, b) => (a === "dom" ? -1 : b === "dom" ? 1 : a.localeCompare(b)));
 }
 
-/** CTRL_DOM_DIST_MAP for lib/dist-preload.js: every workspace export's specifier → its bundle. */
 export function distMapEnv(): { CTRL_DOM_DIST_MAP: string } {
   const map: Record<string, string> = {};
   for (const pkg of workspacePackages()) for (const e of pkg.exports) map[e.specifier] = e.dist;

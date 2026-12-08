@@ -12,7 +12,7 @@
   "publishConfig": {
     "exports": {
       ".": {
-        "types": "./dist/types/index.d.ts",
+        "types": "./types/index.d.ts",
         "require": "./dist/index.cjs",
         "default": "./dist/index.js"
       },
