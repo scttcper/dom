@@ -10,7 +10,7 @@ swap only the DOM and keep stock Testing Library packages.
 ## Setup
 
 Requires Node 26+, React 19, and Vitest 5+ or Jest 30+ (for `node:test` and Bun, see the
-[package README](docs/npm-readme.md#other-test-runners)).
+[package README](packages/dom/README.md#other-test-runners)).
 
 ### Vitest
 
@@ -47,7 +47,7 @@ To keep stock Testing Library packages, set `testEnvironment: "@ctrl/dom-jest-en
 instead of using the preset.
 
 Subpaths (`@ctrl/dom/react`, `/user-event`, `/jest-dom`, `/testing-library`, `/aria`) can also be
-imported directly. See the [package README](docs/npm-readme.md) for options and agent-friendly
+imported directly. See the [package README](packages/dom/README.md) for options and agent-friendly
 debug output.
 
 ## Performance
@@ -98,7 +98,7 @@ guide). Three options cut that overhead:
   ([`vmMemoryLimit`](https://vitest.dev/config/vmmemorylimit)), and `instanceof` checks fail for
   Node objects crossing realms (DOM objects are unaffected).
 - **`ctrlDom({ sharedWorkers: true })`:** sets `isolate: false` and resets the window and Testing
-  Library cleanup between files ([details](docs/npm-readme.md#shared-workers)).
+  Library cleanup between files ([details](packages/dom/README.md#shared-workers)).
 
 ## Compatibility
 
@@ -152,7 +152,7 @@ jsdom, happy-dom, or a real browser instead if you need:
   ancestor Bloom filter; style rules are bucketed and matched rules are reused.
 - **Virtual clock:** test environments skip idle timer waits (`findBy*`, `waitFor`, user-event
   delays) when nothing else is pending. Can be disabled per project or per file
-  ([time skipping](docs/npm-readme.md#time-skipping)).
+  ([time skipping](packages/dom/README.md#time-skipping)).
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for details.
 

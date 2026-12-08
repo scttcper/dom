@@ -1,35 +1,318 @@
 {
-  "version": "0.0.0",
-  "private": true,
-  "description": "A DOM for testing React components (replaces jsdom / happy-dom).",
-  "type": "module",
-  "exports": {
-    ".": "./src/index.ts",
-    "./internal": "./src/internal.ts"
+  "name": "@ctrl/dom",
+  "version": "0.4.11",
+  "description": "A fast DOM for testing React components: a drop-in replacement for jsdom and happy-dom, with Testing Library, user-event and jest-dom built in.",
+  "keywords": [
+    "dom",
+    "jsdom",
+    "happy-dom",
+    "testing",
+    "react",
+    "testing-library",
+    "user-event",
+    "jest-dom",
+    "vitest",
+    "jest"
+  ],
+  "license": "MIT",
+  "homepage": "https://github.com/scttcper/dom#readme",
+  "bugs": {
+    "url": "https://github.com/scttcper/dom/issues"
   },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/scttcper/dom.git",
+    "directory": "packages/dom"
+  },
+  "author": "Scott Cooper <scttcper@gmail.com>",
+  "type": "module",
+  "sideEffects": [
+    "./dist/register/index.js",
+    "./dist/jest-dom/index.*",
+    "./dist/jest-dom/vitest.*",
+    "./dist/jest-dom/jest-globals.*",
+    "./dist/react/index.*",
+    "./dist/vitest-environment/failure-snapshot.js",
+    "./dist/vitest-environment/shared-workers.js"
+  ],
   "engines": {
     "node": ">=26"
   },
+  "scripts": {
+    "build": "tsdown && node scripts/postbuild.ts",
+    "lint:pkg": "publint --strict && attw --pack --profile node16 --ignore-rules cjs-resolves-to-esm"
+  },
+  "files": [
+    "dist",
+    "jest-preset.cjs",
+    "jest-preset.d.cts",
+    "README.md",
+    "NOTICE",
+    "LICENSE"
+  ],
+  "main": "./dist/bridge/index.js",
+  "types": "./dist/dom/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/dom/index.d.ts",
+        "default": "./dist/bridge/index.js"
+      },
+      "require": {
+        "types": "./dist/dom/index.d.cts",
+        "default": "./dist/bridge/index.cjs"
+      }
+    },
+    "./internal": {
+      "import": {
+        "types": "./dist/dom/internal.d.ts",
+        "default": "./dist/bridge/internal.js"
+      },
+      "require": {
+        "types": "./dist/dom/internal.d.cts",
+        "default": "./dist/bridge/internal.cjs"
+      }
+    },
+    "./aria": {
+      "import": {
+        "types": "./dist/aria/index.d.ts",
+        "default": "./dist/aria/index.js"
+      },
+      "require": {
+        "types": "./dist/aria/index.d.cts",
+        "default": "./dist/aria/index.cjs"
+      }
+    },
+    "./aria/internal": {
+      "import": {
+        "types": "./dist/aria/internal.d.ts",
+        "default": "./dist/aria/internal.js"
+      },
+      "require": {
+        "types": "./dist/aria/internal.d.cts",
+        "default": "./dist/aria/internal.cjs"
+      }
+    },
+    "./jest-dom": {
+      "import": {
+        "types": "./dist/jest-dom/types/index.d.ts",
+        "default": "./dist/jest-dom/index.js"
+      },
+      "require": {
+        "types": "./dist/jest-dom/types/index.d.cts",
+        "default": "./dist/jest-dom/index.cjs"
+      }
+    },
+    "./jest-dom/matchers": {
+      "import": {
+        "types": "./dist/jest-dom/types/matchers-standalone.d.ts",
+        "default": "./dist/jest-dom/matchers.js"
+      },
+      "require": {
+        "types": "./dist/jest-dom/types/matchers-standalone.d.cts",
+        "default": "./dist/jest-dom/matchers.cjs"
+      }
+    },
+    "./jest-dom/vitest": {
+      "import": {
+        "types": "./dist/jest-dom/types/vitest.d.ts",
+        "default": "./dist/jest-dom/vitest.js"
+      },
+      "require": {
+        "types": "./dist/jest-dom/types/vitest.d.cts",
+        "default": "./dist/jest-dom/vitest.cjs"
+      }
+    },
+    "./jest-dom/jest-globals": {
+      "import": {
+        "types": "./dist/jest-dom/types/jest-globals.d.ts",
+        "default": "./dist/jest-dom/jest-globals.js"
+      },
+      "require": {
+        "types": "./dist/jest-dom/types/jest-globals.d.cts",
+        "default": "./dist/jest-dom/jest-globals.cjs"
+      }
+    },
+    "./react": {
+      "import": {
+        "types": "./dist/react/index.d.ts",
+        "default": "./dist/react/index.js"
+      },
+      "require": {
+        "types": "./dist/react/index.d.cts",
+        "default": "./dist/react/index.cjs"
+      }
+    },
+    "./react/pure": {
+      "import": {
+        "types": "./dist/react/pure.d.ts",
+        "default": "./dist/react/pure.js"
+      },
+      "require": {
+        "types": "./dist/react/pure.d.cts",
+        "default": "./dist/react/pure.cjs"
+      }
+    },
+    "./react/dont-cleanup-after-each": {
+      "import": {
+        "types": "./dist/react/dont-cleanup-after-each.d.ts",
+        "default": "./dist/react/dont-cleanup-after-each.js"
+      },
+      "require": {
+        "types": "./dist/react/dont-cleanup-after-each.d.cts",
+        "default": "./dist/react/dont-cleanup-after-each.cjs"
+      }
+    },
+    "./react/pure.js": {
+      "import": {
+        "types": "./dist/react/pure.d.ts",
+        "default": "./dist/react/pure.js"
+      },
+      "require": {
+        "types": "./dist/react/pure.d.cts",
+        "default": "./dist/react/pure.cjs"
+      }
+    },
+    "./react/dont-cleanup-after-each.js": {
+      "import": {
+        "types": "./dist/react/dont-cleanup-after-each.d.ts",
+        "default": "./dist/react/dont-cleanup-after-each.js"
+      },
+      "require": {
+        "types": "./dist/react/dont-cleanup-after-each.d.cts",
+        "default": "./dist/react/dont-cleanup-after-each.cjs"
+      }
+    },
+    "./register": {
+      "types": "./dist/register/index.d.ts",
+      "default": "./dist/register/index.js"
+    },
+    "./register/pure": {
+      "types": "./dist/register/pure.d.ts",
+      "default": "./dist/register/pure.js"
+    },
+    "./testing-library": {
+      "import": {
+        "types": "./dist/testing-library/types/index.d.ts",
+        "default": "./dist/testing-library/index.js"
+      },
+      "require": {
+        "types": "./dist/testing-library/types/index.d.cts",
+        "default": "./dist/testing-library/index.cjs"
+      }
+    },
+    "./testing-library/agent": {
+      "import": {
+        "types": "./dist/testing-library/types/agent.d.ts",
+        "default": "./dist/testing-library/agent.js"
+      },
+      "require": {
+        "types": "./dist/testing-library/types/agent.d.cts",
+        "default": "./dist/testing-library/agent.cjs"
+      }
+    },
+    "./user-event": {
+      "import": {
+        "types": "./dist/user-event/types/index.d.ts",
+        "default": "./dist/user-event/index.js"
+      },
+      "require": {
+        "types": "./dist/user-event/types/index.d.cts",
+        "default": "./dist/user-event/index.cjs"
+      }
+    },
+    "./vitest-environment": {
+      "types": "./dist/vitest-environment/index.d.ts",
+      "default": "./dist/vitest-environment/index.js"
+    },
+    "./vitest": {
+      "types": "./dist/vitest-environment/plugin.d.ts",
+      "default": "./dist/vitest-environment/plugin.js"
+    },
+    "./vitest-environment/failure-snapshot": {
+      "types": "./dist/vitest-environment/failure-snapshot.d.ts",
+      "default": "./dist/vitest-environment/failure-snapshot.js"
+    },
+    "./vitest-environment/jsx-runtime": {
+      "types": "./dist/vitest-environment/jsx-runtime.d.ts",
+      "default": "./dist/vitest-environment/jsx-runtime.js"
+    },
+    "./vitest-environment/jsx-dev-runtime": {
+      "types": "./dist/vitest-environment/jsx-dev-runtime.d.ts",
+      "default": "./dist/vitest-environment/jsx-dev-runtime.js"
+    },
+    "./vitest-environment/shared-workers": {
+      "types": "./dist/vitest-environment/shared-workers.d.ts",
+      "default": "./dist/vitest-environment/shared-workers.js"
+    },
+    "./jest-preset": {
+      "types": "./jest-preset.d.cts",
+      "default": "./jest-preset.cjs"
+    },
+    "./package.json": "./package.json"
+  },
   "publishConfig": {
-    "exports": {
-      ".": {
-        "types": "./dist/types/index.d.ts",
-        "default": "./dist/index.js"
-      },
-      "./internal": {
-        "types": "./dist/types/internal.d.ts",
-        "default": "./dist/internal.js"
-      },
-      "./package.json": "./package.json"
+    "access": "public"
+  },
+  "dependencies": {
+    "@babel/code-frame": "^8.0.6",
+    "dom-accessibility-api": "^0.7.1"
+  },
+  "peerDependencies": {
+    "@jest/expect": ">=30.0.0",
+    "@jest/globals": ">=30.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "jest": ">=30.0.0",
+    "pretty-format": "^27.0.2",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "vitest": ">=5.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@jest/expect": {
+      "optional": true
+    },
+    "@jest/globals": {
+      "optional": true
+    },
+    "@types/react": {
+      "optional": true
+    },
+    "@types/react-dom": {
+      "optional": true
+    },
+    "jest": {
+      "optional": true
+    },
+    "pretty-format": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    },
+    "react-dom": {
+      "optional": true
+    },
+    "vitest": {
+      "optional": true
     }
   },
   "devDependencies": {
-    "@ctrl/dom": "workspace:*",
-    "@types/react": "19.3.3",
-    "@types/react-dom": "19.3.0",
-    "happy-dom": "21.0.4",
-    "jsdom": "31.0.1",
-    "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "@testing-library/dom": "catalog:",
+    "@testing-library/jest-dom": "catalog:",
+    "@testing-library/react": "catalog:",
+    "@testing-library/user-event": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "aria-query": "5.3.0",
+    "dom-accessibility-api-0.5": "npm:dom-accessibility-api@0.5.16",
+    "dom-accessibility-api-0.6": "npm:dom-accessibility-api@0.6.3",
+    "expect": "catalog:",
+    "happy-dom": "catalog:",
+    "jsdom": "catalog:",
+    "pretty-format": "27.5.1",
+    "react": "catalog:",
+    "react-dom": "catalog:"
   }
 }

@@ -5,7 +5,7 @@
  * DSN parsing (https://develop.sentry.dev/sdk/overview/#parsing-the-dsn), stack frames, and delivery
  * to a DSN and to Spotlight, checked against a fake Sentry server.
  */
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -456,10 +456,13 @@ describe("circusTestName (jest-collector.ts): Jest's test names", () => {
 
 describe("envelopes and DSNs", () => {
   test("a DSN becomes the envelope endpoint with the key in the query", () => {
+    const { version } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as {
+      version: string;
+    };
     const dsn = parseDsn("https://abc@o1.ingest.sentry.io/42");
     expect(dsn).toMatchObject({ host: "o1.ingest.sentry.io", projectId: "42" });
     expect(dsn.url).toBe(
-      "https://o1.ingest.sentry.io/api/42/envelope/?sentry_key=abc&sentry_version=7&sentry_client=ctrl.sentry-tests%2F0.0.0",
+      `https://o1.ingest.sentry.io/api/42/envelope/?sentry_key=abc&sentry_version=7&sentry_client=ctrl.sentry-tests%2F${encodeURIComponent(version)}`,
     );
     expect(parseDsn("http://k@localhost:9000/prefix/7").url).toMatch(
       /^http:\/\/localhost:9000\/prefix\/api\/7\/envelope\/\?/,

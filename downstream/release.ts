@@ -35,11 +35,11 @@ import { fileURLToPath } from "node:url";
 
 const repo = fileURLToPath(new URL("../", import.meta.url));
 
-/** Published package name -> its assembled directory (scripts/release.ts). */
+/** Published package name -> its workspace directory. */
 const RELEASES = {
-  "@ctrl/dom": "release/ctrl-dom",
-  "@ctrl/dom-jest-environment": "release/dom-jest-environment",
-  "@ctrl/sentry-tests": "release/sentry-tests",
+  "@ctrl/dom": "packages/dom",
+  "@ctrl/dom-jest-environment": "packages/jest-environment",
+  "@ctrl/sentry-tests": "packages/sentry-tests",
 } as const;
 type ReleaseName = keyof typeof RELEASES;
 
@@ -136,9 +136,15 @@ export function installRelease(
   if (jest) names.push("@ctrl/dom-jest-environment");
   if (sentryTests) names.push("@ctrl/sentry-tests");
   for (const name of names) {
-    mkdirSync(dirname(join(store, name)), { recursive: true });
-    // A copy-on-write clone where the filesystem supports it (APFS, Btrfs), else a copy.
-    cpSync(join(repo, RELEASES[name]), join(store, name), { recursive: true, mode: constants.COPYFILE_FICLONE });
+    const src = join(repo, RELEASES[name]);
+    const dst = join(store, name);
+    mkdirSync(dst, { recursive: true });
+    const pkg = JSON.parse(readFileSync(join(src, "package.json"), "utf8"));
+    for (const entry of pkg.files ?? ["dist"]) {
+      const from = join(src, entry);
+      if (existsSync(from)) cpSync(from, join(dst, entry), { recursive: true, mode: constants.COPYFILE_FICLONE });
+    }
+    cpSync(join(src, "package.json"), join(dst, "package.json"), { mode: constants.COPYFILE_FICLONE });
   }
 
   const links: Record<string, string> = {};

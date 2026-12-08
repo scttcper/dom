@@ -1,7 +1,6 @@
 {
   "name": "@ctrl/dom-jest-environment",
-  "version": "0.0.0",
-  "private": true,
+  "version": "0.4.11",
   "description": "Jest environment for @ctrl/dom, the fast DOM for testing React components (testEnvironment: \"@ctrl/dom-jest-environment\", or preset: \"@ctrl/dom\").",
   "keywords": [
     "jest",
@@ -24,19 +23,34 @@
   },
   "author": "Scott Cooper <scttcper@gmail.com>",
   "type": "module",
+  "sideEffects": false,
+  "files": [
+    "dist",
+    "README.md",
+    "NOTICE",
+    "LICENSE"
+  ],
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
   "exports": {
-    ".": "./src/index.ts",
-    "./jest-preset": "./jest-preset.cjs",
-    "./jest-preset.cjs": "./jest-preset.cjs",
-    "./shims/dom": "./src/shims/dom.cjs",
-    "./shims/dom-internal": "./src/shims/dom-internal.cjs",
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
     "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "engines": {
     "node": ">=26"
   },
+  "scripts": {
+    "build": "tsdown",
+    "lint:pkg": "publint --strict && attw --pack --profile node16 --ignore-rules cjs-resolves-to-esm",
+    "test": "vitest run"
+  },
   "dependencies": {
-    "@ctrl/dom": "workspace:*",
     "@jest/environment": "^30.0.0",
     "@jest/fake-timers": "^30.0.0",
     "@jest/types": "^30.0.0",
@@ -44,13 +58,15 @@
     "jest-util": "^30.0.0"
   },
   "peerDependencies": {
+    "@ctrl/dom": "workspace:^",
     "jest": ">=30.0.0"
   },
   "devDependencies": {
-    "@testing-library/dom": "10.4.2",
-    "@testing-library/react": "16.3.3",
-    "jest": "30.5.2",
-    "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "@ctrl/dom": "workspace:*",
+    "@testing-library/dom": "catalog:",
+    "@testing-library/react": "catalog:",
+    "jest": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:"
   }
 }

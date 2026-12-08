@@ -18,7 +18,7 @@
  * docs/deviations.md.
  */
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { createWindow } from "@ctrl/dom";
+import { createWindow } from "../../src/index.ts";
 import type { HTMLButtonElement } from "../../src/html/forms/index.ts";
 import { setNotImplementedHandler } from "../../src/window/not-implemented.ts";
 

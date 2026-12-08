@@ -12,7 +12,13 @@ export default defineProject({
     name: "@ctrl/sentry-tests",
     include: ["test/**/*.test.{ts,tsx}"],
     // One @ctrl/dom instance shared by the environment and the tests (see packages/react).
-    server: { deps: { external: [/\/packages\/(dom|vitest-environment)\/src\//] } },
+    server: {
+      deps: {
+        external: [
+          /\/packages\/dom\/(?:dist\/(?:dom|bridge|vitest-environment|register)\/|src\/(?!aria|jest-dom|react|testing-library|user-event))/,
+        ],
+      },
+    },
     environment: "ctrl-dom",
   },
 });

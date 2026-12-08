@@ -107,25 +107,6 @@ for (const name of Object.keys(members)) {
   Object.defineProperty(proto, name, { ...members[name], enumerable: true, configurable: true });
 }
 
-declare module "../nodes/Document.ts" {
-  interface Document {
-    cookie: string;
-    readonly referrer: string;
-    readonly currentScript: null;
-    readonly readyState: DocumentReadyState;
-    readonly visibilityState: DocumentVisibilityState;
-    readonly hidden: boolean;
-    get location(): Location | null;
-    set location(value: string);
-    readonly lastModified: string;
-    domain: string;
-    designMode: string;
-  }
-}
-
-type DocumentReadyState = "loading" | "interactive" | "complete";
-type DocumentVisibilityState = "visible" | "hidden";
-
 // https://html.spec.whatwg.org/#dom-parsehtmlunsafe (static)
 if (!Object.hasOwn(Document, "parseHTMLUnsafe")) {
   Object.defineProperty(Document, "parseHTMLUnsafe", {

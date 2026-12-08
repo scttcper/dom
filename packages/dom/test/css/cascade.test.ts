@@ -22,7 +22,7 @@ import {
   type Document,
   type Element,
   type StyleSheetList,
-} from "@ctrl/dom";
+} from "../../src/index.ts";
 import {
   computedValue,
   computedVisibility,
@@ -31,7 +31,7 @@ import {
   pointerEvents,
   pseudoContent,
   NodeCache,
-} from "@ctrl/dom/internal";
+} from "../../src/internal.ts";
 import { $css, $impl, $styleVersion } from "../../src/keys.ts";
 import { UA_CSS, uaRules } from "../../src/css/cascade.ts";
 

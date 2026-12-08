@@ -220,7 +220,7 @@ describe("installGlobals / uninstall ×N on the real global", () => {
 
 describe("@ctrl/dom-jest-environment constructor/setup/teardown ×N", () => {
   async function setupJestEnvironment() {
-    const { default: CtrlDomEnvironment } = await import("../../../../packages/jest-environment/src/index.ts");
+    const { default: CtrlDomEnvironment } = await import("@ctrl/dom-jest-environment");
     const env = new CtrlDomEnvironment(
       {
         globalConfig: {},

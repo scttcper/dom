@@ -16,9 +16,15 @@ React components in Node.js:
 @ctrl/sentry-tests            Sentry test reporter for Vitest and Jest (separate package)
 ```
 
-Each package lives under `packages/<name>/`. Inside the workspace, the root `package.json` maps
-`@ctrl/dom` and its subpaths directly to source files; `@ctrl/dom-jest-environment` and
-`@ctrl/sentry-tests` are separate workspace packages.
+The workspace has three published packages under `packages/`:
+
+- **`packages/dom` (`@ctrl/dom`)**: core DOM plus subpaths (`/aria`, `/testing-library`, `/react`,
+  `/user-event`, `/jest-dom`, `/vitest-environment`, `/vitest`, `/register`) under `src/` and a
+  checked-in `jest-preset.cjs`.
+- **`packages/jest-environment` (`@ctrl/dom-jest-environment`)**: Jest environment, kept separate so
+  Vitest users don't pull in Jest dependencies.
+- **`packages/sentry-tests` (`@ctrl/sentry-tests`)**: standalone Vitest/Jest Sentry reporter,
+  compatible with any DOM.
 
 Upper layers (`aria`, `testing-library`, `react`, `user-event`, `jest-dom`) import
 `@ctrl/dom/internal` to walk `NodeImpl` records directly, compute roles with integer tag switches,
@@ -27,28 +33,29 @@ public DOM surface supports stock `@testing-library/*` packages unmodified.
 
 ## Packaging
 
-`pnpm build` (`scripts/release.ts`) assembles three publishable packages under `release/`:
-
-- **`@ctrl/dom`**: core DOM plus subpaths (`/aria`, `/testing-library`, `/react`, `/user-event`,
-  `/jest-dom`, `/vitest-environment`, `/vitest`, `/register`) and a generated Jest preset. Uses
-  `docs/npm-readme.md` as its npm README.
-- **`@ctrl/dom-jest-environment`**: Jest environment, kept separate so Vitest users don't pull in
-  Jest dependencies.
-- **`@ctrl/sentry-tests`**: standalone Vitest/Jest Sentry reporter, compatible with any DOM.
+Each package builds directly into its own `dist/` with `tsdown` (sharing `tsdown.base.ts`),
+orchestrated and cached by Turborepo (`turbo.json`). Package `exports` point directly at `./dist/...`
+so workspace tests, `tests/compat`, and `tests/pack` exercise the real built bundles and declarations.
 
 Vitest cannot resolve custom environment names from scoped packages (`vitest-environment-<name>`
 must be unscoped), so `@ctrl/dom/vitest`'s `ctrlDom()` plugin resolves the environment by path and
 handles `// @vitest-environment ctrl-dom` docblocks.
 
-Built bundles keep cross-package imports as published self-references (`scripts/build.ts`) and
-route `@ctrl/dom` and `@ctrl/dom/internal` through generated bridges that return the active
-environment's DOM instance from the test global. That keeps `instanceof` checks and internal state
-shared across Jest and Vitest VM contexts (falling back to loading the DOM directly when no
-environment is active). `pnpm test:pack` verifies all three tarballs in a fresh project.
+Built bundles keep cross-subpath imports external, rewrite `@ctrl/dom/*` ESM self-references to
+relative paths, and route `@ctrl/dom` and `@ctrl/dom/internal` through generated bridges that return
+the active environment's DOM instance from the test global (`packages/dom/scripts/postbuild.ts`). That
+keeps `instanceof` checks and internal state shared across Jest and Vitest VM contexts (falling back
+to loading the DOM directly when no environment is active). `pnpm test:pack` validates all three
+packages with `publint --strict` and `@arethetypeswrong/cli`, then `pnpm deploy`s the `tests/pack`
+workspace to a temporary directory outside the repository, so its smoke suite sees only packed files:
+the README setups (Vitest plugin and Jest preset, each with `@ctrl/sentry-tests`; Jest under native
+ESM; `node:test`) and `tsrs --noEmit --skipLibCheck false`.
 
-All three packages are released independently via semantic-release (`tools/release`, triggered by
-`.github/workflows/release.yml`), scoped to commits touching each package's inputs, with
-`@ctrl/dom-jest-environment` peer-depending on `^<latest @ctrl/dom>`.
+All three packages are versioned independently by `release-please` (`.github/workflows/release.yml`,
+`release-please-config.json`, `.release-please-manifest.json`): pushes to `main` keep a Release PR
+up to date from conventional commits (the `node-workspace` plugin also bumps dependents, peers
+included), and merging it tags `<name>@<version>` releases, runs CI, and publishes them via
+`pnpm publish -r --provenance` with npm OIDC trusted publishing.
 
 ## Why pure TypeScript
 
@@ -160,8 +167,8 @@ Allocation-free preorder walk: `for (let n = root.first; n !== null; n = nextInT
 | Window | `dom/src/window` | `createWindow(options)`, `Window`, timers/virtual clock, `location`, `installGlobals`/`uninstallGlobals` |
 | Observers | `dom/src/observers` | `MutationObserver` (`queue.ts`), `ResizeObserver` (`layout: "lite"` or no-op), `IntersectionObserver` stub |
 | Collections | `dom/src/collections` | `NodeList`, `HTMLCollection`, `DOMTokenList`, `NamedNodeMap`, `DOMStringMap` |
-| ARIA | `packages/aria` | `getRole`, `getImplicitRole`, `computeAccessibleName`, `computeAccessibleDescription`, `isInaccessible`, `isSubtreeInaccessible`, `getRoles`, ARIA state helpers |
-| Testing Library | `packages/testing-library` | `@testing-library/dom` implementation |
+| ARIA | `dom/src/aria` | `getRole`, `getImplicitRole`, `computeAccessibleName`, `computeAccessibleDescription`, `isInaccessible`, `isSubtreeInaccessible`, `getRoles`, ARIA state helpers |
+| Testing Library | `dom/src/testing-library` | `@testing-library/dom` implementation |
 
 ## Performance invariants
 
@@ -190,7 +197,7 @@ Intentionally retained:
 
 - the active current window (`window/current.ts`) until closed or replaced;
 - open-window state (custom element registry, storage, history);
-- up to 8 empty detached `render()` containers per document (`packages/react/src/pure.ts`), held
+- up to 8 empty detached `render()` containers per document (`packages/dom/src/react/pure.ts`), held
   weakly by the document;
 - active host timers until they fire, are cleared, or the window closes;
 - bounded process-wide string/parser caches (compiled selectors, inline style blocks, normalized

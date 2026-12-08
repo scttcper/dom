@@ -26,7 +26,7 @@
 import { inspect } from "node:util";
 import { beforeEach, describe, expect, test } from "vitest";
 import { JSDOM } from "jsdom";
-import { createWindow, type Element, type HTMLElement } from "@ctrl/dom";
+import { createWindow, type Element, type HTMLElement } from "../../src/index.ts";
 import { activeObservers } from "../../src/observers/queue.ts";
 import { $impl } from "../../src/keys.ts";
 import { F_STYLE_DIRTY } from "../../src/nodes/constants.ts";

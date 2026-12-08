@@ -11,7 +11,13 @@ export default defineProject({
   test: {
     pool: fastForks(),
     // One @ctrl/dom module instance for the environment and the tests (see vitest.react-ctrl-dom.config.ts).
-    server: { deps: { external: [/\/packages\/(dom|vitest-environment)\/src\//] } },
+    server: {
+      deps: {
+        external: [
+          /\/packages\/dom\/(?:dist\/(?:dom|bridge|vitest-environment|register)\/|src\/(?!aria|jest-dom|react|testing-library|user-event))/,
+        ],
+      },
+    },
     name: "compat:layout",
     include: ["layout/**/*.test.{ts,tsx}"],
     environment: "ctrl-dom",

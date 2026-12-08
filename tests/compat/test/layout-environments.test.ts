@@ -7,7 +7,7 @@
  * Spec: CSSOM View offsetHeight — https://drafts.csswg.org/cssom-view/#dom-htmlelement-offsetheight
  */
 import { describe, expect, test } from "vitest";
-import CtrlDomEnvironment from "../../../packages/jest-environment/src/index.ts";
+import CtrlDomEnvironment from "@ctrl/dom-jest-environment";
 
 type AnyGlobal = Record<string, any>;
 

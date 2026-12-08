@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.base.json",
+  "include": ["packages/*/src"],
+  "exclude": ["packages/*/src/**/generate*.ts"]
+}

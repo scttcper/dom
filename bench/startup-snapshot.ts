@@ -24,11 +24,12 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
-import { build } from "rolldown";
-import { repoRoot } from "../scripts/packages.ts";
+import { Rolldown } from "tsdown";
 import { fmt, summarize } from "./lib/stats.ts";
+
+const repoRoot = fileURLToPath(new URL("..", import.meta.url));
 
 const { values: flags } = parseArgs({
   options: {
@@ -38,8 +39,8 @@ const { values: flags } = parseArgs({
   },
 });
 
-const distIndex = join(repoRoot, "packages/dom/dist/index.js");
-const distInternal = join(repoRoot, "packages/dom/dist/internal.js");
+const distIndex = join(repoRoot, "packages/dom/dist/dom/index.js");
+const distInternal = join(repoRoot, "packages/dom/dist/dom/internal.js");
 statSync(distIndex); // run `pnpm build` first
 const dir = mkdtempSync(join(tmpdir(), "ctrl-dom-snapshot-"));
 
@@ -109,7 +110,7 @@ console.log(JSON.stringify({ snapshot: globalThis[Symbol.for("ctrl-dom.dom.snaps
 );
 
 let t = performance.now();
-await build({
+await Rolldown.build({
   input: join(dir, "entry.mjs"),
   platform: "node",
   logLevel: "warn",

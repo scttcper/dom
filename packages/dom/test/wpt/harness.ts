@@ -20,7 +20,7 @@ import { fileURLToPath } from "node:url";
 import { setFlagsFromString } from "node:v8";
 import { Script, createContext, runInNewContext } from "node:vm";
 import { describe, test as vitestTest } from "vitest";
-import * as dom from "@ctrl/dom";
+import * as dom from "../../src/index.ts";
 import { $mode } from "../../src/keys.ts";
 import { fireAnEvent } from "../../src/events/fire.ts";
 import { setUncaughtExceptionHandler } from "../../src/events/report.ts";

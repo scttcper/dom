@@ -14,7 +14,13 @@ export default defineProject({
     environment: "node",
     execArgv: ["--expose-gc"],
     // One @ctrl/dom instance shared by @ctrl/dom/vitest-environment and the tests (loaded natively).
-    server: { deps: { external: [/\/packages\/(dom|vitest-environment)\/src\//] } },
+    server: {
+      deps: {
+        external: [
+          /\/packages\/dom\/(?:dist\/(?:dom|bridge|vitest-environment|register)\/|src\/(?!aria|jest-dom|react|testing-library|user-event))/,
+        ],
+      },
+    },
     // Each file measures its own heap; keep them out of each other's way.
     fileParallelism: false,
     testTimeout: 60_000,

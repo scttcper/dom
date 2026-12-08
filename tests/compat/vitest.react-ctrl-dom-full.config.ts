@@ -10,7 +10,13 @@ export default defineProject({
     pool: fastForks(),
     // Load @ctrl/dom and the environment natively (Node strips types) so the environment and the
     // tests share ONE @ctrl/dom module instance (Vite would otherwise inline a second copy).
-    server: { deps: { external: [/\/packages\/(dom|vitest-environment)\/src\//] } },
+    server: {
+      deps: {
+        external: [
+          /\/packages\/dom\/(?:dist\/(?:dom|bridge|vitest-environment|register)\/|src\/(?!aria|jest-dom|react|testing-library|user-event))/,
+        ],
+      },
+    },
     name: "compat:react-ctrl-dom-full",
     include,
     environment: "ctrl-dom",

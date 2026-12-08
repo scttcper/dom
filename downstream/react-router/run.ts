@@ -294,7 +294,7 @@ function writeHarness(mode: Mode): string {
   const config = join(harness, `${mode}.config.mjs`);
   const ctrlDom = mode !== "jsdom";
   const full = mode === "ctrl-dom-full";
-  // Configured as docs/npm-readme.md tells Jest users, in place of upstream's testEnvironment
+  // Configured as packages/dom/README.md tells Jest users, in place of upstream's testEnvironment
   // (which would also override the preset's). ctrl-dom: the environment alone. ctrl-dom-full: the
   // preset, or with a --shims subset the environment plus the preset's entries for those packages.
   const settings = ["testEnvironment: upstreamEnvironment,"];
@@ -305,7 +305,7 @@ function writeHarness(mode: Mode): string {
   // imports of the preset's `.cjs` targets at the ES bundles, which this native-ESM suite needs.
   if (ctrlDom) settings.push(`resolver: ${JSON.stringify(join(here, "resolver.cjs"))},`);
   const mapper = full && !allShims ? Object.assign({}, ...[...shimSet].map((s) => presetMapper[s])) : {};
-  // Jest resolves setup files without moduleNameMapper, so (docs/npm-readme.md) the jest-dom setup
+  // Jest resolves setup files without moduleNameMapper, so (packages/dom/README.md) the jest-dom setup
   // file becomes "@ctrl/dom/jest-dom". React Router's `@jest-environment node` files (server
   // runtime, SSR) load it too, without a DOM: the published bridges then load @ctrl/dom themselves.
   const jestDom = full && shimSet.has("jest-dom");

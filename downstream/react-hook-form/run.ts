@@ -5,9 +5,9 @@
 //   ctrl-dom   `testEnvironment: "@ctrl/dom-jest-environment"` (stock Testing Library from upstream's lockfile)
 //   ctrl-dom-full  `preset: "@ctrl/dom"`: the environment plus @ctrl/dom's Testing Library, user-event
 //             and jest-dom mapped over @testing-library/{react,dom,user-event,jest-dom}
-// Both install `pnpm build`'s release/ (@ctrl/dom, @ctrl/dom-jest-environment) into the checkout
-// (../release.ts) and configure it as docs/npm-readme.md tells Jest users: never our TypeScript
-// sources or per-package dist files.
+// Both install the built packages (@ctrl/dom, @ctrl/dom-jest-environment) into the checkout
+// (../release.ts) and configure it as packages/dom/README.md tells Jest users: never our TypeScript
+// sources.
 //
 //   node downstream/react-hook-form/run.ts [--install] [--latest] [--preset smoke|all]
 //        [--files a,b] [--modes jsdom,ctrl-dom,ctrl-dom-full] [--workers N] [--rounds N] [--no-build] [--no-report]

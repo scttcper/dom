@@ -14,10 +14,17 @@
  * long-chain blocks at the end are ours: they cross the length at which listeners.ts indexes a
  * chain (CHAIN_INDEX_THRESHOLD) and drops the index again (CHAIN_INDEX_DOWNGRADE).
  */
-import { beforeEach, describe, expect, test } from "vitest";
-import { CustomEvent, Event, EventTarget, type Document, type HTMLElement, type Window } from "@ctrl/dom";
-import { listenerCount } from "@ctrl/dom/internal";
-import { setup } from "./helpers.ts";
+import { beforeEach, describe, expect, onTestFinished, test } from "vitest";
+import {
+  createWindow,
+  CustomEvent,
+  Event,
+  EventTarget,
+  type Document,
+  type HTMLElement,
+  type Window,
+} from "../../src/index.ts";
+import { listenerCount } from "../../src/internal.ts";
 import { $listeners } from "../../src/keys.ts";
 import { typeIdOf, type ListenerType } from "../../src/events/listeners.ts";
 
@@ -25,7 +32,9 @@ let window: Window;
 let document: Document;
 
 beforeEach(() => {
-  ({ window, document } = setup());
+  window = createWindow();
+  onTestFinished(() => window.close());
+  document = window.document;
 });
 
 // https://github.com/web-platform-tests/wpt/blob/master/dom/events/EventTarget-constructible.any.js

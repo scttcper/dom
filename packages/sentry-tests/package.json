@@ -1,6 +1,6 @@
 {
   "name": "@ctrl/sentry-tests",
-  "version": "0.0.0",
+  "version": "0.1.10",
   "description": "Test runs in Sentry for Vitest and Jest: each test file as a trace with spans for describe blocks, tests, hooks and test functions, failing tests as issues with the page attached, flaky tests as issues. No Sentry SDK.",
   "keywords": [
     "sentry",
@@ -8,8 +8,7 @@
     "jest",
     "tracing",
     "flaky-tests",
-    "test-observability",
-    "spotlight"
+    "test-observability"
   ],
   "license": "MIT",
   "homepage": "https://github.com/scttcper/dom/tree/main/packages/sentry-tests#readme",
@@ -23,56 +22,58 @@
   },
   "author": "Scott Cooper <scttcper@gmail.com>",
   "type": "module",
+  "sideEffects": [
+    "./dist/vitest-runner.js"
+  ],
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
   "exports": {
-    ".": "./src/index.ts",
-    "./vitest": "./src/vitest.ts",
-    "./vitest-runner": "./src/vitest-runner.ts",
-    "./jest": "./src/jest.ts",
-    "./jest-runner": "./src/jest-runner.ts",
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./vitest": {
+      "types": "./dist/vitest.d.ts",
+      "default": "./dist/vitest.js"
+    },
+    "./vitest-runner": {
+      "types": "./dist/vitest-runner.d.ts",
+      "default": "./dist/vitest-runner.js"
+    },
+    "./jest": {
+      "types": "./dist/jest.d.ts",
+      "default": "./dist/jest.js"
+    },
+    "./jest-runner": {
+      "types": "./dist/jest-runner.d.ts",
+      "default": "./dist/jest-runner.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [
     "dist",
-    "README.md"
+    "README.md",
+    "NOTICE",
+    "LICENSE"
   ],
   "engines": {
     "node": ">=26"
   },
+  "scripts": {
+    "build": "tsdown",
+    "lint:pkg": "publint --strict && attw --pack --profile node16 --ignore-rules cjs-resolves-to-esm",
+    "test": "vitest run"
+  },
   "publishConfig": {
-    "access": "public",
-    "main": "./dist/index.js",
-    "types": "./dist/types/index.d.ts",
-    "exports": {
-      ".": {
-        "types": "./dist/types/index.d.ts",
-        "default": "./dist/index.js"
-      },
-      "./vitest": {
-        "types": "./dist/types/vitest.d.ts",
-        "default": "./dist/vitest.js"
-      },
-      "./vitest-runner": {
-        "types": "./dist/types/vitest-runner.d.ts",
-        "default": "./dist/vitest-runner.js"
-      },
-      "./jest": {
-        "types": "./dist/types/jest.d.ts",
-        "default": "./dist/jest.js"
-      },
-      "./jest-runner": {
-        "types": "./dist/types/jest-runner.d.ts",
-        "default": "./dist/jest-runner.js"
-      },
-      "./package.json": "./package.json"
-    }
+    "access": "public"
   },
   "devDependencies": {
     "@ctrl/dom": "workspace:*",
-    "@types/react": "19.3.3",
-    "jest": "30.5.2",
+    "@types/react": "catalog:",
+    "jest": "catalog:",
     "jest-circus": "30.5.2",
-    "jsdom": "31.0.1",
-    "react": "19.3.1"
+    "jsdom": "catalog:",
+    "react": "catalog:"
   },
   "peerDependencies": {
     "jest": ">=30.0.0",

@@ -4,15 +4,13 @@
 //   happy-dom           happy-dom (via Vitest's own happy-dom environment setup) + stock @testing-library/*
 //   ctrl-dom            @ctrl/dom (via @ctrl/dom/vitest-environment) + stock @testing-library/*  (DOM swap only)
 //   ctrl-dom-full       @ctrl/dom + its Testing Library, React, user-event and jest-dom
-//   ctrl-dom-dist       ctrl-dom, with every @ctrl/dom import resolved to the bundled packages/*/dist
-//   ctrl-dom-full-dist  ctrl-dom-full, bundled
+//   ctrl-dom-dist       alias of ctrl-dom (package exports point directly to dist/)
+//   ctrl-dom-full-dist  alias of ctrl-dom-full (package exports point directly to dist/)
 //
 // bench/compare.ts maps these by position onto an older checkout's names: keep the order.
 //
 // Nothing here statically imports a DOM or testing library: a worker must install the DOM
 // globals before React / testing-library modules evaluate, and startup workloads time imports.
-
-import { installDistResolution } from "./dist-hooks.ts";
 
 /**
  * The host's clock. The ctrl-dom environment replaces `globalThis.performance` with its virtual
@@ -42,7 +40,6 @@ export function isConfig(name: string): name is ConfigName {
 
 const isCtrlDom = (c: ConfigName) => c.startsWith("ctrl-dom");
 const isFullStack = (c: ConfigName) => c === "ctrl-dom-full" || c === "ctrl-dom-full-dist";
-const isDist = (c: ConfigName) => c.endsWith("-dist");
 
 /** Loose handle on whichever implementation a config loaded. DOM types are intentionally `any`. */
 export interface Env {
@@ -75,7 +72,9 @@ export interface StartupTimings {
 export function domSpecifier(c: ConfigName): string {
   if (c === "jsdom") return "jsdom";
   if (c === "happy-dom") return "happy-dom";
-  return "@ctrl/dom";
+  // The bundle the environment's setup() imports, by its own relative specifier. The `@ctrl/dom`
+  // export is a bridge to the active environment's DOM, loading this through require() when none is.
+  return new URL("../dom/index.js", import.meta.resolve("@ctrl/dom/vitest-environment")).href;
 }
 
 let vitestRuntime: any = null;
@@ -87,11 +86,9 @@ export function dynamicImport(specifier: string): Promise<any> {
 
 /**
  * Pre-load what is NOT part of the DOM cost: Vitest's environment helpers (for jsdom/happy-dom
- * this is the module that does `await import('jsdom')` + `new JSDOM()` + populateGlobal) and the
- * dist resolution hook.
+ * this is the module that does `await import('jsdom')` + `new JSDOM()` + populateGlobal).
  */
 export async function prepare(c: ConfigName): Promise<void> {
-  if (isDist(c)) installDistResolution();
   if (!isCtrlDom(c)) vitestRuntime = await import("vitest/runtime");
 }
 

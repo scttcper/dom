@@ -10,8 +10,7 @@
  */
 import { describe, expect, test } from "vitest";
 import { createWindow, IntersectionObserver, ResizeObserver } from "@ctrl/dom";
-import { $impl } from "@ctrl/dom/internal";
-import { boxOf } from "../../../../packages/dom/src/css/layout.ts";
+import { $impl, boxOf } from "@ctrl/dom/internal";
 import { Tracker } from "./gc.ts";
 
 const HTML = `<div id=s style="height:100px;overflow:auto"><div style="display:flex;flex-direction:column;height:2000px">

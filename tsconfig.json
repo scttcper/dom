@@ -1,4 +1,29 @@
 {
   "extends": "./tsconfig.base.json",
-  "include": ["packages/*/src", "packages/*/test", "bench", "comparison", "tests/*/src", "tests/*/test"]
+  "compilerOptions": {
+    "paths": {
+      "#src/*": ["./packages/dom/src/user-event/*"],
+      "#testHelpers": ["./packages/dom/test/user-event/upstream/_helpers/index.ts"],
+      "#testHelpers/*": ["./packages/dom/test/user-event/upstream/_helpers/*"]
+    }
+  },
+  "include": [
+    "tsdown.base.ts",
+    "vitest.config.ts",
+    "scripts",
+    "packages/*/src",
+    "packages/*/test",
+    "packages/*/scripts",
+    "packages/*/tsdown.config.ts",
+    "packages/*/vitest.config.ts",
+    "packages/dom/test/*/vitest.config.ts",
+    "bench",
+    "comparison",
+    "tests/*/src",
+    "tests/*/test",
+    "tests/compat/*.ts",
+    "downstream/*.ts",
+    "downstream/*/*.ts"
+  ],
+  "exclude": ["packages/dom/test/register/fixtures"]
 }
