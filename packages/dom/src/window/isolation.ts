@@ -66,10 +66,8 @@ export function captureInterfaceBaseline(): void {
 }
 
 /** A realm that lives as long as the process (see ownObjectCreateMaps). */
-let mapOwner: ((prototypes: object[]) => unknown[]) | null = null;
-/** Objects it made: they keep the maps it owns alive (V8 holds the cache weakly). */
-// oxlint-disable-next-line no-unused-vars -- held, never read
-let ownedObjects: unknown[] = [];
+type MapOwner = ((prototypes: object[]) => unknown[]) & { owned?: unknown[] };
+let mapOwner: MapOwner | null = null;
 
 /**
  * V8 caches the map `Object.create(proto)` builds on `proto`, with the calling realm's `Object`
@@ -86,13 +84,15 @@ function ownObjectCreateMaps(): void {
   const owner = (mapOwner ??= runInContext(
     '(prototypes) => prototypes.map((p) => Object.create(p))',
     createContext(vmConstants.DONT_CONTEXTIFY),
-  ) as (prototypes: object[]) => unknown[]);
+  ) as MapOwner);
   const prototypes: object[] = [Object.prototype];
   for (let i = 0; i < baseline.length; i++) {
     const target = baseline[i].target;
     if (typeof target !== 'function') prototypes.push(target);
   }
-  ownedObjects = owner(prototypes);
+  // Hang the retained objects off `owner` (which stays live in `mapOwner`) so minifiers cannot
+  // dead-code-eliminate the write — V8 holds the Object.create map cache weakly.
+  owner.owned = owner(prototypes);
 }
 
 type Descriptors = Record<PropertyKey, PropertyDescriptor>;
