@@ -1,4 +1,4 @@
-// (f2) `ctrl-dom debug` with the README's Jest setup.
+// (f2) CTRL_DOM_DEBUG=aria with the README's Jest setup.
 "use strict";
 module.exports = {
   preset: "@ctrl/dom",

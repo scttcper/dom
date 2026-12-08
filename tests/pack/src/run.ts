@@ -28,8 +28,8 @@
 //         node:assert and with /jest-dom/matchers on Jest's standalone `expect`
 //    (u)  bun test with bunfig.toml's `preload = ["@ctrl/dom/register"]` and bun's expect.extend
 //         (skipped when bun is not installed; no loader hook, the test's instanceof checks remain)
-//    (f1) `ctrl-dom debug` (the bin) on a failing Vitest test under the ctrlDom() plugin
-//    (f2) `ctrl-dom debug` on a failing Jest test under the preset
+//    (f1) CTRL_DOM_DEBUG=aria failure snapshot on a failing Vitest test under the ctrlDom() plugin
+//    (f2) CTRL_DOM_DEBUG=aria failure snapshot on a failing Jest test under the preset
 //    (s1) @ctrl/sentry-tests: Vitest's sentryTests() plugin next to ctrlDom(), against a fake Sentry
 //         server (sentry.check.mjs)
 //    (s2) @ctrl/sentry-tests: Jest's reporter and test runner under the preset, against a fake
@@ -190,8 +190,10 @@ interface Check {
   skip?: string;
   /** Expected exit status (default 0). */
   status?: number;
-  /** Text stdout must contain. */
-  stdout?: string[];
+  /** Extra environment variables for the check. */
+  env?: Record<string, string>;
+  /** Text stdout + stderr must contain. */
+  output?: string[];
 }
 
 /**
@@ -204,9 +206,8 @@ function findBun(): string | null {
 }
 const bun = findBun();
 
-// What `ctrl-dom debug` prints for the failing fixtures (f1, f2): the form before cleanup.
+// Failure snapshot printed for the failing fixtures (f1, f2): the form before cleanup.
 const DEBUG_REPORT = [
-  "FAIL  signs up",
   "Accessibility snapshot of <body> when the test failed (CTRL_DOM_DEBUG=aria):",
   '- textbox "Name"',
   '- button "Sign up" [disabled]',
@@ -353,35 +354,21 @@ const checks: Check[] = [
   },
   {
     id: "f1",
-    title: "`ctrl-dom debug` (bin) on a failing Vitest test, ctrlDom() plugin",
-    cmd: ["ctrl-dom", "debug", "debug.vitest.fixture.tsx", "--config", "vitest.debug.config.ts"],
-    mustLoad: [
-      "@ctrl/dom/dist/cli/ctrl-dom.js",
-      "@ctrl/dom/dist/cli/vitest-reporter.js",
-      "@ctrl/dom/dist/vitest-environment/failure-snapshot.js",
-    ],
+    title: "CTRL_DOM_DEBUG=aria failure snapshot on a failing Vitest test, ctrlDom() plugin",
+    cmd: ["vitest", "run", "debug.vitest.fixture.tsx", "--config", "vitest.debug.config.ts"],
+    env: { CTRL_DOM_DEBUG: "aria" },
+    mustLoad: ["@ctrl/dom/dist/vitest-environment/failure-snapshot.js"],
     status: 1,
-    stdout: [
-      "ctrl-dom debug: vitest debug.vitest.fixture.tsx (CTRL_DOM_DEBUG=aria)",
-      ...DEBUG_REPORT,
-      "1 failed · vitest · debug.vitest.fixture.tsx",
-    ],
+    output: DEBUG_REPORT,
   },
   {
     id: "f2",
-    title: "`ctrl-dom debug` (bin) on a failing Jest test, preset",
-    cmd: ["ctrl-dom", "debug", "debug.jest.fixture.cjs", "--config", "jest.debug.config.cjs"],
-    mustLoad: [
-      "@ctrl/dom/dist/cli/ctrl-dom.js",
-      "@ctrl/dom/dist/cli/jest-reporter.js",
-      "@ctrl/dom/dist/testing-library/agent.js",
-    ],
+    title: "CTRL_DOM_DEBUG=aria failure snapshot on a failing Jest test, preset",
+    cmd: ["jest", "--runTestsByPath", "debug.jest.fixture.cjs", "--config", "jest.debug.config.cjs", "--ci"],
+    env: { CTRL_DOM_DEBUG: "aria" },
+    mustLoad: ["@ctrl/dom/dist/testing-library/agent.js"],
     status: 1,
-    stdout: [
-      "ctrl-dom debug: jest debug.jest.fixture.cjs (CTRL_DOM_DEBUG=aria)",
-      ...DEBUG_REPORT,
-      "1 failed · jest · debug.jest.fixture.cjs",
-    ],
+    output: DEBUG_REPORT,
   },
   {
     id: "e",
@@ -471,6 +458,7 @@ for (const check of checks) {
     encoding: "utf8",
     env: {
       ...process.env,
+      ...check.env,
       CTRL_DOM_LOAD_LOG: log,
       NODE_OPTIONS:
         check.recordLoads === false
@@ -480,10 +468,10 @@ for (const check of checks) {
     },
   });
   const ms = performance.now() - t0;
-  const problems = proc.status === (check.status ?? 0) ? [] : [`exit ${proc.status}\n${proc.stdout}${proc.stderr}`];
-  for (const text of check.stdout ?? [])
-    if (!proc.stdout.includes(text))
-      problems.push(`stdout lacks ${JSON.stringify(text)}\n${proc.stdout}${proc.stderr}`);
+  const combined = `${proc.stdout}${proc.stderr}`;
+  const problems = proc.status === (check.status ?? 0) ? [] : [`exit ${proc.status}\n${combined}`];
+  for (const text of check.output ?? [])
+    if (!combined.includes(text)) problems.push(`output lacks ${JSON.stringify(text)}\n${combined}`);
   problems.push(...verifyLoads(check, log));
   results.push({ check, ok: problems.length === 0, problems, ms });
   console.log(`${problems.length === 0 ? "PASS" : "FAIL"} (${check.id}) ${check.title}  ${(ms / 1000).toFixed(1)} s`);

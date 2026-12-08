@@ -1,4 +1,4 @@
-// (f1) `ctrl-dom debug` with the README's whole-stack setup: under CTRL_DOM_DEBUG the plugin adds
+// (f1) CTRL_DOM_DEBUG=aria with the README's whole-stack setup: under CTRL_DOM_DEBUG the plugin adds
 // the failure snapshot setup file.
 import { defineConfig } from "vitest/config";
 import { ctrlDom } from "@ctrl/dom/vitest";
