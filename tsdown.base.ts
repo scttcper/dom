@@ -43,6 +43,7 @@ export const baseConfig: UserConfig = {
       ...(format === 'cjs' ? { exports: 'named' } : {}),
     };
   },
-  inputOptions: { checks: { pluginTimings: false } },
+  // Keep side-effectful internal src/ registration modules when package.json declares dist/ sideEffects.
+  inputOptions: { checks: { pluginTimings: false }, treeshake: { moduleSideEffects: () => true } },
   suppressWarnings: [/recommend using the ESM format/i],
 };

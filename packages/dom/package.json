@@ -26,6 +26,15 @@
   },
   "author": "Scott Cooper <scttcper@gmail.com>",
   "type": "module",
+  "sideEffects": [
+    "./dist/register/index.js",
+    "./dist/jest-dom/index.*",
+    "./dist/jest-dom/vitest.*",
+    "./dist/jest-dom/jest-globals.*",
+    "./dist/react/index.*",
+    "./dist/vitest-environment/failure-snapshot.js",
+    "./dist/vitest-environment/shared-workers.js"
+  ],
   "engines": {
     "node": ">=26"
   },
@@ -295,20 +304,20 @@
     }
   },
   "devDependencies": {
-    "@testing-library/dom": "10.4.2",
-    "@testing-library/jest-dom": "8.0.0",
-    "@testing-library/react": "16.3.3",
-    "@testing-library/user-event": "14.6.13",
-    "@types/react": "19.3.3",
-    "@types/react-dom": "19.3.0",
+    "@testing-library/dom": "catalog:",
+    "@testing-library/jest-dom": "catalog:",
+    "@testing-library/react": "catalog:",
+    "@testing-library/user-event": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
     "aria-query": "5.3.0",
     "dom-accessibility-api-0.5": "npm:dom-accessibility-api@0.5.16",
     "dom-accessibility-api-0.6": "npm:dom-accessibility-api@0.6.3",
-    "expect": "30.5.2",
-    "happy-dom": "21.0.4",
-    "jsdom": "31.0.1",
+    "expect": "catalog:",
+    "happy-dom": "catalog:",
+    "jsdom": "catalog:",
     "pretty-format": "27.5.1",
-    "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react": "catalog:",
+    "react-dom": "catalog:"
   }
 }

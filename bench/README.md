@@ -15,8 +15,8 @@ pnpm bench --iterations 5 --warmup 1         # override per-workload iteration c
 pnpm bench --name before-cache               # results file name suffix
 pnpm bench --keep-going                      # keep sampling a config after it errors
 
-pnpm build                                   # bundle packages/*/dist (needed by *-dist configs)
-pnpm bench --workloads startup/              # startup incl. bundled @ctrl/dom
+pnpm build                                   # bundle packages/*/dist
+pnpm bench --workloads startup/              # startup timings
 
 ```
 
@@ -31,13 +31,12 @@ Copy numbers worth keeping into a doc.
 | `happy-dom` | happy-dom, via Vitest's own `happy-dom` environment code | stock |
 | `ctrl-dom` | `@ctrl/dom` via `@ctrl/dom/vitest-environment` | stock (the "swap only the environment" path) |
 | `ctrl-dom-full` | `@ctrl/dom` | `@ctrl/dom/testing-library`, `@ctrl/dom/react`, `@ctrl/dom/user-event`, `@ctrl/dom/jest-dom` |
-| `ctrl-dom-dist`, `ctrl-dom-full-dist` | as above, but every `@ctrl/dom` import resolves to the bundled `packages/*/dist/*.js` | |
+| `ctrl-dom-dist`, `ctrl-dom-full-dist` | aliases of `ctrl-dom` / `ctrl-dom-full` kept for `bench/compare.ts` compatibility against older checkouts | |
 
-`*-dist` measures startup without Node's TypeScript type stripping. A `module.registerHooks`
-resolve hook redirects imports (`lib/dist-hooks.ts` in-process, plain JS `lib/dist-preload.js`
-in Vitest workers so they never load the stripper). Package `exports` still point at `src/`.
-The runner warns about stale bundles. `dom/*` uses `jsdom`, `happy-dom`, `ctrl-dom` (no testing
-stack needed), React the first four configs, startup all six.
+Package `exports` point directly at `packages/*/dist/`, so all `ctrl-dom*` configs run the built
+bundles with no resolution hooks. The runner warns if `packages/dom/dist` is older than `src/`.
+`dom/*` uses `jsdom`, `happy-dom`, `ctrl-dom` (no testing stack needed), React the first four
+configs, startup all six.
 
 ## Workloads
 
@@ -901,12 +900,13 @@ What a process costs now: about 280 ms fixed (Node, imports, environment, two GC
   moves identical-code CI timings −48% to +34% (`dom/inline-style-mount` 1.62 → 2.18 ms). A
   smaller starting heap shifts scavenges into different timed iterations.
 
-## Bundling (`pnpm build`, `scripts/build.ts`)
+## Bundling (`pnpm build`)
 
-Rolldown builds each package's `exports` into `packages/<pkg>/dist/`, minified by default.
-Use `--no-minify` for readable bundles. `scripts/build.ts` also writes CJS and declarations.
-Bare specifiers stay external so `@ctrl/dom/react` imports one DOM from `@ctrl/dom`. Entries
-within a package share chunks (`@ctrl/dom` + `@ctrl/dom/internal`).
+Turborepo runs each package's `tsdown` config (`packages/*/tsdown.config.ts`, sharing
+`tsdown.base.ts`), building ESM/CJS bundles and `.d.ts`/`.d.cts` declarations into
+`packages/<pkg>/dist/`, minified by default. Bare specifiers stay external so `@ctrl/dom/react`
+imports one DOM from `@ctrl/dom`. Entries within a package share chunks (`@ctrl/dom` +
+`@ctrl/dom/internal`).
 
 ## Files
 
@@ -914,8 +914,6 @@ within a package share chunks (`@ctrl/dom` + `@ctrl/dom/internal`).
 run.ts                 orchestrator (flags above), writes results/
 worker.ts              one sample in a fresh process
 lib/configs.ts         configurations: install DOM globals, load testing stack, matcher helper
-lib/dist-hooks.ts      resolve @ctrl/dom to dist/ for *-dist configs
-lib/dist-preload.js    the same, as an --import preload for Vitest workers (CTRL_DOM_DIST_MAP)
 lib/report.ts          markdown + terminal tables
 lib/stats.ts           median/quantiles/formatting
 workloads/*.ts         startup, react, dom workloads

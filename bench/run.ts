@@ -22,9 +22,9 @@ import { CONFIGS, DEFAULT_CONFIGS, DOM_CONFIGS, isConfig, type ConfigName } from
 import { buildCell, markdown, terminal } from './lib/report.ts';
 import type { SampleResult } from './worker.ts';
 import type { AnyWorkload } from './workloads/types.ts';
-import { workspacePackages } from '../scripts/packages.ts';
 
 const benchDir = fileURLToPath(new URL('.', import.meta.url));
+const repoRoot = fileURLToPath(new URL('..', import.meta.url));
 
 const { values: flags } = parseArgs({
   options: {
@@ -109,20 +109,20 @@ function runSample(w: AnyWorkload, config: ConfigName): Promise<SampleResult> {
   });
 }
 
-// Bundled configurations measure packages/*/dist: warn when a bundle is older than its sources.
-if (pairs.some((p) => p.configs.some((c) => c.endsWith('-dist')))) {
-  for (const pkg of workspacePackages()) {
-    const dist = pkg.exports[0]?.dist;
-    if (!dist || !existsSync(dist)) continue;
-    const srcDir = join(pkg.dir, 'src');
-    const newest = Math.max(
-      ...readdirSync(srcDir, { recursive: true, withFileTypes: true })
-        .filter((e) => e.isFile())
-        .map((e) => statSync(join(e.parentPath, e.name)).mtimeMs),
-    );
-    if (newest > statSync(dist).mtimeMs) {
-      process.stderr.write(`warning: ${pkg.name} dist/ is older than src/ — run \`pnpm build\` for current numbers\n`);
-    }
+// Package exports point to dist/: warn when a bundle is older than its sources.
+for (const [name, relDist, relSrc] of [
+  ['@ctrl/dom', 'packages/dom/dist/dom/index.js', 'packages/dom/src'],
+  ['@ctrl/dom-jest-environment', 'packages/jest-environment/dist/index.js', 'packages/jest-environment/src'],
+]) {
+  const dist = join(repoRoot, relDist);
+  if (!existsSync(dist)) continue;
+  const newest = Math.max(
+    ...readdirSync(join(repoRoot, relSrc), { recursive: true, withFileTypes: true })
+      .filter((e) => e.isFile())
+      .map((e) => statSync(join(e.parentPath, e.name)).mtimeMs),
+  );
+  if (newest > statSync(dist).mtimeMs) {
+    process.stderr.write(`warning: ${name} dist/ is older than src/ — run \`pnpm build\` for current numbers\n`);
   }
 }
 

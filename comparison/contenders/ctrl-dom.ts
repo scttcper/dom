@@ -1,46 +1,26 @@
-// @ctrl/dom from this repository's bundles (packages/*/dist, `pnpm build`): what installing the
-// package gets, rather than the TypeScript sources Node would strip on every import. Two
-// contenders share the DOM:
+// @ctrl/dom from this repository's built dist/ bundles (`pnpm build`). Two contenders share the DOM:
 //
 //   ctrl-dom        the environment alone; stock @testing-library/* (swap only the DOM)
 //   ctrl-dom-stack  plus @ctrl/dom's Testing Library, user-event and jest-dom (the whole stack)
-//
-// The preload (bench/lib/dist-preload.js) sends bare `@ctrl/dom/*` imports (the bundles' own) to
-// dist/; the aliases send test files' imports straight to the bundles.
 
 import { execFileSync } from 'node:child_process';
 import { existsSync, statSync, readdirSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
-import { distMapEnv, workspacePackages, repoRoot } from '../../scripts/packages.ts';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import type { Contender } from './types.ts';
 
-const dist = new Map(workspacePackages().flatMap((p) => p.exports.map((e) => [e.specifier, e.dist] as const)));
-const bundle = (specifier: string): string => {
-  const path = dist.get(specifier);
-  if (path === undefined) throw new Error(`no workspace export ${specifier}`);
-  return path;
-};
+const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
+const domDist = (file: string) => join(repoRoot, 'packages/dom/dist', file);
+const jestEnvDist = join(repoRoot, 'packages/jest-environment/dist/index.js');
 
-const environment = bundle('@ctrl/dom/vitest-environment');
-const preload = [new URL('../../bench/lib/dist-preload.js', import.meta.url).pathname];
-const env = distMapEnv();
+const environment = domDist('vitest-environment/index.js');
 const external = [/[\\/]packages[\\/]dom[\\/]dist[\\/]/];
 
-// Jest: the environment bundle (its own `@ctrl/dom` imports go to dist/ through the preload), and
-// test files' `@ctrl/dom` to the environment's instance (@ctrl/dom-jest-environment's shims, as its
-// preset maps them). The full stack maps stock Testing Library to the CommonJS bundles.
-const cjs = (sub: string, entry: string) => join(repoRoot, 'packages/dom/dist', sub, `${entry}.cjs`);
-const shim = (file: string) => join(repoRoot, 'packages/jest-environment/src/shims', file);
-const domShims = { '^@ctrl/dom$': shim('dom.cjs'), '^@ctrl/dom/internal$': shim('dom-internal.cjs') };
-/** Every other `@ctrl/dom/*` entry our bundles require, to its CommonJS bundle (derived, so a new entry cannot be missed). */
-const ctrlDomCjs: Record<string, string> = Object.fromEntries(
-  workspacePackages()
-    .flatMap((p) => p.exports)
-    .filter((e) => e.specifier.startsWith('@ctrl/dom/') && e.specifier !== '@ctrl/dom/internal')
-    .map((e) => [`^${e.specifier}$`, e.dist.replace(/\.js$/, '.cjs')] as const)
-    .filter(([, path]) => existsSync(path)),
-);
+// Jest: the environment bundle plus @ctrl/dom's preset moduleNameMapper for the full stack.
+const preset = createRequire(import.meta.url)(join(repoRoot, 'packages/dom/jest-preset.cjs')) as {
+  moduleNameMapper: Record<string, string>;
+};
 
 function version(): string {
   const sha = execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: repoRoot, encoding: 'utf8' }).trim();
@@ -54,18 +34,19 @@ function version(): string {
 
 /** Every bundle exists and is newer than its package's sources. */
 function check(): void {
-  for (const pkg of workspacePackages()) {
-    const entry = pkg.exports[0]?.dist;
-    if (entry === undefined || !/[\\/]packages[\\/](dom|jest-environment)[\\/]/.test(entry)) continue;
-    if (!existsSync(entry)) throw new Error(`${pkg.name}: ${entry} is missing — run \`pnpm build\` first`);
-    const src = join(pkg.dir, 'src');
+  for (const [name, entry, srcDir] of [
+    ['@ctrl/dom', domDist('dom/index.js'), join(repoRoot, 'packages/dom/src')],
+    ['@ctrl/dom-jest-environment', jestEnvDist, join(repoRoot, 'packages/jest-environment/src')],
+  ]) {
+    if (!existsSync(entry)) throw new Error(`${name}: ${entry} is missing — run \`pnpm build\` first`);
     const newest = Math.max(
-      ...readdirSync(src, { recursive: true, withFileTypes: true })
+      ...readdirSync(srcDir, { recursive: true, withFileTypes: true })
         .filter((e) => e.isFile())
         .map((e) => statSync(join(e.parentPath, e.name)).mtimeMs),
     );
-    if (newest > statSync(entry).mtimeMs)
-      throw new Error(`${pkg.name}: dist/ is older than src/ — run \`pnpm build\` first`);
+    if (newest > statSync(entry).mtimeMs) {
+      throw new Error(`${name}: dist/ is older than src/ — run \`pnpm build\` first`);
+    }
   }
 }
 
@@ -76,16 +57,13 @@ export const ctrlDom: Contender = {
   label: 'ctrl-dom',
   version,
   environment,
-  preload,
-  env,
   external,
   loadEnvironment,
   imports: { react: '@testing-library/react', userEvent: '@testing-library/user-event' },
   check,
   jest: {
     label: () => `@ctrl/dom-jest-environment ${version()}`,
-    testEnvironment: bundle('@ctrl/dom-jest-environment'),
-    moduleNameMapper: domShims,
+    testEnvironment: jestEnvDist,
   },
 };
 
@@ -94,14 +72,12 @@ export const ctrlDomStack: Contender = {
   label: 'ctrl-dom + its Testing Library',
   version,
   environment,
-  preload,
-  env,
   external,
   alias: [
-    { find: /^@testing-library\/react$/, replacement: bundle('@ctrl/dom/react') },
-    { find: /^@testing-library\/dom$/, replacement: bundle('@ctrl/dom/testing-library') },
-    { find: /^@testing-library\/user-event$/, replacement: bundle('@ctrl/dom/user-event') },
-    { find: /^@testing-library\/jest-dom\/vitest$/, replacement: bundle('@ctrl/dom/jest-dom/vitest') },
+    { find: /^@testing-library\/react$/, replacement: domDist('react/index.js') },
+    { find: /^@testing-library\/dom$/, replacement: domDist('testing-library/index.js') },
+    { find: /^@testing-library\/user-event$/, replacement: domDist('user-event/index.js') },
+    { find: /^@testing-library\/jest-dom\/vitest$/, replacement: domDist('jest-dom/vitest.js') },
   ],
   loadEnvironment,
   imports: { react: '@ctrl/dom/react', userEvent: '@ctrl/dom/user-event' },
@@ -109,14 +85,7 @@ export const ctrlDomStack: Contender = {
   check,
   jest: {
     label: () => `@ctrl/dom-jest-environment + its Testing Library ${version()}`,
-    testEnvironment: bundle('@ctrl/dom-jest-environment'),
-    moduleNameMapper: {
-      ...domShims,
-      ...ctrlDomCjs,
-      '^@testing-library/react$': cjs('react', 'index'),
-      '^@testing-library/dom$': cjs('testing-library', 'index'),
-      '^@testing-library/user-event$': cjs('user-event', 'index'),
-      '^@testing-library/jest-dom$': cjs('jest-dom', 'index'),
-    },
+    testEnvironment: jestEnvDist,
+    moduleNameMapper: preset.moduleNameMapper,
   },
 };

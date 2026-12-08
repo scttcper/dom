@@ -34,7 +34,7 @@
       "project": ["**/*.{ts,tsx,js,cjs,mjs}"]
     },
     "bench": {
-      "entry": ["worker.ts", "startup-snapshot.ts", "workloads/**/*.{ts,tsx}", "lib/dist-preload.js"],
+      "entry": ["worker.ts", "startup-snapshot.ts", "workloads/**/*.{ts,tsx}"],
       "project": ["**/*.{ts,tsx,js}"],
       "ignoreDependencies": [
         "@testing-library/react",

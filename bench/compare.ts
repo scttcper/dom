@@ -67,7 +67,7 @@ const configNames: Record<Side, string[]> = { base: configsOf(sides.base), head:
 function configsOf(dir: string): string[] {
   const list = /export const CONFIGS = \[([^\]]*)\]/.exec(readFileSync(join(dir, 'bench/lib/configs.ts'), 'utf8'))?.[1];
   if (list === undefined) throw new Error(`${dir}: no CONFIGS in bench/lib/configs.ts`);
-  return [...list.matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+  return [...list.matchAll(/["']([^"']+)["']/g)].map((m) => m[1]);
 }
 if (configNames.base.length !== configNames.head.length)
   throw new Error(`base and head list different configurations: ${configNames.base} vs ${configNames.head}`);

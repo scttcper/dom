@@ -1,10 +1,9 @@
 name: Release
 
-# semantic-release, one version line per published package (tools/release): once CI passes on a
-# push to main, each of @ctrl/dom, @ctrl/dom-jest-environment and @ctrl/sentry-tests is released when
+# Manually triggered semantic-release, one version line per published package (tools/release):
+# each of @ctrl/dom, @ctrl/dom-jest-environment and @ctrl/sentry-tests is released when
 # conventional commits since its last tag touch the files it is built from (feat → minor;
-# fix, perf, deps → patch; breaking change → major). Run it by hand to release one package or to
-# preview (dry run); a manual run checks the commit with CI first.
+# fix, perf, deps → patch; breaking change → major). Every run verifies the commit with CI first.
 #
 # npm: trusted publishing only (OIDC, no token). Each package's trusted publisher on npmjs.com
 # names this repository and the workflow file `release.yml`; npm requires the package to exist
@@ -13,11 +12,6 @@ name: Release
 # NPM_CONFIG_PROVENANCE makes a publish that cannot carry it fail instead of going out without it.
 
 on:
-  # After the CI workflow's run for a push to main, instead of running the same checks again.
-  workflow_run:
-    workflows: [CI]
-    types: [completed]
-    branches: [main]
   workflow_dispatch:
     inputs:
       package:
@@ -42,20 +36,11 @@ permissions:
   contents: read
 
 jobs:
-  # Manual runs only: pushes reach this workflow after CI has run on them.
   verify:
-    if: github.event_name == 'workflow_dispatch'
     uses: ./.github/workflows/ci.yml
 
   release:
     needs: verify
-    # always(): a skipped verify (a CI run triggered this) must not skip the release. Only CI runs
-    # that passed on a push release; a pull request's run never does, even from a branch named main.
-    if: >-
-      always() && (
-        (github.event_name == 'workflow_dispatch' && needs.verify.result == 'success') ||
-        (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
-      )
     # arm64, like the machines this is developed and measured on. There is no `-latest` alias for
     # arm runners: bump the version when a new Ubuntu image ships.
     runs-on: ubuntu-26.04-arm
@@ -67,9 +52,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0 # semantic-release reads every tag and commit since the last release
-          # The commit CI passed. If main has moved on since, semantic-release releases nothing and
-          # the next CI run's release picks it up.
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:

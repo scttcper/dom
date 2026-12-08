@@ -23,6 +23,7 @@
   },
   "author": "Scott Cooper <scttcper@gmail.com>",
   "type": "module",
+  "sideEffects": false,
   "files": [
     "dist",
     "README.md",
@@ -62,10 +63,10 @@
   },
   "devDependencies": {
     "@ctrl/dom": "workspace:*",
-    "@testing-library/dom": "10.4.2",
-    "@testing-library/react": "16.3.3",
-    "jest": "30.5.2",
-    "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "@testing-library/dom": "catalog:",
+    "@testing-library/react": "catalog:",
+    "jest": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:"
   }
 }

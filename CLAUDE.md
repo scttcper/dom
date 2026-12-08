@@ -1,9 +1,10 @@
 # @ctrl/dom
 
-Monorepo implementing a fast DOM (`@ctrl/dom`) and the React Testing Library stack
-(`@ctrl/dom/react`, `/testing-library`, `/user-event`, `/jest-dom`, `/aria`), plus
-`@ctrl/dom-jest-environment` and `@ctrl/sentry-tests`. Read `docs/ARCHITECTURE.md` before making
-structural changes.
+Monorepo with three published packages under `packages/`: `@ctrl/dom` (`packages/dom`, combining
+the DOM implementation with `/react`, `/testing-library`, `/user-event`, `/jest-dom`, `/aria`,
+`/vitest-environment`, `/vitest`, and `/register`), `@ctrl/dom-jest-environment`
+(`packages/jest-environment`), and `@ctrl/sentry-tests` (`packages/sentry-tests`). Read
+`docs/ARCHITECTURE.md` before making structural changes.
 
 ## Priorities (in order)
 
@@ -19,7 +20,7 @@ structural changes.
 ## Conventions
 
 - TypeScript, ESM, Node 26+. Use erasable syntax only (no `enum`, parameter properties, or
-  `namespace`) since Node runs `.ts` sources directly. Use `.ts` extensions on relative imports.
+  `namespace`). Use `.ts` extensions on relative imports and single quotes (`oxfmt`).
 - Do not use `lib.dom` types. Shared WebIDL dictionaries live in `packages/dom/src/webidl.ts`.
 - Use plain `for` loops over arrays and linked lists on hot paths instead of iterators or closures.
 - Link the exact spec section URL (and step numbers where helpful) in comments on spec algorithms
@@ -33,9 +34,12 @@ structural changes.
 
 ## Tests
 
-- Vitest. Tests live in `packages/<pkg>/test/**/*.test.ts(x)`; run a single package with
-  `pnpm vitest run --project <name>` (`@ctrl/dom`, `@ctrl/dom/react`, `@ctrl/dom-jest-environment`,
-  `@ctrl/sentry-tests`, etc.).
+- Vitest. Tests live in `packages/<pkg>/test/**/*.test.ts(x)` (with sub-projects under
+  `packages/dom/test/<subpkg>/`); run a single project with `pnpm vitest run --project <name>`
+  (`@ctrl/dom`, `@ctrl/dom/react`, `@ctrl/dom-jest-environment`, `@ctrl/sentry-tests`, etc.).
+  Package `exports` point directly to `dist/`, and `pnpm test` / `pnpm typecheck` run a cached
+  `turbo run build` automatically so tests run against the real build without rebuilding unchanged
+  packages.
 - Spec test files start with a docblock naming the spec(s) and linking sections under test;
   `describe` blocks include the section title and URL, and test names state the step or behavior
   pinned (see `packages/dom/test/nodes/tree.test.ts`).
@@ -58,9 +62,13 @@ alongside time. See `bench/README.md`.
 ## Commands
 
 ```bash
-pnpm test                                   # all packages
-pnpm vitest run --project @ctrl/dom         # one package
-pnpm typecheck                              # tsc -b across workspace
+pnpm build                                  # tsdown per package, cached by Turborepo
+pnpm test                                   # cached build + all Vitest projects
+pnpm test:changed                           # cached build + Vitest tests affected by git diff
+pnpm vitest run --project @ctrl/dom         # one project
+pnpm test:pack                              # publint --strict, attw, and tests/pack smoke suite
+pnpm test:release                           # tools/release unit & git tests
+pnpm typecheck                              # cached build + tsrs across workspace
 pnpm lint                                   # oxlint
 pnpm knip                                   # unused files, exports, dependencies (knip.json)
 pnpm fmt                                    # oxfmt (CI runs pnpm fmt:check)
