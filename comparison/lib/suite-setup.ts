@@ -3,9 +3,9 @@
 // process's age and CPU time at that point (under the default pool a worker runs one file, so
 // these are the per-file cost from process start, spawn excluded; less sensitive to how busy
 // the machine is than the run's wall time).
-import "@testing-library/jest-dom/vitest";
-import { appendFileSync } from "node:fs";
-import { afterAll } from "vitest";
+import '@testing-library/jest-dom/vitest';
+import { appendFileSync } from 'node:fs';
+import { afterAll } from 'vitest';
 
 afterAll(() => {
   const out = process.env.COMPARE_MEMORY_FILE;

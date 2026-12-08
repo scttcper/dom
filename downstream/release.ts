@@ -16,7 +16,7 @@
 // react-dom, vitest, Jest's packages) find the siblings: the checkout's single React, never this
 // workspace's.
 
-import { spawnSync } from "node:child_process";
+import { spawnSync } from 'node:child_process';
 import {
   constants,
   cpSync,
@@ -28,18 +28,19 @@ import {
   realpathSync,
   rmSync,
   symlinkSync,
-} from "node:fs";
-import { createRequire } from "node:module";
-import { dirname, join, relative } from "node:path";
-import { fileURLToPath } from "node:url";
+  writeFileSync,
+} from 'node:fs';
+import { createRequire } from 'node:module';
+import { dirname, join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const repo = fileURLToPath(new URL("../", import.meta.url));
+const repo = fileURLToPath(new URL('../', import.meta.url));
 
-/** Published package name -> its assembled directory (scripts/release.ts). */
+/** Published package name -> its workspace directory. */
 const RELEASES = {
-  "@ctrl/dom": "release/ctrl-dom",
-  "@ctrl/dom-jest-environment": "release/dom-jest-environment",
-  "@ctrl/sentry-tests": "release/sentry-tests",
+  '@ctrl/dom': 'packages/dom',
+  '@ctrl/dom-jest-environment': 'packages/jest-environment',
+  '@ctrl/sentry-tests': 'packages/sentry-tests',
 } as const;
 type ReleaseName = keyof typeof RELEASES;
 
@@ -49,12 +50,12 @@ type ReleaseName = keyof typeof RELEASES;
  */
 export function buildRelease(build: boolean): void {
   if (build) {
-    console.log("\n=== pnpm build (release/ for the installed @ctrl/dom) ===");
-    const result = spawnSync("pnpm", ["run", "build"], { cwd: repo, stdio: "inherit" });
+    console.log('\n=== pnpm build (release/ for the installed @ctrl/dom) ===');
+    const result = spawnSync('pnpm', ['run', 'build'], { cwd: repo, stdio: 'inherit' });
     if (result.status !== 0) throw new Error(`pnpm build exited ${result.status ?? result.signal}`);
   }
   for (const dir of Object.values(RELEASES))
-    if (!existsSync(join(repo, dir, "package.json"))) throw new Error(`${dir} is missing: run pnpm build`);
+    if (!existsSync(join(repo, dir, 'package.json'))) throw new Error(`${dir} is missing: run pnpm build`);
 }
 
 /**
@@ -64,9 +65,9 @@ export function buildRelease(build: boolean): void {
  */
 function findPackage(name: string, from: string, within?: string): string | null {
   // resolve.paths() lists the node_modules directories Node would search, in order.
-  for (const dir of createRequire(join(from, "noop.js")).resolve.paths(name) ?? []) {
-    if (within !== undefined && !dir.startsWith(within + "/")) continue;
-    const manifest = join(dir, name, "package.json");
+  for (const dir of createRequire(join(from, 'noop.js')).resolve.paths(name) ?? []) {
+    if (within !== undefined && !dir.startsWith(within + '/')) continue;
+    const manifest = join(dir, name, 'package.json');
     if (existsSync(manifest)) return realpathSync(dirname(manifest));
   }
   return null;
@@ -92,7 +93,7 @@ function findInTree(name: string, root: string, from: string[], within: string, 
     for (const pkg of level) {
       const direct = findPackage(name, pkg, within);
       if (direct) return direct;
-      const manifest = JSON.parse(readFileSync(join(pkg, "package.json"), "utf8"));
+      const manifest = JSON.parse(readFileSync(join(pkg, 'package.json'), 'utf8'));
       for (const dep of Object.keys(manifest.dependencies ?? {})) {
         const found = findPackage(dep, pkg, within);
         if (found && !seen.has(found)) {
@@ -130,51 +131,60 @@ export function installRelease(
   checkout: string,
   { from, jest = false, sentryTests = false }: { from: string[]; jest?: boolean; sentryTests?: boolean },
 ): InstalledRelease {
-  const store = join(checkout, "node_modules/.ctrl-dom/node_modules");
+  const store = join(checkout, 'node_modules/.ctrl-dom/node_modules');
   rmSync(dirname(store), { recursive: true, force: true });
-  const names: ReleaseName[] = ["@ctrl/dom"];
-  if (jest) names.push("@ctrl/dom-jest-environment");
-  if (sentryTests) names.push("@ctrl/sentry-tests");
+  const names: ReleaseName[] = ['@ctrl/dom'];
+  if (jest) names.push('@ctrl/dom-jest-environment');
+  if (sentryTests) names.push('@ctrl/sentry-tests');
   for (const name of names) {
-    mkdirSync(dirname(join(store, name)), { recursive: true });
-    // A copy-on-write clone where the filesystem supports it (APFS, Btrfs), else a copy.
-    cpSync(join(repo, RELEASES[name]), join(store, name), { recursive: true, mode: constants.COPYFILE_FICLONE });
+    const src = join(repo, RELEASES[name]);
+    const dst = join(store, name);
+    mkdirSync(dst, { recursive: true });
+    const pkg = JSON.parse(readFileSync(join(src, 'package.json'), 'utf8'));
+    for (const entry of pkg.files ?? ['dist']) {
+      const from = join(src, entry);
+      if (existsSync(from)) cpSync(from, join(dst, entry), { recursive: true, mode: constants.COPYFILE_FICLONE });
+    }
+    for (const field of ['main', 'types', 'exports'] as const) {
+      if (pkg.publishConfig?.[field] !== undefined) pkg[field] = pkg.publishConfig[field];
+    }
+    writeFileSync(join(dst, 'package.json'), `${JSON.stringify(pkg, null, 2)}\n`);
   }
 
   const links: Record<string, string> = {};
   const lookup = [...from];
   if (jest) {
-    const jestEnvironmentNode = findInTree("jest-environment-node", "jest", from, checkout);
+    const jestEnvironmentNode = findInTree('jest-environment-node', 'jest', from, checkout);
     if (jestEnvironmentNode === null) throw new Error(`jest-environment-node is not installed in ${checkout}`);
     lookup.push(jestEnvironmentNode);
   }
   for (const name of names) {
-    const manifest = JSON.parse(readFileSync(join(store, name, "package.json"), "utf8"));
+    const manifest = JSON.parse(readFileSync(join(store, name, 'package.json'), 'utf8'));
     const optional = new Set(
       Object.entries(manifest.peerDependenciesMeta ?? {})
         .filter(([, meta]) => (meta as { optional?: boolean }).optional)
         .map(([dep]) => dep),
     );
-    const wanted: Array<[string, "dependency" | "peer"]> = [
-      ...Object.keys(manifest.dependencies ?? {}).map((dep): [string, "dependency"] => [dep, "dependency"]),
-      ...Object.keys(manifest.peerDependencies ?? {}).map((dep): [string, "peer"] => [dep, "peer"]),
+    const wanted: Array<[string, 'dependency' | 'peer']> = [
+      ...Object.keys(manifest.dependencies ?? {}).map((dep): [string, 'dependency'] => [dep, 'dependency']),
+      ...Object.keys(manifest.peerDependencies ?? {}).map((dep): [string, 'peer'] => [dep, 'peer']),
     ];
     for (const [dep, kind] of wanted) {
       // Type packages are for editors; nothing loads them at run time.
-      if (dep in RELEASES || dep in links || dep.startsWith("@types/")) continue;
+      if (dep in RELEASES || dep in links || dep.startsWith('@types/')) continue;
       let target: string | null = null;
       for (const dir of lookup) if ((target = findPackage(dep, dir, checkout))) break;
       if (target === null) {
         // @ctrl/dom's own dependencies are bundled into it (nothing imports them), so one the
         // checkout lacks stays missing; Jest's packages the environment imports must be there.
-        if (dep === "react" || dep === "react-dom" || (kind === "dependency" && name !== "@ctrl/dom"))
-          throw new Error(`${name}: ${dep} is not installed in ${checkout} (looked from ${lookup.join(", ")})`);
-        if (kind === "peer" && !optional.has(dep))
+        if (dep === 'react' || dep === 'react-dom' || (kind === 'dependency' && name !== '@ctrl/dom'))
+          throw new Error(`${name}: ${dep} is not installed in ${checkout} (looked from ${lookup.join(', ')})`);
+        if (kind === 'peer' && !optional.has(dep))
           console.warn(`warning: ${name} peer ${dep} is not installed in ${checkout}`);
         continue;
       }
       mkdirSync(dirname(join(store, dep)), { recursive: true });
-      symlinkSync(target, join(store, dep), "dir");
+      symlinkSync(target, join(store, dep), 'dir');
       links[dep] = target;
     }
   }
@@ -182,27 +192,27 @@ export function installRelease(
   // The names the checkout resolves: node_modules/@ctrl/<name> -> the copies above. A link an
   // earlier install made for a package not installed now would dangle: remove it.
   for (const name of Object.keys(RELEASES) as ReleaseName[]) {
-    const link = join(checkout, "node_modules", name);
+    const link = join(checkout, 'node_modules', name);
     if (!names.includes(name) && lstatSync(link, { throwIfNoEntry: false })?.isSymbolicLink())
-      if (readlinkSync(link).includes(".ctrl-dom")) rmSync(link);
+      if (readlinkSync(link).includes('.ctrl-dom')) rmSync(link);
   }
   for (const name of names) {
-    const link = join(checkout, "node_modules", name);
+    const link = join(checkout, 'node_modules', name);
     mkdirSync(dirname(link), { recursive: true });
     rmSync(link, { recursive: true, force: true });
-    symlinkSync(relative(dirname(link), join(store, name)), link, "dir");
+    symlinkSync(relative(dirname(link), join(store, name)), link, 'dir');
   }
   return {
-    dom: realpathSync(join(store, "@ctrl/dom")),
-    ...(jest ? { jestEnvironment: realpathSync(join(store, "@ctrl/dom-jest-environment")) } : {}),
-    ...(sentryTests ? { sentryTests: realpathSync(join(store, "@ctrl/sentry-tests")) } : {}),
+    dom: realpathSync(join(store, '@ctrl/dom')),
+    ...(jest ? { jestEnvironment: realpathSync(join(store, '@ctrl/dom-jest-environment')) } : {}),
+    ...(sentryTests ? { sentryTests: realpathSync(join(store, '@ctrl/sentry-tests')) } : {}),
     links,
   };
 }
 
 /** One line for a run report: which tree the installed bundles were built from. */
 export function describeRelease(): string {
-  const git = (args: string[]): string => spawnSync("git", args, { cwd: repo, encoding: "utf8" }).stdout?.trim() ?? "";
-  const dirty = git(["status", "--porcelain", "--", "packages", "scripts", "package.json"]) !== "";
-  return `@ctrl/dom built from ${git(["rev-parse", "--short", "HEAD"])}${dirty ? " plus uncommitted changes" : ""}`;
+  const git = (args: string[]): string => spawnSync('git', args, { cwd: repo, encoding: 'utf8' }).stdout?.trim() ?? '';
+  const dirty = git(['status', '--porcelain', '--', 'packages', 'scripts', 'package.json']) !== '';
+  return `@ctrl/dom built from ${git(['rev-parse', '--short', 'HEAD'])}${dirty ? ' plus uncommitted changes' : ''}`;
 }

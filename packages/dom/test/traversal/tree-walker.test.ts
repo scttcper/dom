@@ -14,18 +14,18 @@
  *     https://dom.spec.whatwg.org/#nodeiterator-pointer-before-reference,
  *     https://dom.spec.whatwg.org/#concept-nodeiterator-traverse
  */
-import { describe, expect, onTestFinished, test, vi } from "vitest";
+import { describe, expect, onTestFinished, test, vi } from 'vitest';
 import {
   describeNode,
   differential,
   makeCtrlDomWindow,
   makeJsdomWindow,
   type AnyWindow,
-} from "../../../../tests/compat/src/harness.ts";
+} from '../../../../tests/compat/src/harness.ts';
 
 const windows = [
-  ["ctrl-dom", makeCtrlDomWindow],
-  ["jsdom", makeJsdomWindow],
+  ['ctrl-dom', makeCtrlDomWindow],
+  ['jsdom', makeJsdomWindow],
 ] as const;
 
 // root ─ a ─ a1, a2(text)
@@ -37,14 +37,14 @@ const BODY =
 
 function setup(w: AnyWindow) {
   w.document.body.innerHTML = BODY;
-  return w.document.getElementById("root");
+  return w.document.getElementById('root');
 }
 
 /** Accept everything except #skip (SKIP: its children are still visited) and #reject (REJECT: subtree pruned). */
 const filterFor = (w: AnyWindow) => (node: AnyWindow) =>
-  node.id === "skip"
+  node.id === 'skip'
     ? w.NodeFilter.FILTER_SKIP
-    : node.id === "reject"
+    : node.id === 'reject'
       ? w.NodeFilter.FILTER_REJECT
       : w.NodeFilter.FILTER_ACCEPT;
 
@@ -54,8 +54,8 @@ const walk = (step: () => AnyWindow) => {
   return out;
 };
 
-describe("filter — https://dom.spec.whatwg.org/#concept-node-filter", () => {
-  differential("steps 3–4: whatToShow is checked first, so the callback never sees nodes it hides", (w) => {
+describe('filter — https://dom.spec.whatwg.org/#concept-node-filter', () => {
+  differential('steps 3–4: whatToShow is checked first, so the callback never sees nodes it hides', (w) => {
     const root = setup(w);
     const seen: string[] = [];
     const tw = w.document.createTreeWalker(root, w.NodeFilter.SHOW_TEXT, (n: AnyWindow) => {
@@ -87,13 +87,13 @@ describe("filter — https://dom.spec.whatwg.org/#concept-node-filter", () => {
     },
   );
 
-  test.each(windows)("%s: step 2 makes re-entrant traversal throw InvalidStateError", (_name, makeWindow) => {
+  test.each(windows)('%s: step 2 makes re-entrant traversal throw InvalidStateError', (_name, makeWindow) => {
     const w = makeWindow();
     onTestFinished(() => w.close());
     const filter = vi
       .fn(() => w.NodeFilter.FILTER_ACCEPT)
       .mockImplementationOnce(() => {
-        expect(() => tw.nextNode()).toThrow(expect.objectContaining({ name: "InvalidStateError" }));
+        expect(() => tw.nextNode()).toThrow(expect.objectContaining({ name: 'InvalidStateError' }));
         return w.NodeFilter.FILTER_ACCEPT;
       });
     const tw = w.document.createTreeWalker(setup(w), w.NodeFilter.SHOW_ELEMENT, filter);
@@ -101,17 +101,17 @@ describe("filter — https://dom.spec.whatwg.org/#concept-node-filter", () => {
     expect(filter).toHaveBeenCalled();
   });
 
-  test.each(windows)("%s: step 9 clears the active flag after a filter throws", (_name, makeWindow) => {
+  test.each(windows)('%s: step 9 clears the active flag after a filter throws', (_name, makeWindow) => {
     const w = makeWindow();
     onTestFinished(() => w.close());
     const tw = w.document.createTreeWalker(setup(w), w.NodeFilter.SHOW_ELEMENT, () => {
-      throw new Error("boom");
+      throw new Error('boom');
     });
-    expect(() => tw.nextNode()).toThrow(expect.objectContaining({ message: "boom" }));
-    expect(() => tw.nextNode()).toThrow(expect.objectContaining({ message: "boom" }));
+    expect(() => tw.nextNode()).toThrow(expect.objectContaining({ message: 'boom' }));
+    expect(() => tw.nextNode()).toThrow(expect.objectContaining({ message: 'boom' }));
   });
 
-  differential("whatToShow is an unsigned long: SHOW_ALL is 0xFFFFFFFF and -1 converts to it", (w) => {
+  differential('whatToShow is an unsigned long: SHOW_ALL is 0xFFFFFFFF and -1 converts to it', (w) => {
     const root = setup(w);
     return [
       w.document.createTreeWalker(root).whatToShow,
@@ -121,7 +121,7 @@ describe("filter — https://dom.spec.whatwg.org/#concept-node-filter", () => {
   });
 });
 
-describe("TreeWalker — https://dom.spec.whatwg.org/#interface-treewalker", () => {
+describe('TreeWalker — https://dom.spec.whatwg.org/#interface-treewalker', () => {
   differential(
     "nextNode: preorder; SKIP descends into the node's children, REJECT prunes the subtree (https://dom.spec.whatwg.org/#dom-treewalker-nextnode)",
     (w) => {
@@ -132,36 +132,36 @@ describe("TreeWalker — https://dom.spec.whatwg.org/#interface-treewalker", () 
   );
 
   differential(
-    "previousNode: reverse preorder down to (but never past) the root (https://dom.spec.whatwg.org/#dom-treewalker-previousnode)",
+    'previousNode: reverse preorder down to (but never past) the root (https://dom.spec.whatwg.org/#dom-treewalker-previousnode)',
     (w) => {
       const root = setup(w);
       const tw = w.document.createTreeWalker(root, w.NodeFilter.SHOW_ELEMENT, filterFor(w));
-      tw.currentNode = w.document.getElementById("c");
+      tw.currentNode = w.document.getElementById('c');
       return walk(() => tw.previousNode());
     },
   );
 
   differential(
-    "parentNode: the nearest accepted ancestor inside root; never above root (https://dom.spec.whatwg.org/#dom-treewalker-parentnode)",
+    'parentNode: the nearest accepted ancestor inside root; never above root (https://dom.spec.whatwg.org/#dom-treewalker-parentnode)',
     (w) => {
       const root = setup(w);
       const tw = w.document.createTreeWalker(root, w.NodeFilter.SHOW_ELEMENT, filterFor(w));
-      tw.currentNode = w.document.getElementById("s1");
+      tw.currentNode = w.document.getElementById('s1');
       return walk(() => tw.parentNode());
     },
   );
 
   differential(
-    "firstChild / lastChild: SKIP is transparent, REJECT is not entered (https://dom.spec.whatwg.org/#concept-traverse-children)",
+    'firstChild / lastChild: SKIP is transparent, REJECT is not entered (https://dom.spec.whatwg.org/#concept-traverse-children)',
     (w) => {
       const root = setup(w);
       const tw = w.document.createTreeWalker(root, w.NodeFilter.SHOW_ELEMENT, (n: AnyWindow) =>
-        n.id === "a" || n.id === "c" ? w.NodeFilter.FILTER_SKIP : n.id === "reject" ? w.NodeFilter.FILTER_REJECT : 1,
+        n.id === 'a' || n.id === 'c' ? w.NodeFilter.FILTER_SKIP : n.id === 'reject' ? w.NodeFilter.FILTER_REJECT : 1,
       );
       const first = describeNode(tw.firstChild());
       tw.currentNode = root;
       const last = describeNode(tw.lastChild());
-      tw.currentNode = w.document.getElementById("r1");
+      tw.currentNode = w.document.getElementById('r1');
       const fromRejected = describeNode(tw.firstChild());
       return { first, last, fromRejected, current: describeNode(tw.currentNode) };
     },
@@ -172,7 +172,7 @@ describe("TreeWalker — https://dom.spec.whatwg.org/#interface-treewalker", () 
     (w) => {
       const root = setup(w);
       const tw = w.document.createTreeWalker(root, w.NodeFilter.SHOW_ELEMENT, filterFor(w));
-      tw.currentNode = w.document.getElementById("a");
+      tw.currentNode = w.document.getElementById('a');
       const forward = walk(() => tw.nextSibling());
       const back = walk(() => tw.previousSibling());
       tw.currentNode = root;
@@ -180,24 +180,24 @@ describe("TreeWalker — https://dom.spec.whatwg.org/#interface-treewalker", () 
     },
   );
 
-  differential("currentNode can be set anywhere, even outside root; traversal then continues from there", (w) => {
+  differential('currentNode can be set anywhere, even outside root; traversal then continues from there', (w) => {
     const root = setup(w);
     const tw = w.document.createTreeWalker(root, w.NodeFilter.SHOW_ELEMENT);
     tw.currentNode = w.document.body;
     return describeNode(tw.nextNode());
   });
 
-  test.each(windows)("%s: assigning null to currentNode throws TypeError", (_name, makeWindow) => {
+  test.each(windows)('%s: assigning null to currentNode throws TypeError', (_name, makeWindow) => {
     const w = makeWindow();
     onTestFinished(() => w.close());
     const tw = w.document.createTreeWalker(setup(w), w.NodeFilter.SHOW_ELEMENT);
-    expect(() => (tw.currentNode = null)).toThrow(expect.objectContaining({ name: "TypeError" }));
+    expect(() => (tw.currentNode = null)).toThrow(expect.objectContaining({ name: 'TypeError' }));
   });
 });
 
-describe("NodeIterator — https://dom.spec.whatwg.org/#concept-nodeiterator-traverse", () => {
+describe('NodeIterator — https://dom.spec.whatwg.org/#concept-nodeiterator-traverse', () => {
   differential(
-    "nextNode / previousNode move the reference and pointerBeforeReference flag; REJECT behaves like SKIP (https://dom.spec.whatwg.org/#nodeiterator-reference)",
+    'nextNode / previousNode move the reference and pointerBeforeReference flag; REJECT behaves like SKIP (https://dom.spec.whatwg.org/#nodeiterator-reference)',
     (w) => {
       const root = setup(w);
       const it = w.document.createNodeIterator(root, w.NodeFilter.SHOW_ELEMENT, filterFor(w));
@@ -211,34 +211,34 @@ describe("NodeIterator — https://dom.spec.whatwg.org/#concept-nodeiterator-tra
   );
 
   differential(
-    "pre-removing steps: removing the reference node moves it to the next node when the pointer is before it (https://dom.spec.whatwg.org/#nodeiterator-pre-removing-steps)",
+    'pre-removing steps: removing the reference node moves it to the next node when the pointer is before it (https://dom.spec.whatwg.org/#nodeiterator-pre-removing-steps)',
     (w) => {
       const root = setup(w);
       const it = w.document.createNodeIterator(root, w.NodeFilter.SHOW_ELEMENT);
       it.nextNode();
       it.nextNode(); // reference #a, pointer after
       it.previousNode(); // reference #a, pointer before
-      w.document.getElementById("a").remove();
+      w.document.getElementById('a').remove();
       return [describeNode(it.referenceNode), it.pointerBeforeReferenceNode, describeNode(it.nextNode())];
     },
   );
 
   differential(
-    "pre-removing steps: with the pointer after the reference, removal moves it to the preceding node",
+    'pre-removing steps: with the pointer after the reference, removal moves it to the preceding node',
     (w) => {
       const root = setup(w);
       const it = w.document.createNodeIterator(root, w.NodeFilter.SHOW_ELEMENT);
       it.nextNode();
       it.nextNode();
       it.nextNode(); // reference #a1
-      w.document.getElementById("a").remove();
+      w.document.getElementById('a').remove();
       return [describeNode(it.referenceNode), it.pointerBeforeReferenceNode, describeNode(it.nextNode())];
     },
   );
 
-  differential("pre-removing steps 1–2: removing the root or a node outside it leaves the iterator alone", (w) => {
+  differential('pre-removing steps 1–2: removing the root or a node outside it leaves the iterator alone', (w) => {
     const root = setup(w);
-    const it = w.document.createNodeIterator(w.document.getElementById("a"), w.NodeFilter.SHOW_ELEMENT);
+    const it = w.document.createNodeIterator(w.document.getElementById('a'), w.NodeFilter.SHOW_ELEMENT);
     it.nextNode();
     const reference = it.nextNode();
     const position = () => [
@@ -246,7 +246,7 @@ describe("NodeIterator — https://dom.spec.whatwg.org/#concept-nodeiterator-tra
       describeNode(it.referenceNode),
       it.pointerBeforeReferenceNode,
     ];
-    w.document.getElementById("c").remove();
+    w.document.getElementById('c').remove();
     const afterSiblingRemoval = position();
     root.remove();
     const afterAncestorRemoval = position();
@@ -255,7 +255,7 @@ describe("NodeIterator — https://dom.spec.whatwg.org/#concept-nodeiterator-tra
   });
 
   differential(
-    "detach does nothing: the iterator keeps working afterwards (https://dom.spec.whatwg.org/#dom-nodeiterator-detach)",
+    'detach does nothing: the iterator keeps working afterwards (https://dom.spec.whatwg.org/#dom-nodeiterator-detach)',
     (w) => {
       const root = setup(w);
       const it = w.document.createNodeIterator(root, w.NodeFilter.SHOW_ELEMENT);
@@ -265,7 +265,7 @@ describe("NodeIterator — https://dom.spec.whatwg.org/#concept-nodeiterator-tra
   );
 
   differential(
-    "createNodeIterator / createTreeWalker defaults: SHOW_ALL and a null filter (https://dom.spec.whatwg.org/#dom-document-createnodeiterator)",
+    'createNodeIterator / createTreeWalker defaults: SHOW_ALL and a null filter (https://dom.spec.whatwg.org/#dom-document-createnodeiterator)',
     (w) => {
       const root = setup(w);
       const it = w.document.createNodeIterator(root);
@@ -278,9 +278,9 @@ describe("NodeIterator — https://dom.spec.whatwg.org/#concept-nodeiterator-tra
     },
   );
 
-  test.each(windows)("%s: createTreeWalker without a root throws TypeError", (_name, makeWindow) => {
+  test.each(windows)('%s: createTreeWalker without a root throws TypeError', (_name, makeWindow) => {
     const w = makeWindow();
     onTestFinished(() => w.close());
-    expect(() => w.document.createTreeWalker()).toThrow(expect.objectContaining({ name: "TypeError" }));
+    expect(() => w.document.createTreeWalker()).toThrow(expect.objectContaining({ name: 'TypeError' }));
   });
 });

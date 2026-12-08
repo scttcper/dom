@@ -14,8 +14,8 @@
  * host realm's real timers raced user-event's waits on the file's virtual clock (Sentry's
  * CollapsibleContent "fires onToggle" saw no `toggle` after `await user.click()`).
  */
-import { afterEach, describe, expect, test } from "vitest";
-import { createWindow, installGlobals, type Window } from "@ctrl/dom";
+import { afterEach, describe, expect, test } from 'vitest';
+import { createWindow, installGlobals, type Window } from '@ctrl/dom';
 
 type Pending = { fn: () => void; cleared: boolean };
 
@@ -55,43 +55,43 @@ function setup() {
   return { ...fake, window, document: window.document as any };
 }
 
-describe("queue an element task — https://html.spec.whatwg.org/#queue-an-element-task", () => {
+describe('queue an element task — https://html.spec.whatwg.org/#queue-an-element-task', () => {
   test("<details> toggle is scheduled through the window's global's setTimeout", () => {
     const { pending, flush, document } = setup();
-    document.body.innerHTML = "<details><summary>s</summary>body</details>";
-    const details = document.querySelector("details");
+    document.body.innerHTML = '<details><summary>s</summary>body</details>';
+    const details = document.querySelector('details');
     const seen: string[] = [];
-    details.addEventListener("toggle", (e: { newState: string }) => seen.push(e.newState));
-    details.querySelector("summary").click();
+    details.addEventListener('toggle', (e: { newState: string }) => seen.push(e.newState));
+    details.querySelector('summary').click();
     expect(details.open).toBe(true);
     expect(seen).toEqual([]);
     expect(pending.length).toBe(1);
     flush();
-    expect(seen).toEqual(["open"]);
+    expect(seen).toEqual(['open']);
   });
 
-  test("popover toggle and dialog close are scheduled the same way", () => {
+  test('popover toggle and dialog close are scheduled the same way', () => {
     const { pending, flush, document } = setup();
-    document.body.innerHTML = "<div popover id=p>p</div><dialog id=d open>d</dialog>";
+    document.body.innerHTML = '<div popover id=p>p</div><dialog id=d open>d</dialog>';
     const seen: string[] = [];
-    const p = document.getElementById("p");
-    const d = document.getElementById("d");
-    p.addEventListener("toggle", (e: { newState: string }) => seen.push(`popover ${e.newState}`));
-    d.addEventListener("close", () => seen.push("dialog close"));
+    const p = document.getElementById('p');
+    const d = document.getElementById('d');
+    p.addEventListener('toggle', (e: { newState: string }) => seen.push(`popover ${e.newState}`));
+    d.addEventListener('close', () => seen.push('dialog close'));
     p.showPopover();
     d.close();
     expect(seen).toEqual([]);
     expect(pending.length).toBeGreaterThanOrEqual(2);
     flush();
-    expect(seen).toEqual(["popover open", "dialog close"]);
+    expect(seen).toEqual(['popover open', 'dialog close']);
   });
 
-  test("window.close() cancels pending element tasks — https://html.spec.whatwg.org/#close-a-browsing-context", () => {
+  test('window.close() cancels pending element tasks — https://html.spec.whatwg.org/#close-a-browsing-context', () => {
     const { pending, flush, window, document } = setup();
-    document.body.innerHTML = "<details><summary>s</summary>body</details>";
-    const details = document.querySelector("details");
+    document.body.innerHTML = '<details><summary>s</summary>body</details>';
+    const details = document.querySelector('details');
     let fired = false;
-    details.addEventListener("toggle", () => (fired = true));
+    details.addEventListener('toggle', () => (fired = true));
     details.open = true;
     expect(pending).toHaveLength(1);
     const [task] = pending;

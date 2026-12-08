@@ -10,7 +10,7 @@
 // lazily: CR, CRLF and FF count as one newline wherever newlines matter, and U+0000 /
 // surrogates are replaced with U+FFFD only in decoded token values.
 
-import { asciiLowercase } from "../nodes/attributes.ts";
+import { asciiLowercase } from '../nodes/attributes.ts';
 
 export const TK_EOF = 0;
 export const TK_IDENT = 1;
@@ -38,7 +38,7 @@ export const TK_RPAREN = 22;
 export const TK_LBRACE = 23;
 export const TK_RBRACE = 24;
 
-const REPLACEMENT = "�";
+const REPLACEMENT = '�';
 
 function isNewline(c: number): boolean {
   return c === 0x0a || c === 0x0d || c === 0x0c;
@@ -117,12 +117,12 @@ export class CSSTokenizer {
     this.type = TK_EOF;
     this.start = 0;
     this.end = 0;
-    this.value = "";
+    this.value = '';
     this.num = 0;
     this.isInteger = true;
-    this.unit = "";
+    this.unit = '';
     this.hashId = false;
-    this.sign = "";
+    this.sign = '';
     this.comments = 0;
   }
 
@@ -207,7 +207,7 @@ export class CSSTokenizer {
     }
     if (!this.validEscape(this.pos) && this.code(this.pos) !== 0) return this.src.slice(start, this.pos);
     // Slow path: copy each run of plain ident code points with one slice, not one per character.
-    let out = "";
+    let out = '';
     let run = start;
     while (this.pos < this.len) {
       const c = this.src.charCodeAt(this.pos);
@@ -231,9 +231,9 @@ export class CSSTokenizer {
     const start = this.pos;
     let integer = true;
     let c = this.code(this.pos);
-    this.sign = "";
+    this.sign = '';
     if (c === 0x2b || c === 0x2d) {
-      this.sign = c === 0x2b ? "+" : "-";
+      this.sign = c === 0x2b ? '+' : '-';
       this.pos++;
     }
     while (isDigit(this.code(this.pos))) this.pos++;
@@ -337,14 +337,14 @@ export class CSSTokenizer {
         this.consumeEscape();
       } else this.pos++;
     }
-    this.value = "";
+    this.value = '';
     return TK_BAD_URL;
   }
 
   /** https://drafts.csswg.org/css-syntax-3/#consume-url-token — `this.pos` is past "url(". */
   consumeUrl(): number {
     while (isWhitespace(this.code(this.pos))) this.pos++;
-    let out = "";
+    let out = '';
     while (true) {
       if (this.pos >= this.len) {
         this.value = out;
@@ -397,7 +397,7 @@ export class CSSTokenizer {
     this.value = name;
     if (this.code(this.pos) === 0x28) {
       this.pos++;
-      if (name.length === 3 && asciiLower3(name) === "url") {
+      if (name.length === 3 && asciiLower3(name) === 'url') {
         // Look past whitespace for a quote: url("x") is a function token.
         let p = this.pos;
         while (isWhitespace(this.code(p)) && isWhitespace(this.code(p + 1))) p++;
@@ -415,7 +415,7 @@ export class CSSTokenizer {
   /** https://drafts.csswg.org/css-syntax-3/#consume-comments */
   skipComments(): void {
     while (this.code(this.pos) === 0x2f && this.code(this.pos + 1) === 0x2a) {
-      const close = this.src.indexOf("*/", this.pos + 2);
+      const close = this.src.indexOf('*/', this.pos + 2);
       this.pos = close === -1 ? this.len : close + 2;
       if (close === -1) this.unclosedComment = true;
       this.comments++;
@@ -426,7 +426,7 @@ export class CSSTokenizer {
   next(): number {
     this.skipComments();
     this.start = this.pos;
-    this.value = "";
+    this.value = '';
     const t = this.consumeToken();
     this.type = t;
     this.end = this.pos;

@@ -27,15 +27,15 @@
 // Everything else (length, item, namedItem, indexed access, iteration) goes through
 // `_snapshot()`.
 
-import { cachedSnapshot, storeSnapshot } from "../nodes/derived.ts";
-import { ELEMENT_NODE, HTML_NS } from "../nodes/constants.ts";
-import type { Element } from "../nodes/Element.ts";
-import type { NodeImpl } from "../nodes/NodeImpl.ts";
-import { attr } from "../nodes/attributes.ts";
-import { nextElementInTree } from "../nodes/traverse.ts";
-import { ensureIndexGetters, indexGetterTable, isArrayIndex, type IndexGetterTable } from "./indexed.ts";
-import { CollectionIterator, defineCollectionIterator, iterableTarget } from "./iterator.ts";
-import { $coll, $impl, $items, $treeVersion, $version } from "../keys.ts";
+import { cachedSnapshot, storeSnapshot } from '../nodes/derived.ts';
+import { ELEMENT_NODE, HTML_NS } from '../nodes/constants.ts';
+import type { Element } from '../nodes/Element.ts';
+import type { NodeImpl } from '../nodes/NodeImpl.ts';
+import { attr } from '../nodes/attributes.ts';
+import { nextElementInTree } from '../nodes/traverse.ts';
+import { ensureIndexGetters, indexGetterTable, isArrayIndex, type IndexGetterTable } from './indexed.ts';
+import { CollectionIterator, defineCollectionIterator, iterableTarget } from './iterator.ts';
+import { $coll, $impl, $items, $treeVersion, $version } from '../keys.ts';
 
 export type ElementFilter = (el: NodeImpl) => boolean;
 
@@ -146,12 +146,12 @@ export class HTMLCollection {
   /** https://dom.spec.whatwg.org/#dom-htmlcollection-nameditem-key */
   namedItem(key: string): Element | null {
     const name = String(key);
-    if (name === "") return null;
+    if (name === '') return null;
     const items = this._snapshot();
     for (let i = 0; i < items.length; i++) {
       const impl = items[i][$impl];
       if (impl.id === name) return items[i];
-      if (impl.ns === HTML_NS && attr(impl, "name") === name) return items[i];
+      if (impl.ns === HTML_NS && attr(impl, 'name') === name) return items[i];
     }
     return null;
   }
@@ -162,10 +162,10 @@ export class HTMLCollection {
     const items = this._snapshot();
     for (let i = 0; i < items.length; i++) {
       const impl = items[i][$impl];
-      if (impl.id !== "" && !names.includes(impl.id)) names.push(impl.id);
+      if (impl.id !== '' && !names.includes(impl.id)) names.push(impl.id);
       if (impl.ns === HTML_NS) {
-        const n = attr(impl, "name");
-        if (n !== null && n !== "" && !names.includes(n)) names.push(n);
+        const n = attr(impl, 'name');
+        if (n !== null && n !== '' && !names.includes(n)) names.push(n);
       }
     }
     return names;
@@ -212,17 +212,17 @@ const namedProperties: ProxyHandler<HTMLCollection> = {
   get(target, key) {
     // One chain walk for members and index getters (the common reads); only an undefined
     // result needs `in` to tell an absent key, which may be a name, from a member that is undefined.
-    const value = key === "length" ? target.length : target[key as keyof HTMLCollection];
-    if (value !== undefined || typeof key === "symbol" || key in target) return value;
+    const value = key === 'length' ? target.length : target[key as keyof HTMLCollection];
+    if (value !== undefined || typeof key === 'symbol' || key in target) return value;
     // A large index can arrive before any snapshot has installed its prototype getter.
     if (isArrayIndex(key)) return target.item(Number(key)) ?? undefined;
     return target.namedItem(key) ?? undefined;
   },
   has(target, key) {
-    if (typeof key === "string" && !(key in target)) {
+    if (typeof key === 'string' && !(key in target)) {
       return isArrayIndex(key) ? Number(key) < target.length : target.namedItem(key) !== null;
     }
-    if (typeof key === "string" && isArrayIndex(key)) return Number(key) < target.length;
+    if (typeof key === 'string' && isArrayIndex(key)) return Number(key) < target.length;
     return Reflect.has(target, key);
   },
   ownKeys(target) {
@@ -234,7 +234,7 @@ const namedProperties: ProxyHandler<HTMLCollection> = {
     return keys;
   },
   getOwnPropertyDescriptor(target, key) {
-    if (typeof key === "string") {
+    if (typeof key === 'string') {
       if (isArrayIndex(key)) {
         const item = target.item(Number(key));
         return item === null ? undefined : { value: item, writable: false, enumerable: true, configurable: true };
@@ -247,16 +247,16 @@ const namedProperties: ProxyHandler<HTMLCollection> = {
     return Reflect.getOwnPropertyDescriptor(target, key);
   },
   set(target, key, value) {
-    if (typeof key === "string" && (isArrayIndex(key) || target.namedItem(key) !== null)) return false;
+    if (typeof key === 'string' && (isArrayIndex(key) || target.namedItem(key) !== null)) return false;
     return Reflect.set(target, key, value, target);
   },
   defineProperty(target, key, descriptor) {
-    if (typeof key === "string" && (isArrayIndex(key) || target.namedItem(key) !== null)) return false;
+    if (typeof key === 'string' && (isArrayIndex(key) || target.namedItem(key) !== null)) return false;
     return Reflect.defineProperty(target, key, descriptor);
   },
   deleteProperty(target, key) {
-    if (typeof key === "string" && isArrayIndex(key)) return Number(key) >= target.length;
-    if (typeof key === "string" && !(key in target) && target.namedItem(key) !== null) return false;
+    if (typeof key === 'string' && isArrayIndex(key)) return Number(key) >= target.length;
+    if (typeof key === 'string' && !(key in target) && target.namedItem(key) !== null) return false;
     return Reflect.deleteProperty(target, key);
   },
 };

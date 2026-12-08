@@ -20,11 +20,11 @@
  *       https://html.spec.whatwg.org/#close-a-browsing-context
  * Owner: window (timers) + jest-environment (teardown).
  */
-import { expect, test } from "vitest";
-import { differential } from "./engines.ts";
+import { expect, test } from 'vitest';
+import { differential } from './engines.ts';
 
-differential("window timers after window.close()", (make) => {
-  test("pending setTimeout/setInterval callbacks never run once the window is closed", async () => {
+differential('window timers after window.close()', (make) => {
+  test('pending setTimeout/setInterval callbacks never run once the window is closed', async () => {
     const window = make();
     let fired = 0;
     window.setTimeout(() => fired++, 10);

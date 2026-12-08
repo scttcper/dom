@@ -12,7 +12,7 @@
 // block, declarations and nested rules may be interleaved; an item that fails to parse as a
 // declaration is re-parsed as a nested qualified rule.
 
-import { asciiLowercase } from "../nodes/attributes.ts";
+import { asciiLowercase } from '../nodes/attributes.ts';
 import {
   CSSTokenizer,
   TK_AT_KEYWORD,
@@ -31,7 +31,7 @@ import {
   TK_RPAREN,
   TK_SEMICOLON,
   TK_WHITESPACE,
-} from "./tokenizer.ts";
+} from './tokenizer.ts';
 
 export const RULE_QUALIFIED = 1;
 export const RULE_AT = 2;
@@ -179,7 +179,7 @@ export function flatBlockEnd(src: string, from: number): number {
       }
       case 0x2f: // /
         if (src.charCodeAt(i + 1) === 0x2a) {
-          const close = src.indexOf("*/", i + 2);
+          const close = src.indexOf('*/', i + 2);
           if (close === -1) return -1;
           i = close + 1;
         }
@@ -205,15 +205,15 @@ function closerFor(t: number): number {
 /** Removes comments from a source slice by re-tokenizing it (only called when the range contained comments). */
 export function stripComments(text: string): string {
   const t = new CSSTokenizer(text);
-  let out = "";
+  let out = '';
   let prevEnd = 0;
   let type = t.next();
   while (type !== TK_EOF) {
     // Two adjacent tokens that were separated only by a comment keep a separator so they do not merge.
-    if (t.start !== prevEnd && out !== "" && t.type !== TK_WHITESPACE && !out.endsWith(" ")) {
+    if (t.start !== prevEnd && out !== '' && t.type !== TK_WHITESPACE && !out.endsWith(' ')) {
       const prevChar = out.charCodeAt(out.length - 1);
       const nextChar = text.charCodeAt(t.start);
-      if (needsSeparator(prevChar, nextChar)) out += "/**/";
+      if (needsSeparator(prevChar, nextChar)) out += '/**/';
     }
     out += text.slice(t.start, t.end);
     prevEnd = t.end;
@@ -330,7 +330,7 @@ export class CSSParser {
   /** Slice of the source with comments removed when the range contained any. */
   text(start: number, end: number, commentsBefore: number): string {
     const s = this.src.slice(start, end);
-    if (this.t.comments !== commentsBefore && s.indexOf("/*") !== -1) return stripComments(s);
+    if (this.t.comments !== commentsBefore && s.indexOf('/*') !== -1) return stripComments(s);
     return s;
   }
 
@@ -366,7 +366,7 @@ export class CSSParser {
         return new RawRule(
           RULE_AT,
           name,
-          preludeStart === -1 ? "" : this.text(preludeStart, preludeEnd, commentsBefore),
+          preludeStart === -1 ? '' : this.text(preludeStart, preludeEnd, commentsBefore),
           false,
         );
       }
@@ -376,7 +376,7 @@ export class CSSParser {
           return new RawRule(
             RULE_AT,
             name,
-            preludeStart === -1 ? "" : this.text(preludeStart, preludeEnd, commentsBefore),
+            preludeStart === -1 ? '' : this.text(preludeStart, preludeEnd, commentsBefore),
             false,
           );
         }
@@ -388,7 +388,7 @@ export class CSSParser {
         const rule = new RawRule(
           RULE_AT,
           name,
-          preludeStart === -1 ? "" : this.text(preludeStart, preludeEnd, commentsBefore),
+          preludeStart === -1 ? '' : this.text(preludeStart, preludeEnd, commentsBefore),
           true,
         );
         this.consumeBlockContents(rule);
@@ -423,16 +423,16 @@ export class CSSParser {
       }
       if (type === TK_SEMICOLON && nested) return null;
       if (type === TK_LBRACE) {
-        const prelude = preludeStart === -1 ? "" : this.text(preludeStart, preludeEnd, commentsBefore);
+        const prelude = preludeStart === -1 ? '' : this.text(preludeStart, preludeEnd, commentsBefore);
         if (prelude.charCodeAt(0) === 0x2d && prelude.charCodeAt(1) === 0x2d) {
           // "--foo: {...}" looks like a custom property, not a rule.
-          const colon = prelude.indexOf(":");
+          const colon = prelude.indexOf(':');
           if (colon !== -1) {
             this.skipBlock(TK_LBRACE);
             return null;
           }
         }
-        const rule = new RawRule(RULE_QUALIFIED, "", prelude, true);
+        const rule = new RawRule(RULE_QUALIFIED, '', prelude, true);
         const blockStart = this.t.end;
         const blockEnd = this.lazyBlocks ? flatBlockEnd(this.src, blockStart) : -1;
         if (blockEnd === -1) this.consumeBlockContents(rule);
@@ -476,7 +476,7 @@ export class CSSParser {
           else {
             let run = rule.rules[n - 1];
             if (run.kind !== RULE_DECLS) {
-              run = new RawRule(RULE_DECLS, "", "", false);
+              run = new RawRule(RULE_DECLS, '', '', false);
               rule.rules.push(run);
             }
             run.decls.push(d);
@@ -505,11 +505,11 @@ export class CSSParser {
     this.scanValue();
     if (this.valueStart === -1) {
       // Empty value: valid only for custom properties.
-      if (name.charCodeAt(0) === 0x2d && name.charCodeAt(1) === 0x2d) return new RawDecl(name, "", this.important);
-      return new RawDecl(name, "", false);
+      if (name.charCodeAt(0) === 0x2d && name.charCodeAt(1) === 0x2d) return new RawDecl(name, '', this.important);
+      return new RawDecl(name, '', false);
     }
     const end = this.important ? this.importantEnd : this.valueEnd;
-    const value = end <= this.valueStart ? "" : this.text(this.valueStart, end, commentsBefore).trim();
+    const value = end <= this.valueStart ? '' : this.text(this.valueStart, end, commentsBefore).trim();
     const custom = name.charCodeAt(0) === 0x2d && name.charCodeAt(1) === 0x2d;
     if (!custom && this.valueHasBlock && this.valueOtherCount > 0) return null;
     return new RawDecl(name, value, this.important);
@@ -543,8 +543,8 @@ export class CSSParser {
       if (type === TK_WHITESPACE) continue;
       if (this.valueStart === -1) this.valueStart = this.t.start;
       let kind = 0;
-      if (type === TK_DELIM && this.t.value === "!") kind = 1;
-      else if (type === TK_IDENT && isAsciiCaseInsensitive(this.t.value, "important")) kind = 2;
+      if (type === TK_DELIM && this.t.value === '!') kind = 1;
+      else if (type === TK_IDENT && isAsciiCaseInsensitive(this.t.value, 'important')) kind = 2;
       if (type === TK_LBRACE) this.valueHasBlock = true;
       else this.valueOtherCount++;
       if (type === TK_FUNCTION || type === TK_LPAREN || type === TK_LBRACKET || type === TK_LBRACE)
@@ -599,11 +599,11 @@ export function parseRule(src: string): RawRule | null {
  */
 export function parseDeclarationList(src: string): RawDecl[] {
   const p = new CSSParser(src);
-  const holder = new RawRule(RULE_QUALIFIED, "", "", true);
+  const holder = new RawRule(RULE_QUALIFIED, '', '', true);
   p.consumeBlockContents(holder);
   // A stray "}" ends consumeBlockContents early; keep parsing what follows.
   while (p.t.type !== TK_EOF) {
-    const more = new RawRule(RULE_QUALIFIED, "", "", true);
+    const more = new RawRule(RULE_QUALIFIED, '', '', true);
     p.consumeBlockContents(more);
     for (let i = 0; i < more.decls.length; i++) holder.decls.push(more.decls[i]);
   }

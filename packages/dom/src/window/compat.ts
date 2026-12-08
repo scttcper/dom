@@ -23,11 +23,11 @@
 // defined at module load when jsdom-30 exposes them (the common default needs no prototype
 // changes); members only `modern` exposes are moved aside at load (deferCompatMember).
 
-export type CompatProfile = "jsdom-26" | "jsdom-30" | "modern";
+export type CompatProfile = 'jsdom-26' | 'jsdom-30' | 'modern';
 
-export const COMPAT_PROFILES: readonly CompatProfile[] = ["jsdom-26", "jsdom-30", "modern"];
+export const COMPAT_PROFILES: readonly CompatProfile[] = ['jsdom-26', 'jsdom-30', 'modern'];
 
-export const DEFAULT_COMPAT: CompatProfile = "jsdom-30";
+export const DEFAULT_COMPAT: CompatProfile = 'jsdom-30';
 
 export interface CompatEntry {
   /** Window globals: interface objects and window members. */
@@ -40,8 +40,8 @@ export interface CompatEntry {
 }
 
 const ALL = COMPAT_PROFILES;
-const JSDOM_30_UP: readonly CompatProfile[] = ["jsdom-30", "modern"];
-const MODERN: readonly CompatProfile[] = ["modern"];
+const JSDOM_30_UP: readonly CompatProfile[] = ['jsdom-30', 'modern'];
+const MODERN: readonly CompatProfile[] = ['modern'];
 
 const handlers = (events: readonly string[]) => events.map((e) => `on${e}`);
 const on = (iface: string, names: readonly string[]) => names.map((n) => `${iface}.${n}`);
@@ -55,7 +55,7 @@ const NEWER_HANDLERS = handlers([
   "animationcancel", "animationend", "animationiteration", "animationstart", "command", "selectionchange",
   "selectstart", "transitioncancel", "transitionend", "transitionrun", "transitionstart",
 ]);
-const HANDLER_OWNERS = ["Document", "HTMLElement", "SVGElement", "MathMLElement"];
+const HANDLER_OWNERS = ['Document', 'HTMLElement', 'SVGElement', 'MathMLElement'];
 
 // oxfmt-ignore
 export const COMPAT: readonly CompatEntry[] = [
@@ -286,7 +286,7 @@ export function resolveCompat(value: unknown): CompatProfile {
   if (value === undefined) return DEFAULT_COMPAT;
   if (COMPAT_PROFILES.includes(value as CompatProfile)) return value as CompatProfile;
   throw new TypeError(
-    `Unknown compat profile ${JSON.stringify(value)}: expected ${COMPAT_PROFILES.map((p) => JSON.stringify(p)).join(", ")}.`,
+    `Unknown compat profile ${JSON.stringify(value)}: expected ${COMPAT_PROFILES.map((p) => JSON.stringify(p)).join(', ')}.`,
   );
 }
 
@@ -352,8 +352,8 @@ function gatedMembers(): GatedMember[] {
   for (const entry of COMPAT) {
     if (entry.members === undefined || entry.profiles.length === COMPAT_PROFILES.length) continue;
     for (const key of entry.members) {
-      const parts = key.split(".");
-      const isStatic = parts.length === 3 && parts[1] === "static";
+      const parts = key.split('.');
+      const isStatic = parts.length === 3 && parts[1] === 'static';
       gated.push({ key, iface: parts[0], member: parts[parts.length - 1], isStatic, profiles: entry.profiles });
     }
   }

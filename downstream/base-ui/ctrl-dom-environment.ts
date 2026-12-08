@@ -13,13 +13,13 @@
 //   - `globalThis.__ctrlDomDownstream`, so the runner's identity probe can check that the test realm
 //     runs on the window this environment created, and record which triage shims patched anything.
 
-import { writeFileSync } from "node:fs";
-import { Session } from "node:inspector/promises";
-import { join } from "node:path";
-import stock from "@ctrl/dom/vitest-environment";
+import { writeFileSync } from 'node:fs';
+import { Session } from 'node:inspector/promises';
+import { join } from 'node:path';
+import stock from '@ctrl/dom/vitest-environment';
 
 interface EnvironmentOptions {
-  "ctrl-dom-downstream"?: { triage?: boolean };
+  'ctrl-dom-downstream'?: { triage?: boolean };
   [key: string]: unknown;
 }
 
@@ -30,8 +30,8 @@ type Global = Record<PropertyKey, unknown>;
 // had to patch; a shim that patches nothing means the blocker is fixed and it can be deleted.
 // Results produced this way are labelled in the report and are NOT compatibility results.
 const TRIAGE_TAGS =
-  "a abbr area audio b base body br button canvas caption col colgroup data datalist dd del details dialog div dl dt em embed fieldset figure font form frame frameset h1 head hr html i iframe img input ins label legend li link map marquee menu meta meter nav object ol optgroup option output p param picture pre progress q script section select slot source span style table tbody td template textarea tfoot th thead time title tr track u ul video unknown-el".split(
-    " ",
+  'a abbr area audio b base body br button canvas caption col colgroup data datalist dd del details dialog div dl dt em embed fieldset figure font form frame frameset h1 head hr html i iframe img input ins label legend li link map marquee menu meta meter nav object ol optgroup option output p param picture pre progress q script section select slot source span style table tbody td template textarea tfoot th thead time title tr track u ul video unknown-el'.split(
+    ' ',
   );
 
 const TRIAGE_SHIMS: Record<string, (global: Global, document: any) => { patched: string[]; restore: () => void }> = {
@@ -40,7 +40,7 @@ const TRIAGE_SHIMS: Record<string, (global: Global, document: any) => { patched:
     const patched: string[] = [];
     for (const tag of TRIAGE_TAGS) {
       let ctor: any = document.createElement(tag).constructor;
-      while (typeof ctor === "function" && ctor.name && ctor.name !== "Object") {
+      while (typeof ctor === 'function' && ctor.name && ctor.name !== 'Object') {
         if (global[ctor.name] === undefined) {
           Object.defineProperty(global, ctor.name, {
             value: ctor,
@@ -56,11 +56,11 @@ const TRIAGE_SHIMS: Record<string, (global: Global, document: any) => { patched:
     return { patched, restore: () => {} };
   },
   // repros/dom-core-node-constants-on-prototype.test.ts
-  "node-constants"(global) {
+  'node-constants'(global) {
     const Node = global.Node as any;
     const patched: string[] = [];
     for (const key of Object.getOwnPropertyNames(Node)) {
-      if (!/^[A-Z_]+$/.test(key) || typeof Node[key] !== "number" || key in Node.prototype) continue;
+      if (!/^[A-Z_]+$/.test(key) || typeof Node[key] !== 'number' || key in Node.prototype) continue;
       Object.defineProperty(Node.prototype, key, { value: Node[key], configurable: true, enumerable: true });
       patched.push(key);
     }
@@ -69,8 +69,8 @@ const TRIAGE_SHIMS: Record<string, (global: Global, document: any) => { patched:
 };
 
 export default {
-  name: "ctrl-dom-downstream",
-  viteEnvironment: "client",
+  name: 'ctrl-dom-downstream',
+  viteEnvironment: 'client',
   prewarmModules: false,
 
   async setup(global: Global, options: EnvironmentOptions) {
@@ -80,11 +80,11 @@ export default {
     const profiler = profileDir ? new Session() : null;
     if (profiler !== null) {
       profiler.connect();
-      await profiler.post("Profiler.enable");
-      await profiler.post("Profiler.setSamplingInterval", { interval: 250 });
-      await profiler.post("Profiler.start");
+      await profiler.post('Profiler.enable');
+      await profiler.post('Profiler.setSamplingInterval', { interval: 250 });
+      await profiler.post('Profiler.start');
     }
-    const { "ctrl-dom-downstream": downstream, ...stockOptions } = options ?? {};
+    const { 'ctrl-dom-downstream': downstream, ...stockOptions } = options ?? {};
     const environment = await stock.setup(global as never, stockOptions as never);
     const document = global.document as { createElement(tag: string): unknown };
     const triageAdded: string[] = [];
@@ -96,7 +96,7 @@ export default {
         triageRestores.push(restore);
       }
     }
-    Object.defineProperty(global, "__ctrlDomDownstream", {
+    Object.defineProperty(global, '__ctrlDomDownstream', {
       value: { document, triageAdded },
       configurable: true,
       enumerable: false,
@@ -108,7 +108,7 @@ export default {
         for (const restore of triageRestores) restore();
         await environment.teardown(global as never);
         if (profiler !== null) {
-          const { profile } = await profiler.post("Profiler.stop");
+          const { profile } = await profiler.post('Profiler.stop');
           writeFileSync(join(profileDir!, `${process.pid}-${Date.now()}.cpuprofile`), JSON.stringify(profile));
           profiler.disconnect();
         }

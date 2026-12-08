@@ -3,8 +3,8 @@
 // Kept apart from geometry.ts, which it only reads: the points are ordinary DOMPoints, and
 // getBounds() returns an ordinary DOMRect.
 
-import { defineInterfaceShape, exposeMembers } from "../webidl-runtime.ts";
-import { DOMPoint, DOMRect, type DOMPointInit, type DOMRectInit } from "./geometry.ts";
+import { defineInterfaceShape, exposeMembers } from '../webidl-runtime.ts';
+import { DOMPoint, DOMRect, type DOMPointInit, type DOMRectInit } from './geometry.ts';
 
 /** https://drafts.csswg.org/geometry/#dictdef-domquadinit */
 export interface DOMQuadInit {
@@ -21,7 +21,7 @@ export interface DOMQuadInit {
  */
 function dictionary(value: unknown, method: string, type: string): Record<string, unknown> | null {
   if (value === undefined || value === null) return null;
-  if (typeof value !== "object" && typeof value !== "function") {
+  if (typeof value !== 'object' && typeof value !== 'function') {
     throw new TypeError(`Failed to ${method}: The provided value is not of type '${type}'.`);
   }
   return value as Record<string, unknown>;
@@ -34,7 +34,7 @@ function number(v: unknown, fallback: number): number {
 
 /** A new DOMPoint from a DOMPointInit, as https://drafts.csswg.org/geometry/#dom-dompointreadonly-frompoint does. */
 function pointFromInit(init: unknown, method: string): DOMPoint {
-  const d = dictionary(init, method, "DOMPointInit");
+  const d = dictionary(init, method, 'DOMPointInit');
   if (d === null) return new DOMPoint();
   const w = number(d.w, 1);
   const x = number(d.x, 0);
@@ -89,7 +89,7 @@ export class DOMQuad {
 
   /** https://drafts.csswg.org/geometry/#dom-domquad-fromrect */
   static fromRect(other?: DOMRectInit): DOMQuad {
-    const d = dictionary(other, "execute 'fromRect' on 'DOMQuad'", "DOMRectInit");
+    const d = dictionary(other, "execute 'fromRect' on 'DOMQuad'", 'DOMRectInit');
     // Members in lexicographic order: height, width, x, y.
     const height = d === null ? 0 : number(d.height, 0);
     const width = d === null ? 0 : number(d.width, 0);
@@ -107,7 +107,7 @@ export class DOMQuad {
   /** https://drafts.csswg.org/geometry/#dom-domquad-fromquad */
   static fromQuad(other?: DOMQuadInit): DOMQuad {
     const method = "execute 'fromQuad' on 'DOMQuad'";
-    const d = dictionary(other, method, "DOMQuadInit");
+    const d = dictionary(other, method, 'DOMQuadInit');
     if (d === null) return new DOMQuad();
     return quadOf(
       pointFromInit(d.p1, method),

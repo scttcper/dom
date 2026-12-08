@@ -11,39 +11,39 @@
 // npmjs.com names this repository and release.yml); GitHub releases carry the notes. Nothing is
 // committed back: versions live in tags and on npm.
 
-import { fileURLToPath } from "node:url";
-import { parseArgs } from "node:util";
-import semanticRelease from "semantic-release";
-import { PACKAGES, tagFormat } from "./packages.ts";
+import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
+import semanticRelease from 'semantic-release';
+import { PACKAGES, tagFormat } from './packages.ts';
 
-const repoRoot = fileURLToPath(new URL("../../", import.meta.url));
-const plugin = fileURLToPath(new URL("./scoped-plugin.ts", import.meta.url));
+const repoRoot = fileURLToPath(new URL('../../', import.meta.url));
+const plugin = fileURLToPath(new URL('./scoped-plugin.ts', import.meta.url));
 
 const { values: flags } = parseArgs({
   options: {
-    package: { type: "string", default: "all" },
-    "dry-run": { type: "boolean", default: false },
-    "no-ci": { type: "boolean", default: false },
+    package: { type: 'string', default: 'all' },
+    'dry-run': { type: 'boolean', default: false },
+    'no-ci': { type: 'boolean', default: false },
   },
 });
 
-const selected = flags.package === "all" ? PACKAGES : PACKAGES.filter((p) => p.name === flags.package);
+const selected = flags.package === 'all' ? PACKAGES : PACKAGES.filter((p) => p.name === flags.package);
 if (selected.length === 0)
-  throw new Error(`unknown package ${flags.package} (have: all, ${PACKAGES.map((p) => p.name).join(", ")})`);
+  throw new Error(`unknown package ${flags.package} (have: all, ${PACKAGES.map((p) => p.name).join(', ')})`);
 
 for (const pkg of selected) {
   console.log(`\n── ${pkg.name} ──`);
   const result = await semanticRelease(
     {
-      branches: ["main"],
+      branches: ['main'],
       tagFormat: tagFormat(pkg.name),
-      dryRun: flags["dry-run"],
-      ci: !flags["no-ci"],
+      dryRun: flags['dry-run'],
+      ci: !flags['no-ci'],
       plugins: [
         [plugin, { paths: pkg.paths, pkgRoot: pkg.pkgRoot, peersOnCtrlDom: pkg.peersOnCtrlDom }],
-        ["@semantic-release/npm", { pkgRoot: pkg.pkgRoot }],
+        ['@semantic-release/npm', { pkgRoot: pkg.pkgRoot }],
         [
-          "@semantic-release/github",
+          '@semantic-release/github',
           { successCommentCondition: false, failCommentCondition: false, releasedLabels: false },
         ],
       ],
@@ -52,7 +52,7 @@ for (const pkg of selected) {
   );
   console.log(
     result
-      ? `${pkg.name}: ${flags["dry-run"] ? "would release" : "released"} ${result.nextRelease.version}`
+      ? `${pkg.name}: ${flags['dry-run'] ? 'would release' : 'released'} ${result.nextRelease.version}`
       : `${pkg.name}: nothing to release`,
   );
 }

@@ -13,10 +13,10 @@
 // With no author sheets, the hot visibility questions (display:none, visibility, pointer-events)
 // reduce to inline-style and UA-default checks without any rule matching.
 
-import type { Document } from "../nodes/Document.ts";
-import type { Element } from "../nodes/Element.ts";
-import type { NodeImpl } from "../nodes/NodeImpl.ts";
-import { nodeCache, type NodeCache } from "../nodes/cache.ts";
+import type { Document } from '../nodes/Document.ts';
+import type { Element } from '../nodes/Element.ts';
+import type { NodeImpl } from '../nodes/NodeImpl.ts';
+import { nodeCache, type NodeCache } from '../nodes/cache.ts';
 import {
   DOCUMENT_NODE,
   ELEMENT_NODE,
@@ -26,10 +26,10 @@ import {
   F_SHADOW_ROOT,
   HTML_NS,
   SVG_NS,
-} from "../nodes/constants.ts";
-import { T, isTableCollapseTag } from "../nodes/tags.ts";
-import { attr, classTokens, asciiLowercase } from "../nodes/attributes.ts";
-import { isInclusiveAncestor, nextElementInTree, shadowHostImpl, shadowRootImpl, treeRoot } from "../nodes/traverse.ts";
+} from '../nodes/constants.ts';
+import { T, isTableCollapseTag } from '../nodes/tags.ts';
+import { attr, classTokens, asciiLowercase } from '../nodes/attributes.ts';
+import { isInclusiveAncestor, nextElementInTree, shadowHostImpl, shadowRootImpl, treeRoot } from '../nodes/traverse.ts';
 import {
   beginStateDeps,
   buildAncestorFilter,
@@ -47,9 +47,9 @@ import {
   selectorAttributeNames,
   type StateDeps,
   stateDepsHold,
-} from "../selectors/internal.ts";
-import { ariaOrData, ShadowAttributeNames, ShadowAttributeUses, noteStyleRecordCached } from "./style-deps.ts";
-import { directionality, inputTypeName, predicates } from "../selectors/state.ts";
+} from '../selectors/internal.ts';
+import { ariaOrData, ShadowAttributeNames, ShadowAttributeUses, noteStyleRecordCached } from './style-deps.ts';
+import { directionality, inputTypeName, predicates } from '../selectors/state.ts';
 import {
   appendableRule,
   blockHotPropMask,
@@ -67,11 +67,11 @@ import {
   HOT_POINTER_EVENTS,
   HOT_VISIBILITY,
   type CSSRule,
-} from "./cssom.ts";
-import { DeclBlock, parseDeclBlock } from "./declarations.ts";
-import { evaluateMediaQueryList, type MediaEnvironment, DEFAULT_MEDIA_ENV } from "./media.ts";
-import { mediaEnvironment } from "../window/media.ts";
-import { canonicalPropertyName, isCustomPropertyName, propertyInfo } from "./properties.ts";
+} from './cssom.ts';
+import { DeclBlock, parseDeclBlock } from './declarations.ts';
+import { evaluateMediaQueryList, type MediaEnvironment, DEFAULT_MEDIA_ENV } from './media.ts';
+import { mediaEnvironment } from '../window/media.ts';
+import { canonicalPropertyName, isCustomPropertyName, propertyInfo } from './properties.ts';
 import {
   cascadeLonghandsOf,
   expandCascadeShorthand,
@@ -81,8 +81,8 @@ import {
   serializeCascadeShorthand,
   serializeShorthand,
   MULTI_LAYER,
-} from "./shorthands.ts";
-import { computeColor } from "./colors.ts";
+} from './shorthands.ts';
+import { computeColor } from './colors.ts';
 import {
   absoluteLength,
   containsVar,
@@ -99,7 +99,7 @@ import {
   TK_FUNCTION,
   TK_DELIM,
   COMP_SPACE,
-} from "./values.ts";
+} from './values.ts';
 import {
   CSSTokenizer,
   TK_EOF,
@@ -111,9 +111,9 @@ import {
   TK_COMMA,
   TK_LBRACKET,
   TK_RBRACKET,
-} from "./tokenizer.ts";
-import { inlineStyleCount } from "./inline-count.ts";
-import { DocCSS, docCSS, existingDocCSS, type RootStyles, rootStylesFor } from "./stylesheets.ts";
+} from './tokenizer.ts';
+import { inlineStyleCount } from './inline-count.ts';
+import { DocCSS, docCSS, existingDocCSS, type RootStyles, rootStylesFor } from './stylesheets.ts';
 import {
   $benign,
   $block,
@@ -133,7 +133,7 @@ import {
   $styleVersion,
   $version,
   $window,
-} from "../keys.ts";
+} from '../keys.ts';
 
 // --- rule index --------------------------------------------------------------------------------
 
@@ -398,14 +398,14 @@ class IndexBuilder {
     this.env = env;
     this.sheetIndex = 0;
     this.order = 0;
-    this.root = new LayerNode("");
+    this.root = new LayerNode('');
     this.anon = 0;
     this.all = [];
   }
 
   layer(parent: LayerNode, name: string): LayerNode {
     let node = parent;
-    for (const part of name.split(".")) {
+    for (const part of name.split('.')) {
       let child = node.children.get(part);
       if (child === undefined) node.children.set(part, (child = new LayerNode(part)));
       node = child;
@@ -439,7 +439,7 @@ class IndexBuilder {
       } else if (r instanceof CSSSupportsRule) {
         if (r[$matches]) this.rules(r[$rules], layer, parentStyle);
       } else if (r instanceof CSSLayerBlockRule) {
-        const name = r[$name] === "" ? "\0anon" + this.anon++ : r[$name];
+        const name = r[$name] === '' ? '\0anon' + this.anon++ : r[$name];
         this.rules(r[$rules], this.layer(layer, name), parentStyle);
       } else if (r instanceof CSSLayerStatementRule) {
         for (const n of r[$names]) this.layer(layer, n);
@@ -469,7 +469,7 @@ class IndexBuilder {
       selectorAttributeNames(sel, this.noteAttribute);
       if (sel.volatile) this.index.volatile = true;
       const pe = sel.pseudoElement;
-      if (pe === "") {
+      if (pe === '') {
         this.index.main.add(ir);
         if (hotMask !== 0) {
           this.index.hotProps |= hotMask;
@@ -481,8 +481,8 @@ class IndexBuilder {
             (this.index.pointerEventsBuckets ??= new RuleBuckets(quirks)).add(ir);
           if ((hotMask & HOT_OPACITY) !== 0) (this.index.opacityBuckets ??= new RuleBuckets(quirks)).add(ir);
         }
-      } else if (pe === "before") this.index.before.add(ir);
-      else if (pe === "after") this.index.after.add(ir);
+      } else if (pe === 'before') this.index.before.add(ir);
+      else if (pe === 'after') this.index.after.add(ir);
       else continue;
       this.all.push(ir);
     }
@@ -551,7 +551,7 @@ function sheetsHaveRules(rs: RootStyles): boolean {
 export function ruleIndexFor(rs: RootStyles, doc: Document, styleVersion: number): RuleIndex | null {
   if (!rs.hasSheets()) return null;
   let idx = rs.index;
-  const quirks = doc[$mode] === "quirks";
+  const quirks = doc[$mode] === 'quirks';
   if (
     idx !== null &&
     idx.main.quirks === quirks &&
@@ -643,21 +643,21 @@ function sameEnvironment(a: MediaEnvironment, b: MediaEnvironment): boolean {
  */
 export function uaDisplay(el: NodeImpl): string {
   if (el.ns !== HTML_NS) {
-    if (el.ns === SVG_NS && svgNeverRendered(el)) return "none";
-    return el.parent !== null && el.parent.type === DOCUMENT_NODE ? "block" : "inline";
+    if (el.ns === SVG_NS && svgNeverRendered(el)) return 'none';
+    return el.parent !== null && el.parent.type === DOCUMENT_NODE ? 'block' : 'inline';
   }
   if ((el.flags & F_HIDDEN_OR_POPOVER) !== 0) {
     if (el.tag !== T.embed) {
-      const hidden = attr(el, "hidden");
-      if (hidden !== null && asciiLowercase(hidden) !== "until-found") return "none";
+      const hidden = attr(el, 'hidden');
+      if (hidden !== null && asciiLowercase(hidden) !== 'until-found') return 'none';
     }
     // [popover]:not(:popover-open):not(dialog[open]) { display: none } — https://html.spec.whatwg.org/#flow-content-3
     if (
-      attr(el, "popover") !== null &&
-      !predicates["popover-open"](el) &&
-      !(el.tag === T.dialog && attr(el, "open") !== null)
+      attr(el, 'popover') !== null &&
+      !predicates['popover-open'](el) &&
+      !(el.tag === T.dialog && attr(el, 'open') !== null)
     )
-      return "none";
+      return 'none';
   }
   switch (el.tag) {
     case T.area:
@@ -678,10 +678,10 @@ export function uaDisplay(el: NodeImpl): string {
     // `@media (scripting) { noscript { display: none !important } }`: scripting is enabled here
     // (the `scripting` media feature; scripts are the test's, not the page's), as in jsdom 31.
     case T.noscript:
-      return "none";
+      return 'none';
     case T.dialog:
       // dialog:not([open]) { display: none } / dialog:popover-open { display: block } — https://html.spec.whatwg.org/#flow-content-3
-      return attr(el, "open") === null && !predicates["popover-open"](el) ? "none" : "block";
+      return attr(el, 'open') === null && !predicates['popover-open'](el) ? 'none' : 'block';
     case T.html:
     case T.body:
     case T.address:
@@ -727,31 +727,31 @@ export function uaDisplay(el: NodeImpl): string {
     case T.option:
     case T.frameset:
     case T.frame:
-      return "block";
+      return 'block';
     case T.li:
-      return "list-item";
+      return 'list-item';
     case T.table:
-      return "table";
+      return 'table';
     case T.caption:
-      return "table-caption";
+      return 'table-caption';
     case T.colgroup:
-      return "table-column-group";
+      return 'table-column-group';
     case T.col:
-      return "table-column";
+      return 'table-column';
     case T.thead:
-      return "table-header-group";
+      return 'table-header-group';
     case T.tbody:
-      return "table-row-group";
+      return 'table-row-group';
     case T.tfoot:
-      return "table-footer-group";
+      return 'table-footer-group';
     case T.tr:
-      return "table-row";
+      return 'table-row';
     case T.td:
     case T.th:
-      return "table-cell";
+      return 'table-cell';
     case T.input: {
-      const t = attr(el, "type");
-      return t !== null && asciiLowercase(t) === "hidden" ? "none" : "inline-block";
+      const t = attr(el, 'type');
+      return t !== null && asciiLowercase(t) === 'hidden' ? 'none' : 'inline-block';
     }
     case T.button:
     case T.select:
@@ -759,15 +759,15 @@ export function uaDisplay(el: NodeImpl): string {
     case T.meter:
     case T.progress:
     case T.marquee:
-      return "inline-block";
+      return 'inline-block';
     case T.ruby:
-      return "ruby";
+      return 'ruby';
     case T.rt:
-      return "ruby-text";
+      return 'ruby-text';
     case T.slot:
-      return "contents";
+      return 'contents';
   }
-  return "inline";
+  return 'inline';
 }
 
 // https://svgwg.org/svg2-draft/styling.html#UAStyleSheet: `defs, clipPath, mask, marker, desc,
@@ -788,8 +788,8 @@ function uaDisplayImportant(el: NodeImpl): boolean {
   if (el.ns === SVG_NS) return svgNeverRendered(el);
   if (el.tag === T.noscript && el.ns === HTML_NS) return true;
   if (el.tag !== T.input || el.ns !== HTML_NS) return false;
-  const t = attr(el, "type");
-  return t !== null && asciiLowercase(t) === "hidden";
+  const t = attr(el, 'type');
+  return t !== null && asciiLowercase(t) === 'hidden';
 }
 
 /**
@@ -831,12 +831,12 @@ colgroup[hidden], col[hidden], thead[hidden], tbody[hidden], tfoot[hidden], tr[h
  */
 export function uaRules(): Array<[selector: string, block: DeclBlock]> {
   const rules: Array<[string, DeclBlock]> = [];
-  for (const text of UA_CSS.split("}")) {
-    const open = text.indexOf("{");
+  for (const text of UA_CSS.split('}')) {
+    const open = text.indexOf('{');
     if (open === -1) continue;
     const block = new DeclBlock();
-    for (const decl of text.slice(open + 1).split(";")) {
-      const colon = decl.indexOf(":");
+    for (const decl of text.slice(open + 1).split(';')) {
+      const colon = decl.indexOf(':');
       if (colon !== -1) block.put(decl.slice(0, colon).trim(), decl.slice(colon + 1).trim(), false);
     }
     rules.push([text.slice(0, open).trim(), block]);
@@ -867,7 +867,7 @@ export const PSEUDO_NONE = 0;
 export const PSEUDO_BEFORE = 1;
 export const PSEUDO_AFTER = 2;
 
-const PENDING = "\0";
+const PENDING = '\0';
 
 /** Expanded + cascade-only shorthands → longhands, merged so applyBlock does one lookup per declaration. */
 const PENDING_LONGHANDS = pendingLonghandsMap();
@@ -922,9 +922,9 @@ export class StyleRecord {
     this.computed = null;
     this.custom = null;
     this.customMask = 0;
-    this.display = "";
-    this.visibility = "";
-    this.pointerEvents = "";
+    this.display = '';
+    this.visibility = '';
+    this.pointerEvents = '';
     this.volatile = false;
     this.deps = null;
     this.inheritsVolatile = false;
@@ -942,8 +942,8 @@ function inlineBlock(el: NodeImpl): DeclBlock | null {
   if ((el.flags & F_HAS_STYLE_ATTR) === 0) return null;
   const style = (el.node as Element)[$style];
   if (style !== null && style !== undefined) return style[$block];
-  const text = attr(el, "style");
-  if (text === null || text === "") return null;
+  const text = attr(el, 'style');
+  if (text === null || text === '') return null;
   let b = inlineCache.get(text);
   if (b === undefined) {
     b = parseDeclBlock(text);
@@ -1092,7 +1092,7 @@ function testRules(
   keyed = false,
 ): void {
   if (entry === undefined) return;
-  const canTrivial = keyed && opts === undefined && pseudo === "";
+  const canTrivial = keyed && opts === undefined && pseudo === '';
   if (!(entry instanceof Bucket)) {
     if (canTrivial) {
       if (entry.sel.trivial) {
@@ -1149,7 +1149,7 @@ function collect(buckets: RuleBuckets, el: NodeImpl, pseudo: string, host: NodeI
   const quirks = buckets.quirks;
   // Quirks mode matches ids and classes ASCII case-insensitively: the filter's exact hashes do not apply.
   const filter = !quirks;
-  if (el.id !== "" && buckets.ids.size !== 0)
+  if (el.id !== '' && buckets.ids.size !== 0)
     testRules(buckets, buckets.ids.get(quirks ? asciiLowercase(el.id) : el.id), el, pseudo, opts, filter, out, true);
   if (buckets.classes.size !== 0 && el.attrs !== null) {
     const cls = classTokens(el);
@@ -1299,7 +1299,7 @@ function collectAuthor(
   out: IndexedRule[],
 ): IndexedRule[] | null {
   const doc = el.doc;
-  const pseudoName = pseudo === PSEUDO_NONE ? "" : pseudo === PSEUDO_BEFORE ? "before" : "after";
+  const pseudoName = pseudo === PSEUDO_NONE ? '' : pseudo === PSEUDO_BEFORE ? 'before' : 'after';
   if (rs !== null) {
     const idx = ruleIndexFor(rs, doc, styleVersion);
     if (idx !== null) collect(bucketsFor(idx, pseudo), el, pseudoName, hostOf(rs), out);
@@ -1421,7 +1421,7 @@ function revertLayerValue(rec: StyleRecord, prop: string): string | undefined {
     const v = winValue as string | undefined;
     if (v === undefined) return undefined;
     const eff = effectiveValue(rec, prop, v);
-    if (eff === null || eff.toLowerCase() !== "revert-layer") return v;
+    if (eff === null || eff.toLowerCase() !== 'revert-layer') return v;
     excluded.push(winLayer);
   }
 }
@@ -1449,7 +1449,7 @@ function computeRecord(el: NodeImpl, pseudo: number, styleVersion: number): Styl
     const uaBucket = uaMain.tags.get((el.flags & F_HTML) !== 0 ? el.name : asciiLowercase(el.name));
     if (uaBucket !== undefined) {
       uaMatched = [];
-      testRules(uaMain, uaBucket, el, "", undefined, true, uaMatched);
+      testRules(uaMain, uaBucket, el, '', undefined, true, uaMatched);
     }
   }
   const inline = pseudo === PSEUDO_NONE ? inlineBlock(el) : null;
@@ -1475,7 +1475,7 @@ function computeRecord(el: NodeImpl, pseudo: number, styleVersion: number): Styl
   if (pseudo === PSEUDO_NONE) {
     rec.displayLocked = uaDisplayImportant(el);
     // Popover showing state changes without a DOM mutation: never reuse the cached display.
-    if (el.attrs !== null && attr(el, "popover") !== null) rec.volatile = true;
+    if (el.attrs !== null && attr(el, 'popover') !== null) rec.volatile = true;
   }
   // Module state must not keep the element: through its document and window it would keep a
   // finished test file's whole realm alive in a reused worker.
@@ -1504,9 +1504,9 @@ function reusable(rec: StyleRecord): boolean {
   // so they are recomputed.
   rec.computed = null;
   rec.custom = null;
-  rec.display = "";
-  rec.visibility = "";
-  rec.pointerEvents = "";
+  rec.display = '';
+  rec.visibility = '';
+  rec.pointerEvents = '';
   rec.before = null;
   rec.after = null;
   rec.customNames = null;
@@ -1561,7 +1561,7 @@ function parentRecord(rec: StyleRecord): StyleRecord | null {
 /** CSS-wide keywords are the only custom declarations whose cascaded text needs defaulting. */
 function customDeclaration(rec: StyleRecord, name: string): string | undefined {
   const raw = rec.decls?.get(name);
-  if (raw?.length === 12 && (raw.charCodeAt(0) | 32) === 114 && raw.toLowerCase() === "revert-layer")
+  if (raw?.length === 12 && (raw.charCodeAt(0) | 32) === 114 && raw.toLowerCase() === 'revert-layer')
     return revertLayerValue(rec, name);
   return raw;
 }
@@ -1581,8 +1581,8 @@ function lookupCustom(rec: StyleRecord, name: string): CustomValue {
       const first = raw.charCodeAt(0) | 32;
       if (first === 105 || first === 117 || first === 114) {
         const lower = raw.toLowerCase();
-        if (lower === "initial") return null;
-        if (lower === "inherit" || lower === "unset" || lower === "revert") continue;
+        if (lower === 'initial') return null;
+        if (lower === 'inherit' || lower === 'unset' || lower === 'revert') continue;
       }
     }
     if (containsVar(raw)) return new CustomReference(cur, name, raw);
@@ -1598,7 +1598,7 @@ function variableReferences(value: string): string[] {
   const refs: string[] = [];
   const t = new CSSTokenizer(value);
   while (t.next() !== TK_EOF) {
-    if (t.type !== TOK_FUNCTION || t.value.toLowerCase() !== "var") continue;
+    if (t.type !== TOK_FUNCTION || t.value.toLowerCase() !== 'var') continue;
     let type = t.next();
     while (type === TK_WHITESPACE) type = t.next();
     if (type === TOK_IDENT && isCustomPropertyName(t.value)) refs.push(t.value);
@@ -1707,14 +1707,14 @@ export function substitute(value: string, lookup: (name: string) => string | nul
 
 function substituteTokens(value: string, lookup: (name: string) => string | null): string | null {
   const t = new CSSTokenizer(value);
-  let out = "";
+  let out = '';
   let last = 0;
   while (true) {
     const type = t.next();
     if (type === TK_EOF) break;
     if (type !== TOK_FUNCTION) continue;
     const fname = t.value.toLowerCase();
-    if (fname !== "var" && fname !== "env") continue;
+    if (fname !== 'var' && fname !== 'env') continue;
     const fnStart = t.start;
     const argStart = t.end;
     let varName: string | null = null;
@@ -1742,7 +1742,7 @@ function substituteTokens(value: string, lookup: (name: string) => string | null
     const arg = comma === -1 ? argEnd : comma;
     const fallback = comma === -1 ? null : value.slice(comma + 1, argEnd).trim();
     let rep: string | null =
-      fname === "env"
+      fname === 'env'
         ? envValue(value.slice(argStart, arg).trim())
         : argumentsSeen === 1 && varName !== null
           ? lookup(varName)
@@ -1756,24 +1756,24 @@ function substituteTokens(value: string, lookup: (name: string) => string | null
 }
 
 function envValue(name: string): string | null {
-  if (name.startsWith("safe-area-inset-") || name.startsWith("keyboard-inset-")) return "0px";
+  if (name.startsWith('safe-area-inset-') || name.startsWith('keyboard-inset-')) return '0px';
   return null;
 }
 
 /** Font sizes for absolute keywords (https://drafts.csswg.org/css-fonts-4/#absolute-size-mapping). */
 const FONT_KEYWORDS: Record<string, number> = {
-  "xx-small": 9,
-  "x-small": 10,
+  'xx-small': 9,
+  'x-small': 10,
   small: 13,
   medium: 16,
   large: 18,
-  "x-large": 24,
-  "xx-large": 32,
-  "xxx-large": 48,
+  'x-large': 24,
+  'xx-large': 32,
+  'xxx-large': 48,
 };
 
 function px(n: number): string {
-  return formatNumber(Math.round(n * 10000) / 10000) + "px";
+  return formatNumber(Math.round(n * 10000) / 10000) + 'px';
 }
 
 function parentPx(rec: StyleRecord, prop: string, fallback: number): number {
@@ -1797,7 +1797,7 @@ function rootFontSize(rec: StyleRecord): number {
   for (let c = docImpl.first; c !== null; c = c.next) if (c.type === ELEMENT_NODE) root = c;
   if (root === null || root === rec.el) return 16;
   const rootRec = styleRecord(root);
-  const val = parseFloat(computedValueOf(rootRec, "font-size")) || 16;
+  const val = parseFloat(computedValueOf(rootRec, 'font-size')) || 16;
   dependOn(rec, rootRec);
   if (!rootRec.volatile && rootRec.deps === null && !rootRec.inheritsVolatile) {
     css.rootFsStamp = stamp;
@@ -1810,12 +1810,12 @@ function rootFontSize(rec: StyleRecord): number {
 /** Length in px for a single dimension token, given font metrics (NaN for other relative units). */
 function absLength(num: number, unit: string, em: number, rem: number): number {
   switch (unit) {
-    case "em":
+    case 'em':
       return num * em;
-    case "rem":
+    case 'rem':
       return num * rem;
-    case "ex":
-    case "ch":
+    case 'ex':
+    case 'ch':
       return num * em * 0.5;
   }
   return absoluteLength(num, unit);
@@ -1854,15 +1854,15 @@ function computeFontSize(rec: StyleRecord, v: string): string {
   if (c.type === TK_IDENT) {
     const k = FONT_KEYWORDS[c.lower];
     if (k !== undefined) return px(k);
-    if (c.lower === "smaller") return px(parentPx(rec, "font-size", 16) / 1.2);
-    if (c.lower === "larger") return px(parentPx(rec, "font-size", 16) * 1.2);
+    if (c.lower === 'smaller') return px(parentPx(rec, 'font-size', 16) / 1.2);
+    if (c.lower === 'larger') return px(parentPx(rec, 'font-size', 16) * 1.2);
     return v;
   }
-  if (c.type === TK_PERCENTAGE) return px((parentPx(rec, "font-size", 16) * c.num) / 100);
+  if (c.type === TK_PERCENTAGE) return px((parentPx(rec, 'font-size', 16) * c.num) / 100);
   if (c.type === TK_DIMENSION) {
     const unit = c.lower;
-    const em = unit === "em" || unit === "ex" || unit === "ch" ? parentPx(rec, "font-size", 16) : 16;
-    const rem = unit === "rem" ? rootFontSize(rec) : 16;
+    const em = unit === 'em' || unit === 'ex' || unit === 'ch' ? parentPx(rec, 'font-size', 16) : 16;
+    const rem = unit === 'rem' ? rootFontSize(rec) : 16;
     const n = absLength(c.num, unit, em, rem);
     return Number.isNaN(n) ? v : px(n);
   }
@@ -1871,48 +1871,48 @@ function computeFontSize(rec: StyleRecord, v: string): string {
 
 function computeFontWeight(rec: StyleRecord, v: string): string {
   switch (v) {
-    case "normal":
-      return "400";
-    case "bold":
-      return "700";
-    case "bolder": {
-      const p = parentPx(rec, "font-weight", 400);
-      return p < 350 ? "400" : p < 550 ? "700" : p < 900 ? "900" : formatNumber(p);
+    case 'normal':
+      return '400';
+    case 'bold':
+      return '700';
+    case 'bolder': {
+      const p = parentPx(rec, 'font-weight', 400);
+      return p < 350 ? '400' : p < 550 ? '700' : p < 900 ? '900' : formatNumber(p);
     }
-    case "lighter": {
-      const p = parentPx(rec, "font-weight", 400);
-      return p < 100 ? formatNumber(p) : p < 550 ? "100" : p < 750 ? "400" : "700";
+    case 'lighter': {
+      const p = parentPx(rec, 'font-weight', 400);
+      return p < 100 ? formatNumber(p) : p < 550 ? '100' : p < 750 ? '400' : '700';
     }
   }
   return v;
 }
 
-let computedColorMode: "specified" | "rgb" = "specified";
+let computedColorMode: 'specified' | 'rgb' = 'specified';
 
 /**
  * "specified" (default): computed colors keep the author's specified serialization.
  * "rgb": spec behavior, colors resolve to rgb()/rgba(). Bumps nothing: call before reading styles.
  */
-export function setComputedColorMode(mode: "specified" | "rgb"): void {
+export function setComputedColorMode(mode: 'specified' | 'rgb'): void {
   computedColorMode = mode;
 }
 
-const LINE_WIDTH: Record<string, string> = { thin: "1px", medium: "3px", thick: "5px" };
+const LINE_WIDTH: Record<string, string> = { thin: '1px', medium: '3px', thick: '5px' };
 
 function borderStyleFor(prop: string): string | null {
   switch (prop) {
-    case "border-top-width":
-      return "border-top-style";
-    case "border-right-width":
-      return "border-right-style";
-    case "border-bottom-width":
-      return "border-bottom-style";
-    case "border-left-width":
-      return "border-left-style";
-    case "outline-width":
-      return "outline-style";
-    case "column-rule-width":
-      return "column-rule-style";
+    case 'border-top-width':
+      return 'border-top-style';
+    case 'border-right-width':
+      return 'border-right-style';
+    case 'border-bottom-width':
+      return 'border-bottom-style';
+    case 'border-left-width':
+      return 'border-left-style';
+    case 'outline-width':
+      return 'outline-style';
+    case 'column-rule-width':
+      return 'column-rule-style';
     default:
       return null;
   }
@@ -1920,40 +1920,40 @@ function borderStyleFor(prop: string): string | null {
 
 /** Computed value from a specified value (https://drafts.csswg.org/css-cascade-5/#computed). */
 function computeSpecified(rec: StyleRecord, prop: string, v: string): string {
-  if (prop === "font-size") return computeFontSize(rec, v);
-  if (prop === "font-weight") return computeFontWeight(rec, v);
+  if (prop === 'font-size') return computeFontSize(rec, v);
+  if (prop === 'font-weight') return computeFontWeight(rec, v);
   const styleProp = borderStyleFor(prop);
   if (styleProp !== null) {
     const style = computedValueOf(rec, styleProp);
-    if (style === "none" || style === "hidden") return "0px";
+    if (style === 'none' || style === 'hidden') return '0px';
     return LINE_WIDTH[v] ?? v;
   }
   if ((grammarFor(prop).types & G_COLOR) !== 0) {
-    if (computedColorMode === "specified") {
+    if (computedColorMode === 'specified') {
       // Compat (docs/deviations.md): author colors keep their specified serialization like
       // jsdom <= 26 / happy-dom, so `toHaveStyle({ color: "red" })` keeps working. Only
       // `currentcolor` is resolved.
-      if (v.length !== 12 || (v.charCodeAt(0) | 0x20) !== 0x63 || v.toLowerCase() !== "currentcolor") return v;
-      if (prop !== "color") return computedValueOf(rec, "color");
-      return inheritedValue(rec, "color");
+      if (v.length !== 12 || (v.charCodeAt(0) | 0x20) !== 0x63 || v.toLowerCase() !== 'currentcolor') return v;
+      if (prop !== 'color') return computedValueOf(rec, 'color');
+      return inheritedValue(rec, 'color');
     }
-    if (prop === "color") {
+    if (prop === 'color') {
       const lower = v.toLowerCase();
-      if (lower === "currentcolor") {
-        return inheritedValue(rec, "color");
+      if (lower === 'currentcolor') {
+        return inheritedValue(rec, 'color');
       }
-      return computeColor(v, "rgb(0, 0, 0)");
+      return computeColor(v, 'rgb(0, 0, 0)');
     }
-    return computeColor(v, v.toLowerCase().indexOf("currentcolor") !== -1 ? computedValueOf(rec, "color") : "");
+    return computeColor(v, v.toLowerCase().indexOf('currentcolor') !== -1 ? computedValueOf(rec, 'color') : '');
   }
   return v;
 }
 
 function initialValue(rec: StyleRecord, prop: string): string {
-  if (prop === "display") return "inline";
-  if (prop === "content" && rec.pseudo !== PSEUDO_NONE) return "none";
+  if (prop === 'display') return 'inline';
+  if (prop === 'content' && rec.pseudo !== PSEUDO_NONE) return 'none';
   const info = propertyInfo(prop);
-  if (info === undefined || info.initial === "") return "";
+  if (info === undefined || info.initial === '') return '';
   return computeSpecified(rec, prop, info.initial);
 }
 
@@ -1990,10 +1990,10 @@ function resolvePending(rec: StyleRecord, prop: string, pending: string): string
 export function computedValueOf(rec: StyleRecord, prop: string): string {
   // Visibility checks need only these fields, including when the value comes from a parent.
   // Keep them out of the general property map so a visibility check alone never creates it.
-  if (prop === "display") return computeDisplay(rec);
-  if (prop === "visibility") return (rec.visibility ||= cascadedToComputed(rec, prop, rec.decls?.get(prop)));
-  if (prop === "pointer-events") return (rec.pointerEvents ||= cascadedToComputed(rec, prop, rec.decls?.get(prop)));
-  if (isCustomPropertyName(prop)) return customPropValue(rec, prop) ?? "";
+  if (prop === 'display') return computeDisplay(rec);
+  if (prop === 'visibility') return (rec.visibility ||= cascadedToComputed(rec, prop, rec.decls?.get(prop)));
+  if (prop === 'pointer-events') return (rec.pointerEvents ||= cascadedToComputed(rec, prop, rec.decls?.get(prop)));
+  if (isCustomPropertyName(prop)) return customPropValue(rec, prop) ?? '';
   let memo = rec.computed;
   if (memo !== null) {
     const m = memo.get(prop);
@@ -2009,11 +2009,11 @@ export function computedValueOf(rec: StyleRecord, prop: string): string {
     // browsers' long form ("rgb(255, 0, 0) none repeat scroll 0% 0% / auto ...") matches no
     // expectation anyone writes. docs/deviations.md (computed colors keep their author form too).
     result =
-      vals.indexOf("") !== -1
-        ? ""
+      vals.indexOf('') !== -1
+        ? ''
         : isCascadeOnlyShorthand(prop)
           ? serializeCascadeShorthand(prop, vals)
-          : serializeShorthand(prop, vals, prop !== "background");
+          : serializeShorthand(prop, vals, prop !== 'background');
   } else {
     result = cascadedToComputed(rec, prop, rec.decls?.get(prop));
   }
@@ -2027,42 +2027,42 @@ function cascadedToComputed(rec: StyleRecord, prop: string, v: string | undefine
   const inherited = info !== undefined && info.inherited;
   if (v !== undefined && v.charCodeAt(0) === 0) {
     const r = resolvePending(rec, prop, v);
-    v = r === null ? "unset" : r;
+    v = r === null ? 'unset' : r;
   } else if (v !== undefined && containsVar(v)) {
     const r = substituteForRecord(rec, v);
     // https://drafts.csswg.org/css-variables-2/#invalid-at-computed-value-time: a substituted
     // value the property's grammar rejects makes the declaration behave as `unset`.
     v =
       r === null || normalizeLonghand(prop, r) === null
-        ? "unset"
+        ? 'unset'
         : r.length > 0 && r.charCodeAt(0) > 0x20 && r.charCodeAt(r.length - 1) > 0x20
           ? r
           : r.trim();
   }
   if (v === undefined) {
-    if (prop === "direction" && rec.pseudo === PSEUDO_NONE) {
+    if (prop === 'direction' && rec.pseudo === PSEUDO_NONE) {
       const ua = uaDirection(rec.el);
-      if (ua !== "") return ua;
+      if (ua !== '') return ua;
     }
     return inherited ? inheritedValue(rec, prop) : initialValue(rec, prop);
   }
   switch (v) {
-    case "inherit":
+    case 'inherit':
       return inheritedValue(rec, prop);
-    case "initial":
+    case 'initial':
       return initialValue(rec, prop);
-    case "unset":
+    case 'unset':
       return inherited ? inheritedValue(rec, prop) : initialValue(rec, prop);
-    case "revert-layer": {
+    case 'revert-layer': {
       // https://drafts.csswg.org/css-cascade-5/#revert-layer: the previous layer's value, else
       // the UA origin (below). The rolled-back value is never revert-layer itself.
       const prev = revertLayerValue(rec, prop);
       if (prev !== undefined) return cascadedToComputed(rec, prop, prev);
     }
     // falls through
-    case "revert": {
+    case 'revert': {
       const ua = rec.ua?.get(prop);
-      if (ua !== undefined && ua !== "revert" && ua !== "revert-layer") return cascadedToComputed(rec, prop, ua);
+      if (ua !== undefined && ua !== 'revert' && ua !== 'revert-layer') return cascadedToComputed(rec, prop, ua);
       return inherited ? inheritedValue(rec, prop) : initialValue(rec, prop);
     }
   }
@@ -2075,44 +2075,44 @@ function cascadedToComputed(rec: StyleRecord, prop: string, v: string | undefine
  * rtl }`, evaluated when `direction` is read (no per-element rule matching); "" when no UA rule applies.
  */
 function uaDirection(el: NodeImpl): string {
-  if (el.ns !== HTML_NS) return "";
-  if (attr(el, "dir") === null && el.tag !== T.bdi && !(el.tag === T.input && inputTypeName(el) === "tel")) return "";
+  if (el.ns !== HTML_NS) return '';
+  if (attr(el, 'dir') === null && el.tag !== T.bdi && !(el.tag === T.input && inputTypeName(el) === 'tel')) return '';
   const d = directionality(el);
-  if (d === 2) return el.tag === T.input && attr(el, "dir") === null ? "ltr" : "rtl";
-  return "ltr";
+  if (d === 2) return el.tag === T.input && attr(el, 'dir') === null ? 'ltr' : 'rtl';
+  return 'ltr';
 }
 
 /** https://drafts.csswg.org/css-variables-2/#invalid-at-computed-value-time for `display`. */
 function substituteDisplay(rec: StyleRecord, v: string): string {
   const r = substitute(v, (n) => customPropValue(rec, n));
-  return r === null || normalizeLonghand("display", r) === null ? "unset" : r.trim();
+  return r === null || normalizeLonghand('display', r) === null ? 'unset' : r.trim();
 }
 
 function computeDisplay(rec: StyleRecord): string {
-  if (rec.display !== "") return rec.display;
+  if (rec.display !== '') return rec.display;
   let d: string;
-  if (rec.displayLocked) d = "none";
+  if (rec.displayLocked) d = 'none';
   else {
-    let v = rec.decls?.get("display");
+    let v = rec.decls?.get('display');
     if (v !== undefined && containsVar(v)) v = substituteDisplay(rec, v);
-    if (v === "revert-layer") {
+    if (v === 'revert-layer') {
       // https://drafts.csswg.org/css-cascade-5/#revert-layer (undefined: back to the UA origin).
-      v = revertLayerValue(rec, "display");
+      v = revertLayerValue(rec, 'display');
       if (v !== undefined && containsVar(v)) v = substituteDisplay(rec, v);
     }
-    const ua = rec.pseudo === PSEUDO_NONE ? uaDisplay(rec.el) : "inline";
-    if (v === undefined || v === "revert" || v === "revert-layer") d = ua;
-    else if (v === "inherit") d = inheritedValue(rec, "display");
-    else if (v === "initial" || v === "unset") d = "inline";
+    const ua = rec.pseudo === PSEUDO_NONE ? uaDisplay(rec.el) : 'inline';
+    if (v === undefined || v === 'revert' || v === 'revert-layer') d = ua;
+    else if (v === 'inherit') d = inheritedValue(rec, 'display');
+    else if (v === 'initial' || v === 'unset') d = 'inline';
     else d = v;
   }
   // Pseudo-elements of flex/grid containers are flex/grid items: blockify
   // (https://drafts.csswg.org/css-display-3/#blockify).
-  if (rec.pseudo !== PSEUDO_NONE && d !== "none" && d !== "contents") {
+  if (rec.pseudo !== PSEUDO_NONE && d !== 'none' && d !== 'contents') {
     const ownerRec = styleRecord(rec.el);
     const owner = computeDisplay(ownerRec);
     dependOn(rec, ownerRec);
-    if (owner === "flex" || owner === "inline-flex" || owner === "grid" || owner === "inline-grid") d = blockify(d);
+    if (owner === 'flex' || owner === 'inline-flex' || owner === 'grid' || owner === 'inline-grid') d = blockify(d);
   }
   rec.display = d;
   return d;
@@ -2120,20 +2120,20 @@ function computeDisplay(rec: StyleRecord): string {
 
 function blockify(d: string): string {
   switch (d) {
-    case "inline":
-    case "inline-block":
-    case "run-in":
-      return "block";
-    case "inline-flex":
-      return "flex";
-    case "inline-grid":
-      return "grid";
-    case "inline-table":
-      return "table";
-    case "inline-list-item":
-      return "list-item";
+    case 'inline':
+    case 'inline-block':
+    case 'run-in':
+      return 'block';
+    case 'inline-flex':
+      return 'flex';
+    case 'inline-grid':
+      return 'grid';
+    case 'inline-table':
+      return 'table';
+    case 'inline-list-item':
+      return 'list-item';
   }
-  return d.startsWith("inline ") ? d.slice(7) : d;
+  return d.startsWith('inline ') ? d.slice(7) : d;
 }
 
 // --- fast API ------------------------------------------------------------------------------------
@@ -2197,8 +2197,8 @@ function plain(el: NodeImpl): boolean {
 
 /** Computed `position` (no record allocation for elements without author styles: the UA sheet sets none). */
 export function computedPosition(el: NodeImpl): string {
-  if (plain(el)) return "static";
-  return computedValueOf(styleRecord(el), "position");
+  if (plain(el)) return 'static';
+  return computedValueOf(styleRecord(el), 'position');
 }
 
 /** True when any rule in `entry` matches `el` (allocation-free early-exit check for hot properties). */
@@ -2210,7 +2210,7 @@ function bucketMayMatch(entry: IndexedRule | Bucket | undefined, el: NodeImpl, k
       if (sel.trivial) return true;
       if (sel.keyedFn !== null) return sel.keyedFn(el);
     }
-    return sel.direct ? matchesSelectorDirect(sel, el, "") : matchesSelector(sel, el, "");
+    return sel.direct ? matchesSelectorDirect(sel, el, '') : matchesSelector(sel, el, '');
   }
   const list = entry.rules;
   for (let i = 0; i < list.length; i++) {
@@ -2222,7 +2222,7 @@ function bucketMayMatch(entry: IndexedRule | Bucket | undefined, el: NodeImpl, k
         continue;
       }
     }
-    if (sel.direct ? matchesSelectorDirect(sel, el, "") : matchesSelector(sel, el, "")) return true;
+    if (sel.direct ? matchesSelectorDirect(sel, el, '') : matchesSelector(sel, el, '')) return true;
   }
   return false;
 }
@@ -2231,7 +2231,7 @@ function bucketMayMatch(entry: IndexedRule | Bucket | undefined, el: NodeImpl, k
 function bucketsMayMatch(buckets: RuleBuckets, el: NodeImpl): boolean {
   const quirks = buckets.quirks;
   if (
-    el.id !== "" &&
+    el.id !== '' &&
     buckets.ids.size !== 0 &&
     bucketMayMatch(buckets.ids.get(quirks ? asciiLowercase(el.id) : el.id), el, true)
   )
@@ -2252,21 +2252,21 @@ function bucketsMayMatch(buckets: RuleBuckets, el: NodeImpl): boolean {
 }
 
 const SIMPLE_DISPLAY = new Set([
-  "none",
-  "block",
-  "inline",
-  "inline-block",
-  "flex",
-  "inline-flex",
-  "grid",
-  "inline-grid",
-  "table",
-  "inline-table",
-  "table-row",
-  "table-cell",
-  "contents",
-  "flow-root",
-  "list-item",
+  'none',
+  'block',
+  'inline',
+  'inline-block',
+  'flex',
+  'inline-flex',
+  'grid',
+  'inline-grid',
+  'table',
+  'inline-table',
+  'table-row',
+  'table-cell',
+  'contents',
+  'flow-root',
+  'list-item',
 ]);
 
 function inDocumentTree(el: NodeImpl): boolean {
@@ -2287,11 +2287,11 @@ function singleMatchIn(
         (sel.keyedFn !== null
           ? sel.keyedFn(el)
           : sel.direct
-            ? matchesSelectorDirect(sel, el, "")
-            : matchesSelector(sel, el, ""))
+            ? matchesSelectorDirect(sel, el, '')
+            : matchesSelector(sel, el, ''))
       : sel.direct
-        ? matchesSelectorDirect(sel, el, "")
-        : matchesSelector(sel, el, "");
+        ? matchesSelectorDirect(sel, el, '')
+        : matchesSelector(sel, el, '');
     if (matched) {
       if (hit !== null && hit !== entry) return undefined;
       return entry;
@@ -2307,11 +2307,11 @@ function singleMatchIn(
         (sel.keyedFn !== null
           ? sel.keyedFn(el)
           : sel.direct
-            ? matchesSelectorDirect(sel, el, "")
-            : matchesSelector(sel, el, ""))
+            ? matchesSelectorDirect(sel, el, '')
+            : matchesSelector(sel, el, ''))
       : sel.direct
-        ? matchesSelectorDirect(sel, el, "")
-        : matchesSelector(sel, el, "");
+        ? matchesSelectorDirect(sel, el, '')
+        : matchesSelector(sel, el, '');
     if (matched) {
       if (hit !== null && hit !== r) return undefined;
       hit = r;
@@ -2327,7 +2327,7 @@ function singleMatchIn(
 function bucketsSingleMatch(buckets: RuleBuckets, el: NodeImpl): IndexedRule | null | undefined {
   let hit: IndexedRule | null | undefined = null;
   const quirks = buckets.quirks;
-  if (el.id !== "" && buckets.ids.size !== 0) {
+  if (el.id !== '' && buckets.ids.size !== 0) {
     hit = singleMatchIn(buckets.ids.get(quirks ? asciiLowercase(el.id) : el.id), el, true, hit);
     if (hit === undefined) return undefined;
   }
@@ -2364,8 +2364,8 @@ export function computedDisplay(el: NodeImpl): string {
       if (match === null) return uaDisplay(el);
       if (match !== undefined && !uaDisplayImportant(el) && inDocumentTree(el)) {
         const block = blockOf(match);
-        if (block.indexOf("all") === -1) {
-          const di = block.indexOf("display");
+        if (block.indexOf('all') === -1) {
+          const di = block.indexOf('display');
           if (di !== -1 && SIMPLE_DISPLAY.has(block.values[di])) return block.values[di];
         }
       }
@@ -2390,7 +2390,7 @@ function mainRuleIndex(el: NodeImpl): RuleIndex | null | undefined {
     idx !== null &&
     !idx.hasMediaQueries &&
     idx.styleVersion === el.doc[$styleVersion] &&
-    idx.main.quirks === (el.doc[$mode] === "quirks")
+    idx.main.quirks === (el.doc[$mode] === 'quirks')
   )
     return idx;
   return ruleIndexFor(css.main, el.doc, currentStyleVersion(el.doc));
@@ -2400,7 +2400,7 @@ function mainRuleIndex(el: NodeImpl): RuleIndex | null | undefined {
 function inlineDeclares(el: NodeImpl, prop: string): boolean {
   const b = inlineBlock(el);
   if (b === null) return false;
-  return b.indexOf(prop) !== -1 || b.indexOf("all") !== -1;
+  return b.indexOf(prop) !== -1 || b.indexOf('all') !== -1;
 }
 
 /** https://drafts.csswg.org/css-display-3/#valdef-display-none — own computed display is none. */
@@ -2408,20 +2408,20 @@ export function isDisplayNone(el: NodeImpl): boolean {
   if ((el.flags & F_HAS_STYLE_ATTR) === 0) {
     const idx = mainRuleIndex(el);
     if (idx !== undefined) {
-      if (idx === null) return uaDisplay(el) === "none";
-      if (uaDisplay(el) === "none") {
+      if (idx === null) return uaDisplay(el) === 'none';
+      if (uaDisplay(el) === 'none') {
         if (uaDisplayImportant(el)) return true;
       } else {
         const buckets = idx.displayNoneBuckets;
         if (buckets === null) return false;
         if (buckets.size === 1 && buckets.universal.rules.length === 1) {
           const sel = buckets.universal.rules[0].sel;
-          if (!matchesSelectorDirect(sel, el, "")) return false;
+          if (!matchesSelectorDirect(sel, el, '')) return false;
         } else if (!bucketsMayMatch(buckets, el)) return false;
       }
     }
   }
-  return computeDisplay(styleRecord(el)) === "none";
+  return computeDisplay(styleRecord(el)) === 'none';
 }
 
 /** boxFacts bits: own computed display is none; own computed position is not static. */
@@ -2433,11 +2433,11 @@ export const BOX_POSITIONED = 2;
  * (offsetParent reads both for every ancestor). `sheets` is sheetsApplyTo(el.doc).
  */
 export function boxFacts(el: NodeImpl, sheets: boolean): number {
-  if (!sheets && (el.flags & F_HAS_STYLE_ATTR) === 0) return uaDisplay(el) === "none" ? BOX_DISPLAY_NONE : 0;
+  if (!sheets && (el.flags & F_HAS_STYLE_ATTR) === 0) return uaDisplay(el) === 'none' ? BOX_DISPLAY_NONE : 0;
   const rec = styleRecord(el);
   return (
-    (computeDisplay(rec) === "none" ? BOX_DISPLAY_NONE : 0) |
-    (computedValueOf(rec, "position") !== "static" ? BOX_POSITIONED : 0)
+    (computeDisplay(rec) === 'none' ? BOX_DISPLAY_NONE : 0) |
+    (computedValueOf(rec, 'position') !== 'static' ? BOX_POSITIONED : 0)
   );
 }
 
@@ -2471,13 +2471,13 @@ export function computedVisibility(el: NodeImpl): string {
   if (idx !== undefined) {
     const visBuckets = idx === null ? null : idx.visibilityBuckets;
     const doc = el.doc;
-    if (visBuckets === null && !doc[$tableCollapseTagSeen] && inlineStyleCount(doc) === 0) return "visible";
+    if (visBuckets === null && !doc[$tableCollapseTagSeen] && inlineStyleCount(doc) === 0) return 'visible';
     const canMemo = visBuckets === null || !visBuckets.volatile;
     const ver = canMemo ? doc[$version] : -1;
     const sv = canMemo ? (idx === null ? doc[$styleVersion] : idx.styleVersion) : -1;
     if (canMemo && el.cache !== null) {
       const ec = el.cache as NodeCache;
-      if (ec.fastVisVersion === ver && ec.fastVisStyleVersion === sv) return "visible";
+      if (ec.fastVisVersion === ver && ec.fastVisStyleVersion === sv) return 'visible';
     }
     const hasInline = inlineStyleCount(doc) > 0;
     let stop: NodeImpl | null = null;
@@ -2489,14 +2489,14 @@ export function computedVisibility(el: NodeImpl): string {
           break;
         }
       }
-      if (hasInline && (n.flags & F_HAS_STYLE_ATTR) !== 0 && inlineDeclares(n, "visibility")) {
-        return computedValueOf(styleRecord(el), "visibility");
+      if (hasInline && (n.flags & F_HAS_STYLE_ATTR) !== 0 && inlineDeclares(n, 'visibility')) {
+        return computedValueOf(styleRecord(el), 'visibility');
       }
-      if (n.ns === HTML_NS && isTableCollapseTag(n.tag) && attr(n, "hidden") !== null) {
-        return computedValueOf(styleRecord(el), "visibility");
+      if (n.ns === HTML_NS && isTableCollapseTag(n.tag) && attr(n, 'hidden') !== null) {
+        return computedValueOf(styleRecord(el), 'visibility');
       }
       if (visBuckets !== null && bucketsMayMatch(visBuckets, n)) {
-        return computedValueOf(styleRecord(el), "visibility");
+        return computedValueOf(styleRecord(el), 'visibility');
       }
     }
     if (canMemo) {
@@ -2506,14 +2506,14 @@ export function computedVisibility(el: NodeImpl): string {
         mc.fastVisStyleVersion = sv;
       }
     }
-    return "visible";
+    return 'visible';
   }
-  return inheritedKeyword(el, "visibility", "visible");
+  return inheritedKeyword(el, 'visibility', 'visible');
 }
 
 export function isVisibilityHidden(el: NodeImpl): boolean {
   const v = computedVisibility(el);
-  return v === "hidden" || v === "collapse";
+  return v === 'hidden' || v === 'collapse';
 }
 
 /** Computed `pointer-events` (inherited). */
@@ -2523,13 +2523,13 @@ export function pointerEvents(el: NodeImpl): string {
     const peBuckets = idx === null ? null : idx.pointerEventsBuckets;
     const doc = el.doc;
     const hasInline = inlineStyleCount(doc) > 0;
-    if (peBuckets === null && !hasInline) return "auto";
+    if (peBuckets === null && !hasInline) return 'auto';
     const canMemo = peBuckets === null || !peBuckets.volatile;
     const ver = canMemo ? doc[$version] : -1;
     const sv = canMemo ? (idx === null ? doc[$styleVersion] : idx.styleVersion) : -1;
     if (canMemo && el.cache !== null) {
       const ec = el.cache as NodeCache;
-      if (ec.fastPeVersion === ver && ec.fastPeStyleVersion === sv) return "auto";
+      if (ec.fastPeVersion === ver && ec.fastPeStyleVersion === sv) return 'auto';
     }
     let stop: NodeImpl | null = null;
     for (let n: NodeImpl | null = el; n !== null; n = inheritanceParent(n)) {
@@ -2540,11 +2540,11 @@ export function pointerEvents(el: NodeImpl): string {
           break;
         }
       }
-      if (hasInline && (n.flags & F_HAS_STYLE_ATTR) !== 0 && inlineDeclares(n, "pointer-events")) {
-        return computedValueOf(styleRecord(el), "pointer-events");
+      if (hasInline && (n.flags & F_HAS_STYLE_ATTR) !== 0 && inlineDeclares(n, 'pointer-events')) {
+        return computedValueOf(styleRecord(el), 'pointer-events');
       }
       if (peBuckets !== null && bucketsMayMatch(peBuckets, n)) {
-        return computedValueOf(styleRecord(el), "pointer-events");
+        return computedValueOf(styleRecord(el), 'pointer-events');
       }
     }
     if (canMemo) {
@@ -2554,54 +2554,54 @@ export function pointerEvents(el: NodeImpl): string {
         mc.fastPeStyleVersion = sv;
       }
     }
-    return "auto";
+    return 'auto';
   }
-  return inheritedKeyword(el, "pointer-events", "auto");
+  return inheritedKeyword(el, 'pointer-events', 'auto');
 }
 
 export function pointerEventsNone(el: NodeImpl): boolean {
-  return pointerEvents(el) === "none";
+  return pointerEvents(el) === 'none';
 }
 
 // Properties that appear in UA_CSS (or their expanded longhands): unstyled HTML elements may have
 // tag-specific UA values, so plainComputedValue falls back to StyleRecord for these.
 const UA_STYLED_PROPS = new Set([
-  "color",
-  "text-decoration",
-  "text-decoration-line",
-  "text-decoration-color",
-  "text-decoration-style",
-  "text-decoration-thickness",
-  "cursor",
-  "font-weight",
-  "font-style",
-  "font-size",
-  "vertical-align",
-  "font-family",
-  "white-space",
-  "background-color",
-  "text-align",
-  "box-sizing",
-  "border-spacing",
-  "border-collapse",
-  "list-style-type",
-  "visibility",
+  'color',
+  'text-decoration',
+  'text-decoration-line',
+  'text-decoration-color',
+  'text-decoration-style',
+  'text-decoration-thickness',
+  'cursor',
+  'font-weight',
+  'font-style',
+  'font-size',
+  'vertical-align',
+  'font-family',
+  'white-space',
+  'background-color',
+  'text-align',
+  'box-sizing',
+  'border-spacing',
+  'border-collapse',
+  'list-style-type',
+  'visibility',
 ]);
 
 function plainDirection(el: NodeImpl): string | null {
   for (let n: NodeImpl | null = el; n !== null; n = inheritanceParent(n)) {
     if ((n.flags & F_HAS_STYLE_ATTR) !== 0) return null;
     const d = uaDirection(n);
-    if (d !== "") return d;
+    if (d !== '') return d;
   }
-  return "ltr";
+  return 'ltr';
 }
 
 function pseudoKind(pseudo: string | null | undefined): number {
-  if (pseudo === undefined || pseudo === null || pseudo === "") return PSEUDO_NONE;
+  if (pseudo === undefined || pseudo === null || pseudo === '') return PSEUDO_NONE;
   const p = pseudo.toLowerCase();
-  if (p === "::before" || p === ":before") return PSEUDO_BEFORE;
-  if (p === "::after" || p === ":after") return PSEUDO_AFTER;
+  if (p === '::before' || p === ':before') return PSEUDO_BEFORE;
+  if (p === '::after' || p === ':after') return PSEUDO_AFTER;
   return -1;
 }
 
@@ -2612,44 +2612,44 @@ function pseudoKind(pseudo: string | null | undefined): number {
  */
 export function computedValueCanonical(el: NodeImpl, prop: string, pseudo?: string | null): string {
   const kind = pseudoKind(pseudo);
-  if (kind === -1) return "";
+  if (kind === -1) return '';
   if (kind === PSEUDO_NONE) {
-    if (prop === "display") return computedDisplay(el);
-    if (prop === "visibility") return computedVisibility(el);
-    if (prop === "pointer-events") return pointerEvents(el);
-    if (prop === "opacity" && (el.flags & F_HAS_STYLE_ATTR) === 0) {
+    if (prop === 'display') return computedDisplay(el);
+    if (prop === 'visibility') return computedVisibility(el);
+    if (prop === 'pointer-events') return pointerEvents(el);
+    if (prop === 'opacity' && (el.flags & F_HAS_STYLE_ATTR) === 0) {
       const idx = mainRuleIndex(el);
       if (
         idx !== undefined &&
         (idx === null || idx.opacityBuckets === null || !bucketsMayMatch(idx.opacityBuckets, el))
       )
-        return "1";
+        return '1';
     }
     if (plain(el)) {
-      if (prop === "overflow") return "visible";
-      if (prop === "direction") {
+      if (prop === 'overflow') return 'visible';
+      if (prop === 'direction') {
         const d = plainDirection(el);
         if (d !== null) return d;
       } else if (borderStyleFor(prop) !== null) {
-        return "0px";
+        return '0px';
       } else if (isCustomPropertyName(prop)) {
-        if (inlineStyleCount(el.doc) === 0) return "";
+        if (inlineStyleCount(el.doc) === 0) return '';
         let p = inheritanceParent(el);
         while (p !== null && plain(p)) p = inheritanceParent(p);
-        if (p === null) return "";
+        if (p === null) return '';
         return computedValueOf(styleRecord(p), prop);
       } else if (!PENDING_LONGHANDS.has(prop) && !UA_STYLED_PROPS.has(prop)) {
         const info = propertyInfo(prop);
-        if (info === undefined) return "";
+        if (info === undefined) return '';
         if (info.inherited && inlineStyleCount(el.doc) !== 0) {
           let p = inheritanceParent(el);
           while (p !== null && plain(p)) p = inheritanceParent(p);
           if (p !== null) return computedValueOf(styleRecord(p), prop);
         }
-        if (info.initial === "") return "";
+        if (info.initial === '') return '';
         if ((grammarFor(prop).types & G_COLOR) === 0) return info.initial;
-        if (asciiLowercase(info.initial) !== "currentcolor") {
-          return computedColorMode === "specified" ? info.initial : computeColor(info.initial, "");
+        if (asciiLowercase(info.initial) !== 'currentcolor') {
+          return computedColorMode === 'specified' ? info.initial : computeColor(info.initial, '');
         }
       }
     }
@@ -2689,32 +2689,32 @@ const EMPTY_NAMES: string[] = [];
  * Text generated by `content` on ::before / ::after (strings and attr() concatenated), or ""
  * when the pseudo-element has no content. https://drafts.csswg.org/css-content-3/#content-property
  */
-export function pseudoContent(el: NodeImpl, pseudo: "::before" | "::after"): string {
+export function pseudoContent(el: NodeImpl, pseudo: '::before' | '::after'): string {
   const css = el.doc[$css] as DocCSS | null;
-  if (css === null || !sheetsApply(el)) return "";
+  if (css === null || !sheetsApply(el)) return '';
   const kind = pseudoKind(pseudo);
-  if (kind <= 0) return "";
+  if (kind <= 0) return '';
   const rs = rootOf(el);
-  if (rs === null) return "";
+  if (rs === null) return '';
   const idx = ruleIndexFor(rs, el.doc, currentStyleVersion(el.doc));
-  if (idx === null || bucketsFor(idx, kind).size === 0) return "";
-  const v = computedValueOf(recordFor(el, kind), "content");
+  if (idx === null || bucketsFor(idx, kind).size === 0) return '';
+  const v = computedValueOf(recordFor(el, kind), 'content');
   return contentText(el, v);
 }
 
 /** Extracts the text of a computed `content` value. */
 export function contentText(el: NodeImpl, v: string): string {
-  if (v === "" || v === "none" || v === "normal") return "";
+  if (v === '' || v === 'none' || v === 'normal') return '';
   const comps = splitComponents(v);
-  if (comps === null) return "";
-  let out = "";
+  if (comps === null) return '';
+  let out = '';
   for (const c of comps) {
     if (c.type === COMP_SPACE) continue;
-    if (c.type === TK_DELIM && c.value === "/") break; // alt text follows "/"
+    if (c.type === TK_DELIM && c.value === '/') break; // alt text follows "/"
     if (c.type === TK_STRING) out += c.value;
-    else if (c.type === TK_FUNCTION && c.lower === "attr") {
+    else if (c.type === TK_FUNCTION && c.lower === 'attr') {
       const name = c.text.slice(5, -1).trim().split(/\s|,/)[0];
-      out += attr(el, asciiLowercase(name)) ?? "";
+      out += attr(el, asciiLowercase(name)) ?? '';
     }
   }
   return out;

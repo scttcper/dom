@@ -20,16 +20,16 @@
 //
 // Used by every element interface in src/html (including src/html/forms).
 
-import type { NodeImpl } from "../nodes/NodeImpl.ts";
+import type { NodeImpl } from '../nodes/NodeImpl.ts';
 import {
   asciiLowercase,
   isAsciiWhitespace,
   prefixFlag,
   removeAttributeByLocalName,
   setAttributeValue,
-} from "../nodes/attributes.ts";
-import { DOMTokenList } from "../collections/DOMTokenList.ts";
-import { $impl } from "../keys.ts";
+} from '../nodes/attributes.ts';
+import { DOMTokenList } from '../collections/DOMTokenList.ts';
+import { $impl } from '../keys.ts';
 
 type Ctor = { prototype: object };
 type Wrapper = { [$impl]: NodeImpl };
@@ -60,9 +60,9 @@ export function removeContentAttr(el: NodeImpl, localName: string): void {
 
 function names(list: string): [idl: string, content: string][] {
   const out: [string, string][] = [];
-  for (const item of list.split(" ")) {
-    if (item === "") continue;
-    const eq = item.indexOf("=");
+  for (const item of list.split(' ')) {
+    if (item === '') continue;
+    const eq = item.indexOf('=');
     if (eq === -1) out.push([item, asciiLowercase(item)]);
     else out.push([item.slice(0, eq), item.slice(eq + 1)]);
   }
@@ -132,7 +132,7 @@ export function parseFloatingPoint(input: string): number {
 }
 
 function indexSizeError(message: string): DOMException {
-  return new DOMException(message, "IndexSizeError");
+  return new DOMException(message, 'IndexSizeError');
 }
 
 // --- helpers ------------------------------------------------------------------------------
@@ -145,7 +145,7 @@ export function str(C: Ctor, list: string): void {
       C,
       idl,
       function () {
-        return contentAttr(this[$impl], content) ?? "";
+        return contentAttr(this[$impl], content) ?? '';
       },
       function (v) {
         setAttributeValue(this[$impl], content, String(v), flag);
@@ -162,10 +162,10 @@ export function strNullEmpty(C: Ctor, list: string): void {
       C,
       idl,
       function () {
-        return contentAttr(this[$impl], content) ?? "";
+        return contentAttr(this[$impl], content) ?? '';
       },
       function (v) {
-        setAttributeValue(this[$impl], content, v === null ? "" : String(v), flag);
+        setAttributeValue(this[$impl], content, v === null ? '' : String(v), flag);
       },
     );
   }
@@ -200,7 +200,7 @@ export function bool(C: Ctor, list: string): void {
         return contentAttr(this[$impl], content) !== null;
       },
       function (v) {
-        if (v) setAttributeValue(this[$impl], content, "", flag);
+        if (v) setAttributeValue(this[$impl], content, '', flag);
         else removeContentAttr(this[$impl], content);
       },
     );
@@ -217,7 +217,7 @@ export function url(C: Ctor, list: string): void {
       function () {
         const impl = this[$impl];
         const v = contentAttr(impl, content);
-        if (v === null) return "";
+        if (v === null) return '';
         return resolveURL(impl, v) ?? v;
       },
       function (v) {
@@ -289,7 +289,7 @@ export function ulong(C: Ctor, list: string, def = 0, positive = false): void {
       },
       function (v) {
         let n = Number(v) >>> 0;
-        if (positive && n === 0) throw indexSizeError("The value provided is 0, which is not a positive number.");
+        if (positive && n === 0) throw indexSizeError('The value provided is 0, which is not a positive number.');
         if (n > INT_MAX) n = def;
         setContentAttr(this[$impl], content, String(n));
       },
@@ -332,12 +332,12 @@ export interface EnumSpec {
 export function enumerated(C: Ctor, list: string, spec: EnumSpec): void {
   const map = new Map<string, string>();
   for (const k of spec.keywords) {
-    const colon = k.indexOf(":");
+    const colon = k.indexOf(':');
     if (colon === -1) map.set(k, k);
     else map.set(k.slice(0, colon), k.slice(colon + 1));
   }
-  const missing = spec.missing === undefined ? "" : spec.missing;
-  const invalid = spec.invalid ?? "";
+  const missing = spec.missing === undefined ? '' : spec.missing;
+  const invalid = spec.invalid ?? '';
   const empty = spec.empty ?? invalid;
   const nullable = missing === null;
   for (const [idl, content] of names(list)) {
@@ -347,7 +347,7 @@ export function enumerated(C: Ctor, list: string, spec: EnumSpec): void {
       function () {
         const v = contentAttr(this[$impl], content);
         if (v === null) return missing;
-        if (v === "") return map.get("") ?? empty;
+        if (v === '') return map.get('') ?? empty;
         return map.get(asciiLowercase(v)) ?? invalid;
       },
       function (v) {
@@ -360,25 +360,25 @@ export function enumerated(C: Ctor, list: string, spec: EnumSpec): void {
 
 /** Shared enumerated specs. */
 export const CROSS_ORIGIN: EnumSpec = {
-  keywords: ["anonymous", "use-credentials"],
+  keywords: ['anonymous', 'use-credentials'],
   missing: null,
-  invalid: "anonymous",
-  empty: "anonymous",
+  invalid: 'anonymous',
+  empty: 'anonymous',
 };
 export const REFERRER_POLICY: EnumSpec = {
   keywords: [
-    "no-referrer",
-    "no-referrer-when-downgrade",
-    "same-origin",
-    "origin",
-    "strict-origin",
-    "origin-when-cross-origin",
-    "strict-origin-when-cross-origin",
-    "unsafe-url",
+    'no-referrer',
+    'no-referrer-when-downgrade',
+    'same-origin',
+    'origin',
+    'strict-origin',
+    'origin-when-cross-origin',
+    'strict-origin-when-cross-origin',
+    'unsafe-url',
   ],
 };
-export const LOADING: EnumSpec = { keywords: ["lazy", "eager"], missing: "eager", invalid: "eager" };
-export const FETCH_PRIORITY: EnumSpec = { keywords: ["high", "low", "auto"], missing: "auto", invalid: "auto" };
+export const LOADING: EnumSpec = { keywords: ['lazy', 'eager'], missing: 'eager', invalid: 'eager' };
+export const FETCH_PRIORITY: EnumSpec = { keywords: ['high', 'low', 'auto'], missing: 'auto', invalid: 'auto' };
 
 /** Reflect a DOMTokenList-valued IDL attribute (`relList`, `sandbox`, `sizes`, ...) — [SameObject, PutForwards=value]. */
 export function tokenList(C: Ctor, idl: string, content: string, supported: readonly string[] | null = null): void {

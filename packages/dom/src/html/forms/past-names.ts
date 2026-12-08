@@ -1,15 +1,15 @@
 // https://html.spec.whatwg.org/#past-names-map
 // A form remembers a previously used name until the control changes form owner. The reverse
 // lookup lets a removal forget just that subtree's names, including in detached forms.
-import type { Element } from "../../nodes/Element.ts";
-import type { NodeImpl } from "../../nodes/NodeImpl.ts";
-import { F_FORM_ATTR, F_HAS_SHADOW, F_PARSER_FORM, F_PAST_NAMES } from "../../nodes/constants.ts";
-import { isInclusiveAncestor, nextInTree, nextSkippingChildren } from "../../nodes/traverse.ts";
-import { attr } from "../../nodes/attributes.ts";
-import { T } from "../../nodes/tags.ts";
-import { $externalFormNames, $impl, $pastNames, $shadowRoot } from "../../keys.ts";
-import { formOwner } from "./form-associated.ts";
-import type { HTMLFormElement } from "./HTMLFormElement.ts";
+import type { Element } from '../../nodes/Element.ts';
+import type { NodeImpl } from '../../nodes/NodeImpl.ts';
+import { F_FORM_ATTR, F_HAS_SHADOW, F_PARSER_FORM, F_PAST_NAMES } from '../../nodes/constants.ts';
+import { isInclusiveAncestor, nextInTree, nextSkippingChildren } from '../../nodes/traverse.ts';
+import { attr } from '../../nodes/attributes.ts';
+import { T } from '../../nodes/tags.ts';
+import { $externalFormNames, $impl, $pastNames, $shadowRoot } from '../../keys.ts';
+import { formOwner } from './form-associated.ts';
+import type { HTMLFormElement } from './HTMLFormElement.ts';
 
 export class PastName extends WeakRef<NodeImpl> {
   declare history: Map<string, PastName>;
@@ -39,7 +39,7 @@ export function rememberName(form: HTMLFormElement, name: string, el: NodeImpl):
     if (previous === binding) return;
     const old = previous.deref();
     if (old !== undefined) {
-      if (typeof previous.names === "string") releaseBinding(old, previous);
+      if (typeof previous.names === 'string') releaseBinding(old, previous);
       else {
         previous.names.splice(previous.names.indexOf(name), 1);
         if (previous.names.length === 1) previous.names = previous.names[0];
@@ -51,7 +51,7 @@ export function rememberName(form: HTMLFormElement, name: string, el: NodeImpl):
     bindings.set(el, binding);
     markNamedAncestors(el);
     watchExternalName(el, binding, form[$impl]);
-  } else if (typeof binding.names === "string") binding.names = [binding.names, name];
+  } else if (typeof binding.names === 'string') binding.names = [binding.names, name];
   else binding.names.push(name);
   names.set(name, binding);
 }
@@ -109,7 +109,7 @@ function releaseBinding(el: NodeImpl, binding: PastName): void {
 
 function watchExternalName(el: NodeImpl, binding: PastName, form: NodeImpl): void {
   let key: string | null | undefined;
-  if ((el.flags & F_FORM_ATTR) !== 0 && el.tag !== T.img) key = attr(el, "form") ?? undefined;
+  if ((el.flags & F_FORM_ATTR) !== 0 && el.tag !== T.img) key = attr(el, 'form') ?? undefined;
   if (key === undefined && (el.flags & F_PARSER_FORM) !== 0 && !isInclusiveAncestor(form, el)) key = null;
   const watch = binding.external;
   if (watch !== undefined) {
@@ -128,7 +128,7 @@ export function checkNamedOwner(el: NodeImpl): void {
     watchExternalName(el, binding, owner);
     return;
   }
-  if (typeof binding.names === "string") binding.history.delete(binding.names);
+  if (typeof binding.names === 'string') binding.history.delete(binding.names);
   else for (const name of binding.names) binding.history.delete(name);
   releaseBinding(el, binding);
 }
@@ -148,7 +148,7 @@ export function checkNamesInSubtree(root: NodeImpl): void {
  * also see their own connectedness or tree change (including inside a moved shadow host). */
 export function checkExternalSubtree(root: NodeImpl, external: ExternalNames): void {
   for (let n: NodeImpl | null = root; n !== null; n = nextInTree(n, root)) {
-    if (n.id !== "") external.check(n.id);
+    if (n.id !== '') external.check(n.id);
     if (n.tag === T.form) external.check(null);
     if ((n.flags & F_PAST_NAMES) !== 0 && (n.flags & (F_FORM_ATTR | F_PARSER_FORM)) !== 0) checkNamedOwner(n);
     if ((n.flags & F_HAS_SHADOW) !== 0) checkExternalSubtree((n.node as Element)[$shadowRoot]![$impl], external);

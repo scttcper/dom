@@ -18,27 +18,27 @@
  *       https://html.spec.whatwg.org/#validitystate
  * Owner: html-forms (ValidityState); the general enumerability convention is dom-core's call.
  */
-import { expect, test } from "vitest";
-import { differential } from "./engines.ts";
+import { expect, test } from 'vitest';
+import { differential } from './engines.ts';
 
 const ATTRIBUTES = [
-  "valueMissing",
-  "typeMismatch",
-  "patternMismatch",
-  "tooLong",
-  "tooShort",
-  "rangeUnderflow",
-  "rangeOverflow",
-  "stepMismatch",
-  "badInput",
-  "customError",
-  "valid",
+  'valueMissing',
+  'typeMismatch',
+  'patternMismatch',
+  'tooLong',
+  'tooShort',
+  'rangeUnderflow',
+  'rangeOverflow',
+  'stepMismatch',
+  'badInput',
+  'customError',
+  'valid',
 ];
 
-differential("for…in over ValidityState enumerates its WebIDL attributes", (make) => {
-  test("for…in yields the 11 attributes and no internal fields", () => {
+differential('for…in over ValidityState enumerates its WebIDL attributes', (make) => {
+  test('for…in yields the 11 attributes and no internal fields', () => {
     const { document } = make();
-    const input = document.createElement("input");
+    const input = document.createElement('input');
     input.required = true;
     document.body.append(input);
     const keys: string[] = [];
@@ -48,7 +48,7 @@ differential("for…in over ValidityState enumerates its WebIDL attributes", (ma
 
   test("Radix's validityStateToObject copy keeps valueMissing", () => {
     const { document } = make();
-    const input = document.createElement("input");
+    const input = document.createElement('input');
     input.required = true;
     document.body.append(input);
     const copy: Record<string, unknown> = {};

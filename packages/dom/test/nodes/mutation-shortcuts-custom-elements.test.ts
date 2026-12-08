@@ -10,14 +10,14 @@
  *   - custom element upgrade and reactions: https://html.spec.whatwg.org/#custom-element-reactions
  *   - labels of a labelable element: https://html.spec.whatwg.org/#dom-lfe-labels
  */
-import { describe } from "vitest";
-import { differential, type AnyWindow } from "../../../../tests/compat/src/harness.ts";
+import { describe } from 'vitest';
+import { differential, type AnyWindow } from '../../../../tests/compat/src/harness.ts';
 
-describe("cloning a custom element whose constructor reads childNodes — https://dom.spec.whatwg.org/#concept-node-clone", () => {
+describe('cloning a custom element whose constructor reads childNodes — https://dom.spec.whatwg.org/#concept-node-clone', () => {
   differential("the clone's live childNodes list holds the children appended after the constructor ran", (w) => {
     const d = w.document;
     w.customElements.define(
-      "x-wrap",
+      'x-wrap',
       class extends w.HTMLElement {
         constructor() {
           super();
@@ -25,30 +25,30 @@ describe("cloning a custom element whose constructor reads childNodes — https:
         }
       },
     );
-    const el = d.createElement("x-wrap");
-    el.innerHTML = "<template><b></b></template><i></i>";
+    const el = d.createElement('x-wrap');
+    el.innerHTML = '<template><b></b></template><i></i>';
     const clone = el.cloneNode(true);
     return [clone.childElementCount, Array.from(clone.childNodes, (n: AnyWindow) => n.nodeName), clone.innerHTML];
   });
 });
 
-describe("labels looked up while a label is being connected — https://html.spec.whatwg.org/#dom-lfe-labels", () => {
-  differential("a label[for] later in the subtree being inserted is listed once, after and not during", (w) => {
+describe('labels looked up while a label is being connected — https://html.spec.whatwg.org/#dom-lfe-labels', () => {
+  differential('a label[for] later in the subtree being inserted is listed once, after and not during', (w) => {
     const d = w.document;
-    d.body.innerHTML = "<input id=x>";
-    const input = d.getElementById("x");
+    d.body.innerHTML = '<input id=x>';
+    const input = d.getElementById('x');
     let during = -1;
     w.customElements.define(
-      "x-probe",
+      'x-probe',
       class extends w.HTMLElement {
         connectedCallback() {
           during = input.labels.length;
         }
       },
     );
-    const wrapper = d.createElement("div");
+    const wrapper = d.createElement('div');
     wrapper.innerHTML =
-      "<x-probe></x-probe><details name=g open></details><details name=g open></details><label for=x></label>";
+      '<x-probe></x-probe><details name=g open></details><details name=g open></details><label for=x></label>';
     d.body.append(wrapper);
     const after = Array.from(input.labels);
     return [during >= 0, after.length, new Set(after).size];

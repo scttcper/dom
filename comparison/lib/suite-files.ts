@@ -3,10 +3,10 @@
 // imports) visible the way they are in real component suites. Three shapes rotate: a static
 // render with role queries, a stateful click, a labelled form typed into with user-event.
 
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
-export const generatedDir = fileURLToPath(new URL("../.generated/", import.meta.url));
+export const generatedDir = fileURLToPath(new URL('../.generated/', import.meta.url));
 
 const SHAPES = [
   (id: string, n: number) => `function AccountCard({ name, count }: { name: string; count: number }) {
@@ -66,7 +66,7 @@ export function generate(count: number): void {
   rmSync(generatedDir, { recursive: true, force: true });
   mkdirSync(generatedDir, { recursive: true });
   for (let n = 1; n <= count; n++) {
-    const id = String(n).padStart(3, "0");
+    const id = String(n).padStart(3, '0');
     writeFileSync(
       `${generatedDir}file-${id}.test.tsx`,
       `import { render, screen } from "@testing-library/react";

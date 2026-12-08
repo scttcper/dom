@@ -23,14 +23,14 @@
  *
  * Owner: user-event. Both cases run on @ctrl/dom; the comparison package is stock user-event.
  */
-import { afterEach, describe, expect, test } from "vitest";
-import { createWindow, installGlobals } from "../../../packages/dom/src/index.ts";
-import { installClock, VirtualClock } from "../../../packages/dom/src/internal.ts";
-import { requireFromReact } from "./engines.ts";
+import { afterEach, describe, expect, test } from 'vitest';
+import { createWindow, installGlobals } from '../../../packages/dom/src/index.ts';
+import { installClock, VirtualClock } from '../../../packages/dom/src/internal.ts';
+import { requireFromReact } from './engines.ts';
 
 const implementations = {
-  stock: () => (requireFromReact("@testing-library/user-event") as { default: any }).default,
-  "ctrl-dom": async () => (await import("../../../packages/user-event/src/index.ts")).default as any,
+  stock: () => (requireFromReact('@testing-library/user-event') as { default: any }).default,
+  'ctrl-dom': async () => (await import('../../../packages/user-event/src/index.ts')).default as any,
 };
 
 const cleanups: Array<() => void> = [];
@@ -44,25 +44,25 @@ const busy = (ms: number) => {
 };
 
 describe.each(Object.keys(implementations) as Array<keyof typeof implementations>)(
-  "user-event %s on @ctrl/dom",
+  'user-event %s on @ctrl/dom',
   (impl) => {
     test.each([
-      ["real timers", false],
+      ['real timers', false],
       ["idle-skipping clock (Sentry's environment)", true],
     ] as const)(
-      "click() presses before a chain of busy setImmediate steps queued before it has finished (%s)",
+      'click() presses before a chain of busy setImmediate steps queued before it has finished (%s)',
       async (_, withClock) => {
-        const window = createWindow({ url: "http://localhost/" });
+        const window = createWindow({ url: 'http://localhost/' });
         cleanups.push(installGlobals(window, globalThis as never));
         if (withClock) {
           const { uninstall } = installClock(new VirtualClock({ skip: true }), globalThis as never);
           cleanups.push(uninstall);
         }
         const userEvent = await implementations[impl]();
-        const input = document.createElement("input");
+        const input = document.createElement('input');
         document.body.append(input);
         const log: string[] = [];
-        input.addEventListener("pointerdown", () => log.push("pointerdown"));
+        input.addEventListener('pointerdown', () => log.push('pointerdown'));
 
         // React's scheduler working through render → commit → effects → render: each task a new
         // immediate, each a few milliseconds of work.
@@ -70,16 +70,16 @@ describe.each(Object.keys(implementations) as Array<keyof typeof implementations
         const step = () => {
           busy(2);
           if (++steps < 10) setImmediate(step);
-          else log.push("chain done");
+          else log.push('chain done');
         };
         setImmediate(step);
 
         await userEvent.click(input);
         await new Promise<void>((resolve) => {
-          const poll = () => (log.includes("chain done") ? resolve() : setImmediate(poll));
+          const poll = () => (log.includes('chain done') ? resolve() : setImmediate(poll));
           poll();
         });
-        expect(log).toEqual(["pointerdown", "chain done"]);
+        expect(log).toEqual(['pointerdown', 'chain done']);
       },
     );
   },

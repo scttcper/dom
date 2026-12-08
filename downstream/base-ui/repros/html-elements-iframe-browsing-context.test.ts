@@ -11,13 +11,13 @@
  * insertion; initial about:blank document)
  * Owner: html-elements + window (decide: minimal about:blank child window, or keep deviation).
  */
-import { expect, test } from "vitest";
-import { differential } from "./engines.ts";
+import { expect, test } from 'vitest';
+import { differential } from './engines.ts';
 
-differential("iframe has an about:blank content document", (make) => {
-  test("contentWindow / contentDocument exist after insertion", () => {
+differential('iframe has an about:blank content document', (make) => {
+  test('contentWindow / contentDocument exist after insertion', () => {
     const { document } = make();
-    const iframe = document.createElement("iframe");
+    const iframe = document.createElement('iframe');
     document.body.append(iframe);
     expect(iframe.contentWindow).toBeTruthy();
     expect(iframe.contentDocument?.body).toBeTruthy();

@@ -19,35 +19,35 @@
  *
  * Original tests: https://github.com/web-platform-tests/wpt/tree/master/css (3-clause BSD).
  */
-import { describe } from "vitest";
-import { defineWPT } from "../wpt/harness.ts";
+import { describe } from 'vitest';
+import { defineWPT } from '../wpt/harness.ts';
 
-const CALC = "math functions are kept as written, not simplified (calc(25% * 2) stays, not calc(50%))";
+const CALC = 'math functions are kept as written, not simplified (calc(25% * 2) stays, not calc(50%))';
 
-describe("CSS property parsing (https://drafts.csswg.org/cssom/#serialize-a-css-value)", () => {
-  defineWPT("css/css-backgrounds/parsing/box-shadow-valid.html");
-  defineWPT("css/css-backgrounds/parsing/box-shadow-invalid.html", `${CALC}; calc() lengths are not type-checked`);
+describe('CSS property parsing (https://drafts.csswg.org/cssom/#serialize-a-css-value)', () => {
+  defineWPT('css/css-backgrounds/parsing/box-shadow-valid.html');
+  defineWPT('css/css-backgrounds/parsing/box-shadow-invalid.html', `${CALC}; calc() lengths are not type-checked`);
   defineWPT(
-    "css/css-backgrounds/parsing/background-image-valid.html",
-    "gradient positions and sizes are not reordered or simplified (to top left, circle 10px), cross-fade() and light-dark() images are kept as written or rejected",
+    'css/css-backgrounds/parsing/background-image-valid.html',
+    'gradient positions and sizes are not reordered or simplified (to top left, circle 10px), cross-fade() and light-dark() images are kept as written or rejected',
   );
   defineWPT(
-    "css/css-backgrounds/parsing/background-image-invalid.html",
-    "gradient and cross-fade() arguments are not fully validated",
+    'css/css-backgrounds/parsing/background-image-invalid.html',
+    'gradient and cross-fade() arguments are not fully validated',
   );
-  defineWPT("css/css-transitions/parsing/transition-valid.html");
-  defineWPT("css/css-transitions/parsing/transition-invalid.html");
-  defineWPT("css/css-ui/parsing/outline-valid.html");
-  defineWPT("css/css-ui/parsing/outline-invalid.html");
-  defineWPT("css/css-ui/parsing/outline-color-valid.html");
-  defineWPT("css/css-ui/parsing/outline-color-invalid.html");
-  defineWPT("css/css-fonts/parsing/font-family-valid.html");
-  defineWPT("css/css-fonts/parsing/font-family-invalid.html");
-  defineWPT("css/css-color/parsing/opacity-valid.html", CALC);
-  defineWPT("css/css-color/parsing/opacity-invalid.html");
+  defineWPT('css/css-transitions/parsing/transition-valid.html');
+  defineWPT('css/css-transitions/parsing/transition-invalid.html');
+  defineWPT('css/css-ui/parsing/outline-valid.html');
+  defineWPT('css/css-ui/parsing/outline-invalid.html');
+  defineWPT('css/css-ui/parsing/outline-color-valid.html');
+  defineWPT('css/css-ui/parsing/outline-color-invalid.html');
+  defineWPT('css/css-fonts/parsing/font-family-valid.html');
+  defineWPT('css/css-fonts/parsing/font-family-invalid.html');
+  defineWPT('css/css-color/parsing/opacity-valid.html', CALC);
+  defineWPT('css/css-color/parsing/opacity-invalid.html');
   defineWPT(
-    "css/css-color/parsing/color-valid-color-mix-function.html",
+    'css/css-color/parsing/color-valid-color-mix-function.html',
     `${CALC}; legacy colors with \`none\` components (hsl(none …)) serialize as rgb()`,
   );
-  defineWPT("css/css-color/parsing/color-invalid-color-mix-function.html");
+  defineWPT('css/css-color/parsing/color-invalid-color-mix-function.html');
 });

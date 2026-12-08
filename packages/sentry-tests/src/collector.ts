@@ -9,13 +9,13 @@
 // to nest under directly (`enter`). Times come from perf_hooks' clock, which fake timers and
 // @ctrl/dom's virtual clock leave alone.
 
-import { AsyncLocalStorage } from "node:async_hooks";
-import { randomBytes } from "node:crypto";
-import { channel, tracingChannel } from "node:diagnostics_channel";
-import { performance } from "node:perf_hooks";
-import { setTimeout as delay } from "node:timers/promises";
-import { FAILURE_CHANNEL, SPAN_CHANNELS, type Attachment, type FailureMessage, type SpanContext } from "./channels.ts";
-import { pageHtml } from "./html.ts";
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { randomBytes } from 'node:crypto';
+import { channel, tracingChannel } from 'node:diagnostics_channel';
+import { performance } from 'node:perf_hooks';
+import { setTimeout as delay } from 'node:timers/promises';
+import { FAILURE_CHANNEL, SPAN_CHANNELS, type Attachment, type FailureMessage, type SpanContext } from './channels.ts';
+import { pageHtml } from './html.ts';
 
 /** A finished span, in Sentry's span shape minus the trace id (report.ts adds it). */
 export interface CollectedSpan {
@@ -26,7 +26,7 @@ export interface CollectedSpan {
   description: string;
   start_timestamp: number;
   timestamp: number;
-  status: "ok" | "internal_error";
+  status: 'ok' | 'internal_error';
   data: Record<string, string | number | boolean>;
 }
 
@@ -94,7 +94,7 @@ function spanIds(): () => string {
   let next = 0;
   return () => {
     bytes.writeUInt32BE(next++, 4);
-    return bytes.toString("hex");
+    return bytes.toString('hex');
   };
 }
 
@@ -127,7 +127,7 @@ export function createCollector(): Collector {
   const current = new AsyncLocalStorage<OpenSpan>();
   // Where this collector keeps a traced call's span on its context: its own key, so collectors
   // subscribed at the same time (one per runner) never take each other's spans.
-  const OPEN = Symbol("sentry-tests.span");
+  const OPEN = Symbol('sentry-tests.span');
   const spanId = spanIds();
   let entered: OpenSpan | null = null;
   let file = emptyFile();
@@ -135,7 +135,7 @@ export function createCollector(): Collector {
   const owners = new Map<CollectedTest, Owner>();
   const parent = (): OpenSpan | null => current.getStore() ?? entered;
 
-  const open: Collector["open"] = (op, description, data = {}, test) => {
+  const open: Collector['open'] = (op, description, data = {}, test) => {
     const up = parent();
     const now = realNow();
     if (file.startedAt === 0) file.startedAt = now;
@@ -147,7 +147,7 @@ export function createCollector(): Collector {
         description,
         start_timestamp: now,
         timestamp: 0,
-        status: "ok",
+        status: 'ok',
         data,
       },
       owner: test !== undefined ? owners.get(test)! : (up?.owner ?? fileOwner),
@@ -179,9 +179,9 @@ export function createCollector(): Collector {
     close(span, context.error !== undefined);
   };
 
-  const close: Collector["close"] = (o, failed = false) => {
+  const close: Collector['close'] = (o, failed = false) => {
     o.span.timestamp = realNow();
-    if (failed) o.span.status = "internal_error";
+    if (failed) o.span.status = 'internal_error';
     file.spans.push(o.span);
   };
 
@@ -223,12 +223,12 @@ export function createCollector(): Collector {
     async captureFailure(test, name, error, document) {
       const context: FailureContext = { attachments: [], contexts: {} };
       // Not `instanceof Error`: Jest's test code throws its own realm's errors.
-      if (typeof error === "object" && error !== null && typeof (error as Error).message === "string") {
+      if (typeof error === 'object' && error !== null && typeof (error as Error).message === 'string') {
         const e = error as Error;
         context.error = { name: e.name, message: e.message, stack: e.stack };
       }
       const html = pageHtml(document, MAX_ATTACHMENT);
-      if (html !== undefined) context.attachments.push({ filename: "page.html", contentType: "text/html", data: html });
+      if (html !== undefined) context.attachments.push({ filename: 'page.html', contentType: 'text/html', data: html });
       if (failures.hasSubscribers) {
         const pending: Promise<unknown>[] = [];
         const message: FailureMessage = {

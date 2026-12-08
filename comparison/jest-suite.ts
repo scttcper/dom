@@ -8,18 +8,18 @@
 //
 //   node comparison/jest-suite.ts [--contenders jsdom,ctrl-dom] [--samples 3] [--files 100] [--workers 4]
 
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { createRequire } from "node:module";
-import { fileURLToPath } from "node:url";
-import { parseArgs } from "node:util";
-import { selectContenders, type Contender } from "./contenders/index.ts";
-import { generateJest, jestGeneratedDir } from "./lib/jest-files.ts";
-import { runInfo } from "./lib/run-info.ts";
-import { interleave, median, run, spread } from "./lib/spawn.ts";
-import type { SuiteResult } from "./suite.ts";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
+import { selectContenders, type Contender } from './contenders/index.ts';
+import { generateJest, jestGeneratedDir } from './lib/jest-files.ts';
+import { runInfo } from './lib/run-info.ts';
+import { interleave, median, run, spread } from './lib/spawn.ts';
+import type { SuiteResult } from './suite.ts';
 
-const here = fileURLToPath(new URL(".", import.meta.url));
-const jestBin = createRequire(import.meta.url).resolve("jest/bin/jest");
+const here = fileURLToPath(new URL('.', import.meta.url));
+const jestBin = createRequire(import.meta.url).resolve('jest/bin/jest');
 
 interface JestReport {
   success: boolean;
@@ -29,8 +29,8 @@ interface JestReport {
 }
 
 const lines = (path: string) =>
-  readFileSync(path, "utf8")
-    .split("\n")
+  readFileSync(path, 'utf8')
+    .split('\n')
     .filter(Boolean)
     .map((l) => JSON.parse(l));
 
@@ -38,14 +38,14 @@ function writeConfig(c: Contender, tmp: string): string {
   const jest = c.jest!;
   const config = {
     rootDir: jestGeneratedDir,
-    testMatch: ["<rootDir>/*.test.cjs"],
+    testMatch: ['<rootDir>/*.test.cjs'],
     // Plain CommonJS test files: nobody pays for a transformer.
     transform: {},
     testEnvironment: jest.testEnvironment,
     testEnvironmentOptions: jest.testEnvironmentOptions ?? {},
     moduleNameMapper: jest.moduleNameMapper ?? {},
     setupFilesAfterEnv: [`${here}lib/jest-setup.cjs`],
-    reporters: ["default", `${here}lib/jest-reporter.cjs`],
+    reporters: ['default', `${here}lib/jest-reporter.cjs`],
     cacheDirectory: `${tmp}cache-${c.id}`,
     watchman: false,
   };
@@ -65,13 +65,13 @@ async function runJest(
   const imports = (c.preload ?? []).map((p) => `--import ${p}`);
   const exit = await run(
     process.execPath,
-    [jestBin, "--config", config, "--ci", "--json", "--outputFile", out, "--maxWorkers", String(workers)],
+    [jestBin, '--config', config, '--ci', '--json', '--outputFile', out, '--maxWorkers', String(workers)],
     {
       cwd: here,
       env: {
         ...process.env,
         ...c.env,
-        NODE_OPTIONS: [process.env.NODE_OPTIONS, ...imports].filter(Boolean).join(" "),
+        NODE_OPTIONS: [process.env.NODE_OPTIONS, ...imports].filter(Boolean).join(' '),
         COMPARE_MEMORY_FILE: memory,
         COMPARE_DIAGNOSTICS_FILE: diagnostics,
       },
@@ -107,12 +107,12 @@ export async function jestSuite(
       const out = `${tmp}${c.id}-${s}.json`;
       const memory = `${tmp}${c.id}-${s}-memory.jsonl`;
       const diagnostics = `${tmp}${c.id}-${s}-diagnostics.jsonl`;
-      writeFileSync(memory, "");
-      writeFileSync(diagnostics, "");
+      writeFileSync(memory, '');
+      writeFileSync(diagnostics, '');
       const exit = await runJest(c, configs.get(c.id)!, out, memory, diagnostics, options.workers);
       let report: JestReport | null = null;
       try {
-        report = JSON.parse(readFileSync(out, "utf8")) as JestReport;
+        report = JSON.parse(readFileSync(out, 'utf8')) as JestReport;
       } catch {
         // no report: reported below
       }
@@ -123,9 +123,9 @@ export async function jestSuite(
         report.numTotalTestSuites !== options.files ||
         report.numFailedTests > 0
       ) {
-        const failed = report?.testResults.find((r) => r.status !== "passed");
+        const failed = report?.testResults.find((r) => r.status !== 'passed');
         throw new Error(
-          `jest ${c.id}: exit ${exit.code}, ${report?.numTotalTestSuites ?? 0}/${options.files} files\n${failed?.message ?? (exit.stdout + exit.stderr).trim().split("\n").slice(-20).join("\n")}`,
+          `jest ${c.id}: exit ${exit.code}, ${report?.numTotalTestSuites ?? 0}/${options.files} files\n${failed?.message ?? (exit.stdout + exit.stderr).trim().split('\n').slice(-20).join('\n')}`,
         );
       }
       const r = raw.get(c.id)!;
@@ -153,10 +153,10 @@ export async function jestSuite(
 if (import.meta.main) {
   const { values } = parseArgs({
     options: {
-      contenders: { type: "string" },
-      samples: { type: "string", default: "3" },
-      files: { type: "string", default: "100" },
-      workers: { type: "string", default: "4" },
+      contenders: { type: 'string' },
+      samples: { type: 'string', default: '3' },
+      files: { type: 'string', default: '100' },
+      workers: { type: 'string', default: '4' },
     },
   });
   const contenders = selectContenders(values.contenders);

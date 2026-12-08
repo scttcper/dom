@@ -14,7 +14,7 @@ import {
   TK_RBRACKET,
   TK_RPAREN,
   TK_WHITESPACE,
-} from "./tokenizer.ts";
+} from './tokenizer.ts';
 
 /** Splits a selector list on top-level commas (trimmed parts). */
 export function splitSelectorList(text: string): string[] {
@@ -38,12 +38,12 @@ export function splitSelectorList(text: string): string[] {
 
 /** Does a (nested) selector contain the nesting selector `&` at any level? */
 export function containsNesting(text: string): boolean {
-  if (text.indexOf("&") === -1) return false;
+  if (text.indexOf('&') === -1) return false;
   const t = new CSSTokenizer(text);
   while (true) {
     const type = t.next();
     if (type === TK_EOF) return false;
-    if (type === TK_DELIM && t.value === "&") return true;
+    if (type === TK_DELIM && t.value === '&') return true;
   }
 }
 
@@ -58,12 +58,12 @@ export function containsNesting(text: string): boolean {
 export function resolveNested(child: string, parents: string[]): string[] {
   const out: string[] = [];
   const parentText =
-    parents.length === 1 && isGluableCompound(parents[0]) ? parents[0] : ":is(" + parents.join(", ") + ")";
+    parents.length === 1 && isGluableCompound(parents[0]) ? parents[0] : ':is(' + parents.join(', ') + ')';
   for (const raw of splitSelectorList(child)) {
-    if (raw === "") continue;
+    if (raw === '') continue;
     let sel = raw;
     // A relative selector (optionally starting with a combinator) is relative to the parent.
-    if (!containsNesting(sel)) sel = "& " + sel;
+    if (!containsNesting(sel)) sel = '& ' + sel;
     out.push(replaceNesting(sel, parentText));
   }
   return out;
@@ -84,7 +84,7 @@ function isGluableCompound(sel: string): boolean {
       depth === 0 &&
       (type === TK_WHITESPACE ||
         type === TK_COMMA ||
-        (type === TK_DELIM && (t.value === ">" || t.value === "+" || t.value === "~" || t.value === "|")))
+        (type === TK_DELIM && (t.value === '>' || t.value === '+' || t.value === '~' || t.value === '|')))
     )
       return false;
   }
@@ -92,12 +92,12 @@ function isGluableCompound(sel: string): boolean {
 
 function replaceNesting(sel: string, parent: string): string {
   const t = new CSSTokenizer(sel);
-  let out = "";
+  let out = '';
   let last = 0;
   while (true) {
     const type = t.next();
     if (type === TK_EOF) break;
-    if (type === TK_DELIM && t.value === "&") {
+    if (type === TK_DELIM && t.value === '&') {
       out += sel.slice(last, t.start) + parent;
       last = t.end;
     }

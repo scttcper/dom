@@ -10,8 +10,8 @@
 // computed style and the rule index. The index is rebuilt, except over rules appended to the end
 // of a sheet (`_inserted` leaves `$rebuildVersion`), which extendIndex in css/cascade.ts adds.
 
-import type { Document } from "../nodes/Document.ts";
-import type { Element } from "../nodes/Element.ts";
+import type { Document } from '../nodes/Document.ts';
+import type { Element } from '../nodes/Element.ts';
 import {
   parseDeclarationList,
   parseRule,
@@ -22,18 +22,18 @@ import {
   RULE_QUALIFIED,
   type RawDecl,
   type RawRule,
-} from "./parser.ts";
-import { DeclBlock } from "./declarations.ts";
-import { CSSStyleDeclaration, type DeclarationOwnerRule } from "./CSSStyleDeclaration.ts";
-import { type MediaQuery, parseMediaQueryList, serializeMediaQueryList } from "./media.ts";
-import { compileSelectorList, serializeSelector, type CompiledSelectorList } from "../selectors/internal.ts";
-import { serializeString } from "../selectors/serialize.ts";
-import { containsNesting, resolveNested } from "./selector-info.ts";
-import { serializeUrl, splitComponents, TK_FUNCTION, TK_IDENT, TK_STRING, TK_URL, COMP_SPACE } from "./values.ts";
-import { discardSheetRuleIndexes, sheetChanged } from "./stylesheets.ts";
-import { evaluateSupportsCondition } from "./supports.ts";
-import { currentWindowOrNull } from "../window/current.ts";
-import { argumentsRequired } from "../webidl-runtime.ts";
+} from './parser.ts';
+import { DeclBlock } from './declarations.ts';
+import { CSSStyleDeclaration, type DeclarationOwnerRule } from './CSSStyleDeclaration.ts';
+import { type MediaQuery, parseMediaQueryList, serializeMediaQueryList } from './media.ts';
+import { compileSelectorList, serializeSelector, type CompiledSelectorList } from '../selectors/internal.ts';
+import { serializeString } from '../selectors/serialize.ts';
+import { containsNesting, resolveNested } from './selector-info.ts';
+import { serializeUrl, splitComponents, TK_FUNCTION, TK_IDENT, TK_STRING, TK_URL, COMP_SPACE } from './values.ts';
+import { discardSheetRuleIndexes, sheetChanged } from './stylesheets.ts';
+import { evaluateSupportsCondition } from './supports.ts';
+import { currentWindowOrNull } from '../window/current.ts';
+import { argumentsRequired } from '../webidl-runtime.ts';
 import {
   $block,
   $blockParsed,
@@ -76,7 +76,7 @@ import {
   $title,
   $uri,
   $version,
-} from "../keys.ts";
+} from '../keys.ts';
 
 // --- lists -------------------------------------------------------------------------------------
 
@@ -123,7 +123,7 @@ export class CSSRuleList {
   }
 
   get [Symbol.toStringTag](): string {
-    return "CSSRuleList";
+    return 'CSSRuleList';
   }
 }
 
@@ -134,7 +134,7 @@ export class MediaList {
   declare [$indexed]: number;
 
   constructor(text: string, owner: { _changed(): void } | null) {
-    this[$queries] = text === "" ? [] : parseMediaQueryList(text);
+    this[$queries] = text === '' ? [] : parseMediaQueryList(text);
     this[$owner] = owner;
     this[$indexed] = 0;
     this._sync();
@@ -153,8 +153,8 @@ export class MediaList {
   }
 
   set mediaText(text: string) {
-    const t = text === null ? "" : String(text);
-    this[$queries] = t === "" ? [] : parseMediaQueryList(t).slice();
+    const t = text === null ? '' : String(text);
+    this[$queries] = t === '' ? [] : parseMediaQueryList(t).slice();
     this._sync();
     this[$owner]?._changed();
   }
@@ -179,7 +179,7 @@ export class MediaList {
 
   /** https://drafts.csswg.org/cssom/#dom-medialist-deletemedium */
   deleteMedium(medium: string): void {
-    if (arguments.length === 0) argumentsRequired("deleteMedium", "MediaList", 1, 0);
+    if (arguments.length === 0) argumentsRequired('deleteMedium', 'MediaList', 1, 0);
     const q = parseMediaQueryList(String(medium));
     if (q.length !== 1) return;
     const before = this[$queries].length;
@@ -187,7 +187,7 @@ export class MediaList {
     if (this[$queries].length === before)
       throw new DOMException(
         "Failed to execute 'deleteMedium' on 'MediaList': Failed to delete the medium.",
-        "NotFoundError",
+        'NotFoundError',
       );
     this._sync();
     this[$owner]?._changed();
@@ -202,7 +202,7 @@ export class MediaList {
   }
 
   get [Symbol.toStringTag](): string {
-    return "MediaList";
+    return 'MediaList';
   }
 }
 
@@ -238,7 +238,7 @@ export class StyleSheetList {
   }
 
   get [Symbol.toStringTag](): string {
-    return "StyleSheetList";
+    return 'StyleSheetList';
   }
 }
 
@@ -263,7 +263,7 @@ export class StyleSheet {
   _changed(): void {}
 
   get type(): string {
-    return "text/css";
+    return 'text/css';
   }
 
   get href(): string | null {
@@ -285,8 +285,8 @@ export class StyleSheet {
    */
   get title(): string | null {
     const owner = this[$ownerNode] as { getAttribute(n: string): string | null } | null;
-    const t = owner !== null ? owner.getAttribute("title") : this[$title];
-    return t === "" ? null : t;
+    const t = owner !== null ? owner.getAttribute('title') : this[$title];
+    return t === '' ? null : t;
   }
 
   get media(): MediaList {
@@ -318,7 +318,7 @@ export interface CSSStyleSheetInit {
 function syntaxError(method: string, iface: string, rule: string): DOMException {
   return new DOMException(
     `Failed to execute '${method}' on '${iface}': Failed to parse the rule '${rule}'.`,
-    "SyntaxError",
+    'SyntaxError',
   );
 }
 
@@ -333,7 +333,7 @@ function ruleIndex(index: number, rules: readonly unknown[], remove: boolean, me
   if (i > max)
     throw new DOMException(
       `Failed to execute '${method}' on '${iface}': The index provided (${i}) is larger than the maximum index (${Math.max(0, max)}).`,
-      "IndexSizeError",
+      'IndexSizeError',
     );
   return i;
 }
@@ -343,7 +343,7 @@ function checkModifiable(sheet: CSSStyleSheet, method: string): void {
   if (sheet[$disallowModification])
     throw new DOMException(
       `Failed to execute '${method}' on 'CSSStyleSheet': Cannot modify a sheet while it is being replaced.`,
-      "NotAllowedError",
+      'NotAllowedError',
     );
 }
 
@@ -376,7 +376,7 @@ export class CSSStyleSheet extends StyleSheet {
 
   constructor(options?: CSSStyleSheetInit) {
     const media = options?.media;
-    super(null, media === undefined ? "" : typeof media === "string" ? media : media.mediaText, null, null);
+    super(null, media === undefined ? '' : typeof media === 'string' ? media : media.mediaText, null, null);
     this[$rules] = [];
     this[$list] = null;
     this[$doc] = null;
@@ -401,9 +401,9 @@ export class CSSStyleSheet extends StyleSheet {
     sheet[$ownerNode] = owner;
     sheet[$doc] = owner[$impl].doc;
     sheet[$href] = href;
-    sheet[$title] = owner.getAttribute("title");
-    if (media !== "") sheet[$media].mediaText = media;
-    if (text !== "") sheet._parseInto(text);
+    sheet[$title] = owner.getAttribute('title');
+    if (media !== '') sheet[$media].mediaText = media;
+    if (text !== '') sheet._parseInto(text);
     return sheet;
   }
 
@@ -414,7 +414,7 @@ export class CSSStyleSheet extends StyleSheet {
    */
   _appendChunk(chunk: string): boolean {
     if (this[$exposed] || this[$disabled] || !this[$cleanEnd]) return false;
-    if (chunk === "") return true;
+    if (chunk === '') return true;
     const { rules: raws, cleanEnd } = parseStylesheetClean(chunk);
     if (!cleanEnd) return false;
     const created: CSSRule[] = [];
@@ -422,7 +422,7 @@ export class CSSStyleSheet extends StyleSheet {
       const raw = raws[i];
       if (raw.kind === RULE_AT) {
         const name = raw.name.toLowerCase();
-        if (name === "import" || name === "namespace" || name === "charset") return false;
+        if (name === 'import' || name === 'namespace' || name === 'charset') return false;
       }
       const rule = createRule(raw, null, this, false, false);
       if (rule === null) continue;
@@ -454,7 +454,7 @@ export class CSSStyleSheet extends StyleSheet {
 
   /** Populates `this[$rules]` from `text` without bumping versions. */
   _parseInto(text: string): void {
-    if (text === "") {
+    if (text === '') {
       this[$cleanEnd] = true;
       return;
     }
@@ -462,13 +462,13 @@ export class CSSStyleSheet extends StyleSheet {
     this[$cleanEnd] = cleanEnd;
     let seenOther = false;
     for (const raw of raws) {
-      const name = raw.kind === RULE_AT ? raw.name.toLowerCase() : "";
+      const name = raw.kind === RULE_AT ? raw.name.toLowerCase() : '';
       // https://drafts.csswg.org/cssom/#synchronously-replace-the-rules-of-a-cssstylesheet
       // step 2: constructed sheets drop @import rules (parsed as rules, so text inside strings
       // and comments is untouched).
-      if (name === "import" && this[$constructed]) continue;
-      if (name === "import" || name === "namespace") {
-        if (seenOther && name === "import") continue;
+      if (name === 'import' && this[$constructed]) continue;
+      if (name === 'import' || name === 'namespace') {
+        if (seenOther && name === 'import') continue;
         if (
           seenOther &&
           this[$rules].some(
@@ -509,8 +509,8 @@ export class CSSStyleSheet extends StyleSheet {
   }
 
   _registerNamespace(rule: CSSNamespaceRule): void {
-    if (rule[$prefix] === "") this[$defaultNamespace] = rule[$uri] === "" ? null : rule[$uri];
-    else (this[$namespaces] ??= new Map()).set(rule[$prefix], rule[$uri] === "" ? null : rule[$uri]);
+    if (rule[$prefix] === '') this[$defaultNamespace] = rule[$uri] === '' ? null : rule[$uri];
+    else (this[$namespaces] ??= new Map()).set(rule[$prefix], rule[$uri] === '' ? null : rule[$uri]);
   }
 
   override get parentStyleSheet(): CSSStyleSheet | null {
@@ -533,16 +533,16 @@ export class CSSStyleSheet extends StyleSheet {
 
   /** https://drafts.csswg.org/cssom/#dom-cssstylesheet-insertrule */
   insertRule(rule: string, index: number = 0): number {
-    if (arguments.length === 0) argumentsRequired("insertRule", "CSSStyleSheet", 1, 0);
-    checkModifiable(this, "insertRule");
+    if (arguments.length === 0) argumentsRequired('insertRule', 'CSSStyleSheet', 1, 0);
+    checkModifiable(this, 'insertRule');
     const text = String(rule);
-    const i = ruleIndex(index, this[$rules], false, "insertRule", "CSSStyleSheet");
+    const i = ruleIndex(index, this[$rules], false, 'insertRule', 'CSSStyleSheet');
     const raw = parseRule(text);
-    if (raw === null) throw syntaxError("insertRule", "CSSStyleSheet", text);
-    const name = raw.kind === RULE_AT ? raw.name.toLowerCase() : "";
-    if (name === "import" && this[$constructed]) throw syntaxError("insertRule", "CSSStyleSheet", text);
+    if (raw === null) throw syntaxError('insertRule', 'CSSStyleSheet', text);
+    const name = raw.kind === RULE_AT ? raw.name.toLowerCase() : '';
+    if (name === 'import' && this[$constructed]) throw syntaxError('insertRule', 'CSSStyleSheet', text);
     const created = createRule(raw, null, this, false, false);
-    if (created === null) throw syntaxError("insertRule", "CSSStyleSheet", text);
+    if (created === null) throw syntaxError('insertRule', 'CSSStyleSheet', text);
     // https://drafts.csswg.org/cssom/#insert-a-css-rule step 6 constraints.
     if (created instanceof CSSImportRule) {
       for (let k = 0; k < i; k++) {
@@ -550,7 +550,7 @@ export class CSSStyleSheet extends StyleSheet {
         if (!(r instanceof CSSImportRule) && !(r instanceof CSSLayerStatementRule)) {
           throw new DOMException(
             "Failed to execute 'insertRule' on 'CSSStyleSheet': @import rules must precede all rules except @charset and @layer statements.",
-            "HierarchyRequestError",
+            'HierarchyRequestError',
           );
         }
       }
@@ -559,7 +559,7 @@ export class CSSStyleSheet extends StyleSheet {
         if (this[$rules][k] instanceof CSSImportRule || this[$rules][k] instanceof CSSNamespaceRule) {
           throw new DOMException(
             "Failed to execute 'insertRule' on 'CSSStyleSheet': Rules cannot be inserted before @import or @namespace rules.",
-            "HierarchyRequestError",
+            'HierarchyRequestError',
           );
         }
       }
@@ -572,7 +572,7 @@ export class CSSStyleSheet extends StyleSheet {
         ) {
           throw new DOMException(
             "Failed to execute 'insertRule' on 'CSSStyleSheet': Failed to insert a @namespace rule after other rules.",
-            "InvalidStateError",
+            'InvalidStateError',
           );
         }
       }
@@ -588,9 +588,9 @@ export class CSSStyleSheet extends StyleSheet {
 
   /** https://drafts.csswg.org/cssom/#dom-cssstylesheet-deleterule */
   deleteRule(index: number): void {
-    if (arguments.length === 0) argumentsRequired("deleteRule", "CSSStyleSheet", 1, 0);
-    checkModifiable(this, "deleteRule");
-    const i = ruleIndex(index, this[$rules], true, "deleteRule", "CSSStyleSheet");
+    if (arguments.length === 0) argumentsRequired('deleteRule', 'CSSStyleSheet', 1, 0);
+    checkModifiable(this, 'deleteRule');
+    const i = ruleIndex(index, this[$rules], true, 'deleteRule', 'CSSStyleSheet');
     const [removed] = this[$rules].splice(i, 1);
     discardSheetRuleIndexes(this);
     removed[$sheet] = null;
@@ -599,9 +599,9 @@ export class CSSStyleSheet extends StyleSheet {
   }
 
   /** https://drafts.csswg.org/cssom/#dom-cssstylesheet-addrule (legacy) */
-  addRule(selector: string = "undefined", style: string = "undefined", index?: number): number {
-    let rule = String(selector) + " { " + String(style) + " }";
-    if (String(style) === "") rule = String(selector) + " { }";
+  addRule(selector: string = 'undefined', style: string = 'undefined', index?: number): number {
+    let rule = String(selector) + ' { ' + String(style) + ' }';
+    if (String(style) === '') rule = String(selector) + ' { }';
     this.insertRule(rule, index === undefined ? this[$rules].length : index);
     return -1;
   }
@@ -617,7 +617,7 @@ export class CSSStyleSheet extends StyleSheet {
       return Promise.reject(
         new DOMException(
           "Failed to execute 'replace' on 'CSSStyleSheet': Can't call replace on non-constructed CSSStyleSheets.",
-          "NotAllowedError",
+          'NotAllowedError',
         ),
       );
     }
@@ -635,14 +635,14 @@ export class CSSStyleSheet extends StyleSheet {
     if (!this[$constructed] || this[$disallowModification]) {
       throw new DOMException(
         "Failed to execute 'replaceSync' on 'CSSStyleSheet': Can't call replaceSync on non-constructed CSSStyleSheets.",
-        "NotAllowedError",
+        'NotAllowedError',
       );
     }
     this._setText(String(text));
   }
 
   get [Symbol.toStringTag](): string {
-    return "CSSStyleSheet";
+    return 'CSSStyleSheet';
   }
 }
 
@@ -672,7 +672,7 @@ export class CSSRule {
   static readonly REGION_STYLE_RULE = 16;
 
   constructor() {
-    if (new.target === CSSRule) throw new TypeError("Illegal constructor");
+    if (new.target === CSSRule) throw new TypeError('Illegal constructor');
     this[$sheet] = null;
     this[$parent] = null;
   }
@@ -682,7 +682,7 @@ export class CSSRule {
   }
 
   get cssText(): string {
-    return "";
+    return '';
   }
 
   /** https://drafts.csswg.org/cssom/#dom-cssrule-csstext — setting does nothing. */
@@ -732,18 +732,18 @@ for (const [k, v] of Object.entries({
 /** `<prefix> { <declarations> }`, `<prefix> { }` when the block is empty. */
 function declBlockText(prefix: string, block: DeclBlock): string {
   const d = block.serialize();
-  return d === "" ? prefix + " { }" : `${prefix} { ${d} }`;
+  return d === '' ? prefix + ' { }' : `${prefix} { ${d} }`;
 }
 
 function indent(text: string): string {
-  return "  " + text.replace(/\n/g, "\n  ");
+  return '  ' + text.replace(/\n/g, '\n  ');
 }
 
 function blockText(prefix: string, rules: CSSRule[]): string {
-  if (rules.length === 0) return prefix + " {\n}";
-  let out = prefix + " {";
-  for (const r of rules) out += "\n" + indent(r.cssText);
-  return out + "\n}";
+  if (rules.length === 0) return prefix + ' {\n}';
+  let out = prefix + ' {';
+  for (const r of rules) out += '\n' + indent(r.cssText);
+  return out + '\n}';
 }
 
 /** https://drafts.csswg.org/cssom/#the-cssgroupingrule-interface */
@@ -770,21 +770,21 @@ export class CSSGroupingRule extends CSSRule {
   /** https://drafts.csswg.org/cssom/#dom-cssgroupingrule-insertrule */
   insertRule(rule: string, index: number = 0): number {
     const iface = this.constructor.name;
-    if (arguments.length === 0) argumentsRequired("insertRule", iface, 1, 0);
+    if (arguments.length === 0) argumentsRequired('insertRule', iface, 1, 0);
     const text = String(rule);
-    const i = ruleIndex(index, this[$rules], false, "insertRule", iface);
+    const i = ruleIndex(index, this[$rules], false, 'insertRule', iface);
     const raw = parseRule(text);
-    if (raw === null) throw syntaxError("insertRule", iface, text);
+    if (raw === null) throw syntaxError('insertRule', iface, text);
     const nested = this._nestedContext();
     const created = createRule(raw, this, this.parentStyleSheet, nested, false);
     if (created === null || created instanceof CSSImportRule || created instanceof CSSNamespaceRule) {
       if (created instanceof CSSImportRule || created instanceof CSSNamespaceRule) {
         throw new DOMException(
           `Failed to execute 'insertRule' on '${iface}': '${text}' is not allowed here.`,
-          "HierarchyRequestError",
+          'HierarchyRequestError',
         );
       }
-      throw syntaxError("insertRule", iface, text);
+      throw syntaxError('insertRule', iface, text);
     }
     this[$rules].splice(i, 0, created);
     this[$list]?._sync(i);
@@ -795,8 +795,8 @@ export class CSSGroupingRule extends CSSRule {
   /** https://drafts.csswg.org/cssom/#dom-cssgroupingrule-deleterule */
   deleteRule(index: number): void {
     const iface = this.constructor.name;
-    if (arguments.length === 0) argumentsRequired("deleteRule", iface, 1, 0);
-    removeChildRule(this, ruleIndex(index, this[$rules], true, "deleteRule", iface));
+    if (arguments.length === 0) argumentsRequired('deleteRule', iface, 1, 0);
+    removeChildRule(this, ruleIndex(index, this[$rules], true, 'deleteRule', iface));
   }
 }
 
@@ -823,27 +823,27 @@ const HOT_PROP_RE = /(?:^|[;\s{])(display|visibility|pointer-events|opacity|all)
 function displayValueMayBeNone(raw: string): boolean {
   const v = raw.trim().toLowerCase();
   switch (v) {
-    case "block":
-    case "inline":
-    case "inline-block":
-    case "flex":
-    case "inline-flex":
-    case "grid":
-    case "inline-grid":
-    case "contents":
-    case "table":
-    case "inline-table":
-    case "table-row":
-    case "table-cell":
-    case "table-row-group":
-    case "table-header-group":
-    case "table-footer-group":
-    case "table-column":
-    case "table-column-group":
-    case "table-caption":
-    case "list-item":
-    case "flow-root":
-    case "initial":
+    case 'block':
+    case 'inline':
+    case 'inline-block':
+    case 'flex':
+    case 'inline-flex':
+    case 'grid':
+    case 'inline-grid':
+    case 'contents':
+    case 'table':
+    case 'inline-table':
+    case 'table-row':
+    case 'table-cell':
+    case 'table-row-group':
+    case 'table-header-group':
+    case 'table-footer-group':
+    case 'table-column':
+    case 'table-column-group':
+    case 'table-caption':
+    case 'list-item':
+    case 'flow-root':
+    case 'initial':
       return false;
     default:
       return true;
@@ -856,39 +856,39 @@ export function blockHotPropMask(block: DeclBlock): number {
   const values = block.values;
   for (let i = 0; i < names.length; i++) {
     const name = names[i];
-    if (name === "all") return HOT_ALL;
-    if (name === "display") {
+    if (name === 'all') return HOT_ALL;
+    if (name === 'display') {
       mask |= HOT_DISPLAY;
       if (displayValueMayBeNone(values[i])) mask |= HOT_DISPLAY_NONE;
-    } else if (name === "visibility") mask |= HOT_VISIBILITY;
-    else if (name === "pointer-events") mask |= HOT_POINTER_EVENTS;
-    else if (name === "opacity") mask |= HOT_OPACITY;
+    } else if (name === 'visibility') mask |= HOT_VISIBILITY;
+    else if (name === 'pointer-events') mask |= HOT_POINTER_EVENTS;
+    else if (name === 'opacity') mask |= HOT_OPACITY;
   }
   return mask;
 }
 
 function rawHotPropMask(text: string): number {
-  if (text.indexOf("\\") !== -1 || text.indexOf("/*") !== -1) return HOT_ALL;
+  if (text.indexOf('\\') !== -1 || text.indexOf('/*') !== -1) return HOT_ALL;
   let mask = 0;
   HOT_PROP_RE.lastIndex = 0;
   let m: RegExpExecArray | null;
   while ((m = HOT_PROP_RE.exec(text)) !== null) {
     const prop = m[1].toLowerCase();
-    if (prop === "all") return HOT_ALL;
-    if (prop === "display") {
+    if (prop === 'all') return HOT_ALL;
+    if (prop === 'display') {
       mask |= HOT_DISPLAY;
       if ((mask & HOT_DISPLAY_NONE) === 0) {
         const start = m.index + m[0].length;
-        const semi = text.indexOf(";", start);
+        const semi = text.indexOf(';', start);
         const end = semi === -1 ? text.length : semi;
         let val = text.slice(start, end);
-        const bang = val.indexOf("!");
+        const bang = val.indexOf('!');
         if (bang !== -1) val = val.slice(0, bang);
         if (displayValueMayBeNone(val)) mask |= HOT_DISPLAY_NONE;
       }
-    } else if (prop === "visibility") mask |= HOT_VISIBILITY;
-    else if (prop === "pointer-events") mask |= HOT_POINTER_EVENTS;
-    else if (prop === "opacity") mask |= HOT_OPACITY;
+    } else if (prop === 'visibility') mask |= HOT_VISIBILITY;
+    else if (prop === 'pointer-events') mask |= HOT_POINTER_EVENTS;
+    else if (prop === 'opacity') mask |= HOT_OPACITY;
   }
   return mask;
 }
@@ -912,7 +912,7 @@ export class CSSStyleRule extends CSSGroupingRule implements DeclarationOwnerRul
     this[$blockText] = text;
     this[$style] = null;
     this[$compiled] = null;
-    this[$compiledFor] = "";
+    this[$compiledFor] = '';
   }
 
   override get type(): number {
@@ -979,9 +979,9 @@ export class CSSStyleRule extends CSSGroupingRule implements DeclarationOwnerRul
     if (this[$rules].length === 0) return declBlockText(this.selectorText, this[$block]);
     const decls = this[$block].serialize();
     let out = `${this.selectorText} {`;
-    if (decls !== "") out += "\n  " + decls;
-    for (const r of this[$rules]) out += "\n" + indent(r.cssText);
-    return out + "\n}";
+    if (decls !== '') out += '\n  ' + decls;
+    for (const r of this[$rules]) out += '\n' + indent(r.cssText);
+    return out + '\n}';
   }
 
   /**
@@ -993,7 +993,7 @@ export class CSSStyleRule extends CSSGroupingRule implements DeclarationOwnerRul
     while (parent !== null && !(parent instanceof CSSStyleRule)) parent = parent[$parent];
     if (parent === null) {
       if (!containsNesting(this[$selector])) return [this[$selector]];
-      return resolveNested(this[$selector], [":scope"]);
+      return resolveNested(this[$selector], [':scope']);
     }
     return resolveNested(this[$selector], (parent as CSSStyleRule)._resolvedSelectors());
   }
@@ -1005,14 +1005,14 @@ export class CSSStyleRule extends CSSGroupingRule implements DeclarationOwnerRul
     if (parent === null) {
       if (this[$compiled] !== null && this[$compiledFor] === this[$selector]) return this[$compiled];
       const resolved = containsNesting(this[$selector])
-        ? resolveNested(this[$selector], [":scope"]).join(", ")
+        ? resolveNested(this[$selector], [':scope']).join(', ')
         : this[$selector];
       if (this[$compiled] !== null && this[$compiledFor] === resolved) return this[$compiled];
       this[$compiled] = compileSelectorList(resolved, namespaceOptions(this.parentStyleSheet));
       this[$compiledFor] = resolved;
       return this[$compiled];
     }
-    const resolved = resolveNested(this[$selector], (parent as CSSStyleRule)._resolvedSelectors()).join(", ");
+    const resolved = resolveNested(this[$selector], (parent as CSSStyleRule)._resolvedSelectors()).join(', ');
     if (this[$compiled] !== null && this[$compiledFor] === resolved) return this[$compiled];
     this[$compiled] = compileSelectorList(resolved, namespaceOptions(this.parentStyleSheet));
     this[$compiledFor] = resolved;
@@ -1020,7 +1020,7 @@ export class CSSStyleRule extends CSSGroupingRule implements DeclarationOwnerRul
   }
 
   get [Symbol.toStringTag](): string {
-    return "CSSStyleRule";
+    return 'CSSStyleRule';
   }
 }
 
@@ -1051,7 +1051,7 @@ export class CSSNestedDeclarations extends CSSRule implements DeclarationOwnerRu
 /** https://drafts.csswg.org/css-conditional-3/#the-cssconditionrule-interface */
 export class CSSConditionRule extends CSSGroupingRule {
   get conditionText(): string {
-    return "";
+    return '';
   }
 }
 
@@ -1081,7 +1081,7 @@ export class CSSMediaRule extends CSSConditionRule {
   }
 
   override get cssText(): string {
-    return blockText("@media " + this[$media].mediaText, this[$rules]);
+    return blockText('@media ' + this[$media].mediaText, this[$rules]);
   }
 }
 
@@ -1105,7 +1105,7 @@ export class CSSSupportsRule extends CSSConditionRule {
   }
 
   override get cssText(): string {
-    return blockText("@supports " + this[$condition], this[$rules]);
+    return blockText('@supports ' + this[$condition], this[$rules]);
   }
 }
 
@@ -1124,16 +1124,16 @@ export class CSSContainerRule extends CSSConditionRule {
 
   get containerName(): string {
     const m = /^([^\s(]+)\s/.exec(this[$condition]);
-    return m !== null && m[1].toLowerCase() !== "not" ? m[1] : "";
+    return m !== null && m[1].toLowerCase() !== 'not' ? m[1] : '';
   }
 
   get containerQuery(): string {
     const name = this.containerName;
-    return name === "" ? this[$condition] : this[$condition].slice(name.length).trim();
+    return name === '' ? this[$condition] : this[$condition].slice(name.length).trim();
   }
 
   override get cssText(): string {
-    return blockText("@container " + this[$condition], this[$rules]);
+    return blockText('@container ' + this[$condition], this[$rules]);
   }
 }
 
@@ -1151,7 +1151,7 @@ export class CSSLayerBlockRule extends CSSGroupingRule {
   }
 
   override get cssText(): string {
-    return blockText(this[$name] === "" ? "@layer" : "@layer " + this[$name], this[$rules]);
+    return blockText(this[$name] === '' ? '@layer' : '@layer ' + this[$name], this[$rules]);
   }
 }
 
@@ -1169,7 +1169,7 @@ export class CSSLayerStatementRule extends CSSRule {
   }
 
   override get cssText(): string {
-    return "@layer " + this[$names].join(", ") + ";";
+    return '@layer ' + this[$names].join(', ') + ';';
   }
 }
 
@@ -1202,7 +1202,7 @@ export class CSSScopeRule extends CSSGroupingRule {
   }
 
   override get cssText(): string {
-    return blockText(this[$prelude] === "" ? "@scope" : "@scope " + this[$prelude], this[$rules]);
+    return blockText(this[$prelude] === '' ? '@scope' : '@scope ' + this[$prelude], this[$rules]);
   }
 }
 
@@ -1229,7 +1229,7 @@ function parenContents(text: string, open: number): string | null {
 /** https://drafts.csswg.org/css-transitions-2/#the-cssstartingstylerule-interface — stored, not applied. */
 export class CSSStartingStyleRule extends CSSGroupingRule {
   override get cssText(): string {
-    return blockText("@starting-style", this[$rules]);
+    return blockText('@starting-style', this[$rules]);
   }
 }
 
@@ -1273,12 +1273,12 @@ export class CSSImportRule extends CSSRule {
   }
 
   override get cssText(): string {
-    let out = "@import " + serializeUrl(this[$href]);
-    if (this[$layerName] !== null) out += this[$layerName] === "" ? " layer" : ` layer(${this[$layerName]})`;
+    let out = '@import ' + serializeUrl(this[$href]);
+    if (this[$layerName] !== null) out += this[$layerName] === '' ? ' layer' : ` layer(${this[$layerName]})`;
     if (this[$supportsText] !== null) out += ` supports(${this[$supportsText]})`;
     const media = this[$media].mediaText;
-    if (media !== "") out += " " + media;
-    return out + ";";
+    if (media !== '') out += ' ' + media;
+    return out + ';';
   }
 }
 
@@ -1306,7 +1306,7 @@ export class CSSNamespaceRule extends CSSRule {
   }
 
   override get cssText(): string {
-    return "@namespace " + (this[$prefix] === "" ? "" : this[$prefix] + " ") + serializeUrl(this[$uri]) + ";";
+    return '@namespace ' + (this[$prefix] === '' ? '' : this[$prefix] + ' ') + serializeUrl(this[$uri]) + ';';
   }
 }
 
@@ -1333,7 +1333,7 @@ export class CSSFontFaceRule extends DescriptorRule {
   }
 
   override get cssText(): string {
-    return declBlockText("@font-face", this[$block]);
+    return declBlockText('@font-face', this[$block]);
   }
 }
 
@@ -1359,7 +1359,7 @@ export class CSSPageRule extends DescriptorRule {
   }
 
   override get cssText(): string {
-    return declBlockText(this[$selector] === "" ? "@page" : "@page " + this[$selector], this[$block]);
+    return declBlockText(this[$selector] === '' ? '@page' : '@page ' + this[$selector], this[$block]);
   }
 }
 
@@ -1379,20 +1379,20 @@ export class CSSPropertyRule extends CSSRule {
   }
 
   get syntax(): string {
-    return unquote(this[$block].getPropertyValue("syntax"));
+    return unquote(this[$block].getPropertyValue('syntax'));
   }
 
   get inherits(): boolean {
-    return this[$block].getPropertyValue("inherits").toLowerCase() === "true";
+    return this[$block].getPropertyValue('inherits').toLowerCase() === 'true';
   }
 
   get initialValue(): string | null {
-    const i = this[$block].indexOf("initial-value");
+    const i = this[$block].indexOf('initial-value');
     return i === -1 ? null : this[$block].values[i];
   }
 
   override get cssText(): string {
-    return declBlockText("@property " + this[$name], this[$block]);
+    return declBlockText('@property ' + this[$name], this[$block]);
   }
 }
 
@@ -1422,7 +1422,7 @@ export class CSSKeyframeRule extends DescriptorRule {
     if (k === null)
       throw new DOMException(
         `Failed to set the 'keyText' property on 'CSSKeyframeRule': The key '${value}' is invalid and cannot be parsed`,
-        "SyntaxError",
+        'SyntaxError',
       );
     this[$keyText] = k;
     this._changed();
@@ -1496,7 +1496,7 @@ export class CSSKeyframesRule extends CSSRule {
   }
 
   override get cssText(): string {
-    return blockText("@keyframes " + this[$name], this[$rules]);
+    return blockText('@keyframes ' + this[$name], this[$rules]);
   }
 }
 
@@ -1517,30 +1517,30 @@ function namespaceOptions(
  * rules can reuse it directly without compiling a second time when indexed.
  */
 function validateSelectorFor(text: string, nested: boolean, sheet: CSSStyleSheet | null): CompiledSelectorList | null {
-  if (text === "") return null;
+  if (text === '') return null;
   const options = namespaceOptions(sheet);
-  if (nested) return compileSelectorList(resolveNested(text, ["*"]).join(", "), options);
-  if (containsNesting(text)) return compileSelectorList(resolveNested(text, [":scope"]).join(", "), options);
+  if (nested) return compileSelectorList(resolveNested(text, ['*']).join(', '), options);
+  if (containsNesting(text)) return compileSelectorList(resolveNested(text, [':scope']).join(', '), options);
   return compileSelectorList(text, options);
 }
 
 /** https://drafts.csswg.org/css-animations-1/#typedef-keyframe-selector */
 function normalizeKeyText(text: string): string | null {
-  const parts = text.split(",");
+  const parts = text.split(',');
   const out: string[] = [];
   for (const p of parts) {
     const s = p.trim().toLowerCase();
-    if (s === "from") out.push("0%");
-    else if (s === "to") out.push("100%");
+    if (s === 'from') out.push('0%');
+    else if (s === 'to') out.push('100%');
     else {
       const m = /^([+]?\d*\.?\d+(?:e[+-]?\d+)?)%$/.exec(s);
       if (m === null) return null;
       const n = Number(m[1]);
       if (n < 0 || n > 100) return null;
-      out.push(String(n) + "%");
+      out.push(String(n) + '%');
     }
   }
-  return out.join(", ");
+  return out.join(', ');
 }
 
 function createKeyframe(raw: RawRule): CSSKeyframeRule | null {
@@ -1595,7 +1595,7 @@ function parseImportPrelude(
   if (first === undefined) return null;
   let href: string;
   if (first.type === TK_STRING || first.type === TK_URL) href = first.value;
-  else if (first.type === TK_FUNCTION && first.lower === "url") {
+  else if (first.type === TK_FUNCTION && first.lower === 'url') {
     const inner = splitComponents(first.text.slice(4, -1).trim());
     if (inner === null || inner.length !== 1 || inner[0].type !== TK_STRING) return null;
     href = inner[0].value;
@@ -1609,19 +1609,19 @@ function parseImportPrelude(
     while (j < rest.length && rest[j].type === COMP_SPACE) j++;
   };
   skipWs();
-  if (j < rest.length && rest[j].type === TK_IDENT && rest[j].lower === "layer") {
-    layer = "";
+  if (j < rest.length && rest[j].type === TK_IDENT && rest[j].lower === 'layer') {
+    layer = '';
     j++;
-  } else if (j < rest.length && rest[j].type === TK_FUNCTION && rest[j].lower === "layer") {
+  } else if (j < rest.length && rest[j].type === TK_FUNCTION && rest[j].lower === 'layer') {
     layer = rest[j].text.slice(6, -1).trim();
     j++;
   }
   skipWs();
-  if (j < rest.length && rest[j].type === TK_FUNCTION && rest[j].lower === "supports") {
+  if (j < rest.length && rest[j].type === TK_FUNCTION && rest[j].lower === 'supports') {
     supports = rest[j].text.slice(9, -1).trim();
     j++;
   }
-  let media = "";
+  let media = '';
   for (; j < rest.length; j++) media += rest[j].text;
   return { href, layer, supports, media: media.trim() };
 }
@@ -1681,7 +1681,7 @@ export function createRule(
   const name = raw.name.toLowerCase();
   const prelude = raw.prelude;
   switch (name) {
-    case "media": {
+    case 'media': {
       if (!raw.hasBlock) return null;
       const r = new CSSMediaRule(prelude);
       r[$parent] = parent;
@@ -1689,15 +1689,15 @@ export function createRule(
       rule = r;
       break;
     }
-    case "supports": {
-      if (!raw.hasBlock || prelude === "") return null;
+    case 'supports': {
+      if (!raw.hasBlock || prelude === '') return null;
       const r = new CSSSupportsRule(prelude);
       r[$parent] = parent;
       fillChildren(r, raw, sheet, nested);
       rule = r;
       break;
     }
-    case "container": {
+    case 'container': {
       if (!raw.hasBlock) return null;
       const r = new CSSContainerRule(prelude);
       r[$parent] = parent;
@@ -1705,14 +1705,14 @@ export function createRule(
       rule = r;
       break;
     }
-    case "layer": {
-      const names = prelude === "" ? [] : prelude.split(",").map((s) => s.trim());
+    case 'layer': {
+      const names = prelude === '' ? [] : prelude.split(',').map((s) => s.trim());
       for (const n of names)
         if (!/^-?[_a-zA-Z\u0080-￿][-_a-zA-Z0-9\u0080-￿]*(\.-?[_a-zA-Z\u0080-￿][-_a-zA-Z0-9\u0080-￿]*)*$/.test(n))
           return null;
       if (raw.hasBlock) {
         if (names.length > 1) return null;
-        const r = new CSSLayerBlockRule(names[0] ?? "");
+        const r = new CSSLayerBlockRule(names[0] ?? '');
         r[$parent] = parent;
         fillChildren(r, raw, sheet, nested);
         rule = r;
@@ -1722,7 +1722,7 @@ export function createRule(
       }
       break;
     }
-    case "scope": {
+    case 'scope': {
       if (!raw.hasBlock) return null;
       const r = new CSSScopeRule(prelude);
       r[$parent] = parent;
@@ -1730,7 +1730,7 @@ export function createRule(
       rule = r;
       break;
     }
-    case "starting-style": {
+    case 'starting-style': {
       if (!raw.hasBlock) return null;
       const r = new CSSStartingStyleRule();
       r[$parent] = parent;
@@ -1738,9 +1738,9 @@ export function createRule(
       rule = r;
       break;
     }
-    case "keyframes":
-    case "-webkit-keyframes":
-    case "-moz-keyframes": {
+    case 'keyframes':
+    case '-webkit-keyframes':
+    case '-moz-keyframes': {
       if (!raw.hasBlock || nested) return null;
       const comps = splitComponents(prelude);
       if (comps === null || comps.length !== 1 || (comps[0].type !== TK_IDENT && comps[0].type !== TK_STRING))
@@ -1757,40 +1757,40 @@ export function createRule(
       rule = r;
       break;
     }
-    case "font-face": {
-      if (!raw.hasBlock || prelude !== "") return null;
+    case 'font-face': {
+      if (!raw.hasBlock || prelude !== '') return null;
       const block = new DeclBlock();
       for (const d of rawDecls(raw)) block.putParsed(d.name.toLowerCase(), d.value, d.important);
       rule = new CSSFontFaceRule(block);
       break;
     }
-    case "page": {
+    case 'page': {
       if (!raw.hasBlock) return null;
       const block = new DeclBlock();
       block.addRaw(rawDecls(raw));
       rule = new CSSPageRule(prelude, block);
       break;
     }
-    case "property": {
-      if (!raw.hasBlock || !prelude.startsWith("--")) return null;
+    case 'property': {
+      if (!raw.hasBlock || !prelude.startsWith('--')) return null;
       const block = new DeclBlock();
       for (const d of rawDecls(raw)) block.putParsed(d.name.toLowerCase(), d.value, false);
       rule = new CSSPropertyRule(prelude, block);
       break;
     }
-    case "import": {
+    case 'import': {
       if (raw.hasBlock || nested) return null;
       const p = parseImportPrelude(prelude);
       if (p === null) return null;
       rule = new CSSImportRule(p.href, p.media, p.layer, p.supports);
       break;
     }
-    case "namespace": {
+    case 'namespace': {
       if (raw.hasBlock || nested) return null;
       const comps = splitComponents(prelude);
       if (comps === null) return null;
       const sig = comps.filter((c) => c.type !== COMP_SPACE);
-      let prefix = "";
+      let prefix = '';
       let k = 0;
       if (sig.length === 2 && sig[0].type === TK_IDENT) {
         prefix = sig[0].text;
@@ -1799,7 +1799,7 @@ export function createRule(
       const u = sig[k];
       let uri: string;
       if (u.type === TK_STRING || u.type === TK_URL) uri = u.value;
-      else if (u.type === TK_FUNCTION && u.lower === "url") {
+      else if (u.type === TK_FUNCTION && u.lower === 'url') {
         const inner = splitComponents(u.text.slice(4, -1).trim());
         if (inner === null || inner.length !== 1 || inner[0].type !== TK_STRING) return null;
         uri = inner[0].value;
@@ -1819,7 +1819,7 @@ export function createRule(
 // do nothing." A subclass `get cssText` alone shadows CSSRule's accessor pair and would make
 // assignment throw in strict code, so each subclass gets the inherited no-op setter back.
 {
-  const base = Object.getOwnPropertyDescriptor(CSSRule.prototype, "cssText")!;
+  const base = Object.getOwnPropertyDescriptor(CSSRule.prototype, 'cssText')!;
   for (const C of [
     CSSStyleRule,
     CSSNestedDeclarations,
@@ -1839,9 +1839,9 @@ export function createRule(
     CSSKeyframeRule,
     CSSKeyframesRule,
   ]) {
-    const own = Object.getOwnPropertyDescriptor(C.prototype, "cssText");
+    const own = Object.getOwnPropertyDescriptor(C.prototype, 'cssText');
     if (own !== undefined && own.set === undefined)
-      Object.defineProperty(C.prototype, "cssText", { ...own, set: base.set });
+      Object.defineProperty(C.prototype, 'cssText', { ...own, set: base.set });
   }
 }
 

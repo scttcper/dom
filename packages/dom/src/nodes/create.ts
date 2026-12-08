@@ -6,11 +6,11 @@
 // and `class Element extends Node` would then run before Node is initialized. Keep base
 // modules (Node, NodeImpl, tree, traverse, attributes) free of value imports of subclasses.
 
-import type { Document } from "./Document.ts";
-import type { Element } from "./Element.ts";
-import type { NodeImpl } from "./NodeImpl.ts";
-import { setPendingTag } from "./tags.ts";
-import { $impl } from "../keys.ts";
+import type { Document } from './Document.ts';
+import type { Element } from './Element.ts';
+import type { NodeImpl } from './NodeImpl.ts';
+import { setPendingTag } from './tags.ts';
+import { $impl } from '../keys.ts';
 
 export type ElementConstructor = new (
   doc: Document,

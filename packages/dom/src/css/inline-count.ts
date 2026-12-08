@@ -3,8 +3,8 @@
 // styles anywhere" in O(1). Elements are not uncounted when they are removed from the tree, so
 // a non-zero count is conservative (callers then confirm with a cached walk).
 
-import type { Document } from "../nodes/Document.ts";
-import { $inlineStyleCount } from "../keys.ts";
+import type { Document } from '../nodes/Document.ts';
+import { $inlineStyleCount } from '../keys.ts';
 
 export function noteInlineStyle(doc: Document, delta: number): void {
   doc[$inlineStyleCount] += delta;

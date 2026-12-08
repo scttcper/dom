@@ -4,17 +4,17 @@
 // update the URL and the session history (docs/deviations.md). Fragment navigations fire
 // `hashchange` asynchronously, like browsers.
 
-import type { Window } from "./Window.ts";
-import { type DOMStringList, createDOMStringList } from "./DOMStringList.ts";
-import { windowOrigin } from "./origin.ts";
-import { NAVIGATION, reportNotImplemented } from "./not-implemented.ts";
-import { $closed, $parentWindow, $url, $window } from "../keys.ts";
+import type { Window } from './Window.ts';
+import { type DOMStringList, createDOMStringList } from './DOMStringList.ts';
+import { windowOrigin } from './origin.ts';
+import { NAVIGATION, reportNotImplemented } from './not-implemented.ts';
+import { $closed, $parentWindow, $url, $window } from '../keys.ts';
 
 /** https://html.spec.whatwg.org/#location-object-navigate-ish — parse relative to the document URL. */
 function parseURL(window: Window, url: string): URL {
   const parsed = URL.parse(String(url), window[$url].href);
   if (parsed === null)
-    throw new DOMException(`Failed to execute 'assign' on 'Location': '${url}' is not a valid URL.`, "SyntaxError");
+    throw new DOMException(`Failed to execute 'assign' on 'Location': '${url}' is not a valid URL.`, 'SyntaxError');
   return parsed;
 }
 
@@ -55,7 +55,7 @@ function inactive(location: Location): boolean {
  * (https://url.spec.whatwg.org/#scheme-start-state, https://url.spec.whatwg.org/#scheme-state).
  */
 function isSchemeInput(value: string): boolean {
-  const input = value.replace(/[\t\n\r]/g, "") + ":";
+  const input = value.replace(/[\t\n\r]/g, '') + ':';
   return /^[A-Za-z][A-Za-z0-9+\-.]*:/.test(input);
 }
 
@@ -94,12 +94,12 @@ export class Location {
     if (!isSchemeInput(input)) {
       throw new DOMException(
         `Failed to set the 'protocol' property on 'Location': '${input}' is an invalid protocol.`,
-        "SyntaxError",
+        'SyntaxError',
       );
     }
     const copy = new URL(this[$window][$url].href);
     copy.protocol = input;
-    if (copy.protocol !== "http:" && copy.protocol !== "https:") return;
+    if (copy.protocol !== 'http:' && copy.protocol !== 'https:') return;
     this[$window]._navigate(copy, false);
   }
 
@@ -108,7 +108,7 @@ export class Location {
   }
 
   set host(value: string) {
-    this._set("host", value);
+    this._set('host', value);
   }
 
   get hostname(): string {
@@ -116,7 +116,7 @@ export class Location {
   }
 
   set hostname(value: string) {
-    this._set("hostname", value);
+    this._set('hostname', value);
   }
 
   get port(): string {
@@ -124,7 +124,7 @@ export class Location {
   }
 
   set port(value: string) {
-    this._set("port", value);
+    this._set('port', value);
   }
 
   get pathname(): string {
@@ -132,7 +132,7 @@ export class Location {
   }
 
   set pathname(value: string) {
-    this._set("pathname", value);
+    this._set('pathname', value);
   }
 
   get search(): string {
@@ -140,7 +140,7 @@ export class Location {
   }
 
   set search(value: string) {
-    this._set("search", value);
+    this._set('search', value);
   }
 
   get hash(): string {
@@ -155,13 +155,13 @@ export class Location {
     // both, else "#" + fragment).
     const thisURLFragment = url.hash.slice(1);
     let input = String(value);
-    if (input.startsWith("#")) input = input.slice(1);
+    if (input.startsWith('#')) input = input.slice(1);
     // Steps 3, 5-6: copyURL's fragment is set to "" and then parsed from input in fragment
     // state, so an empty input leaves an empty (not null) fragment: the href keeps its "#"
     // (the URL API's hash setter would null it instead).
     let copy = new URL(url.href);
     copy.hash = input;
-    if (input === "") copy = new URL(copy.href + "#");
+    if (input === '') copy = new URL(copy.href + '#');
     // Step 7: if copyURL's fragment is thisURLFragment, return (so "" on a URL without a
     // fragment does not navigate).
     if (copy.hash.slice(1) === thisURLFragment) return;
@@ -205,7 +205,7 @@ export class Location {
     reportNotImplemented(this[$window], NAVIGATION);
   }
 
-  _set(component: "host" | "hostname" | "port" | "pathname" | "search", value: string): void {
+  _set(component: 'host' | 'hostname' | 'port' | 'pathname' | 'search', value: string): void {
     if (inactive(this)) return;
     const copy = new URL(this[$window][$url].href);
     copy[component] = String(value);
@@ -213,6 +213,6 @@ export class Location {
   }
 
   get [Symbol.toStringTag](): string {
-    return "Location";
+    return 'Location';
   }
 }

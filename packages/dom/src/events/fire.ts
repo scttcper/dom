@@ -2,12 +2,12 @@
 // https://dom.spec.whatwg.org/#concept-event-fire
 // https://html.spec.whatwg.org/#fire-a-synthetic-pointer-event
 
-import { Event, setTrusted } from "./Event.ts";
-import type { EventTarget } from "./EventTarget.ts";
-import { dispatch } from "./dispatch.ts";
-import { PointerEvent, type PointerEventInit } from "./UIEvents.ts";
-import type { EventInit } from "../webidl.ts";
-import { $impl, $window } from "../keys.ts";
+import { Event, setTrusted } from './Event.ts';
+import type { EventTarget } from './EventTarget.ts';
+import { dispatch } from './dispatch.ts';
+import { PointerEvent, type PointerEventInit } from './UIEvents.ts';
+import type { EventInit } from '../webidl.ts';
+import { $impl, $window } from '../keys.ts';
 
 type EventCtor<E extends Event, I> = new (type: string, init?: I) => E;
 
@@ -54,7 +54,7 @@ export function fireSyntheticPointerEvent(
     bubbles: true,
     cancelable: true,
     composed: true,
-    view: view as PointerEventInit["view"],
+    view: view as PointerEventInit['view'],
   });
   if (!notTrusted) setTrusted(event);
   return dispatch(event, target);

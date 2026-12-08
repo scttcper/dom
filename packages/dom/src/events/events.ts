@@ -16,16 +16,16 @@
 // https://html.spec.whatwg.org/#the-beforeunloadevent-interface
 // https://websockets.spec.whatwg.org/#the-closeevent-interface
 
-import { argumentsRequired, exposeMembers, setToStringTag } from "../webidl-runtime.ts";
-import { EF_DISPATCH, Event, initializeEvent, isInternalConstruct } from "./Event.ts";
-import type { EventInit } from "../webidl.ts";
-import { requireArgs } from "./UIEvents.ts";
-import { toDOMString, toDouble, toUnsignedLong, toUnsignedShort } from "../webidl-convert.ts";
+import { argumentsRequired, exposeMembers, setToStringTag } from '../webidl-runtime.ts';
+import { EF_DISPATCH, Event, initializeEvent, isInternalConstruct } from './Event.ts';
+import type { EventInit } from '../webidl.ts';
+import { requireArgs } from './UIEvents.ts';
+import { toDOMString, toDouble, toUnsignedLong, toUnsignedShort } from '../webidl-convert.ts';
 
 type Dict = Record<string, unknown>;
 
 const get = (d: unknown, k: string): unknown => (d === undefined || d === null ? undefined : (d as Dict)[k]);
-const str = (d: unknown, k: string, def = ""): string => {
+const str = (d: unknown, k: string, def = ''): string => {
   const v = get(d, k);
   return v === undefined ? def : toDOMString(v);
 };
@@ -37,7 +37,7 @@ const nullableStr = (d: unknown, k: string): string | null => {
 const dbl = (d: unknown, k: string, iface: { readonly name: string }): number => {
   const v = get(d, k);
   if (v === undefined) return 0;
-  if (typeof v === "number" && Number.isFinite(v)) return v;
+  if (typeof v === 'number' && Number.isFinite(v)) return v;
   return toDouble(v, `Failed to construct '${iface.name}': member ${k}`);
 };
 
@@ -70,7 +70,7 @@ export class CustomEvent<T = unknown> extends Event {
 
   /** https://dom.spec.whatwg.org/#dom-customevent-initcustomevent */
   initCustomEvent(type: string, bubbles = false, cancelable = false, detail: T | null = null): void {
-    if (arguments.length === 0) argumentsRequired("initCustomEvent", "CustomEvent", 1, 0);
+    if (arguments.length === 0) argumentsRequired('initCustomEvent', 'CustomEvent', 1, 0);
     if ((this._s.flags & EF_DISPATCH) !== 0) return;
     initializeEvent(this, toDOMString(type), !!bubbles, !!cancelable);
     this.#detail = detail;
@@ -100,13 +100,13 @@ export class ErrorEvent extends Event {
     requireArgs(arguments.length, 1, new.target);
     super(type, eventInitDict);
     const d = eventInitDict;
-    this.#message = str(d, "message");
-    this.#filename = str(d, "filename");
-    const lineno = get(d, "lineno");
-    const colno = get(d, "colno");
+    this.#message = str(d, 'message');
+    this.#filename = str(d, 'filename');
+    const lineno = get(d, 'lineno');
+    const colno = get(d, 'colno');
     this.#lineno = lineno === undefined ? 0 : toUnsignedLong(lineno);
     this.#colno = colno === undefined ? 0 : toUnsignedLong(colno);
-    this.#error = get(d, "error");
+    this.#error = get(d, 'error');
   }
 
   get message(): string {
@@ -141,13 +141,13 @@ export class PromiseRejectionEvent extends Event {
 
   constructor(type: string, eventInitDict: PromiseRejectionEventInit) {
     requireArgs(arguments.length, 2, new.target);
-    const promise = required(eventInitDict, "promise", new.target.name);
-    if (promise === null || (typeof promise !== "object" && typeof promise !== "function")) {
+    const promise = required(eventInitDict, 'promise', new.target.name);
+    if (promise === null || (typeof promise !== 'object' && typeof promise !== 'function')) {
       throw new TypeError(`Failed to construct '${new.target.name}': member promise is not an object.`);
     }
     super(type, eventInitDict);
     this.#promise = promise as Promise<unknown>;
-    this.#reason = get(eventInitDict, "reason");
+    this.#reason = get(eventInitDict, 'reason');
   }
 
   get promise(): Promise<unknown> {
@@ -181,12 +181,12 @@ export class MessageEvent extends Event {
     requireArgs(arguments.length, 1, new.target);
     super(type, eventInitDict);
     const d = eventInitDict;
-    const data = get(d, "data");
+    const data = get(d, 'data');
     this.#data = data === undefined ? null : data;
-    this.#origin = str(d, "origin");
-    this.#lastEventId = str(d, "lastEventId");
-    this.#source = get(d, "source") ?? null;
-    const ports = get(d, "ports");
+    this.#origin = str(d, 'origin');
+    this.#lastEventId = str(d, 'lastEventId');
+    this.#source = get(d, 'source') ?? null;
+    const ports = get(d, 'ports');
     this.#ports = Object.freeze(ports == null ? [] : Array.from(ports as Iterable<unknown>));
   }
 
@@ -212,8 +212,8 @@ export class MessageEvent extends Event {
     bubbles = false,
     cancelable = false,
     data: unknown = null,
-    origin = "",
-    lastEventId = "",
+    origin = '',
+    lastEventId = '',
     source: unknown = null,
     ports: unknown[] = [],
   ): void {
@@ -245,9 +245,9 @@ export class ProgressEvent extends Event {
   constructor(type: string, eventInitDict?: ProgressEventInit | null) {
     requireArgs(arguments.length, 1, new.target);
     super(type, eventInitDict);
-    this.#lengthComputable = !!get(eventInitDict, "lengthComputable");
-    this.#loaded = dbl(eventInitDict, "loaded", new.target);
-    this.#total = dbl(eventInitDict, "total", new.target);
+    this.#lengthComputable = !!get(eventInitDict, 'lengthComputable');
+    this.#loaded = dbl(eventInitDict, 'loaded', new.target);
+    this.#total = dbl(eventInitDict, 'total', new.target);
   }
 
   get lengthComputable(): boolean {
@@ -279,9 +279,9 @@ export class AnimationEvent extends Event {
   constructor(type: string, eventInitDict?: AnimationEventInit | null) {
     requireArgs(arguments.length, 1, new.target);
     super(type, eventInitDict);
-    this.#animationName = str(eventInitDict, "animationName");
-    this.#elapsedTime = dbl(eventInitDict, "elapsedTime", new.target);
-    this.#pseudoElement = str(eventInitDict, "pseudoElement");
+    this.#animationName = str(eventInitDict, 'animationName');
+    this.#elapsedTime = dbl(eventInitDict, 'elapsedTime', new.target);
+    this.#pseudoElement = str(eventInitDict, 'pseudoElement');
   }
 
   get animationName(): string {
@@ -311,9 +311,9 @@ export class TransitionEvent extends Event {
   constructor(type: string, eventInitDict?: TransitionEventInit | null) {
     requireArgs(arguments.length, 1, new.target);
     super(type, eventInitDict);
-    this.#propertyName = str(eventInitDict, "propertyName");
-    this.#elapsedTime = dbl(eventInitDict, "elapsedTime", new.target);
-    this.#pseudoElement = str(eventInitDict, "pseudoElement");
+    this.#propertyName = str(eventInitDict, 'propertyName');
+    this.#elapsedTime = dbl(eventInitDict, 'elapsedTime', new.target);
+    this.#pseudoElement = str(eventInitDict, 'pseudoElement');
   }
 
   get propertyName(): string {
@@ -343,9 +343,9 @@ export class PopStateEvent extends Event {
   constructor(type: string, eventInitDict?: PopStateEventInit | null) {
     requireArgs(arguments.length, 1, new.target);
     super(type, eventInitDict);
-    const state = get(eventInitDict, "state");
+    const state = get(eventInitDict, 'state');
     this.#state = state === undefined ? null : state;
-    this.#hasUAVisualTransition = !!get(eventInitDict, "hasUAVisualTransition");
+    this.#hasUAVisualTransition = !!get(eventInitDict, 'hasUAVisualTransition');
   }
 
   get state(): unknown {
@@ -370,8 +370,8 @@ export class HashChangeEvent extends Event {
   constructor(type: string, eventInitDict?: HashChangeEventInit | null) {
     requireArgs(arguments.length, 1, new.target);
     super(type, eventInitDict);
-    this.#oldURL = str(eventInitDict, "oldURL");
-    this.#newURL = str(eventInitDict, "newURL");
+    this.#oldURL = str(eventInitDict, 'oldURL');
+    this.#newURL = str(eventInitDict, 'newURL');
   }
 
   get oldURL(): string {
@@ -394,7 +394,7 @@ export class PageTransitionEvent extends Event {
   constructor(type: string, eventInitDict?: PageTransitionEventInit | null) {
     requireArgs(arguments.length, 1, new.target);
     super(type, eventInitDict);
-    this.#persisted = !!get(eventInitDict, "persisted");
+    this.#persisted = !!get(eventInitDict, 'persisted');
   }
 
   get persisted(): boolean {
@@ -424,11 +424,11 @@ export class StorageEvent extends Event {
   constructor(type: string, eventInitDict?: StorageEventInit | null) {
     requireArgs(arguments.length, 1, new.target);
     super(type, eventInitDict);
-    this.#key = nullableStr(eventInitDict, "key");
-    this.#oldValue = nullableStr(eventInitDict, "oldValue");
-    this.#newValue = nullableStr(eventInitDict, "newValue");
-    this.#url = str(eventInitDict, "url");
-    this.#storageArea = get(eventInitDict, "storageArea") ?? null;
+    this.#key = nullableStr(eventInitDict, 'key');
+    this.#oldValue = nullableStr(eventInitDict, 'oldValue');
+    this.#newValue = nullableStr(eventInitDict, 'newValue');
+    this.#url = str(eventInitDict, 'url');
+    this.#storageArea = get(eventInitDict, 'storageArea') ?? null;
   }
 
   get key(): string | null {
@@ -455,7 +455,7 @@ export class StorageEvent extends Event {
     key: string | null = null,
     oldValue: string | null = null,
     newValue: string | null = null,
-    url = "",
+    url = '',
     storageArea: unknown = null,
   ): void {
     if ((this._s.flags & EF_DISPATCH) !== 0) return;
@@ -482,7 +482,7 @@ export class SubmitEvent extends Event {
   constructor(type: string, eventInitDict?: SubmitEventInit | null) {
     requireArgs(arguments.length, 1, new.target);
     super(type, eventInitDict);
-    this.#submitter = get(eventInitDict, "submitter") ?? null;
+    this.#submitter = get(eventInitDict, 'submitter') ?? null;
   }
 
   get submitter(): unknown {
@@ -501,11 +501,11 @@ export class FormDataEvent extends Event {
 
   constructor(type: string, eventInitDict: FormDataEventInit) {
     requireArgs(arguments.length, 2, new.target);
-    const formData = required(eventInitDict, "formData", new.target.name);
+    const formData = required(eventInitDict, 'formData', new.target.name);
     // `required FormData formData`: https://webidl.spec.whatwg.org/#js-interface (a value that
     // does not implement the interface is a TypeError). Ours extends Node's, so the class string
     // identifies both without reaching for a global that a VM context may not have.
-    if (Object.prototype.toString.call(formData) !== "[object FormData]") {
+    if (Object.prototype.toString.call(formData) !== '[object FormData]') {
       throw new TypeError(
         `Failed to construct '${new.target.name}': Failed to read the 'formData' property from 'FormDataEventInit': Failed to convert value to 'FormData'.`,
       );
@@ -535,9 +535,9 @@ export class ToggleEvent extends Event {
   constructor(type: string, eventInitDict?: ToggleEventInit | null) {
     requireArgs(arguments.length, 1, new.target);
     super(type, eventInitDict);
-    this.#oldState = str(eventInitDict, "oldState");
-    this.#newState = str(eventInitDict, "newState");
-    this.#source = get(eventInitDict, "source") ?? null;
+    this.#oldState = str(eventInitDict, 'oldState');
+    this.#newState = str(eventInitDict, 'newState');
+    this.#source = get(eventInitDict, 'source') ?? null;
   }
 
   get oldState(): string {
@@ -559,9 +559,9 @@ export class BeforeUnloadEvent extends Event {
   #returnValue: string;
 
   constructor(type: string, eventInitDict?: EventInit | null) {
-    if (!isInternalConstruct()) throw new TypeError("Illegal constructor");
+    if (!isInternalConstruct()) throw new TypeError('Illegal constructor');
     super(type, eventInitDict);
-    this.#returnValue = "";
+    this.#returnValue = '';
   }
 
   // The legacy string returnValue shadows Event#returnValue (boolean). Typed `any`, as in
@@ -593,10 +593,10 @@ export class CloseEvent extends Event {
   constructor(type: string, eventInitDict?: CloseEventInit | null) {
     requireArgs(arguments.length, 1, new.target);
     super(type, eventInitDict);
-    this.#wasClean = !!get(eventInitDict, "wasClean");
-    const code = get(eventInitDict, "code");
+    this.#wasClean = !!get(eventInitDict, 'wasClean');
+    const code = get(eventInitDict, 'code');
     this.#code = code === undefined ? 0 : toUnsignedShort(code);
-    this.#reason = str(eventInitDict, "reason");
+    this.#reason = str(eventInitDict, 'reason');
   }
 
   get wasClean(): boolean {

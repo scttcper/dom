@@ -13,15 +13,15 @@
  *       https://drafts.csswg.org/css-color-5/#serial-color-mix
  * Owner: css.
  */
-import { expect, test } from "vitest";
-import { differential } from "./engines.ts";
+import { expect, test } from 'vitest';
+import { differential } from './engines.ts';
 
-differential("element.style color serialization", (make) => {
-  test("hex inside color-mix() reads back as rgb()", () => {
+differential('element.style color serialization', (make) => {
+  test('hex inside color-mix() reads back as rgb()', () => {
     const window = make();
-    const el = window.document.createElement("span");
-    el.style.color = "color-mix(in srgb, #ff8700 80%, currentColor)";
-    expect(el.style.color).toContain("rgb(255, 135, 0)");
-    expect(el.style.color).toBe("color-mix(in srgb, rgb(255, 135, 0) 80%, currentcolor)");
+    const el = window.document.createElement('span');
+    el.style.color = 'color-mix(in srgb, #ff8700 80%, currentColor)';
+    expect(el.style.color).toContain('rgb(255, 135, 0)');
+    expect(el.style.color).toBe('color-mix(in srgb, rgb(255, 135, 0) 80%, currentcolor)');
   });
 });

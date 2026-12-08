@@ -26,12 +26,12 @@ import {
   NOTATION_NODE,
   PROCESSING_INSTRUCTION_NODE,
   TEXT_NODE,
-} from "./constants.ts";
-import { EventTarget } from "../events/EventTarget.ts";
-import { UPPER_TAG_NAMES } from "./tags.ts";
-import type { Document } from "./Document.ts";
-import type { Element } from "./Element.ts";
-import { NodeImpl } from "./NodeImpl.ts";
+} from './constants.ts';
+import { EventTarget } from '../events/EventTarget.ts';
+import { UPPER_TAG_NAMES } from './tags.ts';
+import type { Document } from './Document.ts';
+import type { Element } from './Element.ts';
+import { NodeImpl } from './NodeImpl.ts';
 import {
   isInclusiveAncestor,
   nextInTree,
@@ -39,23 +39,23 @@ import {
   relativeTreePosition,
   shadowIncludingRoot,
   treeRoot,
-} from "./traverse.ts";
-import { preInsert, preRemove, replace, replaceAll } from "./tree.ts";
-import { cloneNode, isEqualNode } from "./clone.ts";
-import { NodeList } from "../collections/NodeList.ts";
-import type { GetRootNodeOptions } from "../webidl.ts";
-import type { Event } from "../events/Event.ts";
-import { remove } from "./tree.ts";
-import { replaceData } from "./character-data.ts";
-import { liveRangeCount, rangesNormalizeMerge } from "../traversal/live.ts";
-import { nodeGetTheParent } from "../events/dispatch.ts";
-import { inspectNode } from "./inspect.ts";
-import { argumentsRequired, exposeConstants } from "../webidl-runtime.ts";
-import { XML_NS, XMLNS_NS } from "./constants.ts";
-import { $childNodes, $impl, $owner, $record } from "../keys.ts";
-import { F_STYLE_DIRTY } from "./constants.ts";
-import { changeAttribute, syncStyleAttribute } from "./attributes.ts";
-import type { AttrRecord } from "./NodeImpl.ts";
+} from './traverse.ts';
+import { preInsert, preRemove, replace, replaceAll } from './tree.ts';
+import { cloneNode, isEqualNode } from './clone.ts';
+import { NodeList } from '../collections/NodeList.ts';
+import type { GetRootNodeOptions } from '../webidl.ts';
+import type { Event } from '../events/Event.ts';
+import { remove } from './tree.ts';
+import { replaceData } from './character-data.ts';
+import { liveRangeCount, rangesNormalizeMerge } from '../traversal/live.ts';
+import { nodeGetTheParent } from '../events/dispatch.ts';
+import { inspectNode } from './inspect.ts';
+import { argumentsRequired, exposeConstants } from '../webidl-runtime.ts';
+import { XML_NS, XMLNS_NS } from './constants.ts';
+import { $childNodes, $impl, $owner, $record } from '../keys.ts';
+import { F_STYLE_DIRTY } from './constants.ts';
+import { changeAttribute, syncStyleAttribute } from './attributes.ts';
+import type { AttrRecord } from './NodeImpl.ts';
 
 export abstract class Node extends EventTarget {
   static readonly ELEMENT_NODE = ELEMENT_NODE;
@@ -106,7 +106,7 @@ export abstract class Node extends EventTarget {
     // `new Element()` & co. throw (https://webidl.spec.whatwg.org/#es-interface-call step 1;
     // https://dom.spec.whatwg.org/#interface-node). Internal callers always pass a document
     // (null for a Document, which is its own node document).
-    if (doc === undefined) throw new TypeError("Illegal constructor");
+    if (doc === undefined) throw new TypeError('Illegal constructor');
     super();
     // A Document passes null and becomes its own node document.
     this[$impl] = new NodeImpl(this, type, doc ?? (this as unknown as Document));
@@ -129,17 +129,17 @@ export abstract class Node extends EventTarget {
       case ELEMENT_NODE:
         return htmlUppercasedQualifiedName(impl);
       case TEXT_NODE:
-        return "#text";
+        return '#text';
       case COMMENT_NODE:
-        return "#comment";
+        return '#comment';
       case ATTRIBUTE_NODE:
-        return impl.prefix === null ? impl.name : impl.prefix + ":" + impl.name;
+        return impl.prefix === null ? impl.name : impl.prefix + ':' + impl.name;
       case CDATA_SECTION_NODE:
-        return "#cdata-section";
+        return '#cdata-section';
       case DOCUMENT_NODE:
-        return "#document";
+        return '#document';
       case DOCUMENT_FRAGMENT_NODE:
-        return "#document-fragment";
+        return '#document-fragment';
       default:
         // ProcessingInstruction: its target; DocumentType: its name.
         return impl.name;
@@ -224,13 +224,13 @@ export abstract class Node extends EventTarget {
     const impl = this[$impl];
     switch (impl.type) {
       case ATTRIBUTE_NODE:
-        setAttrValue(this, value === null || value === undefined ? "" : String(value));
+        setAttrValue(this, value === null || value === undefined ? '' : String(value));
         return;
       case TEXT_NODE:
       case CDATA_SECTION_NODE:
       case PROCESSING_INSTRUCTION_NODE:
       case COMMENT_NODE:
-        replaceData(impl, 0, impl.data.length, value === null || value === undefined ? "" : String(value));
+        replaceData(impl, 0, impl.data.length, value === null || value === undefined ? '' : String(value));
         return;
     }
   }
@@ -257,12 +257,12 @@ export abstract class Node extends EventTarget {
   /** https://dom.spec.whatwg.org/#dom-node-textcontent (set text content; null is treated as "") */
   set textContent(value: string | null) {
     const impl = this[$impl];
-    const v = value === null || value === undefined ? "" : String(value);
+    const v = value === null || value === undefined ? '' : String(value);
     switch (impl.type) {
       case ELEMENT_NODE:
       case DOCUMENT_FRAGMENT_NODE:
         // https://dom.spec.whatwg.org/#string-replace-all
-        replaceAll(v === "" ? null : impl.doc.createTextNode(v)[$impl], impl);
+        replaceAll(v === '' ? null : impl.doc.createTextNode(v)[$impl], impl);
         return;
       case TEXT_NODE:
       case CDATA_SECTION_NODE:
@@ -299,7 +299,7 @@ export abstract class Node extends EventTarget {
         n = nextInTree(n, root);
         continue;
       }
-      let data = "";
+      let data = '';
       for (let c: NodeImpl | null = next; c !== null && c.type === TEXT_NODE; c = c.next) data += c.data;
       // Step 4: replace data with node n, offset length, count 0, and data.
       replaceData(n, length, 0, data);
@@ -322,7 +322,7 @@ export abstract class Node extends EventTarget {
 
   cloneNode(deep = false): Node {
     if ((this[$impl].flags & F_SHADOW_ROOT) !== 0) {
-      throw new DOMException("Shadow roots cannot be cloned.", "NotSupportedError");
+      throw new DOMException('Shadow roots cannot be cloned.', 'NotSupportedError');
     }
     return cloneNode(this[$impl], this[$impl].doc, deep).node;
   }
@@ -334,7 +334,7 @@ export abstract class Node extends EventTarget {
    * The arity check only runs when the argument is undefined.
    */
   isEqualNode(other: Node | null): boolean {
-    if (other === undefined && arguments.length < 1) argumentsRequired("isEqualNode", "Node", 1, 0);
+    if (other === undefined && arguments.length < 1) argumentsRequired('isEqualNode', 'Node', 1, 0);
     return other != null && isEqualNode(this[$impl], other[$impl]);
   }
 
@@ -386,31 +386,31 @@ export abstract class Node extends EventTarget {
 
   /** https://dom.spec.whatwg.org/#dom-node-contains */
   contains(other: Node | null): boolean {
-    if (other === undefined && arguments.length < 1) argumentsRequired("contains", "Node", 1, 0);
+    if (other === undefined && arguments.length < 1) argumentsRequired('contains', 'Node', 1, 0);
     return this === other || (other != null && isInclusiveAncestor(this[$impl], other[$impl]));
   }
 
   /** https://dom.spec.whatwg.org/#dom-node-lookupprefix */
   lookupPrefix(namespace: string | null): string | null {
-    if (namespace === null || namespace === undefined || namespace === "") return null;
+    if (namespace === null || namespace === undefined || namespace === '') return null;
     const el = namespaceContextElement(this[$impl]);
     return el === null ? null : locatePrefix(el, String(namespace));
   }
 
   /** https://dom.spec.whatwg.org/#dom-node-lookupnamespaceuri */
   lookupNamespaceURI(prefix: string | null): string | null {
-    const p = prefix === undefined || prefix === null || prefix === "" ? null : String(prefix);
+    const p = prefix === undefined || prefix === null || prefix === '' ? null : String(prefix);
     return locateNamespace(this[$impl], p);
   }
 
   /** https://dom.spec.whatwg.org/#dom-node-isdefaultnamespace */
   isDefaultNamespace(namespace: string | null): boolean {
-    const ns = namespace === undefined || namespace === null || namespace === "" ? null : String(namespace);
+    const ns = namespace === undefined || namespace === null || namespace === '' ? null : String(namespace);
     return locateNamespace(this[$impl], null) === ns;
   }
 
   insertBefore<T extends Node>(node: T, child: Node | null): T {
-    if (child === undefined && arguments.length < 2) argumentsRequired("insertBefore", "Node", 2, arguments.length);
+    if (child === undefined && arguments.length < 2) argumentsRequired('insertBefore', 'Node', 2, arguments.length);
     preInsert(node[$impl], this[$impl], child == null ? null : child[$impl]);
     return node;
   }
@@ -434,12 +434,12 @@ export abstract class Node extends EventTarget {
    * https://dom.spec.whatwg.org/#get-the-parent — the dispatch algorithm inlines this for every
    * node but a Document (events/dispatch.ts), so no other Node subclass may override it.
    */
-  override _getTheParent(event: Event): import("../events/EventTarget.ts").EventTarget | null {
+  override _getTheParent(event: Event): import('../events/EventTarget.ts').EventTarget | null {
     return nodeGetTheParent(this, event);
   }
 
   /** Node.js `util.inspect` / console.log: a short description, never the `_impl` graph. */
-  [Symbol.for("nodejs.util.inspect.custom")](depth: number, options: unknown, inspect: unknown): string {
+  [Symbol.for('nodejs.util.inspect.custom')](depth: number, options: unknown, inspect: unknown): string {
     return inspectNode(this[$impl], depth, options, inspect);
   }
 
@@ -481,7 +481,7 @@ function locatePrefix(el: NodeImpl, namespace: string): string | null {
     if (attrs !== null) {
       for (let i = 0; i < attrs.length; i++) {
         const a = attrs[i];
-        if (a.prefix === "xmlns" && a.value === namespace) return a.localName;
+        if (a.prefix === 'xmlns' && a.value === namespace) return a.localName;
       }
     }
     const p: NodeImpl | null = e.parent;
@@ -494,8 +494,8 @@ function locatePrefix(el: NodeImpl, namespace: string): string | null {
 function locateNamespace(n: NodeImpl, prefix: string | null): string | null {
   let el = namespaceContextElement(n);
   while (el !== null) {
-    if (prefix === "xml") return XML_NS;
-    if (prefix === "xmlns") return XMLNS_NS;
+    if (prefix === 'xml') return XML_NS;
+    if (prefix === 'xmlns') return XMLNS_NS;
     if (el.ns !== null && el.prefix === prefix) return el.ns;
     const attrs = el.attrs;
     if (attrs !== null) {
@@ -503,10 +503,10 @@ function locateNamespace(n: NodeImpl, prefix: string | null): string | null {
         const a = attrs[i];
         if (a.ns !== XMLNS_NS) continue;
         if (
-          (a.prefix === "xmlns" && a.localName === prefix) ||
-          (prefix === null && a.prefix === null && a.localName === "xmlns")
+          (a.prefix === 'xmlns' && a.localName === prefix) ||
+          (prefix === null && a.prefix === null && a.localName === 'xmlns')
         ) {
-          return a.value === "" ? null : a.value;
+          return a.value === '' ? null : a.value;
         }
       }
     }
@@ -534,7 +534,7 @@ function stableOrder(a: NodeImpl, b: NodeImpl): boolean {
 
 /** Concatenation of the data of all Text descendants, in tree order (https://dom.spec.whatwg.org/#concept-descendant-text-content). */
 export function descendantTextContent(root: NodeImpl): string {
-  let s = "";
+  let s = '';
   for (let n = root.first; n !== null; n = nextInTree(n, root)) {
     if (n.type === TEXT_NODE || n.type === CDATA_SECTION_NODE) s += n.data;
   }
@@ -549,7 +549,7 @@ export function attrValue(attr: Node): string {
   const r = w[$record];
   if (r === null) return attr[$impl].data;
   const owner = w[$owner];
-  if (owner !== null && (owner[$impl].flags & F_STYLE_DIRTY) !== 0 && r.localName === "style") {
+  if (owner !== null && (owner[$impl].flags & F_STYLE_DIRTY) !== 0 && r.localName === 'style') {
     syncStyleAttribute(owner[$impl]);
   }
   return r.value;
@@ -579,13 +579,13 @@ export function htmlUppercasedQualifiedName(impl: NodeImpl): string {
     }
     return upper;
   }
-  const qualified = impl.prefix + ":" + impl.name;
+  const qualified = impl.prefix + ':' + impl.name;
   return (impl.flags & F_HTML) !== 0 ? asciiUppercase(qualified) : qualified;
 }
 
 /** https://infra.spec.whatwg.org/#ascii-uppercase */
 function asciiUppercase(s: string): string {
-  let out = "";
+  let out = '';
   for (let i = 0; i < s.length; i++) {
     const c = s.charCodeAt(i);
     if (c >= 0x80) {

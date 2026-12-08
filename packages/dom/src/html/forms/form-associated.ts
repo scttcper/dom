@@ -18,14 +18,14 @@ import {
   F_PARSER_FORM,
   F_FACE,
   DOCUMENT_NODE,
-} from "../../nodes/constants.ts";
-import type { Document } from "../../nodes/Document.ts";
-import type { Element } from "../../nodes/Element.ts";
-import type { NodeImpl } from "../../nodes/NodeImpl.ts";
-import { T } from "../../nodes/tags.ts";
-import { addToElementIndex, attr, type ElementIndex } from "../../nodes/attributes.ts";
-import { compareTreeOrder, nextElementInTree, treeRoot } from "../../nodes/traverse.ts";
-import { I_HIDDEN, I_IMAGE, inputType } from "./input-type.ts";
+} from '../../nodes/constants.ts';
+import type { Document } from '../../nodes/Document.ts';
+import type { Element } from '../../nodes/Element.ts';
+import type { NodeImpl } from '../../nodes/NodeImpl.ts';
+import { T } from '../../nodes/tags.ts';
+import { addToElementIndex, attr, type ElementIndex } from '../../nodes/attributes.ts';
+import { compareTreeOrder, nextElementInTree, treeRoot } from '../../nodes/traverse.ts';
+import { I_HIDDEN, I_IMAGE, inputType } from './input-type.ts';
 import {
   $disabledFieldsetSeen,
   $forLabels,
@@ -33,7 +33,7 @@ import {
   $formAttrSeen,
   $impl,
   $shadowRoot,
-} from "../../keys.ts";
+} from '../../keys.ts';
 
 // --- categories ---------------------------------------------------------------------------
 
@@ -84,7 +84,7 @@ export function isLabelable(el: NodeImpl): boolean {
 
 /** First element in `el`'s tree (shadow-root aware) whose id is `id`, or null. */
 export function elementByIdInTree(el: NodeImpl, id: string): NodeImpl | null {
-  if (id === "") return null;
+  if (id === '') return null;
   const root = treeRoot(el);
   // Connected and in the document tree (not a shadow tree): use the document's id index.
   if (root.type === DOCUMENT_NODE) return el.doc._idLookup(id);
@@ -108,12 +108,12 @@ export function formOwner(el: NodeImpl): NodeImpl | null {
   if ((el.flags & F_PARSER_FORM) !== 0 && el.tag !== T.form) {
     // F_PARSER_FORM and the parserLinks entry are set and cleared together.
     const form = parserLinks.get(el)!.form;
-    if (form !== null && (el.tag === T.img || attr(el, "form") === null) && treeRoot(el) === treeRoot(form))
+    if (form !== null && (el.tag === T.img || attr(el, 'form') === null) && treeRoot(el) === treeRoot(form))
       return form;
     clearParserAssociation(el);
   }
   if (el.tag !== T.img) {
-    const formId = attr(el, "form");
+    const formId = attr(el, 'form');
     if (formId !== null) {
       // Step 4: a listed element with a form attribute that is connected is associated with
       // the first element in its tree with that id, if it is a form, and nothing otherwise.
@@ -171,7 +171,7 @@ export function clearParserAssociation(el: NodeImpl): void {
  * (in a 10,000-node page, `form.elements` after a mutation 119 → 4 µs).
  */
 export function formOwnerScope(form: NodeImpl, listed: boolean): NodeImpl {
-  return (form.flags & F_PARSER_FORM) === 0 && (!listed || form.id === "" || !form.doc[$formAttrSeen])
+  return (form.flags & F_PARSER_FORM) === 0 && (!listed || form.id === '' || !form.doc[$formAttrSeen])
     ? form
     : treeRoot(form);
 }
@@ -221,7 +221,7 @@ export function inDisabledFieldset(el: NodeImpl): boolean {
   if (!el.doc[$disabledFieldsetSeen]) return false;
   let child = el;
   for (let p = el.parent; p !== null; child = p, p = p.parent) {
-    if (p.tag === T.fieldset && attr(p, "disabled") !== null) {
+    if (p.tag === T.fieldset && attr(p, 'disabled') !== null) {
       if (child.tag === T.legend && firstLegend(p) === child) continue;
       return true;
     }
@@ -235,20 +235,20 @@ export function inDisabledFieldset(el: NodeImpl): boolean {
  * This is what `:disabled` matches.
  */
 export function isActuallyDisabled(el: NodeImpl): boolean {
-  if ((el.flags & F_FACE) !== 0) return attr(el, "disabled") !== null || inDisabledFieldset(el);
+  if ((el.flags & F_FACE) !== 0) return attr(el, 'disabled') !== null || inDisabledFieldset(el);
   switch (el.tag) {
     case T.button:
     case T.input:
     case T.select:
     case T.textarea:
     case T.fieldset:
-      return attr(el, "disabled") !== null || inDisabledFieldset(el);
+      return attr(el, 'disabled') !== null || inDisabledFieldset(el);
     case T.optgroup:
-      return attr(el, "disabled") !== null;
+      return attr(el, 'disabled') !== null;
     case T.option: {
-      if (attr(el, "disabled") !== null) return true;
+      if (attr(el, 'disabled') !== null) return true;
       const p = el.parent;
-      return p !== null && p.tag === T.optgroup && attr(p, "disabled") !== null;
+      return p !== null && p.tag === T.optgroup && attr(p, 'disabled') !== null;
     }
   }
   return false;
@@ -264,7 +264,7 @@ export function hasDatalistAncestor(el: NodeImpl): boolean {
 
 /** https://html.spec.whatwg.org/#labeled-control */
 export function labeledControl(label: NodeImpl): NodeImpl | null {
-  const forId = attr(label, "for");
+  const forId = attr(label, 'for');
   if (forId !== null) {
     const target = elementByIdInTree(label, forId);
     return target !== null && isLabelable(target) ? target : null;
@@ -293,7 +293,7 @@ function indexForLabelsIn(root: NodeImpl, map: ElementIndex): void {
     // Connected labels only: one that is in the tree but still being connected (a lookup from a
     // connected step earlier in the same subtree) adds itself when its own steps run.
     if (n.tag === T.label && (n.flags & F_CONNECTED) !== 0) {
-      const f = attr(n, "for");
+      const f = attr(n, 'for');
       if (f !== null) addToElementIndex(map, f, n);
     }
     if ((n.flags & F_HAS_SHADOW) !== 0) indexForLabelsIn((n.node as Element)[$shadowRoot]![$impl], map);
@@ -319,7 +319,7 @@ function forLabelsIndex(doc: Document): ElementIndex {
  */
 export function labelsFor(el: NodeImpl): NodeImpl[] {
   const out: NodeImpl[] = [];
-  if (el.id !== "" && (el.flags & F_CONNECTED) === 0) {
+  if (el.id !== '' && (el.flags & F_CONNECTED) === 0) {
     const root = treeRoot(el);
     for (
       let n = root.type === ELEMENT_NODE ? root : nextElementInTree(root, root);
@@ -331,8 +331,8 @@ export function labelsFor(el: NodeImpl): NodeImpl[] {
     return out;
   }
   for (let p = el.parent; p !== null; p = p.parent)
-    if (p.tag === T.label && attr(p, "for") === null && labeledControl(p) === el) out.unshift(p);
-  const named = el.id === "" ? undefined : forLabelsIndex(el.doc).get(el.id);
+    if (p.tag === T.label && attr(p, 'for') === null && labeledControl(p) === el) out.unshift(p);
+  const named = el.id === '' ? undefined : forLabelsIndex(el.doc).get(el.id);
   if (named === undefined) return out;
   // labeledControl resolves `for` in the label's own tree, so a match shares el's tree.
   if (Array.isArray(named)) {

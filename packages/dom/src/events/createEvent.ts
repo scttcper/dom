@@ -2,8 +2,8 @@
 //
 // `Document.prototype.createEvent` calls `createEvent(interfaceName)`.
 
-import { EF_INITIALIZED, Event, setInternalConstruct } from "./Event.ts";
-import { asciiLowercase } from "../nodes/attributes.ts";
+import { EF_INITIALIZED, Event, setInternalConstruct } from './Event.ts';
+import { asciiLowercase } from '../nodes/attributes.ts';
 import {
   CompositionEvent,
   DragEvent,
@@ -13,8 +13,8 @@ import {
   TextEvent,
   TouchEvent,
   UIEvent,
-} from "./UIEvents.ts";
-import { BeforeUnloadEvent, CustomEvent, HashChangeEvent, MessageEvent, StorageEvent } from "./events.ts";
+} from './UIEvents.ts';
+import { BeforeUnloadEvent, CustomEvent, HashChangeEvent, MessageEvent, StorageEvent } from './events.ts';
 
 type AnyEventCtor = new (type: string) => Event;
 
@@ -51,7 +51,7 @@ export function createEvent(interfaceName: string): Event {
   if (ctor === undefined || ctor === null) {
     throw new DOMException(
       `Failed to execute 'createEvent' on 'Document': The provided event type ('${interfaceName}') is invalid.`,
-      "NotSupportedError",
+      'NotSupportedError',
     );
   }
   // Step 4: create an event (no constructor steps beyond defaults). Steps 5-7: type "",
@@ -59,7 +59,7 @@ export function createEvent(interfaceName: string): Event {
   const prev = setInternalConstruct(true);
   let event: Event;
   try {
-    event = new ctor("");
+    event = new ctor('');
   } finally {
     setInternalConstruct(prev);
   }

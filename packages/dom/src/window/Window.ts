@@ -9,37 +9,37 @@
 // Window creation must stay well under 1 ms: no per-window classes or closures, every
 // subsystem lazy. See installGlobals (globals.ts) for how a window becomes the test global.
 
-import { EventTarget } from "../events/EventTarget.ts";
-import { argumentsRequired, defineHidden } from "../webidl-runtime.ts";
-import { Event } from "../events/Event.ts";
-import { Document } from "../nodes/Document.ts";
-import { DocumentType } from "../nodes/DocumentType.ts";
-import type { Element } from "../nodes/Element.ts";
-import type { CSSStyleDeclaration } from "../css/CSSStyleDeclaration.ts";
-import { parseDocument } from "../parser/index.ts";
-import { setCurrentWindow, currentWindowOrNull } from "./current.ts";
-import { ensureInterfaces, eventInterface, type InterfaceMap } from "./interfaces.ts";
-import { DOMStringList } from "./DOMStringList.ts";
-import { AbortSignal } from "./abort.ts";
-import { windowHooks } from "./hooks.ts";
-import { Location } from "./Location.ts";
-import { History } from "./History.ts";
-import { Navigator } from "./Navigator.ts";
-import { Screen, VisualViewport } from "./Screen.ts";
-import { type StorageShed, type Storage, StoragePeer, createLocalStorage, createSessionStorage } from "./Storage.ts";
-import { MediaQueryList, reportMediaQueryChanges } from "./media.ts";
-import { CookieJar } from "./cookies.ts";
-import { installEventHandlers } from "../events/handlers.ts";
-import { getCurrentEvent } from "../events/dispatch.ts";
-import { reportException } from "../events/report.ts";
-import "./document.ts";
-import { setNestedWindowFactory } from "./browsing-context.ts";
-import { windowOrigin } from "./origin.ts";
-import { type TimerList, clearTimers, startTimer } from "./timers.ts";
-import { clockSkipping, userAgentTimers } from "./clock.ts";
-import { type CompatProfile, compatExposes, resolveCompat } from "./compat.ts";
-import { type LayoutMode, enableLayout } from "../css/layout-mode.ts";
-import { COMPUTED_STYLE_PSEUDO, notImplementedActive, reportNotImplemented, stubbedMethod } from "./not-implemented.ts";
+import { EventTarget } from '../events/EventTarget.ts';
+import { argumentsRequired, defineHidden } from '../webidl-runtime.ts';
+import { Event } from '../events/Event.ts';
+import { Document } from '../nodes/Document.ts';
+import { DocumentType } from '../nodes/DocumentType.ts';
+import type { Element } from '../nodes/Element.ts';
+import type { CSSStyleDeclaration } from '../css/CSSStyleDeclaration.ts';
+import { parseDocument } from '../parser/index.ts';
+import { setCurrentWindow, currentWindowOrNull } from './current.ts';
+import { ensureInterfaces, eventInterface, type InterfaceMap } from './interfaces.ts';
+import { DOMStringList } from './DOMStringList.ts';
+import { AbortSignal } from './abort.ts';
+import { windowHooks } from './hooks.ts';
+import { Location } from './Location.ts';
+import { History } from './History.ts';
+import { Navigator } from './Navigator.ts';
+import { Screen, VisualViewport } from './Screen.ts';
+import { type StorageShed, type Storage, StoragePeer, createLocalStorage, createSessionStorage } from './Storage.ts';
+import { MediaQueryList, reportMediaQueryChanges } from './media.ts';
+import { CookieJar } from './cookies.ts';
+import { installEventHandlers } from '../events/handlers.ts';
+import { getCurrentEvent } from '../events/dispatch.ts';
+import { reportException } from '../events/report.ts';
+import './document.ts';
+import { setNestedWindowFactory } from './browsing-context.ts';
+import { windowOrigin } from './origin.ts';
+import { type TimerList, clearTimers, startTimer } from './timers.ts';
+import { clockSkipping, userAgentTimers } from './clock.ts';
+import { type CompatProfile, compatExposes, resolveCompat } from './compat.ts';
+import { type LayoutMode, enableLayout } from '../css/layout-mode.ts';
+import { COMPUTED_STYLE_PSEUDO, notImplementedActive, reportNotImplemented, stubbedMethod } from './not-implemented.ts';
 import {
   $aboutBase,
   $childWindows,
@@ -76,7 +76,7 @@ import {
   $timers,
   $url,
   $visualViewport,
-} from "../keys.ts";
+} from '../keys.ts';
 
 export interface WindowOptions {
   /** Document URL. Default "http://localhost/". */
@@ -105,7 +105,7 @@ export interface WindowOptions {
    * jsdom does; "rgb" resolves to rgb()/rgba() as browsers do (docs/deviations.md). Process-wide
    * (one current window): every createWindow applies its value.
    */
-  cssComputedColors?: "specified" | "rgb";
+  cssComputedColors?: 'specified' | 'rgb';
   /**
    * Which APIs beyond jsdom's the window exposes once installed as the global (installGlobals):
    * "jsdom-26" (jest-environment-jsdom 30), "jsdom-30" (default) or "modern" (everything). See
@@ -125,7 +125,7 @@ export interface WindowOptions {
    * jsdom's generic "Constraints not satisfied"; "browser" returns Chromium-like per-constraint
    * messages (docs/deviations.md). Custom validity messages are never affected.
    */
-  validationMessages?: "jsdom" | "browser";
+  validationMessages?: 'jsdom' | 'browser';
   /**
    * Geometry model: "none" (default, every profile) returns zeros from getBoundingClientRect,
    * offset*, client* and scroll* like jsdom; "lite" computes a deliberately simple box model
@@ -146,7 +146,7 @@ export interface ResolvedWindowOptions {
   screenHeight: number;
   mediaFeatures: Record<string, string | number> | undefined;
   /** html/forms/validation.ts reads this. */
-  validationMessages: "jsdom" | "browser";
+  validationMessages: 'jsdom' | 'browser';
   /** window/globals.ts reads this at installation. */
   compat: CompatProfile;
   /** css/layout.ts reads this (docs/layout.md). */
@@ -158,9 +158,9 @@ export interface ResolvedWindowOptions {
 // its userAgent is `Mozilla/5.0 (${process.platform}) AppleWebKit/537.36 (KHTML, like Gecko)
 // jsdom/x`; ours is that string as jsdom produces it on Linux CI, pinned (docs/deviations.md).
 // https://html.spec.whatwg.org/#dom-navigator-platform (implementation-defined).
-const DEFAULT_PLATFORM = "";
-const DEFAULT_USER_AGENT = "Mozilla/5.0 (linux) AppleWebKit/537.36 (KHTML, like Gecko) ctrl-dom/0.0.0";
-const DEFAULT_LANGUAGES: readonly string[] = Object.freeze(["en-US", "en"]);
+const DEFAULT_PLATFORM = '';
+const DEFAULT_USER_AGENT = 'Mozilla/5.0 (linux) AppleWebKit/537.36 (KHTML, like Gecko) ctrl-dom/0.0.0';
+const DEFAULT_LANGUAGES: readonly string[] = Object.freeze(['en-US', 'en']);
 
 /** @internal A nested browsing context (an <iframe>'s), see window/browsing-context.ts. */
 export interface NestedBrowsingContext {
@@ -214,7 +214,7 @@ function otherReceiver(self: unknown, operation: string): Window {
   const window =
     self == null
       ? currentWindowOrNull()
-      : typeof self === "object" || typeof self === "function"
+      : typeof self === 'object' || typeof self === 'function'
         ? installedWindows.get(self)
         : undefined;
   if (window == null) throw new TypeError(`Failed to execute '${operation}' on 'Window': Illegal invocation`);
@@ -324,11 +324,11 @@ export class Window extends EventTarget {
     // below.
     for (let i = 0; i < WINDOW_FIELDS.length; i++) defineHidden(this, WINDOW_FIELDS[i], null);
     if (!prototypeReady) preparePrototype();
-    const url = new URL(options.url ?? "http://localhost/");
+    const url = new URL(options.url ?? 'http://localhost/');
     const doc = Document._createHTML(this, url.href);
     this.document = doc;
-    this.name = "";
-    this.status = "";
+    this.name = '';
+    this.status = '';
     this.opener = null;
     const width = options.width ?? 1024;
     const height = options.height ?? 768;
@@ -336,15 +336,15 @@ export class Window extends EventTarget {
       userAgent: options.userAgent ?? DEFAULT_USER_AGENT,
       platform: options.platform ?? DEFAULT_PLATFORM,
       languages: options.languages ?? DEFAULT_LANGUAGES,
-      referrer: options.referrer ?? "",
+      referrer: options.referrer ?? '',
       screenWidth: options.screenWidth ?? width,
       screenHeight: options.screenHeight ?? height,
       mediaFeatures: options.mediaFeatures,
-      validationMessages: options.validationMessages === "browser" ? "browser" : "jsdom",
+      validationMessages: options.validationMessages === 'browser' ? 'browser' : 'jsdom',
       compat: resolveCompat(options.compat),
-      layout: options.layout === "lite" ? "lite" : "none",
+      layout: options.layout === 'lite' ? 'lite' : 'none',
     };
-    if (options.layout === "lite") enableLayout();
+    if (options.layout === 'lite') enableLayout();
     this[$url] = url;
     // Join eagerly so storage events reach tabs and frames before their first storage access.
     const storageParent = nested?.parent ?? options.shareStorageWith;
@@ -359,8 +359,8 @@ export class Window extends EventTarget {
     this[$scrollY] = 0;
     this[$closed] = false;
     this[$host] = globalThis;
-    if (options.visualViewport ?? compatExposes(this[$options].compat, "visualViewport")) {
-      Object.defineProperty(this, "visualViewport", {
+    if (options.visualViewport ?? compatExposes(this[$options].compat, 'visualViewport')) {
+      Object.defineProperty(this, 'visualViewport', {
         get: visualViewportGetter,
         enumerable: true,
         configurable: true,
@@ -376,22 +376,22 @@ export class Window extends EventTarget {
       if (nested.srcdoc !== null) {
         parseDocument(nested.srcdoc, doc);
       } else {
-        const html = doc.createElement("html");
-        html.appendChild(doc.createElement("head"));
-        html.appendChild(doc.createElement("body"));
+        const html = doc.createElement('html');
+        html.appendChild(doc.createElement('head'));
+        html.appendChild(doc.createElement('body'));
         doc.appendChild(html);
       }
       return;
     }
-    windowHooks.setComputedColorMode?.(options.cssComputedColors ?? "specified");
+    windowHooks.setComputedColorMode?.(options.cssComputedColors ?? 'specified');
     setCurrentWindow(this);
     if (options.html !== undefined) {
       parseDocument(options.html, doc);
     } else {
-      doc.appendChild(new DocumentType(doc, "html", "", ""));
-      const html = doc.createElement("html");
-      html.appendChild(doc.createElement("head"));
-      html.appendChild(doc.createElement("body"));
+      doc.appendChild(new DocumentType(doc, 'html', '', ''));
+      const html = doc.createElement('html');
+      html.appendChild(doc.createElement('head'));
+      html.appendChild(doc.createElement('body'));
       doc.appendChild(html);
     }
   }
@@ -438,12 +438,12 @@ export class Window extends EventTarget {
     const { protocol, hostname } = this[$url];
     // https://w3c.github.io/webappsec-secure-contexts/#is-origin-trustworthy steps 3-6: secure
     // schemes and file, the loopback ranges 127.0.0.0/8 and ::1/128, and localhost names.
-    if (protocol === "https:" || protocol === "wss:" || protocol === "file:") return true;
+    if (protocol === 'https:' || protocol === 'wss:' || protocol === 'file:') return true;
     return (
-      hostname === "localhost" ||
-      hostname.endsWith(".localhost") ||
+      hostname === 'localhost' ||
+      hostname.endsWith('.localhost') ||
       /^127\.\d+\.\d+\.\d+$/.test(hostname) ||
-      hostname === "[::1]"
+      hostname === '[::1]'
     );
   }
 
@@ -579,17 +579,17 @@ export class Window extends EventTarget {
 
   /** https://drafts.csswg.org/cssom-view/#dom-window-scroll — no layout: just records the position. */
   scroll(x?: number | { left?: number; top?: number; behavior?: string }, y?: number): void {
-    scrollWindow(stubbedCall(this, "scroll"), x, y);
+    scrollWindow(stubbedCall(this, 'scroll'), x, y);
   }
 
   scrollTo(x?: number | { left?: number; top?: number; behavior?: string }, y?: number): void {
-    scrollWindow(stubbedCall(this, "scrollTo"), x, y);
+    scrollWindow(stubbedCall(this, 'scrollTo'), x, y);
   }
 
   /** https://drafts.csswg.org/cssom-view/#dom-window-scrollby */
   scrollBy(x?: number | { left?: number; top?: number; behavior?: string }, y?: number): void {
-    const self = stubbedCall(this, "scrollBy");
-    if (typeof x === "object" && x !== null) {
+    const self = stubbedCall(this, 'scrollBy');
+    if (typeof x === 'object' && x !== null) {
       scrollWindow(self, { left: self[$scrollX] + (Number(x.left) || 0), top: self[$scrollY] + (Number(x.top) || 0) });
     } else {
       scrollWindow(self, self[$scrollX] + (Number(x) || 0), self[$scrollY] + (Number(y) || 0));
@@ -601,60 +601,60 @@ export class Window extends EventTarget {
    * set the viewport size, report media query changes and fire `resize`.
    */
   resizeTo(width: number, height: number): void {
-    resizeWindow(stubbedCall(this, "resizeTo"), Number(width), Number(height));
+    resizeWindow(stubbedCall(this, 'resizeTo'), Number(width), Number(height));
   }
 
   resizeBy(x: number, y: number): void {
-    const self = stubbedCall(this, "resizeBy");
+    const self = stubbedCall(this, 'resizeBy');
     resizeWindow(self, self[$innerWidth] + Number(x), self[$innerHeight] + Number(y));
   }
 
   moveTo(_x: number, _y: number): void {
-    stubbedCall(this, "moveTo");
+    stubbedCall(this, 'moveTo');
   }
   moveBy(_x: number, _y: number): void {
-    stubbedCall(this, "moveBy");
+    stubbedCall(this, 'moveBy');
   }
 
   // --- CSSOM -----------------------------------------------------------------------------------
 
   /** https://drafts.csswg.org/cssom/#dom-window-getcomputedstyle */
   getComputedStyle(element: Element, pseudoElement?: string | null): CSSStyleDeclaration {
-    if (element === null || typeof element !== "object" || !($impl in element) || element[$impl].type !== 1) {
+    if (element === null || typeof element !== 'object' || !($impl in element) || element[$impl].type !== 1) {
       throw new TypeError("Failed to execute 'getComputedStyle' on 'Window': parameter 1 is not of type 'Element'.");
     }
     // jsdom ignores a pseudo-element and reports it (we compute it).
-    if (pseudoElement !== undefined && pseudoElement !== null && String(pseudoElement) !== "") {
-      reportNotImplemented(receiver(this, "getComputedStyle"), COMPUTED_STYLE_PSEUDO);
+    if (pseudoElement !== undefined && pseudoElement !== null && String(pseudoElement) !== '') {
+      reportNotImplemented(receiver(this, 'getComputedStyle'), COMPUTED_STYLE_PSEUDO);
     }
     return windowHooks.getComputedStyle!(
       element,
       pseudoElement,
-      receiver(this, "getComputedStyle"),
+      receiver(this, 'getComputedStyle'),
     ) as CSSStyleDeclaration;
   }
 
   /** https://drafts.csswg.org/cssom-view/#dom-window-matchmedia */
   matchMedia(query: string): MediaQueryList {
-    if (arguments.length === 0) argumentsRequired("matchMedia", "Window", 1, 0);
-    return new MediaQueryList(receiver(this, "matchMedia"), String(query).trim());
+    if (arguments.length === 0) argumentsRequired('matchMedia', 'Window', 1, 0);
+    return new MediaQueryList(receiver(this, 'matchMedia'), String(query).trim());
   }
 
   /** https://w3c.github.io/selection-api/#dom-window-getselection */
   getSelection(): unknown {
-    return receiver(this, "getSelection").document.getSelection();
+    return receiver(this, 'getSelection').document.getSelection();
   }
 
   // --- animation frames, idle callbacks, tasks -----------------------------------------------
 
   /** https://html.spec.whatwg.org/#dom-animationframeprovider-requestanimationframe */
   requestAnimationFrame(callback: FrameRequestCallback): number {
-    if (typeof callback !== "function") {
+    if (typeof callback !== 'function') {
       throw new TypeError(
         "Failed to execute 'requestAnimationFrame' on 'Window': The callback provided as parameter 1 is not a function.",
       );
     }
-    const self = receiver(this, "requestAnimationFrame");
+    const self = receiver(this, 'requestAnimationFrame');
     const id = ++self[$frameId];
     (self[$frameCallbacks] ??= new Map()).set(id, callback);
     // One timer per frame: every callback requested before the frame runs in it with the same
@@ -673,20 +673,20 @@ export class Window extends EventTarget {
 
   /** https://html.spec.whatwg.org/#animationframeprovider-cancelanimationframe */
   cancelAnimationFrame(handle: number): void {
-    const self = receiver(this, "cancelAnimationFrame");
+    const self = receiver(this, 'cancelAnimationFrame');
     self[$frameCallbacks]?.delete(handle);
     self[$runningFrame]?.delete(handle);
   }
 
   /** https://w3c.github.io/requestidlecallback/#the-requestidlecallback-method */
   requestIdleCallback(callback: (deadline: IdleDeadline) => void, options?: { timeout?: number }): number {
-    if (typeof callback !== "function") {
+    if (typeof callback !== 'function') {
       throw new TypeError(
         "Failed to execute 'requestIdleCallback' on 'Window': The callback provided as parameter 1 is not a function.",
       );
     }
     void options;
-    const self = receiver(this, "requestIdleCallback");
+    const self = receiver(this, 'requestIdleCallback');
     const id = ++self[$idleId];
     const map = (self[$idleCallbacks] ??= new Map());
     const task = self._task(() => {
@@ -699,7 +699,7 @@ export class Window extends EventTarget {
   }
 
   cancelIdleCallback(handle: number): void {
-    const self = receiver(this, "cancelIdleCallback");
+    const self = receiver(this, 'cancelIdleCallback');
     const task = self[$idleCallbacks]?.get(handle);
     if (task === undefined) return;
     self[$idleCallbacks]!.delete(handle);
@@ -714,20 +714,20 @@ export class Window extends EventTarget {
 
   /** https://html.spec.whatwg.org/#dom-settimeout */
   setTimeout(handler: unknown, timeout?: number, ...args: unknown[]): unknown {
-    const self = receiver(this, "setTimeout");
+    const self = receiver(this, 'setTimeout');
     return startTimer(self, self._timerHost(), false, handler, timeout, args);
   }
 
   /** https://html.spec.whatwg.org/#dom-setinterval */
   setInterval(handler: unknown, timeout?: number, ...args: unknown[]): unknown {
-    const self = receiver(this, "setInterval");
+    const self = receiver(this, 'setInterval');
     return startTimer(self, self._timerHost(), true, handler, timeout, args);
   }
 
   /** @internal The global whose timer functions this window uses right now. */
   _timerHost(): Record<string, unknown> {
     const host = this[$host];
-    return typeof host.setTimeout === "function"
+    return typeof host.setTimeout === 'function'
       ? (host as unknown as Record<string, unknown>)
       : (globalThis as unknown as Record<string, unknown>);
   }
@@ -759,7 +759,7 @@ export class Window extends EventTarget {
    */
   _closeable(abort: () => void): PendingTask | null {
     if (this[$closed]) return null;
-    const task: PendingTask = { handle: undefined, clear: abort as PendingTask["clear"], scheduledWith: null };
+    const task: PendingTask = { handle: undefined, clear: abort as PendingTask['clear'], scheduledWith: null };
     (this[$tasks] ??= new Set()).add(task);
     return task;
   }
@@ -781,26 +781,26 @@ export class Window extends EventTarget {
     targetOrigin?: string | { targetOrigin?: string; transfer?: unknown[] },
     transfer?: unknown[],
   ): void {
-    const self = receiver(this, "postMessage");
+    const self = receiver(this, 'postMessage');
     let origin =
-      typeof targetOrigin === "object" && targetOrigin !== null
-        ? (targetOrigin.targetOrigin ?? "/")
-        : (targetOrigin ?? "/");
+      typeof targetOrigin === 'object' && targetOrigin !== null
+        ? (targetOrigin.targetOrigin ?? '/')
+        : (targetOrigin ?? '/');
     origin = String(origin);
-    if (origin === "/") origin = self.origin;
-    else if (origin !== "*") {
+    if (origin === '/') origin = self.origin;
+    else if (origin !== '*') {
       const parsed = URL.parse(origin);
       if (parsed === null)
         throw new DOMException(
           `Failed to execute 'postMessage' on 'Window': Invalid target origin '${origin}' in a call to 'postMessage'.`,
-          "SyntaxError",
+          'SyntaxError',
         );
       origin = parsed.origin;
     }
-    if (origin !== "*" && origin !== self.origin) return;
+    if (origin !== '*' && origin !== self.origin) return;
     const transferList = Array.isArray(transfer)
       ? transfer
-      : typeof targetOrigin === "object" && targetOrigin !== null
+      : typeof targetOrigin === 'object' && targetOrigin !== null
         ? targetOrigin.transfer
         : undefined;
     // Step 5: StructuredSerializeWithTransfer, synchronously (DataCloneError is thrown to the
@@ -818,9 +818,9 @@ export class Window extends EventTarget {
     }
     const source = self.origin;
     self._task(function (this: Window) {
-      const MessageEvent = eventInterface("MessageEvent");
+      const MessageEvent = eventInterface('MessageEvent');
       // Step 8.4.
-      this.dispatchEvent(new MessageEvent("message", { data, origin: source, source: this, ports }) as never);
+      this.dispatchEvent(new MessageEvent('message', { data, origin: source, source: this, ports }) as never);
     }, 0);
   }
 
@@ -830,36 +830,36 @@ export class Window extends EventTarget {
    * environments make that fail the test).
    */
   reportError(error: unknown): void {
-    reportException(error, receiver(this, "reportError"));
+    reportException(error, receiver(this, 'reportError'));
   }
 
   // --- browser chrome no-ops (https://html.spec.whatwg.org/#user-prompts) ----------------------
 
   alert(_message?: unknown): void {
-    stubbedCall(this, "alert");
+    stubbedCall(this, 'alert');
   }
   confirm(_message?: unknown): boolean {
-    stubbedCall(this, "confirm");
+    stubbedCall(this, 'confirm');
     return false;
   }
   prompt(_message?: unknown, _default?: unknown): string | null {
-    stubbedCall(this, "prompt");
+    stubbedCall(this, 'prompt');
     return null;
   }
   print(): void {
-    stubbedCall(this, "print");
+    stubbedCall(this, 'print');
   }
   /** https://html.spec.whatwg.org/#dom-open — nothing is opened. */
   open(_url?: string, _target?: string, _features?: string): Window | null {
-    stubbedCall(this, "open");
+    stubbedCall(this, 'open');
     return null;
   }
   stop(): void {}
   focus(): void {
-    stubbedCall(this, "focus");
+    stubbedCall(this, 'focus');
   }
   blur(): void {
-    stubbedCall(this, "blur");
+    stubbedCall(this, 'blur');
   }
   captureEvents(): void {}
   releaseEvents(): void {}
@@ -883,7 +883,7 @@ export class Window extends EventTarget {
   }
 
   close(): void {
-    if (this == null || this[$closed] === undefined) return receiver(this, "close").close();
+    if (this == null || this[$closed] === undefined) return receiver(this, 'close').close();
     if (this[$closed]) return;
     this[$closed] = true;
     this._clearPendingWork();
@@ -919,7 +919,7 @@ export class Window extends EventTarget {
   }
 
   get [Symbol.toStringTag](): string {
-    return "Window";
+    return 'Window';
   }
 }
 
@@ -995,13 +995,13 @@ function runAnimationFrame(this: Window): void {
  */
 function stubbedCall(self: Window, method: string): Window {
   const window = receiver(self, method);
-  if (notImplementedActive()) reportNotImplemented(window, stubbedMethod("Window", method));
+  if (notImplementedActive()) reportNotImplemented(window, stubbedMethod('Window', method));
   return window;
 }
 
 /** scroll()/scrollTo()/scrollBy(): records the position (there is no layout to scroll). */
 function scrollWindow(self: Window, x?: number | { left?: number; top?: number; behavior?: string }, y?: number): void {
-  if (typeof x === "object" && x !== null) {
+  if (typeof x === 'object' && x !== null) {
     if (x.left !== undefined) self[$scrollX] = normalizeScroll(x.left);
     if (x.top !== undefined) self[$scrollY] = normalizeScroll(x.top);
   } else if (x !== undefined) {
@@ -1015,7 +1015,7 @@ function resizeWindow(self: Window, width: number, height: number): void {
   self[$innerWidth] = width;
   self[$innerHeight] = height;
   if (self[$mediaQueryLists]?.size) reportMediaQueryChanges(self);
-  self.dispatchEvent(new Event("resize"));
+  self.dispatchEvent(new Event('resize'));
 }
 
 function normalizeScroll(value: unknown): number {
@@ -1030,62 +1030,62 @@ function normalizeScroll(value: unknown): number {
 // jsdom (docs/deviations.md): fetch, Request, Response — with them present fetch mocks such as
 // jest-fetch-mock skip their polyfill and resolve relative URLs differently.
 export const HOST_DELEGATES = [
-  "clearTimeout",
-  "clearInterval",
-  "queueMicrotask",
-  "structuredClone",
-  "atob",
-  "btoa",
-  "crypto",
-  "performance",
-  "console",
-  "URL",
-  "URLSearchParams",
-  "URLPattern",
-  "AbortController",
-  "Blob",
-  "File",
-  "TextEncoder",
-  "TextDecoder",
-  "TextEncoderStream",
-  "TextDecoderStream",
-  "ReadableStream",
-  "ReadableStreamDefaultReader",
-  "ReadableByteStreamController",
-  "WritableStream",
-  "WritableStreamDefaultWriter",
-  "TransformStream",
-  "ByteLengthQueuingStrategy",
-  "CountQueuingStrategy",
-  "CompressionStream",
-  "DecompressionStream",
-  "Headers",
-  "FormData",
-  "BroadcastChannel",
-  "MessageChannel",
-  "MessagePort",
-  "WebSocket",
-  "DOMException",
-  "QuotaExceededError",
-  "Crypto",
-  "CryptoKey",
-  "SubtleCrypto",
-  "PerformanceEntry",
-  "PerformanceMark",
-  "PerformanceMeasure",
-  "PerformanceObserver",
-  "PerformanceObserverEntryList",
-  "PerformanceResourceTiming",
-  "WebAssembly",
-  "Intl",
+  'clearTimeout',
+  'clearInterval',
+  'queueMicrotask',
+  'structuredClone',
+  'atob',
+  'btoa',
+  'crypto',
+  'performance',
+  'console',
+  'URL',
+  'URLSearchParams',
+  'URLPattern',
+  'AbortController',
+  'Blob',
+  'File',
+  'TextEncoder',
+  'TextDecoder',
+  'TextEncoderStream',
+  'TextDecoderStream',
+  'ReadableStream',
+  'ReadableStreamDefaultReader',
+  'ReadableByteStreamController',
+  'WritableStream',
+  'WritableStreamDefaultWriter',
+  'TransformStream',
+  'ByteLengthQueuingStrategy',
+  'CountQueuingStrategy',
+  'CompressionStream',
+  'DecompressionStream',
+  'Headers',
+  'FormData',
+  'BroadcastChannel',
+  'MessageChannel',
+  'MessagePort',
+  'WebSocket',
+  'DOMException',
+  'QuotaExceededError',
+  'Crypto',
+  'CryptoKey',
+  'SubtleCrypto',
+  'PerformanceEntry',
+  'PerformanceMark',
+  'PerformanceMeasure',
+  'PerformanceObserver',
+  'PerformanceObserverEntryList',
+  'PerformanceResourceTiming',
+  'WebAssembly',
+  'Intl',
 ] as const;
 
 // https://html.spec.whatwg.org/#globaleventhandlers + #windoweventhandlers
-installEventHandlers(Window.prototype, "window");
+installEventHandlers(Window.prototype, 'window');
 
 // https://html.spec.whatwg.org/#barprop
 const BAR_PROP = Object.freeze({ visible: true });
-for (const name of ["locationbar", "menubar", "personalbar", "scrollbars", "statusbar", "toolbar"]) {
+for (const name of ['locationbar', 'menubar', 'personalbar', 'scrollbars', 'statusbar', 'toolbar']) {
   Object.defineProperty(Window.prototype, name, { get: () => BAR_PROP, enumerable: true, configurable: true });
 }
 
@@ -1129,9 +1129,9 @@ export function createWindow(options?: WindowOptions): Window {
  * about:blank content (never fetched) with the document URL set to it.
  */
 function createNestedWindow(frameElement: Element, parent: Window, src: string | null, srcdoc: string | null): Window {
-  let url = "about:blank";
-  if (srcdoc !== null) url = "about:srcdoc";
-  else if (src !== null && src !== "") url = URL.parse(src, parent.document.baseURI)?.href ?? "about:blank";
+  let url = 'about:blank';
+  if (srcdoc !== null) url = 'about:srcdoc';
+  else if (src !== null && src !== '') url = URL.parse(src, parent.document.baseURI)?.href ?? 'about:blank';
   const win = new Window(
     {
       url,
@@ -1146,7 +1146,7 @@ function createNestedWindow(frameElement: Element, parent: Window, src: string |
   // https://html.spec.whatwg.org/#concept-document-about-base-url: an about:blank or about:srcdoc
   // document snapshots its creator's (the container document's) base URL when it is created
   // (https://html.spec.whatwg.org/#create-a-new-child-navigable; srcdoc documents likewise).
-  if (url === "about:blank" || url === "about:srcdoc") win.document[$aboutBase] = parent.document.baseURI;
+  if (url === 'about:blank' || url === 'about:srcdoc') win.document[$aboutBase] = parent.document.baseURI;
   return win;
 }
 setNestedWindowFactory(createNestedWindow);

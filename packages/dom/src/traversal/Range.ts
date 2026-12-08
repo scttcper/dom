@@ -19,13 +19,13 @@ import {
   HTML_NS,
   PROCESSING_INSTRUCTION_NODE,
   TEXT_NODE,
-} from "../nodes/constants.ts";
-import type { Document } from "../nodes/Document.ts";
-import type { DocumentFragment } from "../nodes/DocumentFragment.ts";
-import { exposeConstants, setToStringTag } from "../webidl-runtime.ts";
-import { argumentsRequired } from "../webidl-runtime.ts";
-import type { Node } from "../nodes/Node.ts";
-import type { NodeImpl } from "../nodes/NodeImpl.ts";
+} from '../nodes/constants.ts';
+import type { Document } from '../nodes/Document.ts';
+import type { DocumentFragment } from '../nodes/DocumentFragment.ts';
+import { exposeConstants, setToStringTag } from '../webidl-runtime.ts';
+import { argumentsRequired } from '../webidl-runtime.ts';
+import type { Node } from '../nodes/Node.ts';
+import type { NodeImpl } from '../nodes/NodeImpl.ts';
 import {
   childAt,
   indexOf,
@@ -34,15 +34,15 @@ import {
   siblingPrecedes,
   snapshotChildren,
   treeRoot,
-} from "../nodes/traverse.ts";
-import { append, ensurePreInsertionValidity, preInsert, remove, replaceAll } from "../nodes/tree.ts";
-import { cloneNode } from "../nodes/clone.ts";
-import { replaceData, splitText } from "../nodes/character-data.ts";
-import { currentDocument } from "../window/current.ts";
-import { parseFragment } from "../parser/index.ts";
-import { DOMRect, DOMRectList } from "../window/geometry.ts";
-import { markBoundary, refileRange, registerLiveRange } from "./live.ts";
-import { $ec, $eo, $home, $impl, $sc, $so } from "../keys.ts";
+} from '../nodes/traverse.ts';
+import { append, ensurePreInsertionValidity, preInsert, remove, replaceAll } from '../nodes/tree.ts';
+import { cloneNode } from '../nodes/clone.ts';
+import { replaceData, splitText } from '../nodes/character-data.ts';
+import { currentDocument } from '../window/current.ts';
+import { parseFragment } from '../parser/index.ts';
+import { DOMRect, DOMRectList } from '../window/geometry.ts';
+import { markBoundary, refileRange, registerLiveRange } from './live.ts';
+import { $ec, $eo, $home, $impl, $sc, $so } from '../keys.ts';
 
 export const START_TO_START = 0;
 export const START_TO_END = 1;
@@ -74,8 +74,8 @@ export function nodeLength(n: NodeImpl): number {
   }
 }
 
-export function toNodeImpl(node: unknown, method: string, iface = "Range"): NodeImpl {
-  if (node === null || typeof node !== "object" || !($impl in node)) {
+export function toNodeImpl(node: unknown, method: string, iface = 'Range'): NodeImpl {
+  if (node === null || typeof node !== 'object' || !($impl in node)) {
     throw new TypeError(`Failed to execute '${method}' on '${iface}': parameter 1 is not of type 'Node'.`);
   }
   return (node as Node)[$impl];
@@ -84,14 +84,14 @@ export function toNodeImpl(node: unknown, method: string, iface = "Range"): Node
 /** The errors of https://dom.spec.whatwg.org/#concept-range-bp-set steps 1-2 (shared with Selection). */
 export function checkBoundary(n: NodeImpl, offset: number): void {
   if (n.type === DOCUMENT_TYPE_NODE)
-    throw new DOMException("DocumentType Node can't be used as boundary point.", "InvalidNodeTypeError");
-  if (offset > nodeLength(n)) throw new DOMException(`There is no child at offset ${offset}.`, "IndexSizeError");
+    throw new DOMException("DocumentType Node can't be used as boundary point.", 'InvalidNodeTypeError');
+  if (offset > nodeLength(n)) throw new DOMException(`There is no child at offset ${offset}.`, 'IndexSizeError');
 }
 
 /** `n`'s parent, for the boundary points before and after `n`. */
 function parentOf(n: NodeImpl): NodeImpl {
   const parent = n.parent;
-  if (parent === null) throw new DOMException("The given Node has no parent.", "InvalidNodeTypeError");
+  if (parent === null) throw new DOMException('The given Node has no parent.', 'InvalidNodeTypeError');
   return parent;
 }
 
@@ -231,21 +231,21 @@ export interface StaticRangeInit {
 /** https://dom.spec.whatwg.org/#interface-staticrange */
 export class StaticRange extends AbstractRange {
   constructor(init: StaticRangeInit) {
-    if (init === null || typeof init !== "object")
+    if (init === null || typeof init !== 'object')
       throw new TypeError("Failed to construct 'StaticRange': 1 argument required.");
-    for (const k of ["startContainer", "startOffset", "endContainer", "endOffset"] as const) {
+    for (const k of ['startContainer', 'startOffset', 'endContainer', 'endOffset'] as const) {
       if (init[k] === undefined)
         throw new TypeError(`Failed to construct 'StaticRange': required member ${k} is undefined.`);
     }
-    const sc = toNodeImpl(init.startContainer, "constructor", "StaticRange");
-    const ec = toNodeImpl(init.endContainer, "constructor", "StaticRange");
+    const sc = toNodeImpl(init.startContainer, 'constructor', 'StaticRange');
+    const ec = toNodeImpl(init.endContainer, 'constructor', 'StaticRange');
     if (
       sc.type === DOCUMENT_TYPE_NODE ||
       sc.type === ATTRIBUTE_NODE ||
       ec.type === DOCUMENT_TYPE_NODE ||
       ec.type === ATTRIBUTE_NODE
     ) {
-      throw new DOMException("Failed to construct 'StaticRange': Invalid boundary container.", "InvalidNodeTypeError");
+      throw new DOMException("Failed to construct 'StaticRange': Invalid boundary container.", 'InvalidNodeTypeError');
     }
     super(sc, Number(init.startOffset) >>> 0, ec, Number(init.endOffset) >>> 0);
   }
@@ -322,30 +322,30 @@ export class Range extends AbstractRange {
   }
 
   setStart(node: Node, offset: number): void {
-    this._setStart(toNodeImpl(node, "setStart"), Number(offset) >>> 0);
+    this._setStart(toNodeImpl(node, 'setStart'), Number(offset) >>> 0);
   }
 
   setEnd(node: Node, offset: number): void {
-    this._setEnd(toNodeImpl(node, "setEnd"), Number(offset) >>> 0);
+    this._setEnd(toNodeImpl(node, 'setEnd'), Number(offset) >>> 0);
   }
 
   setStartBefore(node: Node): void {
-    const n = toNodeImpl(node, "setStartBefore");
+    const n = toNodeImpl(node, 'setStartBefore');
     this._setStart(parentOf(n), indexOf(n));
   }
 
   setStartAfter(node: Node): void {
-    const n = toNodeImpl(node, "setStartAfter");
+    const n = toNodeImpl(node, 'setStartAfter');
     this._setStart(parentOf(n), indexOf(n) + 1);
   }
 
   setEndBefore(node: Node): void {
-    const n = toNodeImpl(node, "setEndBefore");
+    const n = toNodeImpl(node, 'setEndBefore');
     this._setEnd(parentOf(n), indexOf(n));
   }
 
   setEndAfter(node: Node): void {
-    const n = toNodeImpl(node, "setEndAfter");
+    const n = toNodeImpl(node, 'setEndAfter');
     this._setEnd(parentOf(n), indexOf(n) + 1);
   }
 
@@ -372,7 +372,7 @@ export class Range extends AbstractRange {
   }
 
   selectNode(node: Node): void {
-    this._select(toNodeImpl(node, "selectNode"));
+    this._select(toNodeImpl(node, 'selectNode'));
   }
 
   /** https://dom.spec.whatwg.org/#dom-range-selectnodecontents */
@@ -386,7 +386,7 @@ export class Range extends AbstractRange {
   }
 
   selectNodeContents(node: Node): void {
-    this._selectContents(toNodeImpl(node, "selectNodeContents"));
+    this._selectContents(toNodeImpl(node, 'selectNodeContents'));
   }
 
   /** https://dom.spec.whatwg.org/#dom-range-compareboundarypoints */
@@ -395,14 +395,14 @@ export class Range extends AbstractRange {
     if (h > 3) {
       throw new DOMException(
         "The comparison method provided must be one of 'START_TO_START', 'START_TO_END', 'END_TO_END', or 'END_TO_START'.",
-        "NotSupportedError",
+        'NotSupportedError',
       );
     }
     if (!(sourceRange instanceof Range)) {
       throw new TypeError("Failed to execute 'compareBoundaryPoints' on 'Range': parameter 2 is not of type 'Range'.");
     }
     if (!hasSameRoot(this, sourceRange[$sc]))
-      throw new DOMException("The two Ranges are not in the same tree.", "WrongDocumentError");
+      throw new DOMException('The two Ranges are not in the same tree.', 'WrongDocumentError');
     switch (h) {
       case START_TO_START:
         return compareBoundaryPoints(this[$sc], this[$so], sourceRange[$sc], sourceRange[$so]);
@@ -424,7 +424,7 @@ export class Range extends AbstractRange {
     const oeo = this[$eo];
     // Step 3.
     if (osn === oen && isCharacterData(osn)) {
-      replaceData(osn, oso, oeo - oso, "");
+      replaceData(osn, oso, oeo - oso, '');
       return;
     }
     // Step 4: contained nodes whose parent is not contained.
@@ -433,14 +433,14 @@ export class Range extends AbstractRange {
     // Steps 5-6.
     const newOffset = newNode === osn ? oso : indexOf(childOfAncestor(osn, newNode)) + 1;
     // Step 7.
-    if (isCharacterData(osn)) replaceData(osn, oso, osn.data.length - oso, "");
+    if (isCharacterData(osn)) replaceData(osn, oso, osn.data.length - oso, '');
     // Step 8.
     for (let i = 0; i < nodesToRemove.length; i++) {
       const n = nodesToRemove[i];
       if (n.parent !== null) remove(n, false);
     }
     // Step 9.
-    if (isCharacterData(oen)) replaceData(oen, 0, oeo, "");
+    if (isCharacterData(oen)) replaceData(oen, 0, oeo, '');
     // Step 10.
     this[$sc] = this[$ec] = newNode;
     this[$so] = this[$eo] = newOffset;
@@ -459,23 +459,23 @@ export class Range extends AbstractRange {
 
   /** https://dom.spec.whatwg.org/#dom-range-insertnode */
   insertNode(node: Node): void {
-    insertIntoRange(this, toNodeImpl(node, "insertNode"));
+    insertIntoRange(this, toNodeImpl(node, 'insertNode'));
   }
 
   /** https://dom.spec.whatwg.org/#dom-range-surroundcontents */
   surroundContents(newParent: Node): void {
-    const np = toNodeImpl(newParent, "surroundContents");
+    const np = toNodeImpl(newParent, 'surroundContents');
     // Step 1: a non-Text node partially contained in the range.
     const ca = commonAncestor(this[$sc], this[$ec]);
     if (!onlyTextUpTo(this[$sc], ca) || !onlyTextUpTo(this[$ec], ca)) {
-      throw new DOMException("The Range has partially selected a non-Text node.", "InvalidStateError");
+      throw new DOMException('The Range has partially selected a non-Text node.', 'InvalidStateError');
     }
     // Step 2.
     const t = np.type;
     if (t === DOCUMENT_NODE || t === DOCUMENT_TYPE_NODE || t === DOCUMENT_FRAGMENT_NODE) {
       throw new DOMException(
-        "The node provided is a Document, DocumentType or DocumentFragment.",
-        "InvalidNodeTypeError",
+        'The node provided is a Document, DocumentType or DocumentFragment.',
+        'InvalidNodeTypeError',
       );
     }
     // Steps 3-7.
@@ -496,7 +496,7 @@ export class Range extends AbstractRange {
 
   /** https://dom.spec.whatwg.org/#dom-range-ispointinrange */
   isPointInRange(node: Node, offset: number): boolean {
-    const n = toNodeImpl(node, "isPointInRange");
+    const n = toNodeImpl(node, 'isPointInRange');
     const o = Number(offset) >>> 0;
     if (!hasSameRoot(this, n)) return false;
     checkBoundary(n, o);
@@ -507,10 +507,10 @@ export class Range extends AbstractRange {
 
   /** https://dom.spec.whatwg.org/#dom-range-comparepoint */
   comparePoint(node: Node, offset: number): number {
-    const n = toNodeImpl(node, "comparePoint");
+    const n = toNodeImpl(node, 'comparePoint');
     const o = Number(offset) >>> 0;
     if (!hasSameRoot(this, n))
-      throw new DOMException("The node provided and the Range are not in the same tree.", "WrongDocumentError");
+      throw new DOMException('The node provided and the Range are not in the same tree.', 'WrongDocumentError');
     checkBoundary(n, o);
     if (compareBoundaryPoints(n, o, this[$sc], this[$so]) < 0) return -1;
     if (compareBoundaryPoints(n, o, this[$ec], this[$eo]) > 0) return 1;
@@ -519,7 +519,7 @@ export class Range extends AbstractRange {
 
   /** https://dom.spec.whatwg.org/#dom-range-intersectsnode */
   intersectsNode(node: Node): boolean {
-    const n = toNodeImpl(node, "intersectsNode");
+    const n = toNodeImpl(node, 'intersectsNode');
     if (!hasSameRoot(this, n)) return false;
     if (n.parent === null) return true;
     // The node's first and last internal points lie immediately inside its parent boundaries.
@@ -533,12 +533,12 @@ export class Range extends AbstractRange {
   toString(): string {
     const sc = this[$sc];
     const ec = this[$ec];
-    let s = "";
+    let s = '';
     if (sc === ec) {
       const start = this[$so];
       const end = this[$eo];
       if (isText(sc)) return sc.data.slice(start, end);
-      if (start === end || isCharacterData(sc)) return "";
+      if (start === end || isCharacterData(sc)) return '';
       // Walk only the selected child subtrees, starting with one indexed lookup.
       let remaining = end - start;
       for (let child = childAt(sc, start); child !== null && remaining > 0; child = child.next, remaining--) {
@@ -559,7 +559,7 @@ export class Range extends AbstractRange {
 
   /** https://html.spec.whatwg.org/#dom-range-createcontextualfragment */
   createContextualFragment(fragment: string): DocumentFragment {
-    if (arguments.length === 0) argumentsRequired("createContextualFragment", "Range", 1, 0);
+    if (arguments.length === 0) argumentsRequired('createContextualFragment', 'Range', 1, 0);
     const node = this[$sc];
     let element: NodeImpl | null;
     switch (node.type) {
@@ -575,8 +575,8 @@ export class Range extends AbstractRange {
         element = p !== null && p.type === ELEMENT_NODE ? p : null;
       }
     }
-    if (element === null || (element.name === "html" && element.ns === HTML_NS && (element.flags & F_HTML) !== 0)) {
-      element = node.doc.createElement("body")[$impl];
+    if (element === null || (element.name === 'html' && element.ns === HTML_NS && (element.flags & F_HTML) !== 0)) {
+      element = node.doc.createElement('body')[$impl];
     }
     return parseFragment(String(fragment), element).node as DocumentFragment;
   }
@@ -648,7 +648,7 @@ function rangeContents(sc: NodeImpl, so: number, ec: NodeImpl, eo: number) {
   const stop = last === null ? childAt(ca, eo) : last;
   for (; child !== null && child !== stop; child = child.next) {
     if (child.type === DOCUMENT_TYPE_NODE)
-      throw new DOMException("A DocumentType node cannot be extracted.", "HierarchyRequestError");
+      throw new DOMException('A DocumentType node cannot be extracted.', 'HierarchyRequestError');
     contained.push(child);
   }
   return { first, last, contained };
@@ -717,7 +717,7 @@ function appendPartial(
   if (data) copy.data = child.data.slice(so, eo);
   append(copy, fragment);
   if (!data) append(extract(cloning, null, sn, so, en, eo), copy);
-  else if (!cloning) replaceData(child, so, eo - so, "");
+  else if (!cloning) replaceData(child, so, eo - so, '');
 }
 
 /** https://dom.spec.whatwg.org/#concept-range-insert */
@@ -731,7 +731,7 @@ function insertIntoRange(range: Range, node: NodeImpl): void {
     (isText(sn) && sn.parent === null) ||
     sn === node
   ) {
-    throw new DOMException("The Range's start node cannot contain the inserted node.", "HierarchyRequestError");
+    throw new DOMException("The Range's start node cannot contain the inserted node.", 'HierarchyRequestError');
   }
   // Steps 2-4.
   let reference: NodeImpl | null = isText(sn) ? sn : childAt(sn, so);

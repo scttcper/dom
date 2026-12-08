@@ -1,4 +1,4 @@
-import type { NodeImpl } from "./NodeImpl.ts";
+import type { NodeImpl } from './NodeImpl.ts';
 
 /**
  * Lazily created per-node cache hung on `NodeImpl.cache`. One class with every field
@@ -50,9 +50,9 @@ export class NodeCache {
 
   constructor() {
     this.roleVersion = -1;
-    this.role = "";
+    this.role = '';
     this.nameVersion = -1;
-    this.name = "";
+    this.name = '';
     this.styleVersion = -1;
     this.styleSheetVersion = -1;
     this.style = null;

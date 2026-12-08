@@ -15,7 +15,7 @@
  * registered names live on the window's document; the cascade's ancestor-filter survivors cache
  * (https://drafts.csswg.org/selectors-4/#combinators).
  */
-import { assert, describe, expect, onTestFinished, test, vi } from "vitest";
+import { assert, describe, expect, onTestFinished, test, vi } from 'vitest';
 import {
   createWindow,
   currentWindowOrNull,
@@ -39,11 +39,11 @@ import {
   type HTMLTemplateElement,
   type ShadowRoot,
   type Window,
-} from "@ctrl/dom";
-import { $css, listenerCount } from "@ctrl/dom/internal";
-import { queryAllByLabelText } from "@ctrl/dom/testing-library";
-import { activeObservers, subtreeObservers } from "../../../../packages/dom/src/observers/queue.ts";
-import { Tracker, collectGarbage, heapSlope } from "./gc.ts";
+} from '@ctrl/dom';
+import { $css, listenerCount } from '@ctrl/dom/internal';
+import { queryAllByLabelText } from '@ctrl/dom/testing-library';
+import { activeObservers, subtreeObservers } from '../../../../packages/dom/src/observers/queue.ts';
+import { Tracker, collectGarbage, heapSlope } from './gc.ts';
 
 const HTML = `<!doctype html><html><head><style>.a { color: red } @media (min-width: 10px) { .b { display: none } }</style></head>
 <body><div id=root><p class=a>hi</p><iframe srcdoc="<p>nested</p>"></iframe><label for=i>Name</label><input id=i>
@@ -57,77 +57,77 @@ function exercise(tracker: Tracker, { close = true, install = false } = {}): Win
   const uninstall = install ? installGlobals(w) : null;
   const win = w as unknown as Record<string, any>;
   const d = w.document;
-  tracker.track("window", w);
-  tracker.track("document", d);
-  const root = d.getElementById("root")!;
-  tracker.track("root", root);
-  const srcdoc = (d.querySelector("iframe") as HTMLIFrameElement).contentWindow;
-  const nested = (d.body!.appendChild(d.createElement("iframe")) as HTMLIFrameElement).contentWindow;
-  assert(srcdoc !== null, "the srcdoc iframe has a nested window");
-  assert(nested !== null, "the appended iframe has a nested window");
-  tracker.track("srcdoc window", srcdoc);
-  tracker.track("iframe window", nested);
+  tracker.track('window', w);
+  tracker.track('document', d);
+  const root = d.getElementById('root')!;
+  tracker.track('root', root);
+  const srcdoc = (d.querySelector('iframe') as HTMLIFrameElement).contentWindow;
+  const nested = (d.body!.appendChild(d.createElement('iframe')) as HTMLIFrameElement).contentWindow;
+  assert(srcdoc !== null, 'the srcdoc iframe has a nested window');
+  assert(nested !== null, 'the appended iframe has a nested window');
+  tracker.track('srcdoc window', srcdoc);
+  tracker.track('iframe window', nested);
 
   const mo = new win.MutationObserver(() => {});
   mo.observe(root, { subtree: true, childList: true, attributes: true, characterData: true });
-  tracker.track("MutationObserver", mo);
-  const live = root.getElementsByTagName("span");
-  tracker.track("HTMLCollection", live);
+  tracker.track('MutationObserver', mo);
+  const live = root.getElementsByTagName('span');
+  tracker.track('HTMLCollection', live);
   const childNodes = root.childNodes;
-  tracker.track("NodeList", childNodes);
+  tracker.track('NodeList', childNodes);
   for (let k = 0; k < 50; k++) {
-    const s = d.createElement("span");
-    s.setAttribute("data-k", String(k));
+    const s = d.createElement('span');
+    s.setAttribute('data-k', String(k));
     s.className = `c${k % 3}`;
     s.textContent = `x${k}`;
     root.appendChild(s);
   }
   void live.length;
   void childNodes.length;
-  root.querySelectorAll("span[data-k]");
-  d.querySelector(".c1");
-  root.matches("div#root");
+  root.querySelectorAll('span[data-k]');
+  d.querySelector('.c1');
+  root.matches('div#root');
   const range = d.createRange();
   range.selectNodeContents(root);
-  tracker.track("Range", range);
+  tracker.track('Range', range);
   win.getSelection().selectAllChildren(root);
   const walker = d.createTreeWalker(root);
   walker.nextNode();
   const iterator = d.createNodeIterator(root);
   iterator.nextNode();
-  tracker.track("NodeIterator", iterator);
-  w.getComputedStyle(root.querySelector("p")!).color;
-  const sheet = (d.querySelector("style") as unknown as { sheet: { insertRule(r: string): void } }).sheet;
-  sheet.insertRule(".x { color: blue }");
-  tracker.track("sheet", sheet);
-  (d.getElementById("i") as unknown as { focus(): void; labels: unknown }).focus();
-  void (d.getElementById("i") as unknown as { labels: { length: number } }).labels.length;
+  tracker.track('NodeIterator', iterator);
+  w.getComputedStyle(root.querySelector('p')!).color;
+  const sheet = (d.querySelector('style') as unknown as { sheet: { insertRule(r: string): void } }).sheet;
+  sheet.insertRule('.x { color: blue }');
+  tracker.track('sheet', sheet);
+  (d.getElementById('i') as unknown as { focus(): void; labels: unknown }).focus();
+  void (d.getElementById('i') as unknown as { labels: { length: number } }).labels.length;
   w.requestAnimationFrame(() => {});
   w.requestIdleCallback(() => {});
-  w.postMessage("x", "*");
-  const mql = w.matchMedia("(min-width: 500px)");
-  mql.addEventListener("change", () => {});
-  tracker.track("MediaQueryList", mql);
-  root.addEventListener("click", () => {});
-  w.addEventListener("resize", () => {});
-  root.dispatchEvent(new win.MouseEvent("click", { bubbles: true }));
+  w.postMessage('x', '*');
+  const mql = w.matchMedia('(min-width: 500px)');
+  mql.addEventListener('change', () => {});
+  tracker.track('MediaQueryList', mql);
+  root.addEventListener('click', () => {});
+  w.addEventListener('resize', () => {});
+  root.dispatchEvent(new win.MouseEvent('click', { bubbles: true }));
   const name = `x-leak-${ceCounter++}`;
   const XEl = class extends win.HTMLElement {
     connectedCallback() {}
-    static observedAttributes = ["a"];
+    static observedAttributes = ['a'];
     attributeChangedCallback() {}
   };
   win.customElements.define(name, XEl);
-  root.appendChild(d.createElement(name)).setAttribute("a", "1");
-  tracker.track("custom element class", XEl);
-  const host = d.createElement("div");
+  root.appendChild(d.createElement(name)).setAttribute('a', '1');
+  tracker.track('custom element class', XEl);
+  const host = d.createElement('div');
   root.append(host);
-  const shadow = host.attachShadow({ mode: "open" });
-  shadow.innerHTML = "<slot></slot><b>s</b>";
-  host.append(d.createElement("i"));
-  tracker.track("ShadowRoot", shadow);
-  d.body!.insertAdjacentHTML("beforeend", "<p>more</p>");
-  new win.DOMParser().parseFromString("<p>parsed</p>", "text/html");
+  const shadow = host.attachShadow({ mode: 'open' });
+  shadow.innerHTML = '<slot></slot><b>s</b>';
+  host.append(d.createElement('i'));
+  tracker.track('ShadowRoot', shadow);
+  d.body!.insertAdjacentHTML('beforeend', '<p>more</p>');
+  new win.DOMParser().parseFromString('<p>parsed</p>', 'text/html');
   localStorageTouch(w);
   mo.takeRecords();
   if (close) w.close();
@@ -136,18 +136,18 @@ function exercise(tracker: Tracker, { close = true, install = false } = {}): Win
 }
 
 function localStorageTouch(w: Window): void {
-  w.localStorage.setItem("k", "v");
-  w.sessionStorage.setItem("k", "v");
-  w.history.pushState({}, "", "/next");
+  w.localStorage.setItem('k', 'v');
+  w.sessionStorage.setItem('k', 'v');
+  w.history.pushState({}, '', '/next');
   void w.navigator.userAgent;
 }
 
-test("a live window releases media queries when their last change listener goes away", async () => {
+test('a live window releases media queries when their last change listener goes away', async () => {
   const w = createWindow();
   const tracker = new Tracker();
   const listener = () => {};
   (() => {
-    const query = () => tracker.track("media query", w.matchMedia("(max-width: 600px)"));
+    const query = () => tracker.track('media query', w.matchMedia('(max-width: 600px)'));
     const legacy = query();
     legacy.addListener(listener);
     legacy.removeListener(listener);
@@ -155,27 +155,27 @@ test("a live window releases media queries when their last change listener goes 
     property.onchange = listener;
     property.onchange = null;
     const controller = new AbortController();
-    query().addEventListener("change", listener, { signal: controller.signal });
+    query().addEventListener('change', listener, { signal: controller.signal });
     controller.abort();
-    query().addEventListener("change", listener, { signal: controller.signal });
-    query().addEventListener("change", listener, { once: true });
+    query().addEventListener('change', listener, { signal: controller.signal });
+    query().addEventListener('change', listener, { once: true });
     w.innerWidth = 500;
   })();
   expect(await tracker.alive()).toEqual({});
   w.close();
 });
 
-test("discarded NodeList subclasses release the DOM captured by their prototype", async () => {
+test('discarded NodeList subclasses release the DOM captured by their prototype', async () => {
   const w = createWindow();
   const tracker = new Tracker();
   (() => {
-    const input = tracker.track("input", w.document.createElement("input"));
+    const input = tracker.track('input', w.document.createElement('input'));
     class InputList extends NodeList {
       override _snapshot() {
         return [input];
       }
     }
-    tracker.track("NodeList subclass", InputList);
+    tracker.track('NodeList subclass', InputList);
     const list = new InputList(null);
     expect(list[0]).toBe(input);
   })();
@@ -183,66 +183,66 @@ test("discarded NodeList subclasses release the DOM captured by their prototype"
   w.close();
 });
 
-describe("window.close() — https://html.spec.whatwg.org/#dom-window-close", () => {
-  test("closed windows, their documents, nodes, observers, ranges, iframes and custom element classes are collectable", async () => {
+describe('window.close() — https://html.spec.whatwg.org/#dom-window-close', () => {
+  test('closed windows, their documents, nodes, observers, ranges, iframes and custom element classes are collectable', async () => {
     const tracker = new Tracker();
     for (let i = 0; i < 5; i++) exercise(tracker);
     expect(currentWindowOrNull()).toBeNull();
     expect(await tracker.alive()).toEqual({});
   });
 
-  test("installGlobals + uninstall + close: nothing retained by the host global or module state", async () => {
+  test('installGlobals + uninstall + close: nothing retained by the host global or module state', async () => {
     const tracker = new Tracker();
     for (let i = 0; i < 5; i++) exercise(tracker, { install: true });
     expect((globalThis as { document?: unknown }).document).toBeUndefined();
     expect(await tracker.alive()).toEqual({});
   });
 
-  test("an adopted dialog releases its closed window and the invoker of its undelivered toggle", async () => {
+  test('an adopted dialog releases its closed window and the invoker of its undelivered toggle', async () => {
     const destination = createWindow();
     const tracker = new Tracker();
     (() => {
-      const origin = tracker.track("old window", createWindow());
+      const origin = tracker.track('old window', createWindow());
       origin.document.body!.innerHTML =
         '<button commandfor="panel" command="show-modal"></button><dialog id="panel"></dialog>';
-      const opener = tracker.track("old invoker", origin.document.querySelector("button") as HTMLElement);
+      const opener = tracker.track('old invoker', origin.document.querySelector('button') as HTMLElement);
       opener.click();
-      const panel = origin.document.querySelector("dialog")!;
+      const panel = origin.document.querySelector('dialog')!;
       origin.close();
       destination.document.body!.append(panel);
     })();
     expect(await tracker.alive()).toEqual({});
-    expect(destination.document.querySelector("dialog")?.id).toBe("panel");
+    expect(destination.document.querySelector('dialog')?.id).toBe('panel');
     destination.close();
   });
 
-  test("shared storage releases discarded tabs while live peers keep the stored data", async () => {
+  test('shared storage releases discarded tabs while live peers keep the stored data', async () => {
     const original = createWindow();
     const tracker = new Tracker();
     function openTab(i: number) {
-      const tab = tracker.track("shared tab", createWindow({ shareStorageWith: original }));
-      tracker.track("tab document", tab.document);
-      tab.localStorage.setItem("step", String(i));
+      const tab = tracker.track('shared tab', createWindow({ shareStorageWith: original }));
+      tracker.track('tab document', tab.document);
+      tab.localStorage.setItem('step', String(i));
     }
     for (let i = 0; i < 12; i++) openTab(i);
     const peer = createWindow({ shareStorageWith: original });
-    expect(peer.localStorage.getItem("step")).toBe("11");
+    expect(peer.localStorage.getItem('step')).toBe('11');
     expect(await tracker.alive()).toEqual({});
-    original.localStorage.setItem("step", "done");
-    expect(peer.localStorage.getItem("step")).toBe("done");
+    original.localStorage.setItem('step', 'done');
+    expect(peer.localStorage.getItem('step')).toBe('done');
     original.close();
     peer.close();
   });
 
-  test("without close(), only the current window (the most recently created) stays reachable", async () => {
+  test('without close(), only the current window (the most recently created) stays reachable', async () => {
     const tracker = new Tracker();
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     try {
       for (let i = 0; i < 4; i++) exercise(tracker, { close: false });
       const latest = new WeakRef(exercise(tracker, { close: false }));
       await vi.runAllTimersAsync();
       expect((await tracker.alive()).window).toBe(1);
-      expect(currentWindowOrNull() === latest.deref(), "the most recently created window is current").toBe(true);
+      expect(currentWindowOrNull() === latest.deref(), 'the most recently created window is current').toBe(true);
     } finally {
       currentWindowOrNull()?.close();
       vi.useRealTimers();
@@ -251,26 +251,26 @@ describe("window.close() — https://html.spec.whatwg.org/#dom-window-close", ()
   });
 });
 
-describe("remove — https://dom.spec.whatwg.org/#concept-node-remove", () => {
+describe('remove — https://dom.spec.whatwg.org/#concept-node-remove', () => {
   test.each([
-    { kind: "dialog", panelHtml: "<dialog id=panel></dialog>", show: "show-modal", hide: "close" },
-    { kind: "popover", panelHtml: "<div id=panel popover=manual></div>", show: "show-popover", hide: "hide-popover" },
-  ])("a superseded $kind toggle releases its original button before timers run", async ({ panelHtml, show, hide }) => {
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    { kind: 'dialog', panelHtml: '<dialog id=panel></dialog>', show: 'show-modal', hide: 'close' },
+    { kind: 'popover', panelHtml: '<div id=panel popover=manual></div>', show: 'show-popover', hide: 'hide-popover' },
+  ])('a superseded $kind toggle releases its original button before timers run', async ({ panelHtml, show, hide }) => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const w = createWindow();
     const d = w.document;
     const tracker = new Tracker();
     try {
       d.body!.innerHTML = panelHtml;
-      const panel = d.getElementById("panel")!;
+      const panel = d.getElementById('panel')!;
       const addButton = (command: string) => {
-        const button = d.body!.appendChild(d.createElement("button")) as HTMLElement;
-        button.setAttribute("commandfor", "panel");
-        button.setAttribute("command", command);
+        const button = d.body!.appendChild(d.createElement('button')) as HTMLElement;
+        button.setAttribute('commandfor', 'panel');
+        button.setAttribute('command', command);
         return button;
       };
       (() => {
-        const opener = tracker.track("superseded button", addButton(show));
+        const opener = tracker.track('superseded button', addButton(show));
         opener.click();
         opener.remove();
       })();
@@ -278,7 +278,7 @@ describe("remove — https://dom.spec.whatwg.org/#concept-node-remove", () => {
       closer.click();
       expect(await tracker.alive()).toEqual({});
       const delivered: unknown[] = [];
-      panel.addEventListener("toggle", (e) => delivered.push((e as unknown as { source: Element }).source));
+      panel.addEventListener('toggle', (e) => delivered.push((e as unknown as { source: Element }).source));
       vi.runAllTimers();
       expect(delivered).toEqual([closer]);
     } finally {
@@ -287,19 +287,19 @@ describe("remove — https://dom.spec.whatwg.org/#concept-node-remove", () => {
     }
   });
 
-  test("manual assignment releases removed children and slots independently", async () => {
+  test('manual assignment releases removed children and slots independently', async () => {
     const w = createWindow();
     const d = w.document;
-    const host = d.body!.appendChild(d.createElement("div"));
-    const root = host.attachShadow({ mode: "open", slotAssignment: "manual" });
-    const slot = root.appendChild(d.createElement("slot")) as HTMLSlotElement;
-    const survivor = host.appendChild(d.createTextNode("kept"));
+    const host = d.body!.appendChild(d.createElement('div'));
+    const root = host.attachShadow({ mode: 'open', slotAssignment: 'manual' });
+    const slot = root.appendChild(d.createElement('slot')) as HTMLSlotElement;
+    const survivor = host.appendChild(d.createTextNode('kept'));
     const tracker = new Tracker();
     (() => {
-      const removed = tracker.track("removed child", host.appendChild(d.createElement("button")));
+      const removed = tracker.track('removed child', host.appendChild(d.createElement('button')));
       slot.assign(removed, survivor);
       removed.remove();
-      const other = tracker.track("removed slot", root.appendChild(d.createElement("slot")) as HTMLSlotElement);
+      const other = tracker.track('removed slot', root.appendChild(d.createElement('slot')) as HTMLSlotElement);
       other.assign(survivor);
       other.remove();
     })();
@@ -315,63 +315,63 @@ describe("remove — https://dom.spec.whatwg.org/#concept-node-remove", () => {
 
   test.each([
     {
-      kind: "dialog",
+      kind: 'dialog',
       open: (w: Window) => {
-        const dialog = w.document.body!.appendChild(w.document.createElement("dialog")) as HTMLDialogElement;
-        dialog.closedBy = "any";
+        const dialog = w.document.body!.appendChild(w.document.createElement('dialog')) as HTMLDialogElement;
+        dialog.closedBy = 'any';
         dialog.show();
         return dialog;
       },
-      isOpen: (dialog: HTMLElement) => dialog.hasAttribute("open"),
+      isOpen: (dialog: HTMLElement) => dialog.hasAttribute('open'),
     },
     {
-      kind: "popover",
+      kind: 'popover',
       open: (w: Window) => {
-        const popover = w.document.body!.appendChild(w.document.createElement("div")) as HTMLElement;
-        popover.setAttribute("popover", "auto");
+        const popover = w.document.body!.appendChild(w.document.createElement('div')) as HTMLElement;
+        popover.setAttribute('popover', 'auto');
         popover.showPopover();
         return popover;
       },
-      isOpen: (popover: HTMLElement) => popover.matches(":popover-open"),
+      isOpen: (popover: HTMLElement) => popover.matches(':popover-open'),
     },
-  ])("a removed $kind releases its pressed subtree before pointerup", async ({ kind, open, isOpen }) => {
+  ])('a removed $kind releases its pressed subtree before pointerup', async ({ kind, open, isOpen }) => {
     const w = createWindow();
     const body = w.document.body!;
     const tracker = new Tracker();
     (() => {
       const overlay = tracker.track(kind, open(w));
-      const child = overlay.appendChild(tracker.track("pressed button", w.document.createElement("button")));
-      child.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
+      const child = overlay.appendChild(tracker.track('pressed button', w.document.createElement('button')));
+      child.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
       overlay.remove();
     })();
     const next = open(w);
     expect(await tracker.alive()).toEqual({});
-    body.dispatchEvent(new MouseEvent("pointerup", { bubbles: true }));
+    body.dispatchEvent(new MouseEvent('pointerup', { bubbles: true }));
     expect(isOpen(next)).toBe(true);
-    body.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
-    body.dispatchEvent(new MouseEvent("pointerup", { bubbles: true }));
+    body.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+    body.dispatchEvent(new MouseEvent('pointerup', { bubbles: true }));
     expect(isOpen(next)).toBe(false);
     w.close();
   });
 
-  test("open overlays release discarded invokers and focus restoration targets", async () => {
+  test('open overlays release discarded invokers and focus restoration targets', async () => {
     const w = createWindow();
     const body = w.document.body!;
     const tracker = new Tracker();
-    const dialog = body.appendChild(w.document.createElement("dialog")) as HTMLDialogElement;
-    const popover = body.appendChild(w.document.createElement("div")) as HTMLElement;
-    popover.setAttribute("popover", "manual");
+    const dialog = body.appendChild(w.document.createElement('dialog')) as HTMLDialogElement;
+    const popover = body.appendChild(w.document.createElement('div')) as HTMLElement;
+    popover.setAttribute('popover', 'manual');
     (() => {
       const opener = tracker.track(
-        "previously focused",
-        body.appendChild(w.document.createElement("button")) as HTMLElement & { focus(): void },
+        'previously focused',
+        body.appendChild(w.document.createElement('button')) as HTMLElement & { focus(): void },
       );
       opener.focus();
       dialog.show();
       opener.remove();
       const source = tracker.track(
-        "popover source",
-        body.appendChild(w.document.createElement("button")) as HTMLElement,
+        'popover source',
+        body.appendChild(w.document.createElement('button')) as HTMLElement,
       );
       popover.showPopover({ source });
       source.remove();
@@ -382,25 +382,25 @@ describe("remove — https://dom.spec.whatwg.org/#concept-node-remove", () => {
     w.close();
   });
 
-  test("mounted controls release removed ARIA targets after their reflected arrays were read", async () => {
+  test('mounted controls release removed ARIA targets after their reflected arrays were read', async () => {
     const w = createWindow();
     const d = w.document;
     const tracker = new Tracker();
     type Relations = { ariaControlsElements: readonly Element[] | null };
-    const field = d.body!.appendChild(d.createElement("input")) as Element & Relations;
-    const button = d.body!.appendChild(d.createElement("button")) as Element & Relations;
-    (w.customElements as CustomElementRegistry).define("x-aria-control", class extends HTMLElement {});
-    const custom = d.body!.appendChild(d.createElement("x-aria-control")) as HTMLElement;
+    const field = d.body!.appendChild(d.createElement('input')) as Element & Relations;
+    const button = d.body!.appendChild(d.createElement('button')) as Element & Relations;
+    (w.customElements as CustomElementRegistry).define('x-aria-control', class extends HTMLElement {});
+    const custom = d.body!.appendChild(d.createElement('x-aria-control')) as HTMLElement;
     const internals = custom.attachInternals() as unknown as Relations;
-    const stable = d.body!.appendChild(d.createElement("span"));
+    const stable = d.body!.appendChild(d.createElement('span'));
     (() => {
-      const addPopup = (label: string) => tracker.track(label, d.body!.appendChild(d.createElement("div")));
-      const byId = addPopup("ID reference");
-      byId.id = "popup";
-      field.setAttribute("aria-controls", "popup");
-      const explicit = addPopup("explicit reference");
+      const addPopup = (label: string) => tracker.track(label, d.body!.appendChild(d.createElement('div')));
+      const byId = addPopup('ID reference');
+      byId.id = 'popup';
+      field.setAttribute('aria-controls', 'popup');
+      const explicit = addPopup('explicit reference');
       button.ariaControlsElements = [explicit];
-      const internal = addPopup("internals reference");
+      const internal = addPopup('internals reference');
       internals.ariaControlsElements = [stable, internal];
       expect(field.ariaControlsElements).toEqual([byId]);
       expect(button.ariaControlsElements).toEqual([explicit]);
@@ -419,17 +419,17 @@ describe("remove — https://dom.spec.whatwg.org/#concept-node-remove", () => {
     w.close();
   });
 
-  test("abandoned mutation observers release their callbacks and restore the idle mutation path", async () => {
+  test('abandoned mutation observers release their callbacks and restore the idle mutation path', async () => {
     const w = createWindow();
     const tracker = new Tracker();
     await collectGarbage();
     const counts = [activeObservers, subtreeObservers];
     (() => {
-      const row = tracker.track("observed row", w.document.createElement("div"));
-      const callback = tracker.track("callback", () => row.textContent);
-      const observer = tracker.track("observer", new MutationObserver(callback));
+      const row = tracker.track('observed row', w.document.createElement('div'));
+      const callback = tracker.track('callback', () => row.textContent);
+      const observer = tracker.track('observer', new MutationObserver(callback));
       observer.observe(row, { subtree: true, attributes: true });
-      observer.observe(w.document.createElement("input"), { childList: true });
+      observer.observe(w.document.createElement('input'), { childList: true });
       expect([activeObservers, subtreeObservers]).toEqual(counts.map((n) => n + 1));
     })();
     expect(await tracker.alive()).toEqual({});
@@ -438,34 +438,34 @@ describe("remove — https://dom.spec.whatwg.org/#concept-node-remove", () => {
     w.close();
   });
 
-  test("a mutation observer releases discarded targets and keeps observing reachable detached targets", async () => {
+  test('a mutation observer releases discarded targets and keeps observing reachable detached targets', async () => {
     const w = createWindow();
     const tracker = new Tracker();
     const observer = new MutationObserver(() => {});
-    const live = w.document.createElement("div");
+    const live = w.document.createElement('div');
     observer.observe(live, { attributes: true });
     (() => {
-      const row = tracker.track("observed row", w.document.body!.appendChild(w.document.createElement("div")));
-      row.appendChild(tracker.track("row content", w.document.createElement("input")));
+      const row = tracker.track('observed row', w.document.body!.appendChild(w.document.createElement('div')));
+      row.appendChild(tracker.track('row content', w.document.createElement('input')));
       observer.observe(row, { attributes: true, subtree: true });
       row.remove();
     })();
     expect(await tracker.alive()).toEqual({});
-    live.id = "updated";
+    live.id = 'updated';
     expect(observer.takeRecords().map((r) => r.target)).toEqual([live]);
     observer.disconnect();
     w.close();
   });
 
-  test("a live abort signal releases discarded click targets and their callbacks", async () => {
+  test('a live abort signal releases discarded click targets and their callbacks', async () => {
     const w = createWindow();
     const controller = new AbortController();
     const tracker = new Tracker();
     function addRow() {
-      const row = tracker.track("button", w.document.createElement("button"));
-      const click = tracker.track("click handler", () => row.classList.toggle("active"));
+      const row = tracker.track('button', w.document.createElement('button'));
+      const click = tracker.track('click handler', () => row.classList.toggle('active'));
       w.document.body!.append(row);
-      row.addEventListener("click", click, { signal: controller.signal });
+      row.addEventListener('click', click, { signal: controller.signal });
       row.remove();
     }
     for (let i = 0; i < 20; i++) addRow();
@@ -474,20 +474,20 @@ describe("remove — https://dom.spec.whatwg.org/#concept-node-remove", () => {
     w.close();
   });
 
-  test("removing the last abortable listener releases its signal and application abort handlers", async () => {
+  test('removing the last abortable listener releases its signal and application abort handlers', async () => {
     const w = createWindow();
     const tracker = new Tracker();
     const target = w.document.body!;
     (() => {
       const controller = new AbortController();
-      const signal = tracker.track("signal", controller.signal);
+      const signal = tracker.track('signal', controller.signal);
       signal.addEventListener(
-        "abort",
-        tracker.track("abort handler", () => {}),
+        'abort',
+        tracker.track('abort handler', () => {}),
       );
       const click = () => {};
-      target.addEventListener("click", click, { signal });
-      target.removeEventListener("click", click);
+      target.addEventListener('click', click, { signal });
+      target.removeEventListener('click', click);
     })();
     expect(await tracker.alive()).toEqual({});
     w.close();
@@ -496,53 +496,53 @@ describe("remove — https://dom.spec.whatwg.org/#concept-node-remove", () => {
   test("aborting releases a live target's callbacks even if an earlier abort handler stops propagation", async () => {
     const w = createWindow();
     const controller = new AbortController();
-    controller.signal.addEventListener("abort", (event) => event.stopImmediatePropagation());
+    controller.signal.addEventListener('abort', (event) => event.stopImmediatePropagation());
     const tracker = new Tracker();
     (() => {
-      const click = tracker.track("click handler", () => {});
-      w.document.addEventListener("click", click, { signal: controller.signal });
+      const click = tracker.track('click handler', () => {});
+      w.document.addEventListener('click', click, { signal: controller.signal });
     })();
     controller.abort();
     expect(await tracker.alive()).toEqual({});
     w.close();
   });
 
-  test("an abort handler that captures its discarded target lets both sides be collected", async () => {
+  test('an abort handler that captures its discarded target lets both sides be collected', async () => {
     const w = createWindow();
     const tracker = new Tracker();
     (() => {
-      const button = tracker.track("button", w.document.createElement("button"));
-      const signal = tracker.track("signal", new AbortController().signal);
-      signal.addEventListener("abort", () => button.remove());
-      button.addEventListener("click", () => {}, { signal });
+      const button = tracker.track('button', w.document.createElement('button'));
+      const signal = tracker.track('signal', new AbortController().signal);
+      signal.addEventListener('abort', () => button.remove());
+      button.addEventListener('click', () => {}, { signal });
     })();
     expect(await tracker.alive()).toEqual({});
     w.close();
   });
 
-  test("a composed click releases its detached shadow host after dispatch", async () => {
+  test('a composed click releases its detached shadow host after dispatch', async () => {
     const w = createWindow();
     const tracker = new Tracker();
     (() => {
-      const host = tracker.track("host", w.document.body!.appendChild(w.document.createElement("article")));
-      const shadow = tracker.track("shadow root", host.attachShadow({ mode: "closed" }));
-      const button = tracker.track("button", shadow.appendChild(w.document.createElement("button")));
-      button.dispatchEvent(new MouseEvent("click", { composed: true, bubbles: true }));
+      const host = tracker.track('host', w.document.body!.appendChild(w.document.createElement('article')));
+      const shadow = tracker.track('shadow root', host.attachShadow({ mode: 'closed' }));
+      const button = tracker.track('button', shadow.appendChild(w.document.createElement('button')));
+      button.dispatchEvent(new MouseEvent('click', { composed: true, bubbles: true }));
       host.remove();
     })();
     expect(await tracker.alive()).toEqual({});
     w.close();
   });
 
-  test("a checked radio releases the previous radio and its detached subtree", async () => {
+  test('a checked radio releases the previous radio and its detached subtree', async () => {
     const w = createWindow({
-      html: "<form><label><input type=radio name=g checked>Old</label><input id=current type=radio name=g></form>",
+      html: '<form><label><input type=radio name=g checked>Old</label><input id=current type=radio name=g></form>',
     });
     const tracker = new Tracker();
-    const current = w.document.getElementById("current") as HTMLInputElement;
+    const current = w.document.getElementById('current') as HTMLInputElement;
     (() => {
-      const label = tracker.track("previous label", w.document.querySelector("label")!);
-      tracker.track("previous radio", label.firstChild!);
+      const label = tracker.track('previous label', w.document.querySelector('label')!);
+      tracker.track('previous radio', label.firstChild!);
       current.click();
       label.remove();
     })();
@@ -551,21 +551,21 @@ describe("remove — https://dom.spec.whatwg.org/#concept-node-remove", () => {
     w.close();
   });
 
-  test("named field lookups release removed rows and discarded live lists while the form stays mounted", async () => {
-    const w = createWindow({ html: "<form id=f></form>" });
-    const form = w.document.getElementById("f") as HTMLFormElement & Record<string, any>;
+  test('named field lookups release removed rows and discarded live lists while the form stays mounted', async () => {
+    const w = createWindow({ html: '<form id=f></form>' });
+    const form = w.document.getElementById('f') as HTMLFormElement & Record<string, any>;
     const tracker = new Tracker();
     (() => {
       for (let i = 0; i < 20; i++) {
         const name = `field-${i}`;
-        const row = tracker.track("row", w.document.createElement("label"));
-        const input = tracker.track("input", w.document.createElement("input") as HTMLInputElement);
+        const row = tracker.track('row', w.document.createElement('label'));
+        const input = tracker.track('input', w.document.createElement('input') as HTMLInputElement);
         input.name = name;
         row.append(input);
         form.append(row);
         expect(form[name]).toBe(input);
         row.append(input.cloneNode());
-        expect(tracker.track("list", form[name]).length).toBe(2);
+        expect(tracker.track('list', form[name]).length).toBe(2);
         row.remove();
       }
     })();
@@ -574,13 +574,13 @@ describe("remove — https://dom.spec.whatwg.org/#concept-node-remove", () => {
     w.close();
   });
 
-  test("a mounted custom field releases its removed validation anchor and former form", async () => {
+  test('a mounted custom field releases its removed validation anchor and former form', async () => {
     const w = createWindow();
     const doc = w.document;
     const tracker = new Tracker();
     const owners: (string | null)[] = [];
     (w.customElements as CustomElementRegistry).define(
-      "x-form-field",
+      'x-form-field',
       class extends HTMLElement {
         static formAssociated = true;
         formAssociatedCallback(owner: Element | null) {
@@ -588,35 +588,35 @@ describe("remove — https://dom.spec.whatwg.org/#concept-node-remove", () => {
         }
       },
     );
-    const field = doc.body!.appendChild(doc.createElement("x-form-field")) as HTMLElement;
+    const field = doc.body!.appendChild(doc.createElement('x-form-field')) as HTMLElement;
     const internals = field.attachInternals();
     (() => {
-      const form = tracker.track("former form", doc.body!.appendChild(doc.createElement("form")));
-      form.id = "owner";
-      field.setAttribute("form", "owner");
+      const form = tracker.track('former form', doc.body!.appendChild(doc.createElement('form')));
+      form.id = 'owner';
+      field.setAttribute('form', 'owner');
       expect(internals.form).toBe(form);
-      const anchor = tracker.track("validation anchor", field.appendChild(doc.createElement("input")));
-      internals.setValidity({ customError: true }, "Invalid value", anchor);
+      const anchor = tracker.track('validation anchor', field.appendChild(doc.createElement('input')));
+      internals.setValidity({ customError: true }, 'Invalid value', anchor);
       anchor.remove();
       form.remove();
     })();
     expect(internals.form).toBeNull();
-    expect(internals.validationMessage).toBe("Invalid value");
+    expect(internals.validationMessage).toBe('Invalid value');
     expect(await tracker.alive()).toEqual({});
-    field.removeAttribute("form");
-    expect(owners).toEqual(["owner", null]);
+    field.removeAttribute('form');
+    expect(owners).toEqual(['owner', null]);
     w.close();
   });
 
-  test("tracking a form attribute in a detached tree releases both control and form", async () => {
+  test('tracking a form attribute in a detached tree releases both control and form', async () => {
     const w = createWindow();
     const tracker = new Tracker();
     (() => {
-      const form = tracker.track("form", w.document.createElement("form") as HTMLFormElement & { field?: unknown });
-      const input = tracker.track("input", w.document.createElement("input") as HTMLInputElement);
-      form.id = "example";
-      input.name = "field";
-      input.setAttribute("form", form.id);
+      const form = tracker.track('form', w.document.createElement('form') as HTMLFormElement & { field?: unknown });
+      const input = tracker.track('input', w.document.createElement('input') as HTMLInputElement);
+      form.id = 'example';
+      input.name = 'field';
+      input.setAttribute('form', form.id);
       form.append(input);
       expect(form.field).toBe(input);
     })();
@@ -624,12 +624,12 @@ describe("remove — https://dom.spec.whatwg.org/#concept-node-remove", () => {
     w.close();
   });
 
-  test("a parser-associated input releases its removed form without another owner lookup", async () => {
-    const w = createWindow({ html: "<div><form id=f></div><input id=i>" });
+  test('a parser-associated input releases its removed form without another owner lookup', async () => {
+    const w = createWindow({ html: '<div><form id=f></div><input id=i>' });
     const tracker = new Tracker();
-    const input = w.document.getElementById("i") as HTMLInputElement;
+    const input = w.document.getElementById('i') as HTMLInputElement;
     (() => {
-      const form = tracker.track("form", w.document.getElementById("f")!);
+      const form = tracker.track('form', w.document.getElementById('f')!);
       expect(input.form).toBe(form);
       form.remove();
     })();
@@ -638,42 +638,42 @@ describe("remove — https://dom.spec.whatwg.org/#concept-node-remove", () => {
     w.close();
   });
 
-  test("ranges adjusted during removal are collectable while the document stays open", async () => {
+  test('ranges adjusted during removal are collectable while the document stays open', async () => {
     const w = createWindow();
     const tracker = new Tracker();
-    const child = w.document.createElement("button");
+    const child = w.document.createElement('button');
     w.document.body!.append(child);
-    for (let i = 0; i < 20; i++) tracker.track("range", w.document.createRange()).selectNodeContents(child);
+    for (let i = 0; i < 20; i++) tracker.track('range', w.document.createRange()).selectNodeContents(child);
     child.remove();
     expect(await tracker.alive()).toEqual({});
     w.close();
   });
 
-  test("a removed subtree is collectable although queries and label lookups on the document cached results that contained it", async () => {
+  test('a removed subtree is collectable although queries and label lookups on the document cached results that contained it', async () => {
     const w = createWindow({ html: HTML });
     const d = w.document;
     const tracker = new Tracker();
     (() => {
-      const box = d.createElement("section");
+      const box = d.createElement('section');
       box.innerHTML =
-        "<label>First <input class=f form=fid></label><label for=e>E</label><input id=e class=f form=fid><p class=f>p</p>";
+        '<label>First <input class=f form=fid></label><label for=e>E</label><input id=e class=f form=fid><p class=f>p</p>';
       d.body!.append(box);
-      tracker.track("subtree", box);
-      tracker.track("input", box.querySelector("input")!);
+      tracker.track('subtree', box);
+      tracker.track('input', box.querySelector('input')!);
       // Cached per root: the document, body and the subtree itself.
-      d.querySelectorAll(".f");
-      d.body!.querySelector("p.f");
-      void (d.getElementById("e") as unknown as { labels: { length: number } }).labels.length;
-      queryAllByLabelText(d.body as any, "First");
-      queryAllByLabelText(d.body as any, "E");
-      w.getComputedStyle(box.querySelector("p")!).color;
+      d.querySelectorAll('.f');
+      d.body!.querySelector('p.f');
+      void (d.getElementById('e') as unknown as { labels: { length: number } }).labels.length;
+      queryAllByLabelText(d.body as any, 'First');
+      queryAllByLabelText(d.body as any, 'E');
+      w.getComputedStyle(box.querySelector('p')!).color;
       // Live collections and form caches snapshot their members (version-stamped).
       void d.body!.children.length;
-      void d.getElementsByClassName("f").length;
-      void d.body!.getElementsByTagName("input").length;
-      const form = d.createElement("form");
+      void d.getElementsByClassName('f').length;
+      void d.body!.getElementsByTagName('input').length;
+      const form = d.createElement('form');
       d.body!.append(form);
-      form.id = "fid";
+      form.id = 'fid';
       void (form as unknown as { elements: { length: number } }).elements.length;
       box.remove();
     })();
@@ -681,62 +681,62 @@ describe("remove — https://dom.spec.whatwg.org/#concept-node-remove", () => {
     w.close();
   });
 
-  test("a mounted root releases discarded getElementsBy collections and keeps held collections live", async () => {
+  test('a mounted root releases discarded getElementsBy collections and keeps held collections live', async () => {
     const w = createWindow();
     const root = w.document.body!;
     const tracker = new Tracker();
-    const held = root.getElementsByClassName("active row");
+    const held = root.getElementsByClassName('active row');
     for (let i = 0; i < 20; i++) {
-      tracker.track("class collection", root.getElementsByClassName(`class-${i}`));
-      tracker.track("tag collection", root.getElementsByTagName(`tag-${i}`));
-      tracker.track("namespace collection", root.getElementsByTagNameNS("*", `tag-${i}`));
+      tracker.track('class collection', root.getElementsByClassName(`class-${i}`));
+      tracker.track('tag collection', root.getElementsByTagName(`tag-${i}`));
+      tracker.track('namespace collection', root.getElementsByTagNameNS('*', `tag-${i}`));
     }
     expect(await tracker.alive()).toEqual({});
-    root.appendChild(w.document.createElement("div")).className = "row active";
-    expect(root.getElementsByClassName("active row")).toBe(held);
+    root.appendChild(w.document.createElement('div')).className = 'row active';
+    expect(root.getElementsByClassName('active row')).toBe(held);
     expect(held.item(0)).toBe(root.firstChild);
     w.close();
   });
 
-  test("a detached tree whose live collections were read is collectable without any later removal", async () => {
+  test('a detached tree whose live collections were read is collectable without any later removal', async () => {
     const w = createWindow({ html: HTML });
     const d = w.document;
     const tracker = new Tracker();
     (() => {
-      const box = d.createElement("section");
-      box.innerHTML = "<div><label for=d>D</label><input id=d></div><div><span>s</span></div>";
+      const box = d.createElement('section');
+      box.innerHTML = '<div><label for=d>D</label><input id=d></div><div><span>s</span></div>';
       const clone = box.cloneNode(true) as typeof box;
-      tracker.track("detached tree", box);
-      tracker.track("clone", clone);
+      tracker.track('detached tree', box);
+      tracker.track('clone', clone);
       // The document keys snapshots weakly by their owner, including those read on detached trees.
       void box.children.length;
       void clone.children[0];
-      void clone.getElementsByTagName("span").length;
-      void (clone.querySelector("input") as unknown as { labels: { length: number } }).labels.length;
+      void clone.getElementsByTagName('span').length;
+      void (clone.querySelector('input') as unknown as { labels: { length: number } }).labels.length;
     })();
     expect(await tracker.alive()).toEqual({});
     w.close();
   });
 
   test.each([
-    { scenario: "in its original document", move: () => {} },
+    { scenario: 'in its original document', move: () => {} },
     {
-      scenario: "after adoption into a different document",
+      scenario: 'after adoption into a different document',
       move: (form: HTMLFormElement) => {
         const destination = createWindow();
         onTestFinished(() => destination.close());
         destination.document.adoptNode(form);
       },
     },
-  ])("a live detached form releases removed collection members $scenario", async ({ move }) => {
+  ])('a live detached form releases removed collection members $scenario', async ({ move }) => {
     const w = createWindow();
     onTestFinished(() => w.close());
     const tracker = new Tracker();
-    const form = w.document.createElement("form") as HTMLFormElement;
-    const input = w.document.createElement("input") as HTMLInputElement;
+    const form = w.document.createElement('form') as HTMLFormElement;
+    const input = w.document.createElement('input') as HTMLInputElement;
     (() => {
-      const label = tracker.track("label", w.document.createElement("label"));
-      const button = tracker.track("button", w.document.createElement("button"));
+      const label = tracker.track('label', w.document.createElement('label'));
+      const button = tracker.track('button', w.document.createElement('button'));
       label.append(input, button);
       form.append(label);
       expect(form.children.length).toBe(1);
@@ -752,71 +752,71 @@ describe("remove — https://dom.spec.whatwg.org/#concept-node-remove", () => {
   });
 });
 
-describe("adoptedStyleSheets — https://drafts.csswg.org/cssom/#dom-documentorshadowroot-adoptedstylesheets", () => {
+describe('adoptedStyleSheets — https://drafts.csswg.org/cssom/#dom-documentorshadowroot-adoptedstylesheets', () => {
   test.each([
     {
-      operation: "owner removal",
+      operation: 'owner removal',
       change: (style: HTMLStyleElement, sheet: CSSStyleSheet, tracker: Tracker) => {
-        tracker.track("sheet", sheet);
+        tracker.track('sheet', sheet);
         style.remove();
       },
     },
     {
-      operation: "rule deletion",
+      operation: 'rule deletion',
       change: (_style: HTMLStyleElement, sheet: CSSStyleSheet) => sheet.deleteRule(0),
     },
-  ])("active trees release sheets and rules after $operation without another style read", async ({ change }) => {
+  ])('active trees release sheets and rules after $operation without another style read', async ({ change }) => {
     const w = createWindow();
     const doc = w.document;
     const tracker = new Tracker();
-    const host = doc.body!.appendChild(doc.createElement("div"));
-    const root = host.attachShadow({ mode: "open" });
-    const target = root.appendChild(doc.createElement("div"));
+    const host = doc.body!.appendChild(doc.createElement('div'));
+    const root = host.attachShadow({ mode: 'open' });
+    const target = root.appendChild(doc.createElement('div'));
     (() => {
-      const style = doc.createElement("style") as HTMLStyleElement;
-      style.textContent = "div { display: grid } div { color: red }";
+      const style = doc.createElement('style') as HTMLStyleElement;
+      style.textContent = 'div { display: grid } div { color: red }';
       root.appendChild(style);
       const sheet = style.sheet as CSSStyleSheet;
-      tracker.track("rule", sheet.cssRules[0]);
-      expect(w.getComputedStyle(target).display).toBe("grid");
+      tracker.track('rule', sheet.cssRules[0]);
+      expect(w.getComputedStyle(target).display).toBe('grid');
       change(style, sheet, tracker);
     })();
     expect(await tracker.alive()).toEqual({});
-    expect(w.getComputedStyle(target).display).toBe("block");
+    expect(w.getComputedStyle(target).display).toBe('block');
     w.close();
   });
 
   type StyleScope = ShadowRoot & { adoptedStyleSheets: CSSStyleSheet[] };
   test.each([
     {
-      operation: "adopted replacement",
-      display: "block",
+      operation: 'adopted replacement',
+      display: 'block',
       change: (root: StyleScope, sheet: CSSStyleSheet, tracker: Tracker) => {
-        tracker.track("sheet", sheet);
+        tracker.track('sheet', sheet);
         root.adoptedStyleSheets = [];
       },
     },
     {
-      operation: "adopted rule replacement",
-      display: "flex",
-      change: (_root: StyleScope, sheet: CSSStyleSheet) => sheet.replaceSync("div { display: flex }"),
+      operation: 'adopted rule replacement',
+      display: 'flex',
+      change: (_root: StyleScope, sheet: CSSStyleSheet) => sheet.replaceSync('div { display: flex }'),
     },
   ])(
-    "active trees release sheets and rules after $operation without another style read",
+    'active trees release sheets and rules after $operation without another style read',
     async ({ change, display }) => {
       const w = createWindow();
       const doc = w.document;
       const tracker = new Tracker();
-      const host = doc.body!.appendChild(doc.createElement("div"));
-      const root = host.attachShadow({ mode: "open" }) as StyleScope;
-      const target = root.appendChild(doc.createElement("div"));
+      const host = doc.body!.appendChild(doc.createElement('div'));
+      const root = host.attachShadow({ mode: 'open' }) as StyleScope;
+      const target = root.appendChild(doc.createElement('div'));
       const win = w as unknown as { CSSStyleSheet: typeof CSSStyleSheet };
       (() => {
         const sheet = new win.CSSStyleSheet();
-        sheet.replaceSync("div { display: grid }");
-        tracker.track("rule", sheet.cssRules[0]);
+        sheet.replaceSync('div { display: grid }');
+        tracker.track('rule', sheet.cssRules[0]);
         root.adoptedStyleSheets = [sheet];
-        expect(w.getComputedStyle(target).display).toBe("grid");
+        expect(w.getComputedStyle(target).display).toBe('grid');
         change(root, sheet, tracker);
       })();
       expect(await tracker.alive()).toEqual({});
@@ -825,59 +825,59 @@ describe("adoptedStyleSheets — https://drafts.csswg.org/cssom/#dom-documentors
     },
   );
 
-  test("mutating the adopted sheet array releases its former sheets before another style read", async () => {
+  test('mutating the adopted sheet array releases its former sheets before another style read', async () => {
     const w = createWindow();
     const tracker = new Tracker();
     const doc = w.document as typeof w.document & { adoptedStyleSheets: object[] };
     const sheets = doc.adoptedStyleSheets;
     (() => {
       const sheet = new (w as unknown as Record<string, any>).CSSStyleSheet();
-      sheet.replaceSync("body { display: grid }");
-      tracker.track("sheet", sheet);
-      tracker.track("rule", sheet.cssRules[0]);
+      sheet.replaceSync('body { display: grid }');
+      tracker.track('sheet', sheet);
+      tracker.track('rule', sheet.cssRules[0]);
       sheets.push(sheet);
-      expect(w.getComputedStyle(doc.body!).display).toBe("grid");
+      expect(w.getComputedStyle(doc.body!).display).toBe('grid');
       sheets.pop();
     })();
     expect(await tracker.alive()).toEqual({});
-    expect(w.getComputedStyle(doc.body!).display).toBe("block");
+    expect(w.getComputedStyle(doc.body!).display).toBe('block');
     w.close();
   });
 
-  test("a rule deleted while its shadow host is in template contents is collectible before the next style read", async () => {
+  test('a rule deleted while its shadow host is in template contents is collectible before the next style read', async () => {
     const w = createWindow();
     const doc = w.document;
-    const host = doc.body!.appendChild(doc.createElement("div"));
-    const root = host.attachShadow({ mode: "open" }) as ShadowRoot & { adoptedStyleSheets: object[] };
-    const target = root.appendChild(doc.createElement("button"));
+    const host = doc.body!.appendChild(doc.createElement('div'));
+    const root = host.attachShadow({ mode: 'open' }) as ShadowRoot & { adoptedStyleSheets: object[] };
+    const target = root.appendChild(doc.createElement('button'));
     const sheet = new (w as unknown as Record<string, any>).CSSStyleSheet();
-    sheet.replaceSync("button { display: grid }");
+    sheet.replaceSync('button { display: grid }');
     root.adoptedStyleSheets.push(sheet);
-    const template = doc.createElement("template") as HTMLTemplateElement;
+    const template = doc.createElement('template') as HTMLTemplateElement;
     template.content.appendChild(host);
-    expect(w.getComputedStyle(target).display).toBe("grid");
+    expect(w.getComputedStyle(target).display).toBe('grid');
     const tracker = new Tracker();
-    tracker.track("deleted rule", sheet.cssRules[0]);
+    tracker.track('deleted rule', sheet.cssRules[0]);
     sheet.deleteRule(0);
     expect(await tracker.alive()).toEqual({});
-    expect(w.getComputedStyle(target).display).not.toBe("grid");
+    expect(w.getComputedStyle(target).display).not.toBe('grid');
     w.close();
   });
 
-  test("moving a styled shadow host to another document releases its former window and constructed sheet", async () => {
+  test('moving a styled shadow host to another document releases its former window and constructed sheet', async () => {
     const tracker = new Tracker();
     const { destination, root, target } = (() => {
-      const source = tracker.track("source window", createWindow());
-      tracker.track("source document", source.document);
-      const group = source.document.body!.appendChild(source.document.createElement("section"));
-      const host = group.appendChild(source.document.createElement("div"));
-      const root = host.attachShadow({ mode: "open" }) as ShadowRoot & { adoptedStyleSheets: object[] };
-      const target = root.appendChild(source.document.createElement("button"));
+      const source = tracker.track('source window', createWindow());
+      tracker.track('source document', source.document);
+      const group = source.document.body!.appendChild(source.document.createElement('section'));
+      const host = group.appendChild(source.document.createElement('div'));
+      const root = host.attachShadow({ mode: 'open' }) as ShadowRoot & { adoptedStyleSheets: object[] };
+      const target = root.appendChild(source.document.createElement('button'));
       const sheet = new (source as unknown as Record<string, any>).CSSStyleSheet();
-      sheet.replaceSync("[aria-pressed] { display: grid }");
-      root.adoptedStyleSheets.push(tracker.track("constructed sheet", sheet));
-      target.setAttribute("aria-pressed", "");
-      expect(source.getComputedStyle(target).display).toBe("grid");
+      sheet.replaceSync('[aria-pressed] { display: grid }');
+      root.adoptedStyleSheets.push(tracker.track('constructed sheet', sheet));
+      target.setAttribute('aria-pressed', '');
+      expect(source.getComputedStyle(target).display).toBe('grid');
       source.document.adoptNode(group);
       expect(root.adoptedStyleSheets[0]).toBe(sheet);
       const destination = createWindow();
@@ -887,20 +887,20 @@ describe("adoptedStyleSheets — https://drafts.csswg.org/cssom/#dom-documentors
     expect(await tracker.alive()).toEqual({});
     expect(root.adoptedStyleSheets).toHaveLength(0);
     const sheet = new (destination as unknown as Record<string, any>).CSSStyleSheet();
-    sheet.replaceSync("[aria-pressed] { display: flex }");
+    sheet.replaceSync('[aria-pressed] { display: flex }');
     root.adoptedStyleSheets.push(sheet);
-    expect(destination.getComputedStyle(target).display).toBe("flex");
-    target.removeAttribute("aria-pressed");
-    expect(destination.getComputedStyle(target).display).not.toBe("flex");
+    expect(destination.getComputedStyle(target).display).toBe('flex');
+    target.removeAttribute('aria-pressed');
+    expect(destination.getComputedStyle(target).display).not.toBe('flex');
     destination.close();
   });
 
-  test("holding an empty adopted sheet array releases its detached shadow root", async () => {
+  test('holding an empty adopted sheet array releases its detached shadow root', async () => {
     const w = createWindow();
     const tracker = new Tracker();
     const held = (() => {
-      const host = tracker.track("host", w.document.body!.appendChild(w.document.createElement("div")));
-      const root = tracker.track("shadow root", host.attachShadow({ mode: "open" })) as ShadowRoot & {
+      const host = tracker.track('host', w.document.body!.appendChild(w.document.createElement('div')));
+      const root = tracker.track('shadow root', host.attachShadow({ mode: 'open' })) as ShadowRoot & {
         adoptedStyleSheets: object[];
       };
       const array = root.adoptedStyleSheets;
@@ -914,17 +914,17 @@ describe("adoptedStyleSheets — https://drafts.csswg.org/cssom/#dom-documentors
 
   test.each([
     {
-      method: "setting adoptedStyleSheets",
+      method: 'setting adoptedStyleSheets',
       adopt: (root: StyleScope, shared: CSSStyleSheet) => {
         root.adoptedStyleSheets = [shared];
       },
     },
     {
-      method: "pushing into adoptedStyleSheets",
+      method: 'pushing into adoptedStyleSheets',
       adopt: (root: StyleScope, shared: CSSStyleSheet) => root.adoptedStyleSheets.push(shared),
     },
   ])(
-    "shadow roots that adopted a shared sheet by $method are collectable once their hosts are removed",
+    'shadow roots that adopted a shared sheet by $method are collectable once their hosts are removed',
     async ({ adopt }) => {
       const w = createWindow({ html: HTML });
       const d = w.document;
@@ -932,23 +932,23 @@ describe("adoptedStyleSheets — https://drafts.csswg.org/cssom/#dom-documentors
       const tracker = new Tracker();
       // Lit's pattern: one constructed sheet per component class, adopted by every instance.
       const shared = new win.CSSStyleSheet();
-      shared.replaceSync(":host { display: block } .x { color: red }");
+      shared.replaceSync(':host { display: block } .x { color: red }');
       (() => {
         for (let i = 0; i < 10; i++) {
-          const host = d.createElement("div");
-          const root = host.attachShadow({ mode: "open" }) as StyleScope;
+          const host = d.createElement('div');
+          const root = host.attachShadow({ mode: 'open' }) as StyleScope;
           adopt(root, shared);
-          root.innerHTML = "<span class=x>x</span>";
+          root.innerHTML = '<span class=x>x</span>';
           d.body!.append(host);
-          expect(w.getComputedStyle(root.querySelector("span")!).color).toBe("red");
-          tracker.track("host", host);
-          tracker.track("shadow root", root);
+          expect(w.getComputedStyle(root.querySelector('span')!).color).toBe('red');
+          tracker.track('host', host);
+          tracker.track('shadow root', root);
           host.remove();
         }
       })();
       expect(await tracker.alive()).toEqual({});
       // The document still styles itself, and the dead entries are pruned on the way.
-      expect(w.getComputedStyle(d.querySelector("p")!).color).toBe("red");
+      expect(w.getComputedStyle(d.querySelector('p')!).color).toBe('red');
       w.close();
     },
   );
@@ -957,14 +957,14 @@ describe("adoptedStyleSheets — https://drafts.csswg.org/cssom/#dom-documentors
     const w = createWindow({ html: HTML });
     const d = w.document;
     const shared = new (w as unknown as Record<string, any>).CSSStyleSheet();
-    shared.replaceSync(".x { color: red }");
+    shared.replaceSync('.x { color: red }');
     const indexed = () =>
       (d as unknown as Record<symbol, { shadows: { refs: Set<unknown> } | null }>)[$css].shadows?.refs.size ?? 0;
     const batchSize = 200;
     const churn = () => {
       for (let i = 0; i < batchSize; i++) {
-        const host = d.createElement("div");
-        const root = host.attachShadow({ mode: "open" }) as unknown as { adoptedStyleSheets: object[] };
+        const host = d.createElement('div');
+        const root = host.attachShadow({ mode: 'open' }) as unknown as { adoptedStyleSheets: object[] };
         root.adoptedStyleSheets = [shared];
         d.body!.append(host);
         host.remove();
@@ -987,40 +987,40 @@ describe("adoptedStyleSheets — https://drafts.csswg.org/cssom/#dom-documentors
 // 16: LONG is comfortably past the first.
 const LONG = 100;
 
-describe("removeEventListener() and abort steps on an indexed chain — https://dom.spec.whatwg.org/#remove-an-event-listener", () => {
-  test("a callback removed from the middle of an indexed chain is collectable with its closure while the chain stays indexed", async () => {
+describe('removeEventListener() and abort steps on an indexed chain — https://dom.spec.whatwg.org/#remove-an-event-listener', () => {
+  test('a callback removed from the middle of an indexed chain is collectable with its closure while the chain stays indexed', async () => {
     const w = createWindow();
     const tracker = new Tracker();
     const live = w.document.body!;
     const kept = Array.from({ length: LONG }, () => () => {});
     (() => {
       const removed = Array.from({ length: 10 }, (_, i) => {
-        const state = tracker.track("removed closure state", { i });
-        return tracker.track("removed callback", () => state);
+        const state = tracker.track('removed closure state', { i });
+        return tracker.track('removed callback', () => state);
       });
-      for (const fn of kept.slice(0, LONG / 2)) live.addEventListener("mouseup", fn);
-      for (const fn of removed) live.addEventListener("mouseup", fn);
-      for (const fn of kept.slice(LONG / 2)) live.addEventListener("mouseup", fn);
-      for (const fn of removed) live.removeEventListener("mouseup", fn);
+      for (const fn of kept.slice(0, LONG / 2)) live.addEventListener('mouseup', fn);
+      for (const fn of removed) live.addEventListener('mouseup', fn);
+      for (const fn of kept.slice(LONG / 2)) live.addEventListener('mouseup', fn);
+      for (const fn of removed) live.removeEventListener('mouseup', fn);
     })();
     // Far above the 16 at which the index is dropped.
     expect(listenerCount(live)).toBe(LONG);
     expect(await tracker.alive()).toEqual({});
-    for (const fn of kept) live.removeEventListener("mouseup", fn);
+    for (const fn of kept) live.removeEventListener('mouseup', fn);
     w.close();
   });
 
-  test("removing every listener of an indexed chain releases the callbacks and their closures", async () => {
+  test('removing every listener of an indexed chain releases the callbacks and their closures', async () => {
     const w = createWindow();
     const tracker = new Tracker();
     const live = w.document.body!;
     (() => {
       const fns = Array.from({ length: LONG }, (_, i) => {
-        const state = tracker.track("removed closure state", { i });
-        return tracker.track("removed callback", () => state);
+        const state = tracker.track('removed closure state', { i });
+        return tracker.track('removed callback', () => state);
       });
-      for (const fn of fns) live.addEventListener("mouseup", fn);
-      for (const fn of fns) live.removeEventListener("mouseup", fn);
+      for (const fn of fns) live.addEventListener('mouseup', fn);
+      for (const fn of fns) live.removeEventListener('mouseup', fn);
     })();
     expect(listenerCount(live)).toBe(0);
     expect(await tracker.alive()).toEqual({});
@@ -1028,16 +1028,16 @@ describe("removeEventListener() and abort steps on an indexed chain — https://
   });
 
   test.each([
-    { name: "one type", types: ["mouseup"] },
-    { name: "two types", types: ["click", "mouseup"] },
-  ])("a discarded target holding an indexed chain ($name) is collectable with its callbacks", async ({ types }) => {
+    { name: 'one type', types: ['mouseup'] },
+    { name: 'two types', types: ['click', 'mouseup'] },
+  ])('a discarded target holding an indexed chain ($name) is collectable with its callbacks', async ({ types }) => {
     const w = createWindow();
     const tracker = new Tracker();
     (() => {
-      const target = tracker.track("target", w.document.createElement("div"));
+      const target = tracker.track('target', w.document.createElement('div'));
       for (const type of types) {
         for (let i = 0; i < LONG; i++) {
-          const state = tracker.track("closure state", { i });
+          const state = tracker.track('closure state', { i });
           target.addEventListener(type, () => state);
         }
       }
@@ -1046,15 +1046,15 @@ describe("removeEventListener() and abort steps on an indexed chain — https://
     w.close();
   });
 
-  test("aborting a signal releases the listeners it registered on an indexed chain and their closures", async () => {
+  test('aborting a signal releases the listeners it registered on an indexed chain and their closures', async () => {
     const w = createWindow();
     const tracker = new Tracker();
     const live = w.document.body!;
     (() => {
       const controller = new AbortController();
       for (let i = 0; i < LONG; i++) {
-        const state = tracker.track("aborted closure state", { i });
-        live.addEventListener("mousemove", () => state, { signal: controller.signal });
+        const state = tracker.track('aborted closure state', { i });
+        live.addEventListener('mousemove', () => state, { signal: controller.signal });
       }
       controller.abort();
     })();
@@ -1064,30 +1064,30 @@ describe("removeEventListener() and abort steps on an indexed chain — https://
   });
 });
 
-describe("file lifetimes", () => {
-  test("keeping drag items leaves their transfer and cached views collectible", async () => {
+describe('file lifetimes', () => {
+  test('keeping drag items leaves their transfer and cached views collectible', async () => {
     const tracker = new Tracker();
     const items = (() => {
-      const transfer = tracker.track("transfer", new DataTransfer());
-      transfer.items.add(new File(["payload"], "kept.txt"));
-      tracker.track("file list", transfer.files);
-      tracker.track("types", transfer.types);
+      const transfer = tracker.track('transfer', new DataTransfer());
+      transfer.items.add(new File(['payload'], 'kept.txt'));
+      tracker.track('file list', transfer.files);
+      tracker.track('types', transfer.types);
       return transfer.items;
     })();
     expect(await tracker.alive()).toEqual({});
-    expect(items[0].getAsFile()?.name).toBe("kept.txt");
+    expect(items[0].getAsFile()?.name).toBe('kept.txt');
     items.clear();
     expect(items.length).toBe(0);
   });
 
   test.each([
-    { method: "remove", discard: (items: DataTransferItemList) => items.remove(0) },
-    { method: "clear", discard: (items: DataTransferItemList) => items.clear() },
-  ])("a retained drag item releases its file after $method", async ({ discard }) => {
+    { method: 'remove', discard: (items: DataTransferItemList) => items.remove(0) },
+    { method: 'clear', discard: (items: DataTransferItemList) => items.clear() },
+  ])('a retained drag item releases its file after $method', async ({ discard }) => {
     const tracker = new Tracker();
     const transfer = new DataTransfer();
     const item = (() => {
-      const file = tracker.track("dragged file", new File(["payload"], "drag.txt", { type: "text/plain" }));
+      const file = tracker.track('dragged file', new File(['payload'], 'drag.txt', { type: 'text/plain' }));
       const item = transfer.items.add(file)!;
       expect(transfer.files.item(0)).toBe(file);
       discard(transfer.items);
@@ -1095,19 +1095,19 @@ describe("file lifetimes", () => {
     })();
     expect(await tracker.alive()).toEqual({});
     expect(item.getAsFile()).toBeNull();
-    expect(item.type).toBe("");
+    expect(item.type).toBe('');
     expect(transfer.files.length).toBe(0);
   });
 
-  test("an aborted file read releases the reader and blob before its bytes settle", async () => {
+  test('an aborted file read releases the reader and blob before its bytes settle', async () => {
     const tracker = new Tracker();
     const bytes = Promise.withResolvers<ArrayBuffer>();
     const events: string[] = [];
     (() => {
-      const blob = tracker.track("aborted blob", new Blob(["payload"]));
+      const blob = tracker.track('aborted blob', new Blob(['payload']));
       blob.arrayBuffer = () => bytes.promise;
-      const reader = tracker.track("aborted reader", new FileReader());
-      for (const type of ["load", "abort", "loadend"]) reader.addEventListener(type, () => events.push(type));
+      const reader = tracker.track('aborted reader', new FileReader());
+      for (const type of ['load', 'abort', 'loadend']) reader.addEventListener(type, () => events.push(type));
       reader.readAsDataURL(blob);
       reader.abort();
     })();
@@ -1117,7 +1117,7 @@ describe("file lifetimes", () => {
       bytes.resolve(new ArrayBuffer(0));
       await bytes.promise;
     }
-    expect(events).toEqual(["abort", "loadend"]);
+    expect(events).toEqual(['abort', 'loadend']);
   });
 });
 
@@ -1130,22 +1130,22 @@ function construct(X: new () => Element): string {
   }
 }
 
-describe("custom element definitions after window.close() — https://html.spec.whatwg.org/#html-element-constructors", () => {
-  test("a long-lived custom element class does not retain a closed window, its document, registry or elements", async () => {
+describe('custom element definitions after window.close() — https://html.spec.whatwg.org/#html-element-constructors', () => {
+  test('a long-lived custom element class does not retain a closed window, its document, registry or elements', async () => {
     const tracker = new Tracker();
     // Stays alive past every window (like an imported Web Component class at module scope).
     class SharedWidget extends HTMLElement {}
     (() => {
-      const w = tracker.track("window", createWindow());
-      const doc = tracker.track("document", w.document);
-      const registry = tracker.track("registry", w.customElements as CustomElementRegistry);
-      registry.define("x-shared-widget", SharedWidget);
-      const el = tracker.track("element", doc.createElement("x-shared-widget"));
+      const w = tracker.track('window', createWindow());
+      const doc = tracker.track('document', w.document);
+      const registry = tracker.track('registry', w.customElements as CustomElementRegistry);
+      registry.define('x-shared-widget', SharedWidget);
+      const el = tracker.track('element', doc.createElement('x-shared-widget'));
       doc.body!.append(el);
       w.close();
     })();
     expect(await tracker.alive()).toEqual({});
-    expect(SharedWidget).toBeTypeOf("function");
+    expect(SharedWidget).toBeTypeOf('function');
   });
 
   // Window B (created last, so current) never defines X: `new X()` falls back to the definition
@@ -1159,16 +1159,16 @@ describe("custom element definitions after window.close() — https://html.spec.
   };
   const noCollection = async (): Promise<void> => {};
   test.each([
-    { a: "open and referenced", gc: "before", settle: keepOpen, collect: noCollection, expected: "x-lifetime" },
-    { a: "open and referenced", gc: "after", settle: keepOpen, collect: collectGarbage, expected: "x-lifetime" },
-    { a: "closed", gc: "before", settle: closeNow, collect: noCollection, expected: "TypeError: Illegal constructor" },
-    { a: "closed", gc: "after", settle: closeNow, collect: collectGarbage, expected: "TypeError: Illegal constructor" },
+    { a: 'open and referenced', gc: 'before', settle: keepOpen, collect: noCollection, expected: 'x-lifetime' },
+    { a: 'open and referenced', gc: 'after', settle: keepOpen, collect: collectGarbage, expected: 'x-lifetime' },
+    { a: 'closed', gc: 'before', settle: closeNow, collect: noCollection, expected: 'TypeError: Illegal constructor' },
+    { a: 'closed', gc: 'after', settle: closeNow, collect: collectGarbage, expected: 'TypeError: Illegal constructor' },
   ])(
-    "steps 3–4: new X() from window B with X defined only in window A ($a), $gc a forced GC: $expected",
+    'steps 3–4: new X() from window B with X defined only in window A ($a), $gc a forced GC: $expected',
     async ({ settle, collect, expected }) => {
       class X extends HTMLElement {}
       const a = createWindow();
-      (a.customElements as CustomElementRegistry).define("x-lifetime", X);
+      (a.customElements as CustomElementRegistry).define('x-lifetime', X);
       const open = settle(a);
       const b = createWindow();
       try {
@@ -1184,12 +1184,12 @@ describe("custom element definitions after window.close() — https://html.spec.
     },
   );
 
-  test("a window dropped without close() stays reachable from its classes, so new X() keeps constructing in its document after GC", async () => {
+  test('a window dropped without close() stays reachable from its classes, so new X() keeps constructing in its document after GC', async () => {
     const tracker = new Tracker();
     class X extends HTMLElement {}
     (() => {
-      const a = tracker.track("window", createWindow());
-      (a.customElements as CustomElementRegistry).define("x-dropped", X);
+      const a = tracker.track('window', createWindow());
+      (a.customElements as CustomElementRegistry).define('x-dropped', X);
     })();
     const b = createWindow();
     try {
@@ -1199,7 +1199,7 @@ describe("custom element definitions after window.close() — https://html.spec.
         const el = new X();
         return [el.localName, el.ownerDocument === b.document];
       })();
-      expect(created).toEqual(["x-dropped", false]);
+      expect(created).toEqual(['x-dropped', false]);
     } finally {
       // Closing it (through an element it creates) releases it.
       (() => new X().ownerDocument!.defaultView!.close())();
@@ -1209,19 +1209,19 @@ describe("custom element definitions after window.close() — https://html.spec.
   });
 });
 
-describe("event handler IDL attributes — https://html.spec.whatwg.org/#deactivate-an-event-handler", () => {
+describe('event handler IDL attributes — https://html.spec.whatwg.org/#deactivate-an-event-handler', () => {
   // Pins closure release only: the base commit released the closures too (it kept an empty entry
   // per target and type, which is not observable from outside).
-  test("deactivating IDL event handlers releases their closures while the target stays alive", async () => {
+  test('deactivating IDL event handlers releases their closures while the target stays alive', async () => {
     const tracker = new Tracker();
     const w = createWindow();
-    const el = w.document.body!.appendChild(w.document.createElement("div")) as unknown as {
+    const el = w.document.body!.appendChild(w.document.createElement('div')) as unknown as {
       onclick: (() => unknown) | null;
       oninput: (() => unknown) | null;
     };
     (() => {
-      const capturedA = tracker.track("capturedA", { big: new Array(1000).fill(1) });
-      const capturedB = tracker.track("capturedB", { big: new Array(1000).fill(2) });
+      const capturedA = tracker.track('capturedA', { big: new Array(1000).fill(1) });
+      const capturedB = tracker.track('capturedB', { big: new Array(1000).fill(2) });
       el.onclick = () => capturedA;
       el.oninput = () => capturedB;
       el.onclick = null;
@@ -1237,18 +1237,18 @@ describe("event handler IDL attributes — https://html.spec.whatwg.org/#deactiv
   });
 });
 
-describe("CSS.registerProperty() — https://drafts.css-houdini.org/css-properties-values-api/#the-registerproperty-function", () => {
+describe('CSS.registerProperty() — https://drafts.css-houdini.org/css-properties-values-api/#the-registerproperty-function', () => {
   // The registered-name set lives on the current window's document (docs/deviations.md): it ends
   // with the window, so a worker's next test file can register the same names.
-  test("a registration lives as long as its window: the closed window is collectable and the next window registers the name again", async () => {
+  test('a registration lives as long as its window: the closed window is collectable and the next window registers the name again', async () => {
     type CssWithRegister = { CSS: { registerProperty(def: Record<string, unknown>): void } };
     const tracker = new Tracker();
     (() => {
-      const w1 = tracker.track("window1", createWindow());
+      const w1 = tracker.track('window1', createWindow());
       const css1 = (w1 as unknown as CssWithRegister).CSS;
-      css1.registerProperty({ name: "--scoped-prop", syntax: "<color>", inherits: false, initialValue: "red" });
+      css1.registerProperty({ name: '--scoped-prop', syntax: '<color>', inherits: false, initialValue: 'red' });
       expect(() =>
-        css1.registerProperty({ name: "--scoped-prop", syntax: "<color>", inherits: false, initialValue: "blue" }),
+        css1.registerProperty({ name: '--scoped-prop', syntax: '<color>', inherits: false, initialValue: 'blue' }),
       ).toThrow();
       w1.close();
     })();
@@ -1257,7 +1257,7 @@ describe("CSS.registerProperty() — https://drafts.css-houdini.org/css-properti
     try {
       const css2 = (w2 as unknown as CssWithRegister).CSS;
       expect(() =>
-        css2.registerProperty({ name: "--scoped-prop", syntax: "<color>", inherits: false, initialValue: "green" }),
+        css2.registerProperty({ name: '--scoped-prop', syntax: '<color>', inherits: false, initialValue: 'green' }),
       ).not.toThrow();
     } finally {
       w2.close();
@@ -1265,26 +1265,26 @@ describe("CSS.registerProperty() — https://drafts.css-houdini.org/css-properti
   });
 });
 
-describe("cascade ancestor-filter survivors — https://drafts.csswg.org/selectors-4/#combinators", () => {
+describe('cascade ancestor-filter survivors — https://drafts.csswg.org/selectors-4/#combinators', () => {
   // Lifetime only; the computed values (including after a rule is appended to the cached bucket)
   // are pinned in packages/dom/test/css/cascade-matching-caches.test.ts.
-  test("a removed parent whose children were matched through the survivors cache is collectable while the window stays open", async () => {
+  test('a removed parent whose children were matched through the survivors cache is collectable while the window stays open', async () => {
     const tracker = new Tracker();
     const w = createWindow();
     const doc = w.document;
-    const style = doc.head!.appendChild(doc.createElement("style")) as unknown as Element & {
+    const style = doc.head!.appendChild(doc.createElement('style')) as unknown as Element & {
       sheet: { cssRules: { length: number }; insertRule(rule: string, index: number): number };
     };
-    style.textContent = Array.from({ length: 24 }, (_, i) => `.anc-${i} .leaf { color: rgb(${i}, 0, 0); }`).join("\n");
+    style.textContent = Array.from({ length: 24 }, (_, i) => `.anc-${i} .leaf { color: rgb(${i}, 0, 0); }`).join('\n');
     (() => {
-      const parent = tracker.track("parent", doc.createElement("div"));
-      parent.className = "anc-3";
-      const child = tracker.track("child", doc.createElement("span"));
-      child.className = "leaf";
+      const parent = tracker.track('parent', doc.createElement('div'));
+      parent.className = 'anc-3';
+      const child = tracker.track('child', doc.createElement('span'));
+      child.className = 'leaf';
       parent.append(child);
       doc.body!.append(parent);
       void w.getComputedStyle(child).color;
-      style.sheet.insertRule(".anc-3 .leaf { color: rgb(99, 0, 0); }", style.sheet.cssRules.length);
+      style.sheet.insertRule('.anc-3 .leaf { color: rgb(99, 0, 0); }', style.sheet.cssRules.length);
       void w.getComputedStyle(child).color;
       parent.remove();
     })();
@@ -1296,15 +1296,15 @@ describe("cascade ancestor-filter survivors — https://drafts.csswg.org/selecto
   });
 });
 
-describe("heap slope", () => {
-  test("replaced stylesheets release generated attribute selector names in a live document", async () => {
+describe('heap slope', () => {
+  test('replaced stylesheets release generated attribute selector names in a live document', async () => {
     const w = createWindow();
     const doc = w.document;
-    const style = doc.head!.appendChild(doc.createElement("style"));
+    const style = doc.head!.appendChild(doc.createElement('style'));
     const { bytesPerCycle } = await heapSlope(
       (i) => {
         const selectors = Array.from({ length: 64 }, (_, j) => `[data-option-${i}-${j}]`);
-        style.textContent = selectors.join("") + " { color: blue }";
+        style.textContent = selectors.join('') + ' { color: blue }';
         void w.getComputedStyle(doc.body!).color;
       },
       { warmup: 80, samples: 6, every: 60 },
@@ -1313,13 +1313,13 @@ describe("heap slope", () => {
     expect(bytesPerCycle).toBeLessThan(1024);
   });
 
-  test("short-lived custom event subscriptions release their generated type names", async () => {
+  test('short-lived custom event subscriptions release their generated type names', async () => {
     const w = createWindow();
     const target = w.document.body!;
     const listener = () => {};
     const { bytesPerCycle } = await heapSlope(
       (i) => {
-        const row = w.document.createElement("button");
+        const row = w.document.createElement('button');
         for (let j = 0; j < 50; j++) {
           const type = `validation:${i}:${j}`;
           target.addEventListener(type, listener);
@@ -1333,10 +1333,10 @@ describe("heap slope", () => {
     expect(bytesPerCycle).toBeLessThan(512);
   });
 
-  test("ranges and NodeIterators created without mutations do not accumulate registry entries", async () => {
+  test('ranges and NodeIterators created without mutations do not accumulate registry entries', async () => {
     const w = createWindow({ html: HTML });
     const d = w.document;
-    const root = d.getElementById("root")!;
+    const root = d.getElementById('root')!;
     const { bytesPerCycle } = await heapSlope(
       () => {
         for (let k = 0; k < 50; k++) {
@@ -1351,7 +1351,7 @@ describe("heap slope", () => {
     expect(bytesPerCycle).toBeLessThan(512);
   });
 
-  test("createWindow → exercise → close cycles keep heap-after-GC flat", async () => {
+  test('createWindow → exercise → close cycles keep heap-after-GC flat', async () => {
     // A tracker that keeps nothing (WeakRefs themselves would grow the heap).
     const untracked = { track: <T>(_label: string, target: T) => target } as unknown as Tracker;
     const { bytesPerCycle, points } = await heapSlope(
@@ -1361,7 +1361,7 @@ describe("heap slope", () => {
       { warmup: 400, samples: 6, every: 80 },
     );
     if (process.env.LEAK_DEBUG)
-      console.log(points.map(([x, y]) => `${x}:${(y / 1024).toFixed(0)}K`).join(" "), bytesPerCycle);
+      console.log(points.map(([x, y]) => `${x}:${(y / 1024).toFixed(0)}K`).join(' '), bytesPerCycle);
     // One exercised window is ~100+ KB; anything retained per cycle shows up immediately. The
     // warmup absorbs JIT/feedback growth (the post-warmup slope is ~50 B/cycle).
     expect(bytesPerCycle).toBeLessThan(1024);

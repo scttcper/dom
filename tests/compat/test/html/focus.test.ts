@@ -17,15 +17,15 @@
  * user-event's `click`/`tab`, Testing Library's `toHaveFocus` and every focus-trap / roving
  * tabindex component depend on these.
  */
-import { describe } from "vitest";
-import { describeNode, differential, type AnyWindow } from "../../src/harness.ts";
+import { describe } from 'vitest';
+import { describeNode, differential, type AnyWindow } from '../../src/harness.ts';
 
 function tryFocus(w: AnyWindow, html: string): Record<string, string> {
   w.document.body.innerHTML = html;
   const out: Record<string, string> = {};
-  for (const el of Array.from(w.document.querySelectorAll("[data-k]") as ArrayLike<AnyWindow>)) {
+  for (const el of Array.from(w.document.querySelectorAll('[data-k]') as ArrayLike<AnyWindow>)) {
     el.focus();
-    out[el.dataset.k] = w.document.activeElement === el ? "focused" : "-";
+    out[el.dataset.k] = w.document.activeElement === el ? 'focused' : '-';
     w.document.activeElement?.blur?.();
   }
   return out;
@@ -34,7 +34,7 @@ function tryFocus(w: AnyWindow, html: string): Record<string, string> {
 function logFocusEvents(w: AnyWindow, ...els: AnyWindow[]): string[] {
   const log: string[] = [];
   for (const el of els) {
-    for (const type of ["focus", "blur", "focusin", "focusout"]) {
+    for (const type of ['focus', 'blur', 'focusin', 'focusout']) {
       el.addEventListener(type, (e: AnyWindow) => {
         log.push(
           `${type}@${describeNode(e.target)} related=${describeNode(e.relatedTarget)} bubbles=${e.bubbles} composed=${e.composed} ${e.constructor.name}`,
@@ -45,8 +45,8 @@ function logFocusEvents(w: AnyWindow, ...els: AnyWindow[]): string[] {
   return log;
 }
 
-describe("focusable area — https://html.spec.whatwg.org/#focusable-area", () => {
-  differential("form controls, links with href, and elements with a tabindex are focusable", (w) =>
+describe('focusable area — https://html.spec.whatwg.org/#focusable-area', () => {
+  differential('form controls, links with href, and elements with a tabindex are focusable', (w) =>
     tryFocus(
       w,
       `<input data-k=input><button data-k=button>b</button><select data-k=select></select><textarea data-k=textarea></textarea>
@@ -65,54 +65,54 @@ describe("focusable area — https://html.spec.whatwg.org/#focusable-area", () =
       ),
   );
 
-  differential("input type=hidden is not focusable; a disabled element with tabindex is still not focusable", (w) =>
+  differential('input type=hidden is not focusable; a disabled element with tabindex is still not focusable', (w) =>
     tryFocus(w, `<input type=hidden data-k=hidden><input disabled tabindex=0 data-k=disabledTabindex>`),
   );
 
-  differential("disconnected elements are not focusable", (w) => {
-    const input = w.document.createElement("input");
+  differential('disconnected elements are not focusable', (w) => {
+    const input = w.document.createElement('input');
     input.focus();
     return describeNode(w.document.activeElement);
   });
 });
 
-describe("tabIndex IDL attribute — https://html.spec.whatwg.org/#dom-tabindex", () => {
+describe('tabIndex IDL attribute — https://html.spec.whatwg.org/#dom-tabindex', () => {
   differential(
-    "defaults: 0 for anchors with or without href and form controls, -1 for divs; a valid tabindex overrides the default",
+    'defaults: 0 for anchors with or without href and form controls, -1 for divs; a valid tabindex overrides the default',
     (w) => {
       w.document.body.innerHTML = `<a id=a></a><a id=ah href=x></a><button id=b></button><input id=i><select id=s></select><textarea id=t></textarea>
       <div id=d></div><div id=dt tabindex="3"></div><div id=dbad tabindex="x"></div><span id=neg tabindex="-5"></span>`;
       const out: Record<string, number> = {};
-      for (const el of Array.from(w.document.querySelectorAll("[id]") as ArrayLike<AnyWindow>))
+      for (const el of Array.from(w.document.querySelectorAll('[id]') as ArrayLike<AnyWindow>))
         out[el.id] = el.tabIndex;
       return out;
     },
     {
       jsdomFix: {
         fix: (o) => ({ ...o, dbad: -1 }),
-        spec: "https://html.spec.whatwg.org/#dom-tabindex",
+        spec: 'https://html.spec.whatwg.org/#dom-tabindex',
         reason:
-          "The getter returns the default (-1 for a div) when parsing the attribute as an integer fails; jsdom returns 0 for an unparsable tabindex.",
+          'The getter returns the default (-1 for a div) when parsing the attribute as an integer fails; jsdom returns 0 for an unparsable tabindex.',
       },
     },
   );
 
-  differential("setter writes the attribute", (w) => {
-    const el = w.document.createElement("div");
+  differential('setter writes the attribute', (w) => {
+    const el = w.document.createElement('div');
     el.tabIndex = 2;
-    const a = el.getAttribute("tabindex");
+    const a = el.getAttribute('tabindex');
     el.tabIndex = -1;
-    return { a, b: el.getAttribute("tabindex"), read: el.tabIndex };
+    return { a, b: el.getAttribute('tabindex'), read: el.tabIndex };
   });
 });
 
-describe("focus update steps — https://html.spec.whatwg.org/#focus-update-steps", () => {
+describe('focus update steps — https://html.spec.whatwg.org/#focus-update-steps', () => {
   differential(
-    "moving focus: blur, focusout on the old element, then focus, focusin on the new one, with relatedTarget",
+    'moving focus: blur, focusout on the old element, then focus, focusin on the new one, with relatedTarget',
     (w) => {
-      w.document.body.innerHTML = "<input id=a><input id=b>";
-      const a = w.document.getElementById("a");
-      const b = w.document.getElementById("b");
+      w.document.body.innerHTML = '<input id=a><input id=b>';
+      const a = w.document.getElementById('a');
+      const b = w.document.getElementById('b');
       a.focus();
       const log = logFocusEvents(w, a, b);
       b.focus();
@@ -120,40 +120,40 @@ describe("focus update steps — https://html.spec.whatwg.org/#focus-update-step
     },
   );
 
-  differential("focusin and focusout bubble to ancestors; focus and blur do not", (w) => {
-    w.document.body.innerHTML = "<div id=wrap><input id=a><input id=b></div>";
-    const wrap = w.document.getElementById("wrap");
+  differential('focusin and focusout bubble to ancestors; focus and blur do not', (w) => {
+    w.document.body.innerHTML = '<div id=wrap><input id=a><input id=b></div>';
+    const wrap = w.document.getElementById('wrap');
     const seen: string[] = [];
-    for (const type of ["focus", "blur", "focusin", "focusout"])
+    for (const type of ['focus', 'blur', 'focusin', 'focusout'])
       wrap.addEventListener(type, (e: AnyWindow) => seen.push(`${type}@${e.target.id}`));
-    w.document.getElementById("a").focus();
-    w.document.getElementById("b").focus();
+    w.document.getElementById('a').focus();
+    w.document.getElementById('b').focus();
     return seen;
   });
 
-  differential("focusing the already-focused element fires nothing", (w) => {
-    w.document.body.innerHTML = "<input id=a>";
-    const a = w.document.getElementById("a");
+  differential('focusing the already-focused element fires nothing', (w) => {
+    w.document.body.innerHTML = '<input id=a>';
+    const a = w.document.getElementById('a');
     a.focus();
     const log = logFocusEvents(w, a);
     a.focus();
     return log;
   });
 
-  differential("a focus listener that moves focus elsewhere wins", (w) => {
-    w.document.body.innerHTML = "<input id=a><input id=b>";
-    const a = w.document.getElementById("a");
-    const b = w.document.getElementById("b");
-    a.addEventListener("focus", () => b.focus(), { once: true });
+  differential('a focus listener that moves focus elsewhere wins', (w) => {
+    w.document.body.innerHTML = '<input id=a><input id=b>';
+    const a = w.document.getElementById('a');
+    const b = w.document.getElementById('b');
+    a.addEventListener('focus', () => b.focus(), { once: true });
     a.focus();
     return describeNode(w.document.activeElement);
   });
 });
 
-describe("unfocusing steps — https://html.spec.whatwg.org/#unfocusing-steps", () => {
-  differential("blur() fires blur and focusout with a null relatedTarget; activeElement becomes body", (w) => {
-    w.document.body.innerHTML = "<input id=a>";
-    const a = w.document.getElementById("a");
+describe('unfocusing steps — https://html.spec.whatwg.org/#unfocusing-steps', () => {
+  differential('blur() fires blur and focusout with a null relatedTarget; activeElement becomes body', (w) => {
+    w.document.body.innerHTML = '<input id=a>';
+    const a = w.document.getElementById('a');
     a.focus();
     const log = logFocusEvents(w, a);
     a.blur();
@@ -161,10 +161,10 @@ describe("unfocusing steps — https://html.spec.whatwg.org/#unfocusing-steps", 
     return { log, active: describeNode(w.document.activeElement) };
   });
 
-  differential("blur() on an element that is not focused does nothing", (w) => {
-    w.document.body.innerHTML = "<input id=a><input id=b>";
-    const a = w.document.getElementById("a");
-    const b = w.document.getElementById("b");
+  differential('blur() on an element that is not focused does nothing', (w) => {
+    w.document.body.innerHTML = '<input id=a><input id=b>';
+    const a = w.document.getElementById('a');
+    const b = w.document.getElementById('b');
     a.focus();
     const log = logFocusEvents(w, a, b);
     b.blur();
@@ -172,45 +172,45 @@ describe("unfocusing steps — https://html.spec.whatwg.org/#unfocusing-steps", 
   });
 });
 
-describe("focus fixup rule — https://html.spec.whatwg.org/#focus-fixup-rule", () => {
-  differential("removing the focused element (or an ancestor) resets activeElement to body without blur", (w) => {
-    w.document.body.innerHTML = "<div id=wrap><input id=a></div>";
-    const a = w.document.getElementById("a");
+describe('focus fixup rule — https://html.spec.whatwg.org/#focus-fixup-rule', () => {
+  differential('removing the focused element (or an ancestor) resets activeElement to body without blur', (w) => {
+    w.document.body.innerHTML = '<div id=wrap><input id=a></div>';
+    const a = w.document.getElementById('a');
     a.focus();
     const log = logFocusEvents(w, a);
-    w.document.getElementById("wrap").remove();
+    w.document.getElementById('wrap').remove();
     return { log, active: describeNode(w.document.activeElement) };
   });
 
   differential("replacing the body's content via innerHTML resets focus", (w) => {
-    w.document.body.innerHTML = "<button id=a>a</button>";
-    w.document.getElementById("a").focus();
-    w.document.body.innerHTML = "<p>new</p>";
+    w.document.body.innerHTML = '<button id=a>a</button>';
+    w.document.getElementById('a').focus();
+    w.document.body.innerHTML = '<p>new</p>';
     return describeNode(w.document.activeElement);
   });
 });
 
-describe("activeElement — https://html.spec.whatwg.org/#dom-documentorshadowroot-activeelement", () => {
-  differential("is the body when nothing is focused; :focus and :focus-within follow focus", (w) => {
-    w.document.body.innerHTML = "<section id=s><input id=a></section>";
+describe('activeElement — https://html.spec.whatwg.org/#dom-documentorshadowroot-activeelement', () => {
+  differential('is the body when nothing is focused; :focus and :focus-within follow focus', (w) => {
+    w.document.body.innerHTML = '<section id=s><input id=a></section>';
     const before = describeNode(w.document.activeElement);
-    w.document.getElementById("a").focus();
+    w.document.getElementById('a').focus();
     return {
       before,
       after: describeNode(w.document.activeElement),
-      focus: Array.from(w.document.querySelectorAll(":focus") as ArrayLike<AnyWindow>).map(describeNode),
-      within: Array.from(w.document.querySelectorAll(":focus-within") as ArrayLike<AnyWindow>).map(describeNode),
+      focus: Array.from(w.document.querySelectorAll(':focus') as ArrayLike<AnyWindow>).map(describeNode),
+      within: Array.from(w.document.querySelectorAll(':focus-within') as ArrayLike<AnyWindow>).map(describeNode),
     };
   });
 
   differential(
-    "focus inside a shadow tree: document.activeElement is the host, shadowRoot.activeElement the element",
+    'focus inside a shadow tree: document.activeElement is the host, shadowRoot.activeElement the element',
     (w) => {
-      w.document.body.innerHTML = "<div id=host></div>";
-      const host = w.document.getElementById("host");
-      const root = host.attachShadow({ mode: "open" });
-      root.innerHTML = "<input id=inner>";
-      root.getElementById("inner").focus();
+      w.document.body.innerHTML = '<div id=host></div>';
+      const host = w.document.getElementById('host');
+      const root = host.attachShadow({ mode: 'open' });
+      root.innerHTML = '<input id=inner>';
+      root.getElementById('inner').focus();
       return { doc: describeNode(w.document.activeElement), shadow: describeNode(root.activeElement) };
     },
   );

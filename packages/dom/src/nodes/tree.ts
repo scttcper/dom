@@ -27,18 +27,18 @@ import {
   CDATA_SECTION_NODE,
   COMMENT_NODE,
   PROCESSING_INSTRUCTION_NODE,
-} from "./constants.ts";
-import { noteInlineStyle } from "../css/inline-count.ts";
-import { findAttributeByNamespace, flushBlankedName } from "./attributes.ts";
-import type { NodeCache } from "./cache.ts";
-import type { DocCSS } from "../css/stylesheets.ts";
-import type { Document } from "./Document.ts";
-import type { Element } from "./Element.ts";
-import type { NodeImpl } from "./NodeImpl.ts";
-import { nextInTree, shadowIncludingRoot, snapshotChildren } from "./traverse.ts";
-import { ceReactionsPending, flushCEReactions } from "./create.ts";
-import { activeObservers, addTransientObservers, queueTreeMutationRecord } from "../observers/queue.ts";
-import { NodeList } from "../collections/NodeList.ts";
+} from './constants.ts';
+import { noteInlineStyle } from '../css/inline-count.ts';
+import { findAttributeByNamespace, flushBlankedName } from './attributes.ts';
+import type { NodeCache } from './cache.ts';
+import type { DocCSS } from '../css/stylesheets.ts';
+import type { Document } from './Document.ts';
+import type { Element } from './Element.ts';
+import type { NodeImpl } from './NodeImpl.ts';
+import { nextInTree, shadowIncludingRoot, snapshotChildren } from './traverse.ts';
+import { ceReactionsPending, flushCEReactions } from './create.ts';
+import { activeObservers, addTransientObservers, queueTreeMutationRecord } from '../observers/queue.ts';
+import { NodeList } from '../collections/NodeList.ts';
 import {
   markRangeAncestors,
   rangesAdopt,
@@ -46,8 +46,8 @@ import {
   rangesAfterInsert,
   rangesBeforeRemove,
   iteratorsBeforeRemove,
-} from "../traversal/live.ts";
-import { slotsAfterInsert, slotsAfterRemove } from "./slots.ts";
+} from '../traversal/live.ts';
+import { slotsAfterInsert, slotsAfterRemove } from './slots.ts';
 import {
   $childNodes,
   $css,
@@ -70,12 +70,12 @@ import {
   $shadowRoot,
   $treeVersion,
   $version,
-} from "../keys.ts";
-import { T, isTableCollapseTag } from "./tags.ts";
-import { checkExternalSubtree, checkNamesInSubtree, markNamedAncestors } from "../html/forms/past-names.ts";
+} from '../keys.ts';
+import { T, isTableCollapseTag } from './tags.ts';
+import { checkExternalSubtree, checkNamesInSubtree, markNamedAncestors } from '../html/forms/past-names.ts';
 
 function hierarchyError(message: string): DOMException {
-  return new DOMException(message, "HierarchyRequestError");
+  return new DOMException(message, 'HierarchyRequestError');
 }
 
 function isCharacterData(type: number): boolean {
@@ -147,7 +147,7 @@ export function ensurePreInsertionValidity(
 ): void {
   const pt = parent.type;
   if (pt !== DOCUMENT_NODE && pt !== DOCUMENT_FRAGMENT_NODE && pt !== ELEMENT_NODE) {
-    throw hierarchyError("The parent is not a Document, DocumentFragment or Element.");
+    throw hierarchyError('The parent is not a Document, DocumentFragment or Element.');
   }
   if (
     node === parent ||
@@ -155,25 +155,25 @@ export function ensurePreInsertionValidity(
       (node.first !== null || (node.flags & F_HAS_SHADOW) !== 0 || node.tag === T.template) &&
       isHostIncludingInclusiveAncestor(node, parent))
   ) {
-    throw hierarchyError("The new child is an ancestor of the parent.");
+    throw hierarchyError('The new child is an ancestor of the parent.');
   }
   if (child !== null && child.parent !== parent) {
     throw new DOMException(
       mode === REPLACING
-        ? "The node to be replaced is not a child of this node."
-        : "The reference child is not a child of this node.",
-      "NotFoundError",
+        ? 'The node to be replaced is not a child of this node.'
+        : 'The reference child is not a child of this node.',
+      'NotFoundError',
     );
   }
   const nt = node.type;
   if (nt !== DOCUMENT_FRAGMENT_NODE && nt !== DOCUMENT_TYPE_NODE && nt !== ELEMENT_NODE && !isCharacterData(nt)) {
-    throw hierarchyError("Nodes of this type cannot be inserted.");
+    throw hierarchyError('Nodes of this type cannot be inserted.');
   }
   if (
     ((nt === TEXT_NODE || nt === CDATA_SECTION_NODE) && pt === DOCUMENT_NODE) ||
     (nt === DOCUMENT_TYPE_NODE && pt !== DOCUMENT_NODE)
   ) {
-    throw hierarchyError("Nodes of this type cannot be inserted into this parent.");
+    throw hierarchyError('Nodes of this type cannot be inserted into this parent.');
   }
   if (pt === DOCUMENT_NODE) checkDocumentChildConstraints(node, parent, child, mode);
 }
@@ -189,21 +189,21 @@ function checkDocumentChildConstraints(node: NodeImpl, parent: NodeImpl, child: 
     for (let c = node.first; c !== null; c = c.next) {
       if (c.type === ELEMENT_NODE) elements++;
       else if (c.type === TEXT_NODE || c.type === CDATA_SECTION_NODE)
-        throw hierarchyError("A document cannot contain text children.");
+        throw hierarchyError('A document cannot contain text children.');
     }
-    if (elements > 1) throw hierarchyError("A document can have only one document element.");
+    if (elements > 1) throw hierarchyError('A document can have only one document element.');
     if (elements === 0) return;
   } else if (nt !== ELEMENT_NODE && nt !== DOCUMENT_TYPE_NODE) return;
   if (mode === REPLACING_ALL) return;
   const replaced = mode === REPLACING ? child : null;
   if (nt !== DOCUMENT_TYPE_NODE) {
     if (elementConflicts(parent, child, replaced))
-      throw hierarchyError("A document can have only one document element.");
+      throw hierarchyError('A document can have only one document element.');
   } else if (
     hasChildOfType(parent, DOCUMENT_TYPE_NODE, replaced) ||
     (child !== null ? elementPrecedes(child) : hasChildOfType(parent, ELEMENT_NODE, null))
   ) {
-    throw hierarchyError("A document can have only one doctype, before the document element.");
+    throw hierarchyError('A document can have only one doctype, before the document element.');
   }
 }
 
@@ -376,7 +376,7 @@ export function insert(node: NodeImpl, parent: NodeImpl, child: NodeImpl | null,
               c.flags |= F_CONNECTED;
               if (c.type === ELEMENT_NODE && doc[$ids] !== null) {
                 doc[$idScanSize]++;
-                if (c.id !== "") doc._idAdd(c);
+                if (c.id !== '') doc._idAdd(c);
               }
             } else {
               connecting = c;
@@ -465,7 +465,7 @@ function insertOne(node: NodeImpl, parent: NodeImpl, child: NodeImpl | null, doc
       node.flags |= F_CONNECTED;
       if (node.type === ELEMENT_NODE && doc[$ids] !== null) {
         doc[$idScanSize]++;
-        if (node.id !== "") doc._idAdd(node);
+        if (node.id !== '') doc._idAdd(node);
       }
     } else {
       connectSubtree(node, doc);
@@ -501,7 +501,7 @@ function connectNodes(root: NodeImpl, doc: Document): void {
     if (n.type === ELEMENT_NODE) {
       if (doc[$ids] !== null) {
         doc[$idScanSize]++;
-        if (n.id !== "") doc._idAdd(n);
+        if (n.id !== '') doc._idAdd(n);
       }
       if ((n.flags & F_CONNECT_HOOK) !== 0) (n.node as Element)._connectedSteps();
       if ((n.flags & F_HAS_SHADOW) !== 0) connectSubtree((n.node as Element)[$shadowRoot]![$impl], doc);
@@ -529,7 +529,7 @@ function disconnectSubtree(root: NodeImpl, doc: Document): void {
     if (n.type === ELEMENT_NODE) {
       if (doc[$ids] !== null) {
         doc[$idScanSize]--;
-        if (n.id !== "") doc._idRemove(n);
+        if (n.id !== '') doc._idRemove(n);
       }
       // Focus fixup rule: https://html.spec.whatwg.org/#focus-fixup-rule
       if (doc[$focused] === n) doc[$focused] = null;
@@ -546,7 +546,7 @@ function childrenChanged(parent: NodeImpl): void {
 /** https://dom.spec.whatwg.org/#concept-node-pre-remove */
 export function preRemove(child: NodeImpl, parent: NodeImpl): NodeImpl {
   if (child.parent !== parent) {
-    throw new DOMException("The node to be removed is not a child of this node.", "NotFoundError");
+    throw new DOMException('The node to be removed is not a child of this node.', 'NotFoundError');
   }
   remove(child, false);
   return child;
@@ -577,7 +577,7 @@ export function remove(node: NodeImpl, suppressObservers: boolean): void {
       if (node.type === ELEMENT_NODE) {
         if (doc[$ids] !== null) {
           doc[$idScanSize]--;
-          if (node.id !== "") doc._idRemove(node);
+          if (node.id !== '') doc._idRemove(node);
         }
         if (doc[$focused] === node) doc[$focused] = null;
       }
@@ -615,21 +615,21 @@ export function remove(node: NodeImpl, suppressObservers: boolean): void {
 export function move(node: NodeImpl, newParent: NodeImpl, child: NodeImpl | null): void {
   // Step 1 (also guarantees same connectedness and node document).
   if (shadowIncludingRoot(newParent) !== shadowIncludingRoot(node)) {
-    throw hierarchyError("The new parent is not in the same shadow-including tree as the node to move.");
+    throw hierarchyError('The new parent is not in the same shadow-including tree as the node to move.');
   }
   // Steps 2-6.
   if (isHostIncludingInclusiveAncestor(node, newParent))
-    throw hierarchyError("The node to move is an ancestor of the new parent.");
+    throw hierarchyError('The node to move is an ancestor of the new parent.');
   if (child !== null && child.parent !== newParent) {
-    throw new DOMException("The reference child is not a child of this node.", "NotFoundError");
+    throw new DOMException('The reference child is not a child of this node.', 'NotFoundError');
   }
   const nt = node.type;
   if (nt !== ELEMENT_NODE && !isCharacterData(nt))
-    throw hierarchyError("Only elements and character data nodes can be moved.");
+    throw hierarchyError('Only elements and character data nodes can be moved.');
   if (newParent.type === DOCUMENT_NODE) {
-    if (nt === TEXT_NODE) throw hierarchyError("Nodes of this type cannot be moved into a document.");
+    if (nt === TEXT_NODE) throw hierarchyError('Nodes of this type cannot be moved into a document.');
     if (nt === ELEMENT_NODE && elementConflicts(newParent, child, null))
-      throw hierarchyError("A document can have only one document element.");
+      throw hierarchyError('A document can have only one document element.');
   }
   // Step 7-8.
   const oldParent = node.parent!;
@@ -743,7 +743,7 @@ export function replaceAll(node: NodeImpl | null, parent: NodeImpl): void {
           if (c.type === ELEMENT_NODE) {
             if (doc[$ids] !== null) {
               doc[$idScanSize]--;
-              if (c.id !== "") doc._idRemove(c);
+              if (c.id !== '') doc._idRemove(c);
             }
             if (doc[$focused] === c) doc[$focused] = null;
           }
@@ -824,7 +824,7 @@ function setNodeDocument(root: NodeImpl, doc: Document): void {
       else n.flags &= ~F_HTML;
       if ((n.flags & F_FORM_ATTR) !== 0) doc[$formAttrSeen] = true;
       if (isTableCollapseTag(n.tag)) doc[$tableCollapseTagSeen] = true;
-      if (n.tag === T.fieldset && findAttributeByNamespace(n, null, "disabled") !== null)
+      if (n.tag === T.fieldset && findAttributeByNamespace(n, null, 'disabled') !== null)
         doc[$disabledFieldsetSeen] = true;
       const attrs = n.attrs;
       if (attrs !== null) {
@@ -870,7 +870,7 @@ export function tryAppendElements(nodes: readonly unknown[], parent: NodeImpl): 
   const seen: Set<unknown> | null = n > 8 ? new Set() : null;
   for (let i = 0; i < n; i++) {
     const raw = nodes[i];
-    if (typeof raw !== "object" || raw === null || !($impl in raw)) return false;
+    if (typeof raw !== 'object' || raw === null || !($impl in raw)) return false;
     const c = (raw as { [$impl]: NodeImpl })[$impl];
     if (
       // Not the node itself (a Proxy of one answers `$impl` too): two arguments can then be the
@@ -907,7 +907,7 @@ export function tryAppendElements(nodes: readonly unknown[], parent: NodeImpl): 
         c.flags |= F_CONNECTED;
         if (c.type === ELEMENT_NODE && doc[$ids] !== null) {
           doc[$idScanSize]++;
-          if (c.id !== "") doc._idAdd(c);
+          if (c.id !== '') doc._idAdd(c);
         }
       } else {
         connectSubtree(c, doc);

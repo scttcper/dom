@@ -4,13 +4,13 @@
 // Slot assignment itself (find a slot, assign slottables, manual assignment) is owned by
 // dom-core in nodes/slots.ts; this is the HTMLSlotElement interface on top of it.
 
-import { HTMLElement } from "./HTMLElement.ts";
-import { str } from "./reflect.ts";
-import type { Element } from "../nodes/Element.ts";
-import type { Node } from "../nodes/Node.ts";
-import type { NodeImpl } from "../nodes/NodeImpl.ts";
-import { assignedElements, assignedNodes, assignManually } from "../nodes/slots.ts";
-import { $impl } from "../keys.ts";
+import { HTMLElement } from './HTMLElement.ts';
+import { str } from './reflect.ts';
+import type { Element } from '../nodes/Element.ts';
+import type { Node } from '../nodes/Node.ts';
+import type { NodeImpl } from '../nodes/NodeImpl.ts';
+import { assignedElements, assignedNodes, assignManually } from '../nodes/slots.ts';
+import { $impl } from '../keys.ts';
 
 export class HTMLSlotElement extends HTMLElement {
   /** https://html.spec.whatwg.org/#dom-slot-assignednodes */
@@ -39,4 +39,4 @@ export class HTMLSlotElement extends HTMLElement {
     assignManually(this[$impl], impls);
   }
 }
-str(HTMLSlotElement, "name");
+str(HTMLSlotElement, 'name');

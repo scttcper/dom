@@ -34,10 +34,10 @@ import {
   TK_WHITESPACE,
   isIdentChar,
   isIdentStart,
-} from "./tokenizer.ts";
-import { asciiLowercase } from "../nodes/attributes.ts";
-import { normalizeColor } from "./colors.ts";
-import { serializeString } from "../selectors/serialize.ts";
+} from './tokenizer.ts';
+import { asciiLowercase } from '../nodes/attributes.ts';
+import { normalizeColor } from './colors.ts';
+import { serializeString } from '../selectors/serialize.ts';
 
 // --- components ---------------------------------------------------------------------------
 
@@ -81,7 +81,7 @@ export function splitComponents(value: string): Comp[] | null {
     switch (type) {
       case TK_WHITESPACE:
         if (out.length !== 0 && out[out.length - 1].type !== COMP_SPACE)
-          out.push(new Comp(COMP_SPACE, " ", "", 0, true, ""));
+          out.push(new Comp(COMP_SPACE, ' ', '', 0, true, ''));
         continue;
       case TK_BAD_STRING:
       case TK_BAD_URL:
@@ -92,14 +92,14 @@ export function splitComponents(value: string): Comp[] | null {
       case TK_LBRACE:
         return null;
       case TK_DELIM:
-        if (t.value === "!") return null;
+        if (t.value === '!') return null;
         out.push(new Comp(TK_DELIM, t.value, t.value, 0, true, t.value));
         continue;
       case TK_FUNCTION:
       case TK_LPAREN:
       case TK_LBRACKET: {
         const start = t.start;
-        const lower = type === TK_FUNCTION ? asciiLowercase(t.value) : "";
+        const lower = type === TK_FUNCTION ? asciiLowercase(t.value) : '';
         stack.length = 0;
         stack.push(type === TK_LBRACKET ? TK_RBRACKET : TK_RPAREN);
         while (stack.length > 0) {
@@ -115,8 +115,8 @@ export function splitComponents(value: string): Comp[] | null {
         // Auto-close an unterminated block (https://drafts.csswg.org/css-syntax-3/#consume-simple-block).
         let text = value.slice(start, t.end);
         for (let i = stack.length - 1; i >= 0; i--)
-          text += stack[i] === TK_RPAREN ? ")" : stack[i] === TK_RBRACKET ? "]" : "}";
-        out.push(new Comp(type, text, lower, 0, true, ""));
+          text += stack[i] === TK_RPAREN ? ')' : stack[i] === TK_RBRACKET ? ']' : '}';
+        out.push(new Comp(type, text, lower, 0, true, ''));
         continue;
       }
       default:
@@ -124,7 +124,7 @@ export function splitComponents(value: string): Comp[] | null {
           new Comp(
             type,
             value.slice(t.start, t.end),
-            type === TK_IDENT ? asciiLowercase(t.value) : type === TK_DIMENSION ? asciiLowercase(t.unit) : "",
+            type === TK_IDENT ? asciiLowercase(t.value) : type === TK_DIMENSION ? asciiLowercase(t.unit) : '',
             t.num,
             t.isInteger,
             t.value,
@@ -147,30 +147,30 @@ export function significant(comps: Comp[]): Comp[] {
 
 /** https://drafts.csswg.org/cssom/#serialize-a-css-component-value (<number>) */
 export function formatNumber(n: number): string {
-  if (Object.is(n, -0)) return "0";
+  if (Object.is(n, -0)) return '0';
   const s = String(n);
-  if (s.indexOf("e") === -1) return s;
+  if (s.indexOf('e') === -1) return s;
   // Avoid exponent notation like browsers.
-  if (Math.abs(n) < 1e-6) return "0";
+  if (Math.abs(n) < 1e-6) return '0';
   return n.toFixed(0);
 }
 
 /** `num` `unit` in px for an absolute length unit (https://drafts.csswg.org/css-values-4/#absolute-lengths), else NaN. */
 export function absoluteLength(num: number, unit: string): number {
   switch (unit) {
-    case "px":
+    case 'px':
       return num;
-    case "in":
+    case 'in':
       return num * 96;
-    case "cm":
+    case 'cm':
       return (num * 96) / 2.54;
-    case "mm":
+    case 'mm':
       return (num * 96) / 25.4;
-    case "q":
+    case 'q':
       return (num * 96) / 101.6;
-    case "pt":
+    case 'pt':
       return (num * 96) / 72;
-    case "pc":
+    case 'pc':
       return num * 16;
   }
   return NaN;
@@ -183,8 +183,8 @@ const LENGTH_UNITS = new Set([
   "lvw", "lvh", "lvi", "lvb", "lvmin", "lvmax", "dvw", "dvh", "dvi", "dvb", "dvmin", "dvmax",
   "cqw", "cqh", "cqi", "cqb", "cqmin", "cqmax", "cm", "mm", "q", "in", "pt", "pc",
 ]);
-const TIME_UNITS = new Set(["s", "ms"]);
-const ANGLE_UNITS = new Set(["deg", "grad", "rad", "turn"]);
+const TIME_UNITS = new Set(['s', 'ms']);
+const ANGLE_UNITS = new Set(['deg', 'grad', 'rad', 'turn']);
 // oxfmt-ignore
 const MATH_FUNCTIONS = new Set([
   "calc", "min", "max", "clamp", "round", "mod", "rem", "sin", "cos", "tan", "asin", "acos", "atan", "atan2",
@@ -238,221 +238,221 @@ export function grammar(spec: string): Grammar {
   const keywords = new Set<string>();
   const fns = new Set<string>();
   let max = 1;
-  for (const item of spec.split(" ")) {
-    if (item === "") continue;
-    const code = item.endsWith("+") ? item.slice(0, -1) : item;
-    if (item.endsWith("+") && code.length === 1) types |= G_NONNEG;
+  for (const item of spec.split(' ')) {
+    if (item === '') continue;
+    const code = item.endsWith('+') ? item.slice(0, -1) : item;
+    if (item.endsWith('+') && code.length === 1) types |= G_NONNEG;
     switch (code) {
-      case "L":
+      case 'L':
         types |= G_LENGTH;
         continue;
-      case "P":
+      case 'P':
         types |= G_PERCENT;
         continue;
-      case "N":
+      case 'N':
         types |= G_NUMBER;
         continue;
-      case "I":
+      case 'I':
         types |= G_INTEGER;
         continue;
-      case "C":
+      case 'C':
         types |= G_COLOR;
         continue;
-      case "T":
+      case 'T':
         types |= G_TIME;
         continue;
-      case "A":
+      case 'A':
         types |= G_ANGLE;
         continue;
-      case "S":
+      case 'S':
         types |= G_STRING;
         continue;
-      case "U":
+      case 'U':
         types |= G_URL;
         continue;
     }
-    if (item === "#") types |= G_LIST;
-    else if (item.startsWith("*")) max = Number(item.slice(1));
-    else if (item.endsWith("()")) fns.add(item.slice(0, -2));
+    if (item === '#') types |= G_LIST;
+    else if (item.startsWith('*')) max = Number(item.slice(1));
+    else if (item.endsWith('()')) fns.add(item.slice(0, -2));
     else keywords.add(item);
   }
   return new Grammar(types, keywords, fns, max);
 }
 
 const SIZE =
-  "L+ P+ auto min-content max-content fit-content stretch -webkit-fill-available -moz-available -webkit-min-content -webkit-max-content -webkit-fit-content fit-content()";
+  'L+ P+ auto min-content max-content fit-content stretch -webkit-fill-available -moz-available -webkit-min-content -webkit-max-content -webkit-fit-content fit-content()';
 const MAX_SIZE =
-  "L+ P+ none min-content max-content fit-content stretch -webkit-fill-available -moz-available fit-content()";
-const INSET = "L P auto";
-const MARGIN = "L P auto";
-const PADDING = "L+ P+";
-const BORDER_STYLE = "none hidden dotted dashed solid double groove ridge inset outset";
-const BORDER_WIDTH = "L+ thin medium thick";
-const COLOR = "C";
-const RADIUS = "L+ P+ *2";
-const OVERFLOW = "visible hidden clip scroll auto overlay -webkit-paged-x -webkit-paged-y";
+  'L+ P+ none min-content max-content fit-content stretch -webkit-fill-available -moz-available fit-content()';
+const INSET = 'L P auto';
+const MARGIN = 'L P auto';
+const PADDING = 'L+ P+';
+const BORDER_STYLE = 'none hidden dotted dashed solid double groove ridge inset outset';
+const BORDER_WIDTH = 'L+ thin medium thick';
+const COLOR = 'C';
+const RADIUS = 'L+ P+ *2';
+const OVERFLOW = 'visible hidden clip scroll auto overlay -webkit-paged-x -webkit-paged-y';
 
 /** Grammar specs for longhands whose values tests and frameworks commonly set or read. */
 const GRAMMAR_SPECS: Record<string, string> = {
   width: SIZE,
   height: SIZE,
-  "min-width": SIZE,
-  "min-height": SIZE,
-  "inline-size": SIZE,
-  "block-size": SIZE,
-  "min-inline-size": SIZE,
-  "min-block-size": SIZE,
-  "max-width": MAX_SIZE,
-  "max-height": MAX_SIZE,
-  "max-inline-size": MAX_SIZE,
-  "max-block-size": MAX_SIZE,
+  'min-width': SIZE,
+  'min-height': SIZE,
+  'inline-size': SIZE,
+  'block-size': SIZE,
+  'min-inline-size': SIZE,
+  'min-block-size': SIZE,
+  'max-width': MAX_SIZE,
+  'max-height': MAX_SIZE,
+  'max-inline-size': MAX_SIZE,
+  'max-block-size': MAX_SIZE,
   top: INSET,
   right: INSET,
   bottom: INSET,
   left: INSET,
-  "inset-block-start": INSET,
-  "inset-block-end": INSET,
-  "inset-inline-start": INSET,
-  "inset-inline-end": INSET,
-  "margin-top": MARGIN,
-  "margin-right": MARGIN,
-  "margin-bottom": MARGIN,
-  "margin-left": MARGIN,
-  "margin-block-start": MARGIN,
-  "margin-block-end": MARGIN,
-  "margin-inline-start": MARGIN,
-  "margin-inline-end": MARGIN,
-  "padding-top": PADDING,
-  "padding-right": PADDING,
-  "padding-bottom": PADDING,
-  "padding-left": PADDING,
-  "padding-block-start": PADDING,
-  "padding-block-end": PADDING,
-  "padding-inline-start": PADDING,
-  "padding-inline-end": PADDING,
-  "border-top-width": BORDER_WIDTH,
-  "border-right-width": BORDER_WIDTH,
-  "border-bottom-width": BORDER_WIDTH,
-  "border-left-width": BORDER_WIDTH,
-  "outline-width": BORDER_WIDTH,
-  "column-rule-width": BORDER_WIDTH,
-  "border-top-style": BORDER_STYLE,
-  "border-right-style": BORDER_STYLE,
-  "border-bottom-style": BORDER_STYLE,
-  "border-left-style": BORDER_STYLE,
-  "outline-style": BORDER_STYLE + " auto",
-  "column-rule-style": BORDER_STYLE,
-  "border-block-start-color": COLOR,
-  "border-block-end-color": COLOR,
-  "border-inline-start-color": COLOR,
-  "border-inline-end-color": COLOR,
-  "border-top-color": COLOR,
-  "border-right-color": COLOR,
-  "border-bottom-color": COLOR,
-  "border-left-color": COLOR,
+  'inset-block-start': INSET,
+  'inset-block-end': INSET,
+  'inset-inline-start': INSET,
+  'inset-inline-end': INSET,
+  'margin-top': MARGIN,
+  'margin-right': MARGIN,
+  'margin-bottom': MARGIN,
+  'margin-left': MARGIN,
+  'margin-block-start': MARGIN,
+  'margin-block-end': MARGIN,
+  'margin-inline-start': MARGIN,
+  'margin-inline-end': MARGIN,
+  'padding-top': PADDING,
+  'padding-right': PADDING,
+  'padding-bottom': PADDING,
+  'padding-left': PADDING,
+  'padding-block-start': PADDING,
+  'padding-block-end': PADDING,
+  'padding-inline-start': PADDING,
+  'padding-inline-end': PADDING,
+  'border-top-width': BORDER_WIDTH,
+  'border-right-width': BORDER_WIDTH,
+  'border-bottom-width': BORDER_WIDTH,
+  'border-left-width': BORDER_WIDTH,
+  'outline-width': BORDER_WIDTH,
+  'column-rule-width': BORDER_WIDTH,
+  'border-top-style': BORDER_STYLE,
+  'border-right-style': BORDER_STYLE,
+  'border-bottom-style': BORDER_STYLE,
+  'border-left-style': BORDER_STYLE,
+  'outline-style': BORDER_STYLE + ' auto',
+  'column-rule-style': BORDER_STYLE,
+  'border-block-start-color': COLOR,
+  'border-block-end-color': COLOR,
+  'border-inline-start-color': COLOR,
+  'border-inline-end-color': COLOR,
+  'border-top-color': COLOR,
+  'border-right-color': COLOR,
+  'border-bottom-color': COLOR,
+  'border-left-color': COLOR,
   color: COLOR,
-  "background-color": COLOR,
-  "outline-color": COLOR + " auto",
-  "caret-color": COLOR + " auto",
-  "text-decoration-color": COLOR,
-  "column-rule-color": COLOR,
-  "accent-color": COLOR + " auto",
-  "flood-color": COLOR,
-  "lighting-color": COLOR,
-  "stop-color": COLOR,
-  "text-emphasis-color": COLOR,
-  "-webkit-text-fill-color": COLOR,
-  "-webkit-text-stroke-color": COLOR,
-  "border-top-left-radius": RADIUS,
-  "border-top-right-radius": RADIUS,
-  "border-bottom-right-radius": RADIUS,
-  "border-bottom-left-radius": RADIUS,
-  opacity: "N P",
-  "fill-opacity": "N P",
-  "stroke-opacity": "N P",
-  "flood-opacity": "N P",
-  "stop-opacity": "N P",
-  "z-index": "I auto",
-  order: "I",
-  "flex-grow": "N+",
-  "flex-shrink": "N+",
-  "flex-basis": "L+ P+ auto content min-content max-content fit-content",
-  "line-height": "N+ L+ P+ normal",
-  "font-size": "L+ P+ xx-small x-small small medium large x-large xx-large xxx-large larger smaller math",
-  "font-weight": "N+ normal bold bolder lighter",
-  "font-style": "normal italic oblique",
-  "font-variant": "normal none small-caps all-small-caps petite-caps all-petite-caps unicase titling-caps",
-  "font-stretch":
-    "P+ normal ultra-condensed extra-condensed condensed semi-condensed semi-expanded expanded extra-expanded ultra-expanded",
-  visibility: "visible hidden collapse",
-  "pointer-events": "auto none visiblepainted visiblefill visiblestroke visible painted fill stroke all bounding-box",
-  position: "static relative absolute fixed sticky -webkit-sticky",
-  float: "left right none inline-start inline-end",
-  clear: "none left right both inline-start inline-end",
-  "box-sizing": "content-box border-box",
-  "overflow-x": OVERFLOW,
-  "overflow-y": OVERFLOW,
-  "overflow-block": OVERFLOW,
-  "overflow-inline": OVERFLOW,
-  "text-align":
-    "start end left right center justify match-parent justify-all -webkit-left -webkit-right -webkit-center -moz-left -moz-right -moz-center",
-  "white-space": "normal pre nowrap pre-wrap break-spaces pre-line",
-  "user-select": "auto text none contain all",
-  "-webkit-user-select": "auto text none contain all",
-  "background-image":
-    "U none # linear-gradient() radial-gradient() conic-gradient() repeating-linear-gradient() repeating-radial-gradient() repeating-conic-gradient() image-set() -webkit-image-set() url() image() cross-fade() element() paint() -webkit-linear-gradient() -webkit-radial-gradient() -webkit-gradient()",
-  "background-attachment": "# scroll fixed local",
-  "background-origin": "# border-box padding-box content-box",
-  "background-clip": "# border-box padding-box content-box text border-area",
-  "background-repeat": "# repeat-x repeat-y repeat space round no-repeat *2",
-  "background-size": "# L+ P+ auto cover contain *2",
-  "list-style-type": "*1",
-  "text-transform": "none capitalize uppercase lowercase full-width full-size-kana math-auto",
-  "word-break": "normal keep-all break-all break-word auto-phrase",
-  "text-overflow": "clip ellipsis",
-  "vertical-align": "L P baseline sub super text-top text-bottom middle top bottom",
-  "table-layout": "auto fixed",
-  "border-collapse": "collapse separate",
-  "empty-cells": "show hide",
-  "caption-side": "top bottom",
-  "list-style-position": "inside outside",
-  resize: "none both horizontal vertical block inline",
-  "object-fit": "fill contain cover none scale-down",
-  isolation: "auto isolate",
-  "mix-blend-mode":
-    "normal multiply screen overlay darken lighten color-dodge color-burn hard-light soft-light difference exclusion hue saturation color luminosity plus-darker plus-lighter",
-  "backface-visibility": "visible hidden",
-  "flex-direction": "row row-reverse column column-reverse",
-  "flex-wrap": "nowrap wrap wrap-reverse",
-  "animation-duration": "# T+ auto",
-  "transition-duration": "# T+",
-  "animation-delay": "# T",
-  "transition-delay": "# T",
-  "animation-iteration-count": "# N+ infinite",
-  "animation-direction": "# normal reverse alternate alternate-reverse",
-  "animation-fill-mode": "# none forwards backwards both",
-  "animation-play-state": "# running paused",
-  "tab-size": "N+ L+",
-  "row-gap": "L+ P+ normal",
-  "column-gap": "L+ P+ normal",
-  "outline-offset": "L",
-  "letter-spacing": "L P normal",
-  "word-spacing": "L P normal",
-  "text-indent": "L P",
-  "aspect-ratio": "*1",
-  inset: "L P auto *4",
+  'background-color': COLOR,
+  'outline-color': COLOR + ' auto',
+  'caret-color': COLOR + ' auto',
+  'text-decoration-color': COLOR,
+  'column-rule-color': COLOR,
+  'accent-color': COLOR + ' auto',
+  'flood-color': COLOR,
+  'lighting-color': COLOR,
+  'stop-color': COLOR,
+  'text-emphasis-color': COLOR,
+  '-webkit-text-fill-color': COLOR,
+  '-webkit-text-stroke-color': COLOR,
+  'border-top-left-radius': RADIUS,
+  'border-top-right-radius': RADIUS,
+  'border-bottom-right-radius': RADIUS,
+  'border-bottom-left-radius': RADIUS,
+  opacity: 'N P',
+  'fill-opacity': 'N P',
+  'stroke-opacity': 'N P',
+  'flood-opacity': 'N P',
+  'stop-opacity': 'N P',
+  'z-index': 'I auto',
+  order: 'I',
+  'flex-grow': 'N+',
+  'flex-shrink': 'N+',
+  'flex-basis': 'L+ P+ auto content min-content max-content fit-content',
+  'line-height': 'N+ L+ P+ normal',
+  'font-size': 'L+ P+ xx-small x-small small medium large x-large xx-large xxx-large larger smaller math',
+  'font-weight': 'N+ normal bold bolder lighter',
+  'font-style': 'normal italic oblique',
+  'font-variant': 'normal none small-caps all-small-caps petite-caps all-petite-caps unicase titling-caps',
+  'font-stretch':
+    'P+ normal ultra-condensed extra-condensed condensed semi-condensed semi-expanded expanded extra-expanded ultra-expanded',
+  visibility: 'visible hidden collapse',
+  'pointer-events': 'auto none visiblepainted visiblefill visiblestroke visible painted fill stroke all bounding-box',
+  position: 'static relative absolute fixed sticky -webkit-sticky',
+  float: 'left right none inline-start inline-end',
+  clear: 'none left right both inline-start inline-end',
+  'box-sizing': 'content-box border-box',
+  'overflow-x': OVERFLOW,
+  'overflow-y': OVERFLOW,
+  'overflow-block': OVERFLOW,
+  'overflow-inline': OVERFLOW,
+  'text-align':
+    'start end left right center justify match-parent justify-all -webkit-left -webkit-right -webkit-center -moz-left -moz-right -moz-center',
+  'white-space': 'normal pre nowrap pre-wrap break-spaces pre-line',
+  'user-select': 'auto text none contain all',
+  '-webkit-user-select': 'auto text none contain all',
+  'background-image':
+    'U none # linear-gradient() radial-gradient() conic-gradient() repeating-linear-gradient() repeating-radial-gradient() repeating-conic-gradient() image-set() -webkit-image-set() url() image() cross-fade() element() paint() -webkit-linear-gradient() -webkit-radial-gradient() -webkit-gradient()',
+  'background-attachment': '# scroll fixed local',
+  'background-origin': '# border-box padding-box content-box',
+  'background-clip': '# border-box padding-box content-box text border-area',
+  'background-repeat': '# repeat-x repeat-y repeat space round no-repeat *2',
+  'background-size': '# L+ P+ auto cover contain *2',
+  'list-style-type': '*1',
+  'text-transform': 'none capitalize uppercase lowercase full-width full-size-kana math-auto',
+  'word-break': 'normal keep-all break-all break-word auto-phrase',
+  'text-overflow': 'clip ellipsis',
+  'vertical-align': 'L P baseline sub super text-top text-bottom middle top bottom',
+  'table-layout': 'auto fixed',
+  'border-collapse': 'collapse separate',
+  'empty-cells': 'show hide',
+  'caption-side': 'top bottom',
+  'list-style-position': 'inside outside',
+  resize: 'none both horizontal vertical block inline',
+  'object-fit': 'fill contain cover none scale-down',
+  isolation: 'auto isolate',
+  'mix-blend-mode':
+    'normal multiply screen overlay darken lighten color-dodge color-burn hard-light soft-light difference exclusion hue saturation color luminosity plus-darker plus-lighter',
+  'backface-visibility': 'visible hidden',
+  'flex-direction': 'row row-reverse column column-reverse',
+  'flex-wrap': 'nowrap wrap wrap-reverse',
+  'animation-duration': '# T+ auto',
+  'transition-duration': '# T+',
+  'animation-delay': '# T',
+  'transition-delay': '# T',
+  'animation-iteration-count': '# N+ infinite',
+  'animation-direction': '# normal reverse alternate alternate-reverse',
+  'animation-fill-mode': '# none forwards backwards both',
+  'animation-play-state': '# running paused',
+  'tab-size': 'N+ L+',
+  'row-gap': 'L+ P+ normal',
+  'column-gap': 'L+ P+ normal',
+  'outline-offset': 'L',
+  'letter-spacing': 'L P normal',
+  'word-spacing': 'L P normal',
+  'text-indent': 'L P',
+  'aspect-ratio': '*1',
+  inset: 'L P auto *4',
   cursor:
-    "# U N *3 auto default none context-menu help pointer progress wait cell crosshair text vertical-text alias copy move no-drop not-allowed grab grabbing e-resize n-resize ne-resize nw-resize s-resize se-resize sw-resize w-resize ew-resize ns-resize nesw-resize nwse-resize col-resize row-resize all-scroll zoom-in zoom-out -webkit-grab -webkit-grabbing -webkit-zoom-in -webkit-zoom-out hand",
-  "unicode-bidi": "normal embed isolate bidi-override isolate-override plaintext",
-  direction: "ltr rtl",
-  "writing-mode": "horizontal-tb vertical-rl vertical-lr sideways-rl sideways-lr",
-  "content-visibility": "visible auto hidden",
-  "scroll-behavior": "auto smooth",
-  "touch-action": "*1",
-  "will-change": "*1",
+    '# U N *3 auto default none context-menu help pointer progress wait cell crosshair text vertical-text alias copy move no-drop not-allowed grab grabbing e-resize n-resize ne-resize nw-resize s-resize se-resize sw-resize w-resize ew-resize ns-resize nesw-resize nwse-resize col-resize row-resize all-scroll zoom-in zoom-out -webkit-grab -webkit-grabbing -webkit-zoom-in -webkit-zoom-out hand',
+  'unicode-bidi': 'normal embed isolate bidi-override isolate-override plaintext',
+  direction: 'ltr rtl',
+  'writing-mode': 'horizontal-tb vertical-rl vertical-lr sideways-rl sideways-lr',
+  'content-visibility': 'visible auto hidden',
+  'scroll-behavior': 'auto smooth',
+  'touch-action': '*1',
+  'will-change': '*1',
   appearance:
-    "none auto menulist-button textfield base-select button checkbox listbox menulist meter progress-bar push-button radio searchfield slider-horizontal square-button textarea",
-  "-webkit-appearance": "*1",
+    'none auto menulist-button textfield base-select button checkbox listbox menulist meter progress-bar push-button radio searchfield slider-horizontal square-button textarea',
+  '-webkit-appearance': '*1',
 };
 
 const grammarCache = new Map<string, Grammar>();
@@ -462,7 +462,7 @@ export function grammarFor(name: string): Grammar {
   let g = grammarCache.get(name);
   if (g !== undefined) return g;
   const spec = GRAMMAR_SPECS[name];
-  g = spec === undefined || spec === "*1" ? ANY : grammar(spec);
+  g = spec === undefined || spec === '*1' ? ANY : grammar(spec);
   grammarCache.set(name, g);
   return g;
 }
@@ -471,9 +471,9 @@ export function grammarFor(name: string): Grammar {
 
 export function isCSSWideKeyword(lower: string): boolean {
   const c = lower.charCodeAt(0);
-  if (c === 105) return lower === "inherit" || lower === "initial";
-  if (c === 117) return lower === "unset";
-  if (c === 114) return lower === "revert" || lower === "revert-layer";
+  if (c === 105) return lower === 'inherit' || lower === 'initial';
+  if (c === 117) return lower === 'unset';
+  if (c === 114) return lower === 'revert' || lower === 'revert-layer';
   return false;
 }
 
@@ -489,10 +489,10 @@ export function normalizeComponent(c: Comp, g: Grammar): string | null {
     case TK_NUMBER:
       if ((types & G_INTEGER) !== 0 && c.isInteger && (!nonneg || c.num >= 0)) return formatNumber(c.num);
       if ((types & G_NUMBER) !== 0 && (!nonneg || c.num >= 0)) return formatNumber(c.num);
-      if (c.num === 0 && (types & G_LENGTH) !== 0) return "0px";
+      if (c.num === 0 && (types & G_LENGTH) !== 0) return '0px';
       return null;
     case TK_PERCENTAGE:
-      if ((types & G_PERCENT) !== 0 && (!nonneg || c.num >= 0)) return formatNumber(c.num) + "%";
+      if ((types & G_PERCENT) !== 0 && (!nonneg || c.num >= 0)) return formatNumber(c.num) + '%';
       return null;
     case TK_DIMENSION:
       if (nonneg && c.num < 0) return null;
@@ -511,7 +511,7 @@ export function normalizeComponent(c: Comp, g: Grammar): string | null {
       return null;
     case TK_FUNCTION: {
       const name = c.lower;
-      if (name === "url" && (types & G_URL) !== 0) {
+      if (name === 'url' && (types & G_URL) !== 0) {
         const inner = splitComponents(c.text.slice(4, -1));
         if (inner !== null && inner.length === 1 && inner[0].type === TK_STRING) return serializeUrl(inner[0].value);
         return c.text;
@@ -532,12 +532,12 @@ export function normalizeComponent(c: Comp, g: Grammar): string | null {
 // --- gradients ----------------------------------------------------------------------------
 
 const GRADIENT_FUNCTIONS = new Set([
-  "linear-gradient",
-  "radial-gradient",
-  "conic-gradient",
-  "repeating-linear-gradient",
-  "repeating-radial-gradient",
-  "repeating-conic-gradient",
+  'linear-gradient',
+  'radial-gradient',
+  'conic-gradient',
+  'repeating-linear-gradient',
+  'repeating-radial-gradient',
+  'repeating-conic-gradient',
 ]);
 
 /**
@@ -550,13 +550,13 @@ const GRADIENT_FUNCTIONS = new Set([
  * unrecognized arguments are kept as written.
  */
 export function normalizeGradient(c: Comp): string | null {
-  const open = c.text.indexOf("(");
+  const open = c.text.indexOf('(');
   const comps = splitComponents(c.text.slice(open + 1, -1));
   if (comps === null) return null;
   const name = c.lower;
-  const linear = name.endsWith("linear-gradient");
-  const radial = name.endsWith("radial-gradient");
-  const conic = name.endsWith("conic-gradient");
+  const linear = name.endsWith('linear-gradient');
+  const radial = name.endsWith('radial-gradient');
+  const conic = name.endsWith('conic-gradient');
   const args: string[] = [];
   let colorStops = 0;
   let arg: string[] = [];
@@ -568,14 +568,14 @@ export function normalizeGradient(c: Comp): string | null {
       if (argHasColor) colorStops++;
       // The gradient line / ending shape argument (the first one, when it has no color).
       if (args.length === 0 && !argHasColor) {
-        const text = arg.join(" ");
-        if (linear && text === "to bottom") arg = [];
+        const text = arg.join(' ');
+        if (linear && text === 'to bottom') arg = [];
         else if (radial || conic) {
-          if (arg.length >= 2 && arg[arg.length - 2] === "at" && arg[arg.length - 1] === "center") arg.length -= 2;
-          if (radial) arg = arg.filter((w) => w !== "ellipse" && w !== "farthest-corner");
+          if (arg.length >= 2 && arg[arg.length - 2] === 'at' && arg[arg.length - 1] === 'center') arg.length -= 2;
+          if (radial) arg = arg.filter((w) => w !== 'ellipse' && w !== 'farthest-corner');
         }
-        if (arg.length !== 0) args.push(arg.join(" "));
-      } else args.push(arg.join(" "));
+        if (arg.length !== 0) args.push(arg.join(' '));
+      } else args.push(arg.join(' '));
       arg = [];
       argHasColor = false;
       continue;
@@ -589,9 +589,9 @@ export function normalizeGradient(c: Comp): string | null {
     if (text === null) {
       if (comp.type === TK_IDENT) text = comp.lower;
       else if (comp.type === TK_DIMENSION) text = formatNumber(comp.num) + comp.lower;
-      else if (comp.type === TK_PERCENTAGE) text = formatNumber(comp.num) + "%";
+      else if (comp.type === TK_PERCENTAGE) text = formatNumber(comp.num) + '%';
       // A color stop's unitless 0 is the length 0px (WPT css/css-backgrounds/parsing/background-image-valid.html).
-      else if (comp.type === TK_NUMBER) text = comp.num === 0 && argHasColor ? "0px" : formatNumber(comp.num);
+      else if (comp.type === TK_NUMBER) text = comp.num === 0 && argHasColor ? '0px' : formatNumber(comp.num);
       else if (comp.type === TK_FUNCTION) text = comp.lower + comp.text.slice(comp.lower.length);
       else text = comp.text;
     }
@@ -599,7 +599,7 @@ export function normalizeGradient(c: Comp): string | null {
   }
   // One color stop is enough (https://drafts.csswg.org/css-images-4/#color-stop-syntax).
   if (colorStops < 1) return null;
-  return name + "(" + args.join(", ") + ")";
+  return name + '(' + args.join(', ') + ')';
 }
 
 /** <paint> (fill, stroke; https://svgwg.org/svg2-draft/painting.html#SpecifyingPaint): single values normalized like jsdom, the rest kept. */
@@ -607,24 +607,24 @@ function normalizePaint(comps: Comp[]): string | null {
   const sig = significant(comps);
   // url(...) with a fallback (https://svgwg.org/svg2-draft/painting.html#SpecifyingPaint):
   // `url(#a) red` → `url("#a") red`.
-  if (sig.length === 2 && (sig[0].type === TK_URL || (sig[0].type === TK_FUNCTION && sig[0].lower === "url"))) {
+  if (sig.length === 2 && (sig[0].type === TK_URL || (sig[0].type === TK_FUNCTION && sig[0].lower === 'url'))) {
     const url = sig[0].type === TK_URL ? serializeUrl(sig[0].value) : normalizeComponent(sig[0], URL_GRAMMAR);
-    const fallback = sig[1].type === TK_IDENT && sig[1].lower === "none" ? "none" : colorComp(sig[1]);
+    const fallback = sig[1].type === TK_IDENT && sig[1].lower === 'none' ? 'none' : colorComp(sig[1]);
     if (url === null || fallback === null) return null;
-    return url + " " + fallback;
+    return url + ' ' + fallback;
   }
   if (sig.length !== 1) return null;
   const c = sig[0];
   switch (c.type) {
     case TK_IDENT:
-      if (c.lower === "none" || c.lower === "context-fill" || c.lower === "context-stroke") return c.lower;
+      if (c.lower === 'none' || c.lower === 'context-fill' || c.lower === 'context-stroke') return c.lower;
       return normalizeColor(c.text);
     case TK_URL:
       return serializeUrl(c.value);
     case TK_HASH:
       return normalizeColor(c.text);
     case TK_FUNCTION:
-      if (c.lower === "url") return normalizeComponent(c, URL_GRAMMAR);
+      if (c.lower === 'url') return normalizeComponent(c, URL_GRAMMAR);
       return normalizeColor(c.text) ?? c.text;
   }
   return verbatimComps(comps);
@@ -636,14 +636,14 @@ function normalizeImageLoose(comps: Comp[]): string | null {
   if (sig.length === 1) {
     const c = sig[0];
     if (c.type === TK_URL) return serializeUrl(c.value);
-    if (c.type === TK_IDENT) return c.lower === "none" ? "none" : c.text;
+    if (c.type === TK_IDENT) return c.lower === 'none' ? 'none' : c.text;
     if (c.type === TK_FUNCTION && GRADIENT_FUNCTIONS.has(c.lower)) return normalizeGradient(c) ?? c.text;
   }
   return verbatimComps(comps);
 }
 
 function verbatimComps(comps: Comp[]): string {
-  let out = "";
+  let out = '';
   for (const c of comps) out += c.text;
   return out;
 }
@@ -659,7 +659,7 @@ const GENERIC_FAMILIES = new Set([
 
 /** A word that serializes as an identifier as is (https://drafts.csswg.org/cssom/#serialize-an-identifier, no escapes needed). */
 function plainIdent(w: string): boolean {
-  if (w === "") return false;
+  if (w === '') return false;
   let i = 0;
   if (w.charCodeAt(0) === 0x2d) {
     if (w.length === 1) return false;
@@ -679,8 +679,8 @@ function plainIdent(w: string): boolean {
  */
 function serializeFamilyName(name: string): string {
   const lower = name.toLowerCase();
-  if (!GENERIC_FAMILIES.has(lower) && !isCSSWideKeyword(lower) && lower !== "default") {
-    const words = name.split(" ");
+  if (!GENERIC_FAMILIES.has(lower) && !isCSSWideKeyword(lower) && lower !== 'default') {
+    const words = name.split(' ');
     if (words.every(plainIdent)) return name;
   }
   return serializeString(name);
@@ -703,7 +703,7 @@ export function serializeFamilyList(parts: Comp[]): string | null {
       // <custom-ident>+: no CSS-wide keyword (revert-rule included), `default` or generic family
       // among them (WPT css/css-fonts/parsing/font-family-invalid.html: `cursive serif`).
       else if (words.some(excludedFamilyWord)) return null;
-      else out.push(serializeFamilyName(words.join(" ")));
+      else out.push(serializeFamilyName(words.join(' ')));
       words = [];
       str = null;
       continue;
@@ -716,12 +716,12 @@ export function serializeFamilyList(parts: Comp[]): string | null {
       words.push(p.value);
     } else return null;
   }
-  return out.join(", ");
+  return out.join(', ');
 }
 
 function excludedFamilyWord(word: string): boolean {
   const lower = word.toLowerCase();
-  return isCSSWideKeyword(lower) || lower === "revert-rule" || lower === "default" || GENERIC_FAMILIES.has(lower);
+  return isCSSWideKeyword(lower) || lower === 'revert-rule' || lower === 'default' || GENERIC_FAMILIES.has(lower);
 }
 
 function normalizeFontFamily(comps: Comp[]): string | null {
@@ -730,12 +730,12 @@ function normalizeFontFamily(comps: Comp[]): string | null {
 
 /** https://drafts.csswg.org/cssom/#serialize-a-url */
 export function serializeUrl(s: string): string {
-  return "url(" + serializeString(s) + ")";
+  return 'url(' + serializeString(s) + ')';
 }
 
 /** Value contains a var() / env() / attr() reference anywhere (pending-substitution value). */
 export function containsVar(value: string): boolean {
-  let i = value.indexOf("(");
+  let i = value.indexOf('(');
   while (i !== -1) {
     if (i >= 3) {
       const c1 = value.charCodeAt(i - 1) | 32;
@@ -750,7 +750,7 @@ export function containsVar(value: string): boolean {
         return true;
       }
     }
-    i = value.indexOf("(", i + 1);
+    i = value.indexOf('(', i + 1);
   }
   return false;
 }
@@ -766,8 +766,8 @@ function verbatim(value: string): string {
 /** Grammar-specific normalizers for longhands that need more than the generic matcher. */
 type Special = (comps: Comp[]) => string | null;
 
-const DISPLAY_OUTSIDE = new Set(["block", "inline", "run-in"]);
-const DISPLAY_INSIDE = new Set(["flow", "flow-root", "table", "flex", "grid", "ruby", "math"]);
+const DISPLAY_OUTSIDE = new Set(['block', 'inline', 'run-in']);
+const DISPLAY_INSIDE = new Set(['flow', 'flow-root', 'table', 'flex', 'grid', 'ruby', 'math']);
 // oxfmt-ignore
 const DISPLAY_SINGLE = new Set([
   "none", "contents", "block", "inline", "inline-block", "flex", "inline-flex", "grid", "inline-grid", "flow-root",
@@ -787,41 +787,41 @@ function normalizeDisplay(comps: Comp[]): string | null {
   }
   if (words.length === 1) return DISPLAY_SINGLE.has(words[0]) ? words[0] : null;
   if (words.length > 3) return null;
-  let outside = "";
-  let inside = "";
+  let outside = '';
+  let inside = '';
   let listItem = false;
   for (const w of words) {
-    if (DISPLAY_OUTSIDE.has(w) && outside === "") outside = w;
-    else if (DISPLAY_INSIDE.has(w) && inside === "") inside = w;
-    else if (w === "list-item" && !listItem) listItem = true;
+    if (DISPLAY_OUTSIDE.has(w) && outside === '') outside = w;
+    else if (DISPLAY_INSIDE.has(w) && inside === '') inside = w;
+    else if (w === 'list-item' && !listItem) listItem = true;
     else return null;
   }
-  if (listItem && inside !== "" && inside !== "flow" && inside !== "flow-root") return null;
-  if (outside === "") outside = "block";
-  if (inside === "") inside = "flow";
+  if (listItem && inside !== '' && inside !== 'flow' && inside !== 'flow-root') return null;
+  if (outside === '') outside = 'block';
+  if (inside === '') inside = 'flow';
   if (listItem) {
-    const base = outside === "block" ? "" : outside + " ";
-    return base + (inside === "flow-root" ? "flow-root " : "") + "list-item";
+    const base = outside === 'block' ? '' : outside + ' ';
+    return base + (inside === 'flow-root' ? 'flow-root ' : '') + 'list-item';
   }
-  if (outside === "block") {
-    if (inside === "flow") return "block";
+  if (outside === 'block') {
+    if (inside === 'flow') return 'block';
     return inside;
   }
-  if (outside === "inline") {
-    if (inside === "flow") return "inline";
-    if (inside === "flow-root") return "inline-block";
-    if (inside === "table" || inside === "flex" || inside === "grid") return "inline-" + inside;
-    return "inline " + inside;
+  if (outside === 'inline') {
+    if (inside === 'flow') return 'inline';
+    if (inside === 'flow-root') return 'inline-block';
+    if (inside === 'table' || inside === 'flex' || inside === 'grid') return 'inline-' + inside;
+    return 'inline ' + inside;
   }
-  return outside + (inside === "flow" ? "" : " " + inside);
+  return outside + (inside === 'flow' ? '' : ' ' + inside);
 }
 
 /** https://drafts.csswg.org/css-content-3/#content-property — strings re-serialized, the rest verbatim. */
 function normalizeContent(comps: Comp[]): string | null {
-  let out = "";
+  let out = '';
   for (const c of comps) {
     if (c.type === COMP_SPACE) {
-      out += " ";
+      out += ' ';
       continue;
     }
     if (c.type === TK_COMMA) return null;
@@ -829,12 +829,12 @@ function normalizeContent(comps: Comp[]): string | null {
     else if (c.type === TK_URL) out += serializeUrl(c.value);
     else if (c.type === TK_IDENT)
       out +=
-        isCSSWideKeyword(c.lower) || c.lower === "none" || c.lower === "normal" || c.lower.endsWith("-quote")
+        isCSSWideKeyword(c.lower) || c.lower === 'none' || c.lower === 'normal' || c.lower.endsWith('-quote')
           ? c.lower
           : c.text;
     else out += c.text;
   }
-  return out === "" ? null : out;
+  return out === '' ? null : out;
 }
 
 const URL_GRAMMAR = new Grammar(G_URL, new Set(), new Set(), 1);
@@ -852,8 +852,8 @@ function normalizeOpacity(comps: Comp[]): string | null {
   return normalizeComponent(c, OPACITY_GRAMMAR);
 }
 
-const OPACITY_GRAMMAR = grammar("N");
-const OPACITY_PROPERTIES = new Set(["opacity", "fill-opacity", "stroke-opacity", "flood-opacity", "stop-opacity"]);
+const OPACITY_GRAMMAR = grammar('N');
+const OPACITY_PROPERTIES = new Set(['opacity', 'fill-opacity', 'stroke-opacity', 'flood-opacity', 'stop-opacity']);
 
 /** A component as CSSOM serializes it: canonical numbers and units, lowercase keywords, function arguments likewise. */
 function canonicalComp(c: Comp): string {
@@ -861,16 +861,16 @@ function canonicalComp(c: Comp): string {
     case TK_NUMBER:
       return formatNumber(c.num);
     case TK_PERCENTAGE:
-      return formatNumber(c.num) + "%";
+      return formatNumber(c.num) + '%';
     case TK_DIMENSION:
       return formatNumber(c.num) + c.lower;
     case TK_IDENT:
       return c.lower;
     case TK_FUNCTION: {
-      if (MATH_FUNCTIONS.has(c.lower) || c.lower === "var" || c.lower === "env" || c.lower === "attr") return c.text;
-      const inner = splitComponents(c.text.slice(c.text.indexOf("(") + 1, -1));
+      if (MATH_FUNCTIONS.has(c.lower) || c.lower === 'var' || c.lower === 'env' || c.lower === 'attr') return c.text;
+      const inner = splitComponents(c.text.slice(c.text.indexOf('(') + 1, -1));
       if (inner === null) return c.text;
-      let out = "";
+      let out = '';
       let pendingSpace = false;
       for (const i of inner) {
         if (i.type === COMP_SPACE) {
@@ -878,26 +878,26 @@ function canonicalComp(c: Comp): string {
           continue;
         }
         if (i.type === TK_COMMA) {
-          out += ", ";
+          out += ', ';
           pendingSpace = false;
           continue;
         }
-        if (pendingSpace && out !== "" && !out.endsWith(", ")) out += " ";
+        if (pendingSpace && out !== '' && !out.endsWith(', ')) out += ' ';
         pendingSpace = false;
         out += canonicalComp(i);
       }
-      return c.lower + "(" + out + ")";
+      return c.lower + '(' + out + ')';
     }
   }
   return c.text;
 }
 
 // https://drafts.csswg.org/css-easing-2/#typedef-easing-function
-const EASING_KEYWORDS = new Set(["linear", "ease", "ease-in", "ease-out", "ease-in-out", "step-start", "step-end"]);
-const EASING_FUNCTIONS = new Set(["cubic-bezier", "steps", "linear"]);
+const EASING_KEYWORDS = new Set(['linear', 'ease', 'ease-in', 'ease-out', 'ease-in-out', 'step-start', 'step-end']);
+const EASING_FUNCTIONS = new Set(['cubic-bezier', 'steps', 'linear']);
 
 function isZeroTime(t: string): boolean {
-  return t === "0s" || t === "0ms";
+  return t === '0s' || t === '0ms';
 }
 
 /**
@@ -936,34 +936,34 @@ function normalizeTransition(comps: Comp[]): string | null {
       } else if (p.type === TK_FUNCTION && EASING_FUNCTIONS.has(p.lower)) {
         if (easing !== null) return null;
         easing = canonicalComp(p);
-      } else if (p.type === TK_IDENT && (p.lower === "normal" || p.lower === "allow-discrete")) {
+      } else if (p.type === TK_IDENT && (p.lower === 'normal' || p.lower === 'allow-discrete')) {
         if (behavior !== null) return null;
         behavior = p.lower;
-      } else if (p.type === TK_IDENT && !isCSSWideKeyword(p.lower) && p.lower !== "default") {
+      } else if (p.type === TK_IDENT && !isCSSWideKeyword(p.lower) && p.lower !== 'default') {
         if (property !== null) return null;
         // <custom-ident> keeps its case; `all` and `none` are keywords.
-        property = p.lower === "all" || p.lower === "none" ? p.lower : p.value;
+        property = p.lower === 'all' || p.lower === 'none' ? p.lower : p.value;
       } else return null;
     }
-    if (property === "none" && sig.some((x) => x.type === TK_COMMA)) return null;
+    if (property === 'none' && sig.some((x) => x.type === TK_COMMA)) return null;
     const out: string[] = [];
-    if (property !== null && property !== "all") out.push(property);
-    const duration = times[0] ?? "0s";
-    const delay = times[1] ?? "0s";
+    if (property !== null && property !== 'all') out.push(property);
+    const duration = times[0] ?? '0s';
+    const delay = times[1] ?? '0s';
     if (!isZeroTime(duration) || !isZeroTime(delay)) out.push(duration);
-    if (easing !== null && easing !== "ease") out.push(easing);
+    if (easing !== null && easing !== 'ease') out.push(easing);
     if (!isZeroTime(delay)) out.push(delay);
-    if (behavior !== null && behavior !== "normal") out.push(behavior);
-    items.push(out.length === 0 ? "all" : out.join(" "));
+    if (behavior !== null && behavior !== 'normal') out.push(behavior);
+    items.push(out.length === 0 ? 'all' : out.join(' '));
     item = [];
   }
-  return items.join(", ");
+  return items.join(', ');
 }
 
 /** A <length> component (0 → 0px, math functions kept); null otherwise. */
 function lengthComp(c: Comp): string | null {
   if (c.type === TK_DIMENSION && LENGTH_UNITS.has(c.lower)) return formatNumber(c.num) + c.lower;
-  if (c.type === TK_NUMBER && c.num === 0) return "0px";
+  if (c.type === TK_NUMBER && c.num === 0) return '0px';
   if (c.type === TK_FUNCTION && MATH_FUNCTIONS.has(c.lower)) return c.text;
   return null;
 }
@@ -982,7 +982,7 @@ function colorComp(c: Comp): string | null {
  */
 function normalizeBoxShadow(comps: Comp[]): string | null {
   const sig = significant(comps);
-  if (sig.length === 1 && sig[0].type === TK_IDENT && sig[0].lower === "none") return "none";
+  if (sig.length === 1 && sig[0].type === TK_IDENT && sig[0].lower === 'none') return 'none';
   const shadows: string[] = [];
   let item: Comp[] = [];
   for (let i = 0; i <= sig.length; i++) {
@@ -1006,7 +1006,7 @@ function normalizeBoxShadow(comps: Comp[]): string | null {
         continue;
       }
       if (lengths.length !== 0) lengthsDone = true;
-      if (p.type === TK_IDENT && p.lower === "inset") {
+      if (p.type === TK_IDENT && p.lower === 'inset') {
         if (inset) return null;
         inset = true;
         continue;
@@ -1016,13 +1016,13 @@ function normalizeBoxShadow(comps: Comp[]): string | null {
       color = col;
     }
     if (lengths.length < 2) return null;
-    let out = color === null ? "" : color + " ";
-    out += lengths.join(" ");
-    if (inset) out += " inset";
+    let out = color === null ? '' : color + ' ';
+    out += lengths.join(' ');
+    if (inset) out += ' inset';
     shadows.push(out);
     item = [];
   }
-  return shadows.join(", ");
+  return shadows.join(', ');
 }
 
 /**
@@ -1037,9 +1037,9 @@ function normalizeOutline(comps: Comp[]): string | null {
   let width: string | null = null;
   let style: string | null = null;
   let color: string | null = null;
-  const gw = grammarFor("outline-width");
-  const gs = grammarFor("outline-style");
-  const gc = grammarFor("outline-color");
+  const gw = grammarFor('outline-width');
+  const gs = grammarFor('outline-style');
+  const gc = grammarFor('outline-color');
   for (const c of sig) {
     if (c.type === TK_COMMA || c.type === TK_DELIM) return null;
     let v: string | null;
@@ -1052,27 +1052,27 @@ function normalizeOutline(comps: Comp[]): string | null {
   if (width !== null) out.push(width);
   if (style !== null) out.push(style);
   if (color !== null) out.push(color);
-  return out.join(" ");
+  return out.join(' ');
 }
 
 const SPECIAL: Record<string, Special> = {
   outline: normalizeOutline,
-  "box-shadow": normalizeBoxShadow,
+  'box-shadow': normalizeBoxShadow,
   transition: normalizeTransition,
   opacity: normalizeOpacity,
-  "fill-opacity": normalizeOpacity,
-  "stroke-opacity": normalizeOpacity,
-  "flood-opacity": normalizeOpacity,
-  "stop-opacity": normalizeOpacity,
+  'fill-opacity': normalizeOpacity,
+  'stroke-opacity': normalizeOpacity,
+  'flood-opacity': normalizeOpacity,
+  'stop-opacity': normalizeOpacity,
   display: normalizeDisplay,
-  "font-family": normalizeFontFamily,
+  'font-family': normalizeFontFamily,
   content: normalizeContent,
   fill: normalizePaint,
   stroke: normalizePaint,
-  "list-style-image": normalizeImageLoose,
-  "border-image-source": normalizeImageLoose,
-  "mask-image": normalizeImageLoose,
-  "-webkit-mask-image": normalizeImageLoose,
+  'list-style-image': normalizeImageLoose,
+  'border-image-source': normalizeImageLoose,
+  'mask-image': normalizeImageLoose,
+  '-webkit-mask-image': normalizeImageLoose,
 };
 
 /** One property's normalizeLonghand memo, with the grammar facts fastLonghand asks for on every miss. */
@@ -1103,7 +1103,7 @@ export function propNormCache(name: string): PropNormCache {
     const g = grammarFor(name);
     entry = {
       values: new Map(),
-      lastIn: "",
+      lastIn: '',
       lastOut: null,
       types: g.types,
       keywords: g.keywords,
@@ -1201,7 +1201,7 @@ function fastLonghandWithEntry(name: string, value: string, entry: PropNormCache
       if ((c < 97 || c > 122) && c !== 45) return undefined;
     }
     if (isCSSWideKeyword(value)) return value;
-    if (name === "display") return DISPLAY_SINGLE.has(value) ? value : undefined;
+    if (name === 'display') return DISPLAY_SINGLE.has(value) ? value : undefined;
     if (entry.special) return undefined;
     return entry.types === G_ANY || entry.keywords.has(value) ? value : undefined;
   }
@@ -1259,13 +1259,13 @@ function fastLonghandWithEntry(name: string, value: string, entry: PropNormCache
   if (negative && (types & G_NONNEG) !== 0) return undefined;
   if ((types & G_INTEGER) !== 0 && integer) return value;
   if ((types & G_NUMBER) !== 0) return value;
-  return intIsZero && integer && (types & G_LENGTH) !== 0 ? "0px" : undefined;
+  return intIsZero && integer && (types & G_LENGTH) !== 0 ? '0px' : undefined;
 }
 
 /** The full path of normalizeLonghand (tokenize, then match the grammar); exported for tests. */
 export function normalizeLonghandValue(name: string, value: string): string | null {
   const v = value.trim();
-  if (v === "") return null;
+  if (v === '') return null;
   const comps = splitComponents(v);
   if (comps === null) return null;
   if (comps.length === 1 && comps[0].type === TK_IDENT && isCSSWideKeyword(comps[0].lower)) return comps[0].lower;
@@ -1279,23 +1279,23 @@ export function normalizeLonghandValue(name: string, value: string): string | nu
 
 /** Matches a component list against a (possibly repeated) grammar. */
 export function normalizeComps(comps: Comp[], g: Grammar): string | null {
-  let out = "";
+  let out = '';
   let n = 0;
-  let sep = "";
+  let sep = '';
   for (let i = 0; i < comps.length; i++) {
     const c = comps[i];
     if (c.type === COMP_SPACE) continue;
     if (c.type === TK_COMMA && (g.types & G_LIST) !== 0) {
       if (n === 0) return null;
       n = 0;
-      sep = ", ";
+      sep = ', ';
       continue;
     }
     if (++n > g.max) return null;
     if (c.type === TK_COMMA || c.type === TK_DELIM) return null;
     const s = normalizeComponent(c, g);
     if (s === null) return null;
-    out = out === "" ? s : out + (n === 1 ? sep : " ") + s;
+    out = out === '' ? s : out + (n === 1 ? sep : ' ') + s;
   }
   return n === 0 ? null : out;
 }
@@ -1307,10 +1307,10 @@ export function normalizeCustom(value: string): string | null {
   const c0 = value.charCodeAt(0);
   const cLast = value.charCodeAt(n - 1);
   const v = c0 > 0x20 && c0 < 0x7f && cLast > 0x20 && cLast < 0x7f ? value : value.trim();
-  if (v === "") return null;
+  if (v === '') return null;
   // Custom properties accept `!`/`;`-free arbitrary tokens (including blocks); only tokenize
   // when `;` or `!` is present to distinguish top-level delimiters from strings/parens/urls.
-  if ((v.indexOf(";") !== -1 || v.indexOf("!") !== -1) && splitComponents(v) === null) return null;
+  if ((v.indexOf(';') !== -1 || v.indexOf('!') !== -1) && splitComponents(v) === null) return null;
   return v;
 }
 

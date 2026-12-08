@@ -2,7 +2,7 @@
 // Testing Library stack test files get. Adding one is a file in this directory plus a line in
 // index.ts; every runner (Vitest bench, cold start, the 100-file suite) and the report pick it up.
 
-import type { Environment } from "vitest/runtime";
+import type { Environment } from 'vitest/runtime';
 
 export interface Contender {
   /** Stable id: Vitest project name, results key, CLI filter (`--contenders jsdom,ctrl-dom`). */

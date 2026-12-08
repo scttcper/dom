@@ -1,10 +1,10 @@
 // https://html.spec.whatwg.org/#the-navigator-object
 // https://w3c.github.io/clipboard-apis/#async-clipboard-api (in-memory clipboard)
 
-import { availableParallelism } from "node:os";
-import { EventTarget } from "../events/EventTarget.ts";
-import type { Window } from "./Window.ts";
-import { $clipboard, $data, $items, $options, $presentationStyle, $userActivation, $window } from "../keys.ts";
+import { availableParallelism } from 'node:os';
+import { EventTarget } from '../events/EventTarget.ts';
+import type { Window } from './Window.ts';
+import { $clipboard, $data, $items, $options, $presentationStyle, $userActivation, $window } from '../keys.ts';
 
 type ClipboardItemData = string | Blob | PromiseLike<string | Blob>;
 
@@ -14,11 +14,11 @@ export class ClipboardItem {
   [$presentationStyle]: string;
 
   constructor(items: Record<string, ClipboardItemData>, options: { presentationStyle?: string } = {}) {
-    if (items === null || typeof items !== "object" || Object.keys(items).length === 0) {
+    if (items === null || typeof items !== 'object' || Object.keys(items).length === 0) {
       throw new TypeError("Failed to construct 'ClipboardItem': Empty dictionary argument");
     }
     this[$items] = new Map(Object.entries(items));
-    this[$presentationStyle] = options.presentationStyle ?? "unspecified";
+    this[$presentationStyle] = options.presentationStyle ?? 'unspecified';
   }
 
   get types(): readonly string[] {
@@ -31,14 +31,14 @@ export class ClipboardItem {
 
   async getType(type: string): Promise<Blob> {
     if (!this[$items].has(type)) {
-      throw new DOMException(`Failed to execute 'getType' on 'ClipboardItem': The type was not found`, "NotFoundError");
+      throw new DOMException(`Failed to execute 'getType' on 'ClipboardItem': The type was not found`, 'NotFoundError');
     }
     const data = await this[$items].get(type)!;
-    return typeof data === "string" ? new Blob([data], { type }) : data;
+    return typeof data === 'string' ? new Blob([data], { type }) : data;
   }
 
   static supports(type: string): boolean {
-    return type === "text/plain" || type === "text/html" || type === "image/png" || type.startsWith("web ");
+    return type === 'text/plain' || type === 'text/html' || type === 'image/png' || type.startsWith('web ');
   }
 }
 
@@ -57,9 +57,9 @@ export class Clipboard extends EventTarget {
 
   async readText(): Promise<string> {
     for (const item of this[$data]) {
-      if (item[$items].has("text/plain")) return (await item.getType("text/plain")).text();
+      if (item[$items].has('text/plain')) return (await item.getType('text/plain')).text();
     }
-    return "";
+    return '';
   }
 
   async write(data: ClipboardItem[]): Promise<void> {
@@ -67,7 +67,7 @@ export class Clipboard extends EventTarget {
   }
 
   async writeText(data: string): Promise<void> {
-    this[$data] = [new ClipboardItem({ "text/plain": String(data) })];
+    this[$data] = [new ClipboardItem({ 'text/plain': String(data) })];
   }
 }
 
@@ -86,31 +86,31 @@ export class Navigator {
 
   // https://html.spec.whatwg.org/#navigatorid
   get appCodeName(): string {
-    return "Mozilla";
+    return 'Mozilla';
   }
   get appName(): string {
-    return "Netscape";
+    return 'Netscape';
   }
   get appVersion(): string {
-    return this.userAgent.replace(/^Mozilla\//, "");
+    return this.userAgent.replace(/^Mozilla\//, '');
   }
   get platform(): string {
     return this[$window][$options].platform;
   }
   get product(): string {
-    return "Gecko";
+    return 'Gecko';
   }
   get productSub(): string {
-    return "20030107";
+    return '20030107';
   }
   get userAgent(): string {
     return this[$window][$options].userAgent;
   }
   get vendor(): string {
-    return "Apple Computer, Inc.";
+    return 'Apple Computer, Inc.';
   }
   get vendorSub(): string {
-    return "";
+    return '';
   }
   get oscpu(): undefined {
     return undefined;
@@ -118,7 +118,7 @@ export class Navigator {
 
   // https://html.spec.whatwg.org/#navigatorlanguage
   get language(): string {
-    return this[$window][$options].languages[0] ?? "en-US";
+    return this[$window][$options].languages[0] ?? 'en-US';
   }
   get languages(): readonly string[] {
     return this[$window][$options].languages;
@@ -183,7 +183,7 @@ export class Navigator {
    * data property; deleting it brings the real clipboard back.
    */
   set clipboard(value: unknown) {
-    Object.defineProperty(this, "clipboard", { value, writable: true, enumerable: true, configurable: true });
+    Object.defineProperty(this, 'clipboard', { value, writable: true, enumerable: true, configurable: true });
   }
 
   /** https://html.spec.whatwg.org/#the-useractivation-interface */
@@ -204,6 +204,6 @@ export class Navigator {
   unregisterProtocolHandler(): void {}
 
   get [Symbol.toStringTag](): string {
-    return "Navigator";
+    return 'Navigator';
   }
 }

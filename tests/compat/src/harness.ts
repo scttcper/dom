@@ -10,18 +10,18 @@
  * (or from what browsers ship), a scenario can pin the spec-correct expectation with
  * `jsdomDeviation`, which REQUIRES a spec link and a reason.
  */
-import { JSDOM, VirtualConsole } from "jsdom";
+import { JSDOM, VirtualConsole } from 'jsdom';
 
 // Loaded lazily so a broken @ctrl/dom (other areas are mid-edit) fails each test with the
 // load error instead of failing the whole file, and oracle mode keeps working.
-let ctrlDom: typeof import("@ctrl/dom") | undefined;
+let ctrlDom: typeof import('@ctrl/dom') | undefined;
 let ctrlDomLoadError: unknown = null;
 try {
-  ctrlDom = await import("@ctrl/dom");
+  ctrlDom = await import('@ctrl/dom');
 } catch (error) {
   ctrlDomLoadError = error;
 }
-import { expect, test } from "vitest";
+import { expect, test } from 'vitest';
 
 // Both implementations are driven through the same untyped surface.
 // biome-ignore lint: deliberate
@@ -46,7 +46,7 @@ export interface DifferentialOptions {
   knownGap?: string;
 }
 
-export function makeJsdomWindow(body = "", url = "http://localhost/"): AnyWindow {
+export function makeJsdomWindow(body = '', url = 'http://localhost/'): AnyWindow {
   const dom = new JSDOM(`<!DOCTYPE html><html><head></head><body>${body}</body></html>`, {
     url,
     // Silence "Not implemented: HTMLFormElement.prototype.submit" and friends.
@@ -56,64 +56,64 @@ export function makeJsdomWindow(body = "", url = "http://localhost/"): AnyWindow
   return dom.window;
 }
 
-export function makeCtrlDomWindow(body = "", url = "http://localhost/"): AnyWindow {
+export function makeCtrlDomWindow(body = '', url = 'http://localhost/'): AnyWindow {
   if (ctrlDom === undefined) throw ctrlDomLoadError;
   const window = ctrlDom.createWindow({ url });
-  if (body !== "") window.document.body!.innerHTML = body;
+  if (body !== '') window.document.body!.innerHTML = body;
   return window;
 }
 
 /** Short, implementation-independent description of a node. */
 export function describeNode(node: AnyWindow): string {
-  if (node === null) return "null";
-  if (node === undefined) return "undefined";
+  if (node === null) return 'null';
+  if (node === undefined) return 'undefined';
   switch (node.nodeType) {
     case 1: {
       let s = String(node.localName);
-      if (node.id) s += "#" + node.id;
-      const name = node.getAttribute?.("name");
+      if (node.id) s += '#' + node.id;
+      const name = node.getAttribute?.('name');
       if (name) s += `[name=${name}]`;
       return s;
     }
     case 3:
       return `#text(${JSON.stringify(node.data)})`;
     case 8:
-      return "#comment";
+      return '#comment';
     case 9:
-      return "#document";
+      return '#document';
     case 11:
-      return "#fragment";
+      return '#fragment';
   }
   return `node(${node.nodeType})`;
 }
 
 function isNodeLike(v: unknown): boolean {
   return (
-    typeof v === "object" &&
+    typeof v === 'object' &&
     v !== null &&
-    typeof (v as { nodeType?: unknown }).nodeType === "number" &&
-    "nodeName" in (v as object)
+    typeof (v as { nodeType?: unknown }).nodeType === 'number' &&
+    'nodeName' in (v as object)
   );
 }
 
 /** Normalize an observation to JSON-comparable data. */
 export function normalize(value: unknown, depth = 0): unknown {
-  if (depth > 8) return "<depth>";
-  if (value === undefined) return "<undefined>";
-  if (value === null || typeof value === "string" || typeof value === "boolean") return value;
-  if (typeof value === "number") {
-    if (Number.isNaN(value)) return "<NaN>";
-    if (Object.is(value, -0)) return "<-0>";
-    if (!Number.isFinite(value)) return value > 0 ? "<Infinity>" : "<-Infinity>";
+  if (depth > 8) return '<depth>';
+  if (value === undefined) return '<undefined>';
+  if (value === null || typeof value === 'string' || typeof value === 'boolean') return value;
+  if (typeof value === 'number') {
+    if (Number.isNaN(value)) return '<NaN>';
+    if (Object.is(value, -0)) return '<-0>';
+    if (!Number.isFinite(value)) return value > 0 ? '<Infinity>' : '<-Infinity>';
     return value;
   }
-  if (typeof value === "bigint") return `<bigint ${value}>`;
-  if (typeof value === "function") return "<function>";
-  if (typeof value === "symbol") return `<${String(value)}>`;
+  if (typeof value === 'bigint') return `<bigint ${value}>`;
+  if (typeof value === 'function') return '<function>';
+  if (typeof value === 'symbol') return `<${String(value)}>`;
   if (isNodeLike(value)) return `<${describeNode(value)}>`;
-  if (value instanceof Date || Object.prototype.toString.call(value) === "[object Date]") {
+  if (value instanceof Date || Object.prototype.toString.call(value) === '[object Date]') {
     const t = (value as Date).getTime();
-    return Number.isNaN(t) ? "<Invalid Date>" : `<Date ${new Date(t).toISOString()}>`;
+    return Number.isNaN(t) ? '<Invalid Date>' : `<Date ${new Date(t).toISOString()}>`;
   }
   if (Array.isArray(value)) return value.map((v) => normalize(v, depth + 1));
   const out: Record<string, unknown> = {};
@@ -138,7 +138,7 @@ export function observe(scenario: Scenario, window: AnyWindow): unknown {
  * `COMPAT_ORACLE=1` runs only the jsdom side and prints each observation, for reviewing new
  * scenarios (a scenario that throws on jsdom is usually a bug in the scenario).
  */
-const ORACLE_ONLY = process.env.COMPAT_ORACLE === "1";
+const ORACLE_ONLY = process.env.COMPAT_ORACLE === '1';
 
 function expectedObservation(scenario: Scenario, options: DifferentialOptions): unknown {
   if (options.jsdomDeviation) return normalize(options.jsdomDeviation.expected);
@@ -190,9 +190,9 @@ export async function observeAsync(scenario: AsyncScenario, window: AnyWindow): 
 export function differentialAsync(
   name: string,
   scenario: AsyncScenario,
-  options: Omit<DifferentialOptions, "jsdomDeviation"> & { url?: string | (() => string) } = {},
+  options: Omit<DifferentialOptions, 'jsdomDeviation'> & { url?: string | (() => string) } = {},
 ): void {
-  const url = () => (typeof options.url === "function" ? options.url() : (options.url ?? "http://localhost/"));
+  const url = () => (typeof options.url === 'function' ? options.url() : (options.url ?? 'http://localhost/'));
   const expected = async () => {
     const observed = await observeAsync(scenario, makeJsdomWindow(options.body, url()));
     return options.jsdomFix ? normalize(options.jsdomFix.fix(structuredClone(observed))) : observed;
@@ -243,7 +243,7 @@ export function recordEvents(
       type,
       (event: AnyWindow) => {
         let entry = `${event.type}@${describeNode(event.target)}`;
-        if (extra) entry += " " + extra(event);
+        if (extra) entry += ' ' + extra(event);
         log.push(entry);
       },
       true,

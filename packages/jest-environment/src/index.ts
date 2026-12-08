@@ -20,21 +20,21 @@
 // `@ctrl/dom/internal` to tiny CommonJS shims (src/shims/*.cjs) that do the same. Every module in
 // the test registry therefore sees the same instance as the environment.
 
-import { constants as vmConstants, createContext, type Context } from "node:vm";
-import type { EnvironmentContext, JestEnvironment, JestEnvironmentConfig } from "@jest/environment";
-import { LegacyFakeTimers, ModernFakeTimers } from "@jest/fake-timers";
-import type { Circus, Global } from "@jest/types";
-import { ModuleMocker } from "jest-mock";
-import { installCommonGlobals } from "jest-util";
-import * as dom from "@ctrl/dom";
-import * as internal from "@ctrl/dom/internal";
-import type { CompatProfile, Window, WindowOptions } from "@ctrl/dom";
-import { failureSnapshotHandler } from "./failure-snapshot.ts";
+import { constants as vmConstants, createContext, type Context } from 'node:vm';
+import type { EnvironmentContext, JestEnvironment, JestEnvironmentConfig } from '@jest/environment';
+import { LegacyFakeTimers, ModernFakeTimers } from '@jest/fake-timers';
+import type { Circus, Global } from '@jest/types';
+import { ModuleMocker } from 'jest-mock';
+import { installCommonGlobals } from 'jest-util';
+import * as dom from '@ctrl/dom';
+import * as internal from '@ctrl/dom/internal';
+import type { CompatProfile, Window, WindowOptions } from '@ctrl/dom';
+import { failureSnapshotHandler } from './failure-snapshot.ts';
 
 /** The vm-global key the bridges and shims read. */
 export const CTRL_DOM_MODULES: typeof internal.DOM_MODULES = internal.DOM_MODULES;
 
-export interface CtrlDomTestEnvironmentOptions extends Omit<WindowOptions, "shareStorageWith"> {
+export interface CtrlDomTestEnvironmentOptions extends Omit<WindowOptions, 'shareStorageWith'> {
   customExportConditions?: string[];
   /**
    * Keep Node's `fetch`, `Request` and `Response` on the test global. Off by default:
@@ -74,22 +74,22 @@ export interface CtrlDomDom {
 
 // Node globals jest-environment-jsdom does not have and whose mere presence changes what
 // libraries do (feature detection). See docs/deviations.md for the full audit.
-const JSDOM_ABSENT_GLOBALS = new Set(["fetch", "Request", "Response"]);
+const JSDOM_ABSENT_GLOBALS = new Set(['fetch', 'Request', 'Response']);
 
 // The Node globals jest-environment-node copies onto the test global (same deny list; Buffer,
 // ArrayBuffer and Uint8Array are set explicitly below). localStorage/sessionStorage are the
 // window's. Computed once per worker.
 const NODE_GLOBAL_DENY = new Set([
-  "GLOBAL",
-  "root",
-  "global",
-  "globalThis",
-  "Buffer",
-  "ArrayBuffer",
-  "Uint8Array",
-  "jest-symbol-do-not-touch",
-  "localStorage",
-  "sessionStorage",
+  'GLOBAL',
+  'root',
+  'global',
+  'globalThis',
+  'Buffer',
+  'ArrayBuffer',
+  'Uint8Array',
+  'jest-symbol-do-not-touch',
+  'localStorage',
+  'sessionStorage',
 ]);
 
 // Node 26 defines these as lazy data properties: reading their value or descriptor builds them
@@ -97,53 +97,53 @@ const NODE_GLOBAL_DENY = new Set([
 // perf_hooks ~11). All share one shape (writable, configurable, non-enumerable; only fetch is
 // enumerable), so they are installed as lazy getters without ever reading them until a test does.
 // EventSource exists only behind --experimental-eventsource.
-const LAZY_NODE_GLOBALS = new Map<string, boolean>([["fetch", true]]);
+const LAZY_NODE_GLOBALS = new Map<string, boolean>([['fetch', true]]);
 for (const name of [
-  "Request",
-  "Response",
-  "Headers",
-  "FormData",
-  "WebSocket",
-  "EventSource",
-  "MessageEvent",
-  "CloseEvent",
-  "ErrorEvent",
-  "ReadableStream",
-  "ReadableStreamDefaultReader",
-  "ReadableStreamBYOBReader",
-  "ReadableStreamBYOBRequest",
-  "ReadableByteStreamController",
-  "ReadableStreamDefaultController",
-  "TransformStream",
-  "TransformStreamDefaultController",
-  "WritableStream",
-  "WritableStreamDefaultWriter",
-  "WritableStreamDefaultController",
-  "ByteLengthQueuingStrategy",
-  "CountQueuingStrategy",
-  "TextEncoderStream",
-  "TextDecoderStream",
-  "CompressionStream",
-  "DecompressionStream",
-  "Crypto",
-  "CryptoKey",
-  "SubtleCrypto",
-  "MessageChannel",
-  "MessagePort",
-  "BroadcastChannel",
-  "Performance",
-  "PerformanceEntry",
-  "PerformanceMark",
-  "PerformanceMeasure",
-  "PerformanceObserver",
-  "PerformanceObserverEntryList",
-  "PerformanceResourceTiming",
-  "Storage",
-  "Navigator",
-  "QuotaExceededError",
-  "File",
-  "AbortController",
-  "AbortSignal",
+  'Request',
+  'Response',
+  'Headers',
+  'FormData',
+  'WebSocket',
+  'EventSource',
+  'MessageEvent',
+  'CloseEvent',
+  'ErrorEvent',
+  'ReadableStream',
+  'ReadableStreamDefaultReader',
+  'ReadableStreamBYOBReader',
+  'ReadableStreamBYOBRequest',
+  'ReadableByteStreamController',
+  'ReadableStreamDefaultController',
+  'TransformStream',
+  'TransformStreamDefaultController',
+  'WritableStream',
+  'WritableStreamDefaultWriter',
+  'WritableStreamDefaultController',
+  'ByteLengthQueuingStrategy',
+  'CountQueuingStrategy',
+  'TextEncoderStream',
+  'TextDecoderStream',
+  'CompressionStream',
+  'DecompressionStream',
+  'Crypto',
+  'CryptoKey',
+  'SubtleCrypto',
+  'MessageChannel',
+  'MessagePort',
+  'BroadcastChannel',
+  'Performance',
+  'PerformanceEntry',
+  'PerformanceMark',
+  'PerformanceMeasure',
+  'PerformanceObserver',
+  'PerformanceObserverEntryList',
+  'PerformanceResourceTiming',
+  'Storage',
+  'Navigator',
+  'QuotaExceededError',
+  'File',
+  'AbortController',
+  'AbortSignal',
 ]) {
   LAZY_NODE_GLOBALS.set(name, false);
 }
@@ -211,7 +211,7 @@ function installNodeGlobals(global: Record<string, unknown>, includeFetch: boole
 }
 
 /** Same default URL as jest-environment-jsdom. */
-const DEFAULT_URL = "http://localhost/";
+const DEFAULT_URL = 'http://localhost/';
 
 /**
  * jsdom's "Not implemented" diagnostics (navigation, window.alert, form submission, ...; only
@@ -225,7 +225,7 @@ const DEFAULT_URL = "http://localhost/";
 function forwardNotImplemented(global: Record<PropertyKey, unknown>): (error: Error, compat: string) => void {
   return (error, compat) => {
     const console = global.console as Console;
-    if (compat !== "jsdom-26") console.error(error.message);
+    if (compat !== 'jsdom-26') console.error(error.message);
     console.error(error);
   };
 }
@@ -237,7 +237,7 @@ function createDom(window: Window): CtrlDomDom {
       // jsdom: "windowTop" overrides window.top; "url" replaces the document URL (no
       // navigation, no history entry, no events). Only the URL is supported here.
       if (settings.windowTop !== undefined)
-        throw new TypeError("@ctrl/dom-jest-environment: dom.reconfigure() does not support windowTop");
+        throw new TypeError('@ctrl/dom-jest-environment: dom.reconfigure() does not support windowTop');
       if (settings.url === undefined) return;
       const url = URL.parse(String(settings.url));
       if (url === null) throw new TypeError(`Could not parse "${settings.url}" as a URL`);
@@ -268,7 +268,7 @@ export default class CtrlDomEnvironment implements JestEnvironment<number> {
     const { customExportConditions, nodeFetch, timeSkip, ...windowOptions } = (projectConfig.testEnvironmentOptions ??
       {}) as CtrlDomTestEnvironmentOptions;
     // Resolve packages' "browser" builds, like jest-environment-jsdom.
-    this.customExportConditions = customExportConditions ?? ["browser"];
+    this.customExportConditions = customExportConditions ?? ['browser'];
 
     // https://nodejs.org/api/vm.html#vmconstantsdont_contextify: the returned object is the new
     // realm's own global object, usable wherever a contextified object is (Script#runInContext).
@@ -279,16 +279,16 @@ export default class CtrlDomEnvironment implements JestEnvironment<number> {
     installNodeGlobals(global as Record<string, unknown>, nodeFetch === true);
     installCommonGlobals(this.global as unknown as typeof globalThis, projectConfig.globals);
     const realmSymbol = global.Symbol as SymbolConstructor & { asyncDispose?: symbol; dispose?: symbol };
-    if (!("asyncDispose" in realmSymbol)) {
-      Object.defineProperty(realmSymbol, "asyncDispose", { value: Symbol.for("nodejs.asyncDispose") });
-      Object.defineProperty(realmSymbol, "dispose", { value: Symbol.for("nodejs.dispose") });
+    if (!('asyncDispose' in realmSymbol)) {
+      Object.defineProperty(realmSymbol, 'asyncDispose', { value: Symbol.for('nodejs.asyncDispose') });
+      Object.defineProperty(realmSymbol, 'dispose', { value: Symbol.for('nodejs.dispose') });
     }
     // Node's error-message stack size is limited at 10; more is useful when a test fails.
     (global.Error as ErrorConstructor).stackTraceLimit = 100;
 
     const window = dom.createWindow({
       ...windowOptions,
-      compat: windowOptions.compat ?? "jsdom-26",
+      compat: windowOptions.compat ?? 'jsdom-26',
       url: windowOptions.url ?? DEFAULT_URL,
     });
     this.ctrlDomWindow = window;

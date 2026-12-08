@@ -1,0 +1,95 @@
+/**
+ * Clipboard API — The cut action: https://w3c.github.io/clipboard-apis/#the-cut-action
+ * HTML Standard — The label element: https://html.spec.whatwg.org/#the-label-element
+ * Pointer Events — The pointermove event: https://w3c.github.io/pointerevents/#the-pointermove-event
+ * UI Events — mousemove: https://w3c.github.io/uievents/#event-type-mousemove
+ */
+import {createWindow, HTMLElement, type CustomElementRegistry} from '@ctrl/dom'
+import {beforeEach, describe, expect, test} from 'vitest'
+import type {
+  Document,
+  Event,
+  EventTarget,
+  HTMLInputElement,
+  HTMLLabelElement,
+  MouseEvent,
+} from '../../../src/user-event/dom-types.ts'
+import {
+  createConfig,
+  createInstance,
+} from '../../../src/user-event/setup/setup.ts'
+
+let window: ReturnType<typeof createWindow>
+let document: Document
+let user: ReturnType<typeof createInstance>['api']
+
+beforeEach(() => {
+  window = createWindow()
+  document = window.document as unknown as Document
+  user = createInstance(createConfig({document, writeToClipboard: false})).api
+  return () => window.close()
+})
+
+describe('The cut action — https://w3c.github.io/clipboard-apis/#the-cut-action', () => {
+  test('removes the selected text from an editable input', async () => {
+    document.body.innerHTML = '<input value="foo bar baz">'
+    const input = document.querySelector<HTMLInputElement>('input')!
+    input.focus()
+    input.setSelectionRange(4, 7)
+
+    await user.cut()
+
+    expect(input.value).toBe('foo  baz')
+  })
+})
+
+describe('The label element — https://html.spec.whatwg.org/#the-label-element', () => {
+  test('clicking a label forwards a click to its nested focusable form-associated custom element', async () => {
+    const customElements = window.customElements as CustomElementRegistry
+    customElements.define(
+      'focusable-control',
+      class extends HTMLElement {
+        static formAssociated = true
+      },
+    )
+    document.body.innerHTML =
+      '<label>Control<focusable-control tabindex="0"></focusable-control></label>'
+    const label = document.querySelector<HTMLLabelElement>('label')!
+    const control = document.querySelector('focusable-control')!
+    const targets: Array<EventTarget | null> = []
+    label.addEventListener('click', (event: Event) =>
+      targets.push(event.target),
+    )
+    expect(label.control).toBe(control)
+
+    await user.click(label)
+
+    expect(targets).toEqual([label, control])
+  })
+})
+
+describe('pointermove and mousemove — https://w3c.github.io/pointerevents/#the-pointermove-event and https://w3c.github.io/uievents/#event-type-mousemove', () => {
+  test('dispatches move events at the changed coordinates during a drag', async () => {
+    document.body.innerHTML = '<div></div>'
+    const target = document.querySelector('div')!
+    const moves: Array<[string, number, number]> = []
+    for (const type of ['pointermove', 'mousemove']) {
+      target.addEventListener(type, (event: MouseEvent) => {
+        const {clientX, clientY} = event
+        moves.push([type, clientX, clientY])
+      })
+    }
+
+    await user.pointer([
+      {keys: '[MouseLeft>]', target, coords: {clientX: 0, clientY: 0}},
+      {target, coords: {clientX: 0, clientY: 0}},
+      {target, coords: {clientX: 10, clientY: 0}},
+      '[/MouseLeft]',
+    ])
+
+    expect(moves).toEqual([
+      ['pointermove', 10, 0],
+      ['mousemove', 10, 0],
+    ])
+  })
+})

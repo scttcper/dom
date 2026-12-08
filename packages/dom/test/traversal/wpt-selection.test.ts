@@ -15,19 +15,19 @@
  * editing and execCommand, text-control selectionchange (forms area), document.open(),
  * user-select / rendered-text toString, and the shadow-dom/ composed-range tests.
  */
-import { describe } from "vitest";
-import { defineWPTDirectory } from "../wpt/harness.ts";
+import { describe } from 'vitest';
+import { defineWPTDirectory } from '../wpt/harness.ts';
 
-describe("Selection API — https://w3c.github.io/selection-api/#selection-interface", () => {
-  const reftest = "The WPT harness does not compare rendered output";
+describe('Selection API — https://w3c.github.io/selection-api/#selection-interface', () => {
+  const reftest = 'The WPT harness does not compare rendered output';
   defineWPTDirectory(
-    "selection",
+    'selection',
     {},
     {
-      "collapse-common-ancestor-1.html": reftest,
-      "collapse-common-ancestor-2.html": reftest,
-      "collapse-common-ancestor-3.html": reftest,
-      "collapse-common-ancestor-ref.html": reftest,
+      'collapse-common-ancestor-1.html': reftest,
+      'collapse-common-ancestor-2.html': reftest,
+      'collapse-common-ancestor-3.html': reftest,
+      'collapse-common-ancestor-ref.html': reftest,
     },
   );
 });

@@ -7,13 +7,13 @@
  *   - NodeFilter: https://dom.spec.whatwg.org/#interface-nodefilter
  * Original tests: https://github.com/web-platform-tests/wpt/tree/master/dom/traversal
  */
-import { defineWPTDirectory } from "../wpt/harness.ts";
+import { defineWPTDirectory } from '../wpt/harness.ts';
 
 defineWPTDirectory(
-  "dom/traversal",
+  'dom/traversal',
   {
-    "TreeWalker-acceptNode-filter-cross-realm-null-browsing-context.html": "cross-realm filters need real iframes",
-    "TreeWalker-acceptNode-filter-cross-realm.html": "cross-realm filters need real iframes",
+    'TreeWalker-acceptNode-filter-cross-realm-null-browsing-context.html': 'cross-realm filters need real iframes',
+    'TreeWalker-acceptNode-filter-cross-realm.html': 'cross-realm filters need real iframes',
   },
   {},
 );

@@ -13,18 +13,18 @@
  *                              https://html.spec.whatwg.org/#backup-element-queue
  *   - ElementInternals:        https://html.spec.whatwg.org/#elementinternals
  */
-import { describe, expect, onTestFinished, test } from "vitest";
+import { describe, expect, onTestFinished, test } from 'vitest';
 import {
   differential,
   differentialAsync,
   makeCtrlDomWindow,
   makeJsdomWindow,
   type AnyWindow,
-} from "../../src/harness.ts";
+} from '../../src/harness.ts';
 
 const windows = [
-  ["ctrl-dom", makeCtrlDomWindow],
-  ["jsdom", makeJsdomWindow],
+  ['ctrl-dom', makeCtrlDomWindow],
+  ['jsdom', makeJsdomWindow],
 ] as const;
 
 function openWindow(makeWindow: () => AnyWindow): AnyWindow {
@@ -34,7 +34,7 @@ function openWindow(makeWindow: () => AnyWindow): AnyWindow {
 }
 
 /** Defines `name` with callbacks that log into `log`. */
-function logging(w: AnyWindow, name: string, log: string[], observed: string[] = ["a"]): void {
+function logging(w: AnyWindow, name: string, log: string[], observed: string[] = ['a']): void {
   w.customElements.define(
     name,
     class extends w.HTMLElement {
@@ -56,51 +56,51 @@ function logging(w: AnyWindow, name: string, log: string[], observed: string[] =
   );
 }
 
-describe("valid custom element names — https://html.spec.whatwg.org/#prod-potentialcustomelementname", () => {
-  describe.each(windows)("%s", (_name, makeWindow) => {
-    test.each(["x-a", "x-🙂", "x-é", "a-b-c", "x-", "x.y-z"])('define() accepts "%s"', (name) => {
+describe('valid custom element names — https://html.spec.whatwg.org/#prod-potentialcustomelementname', () => {
+  describe.each(windows)('%s', (_name, makeWindow) => {
+    test.each(['x-a', 'x-🙂', 'x-é', 'a-b-c', 'x-', 'x.y-z'])('define() accepts "%s"', (name) => {
       const w = openWindow(makeWindow);
       expect(() => w.customElements.define(name, class extends w.HTMLElement {})).not.toThrow();
     });
 
-    test.each(["X-a", "xa", "-x", "font-face", "missing-glyph", "1-x"])(
+    test.each(['X-a', 'xa', '-x', 'font-face', 'missing-glyph', '1-x'])(
       'define() rejects "%s" with SyntaxError',
       (name) => {
         const w = openWindow(makeWindow);
         expect(() => w.customElements.define(name, class extends w.HTMLElement {})).toThrow(
-          expect.objectContaining({ name: "SyntaxError" }),
+          expect.objectContaining({ name: 'SyntaxError' }),
         );
       },
     );
   });
 });
 
-describe("look up a custom element definition — https://html.spec.whatwg.org/#look-up-a-custom-element-definition", () => {
+describe('look up a custom element definition — https://html.spec.whatwg.org/#look-up-a-custom-element-definition', () => {
   differential(
-    "only the HTML namespace and an exact local name find a definition; customized built-ins need is=",
+    'only the HTML namespace and an exact local name find a definition; customized built-ins need is=',
     (w) => {
-      w.customElements.define("x-look", class extends w.HTMLElement {});
-      w.customElements.define("x-btn", class extends w.HTMLButtonElement {}, { extends: "button" });
+      w.customElements.define('x-look', class extends w.HTMLElement {});
+      w.customElements.define('x-btn', class extends w.HTMLButtonElement {}, { extends: 'button' });
       const ns = (n: string, local: string) => w.document.createElementNS(n, local).constructor.name;
       return [
-        w.document.createElement("x-look").constructor.name !== "HTMLElement",
-        ns("http://www.w3.org/1999/xhtml", "x-look") !== "HTMLElement",
-        ns("http://www.w3.org/2000/svg", "x-look"),
-        w.document.createElement("button", { is: "x-btn" }).constructor.name !== "HTMLButtonElement",
-        w.document.createElement("button").constructor.name,
-        w.document.createElement("x-btn").constructor.name,
+        w.document.createElement('x-look').constructor.name !== 'HTMLElement',
+        ns('http://www.w3.org/1999/xhtml', 'x-look') !== 'HTMLElement',
+        ns('http://www.w3.org/2000/svg', 'x-look'),
+        w.document.createElement('button', { is: 'x-btn' }).constructor.name !== 'HTMLButtonElement',
+        w.document.createElement('button').constructor.name,
+        w.document.createElement('x-btn').constructor.name,
       ];
     },
   );
 });
 
-describe("the construction stack — https://html.spec.whatwg.org/#concept-custom-element-definition-construction-stack", () => {
-  differential("upgrading: super() returns the element being upgraded; constructing twice throws", (w) => {
+describe('the construction stack — https://html.spec.whatwg.org/#concept-custom-element-definition-construction-stack', () => {
+  differential('upgrading: super() returns the element being upgraded; constructing twice throws', (w) => {
     w.document.body.innerHTML = `<x-up id=e></x-up>`;
-    const existing = w.document.getElementById("e");
+    const existing = w.document.getElementById('e');
     const log: unknown[] = [];
     w.customElements.define(
-      "x-up",
+      'x-up',
       class extends w.HTMLElement {
         // oxlint-disable-next-line constructor-super -- super() is called: its result is the element being upgraded
         constructor() {
@@ -108,7 +108,7 @@ describe("the construction stack — https://html.spec.whatwg.org/#concept-custo
           log.push(self === existing);
           try {
             new (this.constructor as AnyWindow)();
-            log.push("nested ok");
+            log.push('nested ok');
           } catch (e) {
             log.push((e as Error).name);
           }
@@ -119,47 +119,47 @@ describe("the construction stack — https://html.spec.whatwg.org/#concept-custo
   });
 
   differential(
-    "a constructor that returns a different object fails the upgrade and leaves the element undefined",
+    'a constructor that returns a different object fails the upgrade and leaves the element undefined',
     (w) => {
       w.document.body.innerHTML = `<x-bad id=e></x-bad>`;
       const errors: string[] = [];
-      w.addEventListener("error", (e: AnyWindow) => {
-        errors.push(e.error?.name ?? "error");
+      w.addEventListener('error', (e: AnyWindow) => {
+        errors.push(e.error?.name ?? 'error');
         e.preventDefault();
       });
       w.customElements.define(
-        "x-bad",
+        'x-bad',
         class extends w.HTMLElement {
           constructor() {
             super();
-            return w.document.createElement("div") as never;
+            return w.document.createElement('div') as never;
           }
         },
       );
-      const e = w.document.getElementById("e");
-      return [errors, e.matches(":defined"), e instanceof w.customElements.get("x-bad")];
+      const e = w.document.getElementById('e');
+      return [errors, e.matches(':defined'), e instanceof w.customElements.get('x-bad')];
     },
     {
       jsdomDeviation: {
-        expected: [["TypeError"], false, true],
-        spec: "https://html.spec.whatwg.org/#concept-upgrade-an-element (step 8 throws a TypeError; the catch step sets the custom element state to failed, which :defined does not match: https://html.spec.whatwg.org/#selector-defined)",
-        reason: "jsdom leaves the element matching :defined after the failed upgrade",
+        expected: [['TypeError'], false, true],
+        spec: 'https://html.spec.whatwg.org/#concept-upgrade-an-element (step 8 throws a TypeError; the catch step sets the custom element state to failed, which :defined does not match: https://html.spec.whatwg.org/#selector-defined)',
+        reason: 'jsdom leaves the element matching :defined after the failed upgrade',
       },
     },
   );
 });
 
-describe("custom element reactions — https://html.spec.whatwg.org/#custom-element-reaction-queue", () => {
+describe('custom element reactions — https://html.spec.whatwg.org/#custom-element-reaction-queue', () => {
   differential(
-    "reactions enqueued during one [CEReactions] call run before it returns, element by element in queue order (https://html.spec.whatwg.org/#current-element-queue)",
+    'reactions enqueued during one [CEReactions] call run before it returns, element by element in queue order (https://html.spec.whatwg.org/#current-element-queue)',
     (w) => {
       const log: string[] = [];
-      logging(w, "x-r", log);
-      const host = w.document.createElement("div");
+      logging(w, 'x-r', log);
+      const host = w.document.createElement('div');
       host.innerHTML = `<x-r id=one a=1></x-r><x-r id=two></x-r>`;
-      log.push("after innerHTML");
+      log.push('after innerHTML');
       w.document.body.appendChild(host);
-      log.push("after append");
+      log.push('after append');
       return log;
     },
   );
@@ -168,93 +168,93 @@ describe("custom element reactions — https://html.spec.whatwg.org/#custom-elem
     "a parent's connectedCallback can set an attribute that the child reports during upgrade (https://html.spec.whatwg.org/#concept-upgrade-an-element)",
     (w) => {
       const log: string[] = [];
-      logging(w, "x-o", log);
+      logging(w, 'x-o', log);
       w.customElements.define(
-        "x-p",
+        'x-p',
         class extends w.HTMLElement {
           connectedCallback(this: AnyWindow) {
-            log.push("connected p");
-            this.querySelector("x-o").setAttribute("a", "from-p");
-            log.push("p done");
+            log.push('connected p');
+            this.querySelector('x-o').setAttribute('a', 'from-p');
+            log.push('p done');
           }
         },
       );
       w.document.body.innerHTML = `<x-p><x-o id=o></x-o></x-p>`;
-      log.push("end");
+      log.push('end');
       return log;
     },
   );
 
-  differential("removing and re-inserting in one call queues disconnected then connected", (w) => {
+  differential('removing and re-inserting in one call queues disconnected then connected', (w) => {
     const log: string[] = [];
-    logging(w, "x-m", log);
+    logging(w, 'x-m', log);
     w.document.body.innerHTML = `<div id=a><x-m id=m></x-m></div><div id=b></div>`;
     log.length = 0;
-    w.document.getElementById("b").appendChild(w.document.getElementById("m"));
+    w.document.getElementById('b').appendChild(w.document.getElementById('m'));
     return log;
   });
 
   differentialAsync(
-    "reactions enqueued with no [CEReactions] scope run from the backup element queue in a microtask (https://html.spec.whatwg.org/#backup-element-queue)",
+    'reactions enqueued with no [CEReactions] scope run from the backup element queue in a microtask (https://html.spec.whatwg.org/#backup-element-queue)',
     async (w) => {
       const log: string[] = [];
       // A customized <details> observing `open`: the summary's activation behavior sets the
       // attribute from click(), which is not [CEReactions], so attributeChangedCallback waits for
       // the backup element queue's microtask.
       w.customElements.define(
-        "x-details",
+        'x-details',
         class extends w.HTMLDetailsElement {
-          static observedAttributes = ["open"];
+          static observedAttributes = ['open'];
           attributeChangedCallback(attr: string, old: string | null, value: string | null) {
             log.push(`attr ${attr} ${old}→${value}`);
           }
         },
-        { extends: "details" },
+        { extends: 'details' },
       );
       w.document.body.innerHTML = `<details is=x-details><summary id=s>s</summary></details>`;
-      w.document.getElementById("s").click();
-      log.push("after click");
+      w.document.getElementById('s').click();
+      log.push('after click');
       await Promise.resolve();
-      log.push("after microtask");
+      log.push('after microtask');
       return log;
     },
   );
 });
 
-describe("ElementInternals — https://html.spec.whatwg.org/#elementinternals", () => {
-  describe.each(windows)("%s", (_name, makeWindow) => {
-    test("attachInternals succeeds only once on an autonomous custom element", () => {
+describe('ElementInternals — https://html.spec.whatwg.org/#elementinternals', () => {
+  describe.each(windows)('%s', (_name, makeWindow) => {
+    test('attachInternals succeeds only once on an autonomous custom element', () => {
       const w = openWindow(makeWindow);
       class A extends w.HTMLElement {}
-      w.customElements.define("x-ai", A);
+      w.customElements.define('x-ai', A);
       const el = new A();
       expect(() => el.attachInternals()).not.toThrow();
-      expect(() => el.attachInternals()).toThrow(expect.objectContaining({ name: "NotSupportedError" }));
+      expect(() => el.attachInternals()).toThrow(expect.objectContaining({ name: 'NotSupportedError' }));
     });
 
-    test("attachInternals throws NotSupportedError when internals are disabled", () => {
+    test('attachInternals throws NotSupportedError when internals are disabled', () => {
       const w = openWindow(makeWindow);
       class D extends w.HTMLElement {
-        static disabledFeatures = ["internals"];
+        static disabledFeatures = ['internals'];
       }
-      w.customElements.define("x-ad", D);
+      w.customElements.define('x-ad', D);
       const el = new D();
-      expect(() => el.attachInternals()).toThrow(expect.objectContaining({ name: "NotSupportedError" }));
+      expect(() => el.attachInternals()).toThrow(expect.objectContaining({ name: 'NotSupportedError' }));
     });
 
-    test.each(["div", "x-undefined"])("attachInternals throws NotSupportedError on <%s>", (tag) => {
+    test.each(['div', 'x-undefined'])('attachInternals throws NotSupportedError on <%s>', (tag) => {
       const w = openWindow(makeWindow);
       const el = w.document.createElement(tag);
-      expect(() => el.attachInternals()).toThrow(expect.objectContaining({ name: "NotSupportedError" }));
+      expect(() => el.attachInternals()).toThrow(expect.objectContaining({ name: 'NotSupportedError' }));
     });
 
-    test("attachInternals throws NotSupportedError on a customized built-in button", () => {
+    test('attachInternals throws NotSupportedError on a customized built-in button', () => {
       const w = openWindow(makeWindow);
       class B extends w.HTMLButtonElement {}
-      w.customElements.define("x-button", B, { extends: "button" });
-      const button = w.document.createElement("button", { is: "x-button" });
+      w.customElements.define('x-button', B, { extends: 'button' });
+      const button = w.document.createElement('button', { is: 'x-button' });
       expect(button).toBeInstanceOf(B);
-      expect(() => button.attachInternals()).toThrow(expect.objectContaining({ name: "NotSupportedError" }));
+      expect(() => button.attachInternals()).toThrow(expect.objectContaining({ name: 'NotSupportedError' }));
     });
   });
 });

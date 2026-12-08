@@ -8,11 +8,11 @@
 // Exception: with `layout: "lite"` (docs/layout.md) css/resize-observer.ts registers
 // `resizeObserverHooks` and delivers ResizeObserver entries from layout-lite boxes.
 
-import type { Element } from "../nodes/Element.ts";
-import { layoutEnabled } from "../css/layout-mode.ts";
-import { $callback } from "../keys.ts";
-import { DOMRectReadOnly, type DOMRectInit } from "./geometry.ts";
-import { defineInterfaceShape, exposeMembers } from "../webidl-runtime.ts";
+import type { Element } from '../nodes/Element.ts';
+import { layoutEnabled } from '../css/layout-mode.ts';
+import { $callback } from '../keys.ts';
+import { DOMRectReadOnly, type DOMRectInit } from './geometry.ts';
+import { defineInterfaceShape, exposeMembers } from '../webidl-runtime.ts';
 
 type ResizeObserverCallback = (entries: unknown[], observer: ResizeObserver) => void;
 type IntersectionObserverCallback = (entries: unknown[], observer: IntersectionObserver) => void;
@@ -28,18 +28,18 @@ export class ResizeObserver {
   [$callback]: ResizeObserverCallback;
 
   constructor(callback: ResizeObserverCallback) {
-    if (typeof callback !== "function") {
+    if (typeof callback !== 'function') {
       throw new TypeError("Failed to construct 'ResizeObserver': parameter 1 is not of type 'ResizeObserverCallback'.");
     }
     this[$callback] = callback;
   }
 
   observe(target: Element, options?: { box?: string }): void {
-    if (target === null || typeof target !== "object") {
+    if (target === null || typeof target !== 'object') {
       throw new TypeError("Failed to execute 'observe' on 'ResizeObserver': parameter 1 is not of type 'Element'.");
     }
     const box = options?.box;
-    const observedBox = box === undefined ? "content-box" : String(box);
+    const observedBox = box === undefined ? 'content-box' : String(box);
     if (layoutEnabled) resizeObserverHooks.observe?.(this, target, observedBox);
   }
 
@@ -52,7 +52,7 @@ export class ResizeObserver {
   }
 
   get [Symbol.toStringTag](): string {
-    return "ResizeObserver";
+    return 'ResizeObserver';
   }
 }
 
@@ -70,14 +70,14 @@ export class IntersectionObserver {
   readonly thresholds: readonly number[];
 
   constructor(callback: IntersectionObserverCallback, options: IntersectionObserverInit = {}) {
-    if (typeof callback !== "function") {
+    if (typeof callback !== 'function') {
       throw new TypeError(
         "Failed to construct 'IntersectionObserver': parameter 1 is not of type 'IntersectionObserverCallback'.",
       );
     }
     this.root = options.root ?? null;
-    this.rootMargin = normalizeMargin(options.rootMargin ?? "0px");
-    this.scrollMargin = normalizeMargin(options.scrollMargin ?? "0px");
+    this.rootMargin = normalizeMargin(options.rootMargin ?? '0px');
+    this.scrollMargin = normalizeMargin(options.scrollMargin ?? '0px');
     const t = options.threshold ?? 0;
     const thresholds = (Array.isArray(t) ? t : [t]).map(Number);
     for (const n of thresholds) {
@@ -101,7 +101,7 @@ export class IntersectionObserver {
   }
 
   get [Symbol.toStringTag](): string {
-    return "IntersectionObserver";
+    return 'IntersectionObserver';
   }
 }
 
@@ -134,7 +134,7 @@ export class IntersectionObserverEntry {
   constructor(init: IntersectionObserverEntryInit) {
     // WebIDL dictionary conversion: members in lexicographic order, all required.
     const ctx = "Failed to construct 'IntersectionObserverEntry'";
-    if (init === null || init === undefined || typeof init !== "object") {
+    if (init === null || init === undefined || typeof init !== 'object') {
       throw new TypeError(`${ctx}: 1 argument required, but only 0 present.`);
     }
     const required = <T>(name: keyof IntersectionObserverEntryInit): T => {
@@ -145,20 +145,20 @@ export class IntersectionObserverEntry {
         );
       return v as T;
     };
-    this.#boundingClientRect = DOMRectReadOnly.fromRect(required<DOMRectInit>("boundingClientRect"));
-    this.#intersectionRatio = Number(required("intersectionRatio"));
-    this.#intersectionRect = DOMRectReadOnly.fromRect(required<DOMRectInit>("intersectionRect"));
-    this.#isIntersecting = Boolean(required("isIntersecting"));
-    const rootBounds = required<DOMRectInit | null>("rootBounds");
+    this.#boundingClientRect = DOMRectReadOnly.fromRect(required<DOMRectInit>('boundingClientRect'));
+    this.#intersectionRatio = Number(required('intersectionRatio'));
+    this.#intersectionRect = DOMRectReadOnly.fromRect(required<DOMRectInit>('intersectionRect'));
+    this.#isIntersecting = Boolean(required('isIntersecting'));
+    const rootBounds = required<DOMRectInit | null>('rootBounds');
     this.#rootBounds = rootBounds === null ? null : DOMRectReadOnly.fromRect(rootBounds);
-    const target = required<Element>("target");
-    if (typeof target !== "object" || (target as { nodeType?: unknown }).nodeType !== 1) {
+    const target = required<Element>('target');
+    if (typeof target !== 'object' || (target as { nodeType?: unknown }).nodeType !== 1) {
       throw new TypeError(
         `${ctx}: Failed to read the 'target' property from 'IntersectionObserverEntryInit': Failed to convert value to 'Element'.`,
       );
     }
     this.#target = target;
-    this.#time = Number(required("time"));
+    this.#time = Number(required('time'));
   }
 
   get time(): number {
@@ -190,16 +190,16 @@ defineInterfaceShape(IntersectionObserverEntry, { constructor: 1 });
 /** https://w3c.github.io/IntersectionObserver/#parse-a-margin (serialization: 4 lengths) */
 function normalizeMargin(margin: string): string {
   const parts = String(margin).trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) parts.push("0px");
+  if (parts.length === 0) parts.push('0px');
   for (const p of parts) {
-    if (!/^-?(\d+|\d*\.\d+)(px|%)$/.test(p) && p !== "0") {
+    if (!/^-?(\d+|\d*\.\d+)(px|%)$/.test(p) && p !== '0') {
       throw new DOMException(
         "Failed to construct 'IntersectionObserver': rootMargin must be specified in pixels or percent.",
-        "SyntaxError",
+        'SyntaxError',
       );
     }
   }
-  const px = parts.map((p) => (p === "0" ? "0px" : p));
+  const px = parts.map((p) => (p === '0' ? '0px' : p));
   const [top, right = top, bottom = top, left = right] = px;
   return `${top} ${right} ${bottom} ${left}`;
 }

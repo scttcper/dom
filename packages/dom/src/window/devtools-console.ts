@@ -10,19 +10,19 @@
 // So a window installed as a realm's global hides the two while no inspector is attached, and
 // puts them back when it is uninstalled. It has to happen before React is loaded.
 
-const DEVTOOLS_ONLY = ["createTask", "timeStamp"];
+const DEVTOOLS_ONLY = ['createTask', 'timeStamp'];
 
 /** Whether a debugger is, or was asked to be, attached to this process. */
 function inspectorActive(): boolean {
-  if (process.execArgv.some((arg) => arg.startsWith("--inspect"))) return true;
-  if (process.env.NODE_OPTIONS?.includes("--inspect")) return true;
+  if (process.execArgv.some((arg) => arg.startsWith('--inspect'))) return true;
+  if (process.env.NODE_OPTIONS?.includes('--inspect')) return true;
   // Opened from code (VS Code's auto attach preloads a script that does): then the module is
   // loaded. Asking the module itself would load it, 1 ms in every process.
   const loaded = (process as { moduleLoadList?: string[] }).moduleLoadList;
   return (
     loaded !== undefined &&
-    loaded.includes("NativeModule inspector") &&
-    process.getBuiltinModule("node:inspector").url() !== undefined
+    loaded.includes('NativeModule inspector') &&
+    process.getBuiltinModule('node:inspector').url() !== undefined
   );
 }
 

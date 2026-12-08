@@ -12,21 +12,21 @@
  *
  * Owner: html-forms (decide: jsdom's string for drop-in parity, or keep Chrome's and document it).
  */
-import { describe, expect, test } from "vitest";
-import { windows } from "./engines.ts";
+import { describe, expect, test } from 'vitest';
+import { windows } from './engines.ts';
 
-describe.each(["jsdom", "ctrl-dom"] as const)("%s", (engine) => {
+describe.each(['jsdom', 'ctrl-dom'] as const)('%s', (engine) => {
   test("validationMessage of an empty required input matches jsdom's 'Constraints not satisfied'", () => {
     const { document } = windows[engine]();
-    const input = document.createElement("input");
+    const input = document.createElement('input');
     input.required = true;
     document.body.append(input);
-    expect(input.validationMessage).toBe("Constraints not satisfied");
+    expect(input.validationMessage).toBe('Constraints not satisfied');
   });
 
-  test("validationMessage of an unchecked required radio group matches jsdom", () => {
+  test('validationMessage of an unchecked required radio group matches jsdom', () => {
     const { document } = windows[engine]();
     document.body.innerHTML = `<form><input type="radio" name="r" required><input type="radio" name="r"></form>`;
-    expect(document.querySelector("input")!.validationMessage).toBe("Constraints not satisfied");
+    expect(document.querySelector('input')!.validationMessage).toBe('Constraints not satisfied');
   });
 });

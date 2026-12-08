@@ -1,7 +1,6 @@
 {
   "name": "@ctrl/dom-jest-environment",
   "version": "0.0.0",
-  "private": true,
   "description": "Jest environment for @ctrl/dom, the fast DOM for testing React components (testEnvironment: \"@ctrl/dom-jest-environment\", or preset: \"@ctrl/dom\").",
   "keywords": [
     "jest",
@@ -24,6 +23,12 @@
   },
   "author": "Scott Cooper <scttcper@gmail.com>",
   "type": "module",
+  "files": [
+    "dist",
+    "README.md",
+    "NOTICE",
+    "LICENSE"
+  ],
   "exports": {
     ".": "./src/index.ts",
     "./jest-preset": "./jest-preset.cjs",
@@ -32,11 +37,22 @@
     "./shims/dom-internal": "./src/shims/dom-internal.cjs",
     "./package.json": "./package.json"
   },
+  "publishConfig": {
+    "access": "public",
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "./package.json": "./package.json"
+    }
+  },
   "engines": {
     "node": ">=26"
   },
   "dependencies": {
-    "@ctrl/dom": "workspace:*",
     "@jest/environment": "^30.0.0",
     "@jest/fake-timers": "^30.0.0",
     "@jest/types": "^30.0.0",
@@ -44,9 +60,11 @@
     "jest-util": "^30.0.0"
   },
   "peerDependencies": {
+    "@ctrl/dom": "^0.0.0",
     "jest": ">=30.0.0"
   },
   "devDependencies": {
+    "@ctrl/dom": "workspace:*",
     "@testing-library/dom": "10.4.2",
     "@testing-library/react": "16.3.3",
     "jest": "30.5.2",

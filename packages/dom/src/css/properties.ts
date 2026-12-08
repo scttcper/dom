@@ -4,12 +4,12 @@
 // https://drafts.csswg.org/cssom/#css-property-to-idl-attribute
 // https://drafts.csswg.org/css-cascade-5/#inheriting
 
-import { PROPERTY_TABLE_RAW } from "./data/properties.ts";
+import { PROPERTY_TABLE_RAW } from './data/properties.ts';
 
 let propertyTableCache: readonly string[] | null = null;
 /** Lazily splits PROPERTY_TABLE_RAW on first CSS property lookup (avoids ~3,300 string allocs at import). */
 export function propertyTable(): readonly string[] {
-  return (propertyTableCache ??= PROPERTY_TABLE_RAW.split("|"));
+  return (propertyTableCache ??= PROPERTY_TABLE_RAW.split('|'));
 }
 
 export class PropInfo {
@@ -33,31 +33,31 @@ export class PropInfo {
  * differs from what getComputedStyle reports (colors, zero lengths, keywords that compute).
  */
 const COMPUTED_INITIAL: Record<string, string> = {
-  color: "rgb(0, 0, 0)",
-  "background-color": "rgba(0, 0, 0, 0)",
-  "outline-color": "currentcolor",
-  "caret-color": "currentcolor",
-  "margin-top": "0px",
-  "margin-right": "0px",
-  "margin-bottom": "0px",
-  "margin-left": "0px",
-  "padding-top": "0px",
-  "padding-right": "0px",
-  "padding-bottom": "0px",
-  "padding-left": "0px",
-  "border-top-left-radius": "0px",
-  "border-top-right-radius": "0px",
-  "border-bottom-right-radius": "0px",
-  "border-bottom-left-radius": "0px",
-  "font-size": "16px",
-  "font-weight": "400",
-  "font-family": '"Times New Roman"',
-  "word-spacing": "0px",
-  "text-indent": "0px",
-  "outline-offset": "0px",
-  "border-image": "none",
-  "animation-duration": "0s",
-  "animation-delay": "0s",
+  color: 'rgb(0, 0, 0)',
+  'background-color': 'rgba(0, 0, 0, 0)',
+  'outline-color': 'currentcolor',
+  'caret-color': 'currentcolor',
+  'margin-top': '0px',
+  'margin-right': '0px',
+  'margin-bottom': '0px',
+  'margin-left': '0px',
+  'padding-top': '0px',
+  'padding-right': '0px',
+  'padding-bottom': '0px',
+  'padding-left': '0px',
+  'border-top-left-radius': '0px',
+  'border-top-right-radius': '0px',
+  'border-bottom-right-radius': '0px',
+  'border-bottom-left-radius': '0px',
+  'font-size': '16px',
+  'font-weight': '400',
+  'font-family': '"Times New Roman"',
+  'word-spacing': '0px',
+  'text-indent': '0px',
+  'outline-offset': '0px',
+  'border-image': 'none',
+  'animation-duration': '0s',
+  'animation-delay': '0s',
 };
 
 /**
@@ -83,8 +83,8 @@ function buildLegacyAliases(): Map<string, string> {
   for (let i = 0; i < table.length; i += 4) {
     const name = table[i];
     if (name.charCodeAt(0) !== 0x2d) break;
-    if (name === "-webkit-line-clamp") continue;
-    const target = name.startsWith("-webkit-mask-box-image") ? "mask-border" + name.slice(22) : name.slice(8);
+    if (name === '-webkit-line-clamp') continue;
+    const target = name.startsWith('-webkit-mask-box-image') ? 'mask-border' + name.slice(22) : name.slice(8);
     if (tableOffset(target) !== -1) map.set(name, target);
   }
   return map;
@@ -129,13 +129,13 @@ export function propertyInfo(name: string): PropInfo | undefined {
   const lh = table[i + 3];
   p = new PropInfo(
     name,
-    table[i + 1] === "1",
+    table[i + 1] === '1',
     COMPUTED_INITIAL[name] ?? table[i + 2],
-    lh === "" ? null : lh.split(" "),
+    lh === '' ? null : lh.split(' '),
   );
   // Legacy -webkit- aliases (https://compat.spec.whatwg.org/#css-simple-aliases) carry no data
   // of their own; borrow inheritance/initial values from the unprefixed property.
-  if (p.initial === "" && p.specLonghands === null && name.startsWith("-webkit-")) {
+  if (p.initial === '' && p.specLonghands === null && name.startsWith('-webkit-')) {
     const base = propertyInfo(name.slice(8));
     if (base !== undefined) {
       p.inherited = base.inherited;
@@ -182,7 +182,7 @@ export function computedPropertyNames(): readonly string[] {
   computedNames = [];
   for (let i = 0; i < table.length; i += 4) {
     const name = table[i];
-    if (name.charCodeAt(0) === 0x2d || table[i + 3] !== "") continue;
+    if (name.charCodeAt(0) === 0x2d || table[i + 3] !== '') continue;
     computedNames.push(name);
   }
   return computedNames;
@@ -194,11 +194,11 @@ export function computedPropertyNames(): readonly string[] {
  */
 export function cssPropertyToIDLAttribute(property: string, lowercaseFirst: boolean): string {
   if (lowercaseFirst && property.charCodeAt(0) === 0x2d) property = property.slice(1);
-  let out = "";
+  let out = '';
   let upper = false;
   for (let i = 0; i < property.length; i++) {
     const c = property[i];
-    if (c === "-") {
+    if (c === '-') {
       upper = true;
     } else if (upper) {
       upper = false;

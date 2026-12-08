@@ -7,33 +7,33 @@
 // (https://w3c.github.io/selection-api/#selectionchange-event), like jsdom; mutations of the
 // associated range itself do not schedule one.
 
-import type { Document } from "../nodes/Document.ts";
-import type { Node } from "../nodes/Node.ts";
-import type { NodeImpl } from "../nodes/NodeImpl.ts";
-import { shadowIncludingRoot, treeRoot } from "../nodes/traverse.ts";
-import { fireAnEvent } from "../events/fire.ts";
+import type { Document } from '../nodes/Document.ts';
+import type { Node } from '../nodes/Node.ts';
+import type { NodeImpl } from '../nodes/NodeImpl.ts';
+import { shadowIncludingRoot, treeRoot } from '../nodes/traverse.ts';
+import { fireAnEvent } from '../events/fire.ts';
 // A user agent task on Node's own timer, not the (possibly faked or spied-on) global one: like
 // jsdom's internal task queue, selectionchange tasks are invisible to fake timers and setTimeout
 // spies (user-event's "do not call setTimeout with delay `null`" relies on that).
-import { queueUserAgentTask } from "../window/clock.ts";
-import type { EventTarget } from "../events/EventTarget.ts";
-import { refileRange, retireLiveRange } from "./live.ts";
-import { Range, StaticRange, checkBoundary, compareBoundaryPoints, nodeLength, toNodeImpl } from "./Range.ts";
-import { $ec, $eo, $impl, $sc, $so } from "../keys.ts";
-import { setToStringTag } from "../webidl-runtime.ts";
-import { argumentsRequired } from "../webidl-runtime.ts";
+import { queueUserAgentTask } from '../window/clock.ts';
+import type { EventTarget } from '../events/EventTarget.ts';
+import { refileRange, retireLiveRange } from './live.ts';
+import { Range, StaticRange, checkBoundary, compareBoundaryPoints, nodeLength, toNodeImpl } from './Range.ts';
+import { $ec, $eo, $impl, $sc, $so } from '../keys.ts';
+import { setToStringTag } from '../webidl-runtime.ts';
+import { argumentsRequired } from '../webidl-runtime.ts';
 
 const DIR_NONE = 0;
 const DIR_FORWARDS = 1;
 const DIR_BACKWARDS = 2;
 
 function toImpl(node: unknown, method: string): NodeImpl {
-  return toNodeImpl(node, method, "Selection");
+  return toNodeImpl(node, method, 'Selection');
 }
 
 /** WebIDL: too few arguments for a non-optional parameter. */
 function arity(given: number, required: number, method: string): void {
-  if (given < required) argumentsRequired(method, "Selection", required, given);
+  if (given < required) argumentsRequired(method, 'Selection', required, given);
 }
 
 export class Selection {
@@ -117,7 +117,7 @@ export class Selection {
       const win = this.#doc.defaultView as unknown as { closed?: boolean } | null;
       if (win === null || win.closed === true) return;
       // 2. Fire an event named selectionchange at target (document: does not bubble, like jsdom).
-      fireAnEvent("selectionchange", this.#doc as unknown as EventTarget);
+      fireAnEvent('selectionchange', this.#doc as unknown as EventTarget);
     });
   }
 
@@ -156,14 +156,14 @@ export class Selection {
 
   get type(): string {
     const r = this.#range;
-    return r === null ? "None" : r.collapsed ? "Caret" : "Range";
+    return r === null ? 'None' : r.collapsed ? 'Caret' : 'Range';
   }
 
   /** https://w3c.github.io/selection-api/#dom-selection-direction */
   get direction(): string {
     const r = this.#range;
-    if (r === null || r.collapsed || this.#direction === DIR_NONE) return "none";
-    return this.#direction === DIR_BACKWARDS ? "backward" : "forward";
+    if (r === null || r.collapsed || this.#direction === DIR_NONE) return 'none';
+    return this.#direction === DIR_BACKWARDS ? 'backward' : 'forward';
   }
 
   /** https://w3c.github.io/selection-api/#dom-selection-getrangeat */
@@ -172,7 +172,7 @@ export class Selection {
     if (Number(index) !== 0 || r === null)
       throw new DOMException(
         `The index provided (${index}) is greater than or equal to the maximum bound (${this.rangeCount}).`,
-        "IndexSizeError",
+        'IndexSizeError',
       );
     this.#owned = false;
     return r;
@@ -180,7 +180,7 @@ export class Selection {
 
   /** https://w3c.github.io/selection-api/#dom-selection-addrange */
   addRange(range: Range): void {
-    arity(arguments.length, 1, "addRange");
+    arity(arguments.length, 1, 'addRange');
     if (!(range instanceof Range))
       throw new TypeError("Failed to execute 'addRange' on 'Selection': parameter 1 is not of type 'Range'.");
     if (range._treeRoot() !== this.#doc[$impl]) return;
@@ -190,10 +190,10 @@ export class Selection {
 
   /** https://w3c.github.io/selection-api/#dom-selection-removerange */
   removeRange(range: Range): void {
-    arity(arguments.length, 1, "removeRange");
+    arity(arguments.length, 1, 'removeRange');
     if (!(range instanceof Range))
       throw new TypeError("Failed to execute 'removeRange' on 'Selection': parameter 1 is not of type 'Range'.");
-    if (range !== this.#range) throw new DOMException("The given range isn't in document.", "NotFoundError");
+    if (range !== this.#range) throw new DOMException("The given range isn't in document.", 'NotFoundError');
     this.#set(null, DIR_NONE);
   }
 
@@ -207,13 +207,13 @@ export class Selection {
 
   /** https://w3c.github.io/selection-api/#dom-selection-collapse */
   collapse(node: Node | null, offset = 0): void {
-    arity(arguments.length, 1, "collapse");
+    arity(arguments.length, 1, 'collapse');
     // Step 1 (`Node?`: undefined is null, https://webidl.spec.whatwg.org/#js-to-nullable).
     if (node == null) {
       this.removeAllRanges();
       return;
     }
-    const n = toImpl(node, "collapse");
+    const n = toImpl(node, 'collapse');
     const o = Number(offset) >>> 0;
     checkBoundary(n, o);
     if (!this.#inDocument(n)) return;
@@ -221,30 +221,30 @@ export class Selection {
   }
 
   setPosition(node: Node | null, offset = 0): void {
-    arity(arguments.length, 1, "setPosition");
+    arity(arguments.length, 1, 'setPosition');
     this.collapse(node, offset);
   }
 
   collapseToStart(): void {
     const r = this.#range;
-    if (r === null) throw new DOMException("There is no selection to collapse.", "InvalidStateError");
+    if (r === null) throw new DOMException('There is no selection to collapse.', 'InvalidStateError');
     this.#setNewRange(r[$sc], r[$so], r[$sc], r[$so], DIR_FORWARDS);
   }
 
   collapseToEnd(): void {
     const r = this.#range;
-    if (r === null) throw new DOMException("There is no selection to collapse.", "InvalidStateError");
+    if (r === null) throw new DOMException('There is no selection to collapse.', 'InvalidStateError');
     this.#setNewRange(r[$ec], r[$eo], r[$ec], r[$eo], DIR_FORWARDS);
   }
 
   /** https://w3c.github.io/selection-api/#dom-selection-extend */
   extend(node: Node, offset = 0): void {
-    arity(arguments.length, 1, "extend");
-    const n = toImpl(node, "extend");
+    arity(arguments.length, 1, 'extend');
+    const n = toImpl(node, 'extend');
     const o = Number(offset) >>> 0;
     if (!this.#inDocument(n)) return;
     const r = this.#range;
-    if (r === null) throw new DOMException("This Selection object doesn't have any Ranges.", "InvalidStateError");
+    if (r === null) throw new DOMException("This Selection object doesn't have any Ranges.", 'InvalidStateError');
     checkBoundary(n, o);
     const anchorNode = this.#direction === DIR_BACKWARDS ? r[$ec] : r[$sc];
     const anchorOffset = this.#direction === DIR_BACKWARDS ? r[$eo] : r[$so];
@@ -259,9 +259,9 @@ export class Selection {
 
   /** https://w3c.github.io/selection-api/#dom-selection-setbaseandextent */
   setBaseAndExtent(anchorNode: Node, anchorOffset: number, focusNode: Node, focusOffset: number): void {
-    arity(arguments.length, 4, "setBaseAndExtent");
-    const a = toImpl(anchorNode, "setBaseAndExtent");
-    const f = toImpl(focusNode, "setBaseAndExtent");
+    arity(arguments.length, 4, 'setBaseAndExtent');
+    const a = toImpl(anchorNode, 'setBaseAndExtent');
+    const f = toImpl(focusNode, 'setBaseAndExtent');
     const ao = Number(anchorOffset) >>> 0;
     const fo = Number(focusOffset) >>> 0;
     checkBoundary(a, ao);
@@ -281,7 +281,7 @@ export class Selection {
 
   /** https://w3c.github.io/selection-api/#dom-selection-selectallchildren */
   selectAllChildren(node: Node): void {
-    const n = toImpl(node, "selectAllChildren");
+    const n = toImpl(node, 'selectAllChildren');
     // 1. If node is a DocumentType, throw an InvalidNodeTypeError.
     checkBoundary(n, 0);
     // 2. If node's root is not the document associated with this, return.
@@ -298,8 +298,8 @@ export class Selection {
 
   /** https://w3c.github.io/selection-api/#dom-selection-containsnode */
   containsNode(node: Node, allowPartialContainment = false): boolean {
-    arity(arguments.length, 1, "containsNode");
-    const n = toImpl(node, "containsNode");
+    arity(arguments.length, 1, 'containsNode');
+    const n = toImpl(node, 'containsNode');
     const r = this.#range;
     if (r === null || !this.#inDocument(n) || treeRoot(n) !== r._treeRoot()) return false;
     const len = nodeLength(n);
@@ -328,7 +328,7 @@ export class Selection {
 
   toString(): string {
     const r = this.#range;
-    return r === null ? "" : r.toString();
+    return r === null ? '' : r.toString();
   }
 }
 

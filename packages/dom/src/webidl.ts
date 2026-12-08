@@ -1,7 +1,7 @@
 // WebIDL dictionary and callback types used across the DOM. The packages compile WITHOUT
 // lib.dom.d.ts (we are the DOM), so these are declared here.
 
-import type { Event } from "./events/Event.ts";
+import type { Event } from './events/Event.ts';
 
 export interface EventListener {
   (event: Event): void;
@@ -34,9 +34,9 @@ export interface ElementCreationOptions {
 }
 
 export interface ShadowRootInit {
-  mode: "open" | "closed";
+  mode: 'open' | 'closed';
   delegatesFocus?: boolean;
-  slotAssignment?: "manual" | "named";
+  slotAssignment?: 'manual' | 'named';
   clonable?: boolean;
   serializable?: boolean;
 }

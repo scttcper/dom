@@ -16,12 +16,12 @@
  *       readonly attribute) — the deviation would be deliberate.
  * Owner: window (Navigator).
  */
-import { expect, test } from "vitest";
-import { differential } from "./engines.ts";
+import { expect, test } from 'vitest';
+import { differential } from './engines.ts';
 
-differential("Object.assign(navigator, {clipboard}) in strict mode", (make) => {
-  test("replaces navigator.clipboard", () => {
-    "use strict";
+differential('Object.assign(navigator, {clipboard}) in strict mode', (make) => {
+  test('replaces navigator.clipboard', () => {
+    'use strict';
     const window = make();
     const stub = { writeText: async () => {} };
     expect(() => Object.assign(window.navigator, { clipboard: stub })).not.toThrow();

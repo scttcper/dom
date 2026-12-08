@@ -7,24 +7,24 @@
 // Implemented once here and copied onto each including prototype with `install*`.
 // TypeScript sees them through interface merging (`export interface Element extends ParentNode {}`).
 
-import { DOCUMENT_FRAGMENT_NODE, DOCUMENT_NODE, ELEMENT_NODE } from "./constants.ts";
-import type { Document } from "./Document.ts";
-import type { Element } from "./Element.ts";
-import type { Node } from "./Node.ts";
-import type { NodeImpl } from "./NodeImpl.ts";
+import { DOCUMENT_FRAGMENT_NODE, DOCUMENT_NODE, ELEMENT_NODE } from './constants.ts';
+import type { Document } from './Document.ts';
+import type { Element } from './Element.ts';
+import type { Node } from './Node.ts';
+import type { NodeImpl } from './NodeImpl.ts';
 import {
   firstElementChild,
   lastElementChild,
   nextElementInTree,
   nextElementSibling,
   previousElementSibling,
-} from "./traverse.ts";
-import { move, preInsert, remove, replace, replaceAll, ensureReplaceAllValidity, tryAppendElements } from "./tree.ts";
-import { querySelector, querySelectorAll } from "../selectors/index.ts";
-import { HTMLCollection } from "../collections/HTMLCollection.ts";
-import type { NodeList } from "../collections/NodeList.ts";
-import { $children, $impl } from "../keys.ts";
-import { argumentsRequired } from "../webidl-runtime.ts";
+} from './traverse.ts';
+import { move, preInsert, remove, replace, replaceAll, ensureReplaceAllValidity, tryAppendElements } from './tree.ts';
+import { querySelector, querySelectorAll } from '../selectors/index.ts';
+import { HTMLCollection } from '../collections/HTMLCollection.ts';
+import type { NodeList } from '../collections/NodeList.ts';
+import { $children, $impl } from '../keys.ts';
+import { argumentsRequired } from '../webidl-runtime.ts';
 
 export interface ParentNode {
   readonly children: HTMLCollection;
@@ -84,13 +84,13 @@ function isParentNode(impl: NodeImpl | undefined): boolean {
 
 /** WebIDL `(Node or DOMString)`: anything that is not a Node is stringified. */
 function toNode(n: unknown, doc: Document): Node {
-  if (typeof n === "object" && n !== null && $impl in n) return n as Node;
+  if (typeof n === 'object' && n !== null && $impl in n) return n as Node;
   return doc.createTextNode(String(n));
 }
 
 /** WebIDL `Node` argument conversion. */
 function nodeArg(value: unknown, method: string, position: number, self: NodeImpl): NodeImpl {
-  if (typeof value === "object" && value !== null && $impl in value) return (value as Node)[$impl];
+  if (typeof value === 'object' && value !== null && $impl in value) return (value as Node)[$impl];
   throw new TypeError(
     `Failed to execute '${method}' on '${parentNodeInterface(self)}': parameter ${position} is not of type 'Node'.`,
   );
@@ -99,10 +99,10 @@ function nodeArg(value: unknown, method: string, position: number, self: NodeImp
 /** The interface name used in ParentNode error messages. */
 function parentNodeInterface(impl: NodeImpl): string {
   return impl.type === ELEMENT_NODE
-    ? "Element"
+    ? 'Element'
     : impl.type === DOCUMENT_FRAGMENT_NODE
-      ? "DocumentFragment"
-      : "Document";
+      ? 'DocumentFragment'
+      : 'Document';
 }
 
 function wrap(n: NodeImpl | null): Element | null {
@@ -153,22 +153,22 @@ const parentNode = {
   },
   // https://dom.spec.whatwg.org/#dom-parentnode-movebefore
   moveBefore(this: Node, node: Node, child: Node | null): void {
-    if (arguments.length < 2) argumentsRequired("moveBefore", parentNodeInterface(this[$impl]), 2, arguments.length);
-    const n = nodeArg(node, "moveBefore", 1, this[$impl]);
+    if (arguments.length < 2) argumentsRequired('moveBefore', parentNodeInterface(this[$impl]), 2, arguments.length);
+    const n = nodeArg(node, 'moveBefore', 1, this[$impl]);
     // Steps 1-2: referenceChild (`Node?`: undefined is null, https://webidl.spec.whatwg.org/#js-to-nullable).
-    let reference = child == null ? null : nodeArg(child, "moveBefore", 2, this[$impl]);
+    let reference = child == null ? null : nodeArg(child, 'moveBefore', 2, this[$impl]);
     if (reference === n) reference = n.next;
     // Step 3.
     move(n, this[$impl], reference);
   },
   // https://dom.spec.whatwg.org/#dom-parentnode-queryselector
   querySelector(this: Node, selectors: string): Element | null {
-    if (arguments.length === 0) argumentsRequired("querySelector", parentNodeInterface(this[$impl]), 1, 0);
+    if (arguments.length === 0) argumentsRequired('querySelector', parentNodeInterface(this[$impl]), 1, 0);
     return wrap(querySelector(this[$impl], String(selectors)));
   },
   // https://dom.spec.whatwg.org/#dom-parentnode-queryselectorall
   querySelectorAll(this: Node, selectors: string): NodeList {
-    if (arguments.length === 0) argumentsRequired("querySelectorAll", parentNodeInterface(this[$impl]), 1, 0);
+    if (arguments.length === 0) argumentsRequired('querySelectorAll', parentNodeInterface(this[$impl]), 1, 0);
     return querySelectorAll(this[$impl], String(selectors));
   },
 };
@@ -221,7 +221,7 @@ const nonElementParentNode = {
   getElementById(this: Node, elementId: string): Element | null {
     const impl = this[$impl];
     const id = String(elementId);
-    if (id === "") return null;
+    if (id === '') return null;
     if (impl.type !== DOCUMENT_FRAGMENT_NODE) return wrap((this as unknown as Document)._idLookup(id));
     for (let n = nextElementInTree(impl, impl); n !== null; n = nextElementInTree(n, impl)) {
       if (n.id === id) return n.node as Element;
@@ -232,11 +232,11 @@ const nonElementParentNode = {
 
 export function installParentNode(target: Ctor): void {
   define(target, parentNode);
-  addUnscopables(target, ["prepend", "append", "replaceChildren"]);
+  addUnscopables(target, ['prepend', 'append', 'replaceChildren']);
 }
 export function installChildNode(target: Ctor): void {
   define(target, childNode);
-  addUnscopables(target, ["before", "after", "replaceWith", "remove"]);
+  addUnscopables(target, ['before', 'after', 'replaceWith', 'remove']);
 }
 
 /** https://dom.spec.whatwg.org/#interface-childnode ([Unscopable] members). */

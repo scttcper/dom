@@ -7,12 +7,12 @@
 // `_attributeChangedSteps` must call `super.<hook>(...)` — HTMLElement uses them for custom
 // elements, popovers and the top layer. Set the matching F_*_HOOK flag in the constructor.
 
-import { installEventHandlers } from "../events/handlers.ts";
-import { Element } from "../nodes/Element.ts";
-import type { Document } from "../nodes/Document.ts";
-import type { NodeImpl } from "../nodes/NodeImpl.ts";
-import { asciiLowercase, removeAttribute, setAttribute } from "../nodes/attributes.ts";
-import { F_CONNECT_HOOK, F_CONTENTEDITABLE_ATTR, F_CUSTOM, F_FACE, HTML_NS } from "../nodes/constants.ts";
+import { installEventHandlers } from '../events/handlers.ts';
+import { Element } from '../nodes/Element.ts';
+import type { Document } from '../nodes/Document.ts';
+import type { NodeImpl } from '../nodes/NodeImpl.ts';
+import { asciiLowercase, removeAttribute, setAttribute } from '../nodes/attributes.ts';
+import { F_CONNECT_HOOK, F_CONTENTEDITABLE_ATTR, F_CUSTOM, F_FACE, HTML_NS } from '../nodes/constants.ts';
 import {
   faceStateMaybeChanged,
   internalsCheckValidity,
@@ -23,12 +23,12 @@ import {
   internalsValidationMessage,
   internalsValidity,
   internalsWillValidate,
-} from "./forms/face.ts";
-import type { ValidityState } from "./forms/validation.ts";
-import { T } from "../nodes/tags.ts";
-import { CSSStyleDeclaration } from "../css/CSSStyleDeclaration.ts";
-import { bool, contentAttr, defineAccessor, enumerated, str } from "./reflect.ts";
-import { deferCompatMember } from "../window/compat.ts";
+} from './forms/face.ts';
+import type { ValidityState } from './forms/validation.ts';
+import { T } from '../nodes/tags.ts';
+import { CSSStyleDeclaration } from '../css/CSSStyleDeclaration.ts';
+import { bool, contentAttr, defineAccessor, enumerated, str } from './reflect.ts';
+import { deferCompatMember } from '../window/compat.ts';
 import {
   ceAdopted,
   ceAttributeChanged,
@@ -40,14 +40,14 @@ import {
   initNewCustomElement,
   isValueOf,
   shadowDisabled,
-} from "./custom-elements.ts";
-import { activeElement, blurElement, defaultTabIndex, focusElement, tabIndexValue, documentHasFocus } from "./focus.ts";
-import { isEditable } from "./shared.ts";
-import { getInnerText, renderedTextFragment } from "./innerText.ts";
-import { ARIA_ELEMENT_REFS, ARIA_STRING_ATTRIBUTES } from "./aria-reflection.ts";
-import { fireSyntheticClick } from "./events.ts";
-import { clearParserAssociation, formOwner, isActuallyDisabled, parserAssociateForm } from "./forms/form-associated.ts";
-import { I_EMAIL, I_PASSWORD, I_URL, inputType } from "./forms/input-type.ts";
+} from './custom-elements.ts';
+import { activeElement, blurElement, defaultTabIndex, focusElement, tabIndexValue, documentHasFocus } from './focus.ts';
+import { isEditable } from './shared.ts';
+import { getInnerText, renderedTextFragment } from './innerText.ts';
+import { ARIA_ELEMENT_REFS, ARIA_STRING_ATTRIBUTES } from './aria-reflection.ts';
+import { fireSyntheticClick } from './events.ts';
+import { clearParserAssociation, formOwner, isActuallyDisabled, parserAssociateForm } from './forms/form-associated.ts';
+import { I_EMAIL, I_PASSWORD, I_URL, inputType } from './forms/input-type.ts';
 import {
   checkPopoverValidity,
   hidePopover,
@@ -57,9 +57,9 @@ import {
   showPopover,
   topLayerActive,
   topLayerRemovingSteps,
-} from "./top-layer.ts";
-import { ShadowRoot } from "../nodes/ShadowRoot.ts";
-import { Document as DocumentClass } from "../nodes/Document.ts";
+} from './top-layer.ts';
+import { ShadowRoot } from '../nodes/ShadowRoot.ts';
+import { Document as DocumentClass } from '../nodes/Document.ts';
 import {
   $availableToElementInternals,
   $customSeen,
@@ -69,7 +69,7 @@ import {
   $style,
   $target,
   $value,
-} from "../keys.ts";
+} from '../keys.ts';
 
 /** https://html.spec.whatwg.org/#click-in-progress-flag */
 const clickInProgress = new WeakSet<Element>();
@@ -139,10 +139,10 @@ export class HTMLElement extends Element {
     value: string | null,
     namespace: string | null,
   ): void {
-    if (localName === "popover" && namespace === null) popoverAttributeChanged(this[$impl], oldValue, value);
+    if (localName === 'popover' && namespace === null) popoverAttributeChanged(this[$impl], oldValue, value);
     if (this[$impl].doc[$customSeen] && definitionOf(this) !== undefined)
       ceAttributeChanged(this, localName, oldValue, value, namespace);
-    if ((this[$impl].flags & F_FACE) !== 0 && namespace === null && (localName === "form" || localName === "disabled"))
+    if ((this[$impl].flags & F_FACE) !== 0 && namespace === null && (localName === 'form' || localName === 'disabled'))
       faceStateMaybeChanged(this[$impl]);
   }
 
@@ -155,17 +155,17 @@ export class HTMLElement extends Element {
   /** https://html.spec.whatwg.org/#dom-translate */
   get translate(): boolean {
     for (let n: NodeImpl | null = this[$impl]; n !== null && n.type === 1; n = n.parent) {
-      const v = contentAttr(n, "translate");
+      const v = contentAttr(n, 'translate');
       if (v === null) continue;
       const k = asciiLowercase(v);
-      if (k === "" || k === "yes") return true;
-      if (k === "no") return false;
+      if (k === '' || k === 'yes') return true;
+      if (k === 'no') return false;
     }
     return true;
   }
 
   set translate(value: boolean) {
-    setAttribute(this[$impl], "translate", value ? "yes" : "no");
+    setAttribute(this[$impl], 'translate', value ? 'yes' : 'no');
   }
 
   /**
@@ -174,22 +174,22 @@ export class HTMLElement extends Element {
    * assert `panel.hidden === true`; docs/deviations.md). The setter follows the spec.
    */
   get hidden(): boolean | string {
-    return contentAttr(this[$impl], "hidden") !== null;
+    return contentAttr(this[$impl], 'hidden') !== null;
   }
 
   set hidden(value: boolean | string | number | null) {
-    if (typeof value === "string" && asciiLowercase(value) === "until-found")
-      setAttribute(this[$impl], "hidden", "until-found");
+    if (typeof value === 'string' && asciiLowercase(value) === 'until-found')
+      setAttribute(this[$impl], 'hidden', 'until-found');
     else if (
       value === false ||
-      value === "" ||
+      value === '' ||
       value === null ||
       value === undefined ||
       value === 0 ||
       Number.isNaN(value)
     )
-      removeAttribute(this[$impl], "hidden");
-    else setAttribute(this[$impl], "hidden", "");
+      removeAttribute(this[$impl], 'hidden');
+    else setAttribute(this[$impl], 'hidden', '');
   }
 
   /**
@@ -200,43 +200,43 @@ export class HTMLElement extends Element {
    * also pick the first one-code-point token of a list such as "s 0".
    */
   get accessKeyLabel(): string {
-    const v = contentAttr(this[$impl], "accesskey");
-    if (v === null) return "";
-    const key = v.replace(/^[\t\n\f\r ]+|[\t\n\f\r ]+$/g, "");
-    if (key === "" || key.length > 2 || (key.length === 2 && key.codePointAt(0)! <= 0xffff)) return "";
-    return "Alt+Shift+" + key.toUpperCase();
+    const v = contentAttr(this[$impl], 'accesskey');
+    if (v === null) return '';
+    const key = v.replace(/^[\t\n\f\r ]+|[\t\n\f\r ]+$/g, '');
+    if (key === '' || key.length > 2 || (key.length === 2 && key.codePointAt(0)! <= 0xffff)) return '';
+    return 'Alt+Shift+' + key.toUpperCase();
   }
 
   /** https://html.spec.whatwg.org/#dom-draggable */
   get draggable(): boolean {
-    const v = contentAttr(this[$impl], "draggable");
+    const v = contentAttr(this[$impl], 'draggable');
     if (v !== null) {
       const k = asciiLowercase(v);
-      if (k === "true") return true;
-      if (k === "false") return false;
+      if (k === 'true') return true;
+      if (k === 'false') return false;
     }
     const impl = this[$impl];
-    return impl.tag === T.img || (impl.tag === T.a && contentAttr(impl, "href") !== null);
+    return impl.tag === T.img || (impl.tag === T.a && contentAttr(impl, 'href') !== null);
   }
 
   set draggable(value: boolean) {
-    setAttribute(this[$impl], "draggable", value ? "true" : "false");
+    setAttribute(this[$impl], 'draggable', value ? 'true' : 'false');
   }
 
   /** https://html.spec.whatwg.org/#dom-spellcheck */
   get spellcheck(): boolean {
     for (let n: NodeImpl | null = this[$impl]; n !== null && n.type === 1; n = n.parent) {
-      const v = contentAttr(n, "spellcheck");
+      const v = contentAttr(n, 'spellcheck');
       if (v === null) continue;
       const k = asciiLowercase(v);
-      if (k === "" || k === "true") return true;
-      if (k === "false") return false;
+      if (k === '' || k === 'true') return true;
+      if (k === 'false') return false;
     }
     return true;
   }
 
   set spellcheck(value: boolean) {
-    setAttribute(this[$impl], "spellcheck", value ? "true" : "false");
+    setAttribute(this[$impl], 'spellcheck', value ? 'true' : 'false');
   }
 
   /** https://html.spec.whatwg.org/#dom-autocorrect — true iff the used autocorrection state is on. */
@@ -245,7 +245,7 @@ export class HTMLElement extends Element {
   }
 
   set autocorrect(value: boolean) {
-    setAttribute(this[$impl], "autocorrect", value ? "on" : "off");
+    setAttribute(this[$impl], 'autocorrect', value ? 'on' : 'off');
   }
 
   // --- editing ---------------------------------------------------------------------------
@@ -253,24 +253,24 @@ export class HTMLElement extends Element {
   /** https://html.spec.whatwg.org/#dom-contenteditable */
   get contentEditable(): string {
     const impl = this[$impl];
-    if ((impl.flags & F_CONTENTEDITABLE_ATTR) === 0) return "inherit";
-    const v = contentAttr(impl, "contenteditable");
-    if (v === null) return "inherit";
+    if ((impl.flags & F_CONTENTEDITABLE_ATTR) === 0) return 'inherit';
+    const v = contentAttr(impl, 'contenteditable');
+    if (v === null) return 'inherit';
     const k = asciiLowercase(v);
-    if (k === "" || k === "true") return "true";
-    if (k === "false") return "false";
-    if (k === "plaintext-only") return "plaintext-only";
-    return "inherit";
+    if (k === '' || k === 'true') return 'true';
+    if (k === 'false') return 'false';
+    if (k === 'plaintext-only') return 'plaintext-only';
+    return 'inherit';
   }
 
   set contentEditable(value: string) {
     const k = asciiLowercase(String(value));
-    if (k === "inherit") removeAttribute(this[$impl], "contenteditable");
-    else if (k === "true" || k === "false" || k === "plaintext-only") setAttribute(this[$impl], "contenteditable", k);
+    if (k === 'inherit') removeAttribute(this[$impl], 'contenteditable');
+    else if (k === 'true' || k === 'false' || k === 'plaintext-only') setAttribute(this[$impl], 'contenteditable', k);
     else
       throw new DOMException(
         `Failed to set the 'contentEditable' property on 'HTMLElement': The value provided ('${value}') is not one of 'true', 'false', 'plaintext-only', or 'inherit'.`,
-        "SyntaxError",
+        'SyntaxError',
       );
   }
 
@@ -291,8 +291,8 @@ export class HTMLElement extends Element {
   }
 
   set innerText(value: string) {
-    const v = value === null ? "" : String(value);
-    this._replaceAll(v === "" ? null : renderedTextFragment(v, this[$impl]));
+    const v = value === null ? '' : String(value);
+    this._replaceAll(v === '' ? null : renderedTextFragment(v, this[$impl]));
   }
 
   /** https://html.spec.whatwg.org/#dom-outertext */
@@ -302,12 +302,12 @@ export class HTMLElement extends Element {
 
   set outerText(value: string) {
     const parent = this.parentNode;
-    if (parent === null) throw new DOMException("The element has no parent.", "NoModificationAllowedError");
+    if (parent === null) throw new DOMException('The element has no parent.', 'NoModificationAllowedError');
     const prev = this.previousSibling;
     const next = this.nextSibling;
-    const v = value === null ? "" : String(value);
+    const v = value === null ? '' : String(value);
     const fragment = renderedTextFragment(v, this[$impl]);
-    if (!fragment.hasChildNodes()) fragment.appendChild(this[$impl].doc.createTextNode(""));
+    if (!fragment.hasChildNodes()) fragment.appendChild(this[$impl].doc.createTextNode(''));
     parent.replaceChild(fragment, this);
     // Merge adjacent text nodes at the edges (https://html.spec.whatwg.org/#merge-with-the-next-text-node).
     if (next !== null && next.nodeType === 3) mergeWithPrevious(next);
@@ -345,8 +345,8 @@ export class HTMLElement extends Element {
     // 1-4.
     let force: boolean | null = null;
     let source: NodeImpl | null = null;
-    if (typeof options === "boolean") force = options;
-    else if (options !== undefined && options !== null && typeof options === "object") {
+    if (typeof options === 'boolean') force = options;
+    else if (options !== undefined && options !== null && typeof options === 'object') {
       if (options.force !== undefined) force = Boolean(options.force);
       source = popoverSource(options);
     } else if (options !== undefined && options !== null) force = Boolean(options);
@@ -366,16 +366,16 @@ export class HTMLElement extends Element {
   attachInternals(): ElementInternals {
     if (isValueOf(this) !== null)
       throw new DOMException(
-        "Unable to attach ElementInternals to a customized built-in element.",
-        "NotSupportedError",
+        'Unable to attach ElementInternals to a customized built-in element.',
+        'NotSupportedError',
       );
     const def = definitionOf(this);
     if (def === undefined)
-      throw new DOMException("Unable to attach ElementInternals to non-custom elements.", "NotSupportedError");
+      throw new DOMException('Unable to attach ElementInternals to non-custom elements.', 'NotSupportedError');
     if (def.disableInternals)
-      throw new DOMException("ElementInternals is disabled by disabledFeature static field.", "NotSupportedError");
+      throw new DOMException('ElementInternals is disabled by disabledFeature static field.', 'NotSupportedError');
     if (attachedInternals.has(this))
-      throw new DOMException("ElementInternals for the specified element was already attached.", "NotSupportedError");
+      throw new DOMException('ElementInternals for the specified element was already attached.', 'NotSupportedError');
     const internals = new ElementInternals(this);
     attachedInternals.set(this, internals);
     return internals;
@@ -401,44 +401,44 @@ function inheritsAutocapitalizeAndAutocorrect(impl: NodeImpl): boolean {
 
 /** State of the autocapitalize content attribute ("" = default; invalid value default: sentences). */
 function autocapitalizeState(impl: NodeImpl): string {
-  const v = contentAttr(impl, "autocapitalize");
-  if (v === null) return "";
+  const v = contentAttr(impl, 'autocapitalize');
+  if (v === null) return '';
   switch (asciiLowercase(v)) {
-    case "":
-      return "";
-    case "off":
-    case "none":
-      return "none";
-    case "on":
-    case "sentences":
-      return "sentences";
-    case "words":
-      return "words";
-    case "characters":
-      return "characters";
+    case '':
+      return '';
+    case 'off':
+    case 'none':
+      return 'none';
+    case 'on':
+    case 'sentences':
+      return 'sentences';
+    case 'words':
+      return 'words';
+    case 'characters':
+      return 'characters';
   }
-  return "sentences";
+  return 'sentences';
 }
 
 /** https://html.spec.whatwg.org/#own-autocapitalization-hint */
 function ownAutocapitalizationHint(impl: NodeImpl): string {
   // 1. The element's own state, unless default.
   const state = autocapitalizeState(impl);
-  if (state !== "") return state;
+  if (state !== '') return state;
   // 2. An autocapitalize-and-autocorrect inheriting element uses its form owner's hint.
   if (inheritsAutocapitalizeAndAutocorrect(impl)) {
     const form = formOwner(impl);
     if (form !== null) return ownAutocapitalizationHint(form);
   }
   // 3. Default.
-  return "";
+  return '';
 }
 
 /** State of the autocorrect content attribute: 1 on, 0 off, -1 default (missing). Invalid → on. */
 function autocorrectState(impl: NodeImpl): number {
-  const v = contentAttr(impl, "autocorrect");
+  const v = contentAttr(impl, 'autocorrect');
   if (v === null) return -1;
-  return asciiLowercase(v) === "off" ? 0 : 1;
+  return asciiLowercase(v) === 'off' ? 0 : 1;
 }
 
 /** https://html.spec.whatwg.org/#used-autocorrection-state */
@@ -467,10 +467,10 @@ function usedAutocorrection(impl: NodeImpl): boolean {
  */
 function computedWritingSuggestions(impl: NodeImpl): boolean {
   for (let n: NodeImpl | null = impl; n !== null && n.type === 1; n = n.parent) {
-    const v = contentAttr(n, "writingsuggestions");
+    const v = contentAttr(n, 'writingsuggestions');
     if (v === null) continue;
     // Present: "false" is the false state; "", "true" and invalid values are the true state.
-    return asciiLowercase(v) !== "false";
+    return asciiLowercase(v) !== 'false';
   }
   return true;
 }
@@ -487,49 +487,49 @@ function mergeWithPrevious(text: {
 }
 
 // Reflected global attributes — https://html.spec.whatwg.org/#global-attributes
-str(HTMLElement, "title lang accessKey=accesskey");
+str(HTMLElement, 'title lang accessKey=accesskey');
 // https://html.spec.whatwg.org/#dom-inert — only in the "modern" compat profile (window/compat.ts),
 // like jsdom otherwise: libraries feature-detect `'inert' in HTMLElement.prototype` (React Aria's
 // ariaHideOutside, Radix's hideOthers) and then mark outside content `inert` instead of
 // `aria-hidden="true"`, which stock Testing Library's isInaccessible (dom-accessibility-api)
 // does not honor — getByRole would find elements behind an open modal or an active drag. The
 // `inert` content attribute keeps its effects in every profile (focus/hit testing, html/focus.ts).
-bool(HTMLElement, "inert");
-deferCompatMember(HTMLElement.prototype, "HTMLElement", "inert");
-enumerated(HTMLElement, "dir", { keywords: ["ltr", "rtl", "auto"] });
+bool(HTMLElement, 'inert');
+deferCompatMember(HTMLElement.prototype, 'HTMLElement', 'inert');
+enumerated(HTMLElement, 'dir', { keywords: ['ltr', 'rtl', 'auto'] });
 defineAccessor(
   HTMLElement,
-  "autocapitalize",
+  'autocapitalize',
   /** https://html.spec.whatwg.org/#dom-autocapitalize — the own autocapitalization hint ("" for default). */
   function () {
     return ownAutocapitalizationHint(this[$impl]);
   },
   function (v) {
-    setAttribute(this[$impl], "autocapitalize", String(v));
+    setAttribute(this[$impl], 'autocapitalize', String(v));
   },
 );
 defineAccessor(
   HTMLElement,
-  "writingSuggestions",
+  'writingSuggestions',
   /** https://html.spec.whatwg.org/#dom-writingsuggestions — "true"/"false" from the computed writing suggestions value. */
   function () {
-    return computedWritingSuggestions(this[$impl]) ? "true" : "false";
+    return computedWritingSuggestions(this[$impl]) ? 'true' : 'false';
   },
   function (v) {
-    setAttribute(this[$impl], "writingsuggestions", String(v));
+    setAttribute(this[$impl], 'writingsuggestions', String(v));
   },
 );
-enumerated(HTMLElement, "enterKeyHint=enterkeyhint", {
-  keywords: ["enter", "done", "go", "next", "previous", "search", "send"],
+enumerated(HTMLElement, 'enterKeyHint=enterkeyhint', {
+  keywords: ['enter', 'done', 'go', 'next', 'previous', 'search', 'send'],
 });
-enumerated(HTMLElement, "inputMode=inputmode", {
-  keywords: ["none", "text", "tel", "url", "email", "numeric", "decimal", "search"],
+enumerated(HTMLElement, 'inputMode=inputmode', {
+  keywords: ['none', 'text', 'tel', 'url', 'email', 'numeric', 'decimal', 'search'],
 });
-enumerated(HTMLElement, "popover", {
-  keywords: ["auto", "manual", "hint"],
+enumerated(HTMLElement, 'popover', {
+  keywords: ['auto', 'manual', 'hint'],
   missing: null,
-  invalid: "manual",
-  empty: "auto",
+  invalid: 'manual',
+  empty: 'auto',
 });
 
 // --- ElementInternals (minimal) -------------------------------------------------------------
@@ -551,7 +551,7 @@ export class ElementInternals {
   declare [$value]: unknown;
 
   constructor(target: HTMLElement) {
-    if (!(target instanceof HTMLElement) || attachedInternals.has(target)) throw new TypeError("Illegal constructor");
+    if (!(target instanceof HTMLElement) || attachedInternals.has(target)) throw new TypeError('Illegal constructor');
     this[$target] = target;
     this[$states] = null;
     this[$value] = null;
@@ -601,7 +601,7 @@ export class ElementInternals {
   }
 
   reportValidity(): boolean {
-    return internalsCheckValidity(this[$target][$impl], "reportValidity");
+    return internalsCheckValidity(this[$target][$impl], 'reportValidity');
   }
 }
 
@@ -610,8 +610,8 @@ export class ElementInternals {
 // (https://html.spec.whatwg.org/#accessibility-semantics). Kept off the instance so the
 // internals object has no enumerable string-keyed state.
 const internalsAria = new WeakMap<ElementInternals, Map<string, string>>();
-for (const item of ARIA_STRING_ATTRIBUTES.split(" ")) {
-  const eq = item.indexOf("=");
+for (const item of ARIA_STRING_ATTRIBUTES.split(' ')) {
+  const eq = item.indexOf('=');
   const name = eq === -1 ? item : item.slice(0, eq);
   const content = eq === -1 ? item : item.slice(eq + 1);
   Object.defineProperty(ElementInternals.prototype, name, {
@@ -674,7 +674,7 @@ for (const [name, , many] of ARIA_ELEMENT_REFS) {
       let refs: WeakRef<Element>[];
       if (!many) refs = [new WeakRef(toElement(v))];
       else {
-        if (typeof v !== "object" || typeof (v as Iterable<unknown>)[Symbol.iterator] !== "function") {
+        if (typeof v !== 'object' || typeof (v as Iterable<unknown>)[Symbol.iterator] !== 'function') {
           throw new TypeError(
             `Failed to set the '${name}' property on 'ElementInternals': The provided value cannot be converted to a sequence.`,
           );
@@ -697,45 +697,45 @@ export class CustomStateSet extends Set<string> {}
 
 type ElementCtor = { prototype: object };
 
-const NONCE = Symbol("nonce");
+const NONCE = Symbol('nonce');
 
 /** Installs nonce, autofocus, tabIndex, focus() and blur() (https://html.spec.whatwg.org/#htmlorsvgelement). */
 export function installHTMLOrSVGElement(C: ElementCtor): void {
-  installEventHandlers(C.prototype, "element"); // GlobalEventHandlers (events/handlers.ts)
+  installEventHandlers(C.prototype, 'element'); // GlobalEventHandlers (events/handlers.ts)
   // https://html.spec.whatwg.org/#dom-noncedelement-nonce — an internal slot, not reflection:
   // setting the IDL attribute does not touch the content attribute, while content attribute
   // changes update the slot (approximated by remembering the attribute value at set time).
   defineAccessor(
     C,
-    "nonce",
+    'nonce',
     function () {
       const slot = (this as unknown as Record<symbol, [string, string | null] | undefined>)[NONCE];
-      const current = contentAttr(this[$impl], "nonce");
+      const current = contentAttr(this[$impl], 'nonce');
       if (slot !== undefined && slot[1] === current) return slot[0];
-      return current ?? "";
+      return current ?? '';
     },
     function (v) {
       Object.defineProperty(this, NONCE, {
-        value: [String(v), contentAttr(this[$impl], "nonce")],
+        value: [String(v), contentAttr(this[$impl], 'nonce')],
         writable: true,
         configurable: true,
       });
     },
   );
-  bool(C, "autofocus");
+  bool(C, 'autofocus');
   defineAccessor(
     C,
-    "tabIndex",
+    'tabIndex',
     function () {
       const v = tabIndexValue(this[$impl]);
       return Number.isNaN(v) ? defaultTabIndex(this[$impl]) : v;
     },
     function (v) {
-      setAttribute(this[$impl], "tabindex", String(Number(v) | 0));
+      setAttribute(this[$impl], 'tabindex', String(Number(v) | 0));
     },
   );
   // ElementCSSInlineStyle (https://drafts.csswg.org/cssom/#elementcssinlinestyle): shared by HTML, SVG, MathML.
-  Object.defineProperty(C.prototype, "style", {
+  Object.defineProperty(C.prototype, 'style', {
     get(this: Element): CSSStyleDeclaration {
       return (this[$style] ??= new CSSStyleDeclaration(this));
     },
@@ -745,7 +745,7 @@ export function installHTMLOrSVGElement(C: ElementCtor): void {
     enumerable: true,
     configurable: true,
   });
-  Object.defineProperty(C.prototype, "focus", {
+  Object.defineProperty(C.prototype, 'focus', {
     /** https://html.spec.whatwg.org/#dom-focus */
     value: function focus(this: Element, options?: { preventScroll?: boolean; focusVisible?: boolean }): void {
       focusElement(this[$impl], options);
@@ -754,7 +754,7 @@ export function installHTMLOrSVGElement(C: ElementCtor): void {
     configurable: true,
     enumerable: true,
   });
-  Object.defineProperty(C.prototype, "blur", {
+  Object.defineProperty(C.prototype, 'blur', {
     /** https://html.spec.whatwg.org/#dom-blur */
     value: function blur(this: Element): void {
       blurElement(this[$impl]);
@@ -773,14 +773,14 @@ installHTMLOrSVGElement(HTMLElement);
 // Installed here (rather than in nodes/Document.ts) because focus is owned by src/html.
 
 for (const C of [DocumentClass, ShadowRoot]) {
-  if (!Object.hasOwn(C.prototype, "activeElement")) {
-    defineAccessor(C, "activeElement", function () {
+  if (!Object.hasOwn(C.prototype, 'activeElement')) {
+    defineAccessor(C, 'activeElement', function () {
       return activeElement(this[$impl]);
     });
   }
 }
-if (!Object.hasOwn(DocumentClass.prototype, "hasFocus")) {
-  Object.defineProperty(DocumentClass.prototype, "hasFocus", {
+if (!Object.hasOwn(DocumentClass.prototype, 'hasFocus')) {
+  Object.defineProperty(DocumentClass.prototype, 'hasFocus', {
     value: function hasFocus(this: Document): boolean {
       return documentHasFocus(this);
     },
@@ -792,7 +792,7 @@ if (!Object.hasOwn(DocumentClass.prototype, "hasFocus")) {
 
 /** ShowPopoverOptions / TogglePopoverOptions `source` (WebIDL `HTMLElement`: null and non-elements throw a TypeError). */
 function popoverSource(options: unknown): NodeImpl | null {
-  if (options === undefined || options === null || typeof options !== "object") return null;
+  if (options === undefined || options === null || typeof options !== 'object') return null;
   const source = (options as { source?: unknown }).source;
   if (source === undefined) return null;
   if (!(source instanceof HTMLElement))

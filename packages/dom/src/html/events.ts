@@ -7,13 +7,13 @@
 // place in src/html that constructs events. User-agent events are trusted (isTrusted = true);
 // `click()` is the synthetic, untrusted exception.
 
-import type { EventTarget } from "../events/EventTarget.ts";
-import { fireAnEvent, fireSyntheticPointerEvent } from "../events/fire.ts";
-import { FocusEvent } from "../events/UIEvents.ts";
-import { ToggleEvent } from "../events/events.ts";
-import type { NodeImpl } from "../nodes/NodeImpl.ts";
-import { currentWindowOrNull } from "../window/current.ts";
-import { $impl, $window } from "../keys.ts";
+import type { EventTarget } from '../events/EventTarget.ts';
+import { fireAnEvent, fireSyntheticPointerEvent } from '../events/fire.ts';
+import { FocusEvent } from '../events/UIEvents.ts';
+import { ToggleEvent } from '../events/events.ts';
+import type { NodeImpl } from '../nodes/NodeImpl.ts';
+import { currentWindowOrNull } from '../window/current.ts';
+import { $impl, $window } from '../keys.ts';
 
 /** https://dom.spec.whatwg.org/#concept-event-fire — returns false if canceled. */
 export function fireEvent(
@@ -64,7 +64,7 @@ export function fireToggleEvent(
  * trusted flag set (HTMLElement.click()). Activation behavior runs inside dispatch (src/events).
  */
 export function fireSyntheticClick(target: EventTarget): boolean {
-  return fireSyntheticPointerEvent("click", target, true);
+  return fireSyntheticPointerEvent('click', target, true);
 }
 
 /**
@@ -76,7 +76,7 @@ export function fireSyntheticClick(target: EventTarget): boolean {
  * <details> `toggle` fired. Documents without a browsing context use the current window.
  */
 function elementTaskWindow(element: NodeImpl | EventTarget) {
-  const impl = "doc" in element ? (element as NodeImpl) : (element as unknown as { [$impl]: NodeImpl })[$impl];
+  const impl = 'doc' in element ? (element as NodeImpl) : (element as unknown as { [$impl]: NodeImpl })[$impl];
   return impl.doc[$window] ?? currentWindowOrNull();
 }
 

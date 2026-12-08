@@ -4,13 +4,13 @@
 //
 // https://html.spec.whatwg.org/#the-document-object
 
-import { Document } from "../nodes/Document.ts";
-import type { Location } from "./Location.ts";
-import { documentParseHTMLUnsafe } from "./fallbacks.ts";
-import { isDesignModeEnabled, setDesignModeEnabled } from "../html/shared.ts";
-import { asciiLowercase } from "../nodes/attributes.ts";
-import type { Window } from "./Window.ts";
-import { $options, $url, $window } from "../keys.ts";
+import { Document } from '../nodes/Document.ts';
+import type { Location } from './Location.ts';
+import { documentParseHTMLUnsafe } from './fallbacks.ts';
+import { isDesignModeEnabled, setDesignModeEnabled } from '../html/shared.ts';
+import { asciiLowercase } from '../nodes/attributes.ts';
+import type { Window } from './Window.ts';
+import { $options, $url, $window } from '../keys.ts';
 
 function windowOf(doc: Document): Window | null {
   return doc[$window];
@@ -21,7 +21,7 @@ const members: PropertyDescriptorMap = {
   cookie: {
     get(this: Document): string {
       const win = windowOf(this);
-      return win === null ? "" : win._cookieStore.get(win[$url]);
+      return win === null ? '' : win._cookieStore.get(win[$url]);
     },
     set(this: Document, value: string) {
       const win = windowOf(this);
@@ -31,7 +31,7 @@ const members: PropertyDescriptorMap = {
   /** https://html.spec.whatwg.org/#dom-document-referrer */
   referrer: {
     get(this: Document): string {
-      return windowOf(this)?.[$options].referrer ?? "";
+      return windowOf(this)?.[$options].referrer ?? '';
     },
   },
   /**
@@ -46,13 +46,13 @@ const members: PropertyDescriptorMap = {
   /** https://html.spec.whatwg.org/#dom-document-readystate — documents are fully loaded. */
   readyState: {
     get(): string {
-      return "complete";
+      return 'complete';
     },
   },
   /** https://html.spec.whatwg.org/#dom-document-visibilitystate */
   visibilityState: {
     get(): string {
-      return "visible";
+      return 'visible';
     },
   },
   /** https://html.spec.whatwg.org/#dom-document-hidden */
@@ -75,28 +75,28 @@ const members: PropertyDescriptorMap = {
   lastModified: {
     get(): string {
       const d = new Date();
-      const p = (n: number) => String(n).padStart(2, "0");
+      const p = (n: number) => String(n).padStart(2, '0');
       return `${p(d.getMonth() + 1)}/${p(d.getDate())}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
     },
   },
   /** https://html.spec.whatwg.org/#dom-document-domain */
   domain: {
     get(this: Document): string {
-      return windowOf(this)?.[$url].hostname ?? "";
+      return windowOf(this)?.[$url].hostname ?? '';
     },
     set() {},
   },
   /** https://html.spec.whatwg.org/#dom-document-designmode */
   designMode: {
     get(this: Document): string {
-      return isDesignModeEnabled(this) ? "on" : "off";
+      return isDesignModeEnabled(this) ? 'on' : 'off';
     },
     set(this: Document, value: string) {
       // Step 1: ASCII case-insensitive "on" enables; step 2: "off" disables; other values do
       // nothing. No selection reset or focus change: there is no editing UI.
       const v = asciiLowercase(String(value));
-      if (v === "on") setDesignModeEnabled(this, true);
-      else if (v === "off") setDesignModeEnabled(this, false);
+      if (v === 'on') setDesignModeEnabled(this, true);
+      else if (v === 'off') setDesignModeEnabled(this, false);
     },
   },
 };
@@ -108,8 +108,8 @@ for (const name of Object.keys(members)) {
 }
 
 // https://html.spec.whatwg.org/#dom-parsehtmlunsafe (static)
-if (!Object.hasOwn(Document, "parseHTMLUnsafe")) {
-  Object.defineProperty(Document, "parseHTMLUnsafe", {
+if (!Object.hasOwn(Document, 'parseHTMLUnsafe')) {
+  Object.defineProperty(Document, 'parseHTMLUnsafe', {
     value: documentParseHTMLUnsafe,
     writable: true,
     enumerable: true,

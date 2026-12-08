@@ -2,55 +2,55 @@
 // ~/gh/vibedom/bench/dom-bench/render-workloads.mjs. Same operations and verification, adapted
 // to this harness (fixture creation, resets and verification are untimed).
 
-import type { Workload } from "./types.ts";
-import { check, eq } from "./types.ts";
+import type { Workload } from './types.ts';
+import { check, eq } from './types.ts';
 
 const size = 1000;
-const tags = ["div", "span", "button", "input"];
+const tags = ['div', 'span', 'button', 'input'];
 const rowsHtml = Array.from(
   { length: 250 },
   (_, i) => `<div class="row" data-testid="row-${i}"><span>Item ${i}</span></div>`,
-).join("");
+).join('');
 
 // React 19's listenToAllSupportedEvents on a root container, in order: type:options, where c is
 // `true`, b `false`, cp `{capture: true, passive: true}` and bp `{passive: true}` (recorded from
 // react-dom 19.3.1 createRoot on jsdom).
 const reactRootListeners = (
-  "abort:c auxclick:b auxclick:c beforetoggle:c cancel:c canplay:c canplaythrough:c click:b " +
-  "click:c close:c contextmenu:b contextmenu:c copy:b copy:c cut:b cut:c drag:b drag:c " +
-  "dragend:b dragend:c dragenter:b dragenter:c dragexit:b dragexit:c dragleave:b dragleave:c " +
-  "dragover:b dragover:c dragstart:b dragstart:c drop:b drop:c durationchange:c emptied:c " +
-  "encrypted:c ended:c error:c fullscreenchange:b fullscreenchange:c fullscreenerror:b " +
-  "fullscreenerror:c gotpointercapture:b gotpointercapture:c input:b input:c invalid:c " +
-  "keydown:b keydown:c keypress:b keypress:c keyup:b keyup:c load:c loadeddata:c " +
-  "loadedmetadata:c loadstart:c lostpointercapture:b lostpointercapture:c mousedown:b " +
-  "mousedown:c mousemove:b mousemove:c mouseout:b mouseout:c mouseover:b mouseover:c mouseup:b " +
-  "mouseup:c paste:b paste:c pause:c play:c playing:c pointercancel:b pointercancel:c " +
-  "pointerdown:b pointerdown:c pointermove:b pointermove:c pointerout:b pointerout:c " +
-  "pointerover:b pointerover:c pointerup:b pointerup:c progress:c ratechange:c reset:b reset:c " +
-  "resize:c seeked:c seeking:c stalled:c submit:b submit:c suspend:c timeupdate:c touchcancel:b " +
-  "touchcancel:c touchend:b touchend:c touchstart:bp touchstart:cp volumechange:c scroll:c " +
-  "toggle:c touchmove:bp touchmove:cp waiting:c wheel:bp wheel:cp scrollend:c " +
-  "webkitAnimationEnd:b webkitAnimationEnd:c webkitAnimationIteration:b " +
-  "webkitAnimationIteration:c webkitAnimationStart:b webkitAnimationStart:c dblclick:b " +
-  "dblclick:c focusin:b focusin:c focusout:b focusout:c transitionrun:b transitionrun:c " +
-  "transitionstart:b transitionstart:c transitioncancel:b transitioncancel:c transitionend:b " +
-  "transitionend:c change:b change:c compositionend:b compositionend:c textInput:b textInput:c " +
-  "compositionstart:b compositionstart:c compositionupdate:b compositionupdate:c"
+  'abort:c auxclick:b auxclick:c beforetoggle:c cancel:c canplay:c canplaythrough:c click:b ' +
+  'click:c close:c contextmenu:b contextmenu:c copy:b copy:c cut:b cut:c drag:b drag:c ' +
+  'dragend:b dragend:c dragenter:b dragenter:c dragexit:b dragexit:c dragleave:b dragleave:c ' +
+  'dragover:b dragover:c dragstart:b dragstart:c drop:b drop:c durationchange:c emptied:c ' +
+  'encrypted:c ended:c error:c fullscreenchange:b fullscreenchange:c fullscreenerror:b ' +
+  'fullscreenerror:c gotpointercapture:b gotpointercapture:c input:b input:c invalid:c ' +
+  'keydown:b keydown:c keypress:b keypress:c keyup:b keyup:c load:c loadeddata:c ' +
+  'loadedmetadata:c loadstart:c lostpointercapture:b lostpointercapture:c mousedown:b ' +
+  'mousedown:c mousemove:b mousemove:c mouseout:b mouseout:c mouseover:b mouseover:c mouseup:b ' +
+  'mouseup:c paste:b paste:c pause:c play:c playing:c pointercancel:b pointercancel:c ' +
+  'pointerdown:b pointerdown:c pointermove:b pointermove:c pointerout:b pointerout:c ' +
+  'pointerover:b pointerover:c pointerup:b pointerup:c progress:c ratechange:c reset:b reset:c ' +
+  'resize:c seeked:c seeking:c stalled:c submit:b submit:c suspend:c timeupdate:c touchcancel:b ' +
+  'touchcancel:c touchend:b touchend:c touchstart:bp touchstart:cp volumechange:c scroll:c ' +
+  'toggle:c touchmove:bp touchmove:cp waiting:c wheel:bp wheel:cp scrollend:c ' +
+  'webkitAnimationEnd:b webkitAnimationEnd:c webkitAnimationIteration:b ' +
+  'webkitAnimationIteration:c webkitAnimationStart:b webkitAnimationStart:c dblclick:b ' +
+  'dblclick:c focusin:b focusin:c focusout:b focusout:c transitionrun:b transitionrun:c ' +
+  'transitionstart:b transitionstart:c transitioncancel:b transitioncancel:c transitionend:b ' +
+  'transitionend:c change:b change:c compositionend:b compositionend:c textInput:b textInput:c ' +
+  'compositionstart:b compositionstart:c compositionupdate:b compositionupdate:c'
 )
-  .split(" ")
+  .split(' ')
   .map((entry) => {
-    const [type, o] = entry.split(":");
+    const [type, o] = entry.split(':');
     const options =
-      o === "c" ? true : o === "b" ? false : o === "cp" ? { capture: true, passive: true } : { passive: true };
+      o === 'c' ? true : o === 'b' ? false : o === 'cp' ? { capture: true, passive: true } : { passive: true };
     return [type, options] as const;
   });
 
 export const domWorkloads: Workload[] = [
   {
-    id: "dom/create-4k",
-    title: "Create 4,000 ordinary elements",
-    kind: "dom",
+    id: 'dom/create-4k',
+    title: 'Create 4,000 ordinary elements',
+    kind: 'dom',
     iterations: 25,
     warmup: 8,
     setup({ document }) {
@@ -61,36 +61,36 @@ export const domWorkloads: Workload[] = [
           return out;
         },
         verify(elements: any) {
-          eq(elements.length, size * 4, "count");
+          eq(elements.length, size * 4, 'count');
           for (let i = 0; i < elements.length; i++) {
             const el = elements[i];
-            eq(el.localName, tags[i % tags.length], "localName");
-            check(el.ownerDocument === document, "ownerDocument");
-            check(el.parentNode === null && el.isConnected === false, "detached");
+            eq(el.localName, tags[i % tags.length], 'localName');
+            check(el.ownerDocument === document, 'ownerDocument');
+            check(el.parentNode === null && el.isConnected === false, 'detached');
           }
         },
       };
     },
   },
   {
-    id: "dom/build-1000-rows",
-    title: "Build 1,000 attributed rows (label + input)",
-    kind: "dom",
+    id: 'dom/build-1000-rows',
+    title: 'Build 1,000 attributed rows (label + input)',
+    kind: 'dom',
     iterations: 20,
     warmup: 5,
     setup({ document }) {
-      const container = document.createElement("main");
+      const container = document.createElement('main');
       document.body.append(container);
       return {
         run() {
           for (let i = 0; i < size; i++) {
-            const row = document.createElement("div");
-            row.className = "row";
-            row.setAttribute("data-id", String(i));
-            const label = document.createElement("label");
+            const row = document.createElement('div');
+            row.className = 'row';
+            row.setAttribute('data-id', String(i));
+            const label = document.createElement('label');
             label.htmlFor = `control-${i}`;
             label.textContent = `Row ${i}`;
-            const input = document.createElement("input");
+            const input = document.createElement('input');
             input.id = `control-${i}`;
             input.name = `field-${i}`;
             input.value = String(i);
@@ -99,18 +99,18 @@ export const domWorkloads: Workload[] = [
           }
         },
         verify() {
-          eq(container.children.length, size, "rows");
+          eq(container.children.length, size, 'rows');
           for (let i = 0; i < size; i++) {
             const row = container.children[i];
-            eq(row.className, "row", "className");
-            eq(row.dataset.id, String(i), "dataset.id");
-            eq(row.children.length, 2, "row children");
-            eq(row.firstChild.textContent, `Row ${i}`, "label text");
-            eq(row.firstChild.htmlFor, `control-${i}`, "htmlFor");
-            eq(row.lastChild.name, `field-${i}`, "input name");
-            eq(row.lastChild.value, String(i), "input value");
-            check(document.getElementById(`control-${i}`) === row.lastChild, "getElementById");
-            check(row.lastChild.isConnected, "connected");
+            eq(row.className, 'row', 'className');
+            eq(row.dataset.id, String(i), 'dataset.id');
+            eq(row.children.length, 2, 'row children');
+            eq(row.firstChild.textContent, `Row ${i}`, 'label text');
+            eq(row.firstChild.htmlFor, `control-${i}`, 'htmlFor');
+            eq(row.lastChild.name, `field-${i}`, 'input name');
+            eq(row.lastChild.value, String(i), 'input value');
+            check(document.getElementById(`control-${i}`) === row.lastChild, 'getElementById');
+            check(row.lastChild.isConnected, 'connected');
           }
         },
         afterEach() {
@@ -123,20 +123,20 @@ export const domWorkloads: Workload[] = [
     },
   },
   {
-    id: "dom/attr-revisions",
-    title: "Four revisions of four attributes on 1,000 elements",
-    kind: "dom",
+    id: 'dom/attr-revisions',
+    title: 'Four revisions of four attributes on 1,000 elements',
+    kind: 'dom',
     iterations: 20,
     warmup: 5,
     setup({ document }) {
-      const container = document.createElement("main");
+      const container = document.createElement('main');
       const elements: any[] = [];
       for (let i = 0; i < size; i++) {
-        const el = document.createElement("button");
-        el.setAttribute("class", "initial");
-        el.setAttribute("aria-label", "Initial");
-        el.setAttribute("data-state", "initial");
-        el.setAttribute("title", "Initial");
+        const el = document.createElement('button');
+        el.setAttribute('class', 'initial');
+        el.setAttribute('aria-label', 'Initial');
+        el.setAttribute('data-state', 'initial');
+        el.setAttribute('title', 'Initial');
         container.append(el);
         elements.push(el);
       }
@@ -148,23 +148,23 @@ export const domWorkloads: Workload[] = [
             revision++;
             for (let i = 0; i < elements.length; i++) {
               const el = elements[i];
-              el.setAttribute("class", `state-${revision}`);
-              el.setAttribute("aria-label", `Label ${revision}`);
-              el.setAttribute("data-state", String(revision));
-              el.setAttribute("title", `Title ${revision}`);
+              el.setAttribute('class', `state-${revision}`);
+              el.setAttribute('aria-label', `Label ${revision}`);
+              el.setAttribute('data-state', String(revision));
+              el.setAttribute('title', `Title ${revision}`);
             }
           }
         },
         verify() {
           for (const el of elements) {
-            eq(el.className, `state-${revision}`, "className");
-            eq(el.getAttribute("aria-label"), `Label ${revision}`, "aria-label");
-            eq(el.dataset.state, String(revision), "dataset.state");
-            eq(el.title, `Title ${revision}`, "title");
-            eq(el.attributes.length, 4, "attributes.length");
+            eq(el.className, `state-${revision}`, 'className');
+            eq(el.getAttribute('aria-label'), `Label ${revision}`, 'aria-label');
+            eq(el.dataset.state, String(revision), 'dataset.state');
+            eq(el.title, `Title ${revision}`, 'title');
+            eq(el.attributes.length, 4, 'attributes.length');
           }
-          eq(container.querySelectorAll(`.state-${revision}`).length, size, "class query");
-          eq(container.querySelectorAll(`[data-state="${revision}"]`).length, size, "attr query");
+          eq(container.querySelectorAll(`.state-${revision}`).length, size, 'class query');
+          eq(container.querySelectorAll(`[data-state="${revision}"]`).length, size, 'attr query');
         },
         close() {
           container.remove();
@@ -173,51 +173,51 @@ export const domWorkloads: Workload[] = [
     },
   },
   {
-    id: "dom/deep-clone",
-    title: "Deep-clone a 1,000-row subtree",
-    kind: "dom",
+    id: 'dom/deep-clone',
+    title: 'Deep-clone a 1,000-row subtree',
+    kind: 'dom',
     iterations: 20,
     warmup: 5,
     setup({ document }) {
-      const source = document.createElement("section");
+      const source = document.createElement('section');
       source.innerHTML = Array.from(
         { length: size },
         (_, i) =>
           `<div class="row" data-id="${i}"><label for="item-${i}">Row ${i}</label><input id="item-${i}" name="field-${i}" value="${i}"></div>`,
-      ).join("");
+      ).join('');
       return {
         run() {
           return source.cloneNode(true);
         },
         verify(clone: any) {
-          check(clone.parentNode === null, "clone detached");
-          check(clone.ownerDocument === document, "ownerDocument");
-          eq(clone.children.length, size, "rows");
+          check(clone.parentNode === null, 'clone detached');
+          check(clone.ownerDocument === document, 'ownerDocument');
+          eq(clone.children.length, size, 'rows');
           for (let i = 0; i < size; i++) {
             const row = clone.children[i];
             const original = source.children[i];
-            check(row !== original && row.firstChild !== original.firstChild, "new nodes");
-            eq(row.className, "row", "className");
-            eq(row.dataset.id, String(i), "dataset.id");
-            eq(row.firstChild.textContent, `Row ${i}`, "label text");
-            eq(row.lastChild.id, `item-${i}`, "input id");
-            eq(row.lastChild.name, `field-${i}`, "input name");
-            eq(row.lastChild.value, String(i), "input value");
+            check(row !== original && row.firstChild !== original.firstChild, 'new nodes');
+            eq(row.className, 'row', 'className');
+            eq(row.dataset.id, String(i), 'dataset.id');
+            eq(row.firstChild.textContent, `Row ${i}`, 'label text');
+            eq(row.lastChild.id, `item-${i}`, 'input id');
+            eq(row.lastChild.name, `field-${i}`, 'input name');
+            eq(row.lastChild.value, String(i), 'input value');
           }
-          clone.firstChild.setAttribute("class", "changed");
-          eq(source.firstChild.className, "row", "source untouched");
+          clone.firstChild.setAttribute('class', 'changed');
+          eq(source.firstChild.className, 'row', 'source untouched');
         },
       };
     },
   },
   {
-    id: "dom/innerhtml-250",
-    title: "innerHTML parse, 250 rows (500 elements)",
-    kind: "dom",
+    id: 'dom/innerhtml-250',
+    title: 'innerHTML parse, 250 rows (500 elements)',
+    kind: 'dom',
     iterations: 50,
     warmup: 10,
     setup({ document }) {
-      const container = document.createElement("main");
+      const container = document.createElement('main');
       document.body.append(container);
       return {
         run() {
@@ -225,9 +225,9 @@ export const domWorkloads: Workload[] = [
           return container.childElementCount;
         },
         verify(count) {
-          eq(count, 250, "childElementCount");
-          eq(container.lastElementChild.getAttribute("data-testid"), "row-249", "last row");
-          eq(container.lastElementChild.firstChild.textContent, "Item 249", "last row text");
+          eq(count, 250, 'childElementCount');
+          eq(container.lastElementChild.getAttribute('data-testid'), 'row-249', 'last row');
+          eq(container.lastElementChild.firstChild.textContent, 'Item 249', 'last row text');
         },
         close() {
           container.remove();
@@ -236,13 +236,13 @@ export const domWorkloads: Workload[] = [
     },
   },
   {
-    id: "dom/selector-warm",
-    title: "Warm selector queries, 250 rows",
-    kind: "dom",
+    id: 'dom/selector-warm',
+    title: 'Warm selector queries, 250 rows',
+    kind: 'dom',
     iterations: 200,
     warmup: 20,
     setup({ document }) {
-      const container = document.createElement("main");
+      const container = document.createElement('main');
       container.innerHTML = rowsHtml;
       document.body.append(container);
       return {
@@ -250,13 +250,13 @@ export const domWorkloads: Workload[] = [
           let n = 0;
           for (let k = 0; k < 10; k++) {
             n +=
-              container.querySelectorAll("[data-testid]").length +
+              container.querySelectorAll('[data-testid]').length +
               container.querySelectorAll('[data-testid="row-249"]').length;
           }
           return n;
         },
         verify(n) {
-          eq(n, 2510, "match count");
+          eq(n, 2510, 'match count');
         },
         close() {
           container.remove();
@@ -265,13 +265,13 @@ export const domWorkloads: Workload[] = [
     },
   },
   {
-    id: "dom/mutation-query",
-    title: "Attribute mutation + selector queries, 250 rows",
-    kind: "dom",
+    id: 'dom/mutation-query',
+    title: 'Attribute mutation + selector queries, 250 rows',
+    kind: 'dom',
     iterations: 200,
     warmup: 20,
     setup({ document }) {
-      const container = document.createElement("main");
+      const container = document.createElement('main');
       container.innerHTML = rowsHtml;
       document.body.append(container);
       const target = container.lastElementChild;
@@ -279,17 +279,17 @@ export const domWorkloads: Workload[] = [
         run() {
           let n = 0;
           for (let k = 0; k < 10; k++) {
-            target.toggleAttribute("data-dirty");
+            target.toggleAttribute('data-dirty');
             n +=
-              container.querySelectorAll("[data-testid]").length +
+              container.querySelectorAll('[data-testid]').length +
               container.querySelectorAll('[data-testid="row-249"]').length +
-              container.querySelectorAll("[data-dirty]").length;
+              container.querySelectorAll('[data-dirty]').length;
           }
           return n;
         },
         verify(n) {
           // 10 rounds × 251, plus [data-dirty] matching on 5 of the 10 toggles.
-          eq(n, 2515, "match count");
+          eq(n, 2515, 'match count');
         },
         close() {
           container.remove();
@@ -301,38 +301,38 @@ export const domWorkloads: Workload[] = [
     // Stock Testing Library's getByRole runs `querySelectorAll(makeRoleSelector(role))` (an
     // explicit-role item plus the role's implicit tags) after every render; app code and older
     // tests use `#id descendant` queries.
-    id: "dom/role-selector-query",
-    title: "Attribute mutation + role selector lists and #id-rooted queries, 250 rows",
-    kind: "dom",
+    id: 'dom/role-selector-query',
+    title: 'Attribute mutation + role selector lists and #id-rooted queries, 250 rows',
+    kind: 'dom',
     iterations: 100,
     warmup: 20,
     setup({ document }) {
-      const container = document.createElement("main");
+      const container = document.createElement('main');
       container.innerHTML =
         Array.from(
           { length: 250 },
           (_, i) =>
-            `<div class="row"><h3>Row ${i}</h3><label>Name ${i}<input type="text"></label><button type="button">Edit</button>${i % 10 === 0 ? `<div role="button">More</div>` : ""}</div>`,
-        ).join("") + `<section id="panel"><ul>${"<li><a href='#'>x</a></li>".repeat(20)}</ul></section>`;
+            `<div class="row"><h3>Row ${i}</h3><label>Name ${i}<input type="text"></label><button type="button">Edit</button>${i % 10 === 0 ? `<div role="button">More</div>` : ''}</div>`,
+        ).join('') + `<section id="panel"><ul>${"<li><a href='#'>x</a></li>".repeat(20)}</ul></section>`;
       document.body.append(container);
       const target = container.lastElementChild;
       return {
         run() {
           let n = 0;
           for (let k = 0; k < 5; k++) {
-            target.toggleAttribute("data-dirty");
+            target.toggleAttribute('data-dirty');
             n +=
               container.querySelectorAll('*[role~="button"],button,input').length +
               container.querySelectorAll('*[role~="textbox"],input,textarea').length +
               container.querySelectorAll('*[role~="heading"],h1,h2,h3,h4,h5,h6').length +
-              container.querySelectorAll("#panel li > a").length +
-              container.querySelectorAll("#missing li").length;
+              container.querySelectorAll('#panel li > a').length +
+              container.querySelectorAll('#missing li').length;
           }
           return n;
         },
         verify(n) {
           // Per round: 250 buttons + 25 [role=button] + 250 inputs; 250 inputs; 250 h3; 20 links.
-          eq(n, 5 * (525 + 250 + 250 + 20), "match count");
+          eq(n, 5 * (525 + 250 + 250 + 20), 'match count');
         },
         close() {
           container.remove();
@@ -341,13 +341,13 @@ export const domWorkloads: Workload[] = [
     },
   },
   {
-    id: "dom/first-style-reads",
-    title: "Find 250 freshly mounted rows by class and check their visibility",
-    kind: "dom",
+    id: 'dom/first-style-reads',
+    title: 'Find 250 freshly mounted rows by class and check their visibility',
+    kind: 'dom',
     iterations: 30,
     warmup: 5,
     setup({ document, window }) {
-      const container = document.createElement("main");
+      const container = document.createElement('main');
       document.body.append(container);
       return {
         beforeEach() {
@@ -355,14 +355,14 @@ export const domWorkloads: Workload[] = [
         },
         run() {
           let visible = 0;
-          for (const row of container.querySelectorAll(".row")) {
+          for (const row of container.querySelectorAll('.row')) {
             const style = window.getComputedStyle(row);
-            if (style.display !== "none" && style.visibility !== "hidden") visible++;
+            if (style.display !== 'none' && style.visibility !== 'hidden') visible++;
           }
           return visible;
         },
         verify(visible) {
-          eq(visible, 250, "visible rows");
+          eq(visible, 250, 'visible rows');
         },
         close() {
           container.remove();
@@ -373,35 +373,35 @@ export const domWorkloads: Workload[] = [
   {
     // getComputedStyle (and the accessibility tree's display/visibility checks) after a mutation:
     // every element's style is recomputed under rules scoped by ancestor classes.
-    id: "dom/computed-style-mutation",
-    title: "Attribute mutation + computed display/visibility/color on 200 elements, 200 ancestor rules",
-    kind: "dom",
+    id: 'dom/computed-style-mutation',
+    title: 'Attribute mutation + computed display/visibility/color on 200 elements, 200 ancestor rules',
+    kind: 'dom',
     iterations: 30,
     warmup: 5,
     setup({ document, window }) {
-      const sheet = document.createElement("style");
+      const sheet = document.createElement('style');
       sheet.textContent =
         Array.from(
           { length: 200 },
           (_, i) => `.scope-${i} > .item { color: rgb(${i % 255}, 10, 20); padding: ${i % 8}px; }`,
-        ).join("\n") + "\n.item { display: flex } .item:hover { color: blue }";
+        ).join('\n') + '\n.item { display: flex } .item:hover { color: blue }';
       document.head.append(sheet);
-      const container = document.createElement("main");
+      const container = document.createElement('main');
       container.innerHTML = Array.from(
         { length: 20 },
         (_, i) => `<section class="scope-${i}">${'<span class="item"></span>'.repeat(10)}</section>`,
-      ).join("");
+      ).join('');
       document.body.append(container);
-      const items = container.querySelectorAll(".item");
+      const items = container.querySelectorAll('.item');
       return {
         run() {
-          container.toggleAttribute("data-revision");
+          container.toggleAttribute('data-revision');
           let correct = 0;
           for (let i = 0; i < items.length; i++) {
             const style = window.getComputedStyle(items[i]);
             if (
-              style.display === "flex" &&
-              style.visibility === "visible" &&
+              style.display === 'flex' &&
+              style.visibility === 'visible' &&
               style.color === `rgb(${Math.floor(i / 10)}, 10, 20)`
             )
               correct++;
@@ -409,7 +409,7 @@ export const domWorkloads: Workload[] = [
           return correct;
         },
         verify(n) {
-          eq(n, 200, "computed styles after mutation");
+          eq(n, 200, 'computed styles after mutation');
         },
         close() {
           container.remove();
@@ -421,14 +421,14 @@ export const domWorkloads: Workload[] = [
   {
     // Inline style churn: positioning libraries (Floating UI) assign left/top/transform on every
     // update, React sets style props one by one. Each write updates the style attribute.
-    id: "dom/inline-style-churn",
-    title: "Inline style writes: 6 properties at a time on 50 elements, 2 patterns (10 rounds)",
-    kind: "dom",
+    id: 'dom/inline-style-churn',
+    title: 'Inline style writes: 6 properties at a time on 50 elements, 2 patterns (10 rounds)',
+    kind: 'dom',
     iterations: 30,
     warmup: 5,
     setup({ document }) {
       const els: any[] = [];
-      for (let i = 0; i < 50; i++) els.push(document.body.appendChild(document.createElement("div")));
+      for (let i = 0; i < 50; i++) els.push(document.body.appendChild(document.createElement('div')));
       let round = 0;
       return {
         run() {
@@ -437,18 +437,18 @@ export const domWorkloads: Workload[] = [
             for (let i = 0; i < els.length; i++) {
               const s = els[i].style;
               Object.assign(s, {
-                position: "absolute",
+                position: 'absolute',
                 left: `${k % 7}px`,
                 top: `${(k * 3) % 5}px`,
                 transform: `translate(${k % 3}px, 0px)`,
-                minWidth: "120px",
-                visibility: k % 2 ? "visible" : "hidden",
+                minWidth: '120px',
+                visibility: k % 2 ? 'visible' : 'hidden',
               });
-              s.display = k % 3 ? "flex" : "block";
+              s.display = k % 3 ? 'flex' : 'block';
               s.width = `${k % 4}0px`;
               s.opacity = String((k % 10) / 10);
-              s.marginTop = "4px";
-              s.setProperty("--offset", `${k % 5}px`);
+              s.marginTop = '4px';
+              s.setProperty('--offset', `${k % 5}px`);
             }
           }
           return round - 1;
@@ -456,10 +456,10 @@ export const domWorkloads: Workload[] = [
         verify(last) {
           const k = last as number;
           for (const el of els) {
-            eq(el.style.left, `${k % 7}px`, "left");
-            eq(el.style.width, `${k % 4}0px`, "width");
-            eq(el.style.getPropertyValue("--offset"), `${k % 5}px`, "custom property");
-            check(el.getAttribute("style").includes("min-width: 120px"), "style attribute");
+            eq(el.style.left, `${k % 7}px`, 'left');
+            eq(el.style.width, `${k % 4}0px`, 'width');
+            eq(el.style.getPropertyValue('--offset'), `${k % 5}px`, 'custom property');
+            check(el.getAttribute('style').includes('min-width: 120px'), 'style attribute');
           }
         },
         close() {
@@ -469,46 +469,46 @@ export const domWorkloads: Workload[] = [
     },
   },
   {
-    id: "dom/inline-style-mount",
-    title: "Inline style mount: 8 properties written one at a time on 500 new elements",
-    kind: "dom",
+    id: 'dom/inline-style-mount',
+    title: 'Inline style mount: 8 properties written one at a time on 500 new elements',
+    kind: 'dom',
     iterations: 30,
     warmup: 5,
     setup({ document }) {
-      const container = document.createElement("main");
+      const container = document.createElement('main');
       document.body.append(container);
       return {
         run() {
           // React's setInitialProperties: one style write per property on a detached element,
           // then the finished subtree is inserted.
-          const root = document.createElement("div");
+          const root = document.createElement('div');
           for (let i = 0; i < 500; i++) {
-            const el = document.createElement("div");
+            const el = document.createElement('div');
             const s = el.style;
-            s.position = "absolute";
+            s.position = 'absolute';
             s.left = `${i % 7}px`;
-            s.top = "0px";
-            s.transform = "translate(0px, 0px)";
-            s.zIndex = "10";
-            s.setProperty("--anchor-width", "120px");
-            s.setProperty("--available-height", "768px");
-            s.setProperty("--transform-origin", "center top");
+            s.top = '0px';
+            s.transform = 'translate(0px, 0px)';
+            s.zIndex = '10';
+            s.setProperty('--anchor-width', '120px');
+            s.setProperty('--available-height', '768px');
+            s.setProperty('--transform-origin', 'center top');
             root.append(el);
           }
           container.append(root);
           return root;
         },
         verify(root: any) {
-          eq(root.children.length, 500, "elements");
+          eq(root.children.length, 500, 'elements');
           for (let i = 0; i < 500; i++) {
             const el = root.children[i];
-            eq(el.style.left, `${i % 7}px`, "left");
-            eq(el.style.getPropertyValue("--transform-origin"), "center top", "custom property");
-            check(el.getAttribute("style").includes("z-index: 10"), "style attribute");
+            eq(el.style.left, `${i % 7}px`, 'left');
+            eq(el.style.getPropertyValue('--transform-origin'), 'center top', 'custom property');
+            check(el.getAttribute('style').includes('z-index: 10'), 'style attribute');
           }
         },
         afterEach() {
-          container.textContent = "";
+          container.textContent = '';
         },
         close() {
           container.remove();
@@ -517,14 +517,14 @@ export const domWorkloads: Workload[] = [
     },
   },
   {
-    id: "dom/inline-style-positions",
-    title: "Inline style position updates with new values: left/top/width on 50 elements (20 rounds)",
-    kind: "dom",
+    id: 'dom/inline-style-positions',
+    title: 'Inline style position updates with new values: left/top/width on 50 elements (20 rounds)',
+    kind: 'dom',
     iterations: 30,
     warmup: 5,
     setup({ document }) {
       const els: any[] = [];
-      for (let i = 0; i < 50; i++) els.push(document.body.appendChild(document.createElement("div")));
+      for (let i = 0; i < 50; i++) els.push(document.body.appendChild(document.createElement('div')));
       const left = (k: number, i: number) => `${(k * 37 + i * 11) % 997}.${((k + i) % 9) + 1}px`;
       const top = (k: number, i: number) => `${(k * 13 + i * 7) % 991}px`;
       const width = (k: number, i: number) => `${100 + ((k + i) % 300)}px`;
@@ -546,9 +546,9 @@ export const domWorkloads: Workload[] = [
         verify(last) {
           const k = last as number;
           for (let i = 0; i < els.length; i++) {
-            eq(els[i].style.left, left(k, i), "left");
-            eq(els[i].style.top, top(k, i), "top");
-            check(els[i].getAttribute("style").includes(`width: ${width(k, i)}`), "style attribute");
+            eq(els[i].style.left, left(k, i), 'left');
+            eq(els[i].style.top, top(k, i), 'top');
+            check(els[i].getAttribute('style').includes(`width: ${width(k, i)}`), 'style attribute');
           }
         },
         close() {
@@ -558,47 +558,47 @@ export const domWorkloads: Workload[] = [
     },
   },
   {
-    id: "dom/inline-style-shorthand-mount",
-    title: "Inline style mount with shorthands: a visually hidden input style on 500 new elements",
-    kind: "dom",
+    id: 'dom/inline-style-shorthand-mount',
+    title: 'Inline style mount with shorthands: a visually hidden input style on 500 new elements',
+    kind: 'dom',
     iterations: 30,
     warmup: 5,
     setup({ document }) {
-      const container = document.createElement("main");
+      const container = document.createElement('main');
       document.body.append(container);
       return {
         run() {
           // Base UI's visuallyHiddenInput (packages/utils/src/visuallyHidden.ts) as React writes
           // it: one property at a time, with border/padding/margin shorthands.
-          const root = document.createElement("div");
+          const root = document.createElement('div');
           for (let i = 0; i < 500; i++) {
-            const el = document.createElement("input");
+            const el = document.createElement('input');
             const s = el.style;
-            s.clipPath = "inset(50%)";
-            s.overflow = "hidden";
-            s.whiteSpace = "nowrap";
-            s.border = "0";
-            s.padding = "0";
-            s.width = "1px";
-            s.height = "1px";
-            s.margin = "-1px";
-            s.position = "absolute";
+            s.clipPath = 'inset(50%)';
+            s.overflow = 'hidden';
+            s.whiteSpace = 'nowrap';
+            s.border = '0';
+            s.padding = '0';
+            s.width = '1px';
+            s.height = '1px';
+            s.margin = '-1px';
+            s.position = 'absolute';
             root.append(el);
           }
           container.append(root);
           return root;
         },
         verify(root: any) {
-          eq(root.children.length, 500, "elements");
+          eq(root.children.length, 500, 'elements');
           for (let i = 0; i < 500; i++) {
             const el = root.children[i];
-            eq(el.style.marginTop, "-1px", "margin-top");
-            eq(el.style.width, "1px", "width");
-            check(el.getAttribute("style").includes("white-space: nowrap"), "style attribute");
+            eq(el.style.marginTop, '-1px', 'margin-top');
+            eq(el.style.width, '1px', 'width');
+            check(el.getAttribute('style').includes('white-space: nowrap'), 'style attribute');
           }
         },
         afterEach() {
-          container.textContent = "";
+          container.textContent = '';
         },
         close() {
           container.remove();
@@ -607,35 +607,35 @@ export const domWorkloads: Workload[] = [
     },
   },
   {
-    id: "dom/event-propagation-30",
-    title: "Event propagation, capture + bubble, 30 levels (10 dispatches)",
-    kind: "dom",
+    id: 'dom/event-propagation-30',
+    title: 'Event propagation, capture + bubble, 30 levels (10 dispatches)',
+    kind: 'dom',
     iterations: 200,
     warmup: 50,
     setup({ document, window }) {
-      const container = document.createElement("main");
+      const container = document.createElement('main');
       document.body.append(container);
       let target = container;
       let calls = 0;
       let ordered = true;
       for (let depth = 0; depth < 30; depth++) {
-        const el = document.createElement("div");
+        const el = document.createElement('div');
         target.append(el);
         el.addEventListener(
-          "bench-propagation",
+          'bench-propagation',
           () => {
             if (calls !== depth) ordered = false;
             calls++;
           },
           { capture: true },
         );
-        el.addEventListener("bench-propagation", () => {
+        el.addEventListener('bench-propagation', () => {
           if (calls !== 59 - depth) ordered = false;
           calls++;
         });
         target = el;
       }
-      const event = new window.Event("bench-propagation", { bubbles: true });
+      const event = new window.Event('bench-propagation', { bubbles: true });
       return {
         run() {
           let total = 0;
@@ -648,7 +648,7 @@ export const domWorkloads: Workload[] = [
           return total;
         },
         verify(n) {
-          eq(n, 600, "ordered listener calls");
+          eq(n, 600, 'ordered listener calls');
         },
         close() {
           container.remove();
@@ -657,9 +657,9 @@ export const domWorkloads: Workload[] = [
     },
   },
   {
-    id: "dom/react-root-listeners",
-    title: "React root listener registration, 142 addEventListener calls x 50 roots",
-    kind: "dom",
+    id: 'dom/react-root-listeners',
+    title: 'React root listener registration, 142 addEventListener calls x 50 roots',
+    kind: 'dom',
     iterations: 200,
     warmup: 50,
     setup({ document }) {
@@ -668,7 +668,7 @@ export const domWorkloads: Workload[] = [
         run() {
           let total = 0;
           for (let r = 0; r < 50; r++) {
-            const root = document.createElement("div");
+            const root = document.createElement('div');
             for (let i = 0; i < reactRootListeners.length; i++) {
               const [type, options] = reactRootListeners[i];
               // React wraps each listener in its own bound dispatcher.
@@ -679,23 +679,23 @@ export const domWorkloads: Workload[] = [
           return total;
         },
         verify(n) {
-          eq(n, 142 * 50, "listeners added");
+          eq(n, 142 * 50, 'listeners added');
         },
       };
     },
   },
   {
-    id: "dom/mutation-observer-50",
-    title: "MutationObserver streaming, 50 appends",
-    kind: "dom",
+    id: 'dom/mutation-observer-50',
+    title: 'MutationObserver streaming, 50 appends',
+    kind: 'dom',
     iterations: 100,
     warmup: 20,
     setup({ document, window }) {
-      const container = document.createElement("main");
+      const container = document.createElement('main');
       document.body.append(container);
       const blocks: any[] = [];
       for (let i = 0; i < 50; i++) {
-        const p = document.createElement("p");
+        const p = document.createElement('p');
         p.textContent = `Streamed paragraph ${i}`;
         blocks.push(p);
       }
@@ -704,13 +704,13 @@ export const domWorkloads: Workload[] = [
       let reject!: (e: Error) => void;
       const observer = new window.MutationObserver((records: any[]) => {
         for (const record of records) {
-          if (record.type !== "childList" || record.target !== container || record.removedNodes.length) {
-            reject(new Error("unexpected streaming mutation record"));
+          if (record.type !== 'childList' || record.target !== container || record.removedNodes.length) {
+            reject(new Error('unexpected streaming mutation record'));
             return;
           }
           for (const node of record.addedNodes) {
             if (node !== blocks[delivered]) {
-              reject(new Error("streaming blocks delivered out of order"));
+              reject(new Error('streaming blocks delivered out of order'));
               return;
             }
             delivered++;
@@ -732,8 +732,8 @@ export const domWorkloads: Workload[] = [
           return delivery;
         },
         verify(n) {
-          eq(n, 50, "delivered additions");
-          eq(container.childElementCount, 50, "children");
+          eq(n, 50, 'delivered additions');
+          eq(container.childElementCount, 50, 'children');
         },
         afterEach() {
           observer.disconnect();
@@ -751,29 +751,29 @@ export const domWorkloads: Workload[] = [
     // per file). Times 10 create → build → close cycles; `heapSlopeKBPerWindow` is the
     // least-squares slope of heap-after-GC per closed window (≈0 when closing releases
     // everything).
-    id: "dom/window-churn",
-    title: "Window churn: create, build a form, close (memory slope)",
-    kind: "dom",
+    id: 'dom/window-churn',
+    title: 'Window churn: create, build a form, close (memory slope)',
+    kind: 'dom',
     iterations: 40,
     warmup: 10,
     async setup({ config }) {
       const html = `<!doctype html><html><head><style>.a { color: red }</style></head><body><form>${rowsHtml}<input id=i><button>Go</button></form></body></html>`;
       let open: () => { document: any; close(): void };
-      if (config === "jsdom") {
-        const { JSDOM } = await import("jsdom");
+      if (config === 'jsdom') {
+        const { JSDOM } = await import('jsdom');
         open = () => {
           const w = new JSDOM(html).window;
           return { document: w.document, close: () => w.close() };
         };
-      } else if (config === "happy-dom") {
-        const { Window } = await import("happy-dom");
+      } else if (config === 'happy-dom') {
+        const { Window } = await import('happy-dom');
         open = () => {
           const w = new Window();
           w.document.write(html);
           return { document: w.document, close: () => void w.happyDOM.close() };
         };
       } else {
-        const { createWindow, currentWindowOrNull, setCurrentWindow } = await import("@ctrl/dom");
+        const { createWindow, currentWindowOrNull, setCurrentWindow } = await import('@ctrl/dom');
         open = () => {
           // Keep the environment's window current (createWindow activates the new one).
           const previous = currentWindowOrNull();
@@ -792,15 +792,15 @@ export const domWorkloads: Workload[] = [
           for (let c = 0; c < CYCLES; c++) {
             const w = open();
             const d = w.document;
-            rows += d.querySelectorAll(".row").length;
-            d.getElementById("i").focus();
-            d.body.addEventListener("click", () => {});
+            rows += d.querySelectorAll('.row').length;
+            d.getElementById('i').focus();
+            d.body.addEventListener('click', () => {});
             w.close();
           }
           return rows;
         },
         verify(rows: any) {
-          eq(rows, 250 * CYCLES, "rows found");
+          eq(rows, 250 * CYCLES, 'rows found');
         },
         afterEach() {
           done += CYCLES;
@@ -831,14 +831,14 @@ export const domWorkloads: Workload[] = [
     // document and walks it with a NodeIterator on every `sanitize()`, removing nodes as it goes.
     // The page's own mutations afterwards must not pay for those iterators (or for ranges left in
     // other documents): they are filed per document.
-    id: "dom/sanitize-then-render",
-    title: "20 sanitize passes (DOMParser + NodeIterator), then replace 250 rows with innerHTML",
-    kind: "dom",
+    id: 'dom/sanitize-then-render',
+    title: '20 sanitize passes (DOMParser + NodeIterator), then replace 250 rows with innerHTML',
+    kind: 'dom',
     iterations: 60,
     warmup: 15,
     setup({ window, document }) {
       const dirty = `<div><p>ok <b>bold</b></p><script>x</script><a href="#" onclick="x">link</a><img src="x"></div>`;
-      const host = document.createElement("div");
+      const host = document.createElement('div');
       document.body.appendChild(host);
       // Held for the whole run, as a component that keeps its iterators would.
       const held: unknown[] = [];
@@ -846,25 +846,25 @@ export const domWorkloads: Workload[] = [
         run() {
           let removed = 0;
           for (let i = 0; i < 20; i++) {
-            const parsed = new window.DOMParser().parseFromString(dirty, "text/html");
+            const parsed = new window.DOMParser().parseFromString(dirty, 'text/html');
             const it = parsed.createNodeIterator(parsed.body, 1);
             held.push(it);
             for (let node = it.nextNode(); node !== null; node = it.nextNode()) {
-              if (node.nodeName === "SCRIPT") {
+              if (node.nodeName === 'SCRIPT') {
                 node.remove();
                 removed++;
               }
             }
           }
           host.innerHTML = rowsHtml;
-          const extra = [document.createElement("i"), document.createElement("b"), document.createElement("u")];
+          const extra = [document.createElement('i'), document.createElement('b'), document.createElement('u')];
           host.append(...extra);
-          const rows = host.querySelectorAll(".row").length;
+          const rows = host.querySelectorAll('.row').length;
           host.replaceChildren();
           return rows * 100 + removed;
         },
         verify(result: any) {
-          eq(result, 250 * 100 + 20, "rows rendered and scripts removed");
+          eq(result, 250 * 100 + 20, 'rows rendered and scripts removed');
         },
         close() {
           host.remove();

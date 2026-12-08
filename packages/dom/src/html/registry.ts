@@ -11,19 +11,19 @@
 // This module installs itself into nodes/create.ts when evaluated (see the note there), and
 // wires the html area into the window (customElements).
 
-import { HTML_NS, MATHML_NS, SVG_NS } from "../nodes/constants.ts";
-import type { Document } from "../nodes/Document.ts";
-import { Element } from "../nodes/Element.ts";
-import { setElementClassLookup, setHtmlTagFactory, type ElementConstructor } from "../nodes/create.ts";
-import { T, tagId, UPPER_TAG_NAMES } from "../nodes/tags.ts";
-import { HTMLElement } from "./HTMLElement.ts";
-import * as E from "./elements.ts";
-import { HTMLAnchorElement, HTMLAreaElement } from "./anchor.ts";
-import { HTMLAudioElement, HTMLMediaElement, HTMLVideoElement } from "./media.ts";
-import { HTMLDetailsElement, HTMLDialogElement, HTMLSummaryElement } from "./interactive.ts";
-import { HTMLTemplateElement } from "./template.ts";
-import { HTMLSlotElement } from "./slot.ts";
-import { HTMLLinkElement, HTMLScriptElement, HTMLStyleElement, HTMLTitleElement } from "./resources.ts";
+import { HTML_NS, MATHML_NS, SVG_NS } from '../nodes/constants.ts';
+import type { Document } from '../nodes/Document.ts';
+import { Element } from '../nodes/Element.ts';
+import { setElementClassLookup, setHtmlTagFactory, type ElementConstructor } from '../nodes/create.ts';
+import { T, tagId, UPPER_TAG_NAMES } from '../nodes/tags.ts';
+import { HTMLElement } from './HTMLElement.ts';
+import * as E from './elements.ts';
+import { HTMLAnchorElement, HTMLAreaElement } from './anchor.ts';
+import { HTMLAudioElement, HTMLMediaElement, HTMLVideoElement } from './media.ts';
+import { HTMLDetailsElement, HTMLDialogElement, HTMLSummaryElement } from './interactive.ts';
+import { HTMLTemplateElement } from './template.ts';
+import { HTMLSlotElement } from './slot.ts';
+import { HTMLLinkElement, HTMLScriptElement, HTMLStyleElement, HTMLTitleElement } from './resources.ts';
 import {
   SVGElement,
   SVGGeometryElement,
@@ -32,8 +32,8 @@ import {
   SVGTextContentElement,
   SVGTextPositioningElement,
   svgElements,
-} from "./SVGElement.ts";
-import { MathMLElement } from "./MathMLElement.ts";
+} from './SVGElement.ts';
+import { MathMLElement } from './MathMLElement.ts';
 import {
   formElementClasses,
   HTMLButtonElement,
@@ -43,87 +43,87 @@ import {
   HTMLOptionElement,
   HTMLSelectElement,
   HTMLTextAreaElement,
-} from "./forms/index.ts";
-import { installCommandInvoker, installPopoverInvoker } from "./invokers.ts";
+} from './forms/index.ts';
+import { installCommandInvoker, installPopoverInvoker } from './invokers.ts';
 import {
   closeCustomElementRegistry,
   customElementRegistryFor,
   isValidCustomElementName,
   type CustomElementRegistry,
-} from "./custom-elements.ts";
-import { windowHooks } from "../window/hooks.ts";
+} from './custom-elements.ts';
+import { windowHooks } from '../window/hooks.ts';
 
 type Ctor = ElementConstructor;
 
 const html = new Map<string, Ctor>([
-  ["a", HTMLAnchorElement],
-  ["area", HTMLAreaElement],
-  ["audio", HTMLAudioElement],
-  ["base", E.HTMLBaseElement],
-  ["blockquote", E.HTMLQuoteElement],
-  ["q", E.HTMLQuoteElement],
-  ["body", E.HTMLBodyElement],
-  ["br", E.HTMLBRElement],
-  ["canvas", E.HTMLCanvasElement],
-  ["caption", E.HTMLTableCaptionElement],
-  ["col", E.HTMLTableColElement],
-  ["colgroup", E.HTMLTableColElement],
-  ["data", E.HTMLDataElement],
-  ["del", E.HTMLModElement],
-  ["ins", E.HTMLModElement],
-  ["details", HTMLDetailsElement],
-  ["dialog", HTMLDialogElement],
-  ["div", E.HTMLDivElement],
-  ["dl", E.HTMLDListElement],
-  ["embed", E.HTMLEmbedElement],
-  ["h1", E.HTMLHeadingElement],
-  ["h2", E.HTMLHeadingElement],
-  ["h3", E.HTMLHeadingElement],
-  ["h4", E.HTMLHeadingElement],
-  ["h5", E.HTMLHeadingElement],
-  ["h6", E.HTMLHeadingElement],
-  ["head", E.HTMLHeadElement],
-  ["hr", E.HTMLHRElement],
-  ["html", E.HTMLHtmlElement],
-  ["iframe", E.HTMLIFrameElement],
-  ["img", E.HTMLImageElement],
-  ["li", E.HTMLLIElement],
-  ["link", HTMLLinkElement],
-  ["map", E.HTMLMapElement],
-  ["menu", E.HTMLMenuElement],
-  ["meta", E.HTMLMetaElement],
-  ["object", E.HTMLObjectElement],
-  ["ol", E.HTMLOListElement],
-  ["p", E.HTMLParagraphElement],
-  ["param", E.HTMLParamElement],
-  ["picture", E.HTMLPictureElement],
-  ["pre", E.HTMLPreElement],
-  ["listing", E.HTMLPreElement],
-  ["xmp", E.HTMLPreElement],
-  ["script", HTMLScriptElement],
-  ["slot", HTMLSlotElement],
-  ["source", E.HTMLSourceElement],
-  ["span", E.HTMLSpanElement],
-  ["style", HTMLStyleElement],
-  ["table", E.HTMLTableElement],
-  ["tbody", E.HTMLTableSectionElement],
-  ["thead", E.HTMLTableSectionElement],
-  ["tfoot", E.HTMLTableSectionElement],
-  ["td", E.HTMLTableCellElement],
-  ["th", E.HTMLTableCellElement],
-  ["template", HTMLTemplateElement],
-  ["time", E.HTMLTimeElement],
-  ["title", HTMLTitleElement],
-  ["tr", E.HTMLTableRowElement],
-  ["track", E.HTMLTrackElement],
-  ["ul", E.HTMLUListElement],
-  ["video", HTMLVideoElement],
-  ["dir", E.HTMLDirectoryElement],
-  ["font", E.HTMLFontElement],
-  ["frame", E.HTMLFrameElement],
-  ["frameset", E.HTMLFrameSetElement],
-  ["marquee", E.HTMLMarqueeElement],
-  ["summary", HTMLSummaryElement],
+  ['a', HTMLAnchorElement],
+  ['area', HTMLAreaElement],
+  ['audio', HTMLAudioElement],
+  ['base', E.HTMLBaseElement],
+  ['blockquote', E.HTMLQuoteElement],
+  ['q', E.HTMLQuoteElement],
+  ['body', E.HTMLBodyElement],
+  ['br', E.HTMLBRElement],
+  ['canvas', E.HTMLCanvasElement],
+  ['caption', E.HTMLTableCaptionElement],
+  ['col', E.HTMLTableColElement],
+  ['colgroup', E.HTMLTableColElement],
+  ['data', E.HTMLDataElement],
+  ['del', E.HTMLModElement],
+  ['ins', E.HTMLModElement],
+  ['details', HTMLDetailsElement],
+  ['dialog', HTMLDialogElement],
+  ['div', E.HTMLDivElement],
+  ['dl', E.HTMLDListElement],
+  ['embed', E.HTMLEmbedElement],
+  ['h1', E.HTMLHeadingElement],
+  ['h2', E.HTMLHeadingElement],
+  ['h3', E.HTMLHeadingElement],
+  ['h4', E.HTMLHeadingElement],
+  ['h5', E.HTMLHeadingElement],
+  ['h6', E.HTMLHeadingElement],
+  ['head', E.HTMLHeadElement],
+  ['hr', E.HTMLHRElement],
+  ['html', E.HTMLHtmlElement],
+  ['iframe', E.HTMLIFrameElement],
+  ['img', E.HTMLImageElement],
+  ['li', E.HTMLLIElement],
+  ['link', HTMLLinkElement],
+  ['map', E.HTMLMapElement],
+  ['menu', E.HTMLMenuElement],
+  ['meta', E.HTMLMetaElement],
+  ['object', E.HTMLObjectElement],
+  ['ol', E.HTMLOListElement],
+  ['p', E.HTMLParagraphElement],
+  ['param', E.HTMLParamElement],
+  ['picture', E.HTMLPictureElement],
+  ['pre', E.HTMLPreElement],
+  ['listing', E.HTMLPreElement],
+  ['xmp', E.HTMLPreElement],
+  ['script', HTMLScriptElement],
+  ['slot', HTMLSlotElement],
+  ['source', E.HTMLSourceElement],
+  ['span', E.HTMLSpanElement],
+  ['style', HTMLStyleElement],
+  ['table', E.HTMLTableElement],
+  ['tbody', E.HTMLTableSectionElement],
+  ['thead', E.HTMLTableSectionElement],
+  ['tfoot', E.HTMLTableSectionElement],
+  ['td', E.HTMLTableCellElement],
+  ['th', E.HTMLTableCellElement],
+  ['template', HTMLTemplateElement],
+  ['time', E.HTMLTimeElement],
+  ['title', HTMLTitleElement],
+  ['tr', E.HTMLTableRowElement],
+  ['track', E.HTMLTrackElement],
+  ['ul', E.HTMLUListElement],
+  ['video', HTMLVideoElement],
+  ['dir', E.HTMLDirectoryElement],
+  ['font', E.HTMLFontElement],
+  ['frame', E.HTMLFrameElement],
+  ['frameset', E.HTMLFrameSetElement],
+  ['marquee', E.HTMLMarqueeElement],
+  ['summary', HTMLSummaryElement],
 ]);
 
 // Elements whose interface is HTMLElement itself.
@@ -142,16 +142,16 @@ for (const name of [
 for (const [name, C] of formElementClasses) html.set(name, C);
 
 // Invoker attributes on form controls (https://html.spec.whatwg.org/#popoverinvokerelement).
-installPopoverInvoker(html.get("button")!);
-installPopoverInvoker(html.get("input")!);
-installCommandInvoker(html.get("button")!);
+installPopoverInvoker(html.get('button')!);
+installPopoverInvoker(html.get('input')!);
+installCommandInvoker(html.get('button')!);
 
 /** https://html.spec.whatwg.org/#element-interface */
 export function elementClassFor(localName: string, ns: string | null): Ctor {
   if (ns === HTML_NS) {
     const C = html.get(localName);
     if (C !== undefined) return C;
-    return localName.includes("-") && isValidCustomElementName(localName) ? HTMLElement : E.HTMLUnknownElement;
+    return localName.includes('-') && isValidCustomElementName(localName) ? HTMLElement : E.HTMLUnknownElement;
   }
   if (ns === SVG_NS) return (svgElements.get(localName) as Ctor | undefined) ?? SVGElement;
   if (ns === MATHML_NS) return MathMLElement;
@@ -277,7 +277,7 @@ for (const C of [
   ...html.values(),
   ...svgElements.values(),
 ]) {
-  if (C.name !== "HTMLElement" || C === HTMLElement) setClassString(C);
+  if (C.name !== 'HTMLElement' || C === HTMLElement) setClassString(C);
 }
 for (const C of [
   SVGGraphicsElement,

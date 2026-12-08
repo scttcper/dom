@@ -1,5 +1,5 @@
-import type { Document } from "../nodes/Document.ts";
-import type { Window } from "./Window.ts";
+import type { Document } from '../nodes/Document.ts';
+import type { Window } from './Window.ts';
 
 // Interface objects (Text, Event, DocumentFragment, ...) are module-level singletons shared
 // by every Window instead of being re-created per window (jsdom/happy-dom do the latter,
@@ -14,7 +14,7 @@ export function setCurrentWindow(window: Window | null): void {
 }
 
 export function currentWindow(): Window {
-  if (current === null) throw new TypeError("No active @ctrl/dom window. Create one with createWindow().");
+  if (current === null) throw new TypeError('No active @ctrl/dom window. Create one with createWindow().');
   return current;
 }
 

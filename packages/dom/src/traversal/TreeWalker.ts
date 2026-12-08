@@ -6,11 +6,11 @@
 // OWNER: dom-core. Both traversers walk NodeImpls; wrappers are touched only to call the
 // user's filter and to return results.
 
-import type { Node } from "../nodes/Node.ts";
-import type { NodeImpl } from "../nodes/NodeImpl.ts";
-import { nextInTree, previousInTree } from "../nodes/traverse.ts";
-import { registerNodeIterator, type IteratorState } from "./live.ts";
-import { setToStringTag } from "../webidl-runtime.ts";
+import type { Node } from '../nodes/Node.ts';
+import type { NodeImpl } from '../nodes/NodeImpl.ts';
+import { nextInTree, previousInTree } from '../nodes/traverse.ts';
+import { registerNodeIterator, type IteratorState } from './live.ts';
+import { setToStringTag } from '../webidl-runtime.ts';
 import {
   $active,
   $current,
@@ -21,7 +21,7 @@ import {
   $reference,
   $root,
   $whatToShow,
-} from "../keys.ts";
+} from '../keys.ts';
 
 /** https://dom.spec.whatwg.org/#interface-nodefilter (constants; the interface object is a plain namespace-like object). */
 export const NodeFilter = Object.freeze({
@@ -51,7 +51,7 @@ export type NodeFilterCallback = (node: Node) => number;
 export type NodeFilterArg = NodeFilterCallback | { acceptNode(node: Node): number } | null;
 
 function rootImpl(root: unknown, iface: string): NodeImpl {
-  if (root === null || typeof root !== "object" || !($impl in root)) {
+  if (root === null || typeof root !== 'object' || !($impl in root)) {
     throw new TypeError(`Failed to execute 'create${iface}' on 'Document': parameter 1 is not of type 'Node'.`);
   }
   return (root as Node)[$impl];
@@ -85,18 +85,18 @@ abstract class Traverser {
 
   /** https://dom.spec.whatwg.org/#concept-node-filter */
   _filterNode(n: NodeImpl): number {
-    if (this[$active]) throw new DOMException("Recursive node filtering is not allowed.", "InvalidStateError");
+    if (this[$active]) throw new DOMException('Recursive node filtering is not allowed.', 'InvalidStateError');
     if ((this[$whatToShow] & (1 << (n.type - 1))) === 0) return FILTER_SKIP;
     const filter = this[$filter];
     if (filter === null) return FILTER_ACCEPT;
     this[$active] = true;
     let result: unknown;
     try {
-      if (typeof filter === "function") {
+      if (typeof filter === 'function') {
         result = filter.call(undefined, n.node);
       } else {
         const accept = (filter as { acceptNode?: unknown }).acceptNode;
-        if (typeof accept !== "function") throw new TypeError("NodeFilter.acceptNode is not a function.");
+        if (typeof accept !== 'function') throw new TypeError('NodeFilter.acceptNode is not a function.');
         result = accept.call(filter, n.node);
       }
     } finally {
@@ -116,7 +116,7 @@ export class NodeIterator extends Traverser implements IteratorState {
 
   /** @internal Use document.createNodeIterator(). */
   constructor(root: Node, whatToShow = 0xffffffff, filter: NodeFilterArg = null) {
-    const r = rootImpl(root, "NodeIterator");
+    const r = rootImpl(root, 'NodeIterator');
     super(r, whatToShow, filter);
     this[$reference] = r;
     this[$pointerBeforeReference] = true;
@@ -198,7 +198,7 @@ export class TreeWalker extends Traverser {
 
   /** @internal Use document.createTreeWalker(). */
   constructor(root: Node, whatToShow = 0xffffffff, filter: NodeFilterArg = null) {
-    const r = rootImpl(root, "TreeWalker");
+    const r = rootImpl(root, 'TreeWalker');
     super(r, whatToShow, filter);
     this[$current] = r;
   }
@@ -208,7 +208,7 @@ export class TreeWalker extends Traverser {
   }
 
   set currentNode(node: Node) {
-    if (node === null || typeof node !== "object" || !($impl in node)) {
+    if (node === null || typeof node !== 'object' || !($impl in node)) {
       throw new TypeError(
         "Failed to set the 'currentNode' property on 'TreeWalker': The provided value is not of type 'Node'.",
       );

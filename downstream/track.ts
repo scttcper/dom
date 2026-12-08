@@ -17,70 +17,70 @@
 // report, or when a run used a different preset or upstream commit than the baseline. Tests that
 // now pass are reported as fixed; update the baseline to keep them.
 
-import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join, relative } from "node:path";
-import { fileURLToPath } from "node:url";
-import { parseArgs } from "node:util";
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const BASELINE = join(here, "baseline.json");
+const BASELINE = join(here, 'baseline.json');
 
 /** Each suite's tracked preset, where its runner writes a mode's report, and its README row label. */
 const SUITES: Record<string, { preset: string; output: (mode: string) => string; title: string; scope: string }> = {
-  "base-ui": {
-    preset: "all",
-    output: (mode) => join(here, "base-ui/output", mode),
-    title: "Base UI",
-    scope: "`@base-ui/react`, Vitest",
+  'base-ui': {
+    preset: 'all',
+    output: (mode) => join(here, 'base-ui/output', mode),
+    title: 'Base UI',
+    scope: '`@base-ui/react`, Vitest',
   },
   radix: {
-    preset: "all",
-    output: (mode) => join(here, "radix/output", mode),
-    title: "Radix Primitives",
-    scope: "`unit` project, Vitest",
+    preset: 'all',
+    output: (mode) => join(here, 'radix/output', mode),
+    title: 'Radix Primitives',
+    scope: '`unit` project, Vitest',
   },
-  "react-aria": {
-    preset: "all",
-    output: (mode) => join(here, "react-aria/output", mode),
-    title: "React Aria",
-    scope: "`react-aria` + `react-aria-components`, Jest",
+  'react-aria': {
+    preset: 'all',
+    output: (mode) => join(here, 'react-aria/output', mode),
+    title: 'React Aria',
+    scope: '`react-aria` + `react-aria-components`, Jest',
   },
   sentry: {
-    preset: "all",
-    output: (mode) => join(here, "sentry/output/all", mode),
-    title: "Sentry",
-    scope: "every spec, Jest",
+    preset: 'all',
+    output: (mode) => join(here, 'sentry/output/all', mode),
+    title: 'Sentry',
+    scope: 'every spec, Jest',
   },
-  "tanstack-query": {
-    preset: "all",
-    output: (mode) => join(here, "tanstack-query/output", mode),
-    title: "TanStack Query",
-    scope: "React adapter packages, Vitest",
+  'tanstack-query': {
+    preset: 'all',
+    output: (mode) => join(here, 'tanstack-query/output', mode),
+    title: 'TanStack Query',
+    scope: 'React adapter packages, Vitest',
   },
-  "react-hook-form": {
-    preset: "all",
-    output: (mode) => join(here, "react-hook-form/output", mode),
-    title: "React Hook Form",
-    scope: "`Web` project, Jest",
+  'react-hook-form': {
+    preset: 'all',
+    output: (mode) => join(here, 'react-hook-form/output', mode),
+    title: 'React Hook Form',
+    scope: '`Web` project, Jest',
   },
-  "react-router": {
-    preset: "all",
-    output: (mode) => join(here, "react-router/output", mode),
-    title: "React Router",
-    scope: "`packages/react-router`, Jest in ESM mode",
+  'react-router': {
+    preset: 'all',
+    output: (mode) => join(here, 'react-router/output', mode),
+    title: 'React Router',
+    scope: '`packages/react-router`, Jest in ESM mode',
   },
 };
-const MODES = ["jsdom", "ctrl-dom", "ctrl-dom-full"];
+const MODES = ['jsdom', 'ctrl-dom', 'ctrl-dom-full'];
 /** Suites left out of README.md's speed table for now (still tracked, and in docs/compatibility.md). */
-const SPEED_TABLE_SKIPS = new Set(["tanstack-query"]);
+const SPEED_TABLE_SKIPS = new Set(['tanstack-query']);
 
 const { values: flags } = parseArgs({
   options: {
-    suites: { type: "string", default: Object.keys(SUITES).join(",") },
-    modes: { type: "string", default: MODES.join(",") },
-    update: { type: "boolean", default: false },
-    readme: { type: "boolean", default: false },
-    markdown: { type: "string" },
+    suites: { type: 'string', default: Object.keys(SUITES).join(',') },
+    modes: { type: 'string', default: MODES.join(',') },
+    update: { type: 'boolean', default: false },
+    readme: { type: 'boolean', default: false },
+    markdown: { type: 'string' },
   },
 });
 
@@ -120,12 +120,12 @@ interface Run {
 /** A mode's latest run, from its runner's report.json (Vitest and Jest JSON share this shape) and summary.json. */
 function readRun(suite: string, mode: string): Run | null {
   const dir = SUITES[suite].output(mode);
-  const reportPath = join(dir, "report.json");
+  const reportPath = join(dir, 'report.json');
   if (!existsSync(reportPath)) return null;
-  const summary = existsSync(join(dir, "summary.json"))
-    ? JSON.parse(readFileSync(join(dir, "summary.json"), "utf8"))
+  const summary = existsSync(join(dir, 'summary.json'))
+    ? JSON.parse(readFileSync(join(dir, 'summary.json'), 'utf8'))
     : {};
-  const report = JSON.parse(readFileSync(reportPath, "utf8")) as {
+  const report = JSON.parse(readFileSync(reportPath, 'utf8')) as {
     startTime: number;
     testResults: Array<{
       name: string;
@@ -136,54 +136,54 @@ function readRun(suite: string, mode: string): Run | null {
   };
   const counts: ModeCounts = { passed: 0, failed: 0, skipped: 0, failing: [] };
   for (const file of report.testResults) {
-    const path = file.name.includes("/checkout/")
-      ? file.name.slice(file.name.indexOf("/checkout/") + "/checkout/".length)
+    const path = file.name.includes('/checkout/')
+      ? file.name.slice(file.name.indexOf('/checkout/') + '/checkout/'.length)
       : file.name;
-    if (file.assertionResults.length === 0 && file.status === "failed")
+    if (file.assertionResults.length === 0 && file.status === 'failed')
       counts.failing.push(`${path}::(suite failed to load)`);
     for (const a of file.assertionResults) {
-      if (a.status === "passed") counts.passed++;
-      else if (a.status === "failed") {
+      if (a.status === 'passed') counts.passed++;
+      else if (a.status === 'failed') {
         counts.failed++;
         counts.failing.push(`${path}::${a.fullName}`);
       } else counts.skipped++;
     }
   }
   counts.failing.sort();
-  if (typeof summary.wallMs === "number") counts.wallMs = summary.wallMs;
-  if (typeof summary.peakRssBytes === "number") counts.peakRssBytes = summary.peakRssBytes;
-  if (mode === "jsdom" && typeof summary.versions?.jsdom === "string") counts.jsdomVersion = summary.versions.jsdom;
-  return { preset: summary.preset ?? "?", commit: summary.commit ?? "?", counts, startTime: report.startTime };
+  if (typeof summary.wallMs === 'number') counts.wallMs = summary.wallMs;
+  if (typeof summary.peakRssBytes === 'number') counts.peakRssBytes = summary.peakRssBytes;
+  if (mode === 'jsdom' && typeof summary.versions?.jsdom === 'string') counts.jsdomVersion = summary.versions.jsdom;
+  return { preset: summary.preset ?? '?', commit: summary.commit ?? '?', counts, startTime: report.startTime };
 }
 
-const baseline: Baseline = existsSync(BASELINE) ? JSON.parse(readFileSync(BASELINE, "utf8")) : {};
-const suites = flags.suites.split(",").filter(Boolean);
+const baseline: Baseline = existsSync(BASELINE) ? JSON.parse(readFileSync(BASELINE, 'utf8')) : {};
+const suites = flags.suites.split(',').filter(Boolean);
 for (const suite of suites)
-  if (!(suite in SUITES)) throw new Error(`unknown suite ${suite} (have: ${Object.keys(SUITES).join(", ")})`);
+  if (!(suite in SUITES)) throw new Error(`unknown suite ${suite} (have: ${Object.keys(SUITES).join(', ')})`);
 
 if (flags.readme) {
   // Generated from the baseline alone so they always show what the tracked runs recorded, each
   // between the downstream:start/end markers: the speed table in README.md and the pass-count
   // table in docs/compatibility.md (what each suite covers, its pinned upstream commit).
-  const n = (x: number) => x.toLocaleString("en-US");
+  const n = (x: number) => x.toLocaleString('en-US');
   const speed = [
     "| Project's own tests | jsdom | @ctrl/dom | @ctrl/dom + its Testing Library |",
-    "| --- | ---: | ---: | ---: |",
+    '| --- | ---: | ---: | ---: |',
   ];
   const detailed = [
-    "| Suite | Upstream | Tests | jsdom | ctrl-dom environment | ctrl-dom + its Testing Library |",
-    "| --- | --- | ---: | ---: | ---: | ---: |",
+    '| Suite | Upstream | Tests | jsdom | ctrl-dom environment | ctrl-dom + its Testing Library |',
+    '| --- | --- | ---: | ---: | ---: | ---: |',
   ];
   for (const [suite, meta] of Object.entries(SUITES)) {
     const tracked = baseline[suite];
     if (tracked === undefined) throw new Error(`${suite}: not in downstream/baseline.json (run with --update)`);
-    const manifest = JSON.parse(readFileSync(join(here, suite, "manifest.json"), "utf8")) as { repository: string };
-    const repoUrl = manifest.repository.replace(/\.git$/, "");
-    const slug = repoUrl.replace(/^https:\/\/github\.com\//, "");
+    const manifest = JSON.parse(readFileSync(join(here, suite, 'manifest.json'), 'utf8')) as { repository: string };
+    const repoUrl = manifest.repository.replace(/\.git$/, '');
+    const slug = repoUrl.replace(/^https:\/\/github\.com\//, '');
     const jsdom = tracked.modes.jsdom;
     const cell = (mode: string): string => {
       const c = tracked.modes[mode];
-      if (c === undefined) return "—";
+      if (c === undefined) return '—';
       const flaky = new Set(c.flaky ?? []);
       const intermittent = c.failing.filter((k) => flaky.has(k)).length;
       return intermittent === 0 ? n(c.passed) : `${n(c.passed)} (${intermittent} intermittent)`;
@@ -192,36 +192,36 @@ if (flags.readme) {
     const fastest = Math.min(...MODES.map((m) => tracked.modes[m]?.wallMs ?? Infinity));
     const run = (mode: string): string => {
       const c = tracked.modes[mode];
-      if (c?.wallMs === undefined) return "—";
+      if (c?.wallMs === undefined) return '—';
       const time = c.wallMs === fastest ? `**${seconds(c.wallMs)}**` : seconds(c.wallMs);
       return c.peakRssBytes === undefined ? time : `${time} · ${memory(c.peakRssBytes)}`;
     };
     if (!SPEED_TABLE_SKIPS.has(suite))
       speed.push(
-        `| [${meta.title}](downstream/${suite}/README.md) (${[/Vitest|Jest/.exec(meta.scope)?.[0], jsdom.jsdomVersion && `jsdom ${jsdom.jsdomVersion}`].filter(Boolean).join(", ")}) | ${run("jsdom")} | ${run("ctrl-dom")} | ${run("ctrl-dom-full")} |`,
+        `| [${meta.title}](downstream/${suite}/README.md) (${[/Vitest|Jest/.exec(meta.scope)?.[0], jsdom.jsdomVersion && `jsdom ${jsdom.jsdomVersion}`].filter(Boolean).join(', ')}) | ${run('jsdom')} | ${run('ctrl-dom')} | ${run('ctrl-dom-full')} |`,
       );
     detailed.push(
-      `| [${meta.title}](../downstream/${suite}/README.md) (${meta.scope}) | [${slug}@${tracked.commit.slice(0, 7)}](${repoUrl}/tree/${tracked.commit}) | ${total} | ${cell("jsdom")} | ${cell("ctrl-dom")} | ${cell("ctrl-dom-full")} |`,
+      `| [${meta.title}](../downstream/${suite}/README.md) (${meta.scope}) | [${slug}@${tracked.commit.slice(0, 7)}](${repoUrl}/tree/${tracked.commit}) | ${total} | ${cell('jsdom')} | ${cell('ctrl-dom')} | ${cell('ctrl-dom-full')} |`,
     );
-    writeSection(join(here, suite, "README.md"), suiteResults(tracked, repoUrl, slug));
+    writeSection(join(here, suite, 'README.md'), suiteResults(tracked, repoUrl, slug));
   }
   writeSection(
-    join(here, "../README.md"),
+    join(here, '../README.md'),
     [
       ...speed,
-      "",
+      '',
       "<sub>Wall time · peak memory (RSS) of each project's unmodified test suite at a pinned commit. Each project's page has the details.</sub>",
-      "",
-    ].join("\n"),
+      '',
+    ].join('\n'),
   );
   writeSection(
-    join(here, "../docs/compatibility.md"),
+    join(here, '../docs/compatibility.md'),
     [
       "Each suite is the project's own unmodified tests at a pinned commit, run three ways: on **jsdom** (the project's own setup), on the **ctrl-dom environment** (only the test environment swapped; stock Testing Library), and on **ctrl-dom + its Testing Library** (`@testing-library/*` replaced by ours too). Columns count passing tests; skipped tests are left out. Each suite's README (linked from its name) says how to run it and has its full results; its TRIAGE.md says what still differs and why.",
-      "",
+      '',
       ...detailed,
-      "",
-    ].join("\n"),
+      '',
+    ].join('\n'),
   );
   process.exit(0);
 }
@@ -231,49 +231,49 @@ if (flags.readme) {
  * change against jsdom), then the failing tests.
  */
 function suiteResults(tracked: SuiteBaseline, repoUrl: string, slug: string): string {
-  const n = (x: number) => x.toLocaleString("en-US");
+  const n = (x: number) => x.toLocaleString('en-US');
   const jsdom = tracked.modes.jsdom;
   const measure = (value: number | undefined, base: number | undefined, format: (v: number) => string) => {
-    if (value === undefined) return "—";
+    if (value === undefined) return '—';
     if (base === undefined || value === base) return format(value);
     const percent = Math.round(((value - base) / base) * 100);
-    return percent === 0 ? format(value) : `${format(value)} (${percent > 0 ? "+" : "−"}${Math.abs(percent)}%)`;
+    return percent === 0 ? format(value) : `${format(value)} (${percent > 0 ? '+' : '−'}${Math.abs(percent)}%)`;
   };
   // Modes refreshed on different days (track.ts --update --modes) name their own day.
   const otherDays = MODES.filter((m) => tracked.modes[m]?.date !== undefined && tracked.modes[m].date !== tracked.date)
     .map((m) => `${m} ${tracked.modes[m].date}`)
-    .join(", ");
-  const ran = tracked.date === undefined ? "" : `, run ${tracked.date}${otherDays === "" ? "" : ` (${otherDays})`}`;
+    .join(', ');
+  const ran = tracked.date === undefined ? '' : `, run ${tracked.date}${otherDays === '' ? '' : ` (${otherDays})`}`;
   const lines = [
     `\`${tracked.preset}\` preset at [${slug}@${tracked.commit.slice(0, 7)}](${repoUrl}/tree/${tracked.commit})${ran}:`,
-    "",
-    "| mode | passed | failed | skipped | wall time | peak RSS |",
-    "| --- | --: | --: | --: | --: | --: |",
+    '',
+    '| mode | passed | failed | skipped | wall time | peak RSS |',
+    '| --- | --: | --: | --: | --: | --: |',
   ];
   const failing: string[] = [];
   for (const mode of MODES) {
     const c = tracked.modes[mode];
     if (c === undefined) continue;
-    const base = mode === "jsdom" ? undefined : jsdom;
-    const label = mode === "jsdom" && c.jsdomVersion !== undefined ? `jsdom ${c.jsdomVersion}` : mode;
+    const base = mode === 'jsdom' ? undefined : jsdom;
+    const label = mode === 'jsdom' && c.jsdomVersion !== undefined ? `jsdom ${c.jsdomVersion}` : mode;
     lines.push(
       `| ${label} | ${n(c.passed)} | ${n(c.failed)} | ${n(c.skipped)} | ${measure(c.wallMs, base?.wallMs, seconds)} | ${measure(c.peakRssBytes, base?.peakRssBytes, memory)} |`,
     );
     const flaky = new Set(c.flaky ?? []);
     for (const key of c.failing) {
-      const at = key.indexOf("::");
+      const at = key.indexOf('::');
       failing.push(
-        `- ${mode}: \`${key.slice(0, at)}\` › ${escapeMarkdown(key.slice(at + 2))}${flaky.has(key) ? " (intermittent)" : ""}`,
+        `- ${mode}: \`${key.slice(0, at)}\` › ${escapeMarkdown(key.slice(at + 2))}${flaky.has(key) ? ' (intermittent)' : ''}`,
       );
     }
   }
   lines.push(
-    "",
+    '',
     "**jsdom**: the project's own setup. **ctrl-dom**: the published `@ctrl/dom` as the test environment, the project's Testing Library packages unchanged. **ctrl-dom-full**: the published `@ctrl/dom` with its own Testing Library, user-event and jest-dom.",
   );
   if (failing.length !== 0)
-    lines.push("", `<details><summary>Failing tests (${failing.length})</summary>`, "", ...failing, "", "</details>");
-  return [...lines, ""].join("\n");
+    lines.push('', `<details><summary>Failing tests (${failing.length})</summary>`, '', ...failing, '', '</details>');
+  return [...lines, ''].join('\n');
 }
 
 function seconds(ms: number): string {
@@ -286,20 +286,20 @@ function memory(bytes: number): string {
 
 /** Test names as Markdown text: `<Popover.Root />` would otherwise be taken for an HTML tag. */
 function escapeMarkdown(text: string): string {
-  return text.replace(/[\\`*_<>[\]|]/g, (c) => (c === "<" ? "&lt;" : c === ">" ? "&gt;" : `\\${c}`));
+  return text.replace(/[\\`*_<>[\]|]/g, (c) => (c === '<' ? '&lt;' : c === '>' ? '&gt;' : `\\${c}`));
 }
 
 /** `YYYY-MM-DD` of `ms` in the local time zone. */
 function localDate(ms: number): string {
   const d = new Date(ms);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
 /** Replace what is between a file's downstream:start and downstream:end markers. */
 function writeSection(path: string, body: string): void {
   const START = /<!-- downstream:start[^>]*-->\n/;
-  const END = "<!-- downstream:end -->";
-  const text = readFileSync(path, "utf8");
+  const END = '<!-- downstream:end -->';
+  const text = readFileSync(path, 'utf8');
   const start = START.exec(text);
   const end = text.indexOf(END);
   if (start === null || end < start.index)
@@ -311,12 +311,12 @@ function writeSection(path: string, body: string): void {
 }
 
 if (flags.update) {
-  const refresh = new Set(flags.modes.split(",").filter(Boolean));
+  const refresh = new Set(flags.modes.split(',').filter(Boolean));
   for (const mode of refresh)
-    if (!MODES.includes(mode)) throw new Error(`unknown mode ${mode} (have: ${MODES.join(", ")})`);
+    if (!MODES.includes(mode)) throw new Error(`unknown mode ${mode} (have: ${MODES.join(', ')})`);
   for (const suite of suites) {
     const previous = baseline[suite];
-    const next: SuiteBaseline = { preset: SUITES[suite].preset, commit: "", modes: {} };
+    const next: SuiteBaseline = { preset: SUITES[suite].preset, commit: '', modes: {} };
     let started = Infinity;
     for (const mode of MODES) {
       if (!refresh.has(mode)) {
@@ -332,7 +332,7 @@ if (flags.update) {
       if (run === null) continue;
       if (run.preset !== next.preset)
         throw new Error(`${suite}/${mode}: latest run used preset ${run.preset}, tracked preset is ${next.preset}`);
-      if (next.commit !== "" && run.commit !== next.commit)
+      if (next.commit !== '' && run.commit !== next.commit)
         throw new Error(`${suite}: modes ran on different upstream commits (${next.commit} vs ${run.commit})`);
       next.commit = run.commit;
       next.modes[mode] = { ...run.counts, flaky: previous?.modes[mode]?.flaky ?? [], date: localDate(run.startTime) };
@@ -340,12 +340,12 @@ if (flags.update) {
     }
     if (Number.isFinite(started)) next.date = localDate(started);
     if (Object.keys(next.modes).length === 0)
-      throw new Error(`${suite}: no reports under ${relative(process.cwd(), SUITES[suite].output("<mode>"))}`);
+      throw new Error(`${suite}: no reports under ${relative(process.cwd(), SUITES[suite].output('<mode>'))}`);
     baseline[suite] = next;
     console.log(
       `${suite}: ${Object.entries(next.modes)
         .map(([m, c]) => `${m} ${c.passed}/${c.failed}/${c.skipped}`)
-        .join(", ")}`,
+        .join(', ')}`,
     );
   }
   writeFileSync(BASELINE, `${JSON.stringify(baseline, null, 2)}\n`);
@@ -354,7 +354,7 @@ if (flags.update) {
 }
 
 const delta = (now: number, then: number) =>
-  now === then ? `${now}` : `${now} (${now > then ? "+" : ""}${now - then})`;
+  now === then ? `${now}` : `${now} (${now > then ? '+' : ''}${now - then})`;
 const problems: string[] = [];
 const md: string[] = [];
 for (const suite of suites) {
@@ -365,9 +365,9 @@ for (const suite of suites) {
   }
   md.push(
     `## ${suite} (${tracked.preset} @ ${tracked.commit.slice(0, 10)})`,
-    "",
-    "| mode | passed | failed | skipped | vs baseline |",
-    "| --- | --: | --: | --: | --- |",
+    '',
+    '| mode | passed | failed | skipped | vs baseline |',
+    '| --- | --: | --: | --: | --- |',
   );
   const details: string[] = [];
   for (const [mode, then] of Object.entries(tracked.modes)) {
@@ -390,11 +390,11 @@ for (const suite of suites) {
     const fixed = then.failing.filter((k) => !now.has(k) && !flaky.has(k));
     const verdict =
       [
-        newlyFailing.length ? `**${newlyFailing.length} newly failing**` : "",
-        fixed.length ? `${fixed.length} fixed` : "",
+        newlyFailing.length ? `**${newlyFailing.length} newly failing**` : '',
+        fixed.length ? `${fixed.length} fixed` : '',
       ]
         .filter(Boolean)
-        .join(", ") || "unchanged";
+        .join(', ') || 'unchanged';
     md.push(
       `| ${mode} | ${delta(run.counts.passed, then.passed)} | ${delta(run.counts.failed, then.failed)} | ${delta(run.counts.skipped, then.skipped)} | ${verdict} |`,
     );
@@ -402,30 +402,30 @@ for (const suite of suites) {
       problems.push(`${suite}/${mode}: ${newlyFailing.length} newly failing`);
       details.push(
         `<details><summary>${mode}: newly failing (${newlyFailing.length})</summary>`,
-        "",
+        '',
         ...newlyFailing.map((k) => `- \`${k}\``),
-        "",
-        "</details>",
+        '',
+        '</details>',
       );
     }
     if (fixed.length)
       details.push(
         `<details><summary>${mode}: fixed (${fixed.length}) — update the baseline</summary>`,
-        "",
+        '',
         ...fixed.map((k) => `- \`${k}\``),
-        "",
-        "</details>",
+        '',
+        '</details>',
       );
   }
-  md.push("", ...details, "");
+  md.push('', ...details, '');
 }
 md.push(
   problems.length
-    ? `**${problems.length} problem(s)**:\n\n${problems.map((p) => `- ${p}`).join("\n")}\n`
-    : "No regressions against downstream/baseline.json.\n",
+    ? `**${problems.length} problem(s)**:\n\n${problems.map((p) => `- ${p}`).join('\n')}\n`
+    : 'No regressions against downstream/baseline.json.\n',
 );
 
-const markdown = md.join("\n");
+const markdown = md.join('\n');
 console.log(markdown);
 if (flags.markdown) writeFileSync(flags.markdown, markdown);
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, markdown);

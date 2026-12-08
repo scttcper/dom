@@ -15,17 +15,17 @@
  * self-references (`window`, `self`, `globalThis.document`) defined — the vm context is discarded
  * with the test file anyway — or stop exposing Node's `setImmediate` (jsdom's environment does not).
  */
-import { describe, expect, test } from "vitest";
-import { environments } from "./engines.ts";
+import { describe, expect, test } from 'vitest';
+import { environments } from './engines.ts';
 
-describe.each(["jsdom", "ctrl-dom"] as const)("jest-environment-%s", (engine) => {
-  test("`window` is still defined on the test global after teardown (late React work can read window.event)", async () => {
+describe.each(['jsdom', 'ctrl-dom'] as const)('jest-environment-%s', (engine) => {
+  test('`window` is still defined on the test global after teardown (late React work can read window.event)', async () => {
     const env = await environments[engine]();
     if (env === null) return;
     await env.setup();
     const global = env.global;
     await env.teardown();
-    expect(typeof global.window).toBe("object");
+    expect(typeof global.window).toBe('object');
     expect(() => global.window.event).not.toThrow();
   });
 });

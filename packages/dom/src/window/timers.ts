@@ -12,8 +12,8 @@
 // the timer they store. Fired or cancelled timers can release their arguments and async context
 // before the window closes. Pending timers are cleared with the function of the host that armed them.
 
-import type { Window } from "./Window.ts";
-import { $closed, $timers } from "../keys.ts";
+import type { Window } from './Window.ts';
+import { $closed, $timers } from '../keys.ts';
 
 type ClearFunction = (handle: never) => void;
 type HostTimerFunction = (handler: unknown, timeout?: unknown, ...args: unknown[]) => unknown;
@@ -101,8 +101,8 @@ export function startTimer(
 ): unknown {
   const ms = timerTimeout(timeout);
   if (window[$closed]) return 0;
-  const start = host[repeat ? "setInterval" : "setTimeout"] as HostTimerFunction;
-  const clear = host[repeat ? "clearInterval" : "clearTimeout"] as ClearFunction;
+  const start = host[repeat ? 'setInterval' : 'setTimeout'] as HostTimerFunction;
+  const clear = host[repeat ? 'clearInterval' : 'clearTimeout'] as ClearFunction;
   return schedule(window, start, clear, handler, ms, args);
 }
 
@@ -115,7 +115,7 @@ function schedule(
   args: unknown[],
 ): unknown {
   if (wrappedTimers?.get(start) === window) return start(handler, ms, ...args);
-  if (typeof handler !== "function") {
+  if (typeof handler !== 'function') {
     // Delegate validation to the host. Node throws here.
     const handle = start(handler, ms, ...args);
     if (window[$closed]) {
@@ -142,9 +142,9 @@ function schedule(
 }
 
 function wrapTimer(window: Window, target: Record<string, unknown>, repeat: boolean): HostTimerFunction {
-  const name = repeat ? "setInterval" : "setTimeout";
+  const name = repeat ? 'setInterval' : 'setTimeout';
   const original = target[name] as HostTimerFunction;
-  const clear = target[repeat ? "clearInterval" : "clearTimeout"] as ClearFunction;
+  const clear = target[repeat ? 'clearInterval' : 'clearTimeout'] as ClearFunction;
   const wrapper = {
     [name](handler: unknown, timeout?: unknown, ...args: unknown[]): unknown {
       const ms = timerTimeout(timeout);
@@ -170,8 +170,8 @@ function wrapTimer(window: Window, target: Record<string, unknown>, repeat: bool
 export function trackGlobalTimers(window: Window, target: Record<PropertyKey, unknown>): () => void {
   const saved: [string, PropertyDescriptor | undefined][] = [];
   for (const repeat of [false, true]) {
-    const name = repeat ? "setInterval" : "setTimeout";
-    if (typeof target[name] !== "function" || typeof target[repeat ? "clearInterval" : "clearTimeout"] !== "function")
+    const name = repeat ? 'setInterval' : 'setTimeout';
+    if (typeof target[name] !== 'function' || typeof target[repeat ? 'clearInterval' : 'clearTimeout'] !== 'function')
       continue;
     saved.push([name, Object.getOwnPropertyDescriptor(target, name)]);
     Object.defineProperty(target, name, {

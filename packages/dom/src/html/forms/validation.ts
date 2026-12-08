@@ -7,11 +7,11 @@
 // setCustomValidity members, installed onto each prototype like the DOM interface mixins
 // (see nodes/mixins.ts).
 
-import { defineHidden, exposeMembers } from "../../webidl-runtime.ts";
-import type { Element } from "../../nodes/Element.ts";
-import { fireEvent, installDefaults, normalizeNewlines } from "./common.ts";
-import { formOwner } from "./form-associated.ts";
-import { $customValidity, $el, $impl, $options, $validity, $window } from "../../keys.ts";
+import { defineHidden, exposeMembers } from '../../webidl-runtime.ts';
+import type { Element } from '../../nodes/Element.ts';
+import { fireEvent, installDefaults, normalizeNewlines } from './common.ts';
+import { formOwner } from './form-associated.ts';
+import { $customValidity, $el, $impl, $options, $validity, $window } from '../../keys.ts';
 
 export const V_VALUE_MISSING = 1 << 0;
 export const V_TYPE_MISMATCH = 1 << 1;
@@ -84,7 +84,7 @@ export class ValidityState {
   }
 
   get [Symbol.toStringTag](): string {
-    return "ValidityState";
+    return 'ValidityState';
   }
 }
 exposeMembers(ValidityState);
@@ -100,7 +100,7 @@ export function isInvalidCandidate(el: Validatable): boolean {
  */
 export function checkValidityOf(el: Validatable): boolean {
   if (!isInvalidCandidate(el)) return true;
-  fireEvent(el, "invalid", false, true);
+  fireEvent(el, 'invalid', false, true);
   return false;
 }
 
@@ -129,12 +129,12 @@ const constraintValidation = {
   /** https://html.spec.whatwg.org/#dom-cva-validationmessage */
   get validationMessage(): string {
     const el = this as unknown as Validatable;
-    if (el._barredFromValidation()) return "";
+    if (el._barredFromValidation()) return '';
     const flags = el._validityFlags();
-    if (flags === 0) return "";
+    if (flags === 0) return '';
     // The custom validity error message takes precedence whenever customError is set
     // (Chromium and jsdom behave the same).
-    if ((flags & V_CUSTOM_ERROR) !== 0) return el[$customValidity] ?? "";
+    if ((flags & V_CUSTOM_ERROR) !== 0) return el[$customValidity] ?? '';
     return builtinMessage(el, flags);
   },
 
@@ -187,7 +187,7 @@ export function installConstraintValidation(target: { prototype: object }): void
 }
 
 /** jsdom's text for every built-in constraint failure (the default; drop-in compatibility). */
-export const MSG_JSDOM = "Constraints not satisfied";
+export const MSG_JSDOM = 'Constraints not satisfied';
 
 /**
  * The message for built-in failures: jsdom's generic text unless the window was created with
@@ -195,31 +195,31 @@ export const MSG_JSDOM = "Constraints not satisfied";
  */
 function builtinMessage(el: Validatable, flags: number): string {
   const win = el[$impl].doc[$window] as unknown as { [$options]?: { validationMessages?: string } } | null;
-  return win?.[$options]?.validationMessages === "browser" ? el._validationMessage!(flags) : MSG_JSDOM;
+  return win?.[$options]?.validationMessages === 'browser' ? el._validationMessage!(flags) : MSG_JSDOM;
 }
 
 // --- browser-like messages (Chromium en-US wording) -----------------------------------------
 
-export const MSG_FILL_OUT = "Please fill out this field.";
-export const MSG_CHECKBOX = "Please check this box if you want to proceed.";
-export const MSG_RADIO = "Please select one of these options.";
-export const MSG_SELECT = "Please select an item in the list.";
-export const MSG_FILE = "Please select a file.";
-export const MSG_PATTERN = "Please match the requested format.";
-export const MSG_URL = "Please enter a URL.";
-export const MSG_NUMBER = "Please enter a number.";
-export const MSG_BAD_INPUT = "Please enter a valid value.";
+export const MSG_FILL_OUT = 'Please fill out this field.';
+export const MSG_CHECKBOX = 'Please check this box if you want to proceed.';
+export const MSG_RADIO = 'Please select one of these options.';
+export const MSG_SELECT = 'Please select an item in the list.';
+export const MSG_FILE = 'Please select a file.';
+export const MSG_PATTERN = 'Please match the requested format.';
+export const MSG_URL = 'Please enter a URL.';
+export const MSG_NUMBER = 'Please enter a number.';
+export const MSG_BAD_INPUT = 'Please enter a valid value.';
 
 export function msgEmail(value: string): string {
-  const at = value.indexOf("@");
+  const at = value.indexOf('@');
   if (at === -1) return `Please include an '@' in the email address. '${value}' is missing an '@'.`;
   if (at === value.length - 1) return `Please enter a part following '@'. '${value}' is incomplete.`;
   if (at === 0) return `Please enter a part followed by '@'. '${value}' is incomplete.`;
-  return "Please enter an email address.";
+  return 'Please enter an email address.';
 }
 
 function characters(n: number): string {
-  return n === 1 ? "1 character" : `${n} characters`;
+  return n === 1 ? '1 character' : `${n} characters`;
 }
 
 export function msgTooLong(max: number, len: number): string {

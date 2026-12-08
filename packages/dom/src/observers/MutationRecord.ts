@@ -3,10 +3,10 @@
 // OWNER: dom-core. Materialize addedNodes and removedNodes on first read. Most tree
 // mutations need only one node reference. Fragment and batch mutations supply a snapshot.
 
-import { NodeList } from "../collections/NodeList.ts";
-import type { Node } from "../nodes/Node.ts";
-import type { NodeImpl } from "../nodes/NodeImpl.ts";
-import { setToStringTag } from "../webidl-runtime.ts";
+import { NodeList } from '../collections/NodeList.ts';
+import type { Node } from '../nodes/Node.ts';
+import type { NodeImpl } from '../nodes/NodeImpl.ts';
+import { setToStringTag } from '../webidl-runtime.ts';
 
 export type MutationNodes = NodeImpl | NodeImpl[] | null;
 
@@ -40,7 +40,7 @@ export class MutationRecord {
     previousSibling: NodeImpl | null,
     nextSibling: NodeImpl | null,
   ) {
-    if (new.target !== MutationRecord || arguments.length === 0) throw new TypeError("Illegal constructor");
+    if (new.target !== MutationRecord || arguments.length === 0) throw new TypeError('Illegal constructor');
     this.#type = type;
     this.#target = target;
     this.#name = name;

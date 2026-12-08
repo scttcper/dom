@@ -33,49 +33,49 @@
 // getting re-investigated: the measurements and every alternative ruled out so far (deferring,
 // re-fetching, a startup snapshot) are in bench/README.md "Worker startup".
 
-import { installedWindowMethods, recordHostOriginal } from "./host-originals.ts";
-import { Window, windowInterfaces, HOST_DELEGATES, installedWindows } from "./Window.ts";
-import { currentWindowOrNull, setCurrentWindow } from "./current.ts";
-import { $globalObject, $host, $options } from "../keys.ts";
-import { type CompatProfile, hiddenGlobals, installCompatMembers } from "./compat.ts";
-import { hideDevtoolsConsole } from "./devtools-console.ts";
-import { optInInterfaces } from "./interfaces.ts";
-import { shareAccessors } from "./shared-accessors.ts";
+import { installedWindowMethods, recordHostOriginal } from './host-originals.ts';
+import { Window, windowInterfaces, HOST_DELEGATES, installedWindows } from './Window.ts';
+import { currentWindowOrNull, setCurrentWindow } from './current.ts';
+import { $globalObject, $host, $options } from '../keys.ts';
+import { type CompatProfile, hiddenGlobals, installCompatMembers } from './compat.ts';
+import { hideDevtoolsConsole } from './devtools-console.ts';
+import { optInInterfaces } from './interfaces.ts';
+import { shareAccessors } from './shared-accessors.ts';
 
-const SELF_REFERENCES = ["window", "self", "frames", "parent", "top"];
+const SELF_REFERENCES = ['window', 'self', 'frames', 'parent', 'top'];
 
 // Methods installed bound to the window.
 const METHODS = [
-  "addEventListener",
-  "removeEventListener",
-  "dispatchEvent",
-  "getComputedStyle",
-  "matchMedia",
-  "requestAnimationFrame",
-  "cancelAnimationFrame",
-  "requestIdleCallback",
-  "cancelIdleCallback",
-  "getSelection",
-  "scroll",
-  "scrollTo",
-  "scrollBy",
-  "resizeTo",
-  "resizeBy",
-  "moveTo",
-  "moveBy",
-  "alert",
-  "confirm",
-  "prompt",
-  "print",
-  "open",
-  "close",
-  "stop",
-  "focus",
-  "blur",
-  "postMessage",
-  "reportError",
-  "captureEvents",
-  "releaseEvents",
+  'addEventListener',
+  'removeEventListener',
+  'dispatchEvent',
+  'getComputedStyle',
+  'matchMedia',
+  'requestAnimationFrame',
+  'cancelAnimationFrame',
+  'requestIdleCallback',
+  'cancelIdleCallback',
+  'getSelection',
+  'scroll',
+  'scrollTo',
+  'scrollBy',
+  'resizeTo',
+  'resizeBy',
+  'moveTo',
+  'moveBy',
+  'alert',
+  'confirm',
+  'prompt',
+  'print',
+  'open',
+  'close',
+  'stop',
+  'focus',
+  'blur',
+  'postMessage',
+  'reportError',
+  'captureEvents',
+  'releaseEvents',
 ];
 
 const HOST = new Set<string>(HOST_DELEGATES);
@@ -86,7 +86,7 @@ let attributeKeys: string[] | null = null;
 function windowAttributes(): string[] {
   if (attributeKeys !== null) return attributeKeys;
   const interfaces = windowInterfaces();
-  const skip = new Set<string>([...SELF_REFERENCES, ...METHODS, "document", "constructor"]);
+  const skip = new Set<string>([...SELF_REFERENCES, ...METHODS, 'document', 'constructor']);
   const keys: string[] = [];
   for (
     let proto: object | null = Window.prototype;
@@ -94,7 +94,7 @@ function windowAttributes(): string[] {
     proto = Object.getPrototypeOf(proto)
   ) {
     for (const key of Object.getOwnPropertyNames(proto)) {
-      if (skip.has(key) || HOST.has(key) || key in interfaces || key.startsWith("_")) continue;
+      if (skip.has(key) || HOST.has(key) || key in interfaces || key.startsWith('_')) continue;
       const desc = Object.getOwnPropertyDescriptor(proto, key)!;
       if (desc.get === undefined) continue;
       skip.add(key);
@@ -102,7 +102,7 @@ function windowAttributes(): string[] {
     }
   }
   // Plain per-window fields that are part of the Window interface.
-  keys.push("name", "status", "opener");
+  keys.push('name', 'status', 'opener');
   return (attributeKeys = keys);
 }
 
@@ -148,7 +148,7 @@ function profilePlan(profile: CompatProfile): ProfilePlan {
   const attributes: string[] = [];
   const ownOnlyAttributes: string[] = [];
   for (const key of windowAttributes()) (hidden.has(key) ? ownOnlyAttributes : attributes).push(key);
-  ownOnlyAttributes.push("visualViewport");
+  ownOnlyAttributes.push('visualViewport');
   plan = { interfaces: interfaceEntries, methods, attributes, ownOnlyAttributes };
   profilePlans.set(profile, plan);
   return plan;
@@ -172,7 +172,7 @@ export function installGlobals(window: Window, target: Record<PropertyKey, unkno
     if (Object.hasOwn(target, key)) {
       existing = Object.getOwnPropertyDescriptor(target, key)!;
       if (!existing.configurable) return;
-      if (isGlobalThis && "value" in existing) recordHostOriginal(key, existing.value);
+      if (isGlobalThis && 'value' in existing) recordHostOriginal(key, existing.value);
     }
     savedKeys.push(key);
     savedDescriptors.push(existing);
@@ -205,7 +205,7 @@ export function installGlobals(window: Window, target: Record<PropertyKey, unkno
   for (const key of SELF_REFERENCES)
     define(key, { value: target, writable: true, enumerable: true, configurable: true });
 
-  define("document", { value: window.document, writable: true, enumerable: true, configurable: true });
+  define('document', { value: window.document, writable: true, enumerable: true, configurable: true });
 
   const profile = window[$options].compat;
   const plan = profilePlan(profile);
@@ -229,7 +229,7 @@ export function installGlobals(window: Window, target: Record<PropertyKey, unkno
 
   // https://html.spec.whatwg.org/#dom-document-defaultview — the WindowProxy is the host global.
   const doc = window.document;
-  Object.defineProperty(doc, "defaultView", { get: () => target, enumerable: true, configurable: true });
+  Object.defineProperty(doc, 'defaultView', { get: () => target, enumerable: true, configurable: true });
 
   // React's per-object accessors share one pair (shared-accessors.ts). A target that is not a
   // realm's global (a plain object) has no `Object` to wrap.

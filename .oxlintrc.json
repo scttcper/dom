@@ -28,12 +28,12 @@
     // Generated data tables.
     "**/*.generated.ts",
     // Hand-maintained typings identical to the upstream packages'.
-    "packages/jest-dom/types/**"
+    "packages/dom/types/jest-dom/**"
   ],
   "overrides": [
     {
       // Ported upstream tests keep upstream's code unchanged (CLAUDE.md, "Tests").
-      "files": ["packages/*/test/upstream/**"],
+      "files": ["packages/*/test/**/upstream/**"],
       "rules": {
         "no-unused-vars": "off",
         "no-unused-expressions": "off",
@@ -52,7 +52,7 @@
     },
     {
       // Deliberate thenables: act()'s result (React's contract) and user-event's value interceptor.
-      "files": ["packages/react/src/act-compat.ts", "packages/user-event/src/document/interceptor.ts"],
+      "files": ["packages/dom/src/react/act-compat.ts", "packages/dom/src/user-event/document/interceptor.ts"],
       "rules": {
         "unicorn/no-thenable": "off"
       }

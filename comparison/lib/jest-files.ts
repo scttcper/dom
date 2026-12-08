@@ -3,10 +3,10 @@
 // React.createElement so Jest runs them with `transform: {}`. Every contender then pays for its
 // environment, DOM and Testing Library only, not for a transformer.
 
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
-export const jestGeneratedDir = fileURLToPath(new URL("../.generated-jest/", import.meta.url));
+export const jestGeneratedDir = fileURLToPath(new URL('../.generated-jest/', import.meta.url));
 
 const SHAPES = [
   (id: string, n: number) => `function AccountCard({ name, count }) {
@@ -60,7 +60,7 @@ export function generateJest(count: number): void {
   rmSync(jestGeneratedDir, { recursive: true, force: true });
   mkdirSync(jestGeneratedDir, { recursive: true });
   for (let n = 1; n <= count; n++) {
-    const id = String(n).padStart(3, "0");
+    const id = String(n).padStart(3, '0');
     writeFileSync(
       `${jestGeneratedDir}file-${id}.test.cjs`,
       `"use strict";

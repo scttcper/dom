@@ -5,17 +5,17 @@
 // like the spec. The parser calls `_childrenChangedSteps()` after building a select's
 // children, so parsed selects are settled too.
 
-import { HTMLElement } from "../HTMLElement.ts";
-import { installAutocomplete } from "./autofill.ts";
-import type { Document } from "../../nodes/Document.ts";
-import type { Element } from "../../nodes/Element.ts";
-import type { NodeImpl } from "../../nodes/NodeImpl.ts";
-import { F_ATTR_HOOK, F_CHILDREN_HOOK, F_CONNECT_HOOK, HTML_NS } from "../../nodes/constants.ts";
-import { T } from "../../nodes/tags.ts";
-import { nextInTree, nextSkippingChildren } from "../../nodes/traverse.ts";
-import { HTMLCollection } from "../../collections/HTMLCollection.ts";
-import { bool, contentAttr, parseNonNegativeInteger, str, ulong } from "../reflect.ts";
-import { hasDatalistAncestor, isActuallyDisabled } from "./form-associated.ts";
+import { HTMLElement } from '../HTMLElement.ts';
+import { installAutocomplete } from './autofill.ts';
+import type { Document } from '../../nodes/Document.ts';
+import type { Element } from '../../nodes/Element.ts';
+import type { NodeImpl } from '../../nodes/NodeImpl.ts';
+import { F_ATTR_HOOK, F_CHILDREN_HOOK, F_CONNECT_HOOK, HTML_NS } from '../../nodes/constants.ts';
+import { T } from '../../nodes/tags.ts';
+import { nextInTree, nextSkippingChildren } from '../../nodes/traverse.ts';
+import { HTMLCollection } from '../../collections/HTMLCollection.ts';
+import { bool, contentAttr, parseNonNegativeInteger, str, ulong } from '../reflect.ts';
+import { hasDatalistAncestor, isActuallyDisabled } from './form-associated.ts';
 import {
   addOptionIndexHost,
   HTMLOptionsCollection,
@@ -23,8 +23,8 @@ import {
   listOfOptions,
   scanOptions,
   type LabelsNodeList,
-} from "./collections.ts";
-import { installDefaults } from "./common.ts";
+} from './collections.ts';
+import { installDefaults } from './common.ts';
 import {
   installConstraintValidation,
   MSG_SELECT,
@@ -32,8 +32,8 @@ import {
   V_VALUE_MISSING,
   type ConstraintValidation,
   type ValidityState,
-} from "./validation.ts";
-import { selectedness, type HTMLOptionElement } from "./HTMLOptionElement.ts";
+} from './validation.ts';
+import { selectedness, type HTMLOptionElement } from './HTMLOptionElement.ts';
 import {
   $customValidity,
   $dirtiness,
@@ -49,7 +49,7 @@ import {
   $updatingSelectedContent,
   $userValidity,
   $validity,
-} from "../../keys.ts";
+} from '../../keys.ts';
 
 function opt(o: NodeImpl): HTMLOptionElement {
   return o.node as HTMLOptionElement;
@@ -96,7 +96,7 @@ class SelectedOptionsCollection extends HTMLCollection {
 }
 
 // selectedOptions is a plain HTMLCollection as far as script can tell (WPT select-selectedOptions.html).
-Object.defineProperty(SelectedOptionsCollection.prototype, "constructor", {
+Object.defineProperty(SelectedOptionsCollection.prototype, 'constructor', {
   value: HTMLCollection,
   writable: true,
   configurable: true,
@@ -155,22 +155,22 @@ export class HTMLSelectElement extends HTMLElement {
 
   /** https://html.spec.whatwg.org/#dom-select-type */
   get type(): string {
-    return contentAttr(this[$impl], "multiple") !== null ? "select-multiple" : "select-one";
+    return contentAttr(this[$impl], 'multiple') !== null ? 'select-multiple' : 'select-one';
   }
 
   /** https://html.spec.whatwg.org/#concept-select-size */
   _displaySize(): number {
-    const v = contentAttr(this[$impl], "size");
+    const v = contentAttr(this[$impl], 'size');
     if (v !== null) {
       // Parsing success wins, even for 0 (browsers treat 0 like 1; the spec does not).
       const n = parseNonNegativeInteger(v);
       if (!Number.isNaN(n)) return n;
     }
-    return contentAttr(this[$impl], "multiple") !== null ? 4 : 1;
+    return contentAttr(this[$impl], 'multiple') !== null ? 4 : 1;
   }
 
   _isSingle(): boolean {
-    return contentAttr(this[$impl], "multiple") === null;
+    return contentAttr(this[$impl], 'multiple') === null;
   }
 
   /** https://html.spec.whatwg.org/#dom-select-options */
@@ -237,7 +237,7 @@ export class HTMLSelectElement extends HTMLElement {
   /** https://html.spec.whatwg.org/#dom-select-value */
   get value(): string {
     const selected = firstSelectedOption(this[$impl]);
-    return selected === undefined ? "" : opt(selected).value;
+    return selected === undefined ? '' : opt(selected).value;
   }
 
   set value(v: string) {
@@ -271,7 +271,7 @@ export class HTMLSelectElement extends HTMLElement {
     if (isActuallyDisabled(this[$impl])) {
       throw new DOMException(
         "Failed to execute 'showPicker' on 'HTMLSelectElement': HTMLSelectElement::showPicker() cannot be used on immutable controls.",
-        "InvalidStateError",
+        'InvalidStateError',
       );
     }
   }
@@ -323,7 +323,7 @@ export class HTMLSelectElement extends HTMLElement {
   /** https://html.spec.whatwg.org/#get-a-select's-enabled-selectedcontent */
   _enabledSelectedContent(): NodeImpl | null {
     const impl = this[$impl];
-    if (contentAttr(impl, "multiple") !== null) return null;
+    if (contentAttr(impl, 'multiple') !== null) return null;
     for (let n = impl.first; n !== null;) {
       // Option contents are skipped: keeps the walk O(children) for large option lists.
       if (n.type !== 1 || n.tag === T.option || n.tag !== T.selectedcontent) {
@@ -371,7 +371,7 @@ export class HTMLSelectElement extends HTMLElement {
     for (let i = 0; i < options.length; i++) {
       const o = opt(options[i]);
       o[$dirtiness] = false;
-      o._setSelectedness(contentAttr(options[i], "selected") !== null);
+      o._setSelectedness(contentAttr(options[i], 'selected') !== null);
     }
     this._selectednessSettingAlgorithm();
   }
@@ -423,7 +423,7 @@ export class HTMLSelectElement extends HTMLElement {
   ): void {
     super._attributeChangedSteps(localName, oldValue, value, namespace);
     // Browsers re-run the algorithm when the display mode changes (multiple / size).
-    if (namespace === null && (localName === "multiple" || localName === "size")) {
+    if (namespace === null && (localName === 'multiple' || localName === 'size')) {
       // Leaving multiple mode keeps the LAST selected option (selectedness setting algorithm,
       // as jsdom; WPT select-attribute-change-reset.html expects Chromium's first).
       this._selectednessSettingAlgorithm();
@@ -438,12 +438,12 @@ export class HTMLSelectElement extends HTMLElement {
 
   /** https://html.spec.whatwg.org/#placeholder-label-option */
   private _isPlaceholderLabelOption(first: NodeImpl): boolean {
-    return first.parent === this[$impl] && this._isSingle() && this._displaySize() === 1 && opt(first).value === "";
+    return first.parent === this[$impl] && this._isSingle() && this._displaySize() === 1 && opt(first).value === '';
   }
 
   _validityFlags(): number {
     let flags = this[$customValidity] ? V_CUSTOM_ERROR : 0;
-    if (contentAttr(this[$impl], "required") !== null) {
+    if (contentAttr(this[$impl], 'required') !== null) {
       const hasValue = scanOptions(this[$impl], (option, index) => {
         if (opt(option)._selectednessNow() && (index !== 0 || !this._isPlaceholderLabelOption(option))) return true;
       });
@@ -454,7 +454,7 @@ export class HTMLSelectElement extends HTMLElement {
 
   _validationMessage(flags: number): string {
     if ((flags & V_VALUE_MISSING) !== 0) return MSG_SELECT;
-    return this[$customValidity] ?? "";
+    return this[$customValidity] ?? '';
   }
 }
 
@@ -462,9 +462,9 @@ export interface HTMLSelectElement extends ConstraintValidation {}
 installConstraintValidation(HTMLSelectElement);
 installDefaults(HTMLSelectElement, labelsMember);
 
-str(HTMLSelectElement, "name");
+str(HTMLSelectElement, 'name');
 // select[i] / select[i] = option forward to the options collection.
 addOptionIndexHost(HTMLSelectElement.prototype, (self) => (self as HTMLSelectElement).options);
-bool(HTMLSelectElement, "disabled multiple required");
-ulong(HTMLSelectElement, "size", 0);
+bool(HTMLSelectElement, 'disabled multiple required');
+ulong(HTMLSelectElement, 'size', 0);
 installAutocomplete(HTMLSelectElement);

@@ -3,12 +3,12 @@
 // Built on Node's Blob/File. Reads complete asynchronously (promise jobs rather than tasks, so
 // fake timers never stall them).
 
-import { EventTarget } from "../events/EventTarget.ts";
-import { defineEventHandlers } from "../events/handlers.ts";
-import { eventInterface } from "./interfaces.ts";
-import { $error, $generation, $readyState, $result } from "../keys.ts";
+import { EventTarget } from '../events/EventTarget.ts';
+import { defineEventHandlers } from '../events/handlers.ts';
+import { eventInterface } from './interfaces.ts';
+import { $error, $generation, $readyState, $result } from '../keys.ts';
 
-type ReadKind = "ArrayBuffer" | "BinaryString" | "Text" | "DataURL";
+type ReadKind = 'ArrayBuffer' | 'BinaryString' | 'Text' | 'DataURL';
 
 interface ReadOperation {
   reader: FileReader | null;
@@ -53,16 +53,16 @@ export class FileReader extends EventTarget {
   }
 
   readAsArrayBuffer(blob: Blob): void {
-    this._read(blob, "ArrayBuffer");
+    this._read(blob, 'ArrayBuffer');
   }
   readAsBinaryString(blob: Blob): void {
-    this._read(blob, "BinaryString");
+    this._read(blob, 'BinaryString');
   }
   readAsText(blob: Blob, encoding?: string): void {
-    this._read(blob, "Text", encoding);
+    this._read(blob, 'Text', encoding);
   }
   readAsDataURL(blob: Blob): void {
-    this._read(blob, "DataURL");
+    this._read(blob, 'DataURL');
   }
 
   /** https://w3c.github.io/FileAPI/#dfn-abort */
@@ -73,8 +73,8 @@ export class FileReader extends EventTarget {
     }
     finishRead(this);
     this[$result] = null;
-    this._fire("abort");
-    if (this[$readyState] !== 1) this._fire("loadend");
+    this._fire('abort');
+    if (this[$readyState] !== 1) this._fire('loadend');
   }
 
   /** https://w3c.github.io/FileAPI/#readOperation */
@@ -86,51 +86,51 @@ export class FileReader extends EventTarget {
     if (this[$readyState] === 1) {
       throw new DOMException(
         "Failed to execute 'readAs" + kind + "' on 'FileReader': The object is already busy reading Blobs.",
-        "InvalidStateError",
+        'InvalidStateError',
       );
     }
     this[$readyState] = 1;
     this[$result] = null;
     this[$error] = null;
-    const operation: ReadOperation = { reader: this, source: kind === "DataURL" ? blob : null };
+    const operation: ReadOperation = { reader: this, source: kind === 'DataURL' ? blob : null };
     this[$generation] = operation;
-    queueMicrotask(() => operation.reader?._fire("loadstart"));
+    queueMicrotask(() => operation.reader?._fire('loadstart'));
     blob.arrayBuffer().then(
       (buffer) => {
         const reader = operation.reader;
         if (reader === null) return;
         const total = buffer.byteLength;
-        reader._fire("progress", total, total);
+        reader._fire('progress', total, total);
         if (operation.reader === null) return;
         const source = operation.source;
         finishRead(reader);
-        reader[$result] = packageData(buffer, kind, source?.type ?? "", encoding);
-        reader._fire("load", total, total);
-        if (reader[$readyState] !== 1) reader._fire("loadend", total, total);
+        reader[$result] = packageData(buffer, kind, source?.type ?? '', encoding);
+        reader._fire('load', total, total);
+        if (reader[$readyState] !== 1) reader._fire('loadend', total, total);
       },
       (error: unknown) => {
         const reader = operation.reader;
         if (reader === null) return;
         finishRead(reader);
-        reader[$error] = error instanceof DOMException ? error : new DOMException(String(error), "NotReadableError");
-        reader._fire("error");
-        if (reader[$readyState] !== 1) reader._fire("loadend");
+        reader[$error] = error instanceof DOMException ? error : new DOMException(String(error), 'NotReadableError');
+        reader._fire('error');
+        if (reader[$readyState] !== 1) reader._fire('loadend');
       },
     );
   }
 
   _fire(type: string, loaded = 0, total = 0): void {
-    const ProgressEvent = eventInterface("ProgressEvent");
+    const ProgressEvent = eventInterface('ProgressEvent');
     this.dispatchEvent(new ProgressEvent(type, { lengthComputable: total > 0, loaded, total }) as never);
   }
 }
 
 // https://w3c.github.io/FileAPI/#dfn-onloadstart and siblings
-defineEventHandlers(FileReader.prototype, ["loadstart", "progress", "load", "abort", "error", "loadend"]);
+defineEventHandlers(FileReader.prototype, ['loadstart', 'progress', 'load', 'abort', 'error', 'loadend']);
 for (const [name, value] of [
-  ["EMPTY", 0],
-  ["LOADING", 1],
-  ["DONE", 2],
+  ['EMPTY', 0],
+  ['LOADING', 1],
+  ['DONE', 2],
 ] as const) {
   Object.defineProperty(FileReader.prototype, name, { value, enumerable: true });
 }
@@ -143,11 +143,11 @@ function packageData(
   encoding: string | undefined,
 ): string | ArrayBuffer {
   switch (kind) {
-    case "ArrayBuffer":
+    case 'ArrayBuffer':
       return buffer;
-    case "BinaryString":
-      return Buffer.from(buffer).toString("latin1");
-    case "Text": {
+    case 'BinaryString':
+      return Buffer.from(buffer).toString('latin1');
+    case 'Text': {
       let decoder: TextDecoder;
       try {
         decoder = new TextDecoder(encoding);
@@ -157,7 +157,7 @@ function packageData(
       }
       return decoder.decode(buffer);
     }
-    case "DataURL":
-      return `data:${type || "application/octet-stream"};base64,${Buffer.from(buffer).toString("base64")}`;
+    case 'DataURL':
+      return `data:${type || 'application/octet-stream'};base64,${Buffer.from(buffer).toString('base64')}`;
   }
 }

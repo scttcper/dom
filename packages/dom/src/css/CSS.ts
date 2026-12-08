@@ -3,21 +3,21 @@
 // https://drafts.csswg.org/css-conditional-3/#the-css-namespace
 // https://drafts.css-houdini.org/css-properties-values-api/#the-registerproperty-function
 
-import { evaluateSupportsCondition, supportsDeclaration } from "./supports.ts";
-import { argumentsRequired } from "../webidl-runtime.ts";
-import { serializeIdentifier } from "../selectors/serialize.ts";
-import { currentWindowOrNull } from "../window/current.ts";
-import { docCSS } from "./stylesheets.ts";
+import { evaluateSupportsCondition, supportsDeclaration } from './supports.ts';
+import { argumentsRequired } from '../webidl-runtime.ts';
+import { serializeIdentifier } from '../selectors/serialize.ts';
+import { currentWindowOrNull } from '../window/current.ts';
+import { docCSS } from './stylesheets.ts';
 
 /** https://drafts.csswg.org/cssom/#serialize-an-identifier */
 export function escape(ident: string): string {
-  if (arguments.length === 0) argumentsRequired("escape", "CSS", 1, 0);
+  if (arguments.length === 0) argumentsRequired('escape', 'CSS', 1, 0);
   return serializeIdentifier(String(ident));
 }
 
 /** https://drafts.csswg.org/css-conditional-3/#dom-css-supports */
 export function supports(conditionOrProperty: string, value?: string): boolean {
-  if (arguments.length === 0) argumentsRequired("supports", "CSS", 1, 0);
+  if (arguments.length === 0) argumentsRequired('supports', 'CSS', 1, 0);
   if (arguments.length >= 2) return supportsDeclaration(String(conditionOrProperty), String(value));
   return evaluateSupportsCondition(String(conditionOrProperty));
 }
@@ -31,13 +31,13 @@ export function registerProperty(definition: {
   inherits?: boolean;
   initialValue?: string;
 }): void {
-  if (definition === null || typeof definition !== "object" || typeof definition.name !== "string") {
+  if (definition === null || typeof definition !== 'object' || typeof definition.name !== 'string') {
     throw new TypeError("Failed to execute 'registerProperty' on 'CSS': required member name is undefined.");
   }
-  if (!definition.name.startsWith("--")) {
+  if (!definition.name.startsWith('--')) {
     throw new DOMException(
       `Failed to execute 'registerProperty' on 'CSS': Custom property names must start with '--'.`,
-      "SyntaxError",
+      'SyntaxError',
     );
   }
   const doc = currentWindowOrNull()?.document ?? null;
@@ -52,7 +52,7 @@ export function registerProperty(definition: {
   if (registered.has(definition.name)) {
     throw new DOMException(
       `Failed to execute 'registerProperty' on 'CSS': The name provided has already been registered.`,
-      "InvalidModificationError",
+      'InvalidModificationError',
     );
   }
   registered.add(definition.name);
@@ -69,7 +69,7 @@ export const CSS: { escape: typeof escape; supports: typeof supports; registerPr
   registerProperty,
 };
 Object.defineProperty(CSS, Symbol.toStringTag, {
-  value: "CSS",
+  value: 'CSS',
   writable: false,
   enumerable: false,
   configurable: true,

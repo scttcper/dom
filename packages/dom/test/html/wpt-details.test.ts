@@ -7,11 +7,11 @@
  *   - summary activation behavior: https://html.spec.whatwg.org/#the-summary-element
  * Original tests: https://github.com/web-platform-tests/wpt/tree/master/html/semantics/interactive-elements
  */
-import { defineWPT } from "../wpt/harness.ts";
+import { defineWPT } from '../wpt/harness.ts';
 
-defineWPT("html/semantics/interactive-elements/contextmenu-historical.html");
-defineWPT("html/semantics/interactive-elements/the-details-element/details-name-exclusivity-fragment-insertion.html");
-defineWPT("html/semantics/interactive-elements/the-details-element/details.html");
-defineWPT("html/semantics/interactive-elements/the-summary-element/activation-behavior.html");
-defineWPT("html/semantics/interactive-elements/the-summary-element/anchor-without-link.html");
-defineWPT("html/semantics/interactive-elements/the-summary-element/summary-untrusted-key-event.html");
+defineWPT('html/semantics/interactive-elements/contextmenu-historical.html');
+defineWPT('html/semantics/interactive-elements/the-details-element/details-name-exclusivity-fragment-insertion.html');
+defineWPT('html/semantics/interactive-elements/the-details-element/details.html');
+defineWPT('html/semantics/interactive-elements/the-summary-element/activation-behavior.html');
+defineWPT('html/semantics/interactive-elements/the-summary-element/anchor-without-link.html');
+defineWPT('html/semantics/interactive-elements/the-summary-element/summary-untrusted-key-event.html');

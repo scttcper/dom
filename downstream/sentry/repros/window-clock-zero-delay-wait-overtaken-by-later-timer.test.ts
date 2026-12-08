@@ -30,12 +30,12 @@
  * Owner: window (clock: yieldZeroDelay / fireNext); call site react (pure.ts finishAsyncWrapper),
  * and user-event's yieldBetweenActions uses the same wait.
  */
-import { afterEach, expect, test } from "vitest";
-import { VirtualClock, installClock } from "../../../packages/dom/src/internal.ts";
-import { getConfig as getOurConfig } from "../../../packages/react/src/pure.ts";
-import { requireFromReact } from "./engines.ts";
+import { afterEach, expect, test } from 'vitest';
+import { VirtualClock, installClock } from '../../../packages/dom/src/internal.ts';
+import { getConfig as getOurConfig } from '../../../packages/react/src/pure.ts';
+import { requireFromReact } from './engines.ts';
 
-const stock = requireFromReact("@testing-library/react/pure") as typeof import("../../../packages/react/src/pure.ts");
+const stock = requireFromReact('@testing-library/react/pure') as typeof import('../../../packages/react/src/pure.ts');
 
 type AsyncWrapper = (cb: () => Promise<unknown>) => Promise<unknown>;
 
@@ -65,20 +65,20 @@ async function drainThenNotify(asyncWrapper: AsyncWrapper): Promise<string[]> {
       clearTimeout(b as never);
       busyWait(2);
       void asyncWrapper(async () => {}).then(() => {
-        order.push("drained");
+        order.push('drained');
         done();
       });
-      queueMicrotask(() => setTimeout(() => order.push("notification"), 0));
+      queueMicrotask(() => setTimeout(() => order.push('notification'), 0));
     }, 5);
-    b = setTimeout(() => order.push("b"), 5);
+    b = setTimeout(() => order.push('b'), 5);
   });
   await new Promise((resolve) => setTimeout(resolve, 20));
   return order;
 }
 
 test.each([
-  ["stock @testing-library/react", () => stock.getConfig().asyncWrapper as AsyncWrapper],
-  ["@ctrl/dom/react", () => getOurConfig().asyncWrapper as AsyncWrapper],
+  ['stock @testing-library/react', () => stock.getConfig().asyncWrapper as AsyncWrapper],
+  ['@ctrl/dom/react', () => getOurConfig().asyncWrapper as AsyncWrapper],
 ])("%s: asyncWrapper's drain ends before a 0 ms timer set after it began", async (_name, asyncWrapper) => {
-  expect(await drainThenNotify(asyncWrapper())).toEqual(["drained", "notification"]);
+  expect(await drainThenNotify(asyncWrapper())).toEqual(['drained', 'notification']);
 });

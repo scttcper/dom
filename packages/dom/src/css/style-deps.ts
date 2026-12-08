@@ -14,9 +14,9 @@
 //   indexed mentions that attribute. Other attributes may be presentational hints or feed
 //   pseudo-classes (`disabled`, `href`, `lang`, `open`, `type`...), so they always count.
 
-import type { Document } from "../nodes/Document.ts";
-import { $css } from "../keys.ts";
-import type { DocCSS } from "./stylesheets.ts";
+import type { Document } from '../nodes/Document.ts';
+import { $css } from '../keys.ts';
+import type { DocCSS } from './stylesheets.ts';
 
 /** Attribute dependencies from live shadow indexes in this document, including :host selectors. */
 export class ShadowAttributeUses {

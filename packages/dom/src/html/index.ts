@@ -1,7 +1,7 @@
 // Public interfaces of the html-elements area (exposed on every Window via src/index.ts).
 // Forms classes are exported by ./forms/index.ts.
 
-export { HTMLUnknownElement } from "./elements.ts";
+export { HTMLUnknownElement } from './elements.ts';
 export {
   HTMLHtmlElement,
   HTMLHeadElement,
@@ -46,18 +46,18 @@ export {
   HTMLFrameSetElement,
   HTMLFrameElement,
   HTMLMarqueeElement,
-} from "./elements.ts";
-export { HTMLAnchorElement, HTMLAreaElement } from "./anchor.ts";
-export { HTMLMediaElement, HTMLAudioElement, HTMLVideoElement, Audio, TimeRanges, MediaError } from "./media.ts";
-export { HTMLDetailsElement, HTMLDialogElement } from "./interactive.ts";
-export { CommandEvent } from "./invokers.ts";
-export { HTMLTemplateElement } from "./template.ts";
-export { HTMLSlotElement } from "./slot.ts";
-export { HTMLStyleElement, HTMLLinkElement, HTMLScriptElement, HTMLTitleElement } from "./resources.ts";
-export { ElementInternals, CustomStateSet } from "./HTMLElement.ts";
-export { CustomElementRegistry } from "./custom-elements.ts";
-export { MathMLElement } from "./MathMLElement.ts";
-export { SVGNumber, SVGAnimatedRect, SVGPreserveAspectRatio, SVGAnimatedPreserveAspectRatio } from "./svg-types.ts";
+} from './elements.ts';
+export { HTMLAnchorElement, HTMLAreaElement } from './anchor.ts';
+export { HTMLMediaElement, HTMLAudioElement, HTMLVideoElement, Audio, TimeRanges, MediaError } from './media.ts';
+export { HTMLDetailsElement, HTMLDialogElement } from './interactive.ts';
+export { CommandEvent } from './invokers.ts';
+export { HTMLTemplateElement } from './template.ts';
+export { HTMLSlotElement } from './slot.ts';
+export { HTMLStyleElement, HTMLLinkElement, HTMLScriptElement, HTMLTitleElement } from './resources.ts';
+export { ElementInternals, CustomStateSet } from './HTMLElement.ts';
+export { CustomElementRegistry } from './custom-elements.ts';
+export { MathMLElement } from './MathMLElement.ts';
+export { SVGNumber, SVGAnimatedRect, SVGPreserveAspectRatio, SVGAnimatedPreserveAspectRatio } from './svg-types.ts';
 export {
   SVGAnimatedString,
   SVGGraphicsElement,
@@ -98,4 +98,4 @@ export {
   SVGScriptElement,
   SVGViewElement,
   SVGFilterElement,
-} from "./SVGElement.ts";
+} from './SVGElement.ts';

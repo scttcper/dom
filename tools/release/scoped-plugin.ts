@@ -6,12 +6,12 @@
 //
 // Options: { paths: string[], peersOnCtrlDom?: boolean, pkgRoot: string }
 
-import { execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
-import { analyzeCommits as analyze } from "@semantic-release/commit-analyzer";
-import { generateNotes as notes } from "@semantic-release/release-notes-generator";
+import { execFileSync } from 'node:child_process';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { analyzeCommits as analyze } from '@semantic-release/commit-analyzer';
+import { generateNotes as notes } from '@semantic-release/release-notes-generator';
 
 interface Options {
   paths: string[];
@@ -20,36 +20,36 @@ interface Options {
 }
 
 // The analyzer and notes generator resolve their preset from `cwd`: this package has it installed.
-const toolsDir = fileURLToPath(new URL(".", import.meta.url));
+const toolsDir = fileURLToPath(new URL('.', import.meta.url));
 
 // Conventional commits as this repository writes them (`feat(dom): …`, `deps(react): …`).
 const COMMITS = {
-  preset: "conventionalcommits",
+  preset: 'conventionalcommits',
   // A matching custom rule replaces the analyzer's defaults, so breaking changes come first:
   // `deps(react)!:` is a major, not a patch.
   releaseRules: [
-    { breaking: true, release: "major" },
-    { type: "deps", release: "patch" },
-    { type: "revert", release: "patch" },
+    { breaking: true, release: 'major' },
+    { type: 'deps', release: 'patch' },
+    { type: 'revert', release: 'patch' },
   ],
   presetConfig: {
     types: [
-      { type: "feat", section: "Features" },
-      { type: "fix", section: "Bug Fixes" },
-      { type: "perf", section: "Performance" },
-      { type: "deps", section: "Dependencies" },
-      { type: "revert", section: "Reverts" },
+      { type: 'feat', section: 'Features' },
+      { type: 'fix', section: 'Bug Fixes' },
+      { type: 'perf', section: 'Performance' },
+      { type: 'deps', section: 'Dependencies' },
+      { type: 'revert', section: 'Reverts' },
     ],
   },
 };
 
-const git = (cwd: string, args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8" });
+const git = (cwd: string, args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8' });
 
 function scoped(options: Options, context: any) {
-  const range = context.lastRelease?.gitHead ? `${context.lastRelease.gitHead}..HEAD` : "HEAD";
+  const range = context.lastRelease?.gitHead ? `${context.lastRelease.gitHead}..HEAD` : 'HEAD';
   const touching = new Set(
-    git(context.cwd, ["log", "--format=%H", range, "--", ...options.paths])
-      .split("\n")
+    git(context.cwd, ['log', '--format=%H', range, '--', ...options.paths])
+      .split('\n')
       .filter(Boolean),
   );
   const commits = context.commits.filter((c: { hash: string }) => touching.has(c.hash));
@@ -61,16 +61,16 @@ function scoped(options: Options, context: any) {
 
 /** Latest `@ctrl/dom@*` version reachable from `ref` (defaults to all tags). */
 function latestCtrlDom(cwd: string, mergedAt?: string): string | null {
-  const args = ["tag", "--list", "@ctrl/dom@*", "--sort=-v:refname"];
-  if (mergedAt) args.push("--merged", mergedAt);
-  const tags = git(cwd, args).split("\n").filter(Boolean);
-  return tags.length > 0 ? tags[0].slice("@ctrl/dom@".length) : null;
+  const args = ['tag', '--list', '@ctrl/dom@*', '--sort=-v:refname'];
+  if (mergedAt) args.push('--merged', mergedAt);
+  const tags = git(cwd, args).split('\n').filter(Boolean);
+  return tags.length > 0 ? tags[0].slice('@ctrl/dom@'.length) : null;
 }
 
 /** True when `latest` no longer satisfies `^previous` (semver caret boundary crossed). */
 export function peerRangeOutgrown(previous: string | null, latest: string): boolean {
   if (previous === null) return false;
-  const parse = (v: string) => v.split("-")[0].split(".").map(Number);
+  const parse = (v: string) => v.split('-')[0].split('.').map(Number);
   const [pMaj, pMin, pPatch] = parse(previous);
   const [lMaj, lMin, lPatch] = parse(latest);
   if (pMaj > 0) return lMaj !== pMaj;
@@ -86,7 +86,7 @@ export async function analyzeCommits(options: Options, context: any) {
     const previous = latestCtrlDom(context.cwd, context.lastRelease.gitHead);
     if (latest && peerRangeOutgrown(previous, latest)) {
       context.logger.log(`@ctrl/dom moved from ${previous} to ${latest}: bumping peer range`);
-      return "patch";
+      return 'patch';
     }
   }
   return null;
@@ -110,22 +110,29 @@ function githubRepository(context: any): string {
   if (context.env.GITHUB_REPOSITORY) return `https://github.com/${context.env.GITHUB_REPOSITORY}`;
   const url = new URL(
     String(context.options.repositoryUrl)
-      .replace(/^git\+/, "")
-      .replace(/^git@github\.com:/, "https://github.com/"),
+      .replace(/^git\+/, '')
+      .replace(/^git@github\.com:/, 'https://github.com/'),
   );
-  return `https://github.com${url.pathname.replace(/\.git$/, "")}`;
+  return `https://github.com${url.pathname.replace(/\.git$/, '')}`;
 }
 
 export function prepare(options: Options, context: any) {
-  const file = join(context.cwd, options.pkgRoot, "package.json");
-  const pkg = JSON.parse(readFileSync(file, "utf8"));
-  pkg.repository = { ...pkg.repository, type: "git", url: `git+${githubRepository(context)}.git` };
+  const file = join(context.cwd, options.pkgRoot, 'package.json');
+  const pkg = JSON.parse(readFileSync(file, 'utf8'));
+  // @semantic-release/npm runs `npm publish`, which does not promote pnpm's publishConfig overrides.
+  for (const field of ['main', 'types', 'exports'] as const) {
+    if (pkg.publishConfig?.[field] !== undefined) {
+      pkg[field] = pkg.publishConfig[field];
+      delete pkg.publishConfig[field];
+    }
+  }
+  pkg.repository = { ...pkg.repository, type: 'git', url: `git+${githubRepository(context)}.git` };
   context.logger.log(`repository = ${pkg.repository.url}`);
   if (options.peersOnCtrlDom) {
     const latest = latestCtrlDom(context.cwd);
-    if (latest === null) throw new Error("@ctrl/dom has never been released: release it before the environments");
+    if (latest === null) throw new Error('@ctrl/dom has never been released: release it before the environments');
     const range = `^${latest}`;
-    pkg.peerDependencies = { ...pkg.peerDependencies, "@ctrl/dom": range };
+    pkg.peerDependencies = { ...pkg.peerDependencies, '@ctrl/dom': range };
     context.logger.log(`peerDependencies["@ctrl/dom"] = ${range}`);
   }
   writeFileSync(file, `${JSON.stringify(pkg, null, 2)}\n`);

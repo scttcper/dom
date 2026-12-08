@@ -23,13 +23,13 @@
 // When the document has no author styles, every style lookup reduces to the UA-default fast
 // path (no style records are created).
 
-import { CDATA_SECTION_NODE, ELEMENT_NODE, F_CONNECTED, HTML_NS, SVG_NS, TEXT_NODE } from "../nodes/constants.ts";
-import type { NodeImpl } from "../nodes/NodeImpl.ts";
-import type { Node } from "../nodes/Node.ts";
-import { T } from "../nodes/tags.ts";
-import { nextInTree, nextSkippingChildren } from "../nodes/traverse.ts";
-import { contentAttr } from "./reflect.ts";
-import { computedDisplay, computedValue, computedVisibility, hasAuthorStyles } from "../css/internal.ts";
+import { CDATA_SECTION_NODE, ELEMENT_NODE, F_CONNECTED, HTML_NS, SVG_NS, TEXT_NODE } from '../nodes/constants.ts';
+import type { NodeImpl } from '../nodes/NodeImpl.ts';
+import type { Node } from '../nodes/Node.ts';
+import { T } from '../nodes/tags.ts';
+import { nextInTree, nextSkippingChildren } from '../nodes/traverse.ts';
+import { contentAttr } from './reflect.ts';
+import { computedDisplay, computedValue, computedVisibility, hasAuthorStyles } from '../css/internal.ts';
 
 // Box kinds.
 const D_NONE = 0;
@@ -69,14 +69,14 @@ function isReplaced(n: NodeImpl): boolean {
 /** SVG elements whose content renders (https://svgwg.org/svg2-draft/text.html#TextElement and the containers around it). */
 function svgRendersContent(n: NodeImpl): boolean {
   switch (n.name) {
-    case "svg":
-    case "g":
-    case "a":
-    case "switch":
-    case "text":
-    case "tspan":
-    case "textPath":
-    case "foreignObject":
+    case 'svg':
+    case 'g':
+    case 'a':
+    case 'switch':
+    case 'text':
+    case 'tspan':
+    case 'textPath':
+    case 'foreignObject':
       return true;
   }
   return false;
@@ -85,41 +85,41 @@ function svgRendersContent(n: NodeImpl): boolean {
 /** Text directly inside these SVG elements is rendered. */
 function svgRendersText(n: NodeImpl): boolean {
   const name = n.name;
-  return name === "text" || name === "tspan" || name === "textPath" || name === "a";
+  return name === 'text' || name === 'tspan' || name === 'textPath' || name === 'a';
 }
 
 /** Box kind from a computed `display` value. */
 function kindOf(display: string): number {
   switch (display) {
-    case "none":
+    case 'none':
       return D_NONE;
-    case "inline":
-    case "contents":
-    case "ruby":
-    case "ruby-base":
-    case "ruby-text":
-    case "ruby-base-container":
-    case "ruby-text-container":
-    case "table-column":
-    case "table-column-group":
+    case 'inline':
+    case 'contents':
+    case 'ruby':
+    case 'ruby-base':
+    case 'ruby-text':
+    case 'ruby-base-container':
+    case 'ruby-text-container':
+    case 'table-column':
+    case 'table-column-group':
       return D_INLINE;
-    case "inline-block":
-    case "inline-flex":
-    case "inline-grid":
-    case "inline-table":
-    case "inline-flow-root":
-    case "inline list-item":
+    case 'inline-block':
+    case 'inline-flex':
+    case 'inline-grid':
+    case 'inline-table':
+    case 'inline-flow-root':
+    case 'inline list-item':
       return D_ATOMIC;
-    case "table-cell":
+    case 'table-cell':
       return D_CELL;
-    case "table-row":
+    case 'table-row':
       return D_ROW;
   }
   return D_BLOCK;
 }
 
 function isFlexOrGrid(display: string): boolean {
-  return display === "flex" || display === "grid" || display === "inline-flex" || display === "inline-grid";
+  return display === 'flex' || display === 'grid' || display === 'inline-flex' || display === 'inline-grid';
 }
 
 /** Box kind of element `n` (`styled`: the document has author styles). */
@@ -134,10 +134,10 @@ function boxKind(n: NodeImpl, styled: boolean): number {
     // floats and absolutely positioned boxes are block-level too.
     const p = n.parent;
     if (p !== null && p.type === ELEMENT_NODE && isFlexOrGrid(computedDisplay(p))) kind = D_BLOCK;
-    else if (computedValue(n, "float") !== "none") kind = D_BLOCK;
+    else if (computedValue(n, 'float') !== 'none') kind = D_BLOCK;
     else {
-      const position = computedValue(n, "position");
-      if (position === "absolute" || position === "fixed") kind = D_BLOCK;
+      const position = computedValue(n, 'position');
+      if (position === 'absolute' || position === 'fixed') kind = D_BLOCK;
     }
   }
   return kind;
@@ -147,14 +147,14 @@ function boxKind(n: NodeImpl, styled: boolean): number {
 function isBeingRendered(el: NodeImpl): boolean {
   if ((el.flags & F_CONNECTED) === 0) return false;
   for (let n: NodeImpl | null = el; n !== null && n.type === ELEMENT_NODE; n = n.parent) {
-    if (computedDisplay(n) === "none") return false;
+    if (computedDisplay(n) === 'none') return false;
     // Content of a closed <details> other than its summary is not rendered.
     const p = n.parent;
     if (
       p !== null &&
       p.tag === T.details &&
       p.ns === HTML_NS &&
-      contentAttr(p, "open") === null &&
+      contentAttr(p, 'open') === null &&
       !(n.tag === T.summary && isFirstSummary(n))
     )
       return false;
@@ -172,9 +172,9 @@ function isFirstSummary(n: NodeImpl): boolean {
 /** White-space mode for text whose parent element is `p`. */
 function whiteSpaceMode(p: NodeImpl, styled: boolean): number {
   if (styled) {
-    const ws = computedValue(p, "white-space");
-    if (ws === "pre-line") return W_PRE_LINE;
-    if (ws === "pre" || ws === "pre-wrap" || ws === "break-spaces" || ws.startsWith("preserve")) return W_PRESERVE;
+    const ws = computedValue(p, 'white-space');
+    if (ws === 'pre-line') return W_PRE_LINE;
+    if (ws === 'pre' || ws === 'pre-wrap' || ws === 'break-spaces' || ws.startsWith('preserve')) return W_PRESERVE;
     return W_COLLAPSE;
   }
   // UA defaults only: pre, listing, xmp, plaintext and textarea preserve white space.
@@ -189,8 +189,8 @@ function whiteSpaceMode(p: NodeImpl, styled: boolean): number {
 /** The inherited language (https://html.spec.whatwg.org/#language), for locale-aware casing. */
 function languageOf(n: NodeImpl): string | undefined {
   for (let p: NodeImpl | null = n; p !== null && p.type === ELEMENT_NODE; p = p.parent) {
-    const lang = contentAttr(p, "lang");
-    if (lang !== null) return lang === "" ? undefined : lang;
+    const lang = contentAttr(p, 'lang');
+    if (lang !== null) return lang === '' ? undefined : lang;
   }
   return undefined;
 }
@@ -205,10 +205,10 @@ function upper(s: string, lang: string | undefined): string {
 
 /** https://drafts.csswg.org/css-text-3/#text-transform-property */
 function transform(s: string, p: NodeImpl): string {
-  const tt = computedValue(p, "text-transform");
-  if (tt === "" || tt === "none") return s;
-  if (tt.includes("uppercase")) return upper(s, languageOf(p));
-  if (tt.includes("lowercase")) {
+  const tt = computedValue(p, 'text-transform');
+  if (tt === '' || tt === 'none') return s;
+  if (tt.includes('uppercase')) return upper(s, languageOf(p));
+  if (tt.includes('lowercase')) {
     const lang = languageOf(p);
     try {
       return s.toLocaleLowerCase(lang);
@@ -216,7 +216,7 @@ function transform(s: string, p: NodeImpl): string {
       return s.toLowerCase();
     }
   }
-  if (tt.includes("capitalize")) {
+  if (tt.includes('capitalize')) {
     const lang = languageOf(p);
     return s.replace(/(^|[\s\-(["'])(\p{L})/gu, (_m, pre: string, ch: string) => pre + upper(ch, lang));
   }
@@ -240,20 +240,20 @@ class Builder {
   }
 
   text(s: string, mode: number): void {
-    if (s === "") return;
+    if (s === '') return;
     if (mode === W_COLLAPSE) {
-      s = s.replace(/[ \t\n\f\r]+/g, " ");
+      s = s.replace(/[ \t\n\f\r]+/g, ' ');
       if (this.lastSpace && s.charCodeAt(0) === 0x20) s = s.slice(1);
-      if (s === "") return;
+      if (s === '') return;
     } else if (mode === W_PRE_LINE) {
       s = s
-        .replace(/\r\n?/g, "\n")
-        .replace(/[ \t\f]+/g, " ")
-        .replace(/ ?\n ?/g, "\n");
+        .replace(/\r\n?/g, '\n')
+        .replace(/[ \t\f]+/g, ' ')
+        .replace(/ ?\n ?/g, '\n');
       if (this.lastSpace && s.charCodeAt(0) === 0x20) s = s.slice(1);
-      if (s === "") return;
+      if (s === '') return;
     } else {
-      s = s.replace(/\r\n?/g, "\n");
+      s = s.replace(/\r\n?/g, '\n');
     }
     this.flushBreaks();
     this.parts.push(s);
@@ -292,7 +292,7 @@ class Builder {
   flushBreaks(): void {
     if (this.breaks !== 0) {
       // Required line breaks at the start are removed.
-      if (this.parts.length !== 0) this.parts.push("\n".repeat(this.breaks));
+      if (this.parts.length !== 0) this.parts.push('\n'.repeat(this.breaks));
       this.breaks = 0;
     }
   }
@@ -300,9 +300,9 @@ class Builder {
   trimTrailingSpace(): void {
     const parts = this.parts;
     const last = parts.length - 1;
-    if (last >= 0 && this.trimmable && parts[last].endsWith(" ")) {
+    if (last >= 0 && this.trimmable && parts[last].endsWith(' ')) {
       const s = parts[last].slice(0, -1);
-      if (s === "") parts.pop();
+      if (s === '') parts.pop();
       else parts[last] = s;
     }
     this.trimmable = false;
@@ -310,7 +310,7 @@ class Builder {
 
   result(): string {
     this.trimTrailingSpace();
-    return this.parts.join("");
+    return this.parts.join('');
   }
 }
 
@@ -318,12 +318,12 @@ class Builder {
 function isTableInternal(p: NodeImpl): boolean {
   const d = computedDisplay(p);
   return (
-    d === "table" ||
-    d === "inline-table" ||
-    d === "table-row" ||
-    d === "table-row-group" ||
-    d === "table-header-group" ||
-    d === "table-footer-group"
+    d === 'table' ||
+    d === 'inline-table' ||
+    d === 'table-row' ||
+    d === 'table-row-group' ||
+    d === 'table-header-group' ||
+    d === 'table-footer-group'
   );
 }
 
@@ -340,7 +340,7 @@ function textRendered(p: NodeImpl, styled: boolean): boolean {
   if (p.ns === SVG_NS && !svgRendersText(p)) return false;
   if (styled) {
     const v = computedVisibility(p);
-    if (v === "hidden" || v === "collapse") return false;
+    if (v === 'hidden' || v === 'collapse') return false;
   }
   return true;
 }
@@ -363,7 +363,7 @@ function collect(node: NodeImpl, b: Builder): void {
   if (kind === D_NONE) return;
   const isHTML = node.ns === HTML_NS;
   if (isHTML && node.tag === T.br) {
-    b.raw("\n");
+    b.raw('\n');
     return;
   }
   if (isHTML && node.tag === T.select) {
@@ -376,7 +376,7 @@ function collect(node: NodeImpl, b: Builder): void {
     else b.atomicEnd(b.atomicStart());
     return;
   }
-  if (isHTML && node.tag === T.details && contentAttr(node, "open") === null) {
+  if (isHTML && node.tag === T.details && contentAttr(node, 'open') === null) {
     // Only the summary of a closed details element is rendered.
     b.lineBreak(1);
     for (let c = node.first; c !== null; c = c.next) {
@@ -405,9 +405,9 @@ function collect(node: NodeImpl, b: Builder): void {
   // Steps 6-7: a tab after each table cell but the last in its row, a newline after each row
   // but the last in its table.
   if (kind === D_CELL) {
-    if (!isLastOfKind(node, D_CELL, b.styled)) b.raw("\t");
+    if (!isLastOfKind(node, D_CELL, b.styled)) b.raw('\t');
   } else if (kind === D_ROW) {
-    if (!isLastRow(node, b.styled)) b.raw("\n");
+    if (!isLastRow(node, b.styled)) b.raw('\n');
   }
   if (isP) b.lineBreak(2);
   else if (kind === D_BLOCK) b.lineBreak(1);
@@ -439,8 +439,8 @@ function isLastRow(row: NodeImpl, styled: boolean): boolean {
   while (
     table !== null &&
     table.type === ELEMENT_NODE &&
-    computedDisplay(table) !== "table" &&
-    computedDisplay(table) !== "inline-table"
+    computedDisplay(table) !== 'table' &&
+    computedDisplay(table) !== 'inline-table'
   )
     table = table.parent;
   if (table === null || table.type !== ELEMENT_NODE) return isLastOfKind(row, D_ROW, styled);
@@ -452,7 +452,7 @@ function isLastRow(row: NodeImpl, styled: boolean): boolean {
 }
 
 function descendantText(el: NodeImpl): string {
-  let s = "";
+  let s = '';
   for (let n = el.first; n !== null; n = nextInTree(n, el)) {
     if (n.type === TEXT_NODE || n.type === CDATA_SECTION_NODE) s += n.data;
   }
@@ -464,7 +464,7 @@ export function getInnerText(el: NodeImpl): string {
   // 1. Not being rendered: the element's descendant text content.
   if (!isBeingRendered(el)) return descendantText(el);
   // A rendered replaced element has no rendered text of its own.
-  if (isReplaced(el)) return "";
+  if (isReplaced(el)) return '';
   const b = new Builder(hasAuthorStyles(el.doc));
   if (el.ns === HTML_NS && el.tag === T.select) collectOptions(el, b);
   else for (let c = el.first; c !== null; c = c.next) collect(c, b);
@@ -480,8 +480,8 @@ export function renderedTextFragment(input: string, el: NodeImpl): Node {
   const fragment = doc.createDocumentFragment();
   const lines = input.split(/\r\n|\r|\n/);
   for (let i = 0; i < lines.length; i++) {
-    if (i > 0) fragment.appendChild(doc.createElement("br"));
-    if (lines[i] !== "") fragment.appendChild(doc.createTextNode(lines[i]));
+    if (i > 0) fragment.appendChild(doc.createElement('br'));
+    if (lines[i] !== '') fragment.appendChild(doc.createTextNode(lines[i]));
   }
   return fragment;
 }

@@ -10,7 +10,7 @@
 //
 //   export default withSentry(MyRunner);
 
-import { relative } from "node:path";
+import { relative } from 'node:path';
 import {
   TestRunner,
   type RunnerTask,
@@ -19,7 +19,7 @@ import {
   type RunnerTestSuite,
   type TestTryOptions,
   type VitestTestRunner,
-} from "vitest";
+} from 'vitest';
 import {
   createCollector,
   realNow,
@@ -27,9 +27,9 @@ import {
   type CollectedSpan,
   type Collector,
   type OpenSpan,
-} from "./collector.ts";
+} from './collector.ts';
 
-declare module "vitest" {
+declare module 'vitest' {
   interface TaskMeta {
     /** The file's spans and failures, on the file task (@ctrl/sentry-tests). */
     sentryTests?: CollectedFile;
@@ -41,17 +41,17 @@ if (Error.stackTraceLimit < 50) Error.stackTraceLimit = 50;
 
 type Trace = <T>(name: string, attributes: Record<string, unknown> | (() => T), cb?: () => T) => T;
 type RunnerClass = new (...args: any[]) => TestRunner;
-type Hooks = Record<"beforeEach" | "afterEach" | "beforeAll" | "afterAll", unknown[]>;
+type Hooks = Record<'beforeEach' | 'afterEach' | 'beforeAll' | 'afterAll', unknown[]>;
 
 /**
  * The hook phases that get a span when they run hooks. Vitest also enters "test.cleanup" and
  * "suite.cleanup" whenever hooks ran, whether or not one returned a cleanup, so those get none.
  */
 const HOOK_PHASES: Record<string, keyof Hooks> = {
-  "test.beforeEach": "beforeEach",
-  "test.afterEach": "afterEach",
-  "suite.beforeAll": "beforeAll",
-  "suite.afterAll": "afterAll",
+  'test.beforeEach': 'beforeEach',
+  'test.afterEach': 'afterEach',
+  'suite.beforeAll': 'beforeAll',
+  'suite.afterAll': 'afterAll',
 };
 
 /** `Base` (Vitest's TestRunner or a subclass of it), recording spans. */
@@ -104,7 +104,7 @@ export function withSentry<T extends RunnerClass>(Base: T): T {
     // Vitest calls this after the test function (or a beforeEach hook) failed and before the
     // afterEach hooks, where Testing Library's cleanup empties the page.
     async onTaskFinished(test: RunnerTestCase): Promise<void> {
-      if (test.result?.state === "fail") {
+      if (test.result?.state === 'fail') {
         await this.#collector.captureFailure(
           this.#collector.test(test.id),
           fullName(test),
@@ -132,12 +132,12 @@ export function withSentry<T extends RunnerClass>(Base: T): T {
       cb?: () => unknown,
     ): unknown {
       const call = () => trace(name, attributes as never, cb as never);
-      const attrs = typeof attributes === "function" ? {} : attributes;
+      const attrs = typeof attributes === 'function' ? {} : attributes;
       const c = this.#collector;
       switch (name) {
-        case "collect_spec": {
-          const path = String(attrs["code.file.path"]);
-          const span = c.open("test.collect", `collect ${relative(this.config.root, path)}`);
+        case 'collect_spec': {
+          const path = String(attrs['code.file.path']);
+          const span = c.open('test.collect', `collect ${relative(this.config.root, path)}`);
           return this.#settle(
             span,
             call,
@@ -145,27 +145,27 @@ export function withSentry<T extends RunnerClass>(Base: T): T {
             () => this.#collected.set(path, span.span),
           );
         }
-        case "run.spec":
-          this.#file = this.#files.get(String(attrs["code.file.path"]));
+        case 'run.spec':
+          this.#file = this.#files.get(String(attrs['code.file.path']));
           return call();
-        case "run.suite":
-        case "run.test": {
-          const task = this.#tasks.get(String(attrs[name === "run.suite" ? "vitest.suite.id" : "vitest.test.id"]))!;
+        case 'run.suite':
+        case 'run.test': {
+          const task = this.#tasks.get(String(attrs[name === 'run.suite' ? 'vitest.suite.id' : 'vitest.test.id']))!;
           // Skipped and todo tests (and describe blocks) pass through here too, without running.
-          if (task.mode === "skip" || task.mode === "todo") return call();
-          const line = attrs["code.line.number"];
-          const data: Record<string, number> = typeof line === "number" ? { "code.lineno": line } : {};
-          const test = name === "run.test" ? c.test(task.id) : undefined;
-          const span = c.open(name === "run.test" ? "test.case" : "test.suite", fullName(task), data, test);
+          if (task.mode === 'skip' || task.mode === 'todo') return call();
+          const line = attrs['code.line.number'];
+          const data: Record<string, number> = typeof line === 'number' ? { 'code.lineno': line } : {};
+          const test = name === 'run.test' ? c.test(task.id) : undefined;
+          const span = c.open(name === 'run.test' ? 'test.case' : 'test.suite', fullName(task), data, test);
           test?.spanIds.push(span.span.span_id);
           this.#taskOf.set(span, task);
-          return this.#settle(span, call, () => task.result?.state === "fail");
+          return this.#settle(span, call, () => task.result?.state === 'fail');
         }
-        case "test.callback": {
+        case 'test.callback': {
           const span = c.open(
-            "test.fn",
+            'test.fn',
             this.#taskOf.get(c.current()!)!.name,
-            this.#retry > 0 ? { "test.retry": this.#retry } : {},
+            this.#retry > 0 ? { 'test.retry': this.#retry } : {},
           );
           return this.#settle(span, call, () => false);
         }
@@ -176,8 +176,8 @@ export function withSentry<T extends RunnerClass>(Base: T): T {
       const hooks = this.#hookCount(hook);
       if (hooks === 0) return call();
       const data: Record<string, number> = { hooks };
-      if (this.#retry > 0 && (hook === "beforeEach" || hook === "afterEach")) data["test.retry"] = this.#retry;
-      return this.#settle(c.open("test.hook", hook, data), call, () => false);
+      if (this.#retry > 0 && (hook === 'beforeEach' || hook === 'afterEach')) data['test.retry'] = this.#retry;
+      return this.#settle(c.open('test.hook', hook, data), call, () => false);
     }
 
     /**
@@ -187,7 +187,7 @@ export function withSentry<T extends RunnerClass>(Base: T): T {
      */
     #hookCount(hook: keyof Hooks): number {
       const current = this.#collector.current();
-      if (hook === "beforeAll" || hook === "afterAll") {
+      if (hook === 'beforeAll' || hook === 'afterAll') {
         const suite = current === null ? this.#file! : (this.#taskOf.get(current) as RunnerTestSuite);
         return getHooks(suite)[hook].length;
       }
@@ -196,7 +196,7 @@ export function withSentry<T extends RunnerClass>(Base: T): T {
       for (
         let suite: RunnerTestSuite | undefined = test.suite ?? test.file;
         suite !== undefined;
-        suite = "filepath" in suite ? undefined : (suite.suite ?? suite.file)
+        suite = 'filepath' in suite ? undefined : (suite.suite ?? suite.file)
       )
         count += getHooks(suite)[hook].length;
       return count;
@@ -208,7 +208,7 @@ export function withSentry<T extends RunnerClass>(Base: T): T {
       const end = (error: boolean) => {
         if (keep === undefined) return c.close(span, error);
         span.span.timestamp = realNow();
-        if (error) span.span.status = "internal_error";
+        if (error) span.span.status = 'internal_error';
         keep();
       };
       let result: R;
@@ -239,7 +239,7 @@ export function withSentry<T extends RunnerClass>(Base: T): T {
 function index(suite: RunnerTestSuite, tasks: Map<string, RunnerTask>): void {
   for (const task of suite.tasks) {
     tasks.set(task.id, task);
-    if (task.type === "suite") index(task, tasks);
+    if (task.type === 'suite') index(task, tasks);
   }
 }
 
@@ -248,7 +248,7 @@ function fullName(task: RunnerTask): string {
   const names = [task.name];
   for (let suite = task.suite; suite !== undefined && suite !== task.file; suite = suite.suite)
     names.unshift(suite.name);
-  return names.join(" > ");
+  return names.join(' > ');
 }
 
 const SentryTestRunner: typeof TestRunner = withSentry(TestRunner);

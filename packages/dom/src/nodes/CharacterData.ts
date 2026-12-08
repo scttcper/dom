@@ -8,25 +8,25 @@ import {
   DOCUMENT_NODE,
   PROCESSING_INSTRUCTION_NODE,
   TEXT_NODE,
-} from "./constants.ts";
-import type { Document } from "./Document.ts";
-import { Node } from "./Node.ts";
-import type { NodeImpl } from "./NodeImpl.ts";
-import { replaceData, splitText } from "./character-data.ts";
-import { openAssignedSlot } from "./slots.ts";
-import { currentDocument } from "../window/current.ts";
+} from './constants.ts';
+import type { Document } from './Document.ts';
+import { Node } from './Node.ts';
+import type { NodeImpl } from './NodeImpl.ts';
+import { replaceData, splitText } from './character-data.ts';
+import { openAssignedSlot } from './slots.ts';
+import { currentDocument } from '../window/current.ts';
 import {
   installChildNode,
   installNonDocumentTypeChildNode,
   type ChildNode,
   type NonDocumentTypeChildNode,
-} from "./mixins.ts";
-import type { Element } from "./Element.ts";
-import { $impl } from "../keys.ts";
-import { argumentsRequired } from "../webidl-runtime.ts";
+} from './mixins.ts';
+import type { Element } from './Element.ts';
+import { $impl } from '../keys.ts';
+import { argumentsRequired } from '../webidl-runtime.ts';
 
 function arity(method: string, required: number, given: number): never {
-  argumentsRequired(method, "CharacterData", required, given);
+  argumentsRequired(method, 'CharacterData', required, given);
 }
 
 /**
@@ -36,7 +36,7 @@ function arity(method: string, required: number, given: number): never {
  * and extra arguments must be ignored) falls back to the current document.
  */
 function nodeDocumentFor(doc: unknown): Document {
-  return typeof doc === "object" && doc !== null && (doc as Document)[$impl]?.type === DOCUMENT_NODE
+  return typeof doc === 'object' && doc !== null && (doc as Document)[$impl]?.type === DOCUMENT_NODE
     ? (doc as Document)
     : currentDocument();
 }
@@ -48,7 +48,7 @@ export abstract class CharacterData extends Node {
 
   set data(value: string) {
     const impl = this[$impl];
-    replaceData(impl, 0, impl.data.length, value === null ? "" : String(value));
+    replaceData(impl, 0, impl.data.length, value === null ? '' : String(value));
   }
 
   get length(): number {
@@ -56,33 +56,33 @@ export abstract class CharacterData extends Node {
   }
 
   substringData(offset: number, count: number): string {
-    if (arguments.length < 2) arity("substringData", 2, arguments.length);
+    if (arguments.length < 2) arity('substringData', 2, arguments.length);
     const data = this[$impl].data;
     offset >>>= 0;
     count >>>= 0;
-    if (offset > data.length) throw new DOMException("Offset is greater than the node's length.", "IndexSizeError");
+    if (offset > data.length) throw new DOMException("Offset is greater than the node's length.", 'IndexSizeError');
     return data.substring(offset, offset + count);
   }
 
   appendData(data: string): void {
-    if (arguments.length < 1) arity("appendData", 1, 0);
+    if (arguments.length < 1) arity('appendData', 1, 0);
     const impl = this[$impl];
     const suffix = String(data);
     replaceData(impl, impl.data.length, 0, suffix);
   }
 
   insertData(offset: number, data: string): void {
-    if (arguments.length < 2) arity("insertData", 2, arguments.length);
+    if (arguments.length < 2) arity('insertData', 2, arguments.length);
     replaceData(this[$impl], offset >>> 0, 0, String(data));
   }
 
   deleteData(offset: number, count: number): void {
-    if (arguments.length < 2) arity("deleteData", 2, arguments.length);
-    replaceData(this[$impl], offset >>> 0, count >>> 0, "");
+    if (arguments.length < 2) arity('deleteData', 2, arguments.length);
+    replaceData(this[$impl], offset >>> 0, count >>> 0, '');
   }
 
   replaceData(offset: number, count: number, data: string): void {
-    if (arguments.length < 3) arity("replaceData", 3, arguments.length);
+    if (arguments.length < 3) arity('replaceData', 3, arguments.length);
     replaceData(this[$impl], offset >>> 0, count >>> 0, String(data));
   }
 }
@@ -91,7 +91,7 @@ installChildNode(CharacterData);
 installNonDocumentTypeChildNode(CharacterData);
 
 export class Text extends CharacterData {
-  constructor(data = "", doc?: Document) {
+  constructor(data = '', doc?: Document) {
     super(TEXT_NODE, nodeDocumentFor(doc));
     this[$impl].data = String(data);
   }
@@ -106,7 +106,7 @@ export class Text extends CharacterData {
     let start = this[$impl];
     while (start.prev !== null && (start.prev.type === TEXT_NODE || start.prev.type === CDATA_SECTION_NODE))
       start = start.prev;
-    let s = "";
+    let s = '';
     for (
       let n: NodeImpl | null = start;
       n !== null && (n.type === TEXT_NODE || n.type === CDATA_SECTION_NODE);
@@ -123,14 +123,14 @@ export class Text extends CharacterData {
 }
 
 export class CDATASection extends Text {
-  constructor(data = "", doc: Document = currentDocument()) {
+  constructor(data = '', doc: Document = currentDocument()) {
     super(data, doc);
     this[$impl].type = CDATA_SECTION_NODE;
   }
 }
 
 export class Comment extends CharacterData {
-  constructor(data = "", doc?: Document) {
+  constructor(data = '', doc?: Document) {
     super(COMMENT_NODE, nodeDocumentFor(doc));
     this[$impl].data = String(data);
   }

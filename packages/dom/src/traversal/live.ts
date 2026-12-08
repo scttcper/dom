@@ -11,9 +11,9 @@
 // (user-event, polyfills) does not leak or slow down every later mutation: dead entries are
 // dropped the next time a mutation walks the list.
 
-import type { NodeImpl } from "../nodes/NodeImpl.ts";
-import { nextSkippingChildren, isInclusiveAncestor, indexOf } from "../nodes/traverse.ts";
-import { F_RANGE, F_RANGE_BELOW } from "../nodes/constants.ts";
+import type { NodeImpl } from '../nodes/NodeImpl.ts';
+import { nextSkippingChildren, isInclusiveAncestor, indexOf } from '../nodes/traverse.ts';
+import { F_RANGE, F_RANGE_BELOW } from '../nodes/constants.ts';
 import {
   $ec,
   $eo,
@@ -26,7 +26,7 @@ import {
   $root,
   $sc,
   $so,
-} from "../keys.ts";
+} from '../keys.ts';
 
 /** Boundary points of a live range, as NodeImpls. Implemented by `AbstractRange`. */
 export interface LiveBoundaries {

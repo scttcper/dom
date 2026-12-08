@@ -16,13 +16,13 @@
  *   - NonElementParentNode: https://dom.spec.whatwg.org/#interface-nonelementparentnode
  *   - host-including inclusive ancestor: https://dom.spec.whatwg.org/#concept-tree-host-including-inclusive-ancestor
  */
-import { describe, expect, onTestFinished, test } from "vitest";
-import { createWindow, type Element } from "@ctrl/dom";
-import { describeNode, differential, type AnyWindow } from "../../../../tests/compat/src/harness.ts";
+import { describe, expect, onTestFinished, test } from 'vitest';
+import { createWindow, type Element } from '@ctrl/dom';
+import { describeNode, differential, type AnyWindow } from '../../../../tests/compat/src/harness.ts';
 
 /** Child-list records of `mo` as [target, added, removed, previousSibling, nextSibling]. */
 function records(mo: AnyWindow) {
-  const names = (list: AnyWindow) => [...list].map((n: AnyWindow) => describeNode(n)).join(",");
+  const names = (list: AnyWindow) => [...list].map((n: AnyWindow) => describeNode(n)).join(',');
   return mo
     .takeRecords()
     .map((r: AnyWindow) => [
@@ -44,37 +44,37 @@ function observed(w: AnyWindow, target: AnyWindow) {
 const tryName = (f: () => unknown) => {
   try {
     f();
-    return "ok";
+    return 'ok';
   } catch (e) {
     return (e as Error).name;
   }
 };
 
-describe("ensure pre-insertion validity — https://dom.spec.whatwg.org/#concept-node-ensure-pre-insertion-validity", () => {
-  differential("step 1: only documents, fragments and elements can be parents", (w) => {
+describe('ensure pre-insertion validity — https://dom.spec.whatwg.org/#concept-node-ensure-pre-insertion-validity', () => {
+  differential('step 1: only documents, fragments and elements can be parents', (w) => {
     const d = w.document;
-    return [d.createTextNode("t"), d.createComment("c"), d.createProcessingInstruction("p", "d"), d.doctype].map(
-      (parent) => tryName(() => parent.appendChild(d.createElement("i"))),
+    return [d.createTextNode('t'), d.createComment('c'), d.createProcessingInstruction('p', 'd'), d.doctype].map(
+      (parent) => tryName(() => parent.appendChild(d.createElement('i'))),
     );
   });
 
-  differential("step 2: host-including — a shadow host cannot be inserted into its own shadow tree", (w) => {
+  differential('step 2: host-including — a shadow host cannot be inserted into its own shadow tree', (w) => {
     const d = w.document;
-    const host = d.body.appendChild(d.createElement("div"));
-    const root = host.attachShadow({ mode: "open" });
-    const inner = root.appendChild(d.createElement("span"));
+    const host = d.body.appendChild(d.createElement('div'));
+    const root = host.attachShadow({ mode: 'open' });
+    const inner = root.appendChild(d.createElement('span'));
     return [
       tryName(() => root.appendChild(host)),
       tryName(() => inner.appendChild(d.body)),
-      tryName(() => inner.appendChild(d.createElement("b"))),
+      tryName(() => inner.appendChild(d.createElement('b'))),
     ];
   });
 
-  differential("step 4: documents and attributes can never be inserted; doctypes only into documents", (w) => {
+  differential('step 4: documents and attributes can never be inserted; doctypes only into documents', (w) => {
     const d = w.document;
-    const div = d.createElement("div");
-    const attr = d.createAttribute("a");
-    const doctype = d.implementation.createDocumentType("x", "", "");
+    const div = d.createElement('div');
+    const attr = d.createAttribute('a');
+    const doctype = d.implementation.createDocumentType('x', '', '');
     return [
       tryName(() => div.appendChild(d)),
       tryName(() => div.appendChild(attr)),
@@ -84,37 +84,37 @@ describe("ensure pre-insertion validity — https://dom.spec.whatwg.org/#concept
   });
 
   differential(
-    "step 6: into a document — fragments with two elements or text, a second doctype, an element before the doctype",
+    'step 6: into a document — fragments with two elements or text, a second doctype, an element before the doctype',
     (w) => {
-      const d = w.document.implementation.createHTMLDocument("t");
+      const d = w.document.implementation.createHTMLDocument('t');
       const twoElements = d.createDocumentFragment();
-      twoElements.append(d.createElement("a"), d.createElement("b"));
+      twoElements.append(d.createElement('a'), d.createElement('b'));
       const withText = d.createDocumentFragment();
-      withText.append("x");
+      withText.append('x');
       const empty = d.implementation.createDocument(null, null, null);
-      const el = empty.appendChild(empty.createElement("root"));
-      const doctype = d.implementation.createDocumentType("root", "", "");
+      const el = empty.appendChild(empty.createElement('root'));
+      const doctype = d.implementation.createDocumentType('root', '', '');
       const withDoctype = d.implementation.createDocument(null, null, doctype);
-      const root = withDoctype.createElement("root");
+      const root = withDoctype.createElement('root');
       return {
         fragmentTwoElements: tryName(() => empty.replaceChild(twoElements, el)),
         fragmentText: tryName(() => empty.appendChild(withText)),
-        secondDoctype: tryName(() => d.appendChild(d.implementation.createDocumentType("html", "", ""))),
-        doctypeAfterElement: tryName(() => empty.appendChild(empty.implementation.createDocumentType("root", "", ""))),
+        secondDoctype: tryName(() => d.appendChild(d.implementation.createDocumentType('html', '', ''))),
+        doctypeAfterElement: tryName(() => empty.appendChild(empty.implementation.createDocumentType('root', '', ''))),
         elementBeforeDoctype: tryName(() => withDoctype.insertBefore(root, doctype)),
         elementAfterDoctype: tryName(() => withDoctype.appendChild(root)),
         elementFollowsDoctype: doctype.nextSibling === root && withDoctype.documentElement === root,
-        commentBeforeDoctype: tryName(() => d.insertBefore(d.createComment("ok"), d.doctype)),
+        commentBeforeDoctype: tryName(() => d.insertBefore(d.createComment('ok'), d.doctype)),
       };
     },
   );
 });
 
-describe("pre-insert and append — https://dom.spec.whatwg.org/#concept-node-pre-insert", () => {
-  differential("steps 3–4: inserting before the node itself uses its next sibling as the reference child", (w) => {
+describe('pre-insert and append — https://dom.spec.whatwg.org/#concept-node-pre-insert', () => {
+  differential('steps 3–4: inserting before the node itself uses its next sibling as the reference child', (w) => {
     const d = w.document;
-    const p = d.createElement("p");
-    const [a, b, c] = ["a", "b", "c"].map((t) => p.appendChild(d.createElement(t)));
+    const p = d.createElement('p');
+    const [a, b, c] = ['a', 'b', 'c'].map((t) => p.appendChild(d.createElement(t)));
     const mo = observed(w, p);
     p.insertBefore(b, b);
     return {
@@ -124,23 +124,23 @@ describe("pre-insert and append — https://dom.spec.whatwg.org/#concept-node-pr
     };
   });
 
-  differential("moving a node within the same parent queues a removal record then an insertion record", (w) => {
+  differential('moving a node within the same parent queues a removal record then an insertion record', (w) => {
     const d = w.document;
-    const p = d.createElement("p");
-    const [a, , c] = ["a", "b", "c"].map((t) => p.appendChild(d.createElement(t)));
+    const p = d.createElement('p');
+    const [a, , c] = ['a', 'b', 'c'].map((t) => p.appendChild(d.createElement(t)));
     const mo = observed(w, p);
     p.insertBefore(c, a);
     return records(mo);
   });
 
   differential(
-    "inserting a fragment queues one record on the fragment (removal) and one on the parent (all its children)",
+    'inserting a fragment queues one record on the fragment (removal) and one on the parent (all its children)',
     (w) => {
       const d = w.document;
       const frag = d.createDocumentFragment();
-      frag.append(d.createElement("a"), "t", d.createElement("b"));
-      const p = d.createElement("p");
-      p.append(d.createElement("z"));
+      frag.append(d.createElement('a'), 't', d.createElement('b'));
+      const p = d.createElement('p');
+      p.append(d.createElement('z'));
       const moFrag = observed(w, frag);
       const mo = observed(w, p);
       p.insertBefore(frag, p.firstChild);
@@ -160,17 +160,17 @@ describe("pre-insert and append — https://dom.spec.whatwg.org/#concept-node-pr
  * registered between step 6 and step 8, and the record step 8 then queues must still carry the
  * previousSibling of step 6.
  */
-describe("insert — https://dom.spec.whatwg.org/#concept-node-insert", () => {
+describe('insert — https://dom.spec.whatwg.org/#concept-node-insert', () => {
   /** `dst` holds <i><b>; `x-mover`'s disconnectedCallback registers the first observer, on `dst`. */
   function moverWindow(sourceHTML: string) {
     const window = createWindow() as AnyWindow;
     onTestFinished(() => window.close());
     const d = window.document;
     d.body.innerHTML = `${sourceHTML}<div id=dst><i></i><b></b></div>`;
-    const dst = d.getElementById("dst");
+    const dst = d.getElementById('dst');
     const state = { window, dst, mo: null as AnyWindow };
     window.customElements.define(
-      "x-mover",
+      'x-mover',
       class extends window.HTMLElement {
         disconnectedCallback() {
           state.mo = new window.MutationObserver(() => {});
@@ -182,42 +182,42 @@ describe("insert — https://dom.spec.whatwg.org/#concept-node-insert", () => {
     return state;
   }
 
-  test("step 6: previousSibling is captured before the node is adopted, even when adoption registers the first observer", () => {
-    const state = moverWindow("<div id=src><x-mover></x-mover></div>");
+  test('step 6: previousSibling is captured before the node is adopted, even when adoption registers the first observer', () => {
+    const state = moverWindow('<div id=src><x-mover></x-mover></div>');
     const { dst } = state;
-    dst.insertBefore(state.window.document.querySelector("x-mover"), dst.lastChild);
-    expect(records(state.mo)).toEqual([["div#dst", "x-mover", "", "i", "b"]]);
+    dst.insertBefore(state.window.document.querySelector('x-mover'), dst.lastChild);
+    expect(records(state.mo)).toEqual([['div#dst', 'x-mover', '', 'i', 'b']]);
   });
 
-  test("step 6 with a fragment: previousSibling is captured after step 4.1 removed the children, which can register the first observer", () => {
+  test('step 6 with a fragment: previousSibling is captured after step 4.1 removed the children, which can register the first observer', () => {
     // A shadow root is a DocumentFragment whose children are connected, so removing them in
     // step 4.1 runs x-mover's disconnectedCallback inside insert.
-    const state = moverWindow("<div id=host></div>");
-    const root = state.window.document.getElementById("host").attachShadow({ mode: "open" });
-    root.innerHTML = "<x-mover></x-mover><s></s>";
+    const state = moverWindow('<div id=host></div>');
+    const root = state.window.document.getElementById('host').attachShadow({ mode: 'open' });
+    root.innerHTML = '<x-mover></x-mover><s></s>';
     const { dst } = state;
     dst.insertBefore(root, dst.lastChild);
-    expect(records(state.mo)).toEqual([["div#dst", "x-mover,s", "", "i", "b"]]);
+    expect(records(state.mo)).toEqual([['div#dst', 'x-mover,s', '', 'i', 'b']]);
   });
 });
 
-describe("converting nodes into a node — https://dom.spec.whatwg.org/#converting-nodes-into-a-node", () => {
+describe('converting nodes into a node — https://dom.spec.whatwg.org/#converting-nodes-into-a-node', () => {
   differential(
-    "steps 1–3: strings become Text nodes; one argument is inserted itself, several through a fragment",
+    'steps 1–3: strings become Text nodes; one argument is inserted itself, several through a fragment',
     (w) => {
       const d = w.document;
-      const p = d.createElement("p");
+      const p = d.createElement('p');
       const mo = observed(w, p);
-      p.append("one");
-      p.append(d.createElement("b"), "two", 3 as never, null as never);
+      p.append('one');
+      p.append(d.createElement('b'), 'two', 3 as never, null as never);
       return { children: [...p.childNodes].map((n: AnyWindow) => describeNode(n)), records: records(mo) };
     },
   );
 
-  differential("no arguments still runs the algorithm: append() and prepend() are no-ops without records", (w) => {
+  differential('no arguments still runs the algorithm: append() and prepend() are no-ops without records', (w) => {
     const d = w.document;
-    const p = d.createElement("p");
-    p.append("x");
+    const p = d.createElement('p');
+    p.append('x');
     const mo = observed(w, p);
     p.append();
     p.prepend();
@@ -225,21 +225,21 @@ describe("converting nodes into a node — https://dom.spec.whatwg.org/#converti
   });
 });
 
-describe("ParentNode — https://dom.spec.whatwg.org/#interface-parentnode", () => {
+describe('ParentNode — https://dom.spec.whatwg.org/#interface-parentnode', () => {
   differential(
-    "prepend inserts before the first child; append after the last (on elements, fragments and documents)",
+    'prepend inserts before the first child; append after the last (on elements, fragments and documents)',
     (w) => {
       const d = w.document;
-      const p = d.createElement("p");
-      p.append("m");
-      p.prepend("a", d.createElement("b"));
-      p.append(d.createElement("y"), "z");
+      const p = d.createElement('p');
+      p.append('m');
+      p.prepend('a', d.createElement('b'));
+      p.append(d.createElement('y'), 'z');
       const frag = d.createDocumentFragment();
-      frag.prepend("2");
-      frag.prepend("1");
+      frag.prepend('2');
+      frag.prepend('1');
       const doc = d.implementation.createDocument(null, null, null);
-      doc.append(doc.createComment("c"));
-      doc.prepend(doc.createElement("root"));
+      doc.append(doc.createComment('c'));
+      doc.prepend(doc.createElement('root'));
       return {
         p: [...p.childNodes].map((n: AnyWindow) => describeNode(n)),
         frag: frag.textContent,
@@ -249,15 +249,15 @@ describe("ParentNode — https://dom.spec.whatwg.org/#interface-parentnode", () 
   );
 
   differential(
-    "replaceChildren: validity is checked before anything is removed; one replace-all record (https://dom.spec.whatwg.org/#concept-node-replace-all)",
+    'replaceChildren: validity is checked before anything is removed; one replace-all record (https://dom.spec.whatwg.org/#concept-node-replace-all)',
     (w) => {
       const d = w.document;
-      const p = d.body.appendChild(d.createElement("p"));
-      p.append(d.createElement("a"), d.createElement("b"));
+      const p = d.body.appendChild(d.createElement('p'));
+      p.append(d.createElement('a'), d.createElement('b'));
       const mo = observed(w, p);
-      const failed = tryName(() => p.replaceChildren(d.createElement("i"), d.body));
+      const failed = tryName(() => p.replaceChildren(d.createElement('i'), d.body));
       const kept = p.childNodes.length;
-      p.replaceChildren("x", d.createElement("y"));
+      p.replaceChildren('x', d.createElement('y'));
       const afterReplace = records(mo);
       p.replaceChildren();
       return { failed, kept, afterReplace, cleared: records(mo), empty: p.childNodes.length };
@@ -268,8 +268,8 @@ describe("ParentNode — https://dom.spec.whatwg.org/#interface-parentnode", () 
     "replaceChildren with the node's own child keeps it (removed from the old position, then reinserted)",
     (w) => {
       const d = w.document;
-      const p = d.createElement("p");
-      const [a, b] = [p.appendChild(d.createElement("a")), p.appendChild(d.createElement("b"))];
+      const p = d.createElement('p');
+      const [a, b] = [p.appendChild(d.createElement('a')), p.appendChild(d.createElement('b'))];
       const mo = observed(w, p);
       p.replaceChildren(b);
       return {
@@ -280,10 +280,10 @@ describe("ParentNode — https://dom.spec.whatwg.org/#interface-parentnode", () 
     },
   );
 
-  differential("children, firstElementChild, lastElementChild and childElementCount skip non-elements", (w) => {
+  differential('children, firstElementChild, lastElementChild and childElementCount skip non-elements', (w) => {
     const d = w.document;
-    const p = d.createElement("p");
-    p.append("t", d.createElement("a"), d.createComment("c"), d.createElement("b"), "u");
+    const p = d.createElement('p');
+    p.append('t', d.createElement('a'), d.createComment('c'), d.createElement('b'), 'u');
     return [
       p.children.length,
       p.childElementCount,
@@ -295,41 +295,41 @@ describe("ParentNode — https://dom.spec.whatwg.org/#interface-parentnode", () 
   });
 });
 
-describe("ChildNode — https://dom.spec.whatwg.org/#interface-childnode", () => {
-  differential("before: step 3 viable previous sibling skips siblings that are being moved", (w) => {
+describe('ChildNode — https://dom.spec.whatwg.org/#interface-childnode', () => {
+  differential('before: step 3 viable previous sibling skips siblings that are being moved', (w) => {
     const d = w.document;
-    const p = d.createElement("p");
-    const [a, b, c] = ["a", "b", "c"].map((t) => p.appendChild(d.createElement(t)));
-    c.before(a, "t", b);
+    const p = d.createElement('p');
+    const [a, b, c] = ['a', 'b', 'c'].map((t) => p.appendChild(d.createElement(t)));
+    c.before(a, 't', b);
     return [...p.childNodes].map((n: AnyWindow) => describeNode(n));
   });
 
-  differential("after: step 3 viable next sibling skips siblings that are being moved", (w) => {
+  differential('after: step 3 viable next sibling skips siblings that are being moved', (w) => {
     const d = w.document;
-    const p = d.createElement("p");
-    const [a, b, c] = ["a", "b", "c"].map((t) => p.appendChild(d.createElement(t)));
-    a.after(b, "t", c);
+    const p = d.createElement('p');
+    const [a, b, c] = ['a', 'b', 'c'].map((t) => p.appendChild(d.createElement(t)));
+    a.after(b, 't', c);
     b.after(c, a);
     return [...p.childNodes].map((n: AnyWindow) => describeNode(n));
   });
 
-  differential("replaceWith: replacing with nodes that include itself keeps it in place among them", (w) => {
+  differential('replaceWith: replacing with nodes that include itself keeps it in place among them', (w) => {
     const d = w.document;
-    const p = d.createElement("p");
-    const [a, b, c] = ["a", "b", "c"].map((t) => p.appendChild(d.createElement(t)));
-    b.replaceWith("x", b, "y");
+    const p = d.createElement('p');
+    const [a, b, c] = ['a', 'b', 'c'].map((t) => p.appendChild(d.createElement(t)));
+    b.replaceWith('x', b, 'y');
     const middle = [...p.childNodes].map((n: AnyWindow) => describeNode(n));
     const mo = observed(w, p);
     c.replaceWith(a);
     return { middle, final: [...p.childNodes].map((n: AnyWindow) => describeNode(n)), records: records(mo) };
   });
 
-  differential("before/after/replaceWith/remove on a parentless node do nothing (step 2)", (w) => {
+  differential('before/after/replaceWith/remove on a parentless node do nothing (step 2)', (w) => {
     const d = w.document;
-    const lone = d.createElement("i");
-    const other = d.createElement("b");
+    const lone = d.createElement('i');
+    const other = d.createElement('b');
     lone.before(other);
-    lone.after("t");
+    lone.after('t');
     lone.replaceWith(other);
     lone.remove();
     return { other: other.parentNode, lone: lone.parentNode };
@@ -337,27 +337,27 @@ describe("ChildNode — https://dom.spec.whatwg.org/#interface-childnode", () =>
 
   differential("remove() queues a record with the removed node's siblings", (w) => {
     const d = w.document;
-    const p = d.createElement("p");
-    const [, b] = ["a", "b", "c"].map((t) => p.appendChild(d.createElement(t)));
+    const p = d.createElement('p');
+    const [, b] = ['a', 'b', 'c'].map((t) => p.appendChild(d.createElement(t)));
     const mo = observed(w, p);
     b.remove();
     return records(mo);
   });
 });
 
-describe("NonElementParentNode — https://dom.spec.whatwg.org/#interface-nonelementparentnode", () => {
-  differential("getElementById on fragments and detached documents: first element in tree order with that ID", (w) => {
+describe('NonElementParentNode — https://dom.spec.whatwg.org/#interface-nonelementparentnode', () => {
+  differential('getElementById on fragments and detached documents: first element in tree order with that ID', (w) => {
     const d = w.document;
     const frag = d.createDocumentFragment();
-    frag.append(d.createElement("div"));
+    frag.append(d.createElement('div'));
     frag.firstChild.innerHTML = '<span id="x">1</span><b id="x">2</b>';
-    const doc = d.implementation.createHTMLDocument("t");
+    const doc = d.implementation.createHTMLDocument('t');
     doc.body.innerHTML = '<i id="y"></i>';
     return {
-      frag: describeNode(frag.getElementById("x")),
-      missing: frag.getElementById("nope"),
-      empty: frag.getElementById(""),
-      doc: describeNode(doc.getElementById("y")),
+      frag: describeNode(frag.getElementById('x')),
+      missing: frag.getElementById('nope'),
+      empty: frag.getElementById(''),
+      doc: describeNode(doc.getElementById('y')),
     };
   });
 
@@ -365,29 +365,29 @@ describe("NonElementParentNode — https://dom.spec.whatwg.org/#interface-nonele
     const { document } = createWindow();
     document.body!.innerHTML = '<p id="a"></p><span id="a"></span>';
     const [p, span] = [document.body!.firstChild as Element, document.body!.lastChild as Element];
-    expect(document.getElementById("a")).toBe(p);
+    expect(document.getElementById('a')).toBe(p);
     p.remove();
-    expect(document.getElementById("a")).toBe(span);
-    span.id = "b";
-    expect(document.getElementById("a")).toBeNull();
+    expect(document.getElementById('a')).toBe(span);
+    span.id = 'b';
+    expect(document.getElementById('a')).toBeNull();
     document.body!.prepend(p);
-    span.setAttribute("id", "a");
-    expect(document.getElementById("a")).toBe(p);
+    span.setAttribute('id', 'a');
+    expect(document.getElementById('a')).toBe(p);
   });
 });
 
-describe("DocumentFragment host — https://dom.spec.whatwg.org/#concept-documentfragment-host", () => {
+describe('DocumentFragment host — https://dom.spec.whatwg.org/#concept-documentfragment-host', () => {
   differential(
     "a shadow root's host is its element; a shadow root has no parent; a plain fragment has no host",
     (w) => {
       const d = w.document;
-      const host = d.createElement("div");
-      const root = host.attachShadow({ mode: "open" });
+      const host = d.createElement('div');
+      const root = host.attachShadow({ mode: 'open' });
       const frag = d.createDocumentFragment();
       return {
         host: describeNode(root.host),
         parentOfRoot: root.parentNode,
-        fragHost: "host" in frag ? frag.host : "absent",
+        fragHost: 'host' in frag ? frag.host : 'absent',
       };
     },
   );

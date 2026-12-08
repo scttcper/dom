@@ -1,28 +1,28 @@
 // https://html.spec.whatwg.org/#the-label-element
 
-import { HTMLElement } from "../HTMLElement.ts";
-import type { Element } from "../../nodes/Element.ts";
-import type { NodeImpl } from "../../nodes/NodeImpl.ts";
-import type { Event } from "../../events/Event.ts";
-import type { Document } from "../../nodes/Document.ts";
-import { ELEMENT_NODE, F_ATTR_HOOK, F_CONNECT_HOOK, F_CONNECTED } from "../../nodes/constants.ts";
-import { addToElementIndex, attr, removeFromElementIndex } from "../../nodes/attributes.ts";
-import { T } from "../../nodes/tags.ts";
-import { contentAttr, str } from "../reflect.ts";
-import { formOwner, isActuallyDisabled, labeledControl } from "./form-associated.ts";
-import { I_HIDDEN, inputType } from "./input-type.ts";
-import { $customSeen, $forLabels, $impl, $labelsVersion } from "../../keys.ts";
+import { HTMLElement } from '../HTMLElement.ts';
+import type { Element } from '../../nodes/Element.ts';
+import type { NodeImpl } from '../../nodes/NodeImpl.ts';
+import type { Event } from '../../events/Event.ts';
+import type { Document } from '../../nodes/Document.ts';
+import { ELEMENT_NODE, F_ATTR_HOOK, F_CONNECT_HOOK, F_CONNECTED } from '../../nodes/constants.ts';
+import { addToElementIndex, attr, removeFromElementIndex } from '../../nodes/attributes.ts';
+import { T } from '../../nodes/tags.ts';
+import { contentAttr, str } from '../reflect.ts';
+import { formOwner, isActuallyDisabled, labeledControl } from './form-associated.ts';
+import { I_HIDDEN, inputType } from './input-type.ts';
+import { $customSeen, $forLabels, $impl, $labelsVersion } from '../../keys.ts';
 
 /** https://html.spec.whatwg.org/#interactive-content */
 export function isInteractiveContent(el: NodeImpl): boolean {
   switch (el.tag) {
     case T.a:
-      return contentAttr(el, "href") !== null;
+      return contentAttr(el, 'href') !== null;
     case T.audio:
     case T.video:
-      return contentAttr(el, "controls") !== null;
+      return contentAttr(el, 'controls') !== null;
     case T.img:
-      return contentAttr(el, "usemap") !== null;
+      return contentAttr(el, 'usemap') !== null;
     case T.input:
       return inputType(el) !== I_HIDDEN;
     case T.button:
@@ -54,7 +54,7 @@ export class HTMLLabelElement extends HTMLElement {
     const impl = this[$impl];
     const map = impl.doc[$forLabels];
     if (map !== null) {
-      const forValue = attr(impl, "for");
+      const forValue = attr(impl, 'for');
       if (forValue !== null) addToElementIndex(map, forValue, impl);
     }
   }
@@ -64,7 +64,7 @@ export class HTMLLabelElement extends HTMLElement {
     const impl = this[$impl];
     const map = impl.doc[$forLabels];
     if (map !== null) {
-      const forValue = attr(impl, "for");
+      const forValue = attr(impl, 'for');
       if (forValue !== null) removeFromElementIndex(map, forValue, impl);
     }
   }
@@ -75,10 +75,10 @@ export class HTMLLabelElement extends HTMLElement {
     value: string | null,
     namespace: string | null,
   ): void {
-    if (localName === "popover" || this[$impl].doc[$customSeen])
+    if (localName === 'popover' || this[$impl].doc[$customSeen])
       super._attributeChangedSteps(localName, oldValue, value, namespace);
     const impl = this[$impl];
-    if (localName !== "for" || namespace !== null || oldValue === value) return;
+    if (localName !== 'for' || namespace !== null || oldValue === value) return;
     impl.doc[$labelsVersion]++;
     if ((impl.flags & F_CONNECTED) === 0) return;
     const map = impl.doc[$forLabels];
@@ -131,4 +131,4 @@ export class HTMLLabelElement extends HTMLElement {
   }
 }
 
-str(HTMLLabelElement, "htmlFor=for");
+str(HTMLLabelElement, 'htmlFor=for');

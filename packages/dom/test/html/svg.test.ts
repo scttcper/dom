@@ -16,7 +16,7 @@
  * call `matrixTransform()` and `inverse()` on them (d3-selection's pointer(), visx's localPoint),
  * and fall back only where the methods are missing (jsdom).
  */
-import { beforeEach, describe, expect, test } from "vitest";
+import { beforeEach, describe, expect, test } from 'vitest';
 import {
   createWindow,
   DOMMatrix,
@@ -26,9 +26,9 @@ import {
   SVGPreserveAspectRatio,
   SVGRect,
   type Document,
-} from "@ctrl/dom";
+} from '@ctrl/dom';
 
-const SVG_NS = "http://www.w3.org/2000/svg";
+const SVG_NS = 'http://www.w3.org/2000/svg';
 let document: Document;
 
 beforeEach(() => {
@@ -40,8 +40,8 @@ function svg(markup: string): any {
   return document.body!.firstElementChild!;
 }
 
-describe("geometry without layout — https://svgwg.org/svg2-draft/types.html#InterfaceSVGGraphicsElement", () => {
-  test("getBBox() is an empty DOMRect; getCTM()/getScreenCTM() the identity DOMMatrix; getPointAtLength() a DOMPoint", () => {
+describe('geometry without layout — https://svgwg.org/svg2-draft/types.html#InterfaceSVGGraphicsElement', () => {
+  test('getBBox() is an empty DOMRect; getCTM()/getScreenCTM() the identity DOMMatrix; getPointAtLength() a DOMPoint', () => {
     const root = svg(`<svg><circle r="2"/><path d="M0 0"/></svg>`) as any;
     const circle = root.firstElementChild;
     expect(circle.getBBox()).toBeInstanceOf(DOMRect);
@@ -54,7 +54,7 @@ describe("geometry without layout — https://svgwg.org/svg2-draft/types.html#In
     expect(root.lastElementChild.getPointAtLength(1)).toBeInstanceOf(DOMPoint);
   });
 
-  test("createSVGPoint/Matrix/Rect return DOMPoint/DOMMatrix/DOMRect (https://svgwg.org/svg2-draft/struct.html#InterfaceSVGSVGElement)", () => {
+  test('createSVGPoint/Matrix/Rect return DOMPoint/DOMMatrix/DOMRect (https://svgwg.org/svg2-draft/struct.html#InterfaceSVGSVGElement)', () => {
     const root = svg(`<svg/>`) as any;
     expect(root.createSVGPoint()).toBeInstanceOf(DOMPoint);
     expect(root.createSVGMatrix()).toBeInstanceOf(DOMMatrix);
@@ -64,7 +64,7 @@ describe("geometry without layout — https://svgwg.org/svg2-draft/types.html#In
     expect(root.createSVGTransform().matrix).toBeInstanceOf(DOMMatrix);
   });
 
-  test("d3-selection pointer(): point.matrixTransform(node.getScreenCTM().inverse()) works", () => {
+  test('d3-selection pointer(): point.matrixTransform(node.getScreenCTM().inverse()) works', () => {
     const root = svg(`<svg><circle r="2"/></svg>`) as any;
     const node = root.firstElementChild;
     // https://github.com/d3/d3-selection/blob/main/src/pointer.js
@@ -75,9 +75,9 @@ describe("geometry without layout — https://svgwg.org/svg2-draft/types.html#In
     expect([point.x, point.y]).toEqual([5, 6]);
   });
 
-  test("createSVGNumber() is an SVGNumber whose value is a WebIDL float (https://svgwg.org/svg2-draft/types.html#InterfaceSVGNumber)", () => {
+  test('createSVGNumber() is an SVGNumber whose value is a WebIDL float (https://svgwg.org/svg2-draft/types.html#InterfaceSVGNumber)', () => {
     const n = (svg(`<svg/>`) as any).createSVGNumber();
-    expect(Object.prototype.toString.call(n)).toBe("[object SVGNumber]");
+    expect(Object.prototype.toString.call(n)).toBe('[object SVGNumber]');
     expect(n.value).toBe(0);
     n.value = 1.1;
     expect(n.value).toBe(Math.fround(1.1));
@@ -87,25 +87,25 @@ describe("geometry without layout — https://svgwg.org/svg2-draft/types.html#In
   });
 });
 
-describe("viewBox — https://svgwg.org/svg2-draft/types.html#InterfaceSVGAnimatedRect", () => {
-  test("viewBox is a [SameObject] SVGAnimatedRect whose baseVal is a [SameObject] DOMRect (legacy SVGRect) reflecting the attribute", () => {
+describe('viewBox — https://svgwg.org/svg2-draft/types.html#InterfaceSVGAnimatedRect', () => {
+  test('viewBox is a [SameObject] SVGAnimatedRect whose baseVal is a [SameObject] DOMRect (legacy SVGRect) reflecting the attribute', () => {
     const root = svg(`<svg viewBox="0 0 10 20"/>`) as any;
     const vb = root.viewBox;
-    expect(Object.prototype.toString.call(vb)).toBe("[object SVGAnimatedRect]");
+    expect(Object.prototype.toString.call(vb)).toBe('[object SVGAnimatedRect]');
     expect(root.viewBox).toBe(vb);
     expect(vb.baseVal).toBe(vb.baseVal);
     expect(vb.baseVal).toBeInstanceOf(DOMRect);
     expect(vb.baseVal).toBeInstanceOf(SVGRect);
     expect(vb.baseVal.constructor).toBe(DOMRect);
     expect(vb.baseVal.toJSON()).toEqual({ x: 0, y: 0, width: 10, height: 20, top: 0, right: 10, bottom: 20, left: 0 });
-    root.setAttribute("viewBox", "1,2 3 4");
+    root.setAttribute('viewBox', '1,2 3 4');
     expect([vb.baseVal.x, vb.baseVal.y, vb.baseVal.width, vb.baseVal.height]).toEqual([1, 2, 3, 4]);
   });
 
-  test("d3-zoom defaultExtent reads viewBox.baseVal", () => {
+  test('d3-zoom defaultExtent reads viewBox.baseVal', () => {
     const e = svg(`<svg viewBox="0 0 10 20"/>`) as any;
     // https://github.com/d3/d3-zoom/blob/main/src/zoom.js
-    expect(e.hasAttribute("viewBox")).toBe(true);
+    expect(e.hasAttribute('viewBox')).toBe(true);
     const { x, y, width, height } = e.viewBox.baseVal;
     const extent = [
       [x, y],
@@ -117,74 +117,74 @@ describe("viewBox — https://svgwg.org/svg2-draft/types.html#InterfaceSVGAnimat
     ]);
   });
 
-  test("setting baseVal members reserializes the attribute (https://svgwg.org/svg2-draft/types.html#TermReserialize)", () => {
+  test('setting baseVal members reserializes the attribute (https://svgwg.org/svg2-draft/types.html#TermReserialize)', () => {
     const root = svg(`<svg viewBox="0 0 10 20"/>`) as any;
     root.viewBox.baseVal.width = 30;
-    expect(root.getAttribute("viewBox")).toBe("0 0 30 20");
+    expect(root.getAttribute('viewBox')).toBe('0 0 30 20');
   });
 
-  test("a missing viewBox value is the zero rect (https://svgwg.org/svg2-draft/coords.html#ViewBoxAttribute)", () => {
-    const root = document.createElementNS(SVG_NS, "svg") as any;
+  test('a missing viewBox value is the zero rect (https://svgwg.org/svg2-draft/coords.html#ViewBoxAttribute)', () => {
+    const root = document.createElementNS(SVG_NS, 'svg') as any;
     expect(root.viewBox.baseVal.toJSON()).toMatchObject({ x: 0, y: 0, width: 0, height: 0 });
   });
 
-  test.each(["", "0 0 10", "0 0 -1 5", "0 0 1 2 junk", "a b c d"])(
-    "invalid viewBox value %j is the zero rect (https://svgwg.org/svg2-draft/coords.html#ViewBoxAttribute)",
+  test.each(['', '0 0 10', '0 0 -1 5', '0 0 1 2 junk', 'a b c d'])(
+    'invalid viewBox value %j is the zero rect (https://svgwg.org/svg2-draft/coords.html#ViewBoxAttribute)',
     (value) => {
-      const root = document.createElementNS(SVG_NS, "svg") as any;
-      root.setAttribute("viewBox", value);
+      const root = document.createElementNS(SVG_NS, 'svg') as any;
+      root.setAttribute('viewBox', value);
       expect(root.viewBox.baseVal.toJSON()).toMatchObject({ x: 0, y: 0, width: 0, height: 0 });
     },
   );
 
-  test("animVal is a live read-only rectangle with stable identity across viewBox changes", () => {
+  test('animVal is a live read-only rectangle with stable identity across viewBox changes', () => {
     const root = svg(`<svg viewBox="1 2 3 4"/>`) as any;
     const anim = root.viewBox.animVal;
     expect(anim).toBeInstanceOf(DOMRectReadOnly);
     expect(anim).not.toBeInstanceOf(DOMRect);
     expect(anim.width).toBe(3);
     expect(Object.keys(anim)).toEqual([]);
-    root.setAttribute("viewBox", "5 6 7 8");
+    root.setAttribute('viewBox', '5 6 7 8');
     expect([anim.x, anim.y, anim.width, anim.height]).toEqual([5, 6, 7, 8]);
     expect(root.viewBox.animVal).toBe(anim);
   });
 
-  test("the SVGFitToViewBox hosts are svg, symbol, marker, pattern and view (https://svgwg.org/svg2-draft/coords.html#InterfaceSVGFitToViewBox)", () => {
-    for (const name of ["svg", "symbol", "marker", "pattern", "view"]) {
-      expect("viewBox" in document.createElementNS(SVG_NS, name)).toBe(true);
+  test('the SVGFitToViewBox hosts are svg, symbol, marker, pattern and view (https://svgwg.org/svg2-draft/coords.html#InterfaceSVGFitToViewBox)', () => {
+    for (const name of ['svg', 'symbol', 'marker', 'pattern', 'view']) {
+      expect('viewBox' in document.createElementNS(SVG_NS, name)).toBe(true);
     }
-    expect("viewBox" in document.createElementNS(SVG_NS, "g")).toBe(false);
+    expect('viewBox' in document.createElementNS(SVG_NS, 'g')).toBe(false);
   });
 });
 
-describe("preserveAspectRatio — https://svgwg.org/svg2-draft/coords.html#InterfaceSVGPreserveAspectRatio", () => {
-  test("baseVal reads the attribute, defaulting to xMidYMid meet", () => {
+describe('preserveAspectRatio — https://svgwg.org/svg2-draft/coords.html#InterfaceSVGPreserveAspectRatio', () => {
+  test('baseVal reads the attribute, defaulting to xMidYMid meet', () => {
     const root = svg(`<svg preserveAspectRatio="xMinYMax slice"/>`) as any;
     const par = root.preserveAspectRatio.baseVal;
     expect(par.align).toBe(SVGPreserveAspectRatio.SVG_PRESERVEASPECTRATIO_XMINYMAX);
     expect(par.meetOrSlice).toBe(par.SVG_MEETORSLICE_SLICE);
-    root.removeAttribute("preserveAspectRatio");
+    root.removeAttribute('preserveAspectRatio');
     expect(par.align).toBe(SVGPreserveAspectRatio.SVG_PRESERVEASPECTRATIO_XMIDYMID);
     expect(par.meetOrSlice).toBe(SVGPreserveAspectRatio.SVG_MEETORSLICE_MEET);
   });
 
-  test("setting align/meetOrSlice rewrites the attribute; unknown values are a TypeError; animVal is read-only", () => {
+  test('setting align/meetOrSlice rewrites the attribute; unknown values are a TypeError; animVal is read-only', () => {
     const root = svg(`<svg/>`) as any;
     const par = root.preserveAspectRatio.baseVal;
     par.align = SVGPreserveAspectRatio.SVG_PRESERVEASPECTRATIO_NONE;
-    expect(root.getAttribute("preserveAspectRatio")).toBe("none meet");
+    expect(root.getAttribute('preserveAspectRatio')).toBe('none meet');
     par.meetOrSlice = SVGPreserveAspectRatio.SVG_MEETORSLICE_SLICE;
-    expect(root.getAttribute("preserveAspectRatio")).toBe("none slice");
+    expect(root.getAttribute('preserveAspectRatio')).toBe('none slice');
     expect(() => {
       par.align = 0;
     }).toThrow(TypeError);
     expect(() => {
       root.preserveAspectRatio.animVal.align = 2;
-    }).toThrow(expect.objectContaining({ name: "NoModificationAllowedError" }));
+    }).toThrow(expect.objectContaining({ name: 'NoModificationAllowedError' }));
   });
 
-  test("the constants are on the interface object and the prototype (https://webidl.spec.whatwg.org/#es-constants)", () => {
-    const d = Object.getOwnPropertyDescriptor(SVGPreserveAspectRatio.prototype, "SVG_PRESERVEASPECTRATIO_XMAXYMAX");
+  test('the constants are on the interface object and the prototype (https://webidl.spec.whatwg.org/#es-constants)', () => {
+    const d = Object.getOwnPropertyDescriptor(SVGPreserveAspectRatio.prototype, 'SVG_PRESERVEASPECTRATIO_XMAXYMAX');
     expect(d).toEqual({ value: 10, writable: false, enumerable: true, configurable: false });
     expect(SVGPreserveAspectRatio.SVG_MEETORSLICE_UNKNOWN).toBe(0);
   });

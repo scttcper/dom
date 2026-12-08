@@ -14,15 +14,15 @@
 //   our prototype has its own methods that delegate to undici's, so
 //   `vi.spyOn(FormData.prototype, "append")` works before any FormData exists.
 
-import type { Element } from "../../nodes/Element.ts";
-import type { NodeImpl } from "../../nodes/NodeImpl.ts";
-import { T } from "../../nodes/tags.ts";
-import { FormDataEvent } from "../../events/events.ts";
-import { dispatchTrusted } from "./common.ts";
-import { formOwner } from "./form-associated.ts";
-import { constructEntryList, isSubmitButton } from "./form-submission.ts";
-import { hostOriginals } from "../../window/host-originals.ts";
-import { $impl } from "../../keys.ts";
+import type { Element } from '../../nodes/Element.ts';
+import type { NodeImpl } from '../../nodes/NodeImpl.ts';
+import { T } from '../../nodes/tags.ts';
+import { FormDataEvent } from '../../events/events.ts';
+import { dispatchTrusted } from './common.ts';
+import { formOwner } from './form-associated.ts';
+import { constructEntryList, isSubmitButton } from './form-submission.ts';
+import { hostOriginals } from '../../window/host-originals.ts';
+import { $impl } from '../../keys.ts';
 
 type NodeFormDataClass = typeof globalThis.FormData;
 
@@ -30,7 +30,7 @@ let nodeFormDataClass: NodeFormDataClass | null = null;
 
 /** Node's undici FormData: the original installGlobals shadowed, else the current global (not ours). */
 function hostFormData(): NodeFormDataClass | undefined {
-  const original = hostOriginals.get("FormData") as NodeFormDataClass | undefined;
+  const original = hostOriginals.get('FormData') as NodeFormDataClass | undefined;
   if (original !== undefined) return original;
   const current = (globalThis as { FormData?: NodeFormDataClass }).FormData;
   return current === (FormData as unknown) ? undefined : current;
@@ -39,7 +39,7 @@ function hostFormData(): NodeFormDataClass | undefined {
 function nodeFormData(): NodeFormDataClass {
   if (nodeFormDataClass !== null) return nodeFormDataClass;
   const resolved = hostFormData();
-  if (resolved === undefined) throw new TypeError("FormData is not available in this Node.js runtime.");
+  if (resolved === undefined) throw new TypeError('FormData is not available in this Node.js runtime.');
   nodeFormDataClass = resolved;
   Object.setPrototypeOf(FormData.prototype, nodeFormDataClass.prototype);
   Object.setPrototypeOf(FormData, nodeFormDataClass);
@@ -67,7 +67,7 @@ export class FormData {
       if (formOwner(s) !== formImpl) {
         throw new DOMException(
           "Failed to construct 'FormData': The specified element is not owned by this form element.",
-          "NotFoundError",
+          'NotFoundError',
         );
       }
       submitterImpl = s;
@@ -78,12 +78,12 @@ export class FormData {
         self.append(name, value);
       }
       // https://html.spec.whatwg.org/#constructing-the-form-data-set step 7: fire formdata.
-      dispatchTrusted(form, new FormDataEvent("formdata", { bubbles: true, cancelable: false, formData: self }));
+      dispatchTrusted(form, new FormDataEvent('formdata', { bubbles: true, cancelable: false, formData: self }));
     });
     if (entries === null) {
       throw new DOMException(
         "Failed to construct 'FormData': The form is already constructing its entry list.",
-        "InvalidStateError",
+        'InvalidStateError',
       );
     }
     return self;
@@ -91,7 +91,7 @@ export class FormData {
 }
 
 // Own delegating methods (see the header): resolve undici's implementation on first call.
-const METHODS = ["append", "delete", "get", "getAll", "has", "set", "entries", "keys", "values", "forEach"] as const;
+const METHODS = ['append', 'delete', 'get', 'getAll', 'has', 'set', 'entries', 'keys', 'values', 'forEach'] as const;
 for (const name of METHODS) {
   Object.defineProperty(FormData.prototype, name, {
     value: {
@@ -110,4 +110,4 @@ Object.defineProperty(FormData.prototype, Symbol.iterator, {
   writable: true,
   configurable: true,
 });
-Object.defineProperty(FormData.prototype, Symbol.toStringTag, { value: "FormData", configurable: true });
+Object.defineProperty(FormData.prototype, Symbol.toStringTag, { value: 'FormData', configurable: true });

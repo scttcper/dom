@@ -21,13 +21,13 @@
  * Spec: https://drafts.csswg.org/web-animations-1/#dom-animatable-getanimations
  * Owner: html-elements (Element/Animatable mixin; with css for animations).
  */
-import { expect, test } from "vitest";
-import { differential } from "./engines.ts";
+import { expect, test } from 'vitest';
+import { differential } from './engines.ts';
 
-differential("Element.getAnimations feature probe (React Aria useDisclosure)", (make) => {
-  test("absent, so libraries keep their synchronous no-animation path", () => {
+differential('Element.getAnimations feature probe (React Aria useDisclosure)', (make) => {
+  test('absent, so libraries keep their synchronous no-animation path', () => {
     const window = make();
-    const panel = window.document.createElement("div");
-    expect(typeof panel.getAnimations).toBe("undefined");
+    const panel = window.document.createElement('div');
+    expect(typeof panel.getAnimations).toBe('undefined');
   });
 });

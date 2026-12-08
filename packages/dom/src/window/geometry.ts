@@ -12,7 +12,7 @@ export interface DOMPointInit {
   w?: number;
 }
 
-import { defineInterfaceShape, exposeMembers } from "../webidl-runtime.ts";
+import { defineInterfaceShape, exposeMembers } from '../webidl-runtime.ts';
 
 // The coordinates are private fields: invisible to spreads, `Object.keys` and Jest's
 // symbol-aware equality, like jsdom's internal slots, without hiding symbol-keyed fields on every
@@ -63,7 +63,7 @@ export class DOMPointReadOnly {
   /** https://drafts.csswg.org/geometry/#dom-dompointreadonly-matrixtransform */
   matrixTransform(matrix?: DOMMatrixInit): DOMPoint {
     // Step 1: create a DOMMatrix from the dictionary (a matrix instance is read directly).
-    const m = matrixFromInit(matrix, "matrixTransform", "DOMPointReadOnly");
+    const m = matrixFromInit(matrix, 'matrixTransform', 'DOMPointReadOnly');
     // Step 2.
     return transformedPoint(m, this.#x, this.#y, this.#z, this.#w);
   }
@@ -717,10 +717,10 @@ function sameValueZero(x: number, y: number): boolean {
   return x === y || (x !== x && y !== y);
 }
 
-const ALIASES_2D = ["a", "m11", "b", "m12", "c", "m21", "d", "m22", "e", "m41", "f", "m42"] as const;
+const ALIASES_2D = ['a', 'm11', 'b', 'm12', 'c', 'm21', 'd', 'm22', 'e', 'm41', 'f', 'm42'] as const;
 const INDEX_2D = [0, 1, 4, 5, 12, 13];
 // The 3D members with their identity value; `is2D` must be false when any differs.
-const MEMBERS_3D = ["m13", "m14", "m23", "m24", "m31", "m32", "m33", "m34", "m43", "m44"] as const;
+const MEMBERS_3D = ['m13', 'm14', 'm23', 'm24', 'm31', 'm32', 'm33', 'm34', 'm43', 'm44'] as const;
 const INDEX_3D = [2, 3, 6, 7, 8, 9, 10, 11, 14, 15];
 
 /** WebIDL `unrestricted double` dictionary member: undefined when absent. */
@@ -739,7 +739,7 @@ function matrixFromInit(init: unknown, method: string, iface: string): number[] 
   if (init instanceof DOMMatrixReadOnly) return matrixOf(init);
   const out = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, FLAG_2D];
   if (init === undefined || init === null) return out;
-  if (typeof init !== "object" && typeof init !== "function") {
+  if (typeof init !== 'object' && typeof init !== 'function') {
     throw new TypeError(
       `Failed to execute '${method}' on '${iface}': The provided value is not of type 'DOMMatrixInit'.`,
     );
@@ -811,20 +811,20 @@ const argUnits: string[] = [];
 const argCalc: boolean[] = [];
 
 function argNumber(i: number): number | null {
-  return argUnits[i] === "" ? argNums[i] : null;
+  return argUnits[i] === '' ? argNums[i] : null;
 }
 function argNumberOrPercent(i: number): number | null {
   const unit = argUnits[i];
-  return unit === "" ? argNums[i] : unit === "%" ? argNums[i] / 100 : null;
+  return unit === '' ? argNums[i] : unit === '%' ? argNums[i] / 100 : null;
 }
 function argLength(i: number): number | null {
   const unit = argUnits[i];
-  if (unit === "") return argNums[i] === 0 && !argCalc[i] ? 0 : null;
+  if (unit === '') return argNums[i] === 0 && !argCalc[i] ? 0 : null;
   return unit in LENGTH_UNITS ? argNums[i] * LENGTH_UNITS[unit] : null;
 }
 function argAngle(i: number): number | null {
   const unit = argUnits[i];
-  if (unit === "") return argNums[i] === 0 && !argCalc[i] ? 0 : null;
+  if (unit === '') return argNums[i] === 0 && !argCalc[i] ? 0 : null;
   return unit in ANGLE_UNITS ? argNums[i] * ANGLE_UNITS[unit] : null;
 }
 
@@ -852,9 +852,9 @@ const CALC_NUMBER = 0;
 const CALC_LENGTH = 1; // in px
 const CALC_ANGLE = 2; // in deg
 const CALC_PERCENT = 3;
-const CALC_UNIT = ["", "px", "deg", "%"];
+const CALC_UNIT = ['', 'px', 'deg', '%'];
 
-let calcText = "";
+let calcText = '';
 let calcPos = 0;
 let calcType = CALC_NUMBER;
 
@@ -866,7 +866,7 @@ function calcSkipWhitespace(): boolean {
 
 /** <calc-value>: a number with an optional unit, `( <calc-sum> )` or a nested calc(). */
 function calcValue(): number | null {
-  if (calcText.startsWith("calc(", calcPos)) calcPos += 5;
+  if (calcText.startsWith('calc(', calcPos)) calcPos += 5;
   else if (calcText.charCodeAt(calcPos) === 40 /* ( */) calcPos++;
   else {
     NUMBER_PREFIX.lastIndex = calcPos;
@@ -876,7 +876,7 @@ function calcValue(): number | null {
     const unit = m[1];
     const v = Number(unit === undefined ? m[0] : m[0].slice(0, -unit.length));
     if (unit === undefined) calcType = CALC_NUMBER;
-    else if (unit === "%") calcType = CALC_PERCENT;
+    else if (unit === '%') calcType = CALC_PERCENT;
     else if (unit in LENGTH_UNITS) {
       calcType = CALC_LENGTH;
       return v * LENGTH_UNITS[unit];
@@ -961,7 +961,7 @@ function parseArgs(raw: string): boolean {
   argNums.length = 0;
   argUnits.length = 0;
   argCalc.length = 0;
-  if (trimCss(raw) === "") return true;
+  if (trimCss(raw) === '') return true;
   let start = 0;
   let depth = 0;
   for (let i = 0; i <= raw.length; i++) {
@@ -976,12 +976,12 @@ function parseArgs(raw: string): boolean {
         argNums.push(Number(a[1]));
         argUnits.push(a[2]);
         argCalc.push(false);
-      } else if (arg === "none") {
+      } else if (arg === 'none') {
         // perspective(none)
         argNums.push(Number.NaN);
-        argUnits.push("none");
+        argUnits.push('none');
         argCalc.push(false);
-      } else if (!arg.startsWith("calc(") || !pushCalcArg(arg)) return false;
+      } else if (!arg.startsWith('calc(') || !pushCalcArg(arg)) return false;
     }
   }
   return true;
@@ -1006,14 +1006,14 @@ function argsAll(read: (i: number) => number | null, count: number): number[] | 
 function parseTransformList(input: string): number[] | null {
   const out = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, FLAG_2D];
   // Step 1: only the empty string itself is the identity; whitespace alone is a parse error.
-  if (input === "") return out;
+  if (input === '') return out;
   // Step 2: parse with the CSS grammar. Comments are whitespace
   // (https://drafts.csswg.org/css-syntax-3/#consume-comments), keywords and units are ASCII
   // case-insensitive.
-  let text = input.includes("/*") ? input.replace(COMMENT, " ") : input;
+  let text = input.includes('/*') ? input.replace(COMMENT, ' ') : input;
   text = trimCss(text.replace(UPPER, (s) => s.toLowerCase()));
-  if (text === "none") return out;
-  if (text === "") return null;
+  if (text === 'none') return out;
+  if (text === '') return null;
   const len = text.length;
   let pos = 0;
   while (pos < len) {
@@ -1040,12 +1040,12 @@ function parseTransformList(input: string): number[] | null {
     let m: number[] | null = null;
     let fn3D = false;
     switch (name) {
-      case "matrix": {
+      case 'matrix': {
         const v = argsAll(argNumber, 6);
         if (v !== null) m = set16(SCRATCH, v[0], v[1], 0, 0, v[2], v[3], 0, 0, 0, 0, 1, 0, v[4], v[5], 0, 1);
         break;
       }
-      case "matrix3d": {
+      case 'matrix3d': {
         const v = argsAll(argNumber, 16);
         if (v !== null) {
           // oxfmt-ignore
@@ -1057,54 +1057,54 @@ function parseTransformList(input: string): number[] | null {
         fn3D = true;
         break;
       }
-      case "translate":
-      case "translatex":
-      case "translatey":
-      case "translatez":
-      case "translate3d":
-      case "scale":
-      case "scalex":
-      case "scaley":
-      case "scalez":
-      case "scale3d": {
+      case 'translate':
+      case 'translatex':
+      case 'translatey':
+      case 'translatez':
+      case 'translate3d':
+      case 'scale':
+      case 'scalex':
+      case 'scaley':
+      case 'scalez':
+      case 'scale3d': {
         // The axis suffix: "" (x, then y: the identity for translate(), x for scale()), "x",
         // "y", "z" or "3d" (x, y, z); the other axes keep the identity value.
-        const scale = name.startsWith("scale");
+        const scale = name.startsWith('scale');
         const axis = name.slice(scale ? 5 : 9);
-        const v = argsAll(scale ? argNumberOrPercent : argLength, axis === "3d" ? 3 : axis === "" && n === 2 ? 2 : 1);
-        fn3D = axis === "z" || axis === "3d";
+        const v = argsAll(scale ? argNumberOrPercent : argLength, axis === '3d' ? 3 : axis === '' && n === 2 ? 2 : 1);
+        fn3D = axis === 'z' || axis === '3d';
         if (v === null) break;
         const id = scale ? 1 : 0;
         let x = id;
         let y = id;
         let z = id;
-        if (axis === "x") x = v[0];
-        else if (axis === "y") y = v[0];
-        else if (axis === "z") z = v[0];
+        if (axis === 'x') x = v[0];
+        else if (axis === 'y') y = v[0];
+        else if (axis === 'z') z = v[0];
         else {
           x = v[0];
           y = v[1] ?? (scale ? x : 0);
-          if (axis === "3d") z = v[2];
+          if (axis === '3d') z = v[2];
         }
         m = scale
           ? set16(SCRATCH, x, 0, 0, 0, 0, y, 0, 0, 0, 0, z, 0, 0, 0, 0, 1)
           : set16(SCRATCH, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1);
         break;
       }
-      case "rotate":
-      case "rotatex":
-      case "rotatey":
-      case "rotatez": {
+      case 'rotate':
+      case 'rotatex':
+      case 'rotatey':
+      case 'rotatez': {
         // rotate() is rotateZ() in 2D.
         const v = argsAll(argAngle, 1);
         const axis = name.slice(6);
         if (v !== null) {
-          m = rotation(axis === "x" ? 1 : 0, axis === "y" ? 1 : 0, axis === "x" || axis === "y" ? 0 : 1, v[0]);
+          m = rotation(axis === 'x' ? 1 : 0, axis === 'y' ? 1 : 0, axis === 'x' || axis === 'y' ? 0 : 1, v[0]);
         }
-        fn3D = axis !== "";
+        fn3D = axis !== '';
         break;
       }
-      case "rotate3d": {
+      case 'rotate3d': {
         const x = argNumber(0);
         const y = argNumber(1);
         const z = argNumber(2);
@@ -1113,17 +1113,17 @@ function parseTransformList(input: string): number[] | null {
         fn3D = true;
         break;
       }
-      case "skew":
-      case "skewx":
-      case "skewy": {
-        const v = argsAll(argAngle, name === "skew" && n === 2 ? 2 : 1);
-        if (v !== null) m = name === "skewy" ? skewing(0, v[0]) : skewing(v[0], v[1] ?? 0);
+      case 'skew':
+      case 'skewx':
+      case 'skewy': {
+        const v = argsAll(argAngle, name === 'skew' && n === 2 ? 2 : 1);
+        if (v !== null) m = name === 'skewy' ? skewing(0, v[0]) : skewing(v[0], v[1] ?? 0);
         break;
       }
-      case "perspective": {
+      case 'perspective': {
         // https://drafts.csswg.org/css-transforms-2/#funcdef-perspective: `none` is the
         // identity; lengths below 1px are clamped to 1px.
-        if (n === 1 && argUnits[0] === "none") m = set16(SCRATCH, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1);
+        if (n === 1 && argUnits[0] === 'none') m = set16(SCRATCH, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1);
         else {
           const v = argsAll(argLength, 1);
           if (v !== null && v[0] >= 0) {
@@ -1162,7 +1162,7 @@ export class DOMMatrixReadOnly {
         this.#m = adopted;
       }
     } else if (
-      typeof init === "object" &&
+      typeof init === 'object' &&
       init !== null &&
       (Array.isArray(init) || ArrayBuffer.isView(init) || Symbol.iterator in init)
     ) {
@@ -1195,7 +1195,7 @@ export class DOMMatrixReadOnly {
         ];
       } else {
         throw new TypeError(
-          `Failed to construct '${new.target === DOMMatrix ? "DOMMatrix" : "DOMMatrixReadOnly"}': The sequence must contain 6 elements for a 2D matrix or 16 elements for a 3D matrix.`,
+          `Failed to construct '${new.target === DOMMatrix ? 'DOMMatrix' : 'DOMMatrixReadOnly'}': The sequence must contain 6 elements for a 2D matrix or 16 elements for a 3D matrix.`,
         );
       }
     } else {
@@ -1205,8 +1205,8 @@ export class DOMMatrixReadOnly {
       const m = parseTransformList(s);
       if (m === null) {
         throw new DOMException(
-          `Failed to construct '${new.target === DOMMatrix ? "DOMMatrix" : "DOMMatrixReadOnly"}': Failed to parse '${s}'.`,
-          "SyntaxError",
+          `Failed to construct '${new.target === DOMMatrix ? 'DOMMatrix' : 'DOMMatrixReadOnly'}': Failed to parse '${s}'.`,
+          'SyntaxError',
         );
       }
       this.#m = m;
@@ -1216,7 +1216,7 @@ export class DOMMatrixReadOnly {
   /** https://drafts.csswg.org/geometry/#dom-dommatrixreadonly-frommatrix */
   static fromMatrix(other?: DOMMatrixInit): DOMMatrixReadOnly {
     const r = new this();
-    const src = matrixFromInit(other, "fromMatrix", this.name);
+    const src = matrixFromInit(other, 'fromMatrix', this.name);
     const m = r.#m;
     for (let i = 0; i < 17; i++) m[i] = src[i];
     return r;
@@ -1224,12 +1224,12 @@ export class DOMMatrixReadOnly {
 
   /** https://drafts.csswg.org/geometry/#dom-dommatrixreadonly-fromfloat32array */
   static fromFloat32Array(array: Float32Array): DOMMatrixReadOnly {
-    return fromArray(this, array, "fromFloat32Array");
+    return fromArray(this, array, 'fromFloat32Array');
   }
 
   /** https://drafts.csswg.org/geometry/#dom-dommatrixreadonly-fromfloat64array */
   static fromFloat64Array(array: Float64Array): DOMMatrixReadOnly {
-    return fromArray(this, array, "fromFloat64Array");
+    return fromArray(this, array, 'fromFloat64Array');
   }
 
   // https://drafts.csswg.org/geometry/#dommatrix-attributes
@@ -1365,7 +1365,7 @@ export class DOMMatrixReadOnly {
   /** https://drafts.csswg.org/geometry/#dom-dommatrixreadonly-multiply */
   multiply(other?: DOMMatrixInit): DOMMatrix {
     const r = copyOf(this);
-    const o = matrixFromInit(other, "multiply", "DOMMatrixReadOnly");
+    const o = matrixFromInit(other, 'multiply', 'DOMMatrixReadOnly');
     const m = matrixOf(r);
     multiplyInto(m, m, o);
     if (o[IS_2D] !== FLAG_2D) m[IS_2D] = FLAG_3D;
@@ -1462,8 +1462,8 @@ export class DOMMatrixReadOnly {
     for (let i = 0; i < 16; i++) {
       if (!Number.isFinite(m[i])) {
         throw new DOMException(
-          `Failed to execute 'toString' on '${this instanceof DOMMatrix ? "DOMMatrix" : "DOMMatrixReadOnly"}': Cannot be serialized with NaN or Infinity values.`,
-          "InvalidStateError",
+          `Failed to execute 'toString' on '${this instanceof DOMMatrix ? 'DOMMatrix' : 'DOMMatrixReadOnly'}': Cannot be serialized with NaN or Infinity values.`,
+          'InvalidStateError',
         );
       }
     }
@@ -1493,11 +1493,11 @@ export class DOMMatrix extends DOMMatrixReadOnly {
   }
 
   static override fromFloat32Array(array: Float32Array): DOMMatrix {
-    return fromArray(DOMMatrix, array, "fromFloat32Array");
+    return fromArray(DOMMatrix, array, 'fromFloat32Array');
   }
 
   static override fromFloat64Array(array: Float64Array): DOMMatrix {
-    return fromArray(DOMMatrix, array, "fromFloat64Array");
+    return fromArray(DOMMatrix, array, 'fromFloat64Array');
   }
 
   // https://drafts.csswg.org/geometry/#dommatrix-attributes — the 2D members just store;
@@ -1637,7 +1637,7 @@ export class DOMMatrix extends DOMMatrixReadOnly {
 
   /** https://drafts.csswg.org/geometry/#dom-dommatrix-multiplyself */
   multiplySelf(other?: DOMMatrixInit): DOMMatrix {
-    const o = matrixFromInit(other, "multiplySelf", "DOMMatrix");
+    const o = matrixFromInit(other, 'multiplySelf', 'DOMMatrix');
     const m = matrixOf(this);
     multiplyInto(m, m, o);
     if (o[IS_2D] !== FLAG_2D) m[IS_2D] = FLAG_3D;
@@ -1646,7 +1646,7 @@ export class DOMMatrix extends DOMMatrixReadOnly {
 
   /** https://drafts.csswg.org/geometry/#dom-dommatrix-premultiplyself */
   preMultiplySelf(other?: DOMMatrixInit): DOMMatrix {
-    const o = matrixFromInit(other, "preMultiplySelf", "DOMMatrix");
+    const o = matrixFromInit(other, 'preMultiplySelf', 'DOMMatrix');
     const m = matrixOf(this);
     multiplyInto(m, o, m);
     if (o[IS_2D] !== FLAG_2D) m[IS_2D] = FLAG_3D;
@@ -1778,7 +1778,7 @@ export class DOMMatrix extends DOMMatrixReadOnly {
     if (parsed === null) {
       throw new DOMException(
         `Failed to execute 'setMatrixValue' on 'DOMMatrix': Failed to parse '${String(transformList)}'.`,
-        "SyntaxError",
+        'SyntaxError',
       );
     }
     const m = matrixOf(this);

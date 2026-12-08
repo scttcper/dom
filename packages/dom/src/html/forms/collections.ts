@@ -8,21 +8,21 @@
 // never invalidated by walking). The HTMLCollection subclasses override `_collect()`; the
 // NodeLists use their own snapshot plus prototype index getters.
 
-import { cachedSnapshot, storeSnapshot } from "../../nodes/derived.ts";
-import type { NodeImpl } from "../../nodes/NodeImpl.ts";
-import type { Element } from "../../nodes/Element.ts";
-import type { Node } from "../../nodes/Node.ts";
-import { HTMLCollection, withNamedProperties } from "../../collections/HTMLCollection.ts";
-import { ensureIndexGetters, indexGetterTable } from "../../collections/indexed.ts";
-import { NodeList } from "../../collections/NodeList.ts";
-import { T } from "../../nodes/tags.ts";
-import { firstElementChild, nextElementInTree } from "../../nodes/traverse.ts";
-import { attr, flushBlankedName } from "../../nodes/attributes.ts";
-import type { HTMLFormElement } from "./HTMLFormElement.ts";
-import { formOwner, formOwnerScope, labelsFor, type FormControlsSnapshot } from "./form-associated.ts";
-import { I_RADIO, inputType } from "./input-type.ts";
-import { HTML_NS } from "../../nodes/constants.ts";
-import { $controlNamesVersion, $el, $form, $impl, $labels, $name, $version } from "../../keys.ts";
+import { cachedSnapshot, storeSnapshot } from '../../nodes/derived.ts';
+import type { NodeImpl } from '../../nodes/NodeImpl.ts';
+import type { Element } from '../../nodes/Element.ts';
+import type { Node } from '../../nodes/Node.ts';
+import { HTMLCollection, withNamedProperties } from '../../collections/HTMLCollection.ts';
+import { ensureIndexGetters, indexGetterTable } from '../../collections/indexed.ts';
+import { NodeList } from '../../collections/NodeList.ts';
+import { T } from '../../nodes/tags.ts';
+import { firstElementChild, nextElementInTree } from '../../nodes/traverse.ts';
+import { attr, flushBlankedName } from '../../nodes/attributes.ts';
+import type { HTMLFormElement } from './HTMLFormElement.ts';
+import { formOwner, formOwnerScope, labelsFor, type FormControlsSnapshot } from './form-associated.ts';
+import { I_RADIO, inputType } from './input-type.ts';
+import { HTML_NS } from '../../nodes/constants.ts';
+import { $controlNamesVersion, $el, $form, $impl, $labels, $name, $version } from '../../keys.ts';
 
 // --- live NodeLists ----------------------------------------------------------------------------
 
@@ -120,7 +120,7 @@ export class NameNodeList extends ComputedNodeList {
     const name = this[$name];
     const items: Node[] = [];
     for (let n = firstElementChild(root); n !== null; n = nextElementInTree(n, root)) {
-      if (n.ns === HTML_NS && n.attrs !== null && attr(n, "name") === name) items.push(n.node);
+      if (n.ns === HTML_NS && n.attrs !== null && attr(n, 'name') === name) items.push(n.node);
     }
     return items;
   }
@@ -187,7 +187,7 @@ export function namedControl(
   }
   let first: NodeImpl | null = null;
   for (const c of controls) {
-    if (c.id !== name && attr(c, "name") !== name) continue;
+    if (c.id !== name && attr(c, 'name') !== name) continue;
     if (first !== null) return namedList(form, name, false);
     first = c;
   }
@@ -198,15 +198,15 @@ function controlsByName(controls: NodeImpl[]): Map<string, NodeImpl | null> {
   const names = new Map<string, NodeImpl | null>();
   for (const c of controls) {
     const id = c.id;
-    if (id !== "") names.set(id, names.has(id) ? null : c);
-    const name = attr(c, "name");
-    if (name !== null && name !== "" && name !== id) names.set(name, names.has(name) ? null : c);
+    if (id !== '') names.set(id, names.has(id) ? null : c);
+    const name = attr(c, 'name');
+    if (name !== null && name !== '' && name !== id) names.set(name, names.has(name) ? null : c);
   }
   return names;
 }
 
 function matchesNamedImage(el: NodeImpl, form: NodeImpl, name: string): boolean {
-  return el.tag === T.img && (el.id === name || attr(el, "name") === name) && formOwner(el) === form;
+  return el.tag === T.img && (el.id === name || attr(el, 'name') === name) && formOwner(el) === form;
 }
 
 /** Images supply legacy named properties only when no listed control matches. */
@@ -251,7 +251,7 @@ export class RadioNodeList extends ComputedNodeList {
     const controls = (form.node as HTMLFormElement)._controls();
     for (let i = 0; i < controls.length; i++) {
       const c = controls[i];
-      if (c.id === name || attr(c, "name") === name) items.push(c.node);
+      if (c.id === name || attr(c, 'name') === name) items.push(c.node);
     }
     return items;
   }
@@ -266,10 +266,10 @@ export class RadioNodeList extends ComputedNodeList {
         inputType(impl) === I_RADIO &&
         (items[i] as unknown as { checked: boolean }).checked
       ) {
-        return attr(impl, "value") ?? "on";
+        return attr(impl, 'value') ?? 'on';
       }
     }
-    return "";
+    return '';
   }
 
   set value(value: string) {
@@ -277,14 +277,14 @@ export class RadioNodeList extends ComputedNodeList {
     const items = this._snapshot();
     for (let i = 0; i < items.length; i++) {
       const impl = (items[i] as Element)[$impl];
-      if (impl.tag === T.input && inputType(impl) === I_RADIO && (attr(impl, "value") ?? "on") === v) {
+      if (impl.tag === T.input && inputType(impl) === I_RADIO && (attr(impl, 'value') ?? 'on') === v) {
         (items[i] as unknown as { checked: boolean }).checked = true;
         return;
       }
     }
   }
 }
-Object.defineProperty(RadioNodeList.prototype, Symbol.toStringTag, { value: "RadioNodeList", configurable: true });
+Object.defineProperty(RadioNodeList.prototype, Symbol.toStringTag, { value: 'RadioNodeList', configurable: true });
 
 // --- HTMLFormControlsCollection -------------------------------------------------------------
 
@@ -303,7 +303,7 @@ export class HTMLFormControlsCollection extends HTMLCollection {
   /** https://html.spec.whatwg.org/#dom-htmlformcontrolscollection-nameditem */
   override namedItem(name: string): Element | null {
     const n = String(name);
-    if (n === "") return null;
+    if (n === '') return null;
     const form = this._s.root;
     const controls = (form.node as HTMLFormElement)._controls();
     const match = namedControl(form, controls, n);
@@ -311,7 +311,7 @@ export class HTMLFormControlsCollection extends HTMLCollection {
   }
 }
 Object.defineProperty(HTMLFormControlsCollection.prototype, Symbol.toStringTag, {
-  value: "HTMLFormControlsCollection",
+  value: 'HTMLFormControlsCollection',
   configurable: true,
 });
 
@@ -395,7 +395,7 @@ export class HTMLOptionsCollection extends HTMLCollection {
       if (index < items.length) items[index].remove();
       return;
     }
-    if (typeof value !== "object" || !($impl in value) || value[$impl].tag !== T.option) {
+    if (typeof value !== 'object' || !($impl in value) || value[$impl].tag !== T.option) {
       throw new TypeError(
         "Failed to set an indexed property on 'HTMLOptionsCollection': parameter 2 is not of type 'HTMLOptionElement'.",
       );
@@ -405,7 +405,7 @@ export class HTMLOptionsCollection extends HTMLCollection {
     if (n > 0) {
       const doc = this._s.root.doc;
       const frag = doc.createDocumentFragment();
-      for (let i = 0; i < n; i++) frag.appendChild(doc.createElement("option"));
+      for (let i = 0; i < n; i++) frag.appendChild(doc.createElement('option'));
       select.appendChild(frag);
     }
     if (n >= 0) select.appendChild(value);
@@ -429,7 +429,7 @@ export class HTMLOptionsCollection extends HTMLCollection {
       if (n - current > 100000) return; // UAs may limit; browsers cap at 100000 new options.
       const doc = this._s.root.doc;
       const frag = doc.createDocumentFragment();
-      for (let i = current; i < n; i++) frag.appendChild(doc.createElement("option"));
+      for (let i = current; i < n; i++) frag.appendChild(doc.createElement('option'));
       select.appendChild(frag);
     } else if (n < current) {
       const remove = items.slice(n);
@@ -440,7 +440,7 @@ export class HTMLOptionsCollection extends HTMLCollection {
   /** https://html.spec.whatwg.org/#dom-htmloptionscollection-add */
   add(element: Element, before: Element | number | null = null): void {
     const parent = this._s.root.node as Element;
-    if (element === null || typeof element !== "object" || !($impl in element)) {
+    if (element === null || typeof element !== 'object' || !($impl in element)) {
       throw new TypeError(
         "Failed to execute 'add' on 'HTMLOptionsCollection': parameter 1 is not of type 'HTMLOptionElement or HTMLOptGroupElement'.",
       );
@@ -454,10 +454,10 @@ export class HTMLOptionsCollection extends HTMLCollection {
     // Step 1: element is an ancestor of the select → HierarchyRequestError.
     for (let p: NodeImpl | null = this._s.root; p !== null; p = p.parent) {
       if (p === element[$impl])
-        throw new DOMException("The new element is an ancestor of the select element.", "HierarchyRequestError");
+        throw new DOMException('The new element is an ancestor of the select element.', 'HierarchyRequestError');
     }
     let reference: Element | null = null;
-    if (typeof before === "number") reference = this._snapshot()[before] ?? null;
+    if (typeof before === 'number') reference = this._snapshot()[before] ?? null;
     else if (before !== null && before !== undefined) {
       reference = before;
       // Step 2: before is an element that is not a descendant of the select → NotFoundError.
@@ -470,8 +470,8 @@ export class HTMLOptionsCollection extends HTMLCollection {
       }
       if (!inside)
         throw new DOMException(
-          "The node before which the new node is to be inserted is not in this select.",
-          "NotFoundError",
+          'The node before which the new node is to be inserted is not in this select.',
+          'NotFoundError',
         );
     }
     if (element === reference) return;

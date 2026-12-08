@@ -12,14 +12,14 @@
 // shapes Testing Library and React apps hammer (`*`, `#id`, `.class`, `tag`, `[attr]`,
 // `[attr="v"]`); everything else runs the generic matcher per element.
 
-import { derivedCache, peekDerivedCache } from "../nodes/derived.ts";
-import { DOCUMENT_NODE, ELEMENT_NODE, F_CLASS_ATTR, F_CONNECTED, F_HTML, F_STYLE_DIRTY } from "../nodes/constants.ts";
-import type { NodeImpl } from "../nodes/NodeImpl.ts";
-import { connectingRoot } from "../nodes/tree.ts";
-import { attr, classTokensFromValue, isAsciiWhitespace, prefixFlag, syncStyleAttribute } from "../nodes/attributes.ts";
-import { NodeList } from "../collections/NodeList.ts";
-import { treeRoot } from "../nodes/traverse.ts";
-import { OP_EQUALS, SelectorParser } from "./parser.ts";
+import { derivedCache, peekDerivedCache } from '../nodes/derived.ts';
+import { DOCUMENT_NODE, ELEMENT_NODE, F_CLASS_ATTR, F_CONNECTED, F_HTML, F_STYLE_DIRTY } from '../nodes/constants.ts';
+import type { NodeImpl } from '../nodes/NodeImpl.ts';
+import { connectingRoot } from '../nodes/tree.ts';
+import { attr, classTokensFromValue, isAsciiWhitespace, prefixFlag, syncStyleAttribute } from '../nodes/attributes.ts';
+import { NodeList } from '../collections/NodeList.ts';
+import { treeRoot } from '../nodes/traverse.ts';
+import { OP_EQUALS, SelectorParser } from './parser.ts';
 import {
   type CList,
   type Matcher,
@@ -41,8 +41,8 @@ import {
   FAST_CLASS,
   FAST_TAG,
   FAST_ATTR,
-} from "./compile.ts";
-import { $mode, $treeVersion, $version } from "../keys.ts";
+} from './compile.ts';
+import { $mode, $treeVersion, $version } from '../keys.ts';
 
 /** A compiled selector string, cached by text. */
 class Query {
@@ -74,22 +74,22 @@ class Query {
     const domList = new CListClass();
     for (let i = 0; i < list.items.length; i++) {
       const cx = list.items[i];
-      if (cx.pseudoElement === "") domList.items.push(cx);
+      if (cx.pseudoElement === '') domList.items.push(cx);
     }
     this.list = domList;
     this.info = info;
     this.fast = info.usesScope ? FAST_NONE : fastShape(domList);
     this.fastT = this.fast === FAST_NONE || this.fast === FAST_ALL ? null : fastTest(domList);
     this.hasMemos = info.nthTests.length !== 0;
-    this.idRoot = this.fast === FAST_NONE && !info.usesScope ? idRootOf(domList) : "";
+    this.idRoot = this.fast === FAST_NONE && !info.usesScope ? idRootOf(domList) : '';
     this.subject = this.fast === FAST_NONE ? subjectType(domList) : null;
     const t = this.fastT;
     this.indexedId =
       this.fast === FAST_ID
         ? t!.name
-        : this.fast === FAST_ATTR && t!.attrOp === OP_EQUALS && t!.name === "id"
+        : this.fast === FAST_ATTR && t!.attrOp === OP_EQUALS && t!.name === 'id'
           ? t!.value
-          : "";
+          : '';
     this.subjectTag = commonSubjectTag(domList);
     this.bareTag = this.fast === FAST_TAG ? t!.a : 0;
     this.matchFn = null;
@@ -111,21 +111,21 @@ function compileQuery(selectors: string): Query | null {
   if (ast === null) return null;
   const info = new CompileInfo();
   const list = compileList(ast, info);
-  if (info.error !== "") return null;
+  if (info.error !== '') return null;
   return new Query(list, info);
 }
 
 function interfaceName(root: NodeImpl): string {
-  if (root.type === DOCUMENT_NODE) return "Document";
-  if (root.type === ELEMENT_NODE) return "Element";
-  return "DocumentFragment";
+  if (root.type === DOCUMENT_NODE) return 'Document';
+  if (root.type === ELEMENT_NODE) return 'Element';
+  return 'DocumentFragment';
 }
 
 /** SyntaxError with the browser's message shape. https://dom.spec.whatwg.org/#scope-match-a-selectors-string step 2 */
 function syntaxError(selectors: string, method: string, root: NodeImpl): DOMException {
   return new DOMException(
     `Failed to execute '${method}' on '${interfaceName(root)}': '${selectors}' is not a valid selector.`,
-    "SyntaxError",
+    'SyntaxError',
   );
 }
 
@@ -173,8 +173,8 @@ function hasAsciiWhitespace(s: string): boolean {
 function hasClass(el: NodeImpl, name: string): boolean {
   let tokens = el.classes;
   if (tokens === null) {
-    const val = attr(el, "class");
-    if (val === null || val === "") return false;
+    const val = attr(el, 'class');
+    if (val === null || val === '') return false;
     if (val === name) return true;
     if (val.length <= name.length) return false;
     tokens = classTokensFromValue(val);
@@ -188,7 +188,7 @@ function attrMatch(el: NodeImpl, t: Test, exists: boolean): boolean {
   const attrs = el.attrs;
   if (attrs === null) return false;
   const name = (el.flags & F_HTML) !== 0 ? t.lower : t.name;
-  if (!exists && (el.flags & F_STYLE_DIRTY) !== 0 && name === "style") syncStyleAttribute(el);
+  if (!exists && (el.flags & F_STYLE_DIRTY) !== 0 && name === 'style') syncStyleAttribute(el);
   for (let i = 0; i < attrs.length; i++) {
     const a = attrs[i];
     if (a.localName === name && (a.rare === null || a.rare.ns === null)) return exists || a.value === t.value;
@@ -197,12 +197,12 @@ function attrMatch(el: NodeImpl, t: Test, exists: boolean): boolean {
 }
 
 function isQuirks(root: NodeImpl): boolean {
-  return root.doc[$mode] === "quirks";
+  return root.doc[$mode] === 'quirks';
 }
 
 /** Collect (or find the first of, when `first`) the matching descendants of `root` in tree order. */
 function run(root: NodeImpl, q: Query, first: boolean, out: NodeImpl[]): NodeImpl | null {
-  if (q.indexedId !== "" && (q.fast !== FAST_ID || !isQuirks(root))) {
+  if (q.indexedId !== '' && (q.fast !== FAST_ID || !isQuirks(root))) {
     const hit = indexedDescendantById(root, q.indexedId);
     if (hit !== undefined) {
       if (hit !== null) {
@@ -283,7 +283,7 @@ function run(root: NodeImpl, q: Query, first: boolean, out: NodeImpl[]): NodeImp
   const list = q.list;
   if (list.items.length === 0) return null;
   let walkRoot = root;
-  if (q.idRoot !== "") {
+  if (q.idRoot !== '') {
     const r = idRootFor(root, q.idRoot);
     if (r === null) return null;
     walkRoot = r;
@@ -457,7 +457,7 @@ function cachedEntry(root: NodeImpl, q: Query, create: boolean): ResultEntry | n
 
 /** https://dom.spec.whatwg.org/#dom-parentnode-queryselector */
 export function querySelector(root: NodeImpl, selectors: string): NodeImpl | null {
-  const q = getQuery(selectors, "querySelector", root);
+  const q = getQuery(selectors, 'querySelector', root);
   if (!cacheable(q)) return run(root, q, true, NO_OUT);
   const hit = cachedEntry(root, q, false);
   if (hit !== null) {
@@ -471,7 +471,7 @@ export function querySelector(root: NodeImpl, selectors: string): NodeImpl | nul
 
 /** https://dom.spec.whatwg.org/#dom-parentnode-queryselectorall (static NodeList) */
 export function querySelectorAll(root: NodeImpl, selectors: string): NodeList {
-  return NodeList._staticFromImpls(allImpls(root, getQuery(selectors, "querySelectorAll", root)));
+  return NodeList._staticFromImpls(allImpls(root, getQuery(selectors, 'querySelectorAll', root)));
 }
 
 /** The matches as a (possibly shared, read-only) impl array. */
@@ -494,8 +494,8 @@ function allImpls(root: NodeImpl, q: Query): NodeImpl[] {
 /** https://dom.spec.whatwg.org/#dom-element-matches */
 export function matches(el: NodeImpl, selectors: string): boolean {
   let q = cache.get(selectors);
-  if (q === undefined) q = getQuery(selectors, "matches", el);
-  else if (q === null) throw syntaxError(selectors, "matches", el);
+  if (q === undefined) q = getQuery(selectors, 'matches', el);
+  else if (q === null) throw syntaxError(selectors, 'matches', el);
   // Fast tag check for HTML elements (stock Testing Library calls matches() ~113 times per
   // element in getImplicitAriaRoles with per-tag selectors like `input[type="email"]:not([list])`).
   if ((el.flags & F_HTML) !== 0) {
@@ -523,8 +523,8 @@ export function matches(el: NodeImpl, selectors: string): boolean {
 /** https://dom.spec.whatwg.org/#dom-element-closest */
 export function closest(el: NodeImpl, selectors: string): NodeImpl | null {
   let q = cache.get(selectors);
-  if (q === undefined) q = getQuery(selectors, "closest", el);
-  else if (q === null) throw syntaxError(selectors, "closest", el);
+  if (q === undefined) q = getQuery(selectors, 'closest', el);
+  else if (q === null) throw syntaxError(selectors, 'closest', el);
   const fn = q.matchFn;
   if (fn !== null) return closestMatch(el, fn);
   const list = q.list;

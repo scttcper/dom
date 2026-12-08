@@ -5,16 +5,16 @@
 // textareas work without hooks. Once dirty, store the newline-normalized API value: selection,
 // validity and submission all use that representation.
 
-import { HTMLElement } from "../HTMLElement.ts";
-import { installAutocomplete } from "./autofill.ts";
-import type { Document } from "../../nodes/Document.ts";
-import type { Element } from "../../nodes/Element.ts";
-import { TEXT_NODE, CDATA_SECTION_NODE, F_CHILDREN_HOOK } from "../../nodes/constants.ts";
-import { contentAttr, bool, nonNegativeLong, str } from "../reflect.ts";
-import { installDefaults, normalizeNewlines, positiveWithFallback, readNonNegativeLong } from "./common.ts";
-import { hasDatalistAncestor, isActuallyDisabled } from "./form-associated.ts";
-import { labelsMember, type LabelsNodeList } from "./collections.ts";
-import { setSelection, textSelection } from "./selection.ts";
+import { HTMLElement } from '../HTMLElement.ts';
+import { installAutocomplete } from './autofill.ts';
+import type { Document } from '../../nodes/Document.ts';
+import type { Element } from '../../nodes/Element.ts';
+import { TEXT_NODE, CDATA_SECTION_NODE, F_CHILDREN_HOOK } from '../../nodes/constants.ts';
+import { contentAttr, bool, nonNegativeLong, str } from '../reflect.ts';
+import { installDefaults, normalizeNewlines, positiveWithFallback, readNonNegativeLong } from './common.ts';
+import { hasDatalistAncestor, isActuallyDisabled } from './form-associated.ts';
+import { labelsMember, type LabelsNodeList } from './collections.ts';
+import { setSelection, textSelection } from './selection.ts';
 import {
   installConstraintValidation,
   MSG_FILL_OUT,
@@ -26,9 +26,9 @@ import {
   V_VALUE_MISSING,
   type ConstraintValidation,
   type ValidityState,
-} from "./validation.ts";
-import { $control, $customValidity, $impl, $labels, $userValidity, $validity, $version } from "../../keys.ts";
-import { ControlState } from "./control-state.ts";
+} from './validation.ts';
+import { $control, $customValidity, $impl, $labels, $userValidity, $validity, $version } from '../../keys.ts';
+import { ControlState } from './control-state.ts';
 
 /**
  * https://infra.spec.whatwg.org/#normalize-newlines of `raw`, or the control's last result when
@@ -63,12 +63,12 @@ export class HTMLTextAreaElement extends HTMLElement {
   }
 
   get type(): string {
-    return "textarea";
+    return 'textarea';
   }
 
   /** https://html.spec.whatwg.org/#dom-textarea-defaultvalue — the child text content. */
   get defaultValue(): string {
-    let s = "";
+    let s = '';
     for (let c = this[$impl].first; c !== null; c = c.next) {
       if (c.type === TEXT_NODE || c.type === CDATA_SECTION_NODE) s += c.data;
     }
@@ -93,7 +93,7 @@ export class HTMLTextAreaElement extends HTMLElement {
   set value(v: string) {
     // The old value first: it is usually the text `normalized` was last asked about.
     const old = this._apiValue();
-    const value = v === null ? "" : normalized(this[$control], String(v)); // [LegacyNullToEmptyString]
+    const value = v === null ? '' : normalized(this[$control], String(v)); // [LegacyNullToEmptyString]
     this[$impl].doc[$version]++;
     this[$control].value = value;
     this[$control].dirtyValue = true;
@@ -101,7 +101,7 @@ export class HTMLTextAreaElement extends HTMLElement {
     if (value !== old) {
       this[$control].selStart = value.length;
       this[$control].selEnd = value.length;
-      this[$control].selDir = "none";
+      this[$control].selDir = 'none';
     }
   }
 
@@ -145,7 +145,7 @@ export class HTMLTextAreaElement extends HTMLElement {
   declare setRangeText: (replacement: string, start?: number, end?: number, selectionMode?: string) => void;
 
   select(): void {
-    setSelection(this, 0, this._selectionLength(), "none");
+    setSelection(this, 0, this._selectionLength(), 'none');
   }
 
   /** The value setRangeText() stores (https://html.spec.whatwg.org/#dom-textarea/input-setrangetext). */
@@ -156,23 +156,23 @@ export class HTMLTextAreaElement extends HTMLElement {
   // --- constraint validation -----------------------------------------------------------------
 
   _isMutable(): boolean {
-    return !isActuallyDisabled(this[$impl]) && contentAttr(this[$impl], "readonly") === null;
+    return !isActuallyDisabled(this[$impl]) && contentAttr(this[$impl], 'readonly') === null;
   }
 
   _barredFromValidation(): boolean {
     const impl = this[$impl];
-    return contentAttr(impl, "readonly") !== null || isActuallyDisabled(impl) || hasDatalistAncestor(impl);
+    return contentAttr(impl, 'readonly') !== null || isActuallyDisabled(impl) || hasDatalistAncestor(impl);
   }
 
   _validityFlags(): number {
     const impl = this[$impl];
     let flags = this[$customValidity] ? V_CUSTOM_ERROR : 0;
     const value = this._apiValue();
-    if (contentAttr(impl, "required") !== null && this._isMutable() && value === "") flags |= V_VALUE_MISSING;
-    if (this[$control].userEdited && value !== "") {
-      const max = readNonNegativeLong(impl, "maxlength", -1);
+    if (contentAttr(impl, 'required') !== null && this._isMutable() && value === '') flags |= V_VALUE_MISSING;
+    if (this[$control].userEdited && value !== '') {
+      const max = readNonNegativeLong(impl, 'maxlength', -1);
       if (max !== -1 && value.length > max) flags |= V_TOO_LONG;
-      const min = readNonNegativeLong(impl, "minlength", -1);
+      const min = readNonNegativeLong(impl, 'minlength', -1);
       if (min !== -1 && value.length < min) flags |= V_TOO_SHORT;
     }
     return flags;
@@ -183,7 +183,7 @@ export class HTMLTextAreaElement extends HTMLElement {
     const len = this._apiValue().length;
     if ((flags & V_TOO_LONG) !== 0) return msgTooLong(this.maxLength, len);
     if ((flags & V_TOO_SHORT) !== 0) return msgTooShort(this.minLength, len);
-    return this[$customValidity] ?? "";
+    return this[$customValidity] ?? '';
   }
 
   // --- algorithms -----------------------------------------------------------------------------
@@ -193,7 +193,7 @@ export class HTMLTextAreaElement extends HTMLElement {
     if (this[$userValidity]) this[$userValidity] = false;
     this[$control].dirtyValue = false;
     this[$control].userEdited = false;
-    this[$control].value = "";
+    this[$control].value = '';
   }
 
   /**
@@ -222,9 +222,9 @@ installConstraintValidation(HTMLTextAreaElement);
 installDefaults(HTMLTextAreaElement, labelsMember);
 installDefaults(HTMLTextAreaElement, textSelection);
 
-str(HTMLTextAreaElement, "dirName=dirname name placeholder wrap");
-bool(HTMLTextAreaElement, "disabled readOnly=readonly required");
-nonNegativeLong(HTMLTextAreaElement, "maxLength=maxlength minLength=minlength", -1);
-positiveWithFallback(HTMLTextAreaElement, "cols", "cols", 20);
-positiveWithFallback(HTMLTextAreaElement, "rows", "rows", 2);
+str(HTMLTextAreaElement, 'dirName=dirname name placeholder wrap');
+bool(HTMLTextAreaElement, 'disabled readOnly=readonly required');
+nonNegativeLong(HTMLTextAreaElement, 'maxLength=maxlength minLength=minlength', -1);
+positiveWithFallback(HTMLTextAreaElement, 'cols', 'cols', 20);
+positiveWithFallback(HTMLTextAreaElement, 'rows', 'rows', 2);
 installAutocomplete(HTMLTextAreaElement);

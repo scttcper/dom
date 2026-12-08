@@ -2,16 +2,16 @@
 // https://drafts.csswg.org/cssom/#dom-window-getcomputedstyle
 // https://drafts.csswg.org/cssom/#resolved-values
 
-import type { Element } from "../nodes/Element.ts";
-import type { NodeImpl } from "../nodes/NodeImpl.ts";
-import { asciiLowercase } from "../nodes/attributes.ts";
-import { nodeCache } from "../nodes/cache.ts";
-import { DeclBlock } from "./declarations.ts";
-import { CSSStyleDeclaration } from "./CSSStyleDeclaration.ts";
-import { computedValue, computedValueCanonical, customPropertyNames } from "./cascade.ts";
-import { computedPropertyNames } from "./properties.ts";
-import { indexGetterTable, ensureIndexGetters, type IndexGetterTable } from "../collections/indexed.ts";
-import { $el, $impl, $pseudo, $readonly } from "../keys.ts";
+import type { Element } from '../nodes/Element.ts';
+import type { NodeImpl } from '../nodes/NodeImpl.ts';
+import { asciiLowercase } from '../nodes/attributes.ts';
+import { nodeCache } from '../nodes/cache.ts';
+import { DeclBlock } from './declarations.ts';
+import { CSSStyleDeclaration } from './CSSStyleDeclaration.ts';
+import { computedValue, computedValueCanonical, customPropertyNames } from './cascade.ts';
+import { computedPropertyNames } from './properties.ts';
+import { indexGetterTable, ensureIndexGetters, type IndexGetterTable } from '../collections/indexed.ts';
+import { $el, $impl, $pseudo, $readonly } from '../keys.ts';
 
 // All computed declarations read from the cascade. Their inherited, read-only block stays empty.
 const EMPTY_BLOCK = new DeclBlock();
@@ -48,29 +48,29 @@ export class CSSComputedStyleDeclaration extends CSSStyleDeclaration {
   }
 
   override item(index: number): string {
-    if (this[$pseudo] === INVALID) return "";
+    if (this[$pseudo] === INVALID) return '';
     const names = computedPropertyNames();
     const i = index >>> 0;
     if (i < names.length) return names[i];
-    return customNames(this[$el], this[$pseudo])[i - names.length] ?? "";
+    return customNames(this[$el], this[$pseudo])[i - names.length] ?? '';
   }
 
   override getPropertyValue(property: string): string {
-    if (this[$pseudo] === INVALID) return "";
+    if (this[$pseudo] === INVALID) return '';
     return computedValue(this[$el], String(property), this[$pseudo]);
   }
 
   override _getNamed(_name: string, canonical: string): string {
-    if (this[$pseudo] === INVALID) return "";
+    if (this[$pseudo] === INVALID) return '';
     return computedValueCanonical(this[$el], canonical, this[$pseudo]);
   }
 
   override getPropertyPriority(_property: string): string {
-    return "";
+    return '';
   }
 
   override get cssText(): string {
-    return "";
+    return '';
   }
 
   override set cssText(_text: string) {
@@ -83,7 +83,7 @@ export class CSSComputedStyleDeclaration extends CSSStyleDeclaration {
 let table: IndexGetterTable | null = null;
 
 /** Marker for unsupported pseudo-elements: an empty declaration (https://drafts.csswg.org/cssom/#dom-window-getcomputedstyle step 4). */
-const INVALID = "\0invalid";
+const INVALID = '\0invalid';
 
 function customNames(el: NodeImpl, pseudo: string | null): readonly string[] {
   return customPropertyNames(el, pseudo);
@@ -93,11 +93,11 @@ function customNames(el: NodeImpl, pseudo: string | null): readonly string[] {
 export function getComputedStyle(element: Element, pseudoElement?: string | null): CSSStyleDeclaration {
   const impl = element[$impl];
   let pseudo =
-    pseudoElement === undefined || pseudoElement === null || pseudoElement === "" ? null : String(pseudoElement);
+    pseudoElement === undefined || pseudoElement === null || pseudoElement === '' ? null : String(pseudoElement);
   if (pseudo !== null) {
     const lower = asciiLowercase(pseudo);
     if (lower.charCodeAt(0) !== 0x3a) pseudo = null;
-    else if (lower !== "::before" && lower !== "::after" && lower !== ":before" && lower !== ":after") pseudo = INVALID;
+    else if (lower !== '::before' && lower !== '::after' && lower !== ':before' && lower !== ':after') pseudo = INVALID;
   }
   if (pseudo === null) {
     const c = nodeCache(impl);

@@ -8,14 +8,14 @@
  *   - which elements have which token lists: https://html.spec.whatwg.org/#dom-a-rellist and siblings
  * Original tests: https://github.com/web-platform-tests/wpt/tree/master/dom/lists
  */
-import { defineWPTDirectory } from "../wpt/harness.ts";
+import { defineWPTDirectory } from '../wpt/harness.ts';
 
 defineWPTDirectory(
-  "dom/lists",
+  'dom/lists',
   {
-    "DOMTokenList-coverage-for-attributes.html":
-      "relList on SVG / MathML <a> is not implemented (html/svg elements area)",
-    "DOMTokenList-iteration.html":
+    'DOMTokenList-coverage-for-attributes.html':
+      'relList on SVG / MathML <a> is not implemented (html/svg elements area)',
+    'DOMTokenList-iteration.html':
       "compares with the test realm's Array.prototype (harness runs tests in a separate vm realm)",
   },
   {},

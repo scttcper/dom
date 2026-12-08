@@ -4,14 +4,14 @@
 // Everything here works on NodeImpl (see nodes/NodeImpl.ts). Prefer these over the public DOM
 // API in hot paths: they are monomorphic and allocation-free.
 
-import "./index.ts";
+import './index.ts';
 
-export * from "./nodes/constants.ts";
-export { NodeImpl, AttrRecord } from "./nodes/NodeImpl.ts";
-import type { NodeImpl as NodeImplType } from "./nodes/NodeImpl.ts";
-export { NodeCache, nodeCache } from "./nodes/cache.ts";
-export { derivedCache, peekDerivedCache } from "./nodes/derived.ts";
-export { T, tagId, tagName } from "./nodes/tags.ts";
+export * from './nodes/constants.ts';
+export { NodeImpl, AttrRecord } from './nodes/NodeImpl.ts';
+import type { NodeImpl as NodeImplType } from './nodes/NodeImpl.ts';
+export { NodeCache, nodeCache } from './nodes/cache.ts';
+export { derivedCache, peekDerivedCache } from './nodes/derived.ts';
+export { T, tagId, tagName } from './nodes/tags.ts';
 export {
   nextInTree,
   nextSkippingChildren,
@@ -25,7 +25,7 @@ export {
   isInclusiveAncestor,
   indexOf,
   childAt,
-} from "./nodes/traverse.ts";
+} from './nodes/traverse.ts';
 export {
   attr,
   ariaAttr,
@@ -38,24 +38,24 @@ export {
   splitOnAsciiWhitespace,
   isAsciiWhitespace,
   syncStyleAttribute,
-} from "./nodes/attributes.ts";
-import { classTokens as sharedClassTokens } from "./nodes/attributes.ts";
+} from './nodes/attributes.ts';
+import { classTokens as sharedClassTokens } from './nodes/attributes.ts';
 /** Mutable snapshot for sibling packages. The selector and cascade paths share read-only tokens. */
 export function classTokens(el: NodeImplType): string[] {
   return sharedClassTokens(el).slice();
 }
-export { matches, closest, querySelector, querySelectorAll, indexedDescendantById } from "./selectors/index.ts";
-export { serializeIdentifier } from "./selectors/serialize.ts";
-export { serializeChildren, serializeNode } from "./serializer/index.ts";
-export { parseFragment } from "./parser/index.ts";
-export { suppressActivation } from "./events/Event.ts";
+export { matches, closest, querySelector, querySelectorAll, indexedDescendantById } from './selectors/index.ts';
+export { serializeIdentifier } from './selectors/serialize.ts';
+export { serializeChildren, serializeNode } from './serializer/index.ts';
+export { parseFragment } from './parser/index.ts';
+export { suppressActivation } from './events/Event.ts';
 
 // --- window area ---
-export { windowHooks, type WindowHooks, type MediaFeatureEnvironment } from "./window/hooks.ts";
-export { createFileList } from "./window/FileList.ts";
-export { mediaEnvironment } from "./window/media.ts";
-export { windowInterfaces } from "./window/Window.ts";
-export { captureInterfaceBaseline, guardInterfaceDefinitions, restoreInterfaces } from "./window/isolation.ts";
+export { windowHooks, type WindowHooks, type MediaFeatureEnvironment } from './window/hooks.ts';
+export { createFileList } from './window/FileList.ts';
+export { mediaEnvironment } from './window/media.ts';
+export { windowInterfaces } from './window/Window.ts';
+export { captureInterfaceBaseline, guardInterfaceDefinitions, restoreInterfaces } from './window/isolation.ts';
 export {
   COMPAT,
   COMPAT_PROFILES,
@@ -66,8 +66,8 @@ export {
   resolveCompat,
   type CompatEntry,
   type CompatProfile,
-} from "./window/compat.ts";
-export { trackGlobalTimers } from "./window/timers.ts";
+} from './window/compat.ts';
+export { trackGlobalTimers } from './window/timers.ts';
 export {
   VirtualClock,
   VirtualTimeout,
@@ -90,7 +90,7 @@ export {
   virtualPerformance,
   type InstalledClock,
   type VirtualClockOptions,
-} from "./window/clock.ts";
+} from './window/clock.ts';
 export {
   FAILURE_CHANNEL,
   SPAN_CHANNEL,
@@ -105,12 +105,12 @@ export {
   traceSync,
   tracing,
   type SpanContext,
-} from "./trace.ts";
+} from './trace.ts';
 
 // --- events area ---
-export { dispatch, getCurrentEvent, retarget, nodeGetTheParent, setAssignedSlotLookup } from "./events/dispatch.ts";
-export { fireAnEvent, dispatchTrusted, fireSyntheticPointerEvent } from "./events/fire.ts";
-export { setTrusted, EventState } from "./events/Event.ts";
+export { dispatch, getCurrentEvent, retarget, nodeGetTheParent, setAssignedSlotLookup } from './events/dispatch.ts';
+export { fireAnEvent, dispatchTrusted, fireSyntheticPointerEvent } from './events/fire.ts';
+export { setTrusted, EventState } from './events/Event.ts';
 export {
   MouseEvent as NativeMouseEvent,
   PointerEvent as NativePointerEvent,
@@ -120,14 +120,14 @@ export {
   createFastPointerEvent,
   createFastKeyboardEvent,
   createFastInputEvent,
-} from "./events/UIEvents.ts";
-export { reportException, setUncaughtExceptionHandler, type UncaughtExceptionHandler } from "./events/report.ts";
+} from './events/UIEvents.ts';
+export { reportException, setUncaughtExceptionHandler, type UncaughtExceptionHandler } from './events/report.ts';
 export {
   setNotImplementedHandler,
   type NotImplementedError,
   type NotImplementedHandler,
-} from "./window/not-implemented.ts";
-export { createEvent } from "./events/createEvent.ts";
+} from './window/not-implemented.ts';
+export { createEvent } from './events/createEvent.ts';
 export {
   installEventHandlers,
   getEventHandler,
@@ -135,23 +135,23 @@ export {
   GLOBAL_EVENT_HANDLER_EVENTS,
   WINDOW_EVENT_HANDLER_EVENTS,
   type EventHandlersKind,
-} from "./events/handlers.ts";
-export { hasListeners, listenerCount, removeAllEventListeners, reusableElement } from "./events/listeners.ts";
-export { registerTestHooks, resetWindowBetweenFiles, testHooks, type TestLibraryHooks } from "./window/file-reset.ts";
-export type { ActivationTarget } from "./events/activation.ts";
+} from './events/handlers.ts';
+export { hasListeners, listenerCount, removeAllEventListeners, reusableElement } from './events/listeners.ts';
+export { registerTestHooks, resetWindowBetweenFiles, testHooks, type TestLibraryHooks } from './window/file-reset.ts';
+export type { ActivationTarget } from './events/activation.ts';
 
 // --- dom-core ---
-export { NodeList } from "./collections/NodeList.ts";
+export { NodeList } from './collections/NodeList.ts';
 export {
   HTMLCollection,
   withNamedProperties,
   ensureCollectionIndexGetters,
   type ElementFilter,
-} from "./collections/HTMLCollection.ts";
-export { indexGetterTable, ensureIndexGetters, type IndexGetterTable } from "./collections/indexed.ts";
-export { notifyMutationObservers } from "./observers/queue.ts";
-export { compareBoundaryPoints, nodeLength } from "./traversal/Range.ts";
-export { liveRangeCount, retireLiveRange } from "./traversal/live.ts";
+} from './collections/HTMLCollection.ts';
+export { indexGetterTable, ensureIndexGetters, type IndexGetterTable } from './collections/indexed.ts';
+export { notifyMutationObservers } from './observers/queue.ts';
+export { compareBoundaryPoints, nodeLength } from './traversal/Range.ts';
+export { liveRangeCount, retireLiveRange } from './traversal/live.ts';
 export {
   findSlot,
   assignedNodes,
@@ -159,22 +159,22 @@ export {
   assignManually,
   findFlattenedSlottables,
   assignedSlot,
-} from "./nodes/slots.ts";
+} from './nodes/slots.ts';
 export {
   attachShadowRoot,
   getElementsByTagName,
   getElementsByTagNameNS,
   getElementsByClassName,
-} from "./nodes/Element.ts";
-export { attrNode } from "./nodes/attr-nodes.ts";
-export { replaceData, splitText } from "./nodes/character-data.ts";
-export { inspectNode } from "./nodes/inspect.ts";
+} from './nodes/Element.ts';
+export { attrNode } from './nodes/attr-nodes.ts';
+export { replaceData, splitText } from './nodes/character-data.ts';
+export { inspectNode } from './nodes/inspect.ts';
 export {
   validateAndExtract,
   isValidElementLocalName,
   isValidNamespacePrefix,
   isValidDoctypeName,
-} from "./nodes/names.ts";
+} from './nodes/names.ts';
 
 // --- forms area (html/forms) ---
 export {
@@ -185,7 +185,7 @@ export {
   supportsSelectionType,
   isTextualType,
   isNumericType,
-} from "./html/forms/input-type.ts";
+} from './html/forms/input-type.ts';
 export {
   isDisabled,
   isEnabled,
@@ -209,7 +209,7 @@ export {
   inputChecked,
   inputIndeterminate,
   optionSelected,
-} from "./html/forms/state.ts";
+} from './html/forms/state.ts';
 export {
   formOwner,
   labeledControl,
@@ -219,9 +219,9 @@ export {
   isSubmittable,
   isResettable,
   isActuallyDisabled,
-} from "./html/forms/form-associated.ts";
-export { listOfOptions } from "./html/forms/collections.ts";
-export { implicitSubmission, constructEntryList, defaultButton, isSubmitButton } from "./html/forms/form-submission.ts";
+} from './html/forms/form-associated.ts';
+export { listOfOptions } from './html/forms/collections.ts';
+export { implicitSubmission, constructEntryList, defaultButton, isSubmitButton } from './html/forms/form-submission.ts';
 export {
   getUIValue,
   setUIValue,
@@ -229,15 +229,15 @@ export {
   getUISelection,
   setUISelection,
   type UISelection,
-} from "./html/forms/ui.ts";
+} from './html/forms/ui.ts';
 
 // --- css area (fast style queries; see src/css/internal.ts) ---
-export * from "./css/internal.ts";
-export { isFACE, faceState } from "./html/forms/face.ts";
+export * from './css/internal.ts';
+export { isFACE, faceState } from './html/forms/face.ts';
 
 // --- html-dom area (ARIA element reflection: explicitly set aria-labelledby/... references) ---
-export { attrAssociatedElement, attrAssociatedElements, hasExplicitAttrElements } from "./html/aria-reflection.ts";
-export * from "./keys.ts";
+export { attrAssociatedElement, attrAssociatedElements, hasExplicitAttrElements } from './html/aria-reflection.ts';
+export * from './keys.ts';
 
 // --- user-replaced window.getComputedStyle ---
 //
@@ -249,10 +249,10 @@ export * from "./keys.ts";
 // the stock package calls getComputedStyle. Returns null while the window's own implementation
 // is in place (the fast path stays at one property read + identity check).
 
-import { Window } from "./window/Window.ts";
-import { installedWindowMethods } from "./window/host-originals.ts";
-import type { Element } from "./nodes/Element.ts";
-import type { CSSStyleDeclaration } from "./css/CSSStyleDeclaration.ts";
+import { Window } from './window/Window.ts';
+import { installedWindowMethods } from './window/host-originals.ts';
+import type { Element } from './nodes/Element.ts';
+import type { CSSStyleDeclaration } from './css/CSSStyleDeclaration.ts';
 
 /** A user-installed `getComputedStyle`, bound to its window (called like `window.getComputedStyle(el)`). */
 export type ComputedStyleOverride = (element: Element, pseudoElement?: string) => CSSStyleDeclaration;
@@ -275,7 +275,7 @@ export function getComputedStyleOverride(node: NodeImplType): ComputedStyleOverr
   const view = node.doc.defaultView as unknown as Record<string, unknown> | null;
   if (view === null || view === undefined) return null;
   const fn = view.getComputedStyle;
-  if (fn === OWN_GET_COMPUTED_STYLE || typeof fn !== "function" || installedWindowMethods.has(fn)) return null;
+  if (fn === OWN_GET_COMPUTED_STYLE || typeof fn !== 'function' || installedWindowMethods.has(fn)) return null;
   if (memoFn?.deref() === fn && memoView?.deref() === view) {
     const memo = memoResult!.deref();
     if (memo !== undefined) return memo;
@@ -295,7 +295,7 @@ export {
   bridgeErrorRealms,
   reportUncaughtToHost,
   forwardNotImplemented,
-} from "./window/environment.ts";
+} from './window/environment.ts';
 
 // --- modifier key bitmask constants (events/UIEvents.ts, shared with @ctrl/dom/user-event) ---
 export {
@@ -313,7 +313,7 @@ export {
   M_SUPER,
   M_SYMBOL,
   M_SYMBOL_LOCK,
-} from "./events/UIEvents.ts";
+} from './events/UIEvents.ts';
 
 // --- fake timer detection / advancing (shared by testing-library and react; realm-safe) ---
 type FakeJestLike = { advanceTimersByTime?: (ms: number) => void } | null | undefined;
@@ -322,25 +322,25 @@ type FakeTimerFn = { _isMockFunction?: unknown; clock?: { tick?: (ms: number) =>
 export function areFakeTimersEnabled(jestRef: FakeJestLike, g: Record<string, unknown>): boolean {
   const st = g.setTimeout as FakeTimerFn;
   if (st == null) return false;
-  if (jestRef != null) return st._isMockFunction === true || Object.hasOwn(st, "clock");
-  return st.clock != null && typeof st.clock.tick === "function";
+  if (jestRef != null) return st._isMockFunction === true || Object.hasOwn(st, 'clock');
+  return st.clock != null && typeof st.clock.tick === 'function';
 }
 
 export function advanceFakeTimers(jestRef: FakeJestLike, g: Record<string, unknown>, ms: number): void {
-  if (jestRef != null && typeof jestRef.advanceTimersByTime === "function") {
+  if (jestRef != null && typeof jestRef.advanceTimersByTime === 'function') {
     jestRef.advanceTimersByTime(ms);
     return;
   }
   const vi = g.vi as { advanceTimersByTime?: (ms: number) => void; isFakeTimers?: () => boolean } | null | undefined;
   if (
     vi != null &&
-    typeof vi.advanceTimersByTime === "function" &&
-    typeof vi.isFakeTimers === "function" &&
+    typeof vi.advanceTimersByTime === 'function' &&
+    typeof vi.isFakeTimers === 'function' &&
     vi.isFakeTimers()
   ) {
     vi.advanceTimersByTime(ms);
     return;
   }
   const clock = (g.setTimeout as FakeTimerFn)?.clock;
-  if (typeof clock?.tick === "function") clock.tick(ms);
+  if (typeof clock?.tick === 'function') clock.tick(ms);
 }

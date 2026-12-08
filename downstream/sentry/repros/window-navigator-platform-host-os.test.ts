@@ -12,13 +12,13 @@
  * Spec: https://html.spec.whatwg.org/#dom-navigator-platform (implementation-defined value).
  * Owner: window (Navigator / createWindow defaults).
  */
-import { expect, test } from "vitest";
-import { differential } from "./engines.ts";
+import { expect, test } from 'vitest';
+import { differential } from './engines.ts';
 
-differential("navigator.platform default", (make) => {
+differential('navigator.platform default', (make) => {
   test("is the same on every host (jsdom: empty string), so React Aria's isMac() is false", () => {
     const window = make();
-    expect(window.navigator.platform).toBe("");
+    expect(window.navigator.platform).toBe('');
     // React Aria: testPlatform(/^Mac/i)
     expect(/^Mac/i.test(window.navigator.platform)).toBe(false);
   });

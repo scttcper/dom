@@ -3,10 +3,10 @@
 // (stamped with the tree version), so a fill must depend only on the tree and tag names. The class
 // is named HTMLCollection so pretty-format and `constructor.name` match browsers.
 
-import { HTMLCollection as Base } from "../collections/HTMLCollection.ts";
-import type { Element } from "../nodes/Element.ts";
-import type { NodeImpl } from "../nodes/NodeImpl.ts";
-import { $fill } from "../keys.ts";
+import { HTMLCollection as Base } from '../collections/HTMLCollection.ts';
+import type { Element } from '../nodes/Element.ts';
+import type { NodeImpl } from '../nodes/NodeImpl.ts';
+import { $fill } from '../keys.ts';
 
 export type Fill = (root: NodeImpl, out: Element[]) => void;
 

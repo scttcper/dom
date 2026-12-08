@@ -15,21 +15,21 @@
  * constructor with enumerable: false, or use #private/symbol keys — without hurting hidden-class
  * stability).
  */
-import { describe, expect, test } from "vitest";
-import { windows } from "./engines.ts";
+import { describe, expect, test } from 'vitest';
+import { windows } from './engines.ts';
 
-describe.each(["jsdom", "ctrl-dom"] as const)("%s", (engine) => {
-  test("a connected element has no own enumerable properties", () => {
+describe.each(['jsdom', 'ctrl-dom'] as const)('%s', (engine) => {
+  test('a connected element has no own enumerable properties', () => {
     const { document } = windows[engine]();
-    const button = document.createElement("button");
+    const button = document.createElement('button');
     document.body.append(button);
-    button.addEventListener("click", () => {});
+    button.addEventListener('click', () => {});
     expect(Object.keys(button)).toEqual([]);
   });
 
-  test("JSON.stringify of an object holding an element does not throw (Jest --json failureDetails)", () => {
+  test('JSON.stringify of an object holding an element does not throw (Jest --json failureDetails)', () => {
     const { document } = windows[engine]();
-    const button = document.createElement("button");
+    const button = document.createElement('button');
     document.body.append(button);
     expect(() => JSON.stringify({ error: { actual: button } })).not.toThrow();
   });

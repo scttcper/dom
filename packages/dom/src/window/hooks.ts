@@ -8,8 +8,8 @@
 //   import { windowHooks } from "@ctrl/dom/internal";
 //   windowHooks.getComputedStyle = (element, pseudo) => ...;
 
-import type { Element } from "../nodes/Element.ts";
-import type { Window } from "./Window.ts";
+import type { Element } from '../nodes/Element.ts';
+import type { Window } from './Window.ts';
 
 /** What media queries are evaluated against (window/media.ts `mediaEnvironment`). */
 export interface MediaFeatureEnvironment {
@@ -30,7 +30,7 @@ export interface WindowHooks {
   /** html-elements: window.close() for a window whose CustomElementRegistry was created. */
   closeCustomElementRegistry: ((registry: unknown) => void) | null;
   /** css: how computed colors serialize ("specified" keeps the author's text, "rgb" resolves). */
-  setComputedColorMode: ((mode: "specified" | "rgb") => void) | null;
+  setComputedColorMode: ((mode: 'specified' | 'rgb') => void) | null;
 }
 
 export const windowHooks: WindowHooks = {

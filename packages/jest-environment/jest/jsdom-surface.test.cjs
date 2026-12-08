@@ -10,27 +10,27 @@
  *   HTML Standard — animation frames https://html.spec.whatwg.org/#run-the-animation-frame-callbacks
  *   Web IDL — operations on the global https://webidl.spec.whatwg.org/#dfn-create-operation-function
  */
-"use strict";
+'use strict';
 
 afterEach(() => {
   jest.useRealTimers();
 });
 
-test("fetch/Request/Response are absent, like jest-environment-jsdom (jest-fetch-mock then uses its polyfill)", () => {
-  expect([typeof fetch, typeof Request, typeof Response]).toEqual(["undefined", "undefined", "undefined"]);
-  expect(typeof Headers).toBe("function");
-  expect(typeof FormData).toBe("function");
+test('fetch/Request/Response are absent, like jest-environment-jsdom (jest-fetch-mock then uses its polyfill)', () => {
+  expect([typeof fetch, typeof Request, typeof Response]).toEqual(['undefined', 'undefined', 'undefined']);
+  expect(typeof Headers).toBe('function');
+  expect(typeof FormData).toBe('function');
 });
 
 test('Object.assign(navigator, {clipboard}) works and navigator.platform is ""', async () => {
   const writeText = jest.fn();
   Object.assign(navigator, { clipboard: { writeText } });
-  await navigator.clipboard.writeText("copied");
-  expect(writeText).toHaveBeenCalledWith("copied");
-  expect(navigator.platform).toBe("");
+  await navigator.clipboard.writeText('copied');
+  expect(writeText).toHaveBeenCalledWith('copied');
+  expect(navigator.platform).toBe('');
 });
 
-test("modern and legacy fake timers install and uninstall mid-file over the window-owned timers", () => {
+test('modern and legacy fake timers install and uninstall mid-file over the window-owned timers', () => {
   const realSetTimeout = setTimeout;
   jest.useFakeTimers();
   const spy = jest.fn();
@@ -47,17 +47,17 @@ test("modern and legacy fake timers install and uninstall mid-file over the wind
   expect(setTimeout).toBe(realSetTimeout);
   // Left pending on purpose: teardown's window.close() clears it.
   setTimeout(() => {
-    throw new Error("timer outlived its test file");
+    throw new Error('timer outlived its test file');
   }, 300_000);
 });
 
 test("an iframe's requestAnimationFrame bound to the global works (rrweb getImplementation)", async () => {
-  const sandbox = document.createElement("iframe");
+  const sandbox = document.createElement('iframe');
   document.head.appendChild(sandbox);
   const impl = sandbox.contentWindow.requestAnimationFrame;
   document.head.removeChild(sandbox);
   const time = await new Promise((resolve) => impl.bind(window)(resolve));
-  expect(typeof time).toBe("number");
+  expect(typeof time).toBe('number');
 });
 
 test("a frame requested through a requestAnimationFrame captured before jest.useFakeTimers() still runs after jest.useRealTimers() (framer-motion's frame loop; jsdom's frames run on its own timers)", async () => {
@@ -65,6 +65,6 @@ test("a frame requested through a requestAnimationFrame captured before jest.use
   jest.useFakeTimers();
   const frame = new Promise((resolve) => requestFrame(resolve));
   jest.useRealTimers();
-  const lost = new Promise((_, reject) => setTimeout(() => reject(new Error("the frame was lost")), 1000));
-  expect(typeof (await Promise.race([frame, lost]))).toBe("number");
+  const lost = new Promise((_, reject) => setTimeout(() => reject(new Error('the frame was lost')), 1000));
+  expect(typeof (await Promise.race([frame, lost]))).toBe('number');
 });

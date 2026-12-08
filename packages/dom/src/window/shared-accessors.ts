@@ -22,8 +22,8 @@
 // It has to be in place before the first such object: a transition taken by a closure stays taken.
 // Measurements: bench/README.md, "React's development build and V8".
 
-import { $control } from "../keys.ts";
-import type { ControlState } from "../html/forms/control-state.ts";
+import { $control } from '../keys.ts';
+import type { ControlState } from '../html/forms/control-state.ts';
 
 type KeyWarningGetter = (() => unknown) & { isReactWarning?: boolean };
 
@@ -61,7 +61,7 @@ const TRACKER: PropertyDescriptor = {
 
 function trackerDescriptor(o: Control, desc: PropertyDescriptor): PropertyDescriptor {
   const { get, set } = desc;
-  if (typeof get !== "function" || typeof set !== "function") return desc;
+  if (typeof get !== 'function' || typeof set !== 'function') return desc;
   const control = o[$control];
   if (control === undefined) return desc;
   if (get === TRACKER.get || set === TRACKER.set) {
@@ -77,15 +77,15 @@ function trackerDescriptor(o: Control, desc: PropertyDescriptor): PropertyDescri
 
 /** The descriptor to define for `key` on `o`: `desc`, or a shared pair standing for it. */
 export function sharedAccessor(o: unknown, key: PropertyKey, desc: PropertyDescriptor): PropertyDescriptor {
-  if (key !== "key" && key !== "value" && key !== "checked") return desc;
-  if (desc === null || typeof desc !== "object") return desc;
-  return key === "key" ? keyDescriptor(o, desc) : trackerDescriptor(o as Control, desc);
+  if (key !== 'key' && key !== 'value' && key !== 'checked') return desc;
+  if (desc === null || typeof desc !== 'object') return desc;
+  return key === 'key' ? keyDescriptor(o, desc) : trackerDescriptor(o as Control, desc);
 }
 
 interface Installed {
   count: number;
   original: PropertyDescriptor;
-  wrapper: ObjectConstructor["defineProperty"];
+  wrapper: ObjectConstructor['defineProperty'];
 }
 
 /** Realms whose `Object.defineProperty` is wrapped, by their `Object`. */
@@ -98,7 +98,7 @@ const installed = new WeakMap<ObjectConstructor, Installed>();
 export function shareAccessors(O: ObjectConstructor): () => void {
   let entry = installed.get(O);
   if (entry === undefined) {
-    const original = Object.getOwnPropertyDescriptor(O, "defineProperty")!;
+    const original = Object.getOwnPropertyDescriptor(O, 'defineProperty')!;
     const defineProperty = O.defineProperty;
     // An object literal method: same name and length as the builtin, no `prototype`. CPU
     // profiles charge the native defineProperty's work to it: React calls it five times per
@@ -106,11 +106,11 @@ export function shareAccessors(O: ObjectConstructor): () => void {
     // its own per call.
     const wrapper = {
       defineProperty<T>(o: T, key: PropertyKey, desc: PropertyDescriptor & ThisType<unknown>): T {
-        if (key === "key" || key === "value" || key === "checked") desc = sharedAccessor(o, key, desc);
+        if (key === 'key' || key === 'value' || key === 'checked') desc = sharedAccessor(o, key, desc);
         return defineProperty(o, key, desc);
       },
     }.defineProperty;
-    Object.defineProperty(O, "defineProperty", { ...original, value: wrapper });
+    Object.defineProperty(O, 'defineProperty', { ...original, value: wrapper });
     installed.set(O, (entry = { count: 0, original, wrapper }));
   }
   entry.count++;
@@ -121,14 +121,14 @@ export function shareAccessors(O: ObjectConstructor): () => void {
     if (--entry.count !== 0) return;
     installed.delete(O);
     // A realm's guard (isolation.ts) replaces the wrapper with its own; leave that one.
-    if (O.defineProperty === entry.wrapper) Object.defineProperty(O, "defineProperty", entry.original);
+    if (O.defineProperty === entry.wrapper) Object.defineProperty(O, 'defineProperty', entry.original);
   };
 }
 
 /** `O.defineProperty` without this file's wrapper, for a wrapper that calls `sharedAccessor` itself. */
-export function unsharedDefineProperty(O: ObjectConstructor): ObjectConstructor["defineProperty"] {
+export function unsharedDefineProperty(O: ObjectConstructor): ObjectConstructor['defineProperty'] {
   const entry = installed.get(O);
   return entry !== undefined && O.defineProperty === entry.wrapper
-    ? (entry.original.value as ObjectConstructor["defineProperty"])
+    ? (entry.original.value as ObjectConstructor['defineProperty'])
     : O.defineProperty;
 }

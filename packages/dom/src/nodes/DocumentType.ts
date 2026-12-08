@@ -1,10 +1,10 @@
 // https://dom.spec.whatwg.org/#interface-documenttype
 
-import { DOCUMENT_TYPE_NODE } from "./constants.ts";
-import type { Document } from "./Document.ts";
-import { Node } from "./Node.ts";
-import { installChildNode, type ChildNode } from "./mixins.ts";
-import { $impl, $systemId } from "../keys.ts";
+import { DOCUMENT_TYPE_NODE } from './constants.ts';
+import type { Document } from './Document.ts';
+import { Node } from './Node.ts';
+import { installChildNode, type ChildNode } from './mixins.ts';
+import { $impl, $systemId } from '../keys.ts';
 
 export class DocumentType extends Node {
   declare [$systemId]: string;

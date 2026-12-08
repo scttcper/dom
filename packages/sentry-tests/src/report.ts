@@ -12,9 +12,9 @@
 //
 // https://develop.sentry.dev/sdk/data-model/event-payloads/transaction/
 
-import { relative } from "node:path";
-import { stripVTControlCharacters } from "node:util";
-import type { CollectedFile, CollectedSpan, FailureContext } from "./collector.ts";
+import { relative } from 'node:path';
+import { stripVTControlCharacters } from 'node:util';
+import type { CollectedFile, CollectedSpan, FailureContext } from './collector.ts';
 import {
   parseStack,
   SDK,
@@ -24,8 +24,8 @@ import {
   type Envelope,
   type EnvelopeItem,
   type ParsedFrame,
-} from "./envelope.ts";
-import type { ResolvedOptions } from "./options.ts";
+} from './envelope.ts';
+import type { ResolvedOptions } from './options.ts';
 
 export interface ErrorInfo {
   name?: string;
@@ -40,7 +40,7 @@ export interface TestCaseReport {
   key: string;
   /** Full name: describe blocks and the test, joined with " > ". */
   name: string;
-  state: "pass" | "fail" | "skip";
+  state: 'pass' | 'fail' | 'skip';
   /** Milliseconds. */
   duration: number;
   retries: number;
@@ -54,12 +54,12 @@ export interface TestCaseReport {
 export interface ConsoleEntry {
   /** Epoch seconds. */
   timestamp: number;
-  stream: "stdout" | "stderr";
+  stream: 'stdout' | 'stderr';
   message: string;
 }
 
 export interface TestFileReport {
-  runner: "vitest" | "jest";
+  runner: 'vitest' | 'jest';
   /** Paths in events are relative to this. */
   root: string;
   /** Absolute path of the test file. */
@@ -88,36 +88,36 @@ const MAX_SPANS = 1000;
 const MAX_BREADCRUMBS = 100;
 const MAX_CONSOLE_MESSAGE = 1000;
 /** The test name a file-level failure is reported under. */
-export const FILE_FAILURE = "(file failed to load)";
+export const FILE_FAILURE = '(file failed to load)';
 const MAX_MESSAGE = 8192;
 /** Sentry truncates tag values longer than this. */
 const MAX_TAG = 200;
-const ORIGIN = "auto.test.sentry_tests";
+const ORIGIN = 'auto.test.sentry_tests';
 /** Structure spans that say nothing a breadcrumb list needs. */
-const NOT_BREADCRUMBS = new Set(["test.case", "test.fn", "test.suite", "test.collect"]);
+const NOT_BREADCRUMBS = new Set(['test.case', 'test.fn', 'test.suite', 'test.collect']);
 
 export function buildReport(report: TestFileReport, options: ResolvedOptions): BuiltReport {
   const out: BuiltReport = { envelopes: [], traces: 0, failures: 0, flaky: 0 };
-  const tests = report.tests.filter((t) => t.state !== "skip");
+  const tests = report.tests.filter((t) => t.state !== 'skip');
   const outsideTests = report.outsideTests ?? [];
   if (tests.length === 0 && outsideTests.length === 0) return out;
   // A file outside the root (a monorepo package's tests run from elsewhere) keeps its full path.
   const relativePath = relative(report.root, report.file);
-  const file = relativePath === "" || relativePath.startsWith("..") ? report.file : relativePath;
+  const file = relativePath === '' || relativePath.startsWith('..') ? report.file : relativePath;
   const traceId = uuid();
   const rootSpanId = spanId();
   const tags: Record<string, string> = {
     runner: report.runner,
-    "test.file": tag(file),
-    ...(report.project ? { "test.project": tag(report.project) } : {}),
+    'test.file': tag(file),
+    ...(report.project ? { 'test.project': tag(report.project) } : {}),
     ...options.tags,
   };
   const base = {
-    platform: "node",
+    platform: 'node',
     environment: options.environment,
     ...(options.release ? { release: options.release } : {}),
     sdk: SDK,
-    contexts: { runtime: { name: "node", version: process.version } },
+    contexts: { runtime: { name: 'node', version: process.version } },
   };
 
   // The file's spans in start order, so a span always follows its parent. The result of a test
@@ -130,12 +130,12 @@ export function buildReport(report: TestFileReport, options: ResolvedOptions): B
     const last = record?.spanIds.at(-1);
     if (record === undefined || last === undefined) continue;
     const span = byId.get(last)!;
-    span.status = test.state === "pass" ? "ok" : "internal_error";
+    span.status = test.state === 'pass' ? 'ok' : 'internal_error';
     span.data = {
       ...span.data,
-      "test.retries": test.retries,
-      "test.flaky": test.flaky,
-      ...(record.droppedSpans ? { "spans.dropped": record.droppedSpans } : {}),
+      'test.retries': test.retries,
+      'test.flaky': test.flaky,
+      ...(record.droppedSpans ? { 'spans.dropped': record.droppedSpans } : {}),
     };
   }
 
@@ -145,7 +145,7 @@ export function buildReport(report: TestFileReport, options: ResolvedOptions): B
     let owner = owners.get(span.span_id);
     if (owner !== undefined) return owner;
     const parent = span.parent_span_id === undefined ? undefined : byId.get(span.parent_span_id);
-    owner = span.op === "test.case" ? span.span_id : parent === undefined ? null : ownerOf(parent);
+    owner = span.op === 'test.case' ? span.span_id : parent === undefined ? null : ownerOf(parent);
     owners.set(span.span_id, owner);
     return owner;
   };
@@ -193,18 +193,18 @@ export function buildReport(report: TestFileReport, options: ResolvedOptions): B
         sentParent.set(span.span_id, parent);
         return { ...span, trace_id: traceId, parent_span_id: parent, origin: ORIGIN };
       });
-      const failed = chunk.some((s) => s.op === "test.case" && s.status !== "ok");
+      const failed = chunk.some((s) => s.op === 'test.case' && s.status !== 'ok');
       out.envelopes.push({
         eventId,
         items: [
           {
-            type: "transaction",
+            type: 'transaction',
             payload: {
               ...base,
-              type: "transaction",
+              type: 'transaction',
               event_id: eventId,
               transaction: first ? file : `${file} (part ${index + 1} of ${chunks.length})`,
-              transaction_info: { source: "custom" },
+              transaction_info: { source: 'custom' },
               // The file's transaction spans the whole file, so the others nest inside it.
               ...(first ? { start_timestamp: collected.startedAt, timestamp: collected.endedAt } : bounds(chunk)),
               tags,
@@ -214,14 +214,14 @@ export function buildReport(report: TestFileReport, options: ResolvedOptions): B
                   trace_id: traceId,
                   span_id: chunkSpanId,
                   ...(first ? {} : { parent_span_id: rootSpanId }),
-                  op: "test.file",
-                  status: (first ? tests.some((t) => t.state === "fail") : failed) ? "internal_error" : "ok",
+                  op: 'test.file',
+                  status: (first ? tests.some((t) => t.state === 'fail') : failed) ? 'internal_error' : 'ok',
                   origin: ORIGIN,
                   ...((first && dropped) || chunks.length > 1
                     ? {
                         data: {
-                          ...(first && dropped ? { "spans.dropped": dropped } : {}),
-                          ...(chunks.length > 1 ? { "test.part": index + 1, "test.parts": chunks.length } : {}),
+                          ...(first && dropped ? { 'spans.dropped': dropped } : {}),
+                          ...(chunks.length > 1 ? { 'test.part': index + 1, 'test.parts': chunks.length } : {}),
                         },
                       }
                     : {}),
@@ -229,7 +229,7 @@ export function buildReport(report: TestFileReport, options: ResolvedOptions): B
               },
               spans: payloadSpans,
               ...(first && report.environmentSetupMs !== undefined
-                ? { measurements: { environment_setup: { value: report.environmentSetupMs, unit: "millisecond" } } }
+                ? { measurements: { environment_setup: { value: report.environmentSetupMs, unit: 'millisecond' } } }
                 : {}),
             },
           },
@@ -240,7 +240,7 @@ export function buildReport(report: TestFileReport, options: ResolvedOptions): B
   }
 
   for (const test of tests) {
-    const failed = test.state === "fail";
+    const failed = test.state === 'fail';
     if (!(failed ? options.failures : test.flaky && options.flaky)) continue;
     const record = collected?.tests[test.key];
     // A failing test's issue shows its last attempt; a flaky test's, the attempt that failed (its
@@ -257,7 +257,7 @@ export function buildReport(report: TestFileReport, options: ResolvedOptions): B
         : reported;
     const attached = options.attachments ? (context?.attachments ?? []) : [];
     const exception = toException(
-      error ?? { message: "Test failed" },
+      error ?? { message: 'Test failed' },
       report.root,
       attached.map((a) => a.filename),
     );
@@ -265,7 +265,7 @@ export function buildReport(report: TestFileReport, options: ResolvedOptions): B
     // title (a chained exception would be titled by its first or last link depending on the UI).
     if (!failed) {
       exception.value = `${test.name} failed, then passed on retry ${test.retries}. The failed attempt:\n\n${exception.type}: ${exception.value}`;
-      exception.type = "FlakyTest";
+      exception.type = 'FlakyTest';
     }
     const testSpan = attempt === undefined ? undefined : byId.get(attempt);
     const eventId = uuid();
@@ -274,13 +274,13 @@ export function buildReport(report: TestFileReport, options: ResolvedOptions): B
         base,
         eventId,
         timestamp: testSpan?.timestamp ?? Date.now() / 1000,
-        level: failed ? "error" : "warning",
+        level: failed ? 'error' : 'warning',
         runner: report.runner,
         file,
         name: test.name,
-        fingerprintKind: failed ? "sentry-tests.test-failure" : "sentry-tests.flaky-test",
+        fingerprintKind: failed ? 'sentry-tests.test-failure' : 'sentry-tests.flaky-test',
         exception,
-        tags: { ...tags, "test.name": tag(test.name), flaky: String(test.flaky), retries: String(test.retries) },
+        tags: { ...tags, 'test.name': tag(test.name), flaky: String(test.flaky), retries: String(test.retries) },
         contexts: {
           ...base.contexts,
           ...context?.contexts,
@@ -290,7 +290,7 @@ export function buildReport(report: TestFileReport, options: ResolvedOptions): B
                   trace_id: traceId,
                   span_id: attempt,
                   parent_span_id: sentParent.get(attempt),
-                  op: "test.case",
+                  op: 'test.case',
                 },
               }
             : {}),
@@ -300,7 +300,7 @@ export function buildReport(report: TestFileReport, options: ResolvedOptions): B
       }),
     ];
     for (const a of attached)
-      items.push({ type: "attachment", filename: a.filename, contentType: a.contentType, payload: a.data });
+      items.push({ type: 'attachment', filename: a.filename, contentType: a.contentType, payload: a.data });
     out.envelopes.push({ eventId, items });
     if (failed) out.failures++;
     else out.flaky++;
@@ -316,13 +316,13 @@ export function buildReport(report: TestFileReport, options: ResolvedOptions): B
             base,
             eventId,
             timestamp: Date.now() / 1000,
-            level: "error",
+            level: 'error',
             runner: report.runner,
             file,
             name,
-            fingerprintKind: "sentry-tests.test-failure",
+            fingerprintKind: 'sentry-tests.test-failure',
             exception: toException(error, report.root),
-            tags: { ...tags, "test.name": tag(name), flaky: "false", retries: "0" },
+            tags: { ...tags, 'test.name': tag(name), flaky: 'false', retries: '0' },
             contexts: { ...base.contexts, test: { name, file } },
           }),
         ],
@@ -337,7 +337,7 @@ function makeEventItem(args: {
   base: Record<string, unknown>;
   eventId: string;
   timestamp: number;
-  level: "error" | "warning";
+  level: 'error' | 'warning';
   runner: string;
   file: string;
   name: string;
@@ -348,7 +348,7 @@ function makeEventItem(args: {
   breadcrumbs?: unknown[];
 }): EnvelopeItem {
   return {
-    type: "event",
+    type: 'event',
     payload: {
       ...args.base,
       event_id: args.eventId,
@@ -395,14 +395,14 @@ function toException(
   let text = stripVTControlCharacters(error.message);
   const dump = attachments.length > 0 ? PAGE_DUMP.exec(text) : null;
   if (dump !== null)
-    text = `${text.slice(0, dump.index)}\n\n(The page when the test failed is attached: ${attachments.join(", ")}.)`;
+    text = `${text.slice(0, dump.index)}\n\n(The page when the test failed is attached: ${attachments.join(', ')}.)`;
   const message = text.length > MAX_MESSAGE ? `${text.slice(0, MAX_MESSAGE - 1)}…` : text;
   // Vitest's parsed frames come newest first, like V8 prints them; Sentry wants oldest first.
   const frames = error.frames !== undefined ? [...error.frames].reverse() : parseStack(error.stack);
   return {
-    type: error.name || "Error",
+    type: error.name || 'Error',
     value: message,
-    mechanism: { type: "sentry-tests", handled: true },
+    mechanism: { type: 'sentry-tests', handled: true },
     ...(frames.length > 0 ? { stacktrace: { frames: toSentryFrames(frames, root) } } : {}),
   };
 }
@@ -415,18 +415,18 @@ function breadcrumbs(spans: readonly CollectedSpan[], output: readonly ConsoleEn
     ...spans
       .filter((s) => !NOT_BREADCRUMBS.has(s.op))
       .map((s) => ({
-        type: "default",
+        type: 'default',
         category: s.op,
         message: `${s.description} (${spanDetails(s)})`,
         timestamp: s.start_timestamp,
-        level: s.status === "ok" ? "info" : "error",
+        level: s.status === 'ok' ? 'info' : 'error',
       })),
     ...output.map((c) => ({
-      type: "default",
-      category: "console",
+      type: 'default',
+      category: 'console',
       message: c.message.length > MAX_CONSOLE_MESSAGE ? `${c.message.slice(0, MAX_CONSOLE_MESSAGE - 1)}…` : c.message,
       timestamp: c.timestamp,
-      level: c.stream === "stderr" ? "error" : "info",
+      level: c.stream === 'stderr' ? 'error' : 'info',
     })),
   ];
   return crumbs.sort((a, b) => a.timestamp - b.timestamp).slice(-MAX_BREADCRUMBS);
@@ -437,9 +437,9 @@ function spanDetails(span: CollectedSpan): string {
   const ms = (span.timestamp - span.start_timestamp) * 1000;
   const parts = [`${ms < 10 ? ms.toFixed(1) : Math.round(ms)} ms`];
   const { checks, matches } = span.data;
-  if (typeof checks === "number") parts.push(`${checks} ${checks === 1 ? "check" : "checks"}`);
-  if (typeof matches === "number") parts.push(`${matches} ${matches === 1 ? "match" : "matches"}`);
-  const skipped = span.data["clock.skipped_ms"];
-  if (typeof skipped === "number") parts.push(`${Math.round(skipped)} ms skipped`);
-  return parts.join(", ");
+  if (typeof checks === 'number') parts.push(`${checks} ${checks === 1 ? 'check' : 'checks'}`);
+  if (typeof matches === 'number') parts.push(`${matches} ${matches === 1 ? 'match' : 'matches'}`);
+  const skipped = span.data['clock.skipped_ms'];
+  if (typeof skipped === 'number') parts.push(`${Math.round(skipped)} ms skipped`);
+  return parts.join(', ');
 }

@@ -6,13 +6,13 @@
 
 export function cssInJsSheet(n = 200): string {
   const rules = [
-    "*, *::before, *::after { box-sizing: border-box; }",
-    "html { font-size: 16px; } body { margin: 0; font-family: sans-serif; }",
-    "[hidden] { display: none !important; }",
-    "button { cursor: pointer; } input, textarea { font: inherit; }",
-    "form > fieldset { border: 0; } fieldset legend { font-weight: 600; }",
-    ".app .toolbar button.primary { color: white; }",
-    "ul li + li { margin-top: 4px; }",
+    '*, *::before, *::after { box-sizing: border-box; }',
+    'html { font-size: 16px; } body { margin: 0; font-family: sans-serif; }',
+    '[hidden] { display: none !important; }',
+    'button { cursor: pointer; } input, textarea { font: inherit; }',
+    'form > fieldset { border: 0; } fieldset legend { font-weight: 600; }',
+    '.app .toolbar button.primary { color: white; }',
+    'ul li + li { margin-top: 4px; }',
   ];
   for (let i = 0; i < n; i++) {
     rules.push(
@@ -24,7 +24,7 @@ export function cssInJsSheet(n = 200): string {
       `.panel .css-${i} input[type="text"] { border-color: gray; }`,
     );
   }
-  return rules.join("\n");
+  return rules.join('\n');
 }
 
 /** Markup of the styled form (fixtures/components.tsx StyledForm), for the DOM-only benchmark. */
@@ -37,7 +37,7 @@ export function styledFormHTML(fields = 40): string {
     html += `<div class="css-${i} field"><label for="s-${i}" class="css-${100 + (i % 50)}">Field ${i}</label>`;
     html += `<input id="s-${i}" type="text" class="css-${150 + (i % 50)}" value="v${i}">`;
     if (i % 5 === 0) html += `<span class="hint">Hint for field ${i}</span>`;
-    html += "</div>";
+    html += '</div>';
   }
   return `${html}</fieldset><button type="submit" class="css-192">Submit</button></form></div>`;
 }

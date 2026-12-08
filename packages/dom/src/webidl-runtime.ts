@@ -16,7 +16,7 @@ export function exposeMembers(...ctors: Ctor[]): void {
   for (const C of ctors) {
     const proto = C.prototype;
     for (const key of Object.getOwnPropertyNames(proto)) {
-      if (key === "constructor" || key.charCodeAt(0) === 95 /* _ */) continue;
+      if (key === 'constructor' || key.charCodeAt(0) === 95 /* _ */) continue;
       const d = Object.getOwnPropertyDescriptor(proto, key)!;
       if (!d.enumerable && d.configurable) Object.defineProperty(proto, key, { enumerable: true });
     }
@@ -39,13 +39,13 @@ export function defineInterfaceShape(
   Object.defineProperty(ctor.prototype, Symbol.toStringTag, { value: ctor.name, configurable: true });
   setLength(
     ctor as unknown as Function,
-    Object.hasOwn(required, "constructor") ? required["constructor" as string] : 0,
+    Object.hasOwn(required, 'constructor') ? required['constructor' as string] : 0,
   );
   for (const target of [ctor.prototype, ctor]) {
     for (const key of Object.getOwnPropertyNames(target)) {
-      if (key === "constructor" || key === "prototype" || key === "length" || key === "name") continue;
+      if (key === 'constructor' || key === 'prototype' || key === 'length' || key === 'name') continue;
       const d = Object.getOwnPropertyDescriptor(target, key)!;
-      if (typeof d.value === "function")
+      if (typeof d.value === 'function')
         setLength(d.value as Function, Object.hasOwn(required, key) ? required[key] : 0);
     }
   }
@@ -96,7 +96,7 @@ export function setToStringTag(ctor: Ctor & { name: string }, requiredArgs?: num
 const nativeDefineProperty = Object.defineProperty;
 
 function setLength(fn: Function, length: number): void {
-  if (fn.length !== length) nativeDefineProperty(fn, "length", { value: length, configurable: true });
+  if (fn.length !== length) nativeDefineProperty(fn, 'length', { value: length, configurable: true });
 }
 
 const NON_ENUM: PropertyDescriptor = { enumerable: false };
@@ -122,6 +122,6 @@ export function defineHidden(obj: object, key: symbol | string, value: unknown):
  */
 export function argumentsRequired(method: string, iface: string, required: number, given: number): never {
   throw new TypeError(
-    `Failed to execute '${method}' on '${iface}': ${required} argument${required === 1 ? "" : "s"} required, but only ${given} present.`,
+    `Failed to execute '${method}' on '${iface}': ${required} argument${required === 1 ? '' : 's'} required, but only ${given} present.`,
   );
 }

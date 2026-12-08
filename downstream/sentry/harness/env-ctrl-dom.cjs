@@ -12,24 +12,24 @@
 //
 // No adapter bridge: @ctrl/dom-jest-environment exposes `environment.dom.reconfigure({url})`, which
 // @sentry/jest-environment copies to `global.jsdom` exactly as it does for JSDOM.
-"use strict";
-const fs = require("node:fs");
-const path = require("node:path");
-const v8 = require("node:v8");
-const { createRequire, registerHooks } = require("node:module");
-const { pathToFileURL } = require("node:url");
-const { instrument } = require("./instrument.cjs");
+'use strict';
+const fs = require('node:fs');
+const path = require('node:path');
+const v8 = require('node:v8');
+const { createRequire, registerHooks } = require('node:module');
+const { pathToFileURL } = require('node:url');
+const { instrument } = require('./instrument.cjs');
 
-v8.setFlagsFromString("--retain-maps-for-n-gc=0");
+v8.setFlagsFromString('--retain-maps-for-n-gc=0');
 
 const checkout = process.env.CTRL_DOM_SENTRY_CHECKOUT;
-const repo = path.resolve(__dirname, "../../..");
+const repo = path.resolve(__dirname, '../../..');
 
 // Workspace guard, host realm: the environment and everything it imports (@ctrl/dom, Jest's
 // packages) must load from the checkout, never from this repository (harness/resolver.cjs records
 // the same for the test realm). The hook only watches this one load.
-const repoUrl = pathToFileURL(repo).href + "/";
-const checkoutUrl = pathToFileURL(fs.realpathSync(checkout)).href + "/";
+const repoUrl = pathToFileURL(repo).href + '/';
+const checkoutUrl = pathToFileURL(fs.realpathSync(checkout)).href + '/';
 const workspaceLoads = [];
 const guard = registerHooks({
   resolve(specifier, context, nextResolve) {
@@ -40,30 +40,30 @@ const guard = registerHooks({
 });
 let ctrlDomModule;
 try {
-  ctrlDomModule = createRequire(path.join(checkout, "package.json"))("@ctrl/dom-jest-environment");
+  ctrlDomModule = createRequire(path.join(checkout, 'package.json'))('@ctrl/dom-jest-environment');
 } finally {
   guard.deregister();
 }
 if (workspaceLoads.length)
-  throw new Error(`@ctrl/dom-jest-environment loaded from this repository: ${workspaceLoads.join(", ")}`);
+  throw new Error(`@ctrl/dom-jest-environment loaded from this repository: ${workspaceLoads.join(', ')}`);
 const CtrlDomEnvironment = ctrlDomModule.TestEnvironment ?? ctrlDomModule.default;
 
-const testsRequire = createRequire(path.join(checkout, "tests/js/package.json"));
-const sentryEnvDir = path.dirname(testsRequire.resolve("@sentry/jest-environment/jsdom"));
-const createEnvironment = require(path.join(sentryEnvDir, "createEnvironment.js"));
-const wrapWithStructuredClone = require(path.join(checkout, "tests/js/sentry-test/wrapWithStructuredClone.cjs"));
+const testsRequire = createRequire(path.join(checkout, 'tests/js/package.json'));
+const sentryEnvDir = path.dirname(testsRequire.resolve('@sentry/jest-environment/jsdom'));
+const createEnvironment = require(path.join(sentryEnvDir, 'createEnvironment.js'));
+const wrapWithStructuredClone = require(path.join(checkout, 'tests/js/sentry-test/wrapWithStructuredClone.cjs'));
 
 // --triage (run.ts) has no ctrl-dom workarounds left: every filed blocker is fixed in @ctrl/dom
 // (TRIAGE.md). Kept so the flag still parses and reports stay labelled.
-const TRIAGE = process.env.CTRL_DOM_SENTRY_TRIAGE === "1";
+const TRIAGE = process.env.CTRL_DOM_SENTRY_TRIAGE === '1';
 const triageApplied = [];
 
 class CtrlDomSentryEnvironment extends CtrlDomEnvironment {
   constructor(config, context) {
     super(config, context);
-    if (TRIAGE) this.global[Symbol.for("ctrl-dom.sentry.triage")] = triageApplied;
+    if (TRIAGE) this.global[Symbol.for('ctrl-dom.sentry.triage')] = triageApplied;
     // Lets the probe prove which window/@ctrl/dom instance the test realm sees.
-    this.global[Symbol.for("ctrl-dom.sentry.window")] = this.ctrlDomWindow;
+    this.global[Symbol.for('ctrl-dom.sentry.window')] = this.ctrlDomWindow;
   }
 }
 

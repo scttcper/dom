@@ -7,9 +7,9 @@
 //
 // https://nodejs.org/api/diagnostics_channel.html#class-tracingchannel
 
-import * as diagnosticsChannel from "node:diagnostics_channel";
-import { $impl } from "./keys.ts";
-import { clockSkipped, clockStats } from "./window/clock.ts";
+import * as diagnosticsChannel from 'node:diagnostics_channel';
+import { $impl } from './keys.ts';
+import { clockSkipped, clockStats } from './window/clock.ts';
 
 /** The context object a span's start/end/asyncStart/asyncEnd/error events carry. */
 export interface SpanContext {
@@ -28,13 +28,13 @@ export interface SpanContext {
   error?: unknown;
 }
 
-export const SPAN_CHANNEL = "ctrl-dom:span";
+export const SPAN_CHANNEL = 'ctrl-dom:span';
 
 type Channel = diagnosticsChannel.TracingChannel<SpanContext, SpanContext>;
 
 // Bun and older runtimes may lack tracing channels: then nothing is ever traced.
 const channel: Channel | null =
-  typeof diagnosticsChannel.tracingChannel === "function"
+  typeof diagnosticsChannel.tracingChannel === 'function'
     ? (diagnosticsChannel.tracingChannel(SPAN_CHANNEL) as Channel)
     : null;
 
@@ -82,7 +82,7 @@ export function tracePromise<T>(op: string, description: string, fn: (span: Span
 /** How much idle time the virtual clock skipped while the span ran (a findBy's timeout, a debounce). */
 function recordSkipped(span: SpanContext, before: number): void {
   const skipped = clockSkipped() - before;
-  if (skipped > 0) span.data["clock.skipped_ms"] = Math.round(skipped);
+  if (skipped > 0) span.data['clock.skipped_ms'] = Math.round(skipped);
 }
 
 const MAX_DESCRIPTION = 160;
@@ -92,29 +92,29 @@ export function describeCall(name: string, args: readonly unknown[]): string {
   let out = `${name}(`;
   for (let i = 0; i < args.length; i++) {
     if (args[i] === undefined && i === args.length - 1) break;
-    out += (i > 0 ? ", " : "") + describeValue(args[i], 0);
+    out += (i > 0 ? ', ' : '') + describeValue(args[i], 0);
     if (out.length > MAX_DESCRIPTION) return `${out.slice(0, MAX_DESCRIPTION - 1)}…)`;
   }
   return `${out})`;
 }
 
 function describeValue(value: unknown, depth: number): string {
-  if (typeof value === "string") return quote(value);
-  if (typeof value === "function") return value.name ? `${value.name}()` : "fn";
+  if (typeof value === 'string') return quote(value);
+  if (typeof value === 'function') return value.name ? `${value.name}()` : 'fn';
   if (value instanceof RegExp) return String(value);
-  if (value === null || typeof value !== "object") return String(value);
+  if (value === null || typeof value !== 'object') return String(value);
   if ((value as Record<symbol, unknown>)[$impl] !== undefined) return describeNode(value);
   if (Array.isArray(value))
     return depth > 0
-      ? "[…]"
+      ? '[…]'
       : `[${value
           .slice(0, 3)
           .map((v) => describeValue(v, depth + 1))
-          .join(", ")}${value.length > 3 ? ", …" : ""}]`;
-  if (depth > 0) return "{…}";
+          .join(', ')}${value.length > 3 ? ', …' : ''}]`;
+  if (depth > 0) return '{…}';
   const entries = Object.entries(value).slice(0, 4);
-  if (entries.length === 0) return "{}";
-  return `{ ${entries.map(([k, v]) => `${k}: ${describeValue(v, depth + 1)}`).join(", ")} }`;
+  if (entries.length === 0) return '{}';
+  return `{ ${entries.map(([k, v]) => `${k}: ${describeValue(v, depth + 1)}`).join(', ')} }`;
 }
 
 let nodeDescriber: ((node: unknown) => string | null) | null = null;
@@ -135,8 +135,8 @@ export function describeNode(node: unknown): string {
     getAttribute?: (name: string) => string | null;
     textContent?: string | null;
   };
-  if (n.nodeType === 9) return "document";
-  if (n.nodeType !== 1 || typeof n.localName !== "string") return n.nodeType === 3 ? "#text" : "node";
+  if (n.nodeType === 9) return 'document';
+  if (n.nodeType !== 1 || typeof n.localName !== 'string') return n.nodeType === 3 ? '#text' : 'node';
   if (nodeDescriber !== null) {
     try {
       const described = nodeDescriber(node);
@@ -146,15 +146,15 @@ export function describeNode(node: unknown): string {
     }
   }
   // The page's roots: their text is the whole page.
-  if (n.localName === "body" || n.localName === "html") return `<${n.localName}>`;
+  if (n.localName === 'body' || n.localName === 'html') return `<${n.localName}>`;
   // Not ids: libraries generate them (`react-aria-_r_2_`, `base-ui-_r_0_`).
   const label =
-    n.getAttribute?.("aria-label") ||
-    n.textContent?.trim().replace(/\s+/g, " ") ||
-    n.getAttribute?.("placeholder") ||
-    n.getAttribute?.("name") ||
-    "";
-  return label === "" ? `<${n.localName}>` : `<${n.localName} ${quote(label)}>`;
+    n.getAttribute?.('aria-label') ||
+    n.textContent?.trim().replace(/\s+/g, ' ') ||
+    n.getAttribute?.('placeholder') ||
+    n.getAttribute?.('name') ||
+    '';
+  return label === '' ? `<${n.localName}>` : `<${n.localName} ${quote(label)}>`;
 }
 
 /** A short JSON string: names and labels in descriptions stay under ~40 characters. */
@@ -171,7 +171,7 @@ interface FailureMessage {
   contexts: Record<string, Record<string, unknown>>;
 }
 
-export const FAILURE_CHANNEL = "sentry-tests:failure";
+export const FAILURE_CHANNEL = 'sentry-tests:failure';
 
 let failureSnapshot: ((body: unknown) => string) | null = null;
 
@@ -200,8 +200,8 @@ export function subscribeTestFailures(getDocument: () => unknown): () => void {
     if (failureSnapshot === null || document.body == null) return;
     try {
       m.attachments.push({
-        filename: "accessibility-snapshot.txt",
-        contentType: "text/plain",
+        filename: 'accessibility-snapshot.txt',
+        contentType: 'text/plain',
         data: failureSnapshot(document.body),
       });
     } catch {

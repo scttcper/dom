@@ -1,77 +1,11 @@
 {
-  "name": "@ctrl/dom",
+  "name": "ctrl-dom-monorepo",
   "private": true,
-  "description": "A fast DOM for testing React components: a drop-in replacement for jsdom and happy-dom, with Testing Library, user-event and jest-dom built in.",
-  "keywords": [
-    "dom",
-    "jsdom",
-    "happy-dom",
-    "testing",
-    "react",
-    "testing-library",
-    "user-event",
-    "jest-dom",
-    "vitest",
-    "jest"
-  ],
-  "license": "MIT",
-  "homepage": "https://github.com/scttcper/dom#readme",
-  "bugs": {
-    "url": "https://github.com/scttcper/dom/issues"
-  },
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/scttcper/dom.git"
-  },
-  "author": "Scott Cooper <scttcper@gmail.com>",
   "type": "module",
-  "exports": {
-    ".": "./packages/dom/src/index.ts",
-    "./internal": "./packages/dom/src/internal.ts",
-    "./aria": "./packages/aria/src/index.ts",
-    "./aria/internal": "./packages/aria/src/internal.ts",
-    "./testing-library": {
-      "types": "./packages/testing-library/types/index.d.ts",
-      "default": "./packages/testing-library/src/index.ts"
-    },
-    "./testing-library/agent": {
-      "types": "./packages/testing-library/types/agent.d.ts",
-      "default": "./packages/testing-library/src/agent.ts"
-    },
-    "./react": "./packages/react/src/index.ts",
-    "./react/pure": "./packages/react/src/pure.ts",
-    "./react/dont-cleanup-after-each": "./packages/react/src/dont-cleanup-after-each.ts",
-    "./user-event": "./packages/user-event/src/index.ts",
-    "./jest-dom": {
-      "types": "./packages/jest-dom/types/index.d.ts",
-      "default": "./packages/jest-dom/src/index.ts"
-    },
-    "./jest-dom/matchers": {
-      "types": "./packages/jest-dom/types/matchers-standalone.d.ts",
-      "default": "./packages/jest-dom/src/matchers.ts"
-    },
-    "./jest-dom/vitest": {
-      "types": "./packages/jest-dom/types/vitest.d.ts",
-      "default": "./packages/jest-dom/src/vitest.ts"
-    },
-    "./jest-dom/jest-globals": {
-      "types": "./packages/jest-dom/types/jest-globals.d.ts",
-      "default": "./packages/jest-dom/src/jest-globals.ts"
-    },
-    "./vitest-environment": "./packages/vitest-environment/src/index.ts",
-    "./vitest-environment/failure-snapshot": "./packages/vitest-environment/src/failure-snapshot.ts",
-    "./vitest-environment/jsx-runtime": "./packages/vitest-environment/src/jsx-runtime.ts",
-    "./vitest-environment/jsx-dev-runtime": "./packages/vitest-environment/src/jsx-dev-runtime.ts",
-    "./vitest-environment/shared-workers": "./packages/vitest-environment/src/shared-workers.ts",
-    "./vitest": "./packages/vitest-environment/src/plugin.ts",
-    "./register": "./packages/register/src/index.ts",
-    "./register/pure": "./packages/register/src/pure.ts",
-    "./package.json": "./package.json"
-  },
-  "packageManager": "pnpm@12.25.1",
   "engines": {
     "node": ">=26"
   },
+  "packageManager": "pnpm@12.25.1",
   "scripts": {
     "test": "vitest run",
     "test:watch": "vitest",
@@ -79,12 +13,12 @@
     "test:release": "node --test tools/release/release.test.ts",
     "typecheck": "tsrs -p tsconfig.json",
     "lint": "oxlint",
-    "lint:pkg": "publint --strict release/ctrl-dom && publint --strict release/dom-jest-environment && publint --strict release/sentry-tests && attw --pack release/ctrl-dom --profile node16 --ignore-rules cjs-resolves-to-esm && attw --pack release/dom-jest-environment --profile node16 --ignore-rules cjs-resolves-to-esm && attw --pack release/sentry-tests --profile node16 --ignore-rules cjs-resolves-to-esm",
+    "lint:pkg": "node tests/pack/src/run.ts --no-build --lint-only",
     "knip": "knip",
     "fmt": "oxfmt",
     "fmt:check": "oxfmt --check",
     "bench": "pnpm --filter ./bench run bench",
-    "build": "tsdown && node scripts/release.ts",
+    "build": "tsdown",
     "docs:compat": "node scripts/compat-doc.ts",
     "docs:spec": "node scripts/spec-coverage.ts",
     "bench:compare": "node bench/compare.ts",
@@ -100,6 +34,7 @@
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "^0.18.5",
+    "@ctrl/dom": "workspace:*",
     "@types/node": "26.6.11",
     "jsdom": "31.0.1",
     "knip": "^6.49.0",

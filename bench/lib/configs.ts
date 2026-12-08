@@ -12,7 +12,7 @@
 // Nothing here statically imports a DOM or testing library: a worker must install the DOM
 // globals before React / testing-library modules evaluate, and startup workloads time imports.
 
-import { installDistResolution } from "./dist-hooks.ts";
+import { installDistResolution } from './dist-hooks.ts';
 
 /**
  * The host's clock. The ctrl-dom environment replaces `globalThis.performance` with its virtual
@@ -22,34 +22,34 @@ import { installDistResolution } from "./dist-hooks.ts";
 export const hostNow: () => number = performance.now.bind(performance);
 
 export const CONFIGS = [
-  "jsdom",
-  "happy-dom",
-  "ctrl-dom",
-  "ctrl-dom-full",
-  "ctrl-dom-dist",
-  "ctrl-dom-full-dist",
+  'jsdom',
+  'happy-dom',
+  'ctrl-dom',
+  'ctrl-dom-full',
+  'ctrl-dom-dist',
+  'ctrl-dom-full-dist',
 ] as const;
 export type ConfigName = (typeof CONFIGS)[number];
 
 /** Configurations run by default for non-startup workloads. */
-export const DEFAULT_CONFIGS: ConfigName[] = ["jsdom", "happy-dom", "ctrl-dom", "ctrl-dom-full"];
+export const DEFAULT_CONFIGS: ConfigName[] = ['jsdom', 'happy-dom', 'ctrl-dom', 'ctrl-dom-full'];
 /** For DOM-only workloads the testing-library stack is irrelevant: ctrl-dom-full === ctrl-dom. */
-export const DOM_CONFIGS: ConfigName[] = ["jsdom", "happy-dom", "ctrl-dom"];
+export const DOM_CONFIGS: ConfigName[] = ['jsdom', 'happy-dom', 'ctrl-dom'];
 
 export function isConfig(name: string): name is ConfigName {
   return (CONFIGS as readonly string[]).includes(name);
 }
 
-const isCtrlDom = (c: ConfigName) => c.startsWith("ctrl-dom");
-const isFullStack = (c: ConfigName) => c === "ctrl-dom-full" || c === "ctrl-dom-full-dist";
-const isDist = (c: ConfigName) => c.endsWith("-dist");
+const isCtrlDom = (c: ConfigName) => c.startsWith('ctrl-dom');
+const isFullStack = (c: ConfigName) => c === 'ctrl-dom-full' || c === 'ctrl-dom-full-dist';
+const isDist = (c: ConfigName) => c.endsWith('-dist');
 
 /** Loose handle on whichever implementation a config loaded. DOM types are intentionally `any`. */
 export interface Env {
   config: ConfigName;
   window: any;
   document: any;
-  React: typeof import("react");
+  React: typeof import('react');
   createRoot: (container: any) => any;
   act: (cb: () => unknown) => Promise<void>;
   /** @testing-library/dom or @ctrl/dom/testing-library */
@@ -73,9 +73,9 @@ export interface StartupTimings {
 
 /** Module specifier of the DOM implementation itself (for import timing). */
 export function domSpecifier(c: ConfigName): string {
-  if (c === "jsdom") return "jsdom";
-  if (c === "happy-dom") return "happy-dom";
-  return "@ctrl/dom";
+  if (c === 'jsdom') return 'jsdom';
+  if (c === 'happy-dom') return 'happy-dom';
+  return '@ctrl/dom';
 }
 
 let vitestRuntime: any = null;
@@ -92,7 +92,7 @@ export function dynamicImport(specifier: string): Promise<any> {
  */
 export async function prepare(c: ConfigName): Promise<void> {
   if (isDist(c)) installDistResolution();
-  if (!isCtrlDom(c)) vitestRuntime = await import("vitest/runtime");
+  if (!isCtrlDom(c)) vitestRuntime = await import('vitest/runtime');
 }
 
 /**
@@ -116,9 +116,9 @@ export async function installDom(c: ConfigName): Promise<StartupTimings> {
 }
 
 async function installCtrlDom(): Promise<string> {
-  const env = (await dynamicImport("@ctrl/dom/vitest-environment")).default;
+  const env = (await dynamicImport('@ctrl/dom/vitest-environment')).default;
   await env.setup(globalThis, {});
-  return "@ctrl/dom/vitest-environment";
+  return '@ctrl/dom/vitest-environment';
 }
 
 /** Install the DOM and load React + the configuration's testing-library stack. */
@@ -126,14 +126,14 @@ export async function loadEnv(c: ConfigName): Promise<Env> {
   await prepare(c);
   const { setupPath } = await installDom(c);
   (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
-  const React = await import("react");
-  const { createRoot } = await import("react-dom/client");
+  const React = await import('react');
+  const { createRoot } = await import('react-dom/client');
   const full = isFullStack(c);
   const [dom, rtl, ue, matchers] = await Promise.all([
-    import(full ? "@ctrl/dom/testing-library" : "@testing-library/dom"),
-    import(full ? "@ctrl/dom/react" : "@testing-library/react"),
-    import(full ? "@ctrl/dom/user-event" : "@testing-library/user-event"),
-    import(full ? "@ctrl/dom/jest-dom/matchers" : "@testing-library/jest-dom/matchers"),
+    import(full ? '@ctrl/dom/testing-library' : '@testing-library/dom'),
+    import(full ? '@ctrl/dom/react' : '@testing-library/react'),
+    import(full ? '@ctrl/dom/user-event' : '@testing-library/user-event'),
+    import(full ? '@ctrl/dom/jest-dom/matchers' : '@testing-library/jest-dom/matchers'),
   ]);
   const g = globalThis as any;
   return {
@@ -157,7 +157,7 @@ export async function loadEnv(c: ConfigName): Promise<Env> {
  */
 const matcherContext = {
   isNot: false,
-  promise: "",
+  promise: '',
   equals: (a: unknown, b: unknown) => Object.is(a, b) || JSON.stringify(a) === JSON.stringify(b),
   utils: {
     matcherHint: (name: string) => name,
@@ -165,7 +165,7 @@ const matcherContext = {
     printExpected: (v: unknown) => String(v),
     printWithType: (_n: string, v: unknown) => String(v),
     stringify: (v: unknown) => String(v),
-    diff: () => "",
+    diff: () => '',
     RECEIVED_COLOR: (s: string) => s,
     EXPECTED_COLOR: (s: string) => s,
     INVERTED_COLOR: (s: string) => s,
@@ -176,7 +176,7 @@ const matcherContext = {
 
 export function expectMatcher(env: Env, name: string, received: unknown, ...args: unknown[]): void {
   const fn = env.matchers[name];
-  if (typeof fn !== "function") throw new Error(`jest-dom matcher ${name} is missing`);
+  if (typeof fn !== 'function') throw new Error(`jest-dom matcher ${name} is missing`);
   const result = fn.call(matcherContext, received, ...args);
   if (!result.pass) throw new Error(`${name} failed: ${result.message()}`);
 }

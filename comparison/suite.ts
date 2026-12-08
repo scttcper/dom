@@ -10,25 +10,25 @@
 //   node comparison/suite.ts [--contenders jsdom,ctrl-dom] [--samples 3] [--files 100] [--workers 4]
 //                            [--pool vmForks|vmThreads|threads]
 
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { createRequire } from "node:module";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
-import { parseArgs } from "node:util";
-import { selectContenders, type Contender } from "./contenders/index.ts";
-import { generate } from "./lib/suite-files.ts";
-import { runInfo } from "./lib/run-info.ts";
-import { interleave, median, run, spread, type Spread } from "./lib/spawn.ts";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
+import { selectContenders, type Contender } from './contenders/index.ts';
+import { generate } from './lib/suite-files.ts';
+import { runInfo } from './lib/run-info.ts';
+import { interleave, median, run, spread, type Spread } from './lib/spawn.ts';
 
-const here = fileURLToPath(new URL(".", import.meta.url));
-const vitestBin = join(dirname(createRequire(import.meta.url).resolve("vitest/package.json")), "vitest.mjs");
+const here = fileURLToPath(new URL('.', import.meta.url));
+const vitestBin = join(dirname(createRequire(import.meta.url).resolve('vitest/package.json')), 'vitest.mjs');
 
-const POOLS = ["vmForks", "vmThreads", "threads"] as const;
+const POOLS = ['vmForks', 'vmThreads', 'threads'] as const;
 type Pool = (typeof POOLS)[number];
 
 /** Where a pool's results go: the report reads suite.json and suite-vm.json. */
 const resultsFile = (pool: Pool | undefined): string =>
-  pool === undefined ? "suite.json" : pool === "vmForks" ? "suite-vm.json" : `suite-${pool}.json`;
+  pool === undefined ? 'suite.json' : pool === 'vmForks' ? 'suite-vm.json' : `suite-${pool}.json`;
 
 export interface SuiteResult {
   wallMs: Spread;
@@ -39,8 +39,8 @@ export interface SuiteResult {
 }
 
 const lines = (path: string) =>
-  readFileSync(path, "utf8")
-    .split("\n")
+  readFileSync(path, 'utf8')
+    .split('\n')
     .filter(Boolean)
     .map((l) => JSON.parse(l));
 
@@ -58,12 +58,12 @@ export async function suite(
     for (const c of interleave(contenders, s)) {
       const diagnostics = `${tmp}${c.id}-${s}-diagnostics.jsonl`;
       const memory = `${tmp}${c.id}-${s}-memory.jsonl`;
-      writeFileSync(diagnostics, "");
-      writeFileSync(memory, "");
-      const pool = options.pool === undefined ? [] : ["--pool", options.pool];
+      writeFileSync(diagnostics, '');
+      writeFileSync(memory, '');
+      const pool = options.pool === undefined ? [] : ['--pool', options.pool];
       const exit = await run(
         process.execPath,
-        [vitestBin, "run", "--config", `${here}suite.config.ts`, "--project", c.id, ...pool],
+        [vitestBin, 'run', '--config', `${here}suite.config.ts`, '--project', c.id, ...pool],
         {
           cwd: here,
           env: {
@@ -71,16 +71,16 @@ export async function suite(
             COMPARE_DIAGNOSTICS_FILE: diagnostics,
             COMPARE_MEMORY_FILE: memory,
             COMPARE_WORKERS: String(options.workers),
-            CI: "1",
+            CI: '1',
           },
           timeoutMs: 600_000,
         },
       );
       const files = lines(diagnostics);
-      const failed = files.filter((f) => f.state !== "passed");
+      const failed = files.filter((f) => f.state !== 'passed');
       if (exit.code !== 0 || files.length !== options.files || failed.length > 0) {
         throw new Error(
-          `suite ${c.id}: exit ${exit.code}, ${files.length}/${options.files} files, ${failed.length} failed\n${(exit.stdout + exit.stderr).trim().split("\n").slice(-20).join("\n")}`,
+          `suite ${c.id}: exit ${exit.code}, ${files.length}/${options.files} files, ${failed.length} failed\n${(exit.stdout + exit.stderr).trim().split('\n').slice(-20).join('\n')}`,
         );
       }
       const r = raw.get(c.id)!;
@@ -88,7 +88,7 @@ export async function suite(
       r.setup.push(files.reduce((sum, f) => sum + f.environmentSetupMs, 0) / files.length);
       r.rss.push(median(lines(memory).map((m) => m.rssMB)));
       process.stderr.write(
-        `suite${options.pool ? ` (${options.pool})` : ""}: ${c.id} sample ${s + 1}/${options.samples}: ${(exit.wallMs / 1000).toFixed(2)} s\n`,
+        `suite${options.pool ? ` (${options.pool})` : ''}: ${c.id} sample ${s + 1}/${options.samples}: ${(exit.wallMs / 1000).toFixed(2)} s\n`,
       );
     }
   }
@@ -108,15 +108,15 @@ export async function suite(
 if (import.meta.main) {
   const { values } = parseArgs({
     options: {
-      contenders: { type: "string" },
-      samples: { type: "string", default: "3" },
-      files: { type: "string", default: "100" },
-      workers: { type: "string", default: "4" },
-      pool: { type: "string" },
+      contenders: { type: 'string' },
+      samples: { type: 'string', default: '3' },
+      files: { type: 'string', default: '100' },
+      workers: { type: 'string', default: '4' },
+      pool: { type: 'string' },
     },
   });
   if (values.pool !== undefined && !POOLS.includes(values.pool as Pool)) {
-    throw new Error(`--pool: one of ${POOLS.join(", ")}`);
+    throw new Error(`--pool: one of ${POOLS.join(', ')}`);
   }
   const contenders = selectContenders(values.contenders);
   for (const c of contenders) c.check?.();
@@ -127,7 +127,7 @@ if (import.meta.main) {
     workers: Number(values.workers),
     pool,
   });
-  const { results } = JSON.parse(readFileSync(`${here}results/${resultsFile(pool)}`, "utf8")) as {
+  const { results } = JSON.parse(readFileSync(`${here}results/${resultsFile(pool)}`, 'utf8')) as {
     results: Record<string, SuiteResult>;
   };
   const s = (ms: number) => `${(ms / 1000).toFixed(2)} s`;

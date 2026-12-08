@@ -9,16 +9,16 @@
 // HTMLSlotElement (html agent) implements assignedNodes()/assignedElements()/assign() on top of
 // the exported functions; `Element.assignedSlot` / `Text.assignedSlot` use `findSlot`.
 
-import { ELEMENT_NODE, F_HAS_SHADOW, F_SHADOW_ROOT, HTML_NS, TEXT_NODE } from "./constants.ts";
-import type { NodeImpl } from "./NodeImpl.ts";
-import type { Element } from "./Element.ts";
-import type { ShadowRoot } from "./ShadowRoot.ts";
-import type { Document } from "./Document.ts";
-import { attr } from "./attributes.ts";
-import { nextInTree, treeRoot } from "./traverse.ts";
-import { T } from "./tags.ts";
-import { signalSlotChange } from "../observers/queue.ts";
-import { $host, $impl, $shadowRoot, $shadowSeen } from "../keys.ts";
+import { ELEMENT_NODE, F_HAS_SHADOW, F_SHADOW_ROOT, HTML_NS, TEXT_NODE } from './constants.ts';
+import type { NodeImpl } from './NodeImpl.ts';
+import type { Element } from './Element.ts';
+import type { ShadowRoot } from './ShadowRoot.ts';
+import type { Document } from './Document.ts';
+import { attr } from './attributes.ts';
+import { nextInTree, treeRoot } from './traverse.ts';
+import { T } from './tags.ts';
+import { signalSlotChange } from '../observers/queue.ts';
+import { $host, $impl, $shadowRoot, $shadowSeen } from '../keys.ts';
 
 /** A shadow root was attached to an element of `doc`: slot bookkeeping is on for it from now on. */
 export function _shadowRootAttached(doc: Document): void {
@@ -63,12 +63,12 @@ function shadowOf(host: NodeImpl): ShadowRoot | null {
 
 /** https://dom.spec.whatwg.org/#slot-name */
 function slotName(slot: NodeImpl): string {
-  return attr(slot, "name") ?? "";
+  return attr(slot, 'name') ?? '';
 }
 
 /** https://dom.spec.whatwg.org/#slotable-name */
 function slottableName(n: NodeImpl): string {
-  return n.type === ELEMENT_NODE ? (attr(n, "slot") ?? "") : "";
+  return n.type === ELEMENT_NODE ? (attr(n, 'slot') ?? '') : '';
 }
 
 /** https://dom.spec.whatwg.org/#find-a-slot */
@@ -77,9 +77,9 @@ export function findSlot(slottable: NodeImpl, open: boolean): NodeImpl | null {
   if (parent === null) return null;
   const shadow = shadowOf(parent);
   if (shadow === null) return null;
-  if (open && shadow.mode !== "open") return null;
+  if (open && shadow.mode !== 'open') return null;
   const root = shadow[$impl];
-  if (shadow.slotAssignment === "manual") {
+  if (shadow.slotAssignment === 'manual') {
     const slot = manualSlotOf.get(slottable)?.slot.deref();
     return slot !== undefined && treeRoot(slot) === root ? slot : null;
   }
@@ -97,7 +97,7 @@ export function findSlottables(slot: NodeImpl): NodeImpl[] {
   if ((root.flags & F_SHADOW_ROOT) === 0) return result;
   const shadow = root.node as ShadowRoot;
   const host = shadow[$host]![$impl];
-  if (shadow.slotAssignment === "manual") {
+  if (shadow.slotAssignment === 'manual') {
     const manual = manuallyAssignedOf.get(slot);
     if (manual !== undefined) {
       for (const assignment of manual) {
@@ -191,7 +191,7 @@ export function assignASlot(slottable: NodeImpl): void {
 /** Assign a slottable just appended as the host's last child; false when the full algorithm must run. */
 function assignAppended(slottable: NodeImpl, shadow: ShadowRoot): boolean {
   // Already assigned: an earlier node of the same inserted fragment recomputed this slot.
-  if (shadow.slotAssignment === "manual" || assignedSlotOf.has(slottable)) return false;
+  if (shadow.slotAssignment === 'manual' || assignedSlotOf.has(slottable)) return false;
   const slot = findSlot(slottable, false);
   if (slot === null) return true;
   const old = assignedNodesOf.get(slot);
@@ -268,12 +268,12 @@ export function slotsAttributeChanged(
   oldValue: string | null,
   value: string | null,
 ): void {
-  if (localName === "name" && isSlot(el)) {
-    if ((oldValue ?? "") === (value ?? "")) return;
+  if (localName === 'name' && isSlot(el)) {
+    if ((oldValue ?? '') === (value ?? '')) return;
     const root = treeRoot(el);
     if ((root.flags & F_SHADOW_ROOT) !== 0) assignSlottablesForTree(root);
-  } else if (localName === "slot") {
-    if ((oldValue ?? "") === (value ?? "")) return;
+  } else if (localName === 'slot') {
+    if ((oldValue ?? '') === (value ?? '')) return;
     const slot = assignedSlotOf.get(el);
     if (slot !== undefined) assignSlottables(slot);
     assignASlot(el);
@@ -293,7 +293,7 @@ export function openAssignedSlot(n: NodeImpl): NodeImpl | null {
   const host = n.parent;
   if (host === null || (host.flags & F_HAS_SHADOW) === 0) return null;
   const shadow = (host.node as unknown as { [$shadowRoot]?: { mode?: string } | null })[$shadowRoot];
-  return shadow != null && shadow.mode === "open" ? slot : null;
+  return shadow != null && shadow.mode === 'open' ? slot : null;
 }
 
 /** https://html.spec.whatwg.org/#dom-slot-assignednodes */

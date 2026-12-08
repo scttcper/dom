@@ -9,6 +9,7 @@
     "packages/*/scripts",
     "packages/*/tsdown.config.ts",
     "packages/*/vitest.config.ts",
+    "packages/dom/test/*/vitest.config.ts",
     "bench",
     "comparison",
     "tests/*/src",
@@ -16,5 +17,6 @@
     "tests/compat/*.ts",
     "downstream/*.ts",
     "downstream/*/*.ts"
-  ]
+  ],
+  "exclude": ["packages/dom/test/register/fixtures"]
 }

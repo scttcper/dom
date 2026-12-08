@@ -11,12 +11,12 @@
 //   A dispatch pushes its structs at the top and pops them when done, so nested
 //   (re-entrant) dispatches stack naturally and steady-state dispatch allocates nothing.
 
-import { clockNow } from "../window/clock.ts";
-import { argumentsRequired, exposeConstants, exposeMembers, setToStringTag } from "../webidl-runtime.ts";
-import type { EventInit } from "../webidl.ts";
-import type { EventTarget } from "./EventTarget.ts";
-import { toDOMString } from "../webidl-convert.ts";
-import { $globalObject } from "../keys.ts";
+import { clockNow } from '../window/clock.ts';
+import { argumentsRequired, exposeConstants, exposeMembers, setToStringTag } from '../webidl-runtime.ts';
+import type { EventInit } from '../webidl.ts';
+import type { EventTarget } from './EventTarget.ts';
+import { toDOMString } from '../webidl-convert.ts';
+import { $globalObject } from '../keys.ts';
 
 export const NONE = 0;
 export const CAPTURING_PHASE = 1;
@@ -190,7 +190,7 @@ export class Event {
   }
 
   static {
-    eventStateOf = (event) => (typeof event === "object" && event !== null && #s in event ? event.#s : null);
+    eventStateOf = (event) => (typeof event === 'object' && event !== null && #s in event ? event.#s : null);
   }
 
   /** https://dom.spec.whatwg.org/#dom-event-event */
@@ -203,10 +203,10 @@ export class Event {
       throw new TypeError(`Failed to construct '${new.target.name}': 1 argument required, but only 0 present.`);
     }
     // WebIDL converts arguments in order: the type before the dictionary members.
-    const typeString = typeof type === "string" ? type : toDOMString(type);
+    const typeString = typeof type === 'string' ? type : toDOMString(type);
     let flags = EF_INITIALIZED;
     if (eventInitDict !== undefined && eventInitDict !== null) {
-      if (typeof eventInitDict !== "object" && typeof eventInitDict !== "function") {
+      if (typeof eventInitDict !== 'object' && typeof eventInitDict !== 'function') {
         throw new TypeError(
           `Failed to construct '${new.target.name}': The provided value is not of type '${new.target.name}Init'.`,
         );
@@ -351,9 +351,9 @@ export class Event {
 
   /** https://dom.spec.whatwg.org/#dom-event-initevent */
   initEvent(type: string, bubbles = false, cancelable = false): void {
-    if (type === undefined && arguments.length === 0) argumentsRequired("initEvent", "Event", 1, 0);
+    if (type === undefined && arguments.length === 0) argumentsRequired('initEvent', 'Event', 1, 0);
     if ((this.#s.flags & EF_DISPATCH) !== 0) return;
-    initializeEvent(this, typeof type === "string" ? type : toDOMString(type), !!bubbles, !!cancelable);
+    initializeEvent(this, typeof type === 'string' ? type : toDOMString(type), !!bubbles, !!cancelable);
   }
 }
 

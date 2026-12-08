@@ -12,14 +12,14 @@
 // Observer depth ordering and the loop error are simplified: a run delivers every active
 // observation, and after 32 consecutive delivering runs the chain stops until the next observe().
 
-import type { Document } from "../nodes/Document.ts";
-import type { Element } from "../nodes/Element.ts";
-import { type ResizeObserver, resizeObserverHooks } from "../window/observers.ts";
-import { DOMRectReadOnly } from "../window/geometry.ts";
-import { reportException } from "../events/report.ts";
-import { $callback, $devicePixelRatio, $impl, $window } from "../keys.ts";
-import { boxOf, layoutOn, setRelayoutListener } from "./layout.ts";
-import type { Window } from "../window/Window.ts";
+import type { Document } from '../nodes/Document.ts';
+import type { Element } from '../nodes/Element.ts';
+import { type ResizeObserver, resizeObserverHooks } from '../window/observers.ts';
+import { DOMRectReadOnly } from '../window/geometry.ts';
+import { reportException } from '../events/report.ts';
+import { $callback, $devicePixelRatio, $impl, $window } from '../keys.ts';
+import { boxOf, layoutOn, setRelayoutListener } from './layout.ts';
+import type { Window } from '../window/Window.ts';
 
 /** https://drafts.csswg.org/resize-observer/#resizeobserversize */
 export class ResizeObserverSize {
@@ -30,7 +30,7 @@ export class ResizeObserverSize {
     this.blockSize = blockSize;
   }
   get [Symbol.toStringTag](): string {
-    return "ResizeObserverSize";
+    return 'ResizeObserverSize';
   }
 }
 
@@ -57,7 +57,7 @@ export class ResizeObserverEntry {
     this.devicePixelContentBoxSize = Object.freeze([device]);
   }
   get [Symbol.toStringTag](): string {
-    return "ResizeObserverEntry";
+    return 'ResizeObserverEntry';
   }
 }
 
@@ -183,10 +183,10 @@ function changedEntry(o: Observation, target: Element): ResizeObserverEntry | nu
   const deviceHeight = Math.round(contentHeight * dpr);
   let inline = contentWidth;
   let block = contentHeight;
-  if (o.box === "border-box") {
+  if (o.box === 'border-box') {
     inline = borderWidth;
     block = borderHeight;
-  } else if (o.box === "device-pixel-content-box") {
+  } else if (o.box === 'device-pixel-content-box') {
     inline = deviceWidth;
     block = deviceHeight;
   }

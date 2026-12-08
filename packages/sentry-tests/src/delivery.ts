@@ -1,9 +1,9 @@
 // Sends what the reporters build without holding up the run: envelopes go out as each test file
 // finishes, a few at a time, and the end of the run waits for the rest and prints one line.
 
-import type { Envelope, Target } from "./envelope.ts";
-import type { ResolvedOptions } from "./options.ts";
-import type { BuiltReport } from "./report.ts";
+import type { Envelope, Target } from './envelope.ts';
+import type { ResolvedOptions } from './options.ts';
+import type { BuiltReport } from './report.ts';
 
 const CONCURRENCY = 6;
 
@@ -38,9 +38,9 @@ export class Delivery {
     this.#totals = { traces: 0, failures: 0, flaky: 0 };
     this.#errors.clear();
     if (traces + failures + flaky === 0) return null;
-    const what = [plural(traces, "trace"), plural(failures, "failed test"), plural(flaky, "flaky test")].join(", ");
-    const where = this.#options.targets.map((t) => t.label).join(" and ");
-    const problems = errors.length > 0 ? `; not delivered: ${errors.join("; ")}` : "";
+    const what = [plural(traces, 'trace'), plural(failures, 'failed test'), plural(flaky, 'flaky test')].join(', ');
+    const where = this.#options.targets.map((t) => t.label).join(' and ');
+    const problems = errors.length > 0 ? `; not delivered: ${errors.join('; ')}` : '';
     return `@ctrl/sentry-tests: ${what} → ${where}${problems}`;
   }
 
@@ -59,5 +59,5 @@ export class Delivery {
 }
 
 function plural(n: number, noun: string): string {
-  return `${n} ${noun}${n === 1 ? "" : "s"}`;
+  return `${n} ${noun}${n === 1 ? '' : 's'}`;
 }

@@ -2,10 +2,10 @@
 // TypeScript sources named in package.json `exports`. Used by the "*-dist" bench configurations
 // so startup can be measured without Node's type stripping (packages' exports stay on src/).
 
-import { registerHooks } from "node:module";
-import { existsSync } from "node:fs";
-import { pathToFileURL } from "node:url";
-import { workspacePackages } from "../../scripts/packages.ts";
+import { registerHooks } from 'node:module';
+import { existsSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+import { workspacePackages } from '../../scripts/packages.ts';
 
 let installed = false;
 
@@ -25,7 +25,7 @@ export function installDistResolution(): void {
         }
         (process as { __ctrlDomDistResolutions?: number }).__ctrlDomDistResolutions =
           ((process as { __ctrlDomDistResolutions?: number }).__ctrlDomDistResolutions ?? 0) + 1;
-        return { url: pathToFileURL(dist).href, format: "module", shortCircuit: true };
+        return { url: pathToFileURL(dist).href, format: 'module', shortCircuit: true };
       }
       return nextResolve(specifier, context);
     },

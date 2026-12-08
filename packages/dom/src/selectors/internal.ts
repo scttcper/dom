@@ -9,9 +9,9 @@
 // sort by `specificity` (a packed number: compare numerically), and test candidates with
 // `matchesSelector(sel, el, pseudoElement?)`.
 
-import type { NodeImpl } from "../nodes/NodeImpl.ts";
-import { SelectorParser } from "./parser.ts";
-import { serializeSelectorList, withNamespaceContext, type NamespaceContext } from "./serialize.ts";
+import type { NodeImpl } from '../nodes/NodeImpl.ts';
+import { SelectorParser } from './parser.ts';
+import { serializeSelectorList, withNamespaceContext, type NamespaceContext } from './serialize.ts';
 import {
   ancestorHashes,
   attributeNamesIn,
@@ -34,13 +34,13 @@ import {
   setScope,
   subjectKey,
   unpackSpecificity,
-} from "./compile.ts";
-import { $cx, $info } from "../keys.ts";
+} from './compile.ts';
+import { $cx, $info } from '../keys.ts';
 
 export { KEY_NONE, KEY_ID, KEY_CLASS, KEY_TAG, unpackSpecificity };
-export { buildAncestorFilter, mayMatchAncestors } from "./filter.ts";
-export { beginStateDeps, endStateDeps, stateDepsHold, type StateDeps } from "./compile.ts";
-export { setHoverTarget, setActiveTarget } from "./state.ts";
+export { buildAncestorFilter, mayMatchAncestors } from './filter.ts';
+export { beginStateDeps, endStateDeps, stateDepsHold, type StateDeps } from './compile.ts';
+export { setHoverTarget, setActiveTarget } from './state.ts';
 
 /** One complex selector of a compiled list. */
 export class CompiledSelector {
@@ -87,7 +87,7 @@ export class CompiledSelector {
     if (fastClass !== undefined) {
       this.keyKind = KEY_CLASS;
       this.key = fastClass;
-      this.pseudoElement = "";
+      this.pseudoElement = '';
       this.volatile = fastVolatile === true;
       this.h0 = -1;
       this.h1 = -1;
@@ -169,28 +169,28 @@ CLASS_PSEUDO_VOLATILE_INFO.volatile = true;
  * false = covered by Document._version, matching `STABLE_PREDICATES` in compile.ts).
  */
 const FAST_PSEUDOS = new Map<string, boolean>([
-  ["hover", true],
-  ["focus", true],
-  ["focus-visible", true],
-  ["focus-within", true],
-  ["active", true],
-  ["checked", true],
-  ["indeterminate", true],
-  ["placeholder-shown", true],
-  ["valid", true],
-  ["invalid", true],
-  ["target", true],
-  ["disabled", false],
-  ["enabled", false],
-  ["required", false],
-  ["optional", false],
-  ["read-only", false],
-  ["read-write", false],
-  ["open", false],
-  ["default", false],
-  ["link", false],
-  ["any-link", false],
-  ["visited", false],
+  ['hover', true],
+  ['focus', true],
+  ['focus-visible', true],
+  ['focus-within', true],
+  ['active', true],
+  ['checked', true],
+  ['indeterminate', true],
+  ['placeholder-shown', true],
+  ['valid', true],
+  ['invalid', true],
+  ['target', true],
+  ['disabled', false],
+  ['enabled', false],
+  ['required', false],
+  ['optional', false],
+  ['read-only', false],
+  ['read-write', false],
+  ['open', false],
+  ['default', false],
+  ['link', false],
+  ['any-link', false],
+  ['visited', false],
 ]);
 
 /** Printable ASCII non-hex character: `\c` unescapes literally to `c` under CSS Syntax 3 §4.3.7. */
@@ -216,7 +216,7 @@ function compileFastClassSelector(text: string): CompiledSelectorList | undefine
   if (len < 2 || text.charCodeAt(0) !== 0x2e) return undefined;
   let i = 1;
   let segStart = 1;
-  let out = "";
+  let out = '';
   const c1 = text.charCodeAt(1);
   if (isPlainIdentStart(c1)) {
     i = 2;
@@ -231,7 +231,7 @@ function compileFastClassSelector(text: string): CompiledSelectorList | undefine
       i = 3;
     } else if (c2 === 0x5c) {
       if (len < 4 || !isAsciiNonHexEscape(text.charCodeAt(3))) return undefined;
-      out = "-";
+      out = '-';
       segStart = 3;
       i = 4;
     } else {
@@ -330,9 +330,9 @@ export function compileSelectorList(text: string, options?: CompileOptions): Com
       const ns = options.namespaces;
       info.resolve = (prefix) => (ns.has(prefix) ? ns.get(prefix)! : undefined);
     }
-    if (options !== undefined && "defaultNamespace" in options) info.defaultNs = options.defaultNamespace;
+    if (options !== undefined && 'defaultNamespace' in options) info.defaultNs = options.defaultNamespace;
     const cx = compileComplex(ast.items[i], info);
-    if (info.error !== "") {
+    if (info.error !== '') {
       if (options === undefined) cacheCompiledList(text, null);
       return null;
     }
@@ -355,7 +355,7 @@ export function isSupportedSelector(text: string): boolean {
   for (let i = 0; i < ast.items.length; i++) {
     const info = new CompileInfo();
     compileComplex(ast.items[i], info);
-    if (info.error !== "" || info.forgivingDropped) return false;
+    if (info.error !== '' || info.forgivingDropped) return false;
   }
   return true;
 }
@@ -394,7 +394,7 @@ export function matchesSelector(
   options?: MatchOptions,
 ): boolean {
   const want =
-    pseudoElement === undefined || pseudoElement === null || pseudoElement === "" ? "" : normalizePseudo(pseudoElement);
+    pseudoElement === undefined || pseudoElement === null || pseudoElement === '' ? '' : normalizePseudo(pseudoElement);
   if (sel.pseudoElement !== want) return false;
   const prevScope = setScope(options?.scope ?? null);
   const prevHost = options?.shadowHost !== undefined ? setHostContext(options.shadowHost) : null;

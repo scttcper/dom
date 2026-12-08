@@ -7,10 +7,10 @@
  * Spec: CSSOM View — https://drafts.csswg.org/cssom-view/#dom-element-getboundingclientrect
  * Deviation: docs/deviations.md "Layout" row.
  */
-import { act, render, screen } from "@testing-library/react";
-import { useVirtualizer } from "@tanstack/react-virtual";
-import { useRef } from "react";
-import { describe, expect, test } from "vitest";
+import { act, render, screen } from '@testing-library/react';
+import { useVirtualizer } from '@tanstack/react-virtual';
+import { useRef } from 'react';
+import { describe, expect, test } from 'vitest';
 
 function List() {
   const parentRef = useRef<HTMLDivElement>(null);
@@ -21,10 +21,10 @@ function List() {
     overscan: 2,
   });
   return (
-    <div ref={parentRef} data-testid="scroller" style={{ height: 400, overflow: "auto" }}>
-      <div style={{ height: v.getTotalSize(), position: "relative" }}>
+    <div ref={parentRef} data-testid="scroller" style={{ height: 400, overflow: 'auto' }}>
+      <div style={{ height: v.getTotalSize(), position: 'relative' }}>
         {v.getVirtualItems().map((item) => (
-          <div key={item.key} role="row" style={{ position: "absolute", top: item.start, height: 35 }}>
+          <div key={item.key} role="row" style={{ position: 'absolute', top: item.start, height: 35 }}>
             Row {item.index}
           </div>
         ))}
@@ -33,10 +33,10 @@ function List() {
   );
 }
 
-describe("layout: none — geometry stays zero (https://drafts.csswg.org/cssom-view/)", () => {
-  test("the virtualizer measures a 0px scroll element and renders only the overscan rows", () => {
+describe('layout: none — geometry stays zero (https://drafts.csswg.org/cssom-view/)', () => {
+  test('the virtualizer measures a 0px scroll element and renders only the overscan rows', () => {
     render(<List />);
-    const scroller = screen.getByTestId("scroller");
+    const scroller = screen.getByTestId('scroller');
     expect([scroller.offsetHeight, scroller.clientHeight, scroller.scrollHeight]).toEqual([0, 0, 0]);
     expect(scroller.getBoundingClientRect().toJSON()).toEqual({
       x: 0,
@@ -48,14 +48,14 @@ describe("layout: none — geometry stays zero (https://drafts.csswg.org/cssom-v
       bottom: 0,
       left: 0,
     });
-    expect(screen.queryAllByRole("row").length).toBeLessThanOrEqual(3);
+    expect(screen.queryAllByRole('row').length).toBeLessThanOrEqual(3);
   });
 
-  test("scrollTop is stored as assigned (no maximum, no scroll event)", () => {
+  test('scrollTop is stored as assigned (no maximum, no scroll event)', () => {
     render(<List />);
-    const scroller = screen.getByTestId("scroller");
+    const scroller = screen.getByTestId('scroller');
     let events = 0;
-    scroller.addEventListener("scroll", () => events++);
+    scroller.addEventListener('scroll', () => events++);
     act(() => {
       scroller.scrollTop = 1e9;
     });

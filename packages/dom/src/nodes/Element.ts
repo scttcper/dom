@@ -1,11 +1,11 @@
 // https://dom.spec.whatwg.org/#interface-element
 
-import { ELEMENT_NODE, F_CLASS_ATTR, F_CUSTOM, F_HAS_SHADOW, F_HTML, HTML_NS } from "./constants.ts";
-import type { Document } from "./Document.ts";
-import { htmlUppercasedQualifiedName, Node } from "./Node.ts";
-import type { NodeImpl } from "./NodeImpl.ts";
-import { T, TABLE_COLLAPSE, consumePendingTag } from "./tags.ts";
-import { argumentsRequired } from "../webidl-runtime.ts";
+import { ELEMENT_NODE, F_CLASS_ATTR, F_CUSTOM, F_HAS_SHADOW, F_HTML, HTML_NS } from './constants.ts';
+import type { Document } from './Document.ts';
+import { htmlUppercasedQualifiedName, Node } from './Node.ts';
+import type { NodeImpl } from './NodeImpl.ts';
+import { T, TABLE_COLLAPSE, consumePendingTag } from './tags.ts';
+import { argumentsRequired } from '../webidl-runtime.ts';
 import {
   asciiLowercase,
   findAttributeByName,
@@ -21,8 +21,8 @@ import {
   appendAttribute,
   changeAttribute,
   attr,
-} from "./attributes.ts";
-import { AttrRecord } from "./NodeImpl.ts";
+} from './attributes.ts';
+import { AttrRecord } from './NodeImpl.ts';
 import {
   installChildNode,
   installNonDocumentTypeChildNode,
@@ -30,24 +30,24 @@ import {
   type ChildNode,
   type NonDocumentTypeChildNode,
   type ParentNode,
-} from "./mixins.ts";
-import { closest, matches } from "../selectors/index.ts";
-import { parseFragment, setHTMLUnsafe } from "../parser/index.ts";
-import { getHTML, serializeChildren, serializeNode, type GetHTMLOptions } from "../serializer/index.ts";
-import { HTMLCollection } from "../collections/HTMLCollection.ts";
-import { classTokens, splitOnAsciiWhitespace } from "./attributes.ts";
-import { ShadowRoot } from "./ShadowRoot.ts";
-import { DOMTokenList } from "../collections/DOMTokenList.ts";
-import { type DOMStringMap, createDOMStringMap } from "../collections/DOMStringMap.ts";
-import { NamedNodeMap } from "../collections/NamedNodeMap.ts";
-import type { Attr } from "./Attr.ts";
-import { attrNode, removeAttributeNode, setAttributeNode } from "./attr-nodes.ts";
-import { validateAndExtract } from "./names.ts";
-import type { DOMRect, DOMRectList } from "../window/geometry.ts";
-import { _shadowRootAttached, assignedSlotForEventPath, openAssignedSlot } from "./slots.ts";
-import { setAssignedSlotLookup } from "../events/dispatch.ts";
-import type { CSSStyleDeclaration } from "../css/CSSStyleDeclaration.ts";
-import type { ShadowRootInit } from "../webidl.ts";
+} from './mixins.ts';
+import { closest, matches } from '../selectors/index.ts';
+import { parseFragment, setHTMLUnsafe } from '../parser/index.ts';
+import { getHTML, serializeChildren, serializeNode, type GetHTMLOptions } from '../serializer/index.ts';
+import { HTMLCollection } from '../collections/HTMLCollection.ts';
+import { classTokens, splitOnAsciiWhitespace } from './attributes.ts';
+import { ShadowRoot } from './ShadowRoot.ts';
+import { DOMTokenList } from '../collections/DOMTokenList.ts';
+import { type DOMStringMap, createDOMStringMap } from '../collections/DOMStringMap.ts';
+import { NamedNodeMap } from '../collections/NamedNodeMap.ts';
+import type { Attr } from './Attr.ts';
+import { attrNode, removeAttributeNode, setAttributeNode } from './attr-nodes.ts';
+import { validateAndExtract } from './names.ts';
+import type { DOMRect, DOMRectList } from '../window/geometry.ts';
+import { _shadowRootAttached, assignedSlotForEventPath, openAssignedSlot } from './slots.ts';
+import { setAssignedSlotLookup } from '../events/dispatch.ts';
+import type { CSSStyleDeclaration } from '../css/CSSStyleDeclaration.ts';
+import type { ShadowRootInit } from '../webidl.ts';
 import {
   $tableCollapseTagSeen,
   $attributes,
@@ -60,12 +60,12 @@ import {
   $mode,
   $shadowRoot,
   $style,
-} from "../keys.ts";
+} from '../keys.ts';
 
 /** Valid custom element name test (fast path: must contain "-" and start with a-z). */
 function isPotentialCustomElementName(name: string): boolean {
   const c = name.charCodeAt(0);
-  return c >= 97 && c <= 122 && name.includes("-");
+  return c >= 97 && c <= 122 && name.includes('-');
 }
 
 export class Element extends Node {
@@ -122,21 +122,21 @@ export class Element extends Node {
 
   // Reflected setters: https://dom.spec.whatwg.org/#concept-element-attributes-set-value (null namespace).
   set id(value: string) {
-    setAttributeValue(this[$impl], "id", String(value), 0);
+    setAttributeValue(this[$impl], 'id', String(value), 0);
   }
 
   get className(): string {
     const impl = this[$impl];
-    return (impl.flags & F_CLASS_ATTR) === 0 ? "" : (attr(impl, "class") ?? "");
+    return (impl.flags & F_CLASS_ATTR) === 0 ? '' : (attr(impl, 'class') ?? '');
   }
 
   set className(value: string) {
-    setAttributeValue(this[$impl], "class", String(value), F_CLASS_ATTR);
+    setAttributeValue(this[$impl], 'class', String(value), F_CLASS_ATTR);
   }
 
   /** https://dom.spec.whatwg.org/#dom-element-classlist */
   get classList(): DOMTokenList {
-    return (this[$classList] ??= new DOMTokenList(this[$impl], "class"));
+    return (this[$classList] ??= new DOMTokenList(this[$impl], 'class'));
   }
 
   set classList(value: string) {
@@ -151,7 +151,7 @@ export class Element extends Node {
   /** https://drafts.csswg.org/css-shadow-parts/#dom-element-part */
   get part(): DOMTokenList {
     let p = partLists.get(this);
-    if (p === undefined) partLists.set(this, (p = new DOMTokenList(this[$impl], "part")));
+    if (p === undefined) partLists.set(this, (p = new DOMTokenList(this[$impl], 'part')));
     return p;
   }
 
@@ -166,11 +166,11 @@ export class Element extends Node {
 
   /** https://dom.spec.whatwg.org/#dom-element-slot — reflects the null-namespace `slot` attribute. */
   get slot(): string {
-    return attr(this[$impl], "slot") ?? "";
+    return attr(this[$impl], 'slot') ?? '';
   }
 
   set slot(value: string) {
-    setAttributeValue(this[$impl], "slot", String(value), 0);
+    setAttributeValue(this[$impl], 'slot', String(value), 0);
   }
 
   // --- attributes -------------------------------------------------------------------------
@@ -186,7 +186,7 @@ export class Element extends Node {
   }
 
   getAttribute(qualifiedName: string): string | null {
-    return getAttribute(this[$impl], typeof qualifiedName === "string" ? qualifiedName : String(qualifiedName));
+    return getAttribute(this[$impl], typeof qualifiedName === 'string' ? qualifiedName : String(qualifiedName));
   }
 
   getAttributeNS(namespace: string | null, localName: string): string | null {
@@ -197,8 +197,8 @@ export class Element extends Node {
   setAttribute(qualifiedName: string, value: string): void {
     setAttribute(
       this[$impl],
-      typeof qualifiedName === "string" ? qualifiedName : String(qualifiedName),
-      typeof value === "string" ? value : String(value),
+      typeof qualifiedName === 'string' ? qualifiedName : String(qualifiedName),
+      typeof value === 'string' ? value : String(value),
     );
   }
 
@@ -208,7 +208,7 @@ export class Element extends Node {
       namespace: ns,
       prefix,
       localName,
-    } = validateAndExtract(namespace === undefined ? null : namespace, String(qualifiedName), "attribute");
+    } = validateAndExtract(namespace === undefined ? null : namespace, String(qualifiedName), 'attribute');
     const impl = this[$impl];
     const v = String(value);
     const existing = findAttributeByNamespace(impl, ns, localName);
@@ -246,7 +246,7 @@ export class Element extends Node {
   }
 
   removeAttribute(qualifiedName: string): void {
-    removeAttribute(this[$impl], typeof qualifiedName === "string" ? qualifiedName : String(qualifiedName));
+    removeAttribute(this[$impl], typeof qualifiedName === 'string' ? qualifiedName : String(qualifiedName));
   }
 
   removeAttributeNS(namespace: string | null, localName: string): void {
@@ -259,13 +259,13 @@ export class Element extends Node {
     const impl = this[$impl];
     const qname = String(qualifiedName);
     if (!isValidAttributeLocalName(qname)) {
-      throw new DOMException(`"${qname}" is not a valid attribute name.`, "InvalidCharacterError");
+      throw new DOMException(`"${qname}" is not a valid attribute name.`, 'InvalidCharacterError');
     }
     const name = (impl.flags & F_HTML) !== 0 ? asciiLowercase(qname) : qname;
     const a = findAttributeByName(impl, name);
     if (a === null) {
       if (force === undefined || force) {
-        appendAttribute(impl, new AttrRecord(name, "", null, null));
+        appendAttribute(impl, new AttrRecord(name, '', null, null));
         return true;
       }
       return false;
@@ -278,7 +278,7 @@ export class Element extends Node {
   }
 
   hasAttribute(qualifiedName: string): boolean {
-    return hasAttribute(this[$impl], typeof qualifiedName === "string" ? qualifiedName : String(qualifiedName));
+    return hasAttribute(this[$impl], typeof qualifiedName === 'string' ? qualifiedName : String(qualifiedName));
   }
 
   hasAttributeNS(namespace: string | null, localName: string): boolean {
@@ -290,19 +290,19 @@ export class Element extends Node {
   // https://dom.spec.whatwg.org/#dom-element-matches (the argument is required: Web IDL throws
   // before the method runs, https://webidl.spec.whatwg.org/#dfn-overload-resolution-algorithm)
   matches(selectors: string): boolean {
-    if (arguments.length === 0) argumentsRequired("matches", "Element", 1, 0);
-    return matches(this[$impl], typeof selectors === "string" ? selectors : String(selectors));
+    if (arguments.length === 0) argumentsRequired('matches', 'Element', 1, 0);
+    return matches(this[$impl], typeof selectors === 'string' ? selectors : String(selectors));
   }
 
   // https://dom.spec.whatwg.org/#dom-element-webkitmatchesselector
   webkitMatchesSelector(selectors: string): boolean {
-    if (arguments.length === 0) argumentsRequired("webkitMatchesSelector", "Element", 1, 0);
-    return matches(this[$impl], typeof selectors === "string" ? selectors : String(selectors));
+    if (arguments.length === 0) argumentsRequired('webkitMatchesSelector', 'Element', 1, 0);
+    return matches(this[$impl], typeof selectors === 'string' ? selectors : String(selectors));
   }
 
   closest(selectors: string): Element | null {
-    if (arguments.length === 0) argumentsRequired("closest", "Element", 1, 0);
-    const r = closest(this[$impl], typeof selectors === "string" ? selectors : String(selectors));
+    if (arguments.length === 0) argumentsRequired('closest', 'Element', 1, 0);
+    const r = closest(this[$impl], typeof selectors === 'string' ? selectors : String(selectors));
     return r === null ? null : (r.node as Element);
   }
 
@@ -327,7 +327,7 @@ export class Element extends Node {
   /** https://html.spec.whatwg.org/#dom-element-innerhtml */
   set innerHTML(value: string) {
     const impl = this[$impl];
-    const fragment = parseFragment(value === null ? "" : String(value), impl);
+    const fragment = parseFragment(value === null ? '' : String(value), impl);
     // Step 4: for <template>, replace the children of its template contents instead.
     if (impl.tag === T.template && impl.ns === HTML_NS) {
       const content = (this as unknown as { content?: Node }).content;
@@ -358,9 +358,9 @@ export class Element extends Node {
     const parent = impl.parent;
     if (parent === null) return;
     if (parent.type === 9)
-      throw new DOMException("Cannot set outerHTML of the document element.", "NoModificationAllowedError");
-    const context = parent.type === 11 ? impl.doc.createElement("body")[$impl] : parent;
-    const fragment = parseFragment(value === null ? "" : String(value), context);
+      throw new DOMException('Cannot set outerHTML of the document element.', 'NoModificationAllowedError');
+    const context = parent.type === 11 ? impl.doc.createElement('body')[$impl] : parent;
+    const fragment = parseFragment(value === null ? '' : String(value), context);
     parent.node.replaceChild(fragment.node, this);
   }
 
@@ -369,22 +369,22 @@ export class Element extends Node {
     const pos = asciiLowercase(String(position));
     const impl = this[$impl];
     let context: NodeImpl;
-    if (pos === "beforebegin" || pos === "afterend") {
+    if (pos === 'beforebegin' || pos === 'afterend') {
       const parent = impl.parent;
       if (parent === null || parent.type === 9) {
-        throw new DOMException("The element has no parent.", "NoModificationAllowedError");
+        throw new DOMException('The element has no parent.', 'NoModificationAllowedError');
       }
       context = parent;
-    } else if (pos === "afterbegin" || pos === "beforeend") {
+    } else if (pos === 'afterbegin' || pos === 'beforeend') {
       context = impl;
     } else {
-      throw new DOMException(`"${position}" is not a valid position.`, "SyntaxError");
+      throw new DOMException(`"${position}" is not a valid position.`, 'SyntaxError');
     }
     if (
       context.type !== ELEMENT_NODE ||
-      (context.ns === HTML_NS && context.name === "html" && (context.flags & F_HTML) !== 0)
+      (context.ns === HTML_NS && context.name === 'html' && (context.flags & F_HTML) !== 0)
     ) {
-      context = impl.doc.createElement("body")[$impl];
+      context = impl.doc.createElement('body')[$impl];
     }
     const fragment = parseFragment(String(text), context).node;
     insertAdjacent(this, pos, fragment);
@@ -407,20 +407,20 @@ export class Element extends Node {
 
   get shadowRoot(): ShadowRoot | null {
     const s = this[$shadowRoot];
-    return s != null && s.mode === "open" ? s : null;
+    return s != null && s.mode === 'open' ? s : null;
   }
 
   /** https://dom.spec.whatwg.org/#dom-element-attachshadow */
   attachShadow(init: ShadowRootInit): ShadowRoot {
-    if (init === null || typeof init !== "object") argumentsRequired("attachShadow", "Element", 1, 0);
+    if (init === null || typeof init !== 'object') argumentsRequired('attachShadow', 'Element', 1, 0);
     const mode = init.mode;
-    if (mode !== "open" && mode !== "closed") {
+    if (mode !== 'open' && mode !== 'closed') {
       throw new TypeError(
         `Failed to execute 'attachShadow' on 'Element': The provided value '${String(mode)}' is not a valid enum value of type ShadowRootMode.`,
       );
     }
-    const slotAssignment = init.slotAssignment ?? "named";
-    if (slotAssignment !== "named" && slotAssignment !== "manual") {
+    const slotAssignment = init.slotAssignment ?? 'named';
+    if (slotAssignment !== 'named' && slotAssignment !== 'manual') {
       throw new TypeError(
         `Failed to execute 'attachShadow' on 'Element': The provided value '${String(slotAssignment)}' is not a valid enum value of type SlotAssignmentMode.`,
       );
@@ -484,20 +484,20 @@ installNonDocumentTypeChildNode(Element);
 
 function insertAdjacent(element: Element, where: string, node: Node): Node | null {
   switch (where) {
-    case "beforebegin": {
+    case 'beforebegin': {
       const parent = element.parentNode;
       return parent === null ? null : parent.insertBefore(node, element);
     }
-    case "afterbegin":
+    case 'afterbegin':
       return element.insertBefore(node, element.firstChild);
-    case "beforeend":
+    case 'beforeend':
       return element.appendChild(node);
-    case "afterend": {
+    case 'afterend': {
       const parent = element.parentNode;
       return parent === null ? null : parent.insertBefore(node, element.nextSibling);
     }
   }
-  throw new DOMException(`"${where}" is not a valid position.`, "SyntaxError");
+  throw new DOMException(`"${where}" is not a valid position.`, 'SyntaxError');
 }
 
 const partLists = new WeakMap<Element, DOMTokenList>();
@@ -511,28 +511,28 @@ let slotLookupInstalled = false;
 /** https://dom.spec.whatwg.org/#concept-attach-a-shadow-root */
 export function attachShadowRoot(
   element: Element,
-  mode: "open" | "closed",
+  mode: 'open' | 'closed',
   clonable: boolean,
   serializable: boolean,
   delegatesFocus: boolean,
-  slotAssignment: "named" | "manual",
+  slotAssignment: 'named' | 'manual',
 ): ShadowRoot {
   const impl = element[$impl];
   // Steps 1-2.
-  if (impl.ns !== HTML_NS) throw new DOMException("This element does not support attachShadow", "NotSupportedError");
+  if (impl.ns !== HTML_NS) throw new DOMException('This element does not support attachShadow', 'NotSupportedError');
   const name = impl.name;
   if ((impl.flags & F_CUSTOM) === 0 && !SHADOW_HOST_NAMES.has(name)) {
     throw new DOMException(
       `Failed to execute 'attachShadow' on 'Element': This element does not support attachShadow`,
-      "NotSupportedError",
+      'NotSupportedError',
     );
   }
   // Step 3: custom element definitions with disableShadow (html agent hook).
   const disabled = (element as unknown as { _shadowDisabled?: () => boolean })._shadowDisabled;
-  if (typeof disabled === "function" && disabled.call(element)) {
+  if (typeof disabled === 'function' && disabled.call(element)) {
     throw new DOMException(
       "Failed to execute 'attachShadow' on 'Element': Shadow root cannot be created on a host whose custom element definition disables it.",
-      "NotSupportedError",
+      'NotSupportedError',
     );
   }
   // Step 4.
@@ -541,7 +541,7 @@ export function attachShadowRoot(
     if (!current[$declarative] || current[$mode] !== mode) {
       throw new DOMException(
         "Failed to execute 'attachShadow' on 'Element': Shadow root cannot be created on a host which already hosts a shadow tree.",
-        "NotSupportedError",
+        'NotSupportedError',
       );
     }
     current._replaceAll(null);
@@ -619,13 +619,13 @@ export function cachedCollection(
 
 /** https://dom.spec.whatwg.org/#concept-getelementsbytagname */
 export function getElementsByTagName(root: NodeImpl, qualifiedName: string): HTMLCollection {
-  const key = "t" + qualifiedName;
+  const key = 't' + qualifiedName;
   const cached = cachedCollectionFor(root, key);
   if (cached !== undefined) return cached;
-  if (qualifiedName === "*") return storeCollection(root, key, true, null);
+  if (qualifiedName === '*') return storeCollection(root, key, true, null);
   const lower = asciiLowercase(qualifiedName);
   const isHTMLDoc = root.doc[$isHTML];
-  const colon = qualifiedName.indexOf(":");
+  const colon = qualifiedName.indexOf(':');
   const prefix = colon === -1 ? null : qualifiedName.slice(0, colon);
   const local = colon === -1 ? qualifiedName : qualifiedName.slice(colon + 1);
   const lprefix = colon === -1 ? null : lower.slice(0, colon);
@@ -638,25 +638,25 @@ export function getElementsByTagName(root: NodeImpl, qualifiedName: string): HTM
 
 /** https://dom.spec.whatwg.org/#concept-getelementsbytagnamens */
 export function getElementsByTagNameNS(root: NodeImpl, namespace: string | null, localName: string): HTMLCollection {
-  const ns = namespace === "" || namespace === undefined ? null : namespace === null ? null : String(namespace);
-  const key = "n" + (ns ?? "") + "\u0000" + (ns === null ? "0" : "1") + localName;
+  const ns = namespace === '' || namespace === undefined ? null : namespace === null ? null : String(namespace);
+  const key = 'n' + (ns ?? '') + '\u0000' + (ns === null ? '0' : '1') + localName;
   const cached = cachedCollectionFor(root, key);
   if (cached !== undefined) return cached;
-  if (ns === "*" && localName === "*") return storeCollection(root, key, true, null);
-  if (ns === "*") return storeCollection(root, key, true, (el) => el.name === localName);
-  if (localName === "*") return storeCollection(root, key, true, (el) => el.ns === ns);
+  if (ns === '*' && localName === '*') return storeCollection(root, key, true, null);
+  if (ns === '*') return storeCollection(root, key, true, (el) => el.name === localName);
+  if (localName === '*') return storeCollection(root, key, true, (el) => el.ns === ns);
   return storeCollection(root, key, true, (el) => el.ns === ns && el.name === localName);
 }
 
 /** https://dom.spec.whatwg.org/#concept-getelementsbyclassname */
 export function getElementsByClassName(root: NodeImpl, classNames: string): HTMLCollection {
-  const quirks = root.doc[$mode] === "quirks";
-  const key = (quirks ? "q" : "c") + classNames;
+  const quirks = root.doc[$mode] === 'quirks';
+  const key = (quirks ? 'q' : 'c') + classNames;
   const cached = cachedCollectionFor(root, key);
   if (cached !== undefined) return cached;
   const wanted: string[] = [];
   for (const t of splitOnAsciiWhitespace(classNames)) if (!wanted.includes(t)) wanted.push(t);
-  if (wanted.length === 0) return cachedCollectionFor(root, "c") ?? storeCollection(root, "c", true, () => false);
+  if (wanted.length === 0) return cachedCollectionFor(root, 'c') ?? storeCollection(root, 'c', true, () => false);
   if (quirks) {
     const lowered = wanted.map(asciiLowercase);
     return storeCollection(root, key, false, (el) => {

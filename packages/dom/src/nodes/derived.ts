@@ -6,8 +6,8 @@
 // alive until that root is queried again — after Testing Library's cleanup() that is the whole
 // previous test's tree. Such caches live in Document[$derived] instead, which nodes/tree.ts
 // remove() drops with a single store.
-import type { Document } from "./Document.ts";
-import { $derived } from "../keys.ts";
+import type { Document } from './Document.ts';
+import { $derived } from '../keys.ts';
 
 /** The `key`-owned cache of `doc`, created with `create()` when absent (or dropped since). */
 export function derivedCache<T>(doc: Document, key: object, create: () => T): T {

@@ -7,11 +7,11 @@
 //
 // Projects run one at a time (fileParallelism: false), so contenders never compete for CPU.
 
-import { fileURLToPath } from "node:url";
-import { defineConfig } from "vitest/config";
-import { selectContenders } from "./contenders/index.ts";
+import { fileURLToPath } from 'node:url';
+import { defineConfig } from 'vitest/config';
+import { selectContenders } from './contenders/index.ts';
 
-const root = fileURLToPath(new URL(".", import.meta.url));
+const root = fileURLToPath(new URL('.', import.meta.url));
 
 export default defineConfig({
   test: {
@@ -21,10 +21,10 @@ export default defineConfig({
         name: c.id,
         root,
         include: [],
-        benchmark: { include: ["benches/*.bench.{ts,tsx}"] },
+        benchmark: { include: ['benches/*.bench.{ts,tsx}'] },
         environment: c.environment,
         provide: { contender: c.id, sameDomAs: c.sameDomAs ?? null },
-        execArgv: (c.preload ?? []).flatMap((p) => ["--import", p]),
+        execArgv: (c.preload ?? []).flatMap((p) => ['--import', p]),
         env: c.env,
         server: { deps: { external: c.external ?? [] } },
         testTimeout: 120_000,
@@ -33,6 +33,6 @@ export default defineConfig({
     fileParallelism: false,
     maxWorkers: 1,
     // Records the run's date, machine and versions with the results (lib/bench-run.ts).
-    globalSetup: ["./lib/bench-run.ts"],
+    globalSetup: ['./lib/bench-run.ts'],
   },
 });

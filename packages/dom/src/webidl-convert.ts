@@ -6,8 +6,8 @@
 
 /** https://webidl.spec.whatwg.org/#es-DOMString */
 export function toDOMString(v: unknown): string {
-  if (typeof v === "string") return v;
-  if (typeof v === "symbol") throw new TypeError("Cannot convert a Symbol value to a string");
+  if (typeof v === 'string') return v;
+  if (typeof v === 'symbol') throw new TypeError('Cannot convert a Symbol value to a string');
   return String(v);
 }
 

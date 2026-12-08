@@ -14,20 +14,20 @@
 // asynchronous step checks the record's generation: open() and abort() bump it, so callbacks of
 // a superseded request drop out. A request registers with its window, and window.close() aborts it.
 
-import type { ClientRequest } from "node:http";
-import { Event } from "../events/Event.ts";
-import { EventTarget } from "../events/EventTarget.ts";
-import { fireAnEvent } from "../events/fire.ts";
-import { defineEventHandlers } from "../events/handlers.ts";
-import { hasAnyListener } from "../events/listeners.ts";
-import { Document } from "../nodes/Document.ts";
-import { parseDocument, parseXML, PARSERERROR_NS } from "../parser/index.ts";
-import { serializeChildren, serializeXML } from "../serializer/index.ts";
-import { currentWindowOrNull } from "./current.ts";
-import { eventInterface } from "./interfaces.ts";
-import { argumentsRequired } from "../webidl-runtime.ts";
-import type { Window } from "./Window.ts";
-import { $closed, $contentType, $impl, $isHTML, $url, $xhr } from "../keys.ts";
+import type { ClientRequest } from 'node:http';
+import { Event } from '../events/Event.ts';
+import { EventTarget } from '../events/EventTarget.ts';
+import { fireAnEvent } from '../events/fire.ts';
+import { defineEventHandlers } from '../events/handlers.ts';
+import { hasAnyListener } from '../events/listeners.ts';
+import { Document } from '../nodes/Document.ts';
+import { parseDocument, parseXML, PARSERERROR_NS } from '../parser/index.ts';
+import { serializeChildren, serializeXML } from '../serializer/index.ts';
+import { currentWindowOrNull } from './current.ts';
+import { eventInterface } from './interfaces.ts';
+import { argumentsRequired } from '../webidl-runtime.ts';
+import type { Window } from './Window.ts';
+import { $closed, $contentType, $impl, $isHTML, $url, $xhr } from '../keys.ts';
 
 const UNSENT = 0;
 const OPENED = 1;
@@ -35,7 +35,7 @@ const HEADERS_RECEIVED = 2;
 const LOADING = 3;
 const DONE = 4;
 
-type Task = NonNullable<ReturnType<Window["_closeable"]>>;
+type Task = NonNullable<ReturnType<Window['_closeable']>>;
 
 /** An extracted request body: https://fetch.spec.whatwg.org/#concept-bodyinit-extract */
 interface Body {
@@ -92,7 +92,7 @@ class XhrState {
     this.state = UNSENT;
     this.send = false;
     this.sync = false;
-    this.method = "GET";
+    this.method = 'GET';
     this.url = null;
     this.headers = new Map();
     this.timeout = 0;
@@ -101,12 +101,12 @@ class XhrState {
     this.uploadComplete = false;
     this.uploadListener = false;
     this.uploadTotal = 0;
-    this.responseType = "";
+    this.responseType = '';
     this.overrideMime = null;
     this.error = true;
     this.status = 0;
-    this.statusText = "";
-    this.responseURL = "";
+    this.statusText = '';
+    this.responseURL = '';
     this.responseHeaders = [];
     this.chunks = [];
     this.received = 0;
@@ -126,30 +126,30 @@ class XhrState {
 /** https://xhr.spec.whatwg.org/#xmlhttprequesteventtarget */
 export class XMLHttpRequestEventTarget extends EventTarget {
   constructor() {
-    if (new.target === XMLHttpRequestEventTarget) throw new TypeError("Illegal constructor");
+    if (new.target === XMLHttpRequestEventTarget) throw new TypeError('Illegal constructor');
     super();
   }
 }
 
-const UPLOAD = Symbol("upload");
+const UPLOAD = Symbol('upload');
 
 /** https://xhr.spec.whatwg.org/#xmlhttprequestupload */
 export class XMLHttpRequestUpload extends XMLHttpRequestEventTarget {
   constructor(token?: unknown) {
-    if (token !== UPLOAD) throw new TypeError("Illegal constructor");
+    if (token !== UPLOAD) throw new TypeError('Illegal constructor');
     super();
   }
 }
 
 // https://xhr.spec.whatwg.org/#handler-xhr-onloadstart and siblings
 defineEventHandlers(XMLHttpRequestEventTarget.prototype, [
-  "loadstart",
-  "progress",
-  "abort",
-  "error",
-  "load",
-  "timeout",
-  "loadend",
+  'loadstart',
+  'progress',
+  'abort',
+  'error',
+  'load',
+  'timeout',
+  'loadend',
 ]);
 
 function fireProgress(
@@ -159,22 +159,22 @@ function fireProgress(
   total: number,
   lengthComputable = total > 0,
 ): void {
-  fireAnEvent(type, target, eventInterface("ProgressEvent") as never, { loaded, total, lengthComputable } as never);
+  fireAnEvent(type, target, eventInterface('ProgressEvent') as never, { loaded, total, lengthComputable } as never);
 }
 
 function fireReadyStateChange(xhr: XMLHttpRequest): void {
-  fireAnEvent("readystatechange", xhr, Event);
+  fireAnEvent('readystatechange', xhr, Event);
 }
 
 // ── XMLHttpRequest ──────────────────────────────────────────────────────────────────────────────
 
 const state = (xhr: XMLHttpRequest): XhrState => {
   const s = xhr?.[$xhr];
-  if (s === undefined) throw new TypeError("Illegal invocation");
+  if (s === undefined) throw new TypeError('Illegal invocation');
   return s;
 };
 
-const xhrError = (operation: string, message: string, name = "InvalidStateError") =>
+const xhrError = (operation: string, message: string, name = 'InvalidStateError') =>
   new DOMException(`Failed to ${operation} 'XMLHttpRequest': ${message}`, name);
 
 /** https://xhr.spec.whatwg.org/#interface-xmlhttprequest */
@@ -207,33 +207,33 @@ export class XMLHttpRequest extends XMLHttpRequestEventTarget {
   /** https://xhr.spec.whatwg.org/#dom-xmlhttprequest-open */
   open(method: string, url: string, async?: boolean, username?: string | null, password?: string | null): void {
     const s = state(this);
-    if (arguments.length < 2) argumentsRequired("open", "XMLHttpRequest", 2, arguments.length);
+    if (arguments.length < 2) argumentsRequired('open', 'XMLHttpRequest', 2, arguments.length);
     // Step 2: the document must be fully active.
     if (s.window !== null && s.window[$closed])
-      throw xhrError("execute 'open' on", "The document is not fully active.");
+      throw xhrError("execute 'open' on", 'The document is not fully active.');
     // Steps 3-5: method.
     method = String(method);
     if (!TOKEN.test(method))
-      throw xhrError("execute 'open' on", `'${method}' is not a valid HTTP method.`, "SyntaxError");
+      throw xhrError("execute 'open' on", `'${method}' is not a valid HTTP method.`, 'SyntaxError');
     const upper = method.toUpperCase();
-    if (upper === "CONNECT" || upper === "TRACE" || upper === "TRACK")
-      throw xhrError("execute 'open' on", `'${method}' HTTP method is unsupported.`, "SecurityError");
+    if (upper === 'CONNECT' || upper === 'TRACE' || upper === 'TRACK')
+      throw xhrError("execute 'open' on", `'${method}' HTTP method is unsupported.`, 'SecurityError');
     if (NORMALIZED_METHODS.has(upper)) method = upper;
     // Steps 6-8: URL, against the document's base URL.
     const parsed = URL.parse(String(url), s.window?.document.baseURI ?? undefined);
-    if (parsed === null) throw xhrError("execute 'open' on", "Invalid URL", "SyntaxError");
+    if (parsed === null) throw xhrError("execute 'open' on", 'Invalid URL', 'SyntaxError');
     // Steps 9-10.
     const asyncFlag = arguments.length < 3 ? true : !!async;
-    if (parsed.host !== "") {
+    if (parsed.host !== '') {
       if (username !== undefined && username !== null) parsed.username = String(username);
       if (password !== undefined && password !== null) parsed.password = String(password);
     }
     // Step 11: no synchronous requests with a timeout or responseType from a window.
-    if (!asyncFlag && (s.timeout !== 0 || s.responseType !== "")) {
+    if (!asyncFlag && (s.timeout !== 0 || s.responseType !== '')) {
       throw xhrError(
         "execute 'open' on",
-        "Synchronous requests from a document must not set a timeout or responseType.",
-        "InvalidAccessError",
+        'Synchronous requests from a document must not set a timeout or responseType.',
+        'InvalidAccessError',
       );
     }
     // Step 12: terminate the ongoing fetch.
@@ -256,27 +256,27 @@ export class XMLHttpRequest extends XMLHttpRequestEventTarget {
   /** https://xhr.spec.whatwg.org/#dom-xmlhttprequest-setrequestheader */
   setRequestHeader(name: string, value: string): void {
     const s = state(this);
-    if (arguments.length < 2) argumentsRequired("setRequestHeader", "XMLHttpRequest", 2, arguments.length);
+    if (arguments.length < 2) argumentsRequired('setRequestHeader', 'XMLHttpRequest', 2, arguments.length);
     if (s.state !== OPENED || s.send)
       throw xhrError("execute 'setRequestHeader' on", "The object's state must be OPENED.");
     name = String(name);
     // Step 3: normalize (strip leading and trailing HTTP whitespace).
-    value = String(value).replace(/^[\t\n\r ]+|[\t\n\r ]+$/g, "");
+    value = String(value).replace(/^[\t\n\r ]+|[\t\n\r ]+$/g, '');
     if (!TOKEN.test(name))
       throw xhrError(
         "execute 'setRequestHeader' on",
         `'${name}' is not a valid HTTP header field name.`,
-        "SyntaxError",
+        'SyntaxError',
       );
     if (/[\0\r\n]/.test(value))
       throw xhrError(
         "execute 'setRequestHeader' on",
         `'${value}' is not a valid HTTP header field value.`,
-        "SyntaxError",
+        'SyntaxError',
       );
     // Step 5: forbidden request headers are ignored.
     const lower = name.toLowerCase();
-    if (FORBIDDEN_REQUEST_HEADERS.has(lower) || lower.startsWith("proxy-") || lower.startsWith("sec-")) return;
+    if (FORBIDDEN_REQUEST_HEADERS.has(lower) || lower.startsWith('proxy-') || lower.startsWith('sec-')) return;
     // Step 6: combine.
     const existing = s.headers.get(lower);
     s.headers.set(lower, existing === undefined ? [name, value] : [existing[0], `${existing[1]}, ${value}`]);
@@ -291,8 +291,8 @@ export class XMLHttpRequest extends XMLHttpRequestEventTarget {
     if (s.sync && s.state !== UNSENT) {
       throw xhrError(
         "set the 'timeout' property on",
-        "Timeouts cannot be set for synchronous requests made from a document.",
-        "InvalidAccessError",
+        'Timeouts cannot be set for synchronous requests made from a document.',
+        'InvalidAccessError',
       );
     }
     s.timeout = Number(value) >>> 0;
@@ -326,28 +326,28 @@ export class XMLHttpRequest extends XMLHttpRequestEventTarget {
     // Steps 1-2.
     if (s.state !== OPENED || s.send) throw xhrError("execute 'send' on", "The object's state must be OPENED.");
     if (s.window !== null && s.window[$closed])
-      throw xhrError("execute 'send' on", "The document is not fully active.");
+      throw xhrError("execute 'send' on", 'The document is not fully active.');
     if (s.sync) {
       throw xhrError(
         "execute 'send' on",
-        "Synchronous XMLHttpRequest is not supported by @ctrl/dom (docs/deviations.md).",
-        "NotSupportedError",
+        'Synchronous XMLHttpRequest is not supported by @ctrl/dom (docs/deviations.md).',
+        'NotSupportedError',
       );
     }
     // Steps 3-4: body and Content-Type.
     let extracted: Body | null = null;
-    if (body !== undefined && body !== null && s.method !== "GET" && s.method !== "HEAD") {
+    if (body !== undefined && body !== null && s.method !== 'GET' && s.method !== 'HEAD') {
       extracted = extractBody(body);
-      const author = s.headers.get("content-type");
+      const author = s.headers.get('content-type');
       if (author !== undefined) {
         // A string or document body is always sent as UTF-8.
-        if (typeof body === "string" || body instanceof Document) {
+        if (typeof body === 'string' || body instanceof Document) {
           author[1] = author[1].replace(/;\s*charset=("[^"]*"|[^;]*)/i, (m) =>
-            /utf-8/i.test(m) ? m : ";charset=UTF-8",
+            /utf-8/i.test(m) ? m : ';charset=UTF-8',
           );
         }
       } else if (extracted.type !== null) {
-        s.headers.set("content-type", ["Content-Type", extracted.type]);
+        s.headers.set('content-type', ['Content-Type', extracted.type]);
       }
     }
     // Step 5: the upload listener flag.
@@ -357,8 +357,8 @@ export class XMLHttpRequest extends XMLHttpRequestEventTarget {
     s.uploadComplete = s.uploadTotal === 0;
     s.send = true;
     // Asynchronous steps 1-3.
-    fireProgress(this, "loadstart", 0, 0);
-    if (!s.uploadComplete && s.uploadListener) fireProgress(s.upload, "loadstart", 0, s.uploadTotal);
+    fireProgress(this, 'loadstart', 0, 0);
+    if (!s.uploadComplete && s.uploadListener) fireProgress(s.upload, 'loadstart', 0, s.uploadTotal);
     if (s.state !== OPENED || !s.send) return;
     start(this, s, extracted);
   }
@@ -368,7 +368,7 @@ export class XMLHttpRequest extends XMLHttpRequestEventTarget {
     const s = state(this);
     terminate(s);
     if ((s.state === OPENED && s.send) || s.state === HEADERS_RECEIVED || s.state === LOADING)
-      requestErrorSteps(this, s, "abort");
+      requestErrorSteps(this, s, 'abort');
     // Step 3: no readystatechange for this transition.
     if (s.state === DONE) {
       s.state = UNSENT;
@@ -395,7 +395,7 @@ export class XMLHttpRequest extends XMLHttpRequestEventTarget {
   getResponseHeader(name: string): string | null {
     const s = state(this);
     const lower = String(name).toLowerCase();
-    if (lower === "set-cookie" || lower === "set-cookie2") return null;
+    if (lower === 'set-cookie' || lower === 'set-cookie2') return null;
     let value: string | null = null;
     for (const [n, v] of s.responseHeaders) {
       if (n === lower) value = value === null ? v : `${value}, ${v}`;
@@ -408,7 +408,7 @@ export class XMLHttpRequest extends XMLHttpRequestEventTarget {
     const s = state(this);
     const combined = new Map<string, string>();
     for (const [n, v] of s.responseHeaders) {
-      if (n === "set-cookie" || n === "set-cookie2") continue;
+      if (n === 'set-cookie' || n === 'set-cookie2') continue;
       const prev = combined.get(n);
       combined.set(n, prev === undefined ? v : `${prev}, ${v}`);
     }
@@ -418,7 +418,7 @@ export class XMLHttpRequest extends XMLHttpRequestEventTarget {
       const y = b.toUpperCase();
       return x < y ? -1 : x > y ? 1 : 0;
     });
-    let out = "";
+    let out = '';
     for (const n of names) out += `${n}: ${combined.get(n)}\r\n`;
     return out;
   }
@@ -429,9 +429,9 @@ export class XMLHttpRequest extends XMLHttpRequestEventTarget {
     if (s.state === LOADING || s.state === DONE)
       throw xhrError(
         "execute 'overrideMimeType' on",
-        "MimeType cannot be overridden when the state is LOADING or DONE.",
+        'MimeType cannot be overridden when the state is LOADING or DONE.',
       );
-    s.overrideMime = parseMime(String(mime)) === null ? "application/octet-stream" : String(mime);
+    s.overrideMime = parseMime(String(mime)) === null ? 'application/octet-stream' : String(mime);
   }
 
   /** https://xhr.spec.whatwg.org/#dom-xmlhttprequest-responsetype */
@@ -451,8 +451,8 @@ export class XMLHttpRequest extends XMLHttpRequestEventTarget {
     if (s.sync && s.state !== UNSENT) {
       throw xhrError(
         "set the 'responseType' property on",
-        "The response type cannot be changed for synchronous requests made from a document.",
-        "InvalidAccessError",
+        'The response type cannot be changed for synchronous requests made from a document.',
+        'InvalidAccessError',
       );
     }
     s.responseType = value;
@@ -462,16 +462,16 @@ export class XMLHttpRequest extends XMLHttpRequestEventTarget {
   get response(): unknown {
     const s = state(this);
     const type = s.responseType;
-    if (type === "" || type === "text") return s.state === LOADING || s.state === DONE ? text(s) : "";
+    if (type === '' || type === 'text') return s.state === LOADING || s.state === DONE ? text(s) : '';
     if (s.state !== DONE) return null;
     if (s.object !== undefined) return s.object;
     let object: unknown = null;
     if (!s.error) {
-      if (type === "arraybuffer") object = new Uint8Array(bytes(s)).buffer;
-      else if (type === "blob")
-        object = new Blob([bytes(s) as Uint8Array<ArrayBuffer>], { type: finalMime(s)?.serialized ?? "" });
-      else if (type === "document") object = documentResponse(s);
-      else if (type === "json") object = jsonResponse(s);
+      if (type === 'arraybuffer') object = new Uint8Array(bytes(s)).buffer;
+      else if (type === 'blob')
+        object = new Blob([bytes(s) as Uint8Array<ArrayBuffer>], { type: finalMime(s)?.serialized ?? '' });
+      else if (type === 'document') object = documentResponse(s);
+      else if (type === 'json') object = jsonResponse(s);
     }
     s.object = object;
     return object;
@@ -480,19 +480,19 @@ export class XMLHttpRequest extends XMLHttpRequestEventTarget {
   /** https://xhr.spec.whatwg.org/#dom-xmlhttprequest-responsetext */
   get responseText(): string {
     const s = state(this);
-    if (s.responseType !== "" && s.responseType !== "text") {
+    if (s.responseType !== '' && s.responseType !== 'text') {
       throw xhrError(
         "read the 'responseText' property from",
         `The value is only accessible if the object's 'responseType' is '' or 'text' (was '${s.responseType}').`,
       );
     }
-    return s.state === LOADING || s.state === DONE ? text(s) : "";
+    return s.state === LOADING || s.state === DONE ? text(s) : '';
   }
 
   /** https://xhr.spec.whatwg.org/#dom-xmlhttprequest-responsexml */
   get responseXML(): Document | null {
     const s = state(this);
-    if (s.responseType !== "" && s.responseType !== "document") {
+    if (s.responseType !== '' && s.responseType !== 'document') {
       throw xhrError(
         "read the 'responseXML' property from",
         `The value is only accessible if the object's 'responseType' is '' or 'document' (was '${s.responseType}').`,
@@ -505,13 +505,13 @@ export class XMLHttpRequest extends XMLHttpRequestEventTarget {
 }
 
 // https://xhr.spec.whatwg.org/#handler-xhr-onreadystatechange
-defineEventHandlers(XMLHttpRequest.prototype, ["readystatechange"]);
+defineEventHandlers(XMLHttpRequest.prototype, ['readystatechange']);
 for (const [name, value] of [
-  ["UNSENT", UNSENT],
-  ["OPENED", OPENED],
-  ["HEADERS_RECEIVED", HEADERS_RECEIVED],
-  ["LOADING", LOADING],
-  ["DONE", DONE],
+  ['UNSENT', UNSENT],
+  ['OPENED', OPENED],
+  ['HEADERS_RECEIVED', HEADERS_RECEIVED],
+  ['LOADING', LOADING],
+  ['DONE', DONE],
 ] as const) {
   Object.defineProperty(XMLHttpRequest.prototype, name, { value, enumerable: true });
 }
@@ -520,8 +520,8 @@ for (const [name, value] of [
 
 /** https://httpwg.org/specs/rfc9110.html#tokens */
 const TOKEN = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/;
-const NORMALIZED_METHODS = new Set(["DELETE", "GET", "HEAD", "OPTIONS", "POST", "PUT"]);
-const RESPONSE_TYPES = new Set(["", "arraybuffer", "blob", "document", "json", "text"]);
+const NORMALIZED_METHODS = new Set(['DELETE', 'GET', 'HEAD', 'OPTIONS', 'POST', 'PUT']);
+const RESPONSE_TYPES = new Set(['', 'arraybuffer', 'blob', 'document', 'json', 'text']);
 /** https://fetch.spec.whatwg.org/#forbidden-request-header */
 // oxfmt-ignore
 const FORBIDDEN_REQUEST_HEADERS = new Set([
@@ -530,7 +530,7 @@ const FORBIDDEN_REQUEST_HEADERS = new Set([
   "te", "trailer", "transfer-encoding", "upgrade", "via",
 ]);
 /** https://fetch.spec.whatwg.org/#request-body-header-name */
-const BODY_HEADERS = ["content-encoding", "content-language", "content-location", "content-type"];
+const BODY_HEADERS = ['content-encoding', 'content-language', 'content-location', 'content-type'];
 const MAX_REDIRECTS = 20;
 
 /** Stop the ongoing fetch: later callbacks of it see a stale generation. */
@@ -553,8 +553,8 @@ function terminate(s: XhrState): void {
 function setNetworkError(s: XhrState): void {
   s.error = true;
   s.status = 0;
-  s.statusText = "";
-  s.responseURL = "";
+  s.statusText = '';
+  s.responseURL = '';
   s.responseHeaders = [];
   s.chunks = [];
   s.received = 0;
@@ -573,11 +573,11 @@ function requestErrorSteps(xhr: XMLHttpRequest, s: XhrState, event: string): voi
     s.uploadComplete = true;
     if (s.uploadListener) {
       fireProgress(s.upload, event, 0, 0);
-      fireProgress(s.upload, "loadend", 0, 0);
+      fireProgress(s.upload, 'loadend', 0, 0);
     }
   }
   fireProgress(xhr, event, 0, 0);
-  fireProgress(xhr, "loadend", 0, 0);
+  fireProgress(xhr, 'loadend', 0, 0);
 }
 
 function scheduleTimeout(xhr: XMLHttpRequest, s: XhrState): void {
@@ -593,7 +593,7 @@ function scheduleTimeout(xhr: XMLHttpRequest, s: XhrState): void {
     s.timer = null;
     if (s.generation !== gen) return;
     terminate(s);
-    requestErrorSteps(xhr, s, "timeout");
+    requestErrorSteps(xhr, s, 'timeout');
   }, remaining);
 }
 
@@ -613,11 +613,11 @@ function start(xhr: XMLHttpRequest, s: XhrState, body: Body | null): void {
 
 function networkError(xhr: XMLHttpRequest, s: XhrState): void {
   terminate(s);
-  requestErrorSteps(xhr, s, "error");
+  requestErrorSteps(xhr, s, 'error');
 }
 
 function sameOrigin(a: URL, b: string): boolean {
-  return a.origin !== "null" && a.origin === URL.parse(b)?.origin;
+  return a.origin !== 'null' && a.origin === URL.parse(b)?.origin;
 }
 
 function dispatchRequest(
@@ -630,48 +630,48 @@ function dispatchRequest(
   headers: Map<string, [string, string]>,
   redirects: number,
 ): void {
-  if (url.protocol === "data:")
+  if (url.protocol === 'data:')
     return void queueMicrotask(() => s.generation === gen && respondFromData(xhr, s, gen, url));
-  if (url.protocol === "blob:") return void respondFromBlob(xhr, s, gen, url);
-  if (url.protocol !== "http:" && url.protocol !== "https:")
+  if (url.protocol === 'blob:') return void respondFromBlob(xhr, s, gen, url);
+  if (url.protocol !== 'http:' && url.protocol !== 'https:')
     return void queueMicrotask(() => s.generation === gen && networkError(xhr, s));
 
   const window = s.window;
-  const documentURL = window?.document.URL ?? "about:blank";
+  const documentURL = window?.document.URL ?? 'about:blank';
   const credentials = sameOrigin(url, documentURL) || s.withCredentials;
   const out: Record<string, string> = {};
   for (const [name, value] of headers.values()) out[name] = value;
   const has = (lower: string) => headers.has(lower);
   // jsdom's defaults (browser/resources/jsdom-dispatcher.js).
-  if (!has("user-agent")) out["User-Agent"] = window?.navigator.userAgent ?? "";
-  if (!has("accept")) out.Accept = "*/*";
-  if (!has("accept-language")) out["Accept-Language"] = "en";
-  out["Accept-Encoding"] = "gzip, deflate";
+  if (!has('user-agent')) out['User-Agent'] = window?.navigator.userAgent ?? '';
+  if (!has('accept')) out.Accept = '*/*';
+  if (!has('accept-language')) out['Accept-Language'] = 'en';
+  out['Accept-Encoding'] = 'gzip, deflate';
   const referrer = URL.parse(documentURL);
-  if (referrer !== null && (referrer.protocol === "http:" || referrer.protocol === "https:")) {
-    referrer.hash = "";
-    referrer.username = "";
-    referrer.password = "";
+  if (referrer !== null && (referrer.protocol === 'http:' || referrer.protocol === 'https:')) {
+    referrer.hash = '';
+    referrer.username = '';
+    referrer.password = '';
     // https://w3c.github.io/webappsec-referrer-policy/#referrer-policy-strict-origin-when-cross-origin
     out.Referer = referrer.origin === url.origin ? referrer.href : `${referrer.origin}/`;
     if (referrer.origin !== url.origin) out.Origin = referrer.origin;
   }
   if (credentials && window !== null) {
     const cookie = window._cookieStore.get(url);
-    if (cookie !== "") out.Cookie = cookie;
+    if (cookie !== '') out.Cookie = cookie;
   }
   const target = new URL(url);
-  if (target.username !== "" || target.password !== "") {
-    if (!has("authorization")) {
-      out.Authorization = `Basic ${Buffer.from(`${decodeURIComponent(target.username)}:${decodeURIComponent(target.password)}`).toString("base64")}`;
+  if (target.username !== '' || target.password !== '') {
+    if (!has('authorization')) {
+      out.Authorization = `Basic ${Buffer.from(`${decodeURIComponent(target.username)}:${decodeURIComponent(target.password)}`).toString('base64')}`;
     }
-    target.username = "";
-    target.password = "";
+    target.username = '';
+    target.password = '';
   }
-  target.hash = "";
-  if (body !== null) out["Content-Length"] = String(body.byteLength);
+  target.hash = '';
+  if (body !== null) out['Content-Length'] = String(body.byteLength);
 
-  const transport = process.getBuiltinModule(target.protocol === "https:" ? "node:https" : "node:http");
+  const transport = process.getBuiltinModule(target.protocol === 'https:' ? 'node:https' : 'node:http');
   let request: ClientRequest;
   try {
     request = transport.request(target, { method, headers: out });
@@ -679,16 +679,16 @@ function dispatchRequest(
     return void queueMicrotask(() => s.generation === gen && networkError(xhr, s));
   }
   s.request = request;
-  request.on("error", () => {
+  request.on('error', () => {
     if (s.generation === gen) networkError(xhr, s);
   });
-  request.on("response", (res) => {
+  request.on('response', (res) => {
     if (s.generation !== gen) {
       res.resume();
       return;
     }
     const status = res.statusCode ?? 0;
-    const setCookie = res.headers["set-cookie"];
+    const setCookie = res.headers['set-cookie'];
     if (credentials && window !== null && setCookie !== undefined)
       for (const c of setCookie) window._cookieStore.set(c, url);
     // https://fetch.spec.whatwg.org/#http-redirect-fetch
@@ -704,40 +704,40 @@ function dispatchRequest(
       let nextBody = body;
       const nextHeaders = new Map(headers);
       if (
-        ((status === 301 || status === 302) && method === "POST") ||
-        (status === 303 && method !== "GET" && method !== "HEAD")
+        ((status === 301 || status === 302) && method === 'POST') ||
+        (status === 303 && method !== 'GET' && method !== 'HEAD')
       ) {
-        nextMethod = "GET";
+        nextMethod = 'GET';
         nextBody = null;
         for (const name of BODY_HEADERS) nextHeaders.delete(name);
       }
-      if (next.origin !== url.origin) nextHeaders.delete("authorization");
+      if (next.origin !== url.origin) nextHeaders.delete('authorization');
       dispatchRequest(xhr, s, gen, next, nextMethod, nextBody, nextHeaders, redirects + 1);
       return;
     }
     const fields: Array<[string, string]> = [];
     for (let i = 0; i < res.rawHeaders.length; i += 2)
       fields.push([res.rawHeaders[i].toLowerCase(), res.rawHeaders[i + 1]]);
-    const encoding = String(res.headers["content-encoding"] ?? "")
+    const encoding = String(res.headers['content-encoding'] ?? '')
       .trim()
       .toLowerCase();
-    const zlib = process.getBuiltinModule("node:zlib");
+    const zlib = process.getBuiltinModule('node:zlib');
     const decoder =
-      encoding === "gzip" || encoding === "x-gzip"
+      encoding === 'gzip' || encoding === 'x-gzip'
         ? zlib.createGunzip()
-        : encoding === "deflate"
+        : encoding === 'deflate'
           ? zlib.createInflate()
-          : encoding === "br"
+          : encoding === 'br'
             ? zlib.createBrotliDecompress()
             : null;
-    const length = Number(res.headers["content-length"] ?? 0) || 0;
+    const length = Number(res.headers['content-length'] ?? 0) || 0;
     processResponse(
       xhr,
       s,
       gen,
       url,
       status,
-      res.statusMessage ?? "",
+      res.statusMessage ?? '',
       fields,
       decoder === null ? res : res.pipe(decoder),
       decoder === null ? length : 0,
@@ -764,14 +764,14 @@ function processResponse(
   if (!s.uploadComplete) {
     s.uploadComplete = true;
     if (s.uploadListener) {
-      fireProgress(s.upload, "progress", s.uploadTotal, s.uploadTotal);
-      fireProgress(s.upload, "load", s.uploadTotal, s.uploadTotal);
-      fireProgress(s.upload, "loadend", s.uploadTotal, s.uploadTotal);
+      fireProgress(s.upload, 'progress', s.uploadTotal, s.uploadTotal);
+      fireProgress(s.upload, 'load', s.uploadTotal, s.uploadTotal);
+      fireProgress(s.upload, 'loadend', s.uploadTotal, s.uploadTotal);
       if (s.generation !== gen) return;
     }
   }
   const responseURL = new URL(url);
-  responseURL.hash = "";
+  responseURL.hash = '';
   s.error = false;
   s.status = status;
   s.statusText = statusText;
@@ -784,15 +784,15 @@ function processResponse(
   const end = () => {
     if (s.generation !== gen) return;
     terminate(s);
-    if (reported !== s.received) fireProgress(xhr, "progress", s.received, total, total > 0);
+    if (reported !== s.received) fireProgress(xhr, 'progress', s.received, total, total > 0);
     s.send = false;
     s.state = DONE;
     fireReadyStateChange(xhr);
-    fireProgress(xhr, "load", s.received, total, total > 0);
-    fireProgress(xhr, "loadend", s.received, total, total > 0);
+    fireProgress(xhr, 'load', s.received, total, total > 0);
+    fireProgress(xhr, 'loadend', s.received, total, total > 0);
   };
   if (stream === null) return end();
-  stream.on("data", (chunk: Buffer) => {
+  stream.on('data', (chunk: Buffer) => {
     if (s.generation !== gen) return;
     s.chunks.push(chunk);
     s.received += chunk.length;
@@ -802,46 +802,46 @@ function processResponse(
     fireReadyStateChange(xhr);
     if (s.generation !== gen) return;
     reported = s.received;
-    fireProgress(xhr, "progress", s.received, total, total > 0);
+    fireProgress(xhr, 'progress', s.received, total, total > 0);
   });
-  stream.on("end", end);
-  stream.on("error", () => {
+  stream.on('end', end);
+  stream.on('error', () => {
     if (s.generation === gen) networkError(xhr, s);
   });
 }
 
 /** https://fetch.spec.whatwg.org/#data-url-processor */
 function respondFromData(xhr: XMLHttpRequest, s: XhrState, gen: number, url: URL): void {
-  const href = url.href.slice("data:".length);
-  const comma = href.indexOf(",");
+  const href = url.href.slice('data:'.length);
+  const comma = href.indexOf(',');
   if (comma === -1) return networkError(xhr, s);
   let mime = href.slice(0, comma).trim();
   let data: Buffer;
-  const raw = decodeURIComponentBytes(href.slice(comma + 1).replace(/#.*$/, ""));
+  const raw = decodeURIComponentBytes(href.slice(comma + 1).replace(/#.*$/, ''));
   const base64 = /;\s*base64\s*$/i;
   if (base64.test(mime)) {
-    mime = mime.replace(base64, "");
-    const text = raw.toString("latin1").replace(/[\t\n\f\r ]/g, "");
-    if (!/^[A-Za-z0-9+/]*={0,2}$/.test(text) || text.replace(/=+$/, "").length % 4 === 1) return networkError(xhr, s);
-    data = Buffer.from(text, "base64");
+    mime = mime.replace(base64, '');
+    const text = raw.toString('latin1').replace(/[\t\n\f\r ]/g, '');
+    if (!/^[A-Za-z0-9+/]*={0,2}$/.test(text) || text.replace(/=+$/, '').length % 4 === 1) return networkError(xhr, s);
+    data = Buffer.from(text, 'base64');
   } else {
     data = raw;
   }
-  if (mime.startsWith(";")) mime = `text/plain${mime}`;
-  const type = parseMime(mime)?.serialized ?? "text/plain;charset=US-ASCII";
-  processResponse(xhr, s, gen, url, 200, "OK", [["content-type", type]], bufferStream(data), data.length);
+  if (mime.startsWith(';')) mime = `text/plain${mime}`;
+  const type = parseMime(mime)?.serialized ?? 'text/plain;charset=US-ASCII';
+  processResponse(xhr, s, gen, url, 200, 'OK', [['content-type', type]], bufferStream(data), data.length);
 }
 
 function respondFromBlob(xhr: XMLHttpRequest, s: XhrState, gen: number, url: URL): void {
-  const blob = process.getBuiltinModule("node:buffer").resolveObjectURL(url.href);
-  if (blob === undefined || s.method !== "GET")
+  const blob = process.getBuiltinModule('node:buffer').resolveObjectURL(url.href);
+  if (blob === undefined || s.method !== 'GET')
     return void queueMicrotask(() => s.generation === gen && networkError(xhr, s));
   blob.arrayBuffer().then(
     (buffer) => {
       if (s.generation !== gen) return;
-      const fields: Array<[string, string]> = [["content-length", String(blob.size)]];
-      if (blob.type !== "") fields.push(["content-type", blob.type]);
-      processResponse(xhr, s, gen, url, 200, "OK", fields, bufferStream(Buffer.from(buffer)), blob.size);
+      const fields: Array<[string, string]> = [['content-length', String(blob.size)]];
+      if (blob.type !== '') fields.push(['content-type', blob.type]);
+      processResponse(xhr, s, gen, url, 200, 'OK', fields, bufferStream(Buffer.from(buffer)), blob.size);
     },
     () => s.generation === gen && networkError(xhr, s),
   );
@@ -890,12 +890,12 @@ function extractBody(body: unknown): Body {
     const impl = body[$impl];
     const html = body[$isHTML];
     const bytes = Buffer.from(html ? serializeChildren(impl) : serializeXML(impl, false));
-    return { bytes, type: html ? "text/html;charset=UTF-8" : "application/xml;charset=UTF-8", length: bytes.length };
+    return { bytes, type: html ? 'text/html;charset=UTF-8' : 'application/xml;charset=UTF-8', length: bytes.length };
   }
   if (body instanceof Blob) {
     return {
       bytes: body.arrayBuffer().then((b) => new Uint8Array(b)),
-      type: body.type === "" ? null : body.type,
+      type: body.type === '' ? null : body.type,
       length: body.size,
     };
   }
@@ -903,42 +903,42 @@ function extractBody(body: unknown): Body {
     const bytes = new Uint8Array(body.buffer, body.byteOffset, body.byteLength).slice();
     return { bytes, type: null, length: bytes.length };
   }
-  if (tag(body) === "[object ArrayBuffer]" || tag(body) === "[object SharedArrayBuffer]") {
+  if (tag(body) === '[object ArrayBuffer]' || tag(body) === '[object SharedArrayBuffer]') {
     const bytes = new Uint8Array((body as ArrayBuffer).slice(0));
     return { bytes, type: null, length: bytes.length };
   }
-  if (tag(body) === "[object FormData]") return multipart(body as FormData);
-  if (tag(body) === "[object URLSearchParams]") {
+  if (tag(body) === '[object FormData]') return multipart(body as FormData);
+  if (tag(body) === '[object URLSearchParams]') {
     const bytes = Buffer.from(String(body));
-    return { bytes, type: "application/x-www-form-urlencoded;charset=UTF-8", length: bytes.length };
+    return { bytes, type: 'application/x-www-form-urlencoded;charset=UTF-8', length: bytes.length };
   }
   const bytes = Buffer.from(String(body).toWellFormed());
-  return { bytes, type: "text/plain;charset=UTF-8", length: bytes.length };
+  return { bytes, type: 'text/plain;charset=UTF-8', length: bytes.length };
 }
 
 /** https://html.spec.whatwg.org/#multipart-form-data */
 function multipart(form: FormData): Body {
-  const boundary = `----ctrl-dom-${crypto.randomUUID().replaceAll("-", "")}`;
-  const escape = (s: string) => s.replaceAll("\n", "%0A").replaceAll("\r", "%0D").replaceAll('"', "%22");
+  const boundary = `----ctrl-dom-${crypto.randomUUID().replaceAll('-', '')}`;
+  const escape = (s: string) => s.replaceAll('\n', '%0A').replaceAll('\r', '%0D').replaceAll('"', '%22');
   const parts: Array<Uint8Array | Promise<Uint8Array>> = [];
   let length = 0;
   let pending = false;
   for (const [name, value] of form as unknown as Iterable<[string, string | Blob]>) {
-    const n = escape(name.toWellFormed().replace(/\r(?!\n)|(?<!\r)\n/g, "\r\n"));
-    if (typeof value === "string") {
-      const v = value.toWellFormed().replace(/\r(?!\n)|(?<!\r)\n/g, "\r\n");
+    const n = escape(name.toWellFormed().replace(/\r(?!\n)|(?<!\r)\n/g, '\r\n'));
+    if (typeof value === 'string') {
+      const v = value.toWellFormed().replace(/\r(?!\n)|(?<!\r)\n/g, '\r\n');
       const part = Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="${n}"\r\n\r\n${v}\r\n`);
       parts.push(part);
       length += part.length;
     } else {
       const file = value as Blob & { name?: string };
       const head = Buffer.from(
-        `--${boundary}\r\nContent-Disposition: form-data; name="${n}"; filename="${escape(file.name ?? "blob")}"\r\nContent-Type: ${file.type || "application/octet-stream"}\r\n\r\n`,
+        `--${boundary}\r\nContent-Disposition: form-data; name="${n}"; filename="${escape(file.name ?? 'blob')}"\r\nContent-Type: ${file.type || 'application/octet-stream'}\r\n\r\n`,
       );
       parts.push(
         head,
         file.arrayBuffer().then((b) => new Uint8Array(b)),
-        Buffer.from("\r\n"),
+        Buffer.from('\r\n'),
       );
       length += head.length + file.size + 2;
       pending = true;
@@ -962,9 +962,9 @@ interface Mime {
 
 /** https://mimesniff.spec.whatwg.org/#parse-a-mime-type (essence and charset; enough for XHR) */
 function parseMime(input: string): Mime | null {
-  const semi = input.indexOf(";");
+  const semi = input.indexOf(';');
   const essence = (semi === -1 ? input : input.slice(0, semi)).trim().toLowerCase();
-  const slash = essence.indexOf("/");
+  const slash = essence.indexOf('/');
   if (
     slash <= 0 ||
     slash === essence.length - 1 ||
@@ -984,8 +984,8 @@ function parseMime(input: string): Mime | null {
 function finalMime(s: XhrState): Mime | null {
   if (s.overrideMime !== null) return parseMime(s.overrideMime);
   let contentType: string | null = null;
-  for (const [n, v] of s.responseHeaders) if (n === "content-type") contentType = v;
-  return (contentType === null ? null : parseMime(contentType)) ?? parseMime("text/xml");
+  for (const [n, v] of s.responseHeaders) if (n === 'content-type') contentType = v;
+  return (contentType === null ? null : parseMime(contentType)) ?? parseMime('text/xml');
 }
 
 /**
@@ -997,7 +997,7 @@ function finalCharset(s: XhrState): string | null {
   const override = s.overrideMime === null ? null : (parseMime(s.overrideMime)?.charset ?? null);
   if (override !== null) return override;
   let contentType: string | null = null;
-  for (const [n, v] of s.responseHeaders) if (n === "content-type") contentType = v;
+  for (const [n, v] of s.responseHeaders) if (n === 'content-type') contentType = v;
   return contentType === null ? null : (parseMime(contentType)?.charset ?? null);
 }
 
@@ -1007,19 +1007,19 @@ function bytes(s: XhrState): Uint8Array {
 
 function decode(data: Uint8Array, label: string | null): string {
   // https://encoding.spec.whatwg.org/#decode: a BOM wins over the label.
-  if (data[0] === 0xef && data[1] === 0xbb && data[2] === 0xbf) label = "utf-8";
-  else if (data[0] === 0xfe && data[1] === 0xff) label = "utf-16be";
-  else if (data[0] === 0xff && data[1] === 0xfe) label = "utf-16le";
+  if (data[0] === 0xef && data[1] === 0xbb && data[2] === 0xbf) label = 'utf-8';
+  else if (data[0] === 0xfe && data[1] === 0xff) label = 'utf-16be';
+  else if (data[0] === 0xff && data[1] === 0xfe) label = 'utf-16le';
   try {
-    return new TextDecoder(label ?? "utf-8").decode(data);
+    return new TextDecoder(label ?? 'utf-8').decode(data);
   } catch {
-    return new TextDecoder("utf-8").decode(data);
+    return new TextDecoder('utf-8').decode(data);
   }
 }
 
 /** https://xhr.spec.whatwg.org/#text-response */
 function text(s: XhrState): string {
-  if (s.error) return "";
+  if (s.error) return '';
   if (s.textCache !== null) return s.textCache;
   const value = decode(bytes(s), finalCharset(s));
   if (s.state === DONE) s.textCache = value;
@@ -1031,23 +1031,23 @@ function jsonResponse(s: XhrState): unknown {
   const data = bytes(s);
   if (data.length === 0) return null;
   try {
-    return JSON.parse(decode(data, "utf-8"));
+    return JSON.parse(decode(data, 'utf-8'));
   } catch {
     return null;
   }
 }
 
 const isXMLMime = (essence: string) =>
-  essence === "text/xml" || essence === "application/xml" || essence.endsWith("+xml");
+  essence === 'text/xml' || essence === 'application/xml' || essence.endsWith('+xml');
 
 /** https://xhr.spec.whatwg.org/#document-response */
 function documentResponse(s: XhrState): Document | null {
   if (s.error) return null;
   const mime = finalMime(s);
   if (mime === null) return null;
-  const html = mime.essence === "text/html";
+  const html = mime.essence === 'text/html';
   // Step 4: HTML is only parsed for responseType "document".
-  if ((!html && !isXMLMime(mime.essence)) || (html && s.responseType === "")) return null;
+  if ((!html && !isXMLMime(mime.essence)) || (html && s.responseType === '')) return null;
   const source = decode(bytes(s), finalCharset(s));
   if (html) {
     const doc = Document._createHTML(null, s.responseURL);
@@ -1060,6 +1060,6 @@ function documentResponse(s: XhrState): Document | null {
   parseXML(source, doc, mime.essence);
   // Step 6: not well-formed → null.
   const root = doc.documentElement;
-  if (root !== null && root.localName === "parsererror" && root.namespaceURI === PARSERERROR_NS) return null;
+  if (root !== null && root.localName === 'parsererror' && root.namespaceURI === PARSERERROR_NS) return null;
   return doc;
 }

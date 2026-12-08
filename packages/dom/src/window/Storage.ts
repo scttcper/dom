@@ -7,11 +7,11 @@
 // Each window gets its own shed unless created with `shareStorageWith`, so tests stay
 // isolated; windows sharing a shed see each other's localStorage and receive `storage` events.
 
-import { eventInterface } from "./interfaces.ts";
-import type { Window } from "./Window.ts";
-import { windowOrigin } from "./origin.ts";
-import { argumentsRequired } from "../webidl-runtime.ts";
-import { $closed, $parentWindow, $url } from "../keys.ts";
+import { eventInterface } from './interfaces.ts';
+import type { Window } from './Window.ts';
+import { windowOrigin } from './origin.ts';
+import { argumentsRequired } from '../webidl-runtime.ts';
+import { $closed, $parentWindow, $url } from '../keys.ts';
 
 /** https://storage.spec.whatwg.org/#storage-shed */
 export class StorageShed {
@@ -41,8 +41,8 @@ export class StoragePeer extends WeakRef<Window> {
 // jsdom and browsers use a 5 MiB-ish per-origin quota measured in code units.
 const QUOTA = 5_000_000;
 
-const kState = Symbol("storage");
-const kConstruct = Symbol("construct");
+const kState = Symbol('storage');
+const kConstruct = Symbol('construct');
 
 /** Shared quota usage in UTF-16 code units, including keys and values. */
 class StorageArea extends Map<string, string> {
@@ -52,7 +52,7 @@ class StorageArea extends Map<string, string> {
 interface StorageState {
   map: StorageArea;
   window: Window;
-  type: "local" | "session";
+  type: 'local' | 'session';
 }
 
 function state(storage: Storage): StorageState {
@@ -70,7 +70,7 @@ function visible(target: Storage, key: string): boolean {
 
 const handler: ProxyHandler<Storage> = {
   get(target, key, receiver) {
-    if (typeof key === "string" && !(key in target)) {
+    if (typeof key === 'string' && !(key in target)) {
       return state(target).map.get(key);
     }
     return Reflect.get(target, key, receiver);
@@ -82,8 +82,8 @@ const handler: ProxyHandler<Storage> = {
     // Deviation (docs/deviations.md): assigning a function to a name the object or its
     // prototype already has (a Storage method) defines an own property instead, so
     // `localStorage.getItem = vi.fn()` mocks like it does on happy-dom.
-    if (typeof key === "string" && receiver === proxies.get(target)) {
-      if (typeof value === "function" && key in target) {
+    if (typeof key === 'string' && receiver === proxies.get(target)) {
+      if (typeof value === 'function' && key in target) {
         return Reflect.defineProperty(target, key, { value, writable: true, enumerable: true, configurable: true });
       }
       target.setItem(key, value);
@@ -92,12 +92,12 @@ const handler: ProxyHandler<Storage> = {
     return Reflect.set(target, key, value, receiver);
   },
   has(target, key) {
-    if (typeof key === "string" && state(target).map.has(key)) return true;
+    if (typeof key === 'string' && state(target).map.has(key)) return true;
     return Reflect.has(target, key);
   },
   // https://webidl.spec.whatwg.org/#legacy-platform-object-delete
   deleteProperty(target, key) {
-    if (typeof key === "string" && visible(target, key)) {
+    if (typeof key === 'string' && visible(target, key)) {
       target.removeItem(key);
       return true;
     }
@@ -112,7 +112,7 @@ const handler: ProxyHandler<Storage> = {
   },
   // https://webidl.spec.whatwg.org/#LegacyPlatformObjectGetOwnProperty
   getOwnPropertyDescriptor(target, key) {
-    if (typeof key === "string" && !(key in target)) {
+    if (typeof key === 'string' && !(key in target)) {
       const value = state(target).map.get(key);
       if (value !== undefined) return { value, writable: true, enumerable: true, configurable: true };
     }
@@ -124,10 +124,10 @@ const handler: ProxyHandler<Storage> = {
     // (accessor descriptors are rejected). Deviation: function values and accessors become real
     // own properties so `vi.spyOn(localStorage, "getItem")` works like it does on happy-dom.
     if (
-      typeof key === "string" &&
+      typeof key === 'string' &&
       !Object.hasOwn(target, key) &&
-      "value" in descriptor &&
-      typeof descriptor.value !== "function"
+      'value' in descriptor &&
+      typeof descriptor.value !== 'function'
     ) {
       target.setItem(key, descriptor.value);
       return true;
@@ -141,12 +141,12 @@ const proxies = new WeakMap<Storage, Storage>();
 
 /** https://webidl.spec.whatwg.org/#dfn-overload-resolution-algorithm step 4: too few arguments. */
 function requireArgs(count: number, required: number, method: string): void {
-  if (count < required) argumentsRequired(method, "Storage", required, count);
+  if (count < required) argumentsRequired(method, 'Storage', required, count);
 }
 
 export class Storage {
-  constructor(token?: symbol, window?: Window, type?: "local" | "session", map?: StorageArea) {
-    if (token !== kConstruct) throw new TypeError("Illegal constructor");
+  constructor(token?: symbol, window?: Window, type?: 'local' | 'session', map?: StorageArea) {
+    if (token !== kConstruct) throw new TypeError('Illegal constructor');
     const s: StorageState = { map: map!, window: window!, type: type! };
     // A new property: not writable, enumerable or configurable.
     Object.defineProperty(this, kState, { value: s });
@@ -162,7 +162,7 @@ export class Storage {
 
   /** https://html.spec.whatwg.org/#dom-storage-key */
   key(index: number): string | null {
-    requireArgs(arguments.length, 1, "key");
+    requireArgs(arguments.length, 1, 'key');
     // WebIDL `unsigned long` conversion (https://webidl.spec.whatwg.org/#es-unsigned-long).
     const i = Number(index) >>> 0;
     const map = state(this).map;
@@ -174,13 +174,13 @@ export class Storage {
 
   /** https://html.spec.whatwg.org/#dom-storage-getitem */
   getItem(key: string): string | null {
-    requireArgs(arguments.length, 1, "getItem");
+    requireArgs(arguments.length, 1, 'getItem');
     return state(this).map.get(String(key)) ?? null;
   }
 
   /** https://html.spec.whatwg.org/#dom-storage-setitem */
   setItem(key: string, value: string): void {
-    requireArgs(arguments.length, 2, "setItem");
+    requireArgs(arguments.length, 2, 'setItem');
     const s = state(this);
     const k = String(key);
     const v = String(value);
@@ -193,7 +193,7 @@ export class Storage {
     if (newSize > QUOTA) {
       const message = `Failed to execute 'setItem' on 'Storage': Setting the value of '${k}' exceeded the quota.`;
       const Quota = (globalThis as { QuotaExceededError?: new (message: string) => Error }).QuotaExceededError;
-      throw Quota === undefined ? new DOMException(message, "QuotaExceededError") : new Quota(message);
+      throw Quota === undefined ? new DOMException(message, 'QuotaExceededError') : new Quota(message);
     }
     s.map.set(k, v);
     s.map.codeUnits = newSize;
@@ -202,7 +202,7 @@ export class Storage {
 
   /** https://html.spec.whatwg.org/#dom-storage-removeitem */
   removeItem(key: string): void {
-    requireArgs(arguments.length, 1, "removeItem");
+    requireArgs(arguments.length, 1, 'removeItem');
     const s = state(this);
     const k = String(key);
     const old = s.map.get(k);
@@ -222,7 +222,7 @@ export class Storage {
   }
 
   get [Symbol.toStringTag](): string {
-    return "Storage";
+    return 'Storage';
   }
 }
 
@@ -248,16 +248,16 @@ function broadcast(s: StorageState, key: string | null, oldValue: string | null,
   if (shed.windows.size < 2) return;
   const origin = windowOrigin(source);
   const url = source[$url].href;
-  const top = s.type === "session" ? topWindow(source) : null;
+  const top = s.type === 'session' ? topWindow(source) : null;
   for (const ref of shed.windows) {
     const other = ref.deref();
     if (other === undefined || other === source || other[$closed] || windowOrigin(other) !== origin) continue;
     if (top !== null && topWindow(other) !== top) continue;
-    const local = s.type === "local";
+    const local = s.type === 'local';
     other._task(() => {
-      const StorageEvent = eventInterface("StorageEvent");
+      const StorageEvent = eventInterface('StorageEvent');
       const storageArea = local ? other.localStorage : other.sessionStorage;
-      other.dispatchEvent(new StorageEvent("storage", { key, oldValue, newValue, url, storageArea }) as never);
+      other.dispatchEvent(new StorageEvent('storage', { key, oldValue, newValue, url, storageArea }) as never);
     }, 0);
   }
 }
@@ -268,7 +268,7 @@ export function createLocalStorage(window: Window): Storage {
   const origin = windowOrigin(window);
   let area = shed.areas.get(origin);
   if (area === undefined) shed.areas.set(origin, (area = new StorageArea()));
-  return new Storage(kConstruct, window, "local", area);
+  return new Storage(kConstruct, window, 'local', area);
 }
 
 /** top-level window → origin → session storage area (https://html.spec.whatwg.org/#session-storage-holder) */
@@ -282,5 +282,5 @@ export function createSessionStorage(window: Window): Storage {
   const origin = windowOrigin(window);
   let area = byOrigin.get(origin);
   if (area === undefined) byOrigin.set(origin, (area = new StorageArea()));
-  return new Storage(kConstruct, window, "session", area);
+  return new Storage(kConstruct, window, 'session', area);
 }

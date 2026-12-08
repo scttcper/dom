@@ -1,7 +1,7 @@
-import { defineProject } from "vitest/config";
-import { fastForks } from "vitest-pool-fastforks";
-import { ctrlDom } from "@ctrl/dom/vitest";
-import { include } from "./vitest.react.shared.ts";
+import { defineProject } from 'vitest/config';
+import { fastForks } from 'vitest-pool-fastforks';
+import { ctrlDom } from '@ctrl/dom/vitest';
+import { include } from './vitest.react.shared.ts';
 
 export default defineProject({
   plugins: [ctrlDom({ testingLibrary: false })],
@@ -9,11 +9,11 @@ export default defineProject({
     pool: fastForks(),
     // Load @ctrl/dom and the environment natively (Node strips types) so the environment and the
     // tests share ONE @ctrl/dom module instance (Vite would otherwise inline a second copy).
-    server: { deps: { external: [/\/packages\/(dom|vitest-environment)\/src\//] } },
-    name: "compat:react-ctrl-dom",
+    server: { deps: { external: [/\/packages\/dom\/src\/(?!aria|jest-dom|react|testing-library|user-event)/] } },
+    name: 'compat:react-ctrl-dom',
     include,
-    environment: "ctrl-dom",
-    setupFiles: ["./react/setup.ts"],
-    env: { COMPAT_ENGINE: "ctrl-dom" },
+    environment: 'ctrl-dom',
+    setupFiles: ['./react/setup.ts'],
+    env: { COMPAT_ENGINE: 'ctrl-dom' },
   },
 });

@@ -7,14 +7,14 @@
 // Vitest runs), then the first test (React, the Testing Library stack, a render and a role
 // query). Prints one `@@RESULT <json>` line.
 
-import { CONTENDERS } from "../contenders/index.ts";
+import { CONTENDERS } from '../contenders/index.ts';
 
 const id = process.argv[2];
 const contender = CONTENDERS.find((c) => c.id === id);
 if (contender === undefined) throw new Error(`unknown contender ${id}`);
 
 // A Vitest worker has its runtime loaded before it sets up the environment.
-await import("vitest/runtime");
+await import('vitest/runtime');
 
 const now = () => Number(process.hrtime.bigint()) / 1e6;
 
@@ -23,11 +23,11 @@ const environment = await contender.loadEnvironment();
 const { teardown } = await environment.setup(globalThis as never, {});
 const t1 = now();
 
-const React = await import("react");
+const React = await import('react');
 const { render, screen, cleanup } = await import(contender.imports.react);
-render(React.createElement("button", { type: "button" }, "Hello"));
-if (screen.getByRole("button", { name: "Hello" }).textContent !== "Hello")
-  throw new Error("first render did not produce the button");
+render(React.createElement('button', { type: 'button' }, 'Hello'));
+if (screen.getByRole('button', { name: 'Hello' }).textContent !== 'Hello')
+  throw new Error('first render did not produce the button');
 cleanup();
 const t2 = now();
 

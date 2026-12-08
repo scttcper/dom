@@ -5,22 +5,22 @@
 // is created lazily on the first `dataset` read; elements whose dataset is never touched pay
 // nothing.
 
-import { F_DATA_ATTRS } from "../nodes/constants.ts";
-import type { NodeImpl } from "../nodes/NodeImpl.ts";
-import { setToStringTag } from "../webidl-runtime.ts";
+import { F_DATA_ATTRS } from '../nodes/constants.ts';
+import type { NodeImpl } from '../nodes/NodeImpl.ts';
+import { setToStringTag } from '../webidl-runtime.ts';
 import {
   findAttributeByNamespace,
   isValidAttributeLocalName,
   removeAttributeRecord,
   setAttribute,
-} from "../nodes/attributes.ts";
+} from '../nodes/attributes.ts';
 
 /** camelCase property name → `data-*` attribute name (set/delete conversion). */
 function toAttributeName(name: string): string {
-  let out = "data-";
+  let out = 'data-';
   for (let i = 0; i < name.length; i++) {
     const c = name.charCodeAt(i);
-    if (c >= 65 && c <= 90) out += "-" + String.fromCharCode(c + 32);
+    if (c >= 65 && c <= 90) out += '-' + String.fromCharCode(c + 32);
     else out += name[i];
   }
   return out;
@@ -28,8 +28,8 @@ function toAttributeName(name: string): string {
 
 /** `data-*` attribute local name → camelCase property name, or null if it does not map. */
 function toPropertyName(localName: string): string | null {
-  if (!localName.startsWith("data-")) return null;
-  let out = "";
+  if (!localName.startsWith('data-')) return null;
+  let out = '';
   for (let i = 5; i < localName.length; i++) {
     const c = localName.charCodeAt(i);
     if (c >= 65 && c <= 90) return null;
@@ -69,7 +69,7 @@ function toDataAttrForGet(name: string): string | null {
       hasUpper = true;
     }
   }
-  const result = hasUpper ? toAttributeName(name) : "data-" + name;
+  const result = hasUpper ? toAttributeName(name) : 'data-' + name;
   // The entry count bounds the cache only if the keys are short: a long name is not remembered.
   if (len <= 64) {
     if (propToDataAttr.size >= 1024) propToDataAttr.clear();
@@ -111,12 +111,12 @@ function setNamed(el: NodeImpl, name: string, value: string): void {
   for (let i = 0; i < name.length - 1; i++) {
     const d = name.charCodeAt(i + 1);
     if (name.charCodeAt(i) === 0x2d && d >= 97 && d <= 122) {
-      throw new DOMException(`'${name}' is not a valid property name.`, "SyntaxError");
+      throw new DOMException(`'${name}' is not a valid property name.`, 'SyntaxError');
     }
   }
   const attrName = toAttributeName(name);
   if (!isValidAttributeLocalName(attrName)) {
-    throw new DOMException(`'${attrName}' is not a valid attribute name.`, "InvalidCharacterError");
+    throw new DOMException(`'${attrName}' is not a valid attribute name.`, 'InvalidCharacterError');
   }
   setAttribute(el, attrName, value);
 }
@@ -128,7 +128,7 @@ function deleteNamed(el: NodeImpl, name: string): void {
 }
 
 /** The owning element, on each Proxy target (module-private; hidden by every trap). */
-const OWNER = Symbol("DOMStringMap owner");
+const OWNER = Symbol('DOMStringMap owner');
 
 interface Target extends DOMStringMap {
   [OWNER]: NodeImpl;
@@ -137,14 +137,14 @@ interface Target extends DOMStringMap {
 // One handler for every DOMStringMap: per-instance closures cost ~400 bytes per `dataset`.
 const handler: ProxyHandler<Target> = {
   get(t, key, receiver) {
-    if (typeof key === "string") {
+    if (typeof key === 'string') {
       const v = getNamed(t[OWNER], key);
       if (v !== undefined) return v;
     } else if (key === OWNER) return undefined;
     return Reflect.get(t, key, receiver);
   },
   set(t, key, value, receiver) {
-    if (typeof key === "string") {
+    if (typeof key === 'string') {
       setNamed(t[OWNER], key, String(value));
       return true;
     }
@@ -152,12 +152,12 @@ const handler: ProxyHandler<Target> = {
     return Reflect.set(t, key, value, receiver);
   },
   has(t, key) {
-    if (typeof key === "string" && getNamed(t[OWNER], key) !== undefined) return true;
+    if (typeof key === 'string' && getNamed(t[OWNER], key) !== undefined) return true;
     if (key === OWNER) return false;
     return Reflect.has(t, key);
   },
   deleteProperty(t, key) {
-    if (typeof key === "string") {
+    if (typeof key === 'string') {
       // https://webidl.spec.whatwg.org/#legacy-platform-object-delete step 2: the deleter runs
       // only for a supported property name. `delete dataset["keep-it"]` names no property
       // (`data-keep-it` is `keepIt`), so it is an ordinary delete and the attribute stays.
@@ -173,14 +173,14 @@ const handler: ProxyHandler<Target> = {
     return keys;
   },
   getOwnPropertyDescriptor(t, key) {
-    if (typeof key === "string") {
+    if (typeof key === 'string') {
       const v = getNamed(t[OWNER], key);
       if (v !== undefined) return { value: v, writable: true, enumerable: true, configurable: true };
     } else if (key === OWNER) return undefined;
     return Reflect.getOwnPropertyDescriptor(t, key);
   },
   defineProperty(t, key, descriptor) {
-    if (typeof key === "string") {
+    if (typeof key === 'string') {
       if (descriptor.get !== undefined || descriptor.set !== undefined) return false;
       setNamed(t[OWNER], key, String(descriptor.value));
       return true;

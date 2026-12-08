@@ -12,26 +12,26 @@
 // Triage shims (env CTRL_DOM_RA_TRIAGE): workarounds for jest-environment blockers already filed
 // in TRIAGE.md (each with a repro), applied only to look past them. Reports made with them are
 // labelled "-triage" and are NOT compatibility results.
-import CtrlDomEnvironment from "@ctrl/dom-jest-environment";
-import { createRequire } from "node:module";
+import CtrlDomEnvironment from '@ctrl/dom-jest-environment';
+import { createRequire } from 'node:module';
 
-const triage = new Set((process.env.CTRL_DOM_RA_TRIAGE ?? "").split(",").filter(Boolean));
+const triage = new Set((process.env.CTRL_DOM_RA_TRIAGE ?? '').split(',').filter(Boolean));
 
 class TriageEnvironment extends CtrlDomEnvironment {
   constructor(config, context) {
     super(config, context);
-    if (triage.has("fake-raf")) {
+    if (triage.has('fake-raf')) {
       // repros/window-raf-frame-task-lost-with-fake-timers.test.ts: jest-environment-node creates
       // its ModernFakeTimers (which snapshot the global's timer functions) before the window is
       // installed, so jest.useFakeTimers() never fakes requestAnimationFrame, and a frame
       // scheduled on a fake clock that is later uninstalled wedges @ctrl/dom's rAF batching.
       // The @jest/fake-timers the installed environment imports (the checkout's Jest).
-      const { ModernFakeTimers } = createRequire(import.meta.resolve("@ctrl/dom-jest-environment"))(
-        "@jest/fake-timers",
+      const { ModernFakeTimers } = createRequire(import.meta.resolve('@ctrl/dom-jest-environment'))(
+        '@jest/fake-timers',
       );
       this.fakeTimersModern = new ModernFakeTimers({ config: config.projectConfig, global: this.global });
     }
-    if (triage.has("no-pointer-event")) {
+    if (triage.has('no-pointer-event')) {
       // TRIAGE.md "PointerEvent exposed (jsdom 26 has none)": React Aria feature-detects
       // `typeof PointerEvent` and then listens for pointer events, while upstream tests written
       // against jsdom 26 fire mouse/touch events (or define PointerEvent via installPointerEvent).

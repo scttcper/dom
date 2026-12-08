@@ -17,17 +17,17 @@
  * leaving it to jest-fetch-mock (its relative-route matching is broken on jest-environment-node
  * too). Owner: window (+ jest-environment for an option).
  */
-import { expect, test } from "vitest";
-import { differential } from "./engines.ts";
+import { expect, test } from 'vitest';
+import { differential } from './engines.ts';
 
-differential("fetch primitives on the window", (make) => {
-  test("fetch/Request/Response absent, like jsdom (so fetch mocks pick their polyfill)", () => {
+differential('fetch primitives on the window', (make) => {
+  test('fetch/Request/Response absent, like jsdom (so fetch mocks pick their polyfill)', () => {
     const window = make();
     // jsdom does implement Headers (WHATWG Fetch Headers) but not fetch/Request/Response.
     expect([typeof window.fetch, typeof window.Request, typeof window.Response]).toEqual([
-      "undefined",
-      "undefined",
-      "undefined",
+      'undefined',
+      'undefined',
+      'undefined',
     ]);
   });
 });

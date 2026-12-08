@@ -8,7 +8,7 @@
 // (string identity/equality check, no version stamps needed). For `class` the cache reuses the
 // element's `NodeImpl.classes` split when it has no duplicates.
 
-import type { NodeImpl } from "../nodes/NodeImpl.ts";
+import type { NodeImpl } from '../nodes/NodeImpl.ts';
 import {
   attr,
   classTokens,
@@ -16,9 +16,9 @@ import {
   removeAttribute,
   setAttribute,
   splitOnAsciiWhitespace,
-} from "../nodes/attributes.ts";
-import { ensureIndexGetters, indexGetterTable, type IndexGetterTable } from "./indexed.ts";
-import { defineCollectionIterator } from "./iterator.ts";
+} from '../nodes/attributes.ts';
+import { ensureIndexGetters, indexGetterTable, type IndexGetterTable } from './indexed.ts';
+import { defineCollectionIterator } from './iterator.ts';
 
 const EMPTY: string[] = [];
 
@@ -45,12 +45,12 @@ function orderedSet(tokens: readonly string[]): readonly string[] {
 }
 
 function validateToken(token: string): void {
-  if (token === "") throw new DOMException("The token provided must not be empty.", "SyntaxError");
+  if (token === '') throw new DOMException('The token provided must not be empty.', 'SyntaxError');
   for (let i = 0; i < token.length; i++) {
     if (isAsciiWhitespace(token.charCodeAt(i))) {
       throw new DOMException(
         `The token provided ('${token}') contains HTML space characters, which are not valid in tokens.`,
-        "InvalidCharacterError",
+        'InvalidCharacterError',
       );
     }
   }
@@ -81,7 +81,7 @@ export class DOMTokenList {
   /** https://dom.spec.whatwg.org/#concept-dtl-tokens */
   #set(): readonly string[] {
     const el = this.#el;
-    if (this.#attr === "class") {
+    if (this.#attr === 'class') {
       const classes = classTokens(el);
       if (classes !== this.#source) {
         this.#source = classes;
@@ -92,7 +92,7 @@ export class DOMTokenList {
     const value = attr(el, this.#attr);
     if (value !== this.#source) {
       this.#source = value;
-      this.#tokens = value === null || value === "" ? EMPTY : orderedSet(splitOnAsciiWhitespace(value));
+      this.#tokens = value === null || value === '' ? EMPTY : orderedSet(splitOnAsciiWhitespace(value));
     }
     return this.#tokens;
   }
@@ -101,7 +101,7 @@ export class DOMTokenList {
   #update(tokens: string[]): void {
     const el = this.#el;
     if (tokens.length === 0 && attr(el, this.#attr) === null) return;
-    setAttribute(el, this.#attr, tokens.join(" "));
+    setAttribute(el, this.#attr, tokens.join(' '));
   }
 
   get length(): number {
@@ -162,7 +162,7 @@ export class DOMTokenList {
   replace(token: string, newToken: string): boolean {
     const t = String(token);
     const n = String(newToken);
-    if (t === "" || n === "") throw new DOMException("The token provided must not be empty.", "SyntaxError");
+    if (t === '' || n === '') throw new DOMException('The token provided must not be empty.', 'SyntaxError');
     validateToken(t);
     validateToken(n);
     const set = this.#set();
@@ -195,7 +195,7 @@ export class DOMTokenList {
 
   /** https://dom.spec.whatwg.org/#dom-domtokenlist-value */
   get value(): string {
-    return attr(this.#el, this.#attr) ?? "";
+    return attr(this.#el, this.#attr) ?? '';
   }
 
   set value(value: string) {

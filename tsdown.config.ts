@@ -1,15 +1,15 @@
-import { join } from "node:path";
-import { defineConfig } from "tsdown";
+import { join } from 'node:path';
+import { defineConfig } from 'tsdown';
 
-const tsconfig = join(import.meta.dirname, "tsconfig.build.json");
+const tsconfig = join(import.meta.dirname, 'tsconfig.build.json');
 
 // Rolldown's CJS `__toESM` uses `Object.create(proto)`, which caches a V8 map owned by the first
 // Jest vm realm to load the bundle and leaks that file's realm for the life of the worker.
 const crossRealmInterop = {
-  name: "cross-realm-interop",
+  name: 'cross-realm-interop',
   renderChunk(code: string, _chunk: unknown, options: { format: string }): string | null {
-    if (options.format !== "cjs" || !code.includes("var __toESM =")) return null;
-    const out = code.replace("__create(__getProtoOf(mod))", "{ __proto__: __getProtoOf(mod) }");
+    if (options.format !== 'cjs' || !code.includes('var __toESM =')) return null;
+    const out = code.replace('__create(__getProtoOf(mod))', '{ __proto__: __getProtoOf(mod) }');
     if (out === code)
       throw new Error("rolldown's __toESM helper changed: update crossRealmInterop in tsdown.config.ts");
     return out;
@@ -19,19 +19,19 @@ const crossRealmInterop = {
 // Under Jest `--experimental-vm-modules`, ESM importing a CJS bundle receives `module.exports` as
 // its default export, while `require()` expects `.default` + named exports + `__esModule`.
 const defaultIsModuleExports = {
-  name: "default-is-module-exports",
+  name: 'default-is-module-exports',
   renderChunk(code: string, chunk: { isEntry: boolean; exports: string[] }, options: { format: string }) {
-    if (options.format !== "cjs" || !chunk.isEntry || !chunk.exports.includes("default")) return null;
+    if (options.format !== 'cjs' || !chunk.isEntry || !chunk.exports.includes('default')) return null;
     return `${code}\nmodule.exports = Object.defineProperty(Object.assign(exports.default, exports), "__esModule", { value: true });\n`;
   },
 };
 
 export default defineConfig({
-  workspace: ["packages/*"],
-  platform: "node",
+  workspace: ['packages/*'],
+  platform: 'node',
   fixedExtension: false,
   tsconfig,
-  dts: { generator: "oxc", tsconfig },
+  dts: { generator: 'oxc', tsconfig },
   deps: { neverBundle: [/^(?!src\/)[^./]/] },
   minify: true,
   cjsDefault: false,
@@ -40,7 +40,7 @@ export default defineConfig({
     return {
       ...opts,
       keepNames: true,
-      ...(format === "cjs" ? { exports: "named" } : {}),
+      ...(format === 'cjs' ? { exports: 'named' } : {}),
     };
   },
   inputOptions: { checks: { pluginTimings: false } },

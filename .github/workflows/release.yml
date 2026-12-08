@@ -26,9 +26,9 @@ on:
         default: all
         options:
           - all
-          - "@ctrl/dom"
-          - "@ctrl/dom-jest-environment"
-          - "@ctrl/sentry-tests"
+          - '@ctrl/dom'
+          - '@ctrl/dom-jest-environment'
+          - '@ctrl/sentry-tests'
       dry-run:
         description: Only report what would be released
         type: boolean
@@ -88,4 +88,4 @@ jobs:
           PACKAGE: ${{ inputs.package || 'all' }}
           DRY_RUN: ${{ inputs.dry-run && '--dry-run' || '' }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          NPM_CONFIG_PROVENANCE: "true"
+          NPM_CONFIG_PROVENANCE: 'true'

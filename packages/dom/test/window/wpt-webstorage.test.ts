@@ -16,54 +16,54 @@
  * markup iframe + document.domain), *partitioned* and localstorage-share-data-unrelated-origins
  * (cross-origin / third-party iframes), *-manual.html.
  */
-import { describe } from "vitest";
-import { defineWPT } from "../wpt/harness.ts";
+import { describe } from 'vitest';
+import { defineWPT } from '../wpt/harness.ts';
 
-const DIR = "webstorage";
+const DIR = 'webstorage';
 
-describe("Storage interface — https://html.spec.whatwg.org/#the-storage-interface", () => {
+describe('Storage interface — https://html.spec.whatwg.org/#the-storage-interface', () => {
   for (const name of [
-    "defineProperty",
-    "missing_arguments",
-    "set",
-    "storage_builtins",
-    "storage_clear",
-    "storage_enumerate",
-    "storage_functions_not_overwritten",
-    "storage_getitem",
-    "storage_in",
-    "storage_indexing",
-    "storage_key",
-    "storage_key_empty_string",
-    "storage_length",
-    "storage_local_quota_independent_from_session",
-    "storage_local_setitem_quotaexceedederr",
-    "storage_removeitem",
-    "storage_session_quota_independent_from_local",
-    "storage_session_setitem_quotaexceedederr",
-    "storage_set_value_enumerate",
-    "storage_setitem",
-    "storage_string_conversion",
-    "storage_supported_property_names",
-    "symbol-props",
+    'defineProperty',
+    'missing_arguments',
+    'set',
+    'storage_builtins',
+    'storage_clear',
+    'storage_enumerate',
+    'storage_functions_not_overwritten',
+    'storage_getitem',
+    'storage_in',
+    'storage_indexing',
+    'storage_key',
+    'storage_key_empty_string',
+    'storage_length',
+    'storage_local_quota_independent_from_session',
+    'storage_local_setitem_quotaexceedederr',
+    'storage_removeitem',
+    'storage_session_quota_independent_from_local',
+    'storage_session_setitem_quotaexceedederr',
+    'storage_set_value_enumerate',
+    'storage_setitem',
+    'storage_string_conversion',
+    'storage_supported_property_names',
+    'symbol-props',
   ]) {
     defineWPT(`${DIR}/${name}.window.js`);
   }
 });
 
-describe("Broadcasting storage events — https://html.spec.whatwg.org/#concept-storage-broadcast", () => {
-  for (const type of ["local", "session"]) {
-    for (const prop of ["key", "newvalue", "oldvalue", "removeitem", "storagearea", "url"])
+describe('Broadcasting storage events — https://html.spec.whatwg.org/#concept-storage-broadcast', () => {
+  for (const type of ['local', 'session']) {
+    for (const prop of ['key', 'newvalue', 'oldvalue', 'removeitem', 'storagearea', 'url'])
       defineWPT(`${DIR}/event_${type}_${prop}.html`);
   }
   defineWPT(`${DIR}/event_no_duplicates.html`);
 });
 
-describe("StorageEvent interface — https://html.spec.whatwg.org/#the-storageevent-interface", () => {
+describe('StorageEvent interface — https://html.spec.whatwg.org/#the-storageevent-interface', () => {
   defineWPT(`${DIR}/event_constructor.window.js`);
   // TODO(events): initStorageEvent() must require its `type` argument (WebIDL arity).
   defineWPT(
     `${DIR}/event_initstorageevent.window.js`,
-    "initStorageEvent() does not check its argument count (events area)",
+    'initStorageEvent() does not check its argument count (events area)',
   );
 });

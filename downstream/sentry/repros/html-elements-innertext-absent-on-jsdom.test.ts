@@ -21,16 +21,16 @@
  * Spec: https://html.spec.whatwg.org/#the-innertext-idl-attribute
  * Owner: html-elements (HTMLElement innerText) / window (compat profiles).
  */
-import { expect, test } from "vitest";
-import { differential } from "./engines.ts";
+import { expect, test } from 'vitest';
+import { differential } from './engines.ts';
 
-differential("HTMLElement.innerText under the jsdom compat profiles", (make) => {
-  test("assigning innerText leaves an element without text, as jsdom (no innerText) does", () => {
+differential('HTMLElement.innerText under the jsdom compat profiles', (make) => {
+  test('assigning innerText leaves an element without text, as jsdom (no innerText) does', () => {
     const window = make();
-    const sizingDiv = window.document.createElement("div");
+    const sizingDiv = window.document.createElement('div');
     window.document.body.appendChild(sizingDiv);
-    sizingDiv.innerText = "span.duration";
-    expect(sizingDiv.textContent).toBe("");
-    expect("innerText" in window.HTMLElement.prototype).toBe(false);
+    sizingDiv.innerText = 'span.duration';
+    expect(sizingDiv.textContent).toBe('');
+    expect('innerText' in window.HTMLElement.prototype).toBe(false);
   });
 });

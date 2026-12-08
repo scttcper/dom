@@ -11,18 +11,18 @@
 // activation, reset) therefore write the fields directly and never go through `this.value =` /
 // `this.checked =`, so React's tracker sees the change and fires onChange.
 
-import { HTMLElement } from "../HTMLElement.ts";
-import { installAutocomplete } from "./autofill.ts";
-import type { Document } from "../../nodes/Document.ts";
-import type { NodeImpl } from "../../nodes/NodeImpl.ts";
-import type { Element } from "../../nodes/Element.ts";
-import type { Event } from "../../events/Event.ts";
-import type { InputActivationState } from "../../events/activation.ts";
-import { F_ATTR_HOOK, F_CONNECT_HOOK, F_CONNECTED, ELEMENT_NODE } from "../../nodes/constants.ts";
-import { T } from "../../nodes/tags.ts";
-import { attr, setAttribute } from "../../nodes/attributes.ts";
-import { isInclusiveAncestor, nextElementInTree, treeRoot } from "../../nodes/traverse.ts";
-import { connectingRoot } from "../../nodes/tree.ts";
+import { HTMLElement } from '../HTMLElement.ts';
+import { installAutocomplete } from './autofill.ts';
+import type { Document } from '../../nodes/Document.ts';
+import type { NodeImpl } from '../../nodes/NodeImpl.ts';
+import type { Element } from '../../nodes/Element.ts';
+import type { Event } from '../../events/Event.ts';
+import type { InputActivationState } from '../../events/activation.ts';
+import { F_ATTR_HOOK, F_CONNECT_HOOK, F_CONNECTED, ELEMENT_NODE } from '../../nodes/constants.ts';
+import { T } from '../../nodes/tags.ts';
+import { attr, setAttribute } from '../../nodes/attributes.ts';
+import { isInclusiveAncestor, nextElementInTree, treeRoot } from '../../nodes/traverse.ts';
+import { connectingRoot } from '../../nodes/tree.ts';
 import {
   fireEvent,
   installDefaults,
@@ -31,8 +31,8 @@ import {
   stripNewlines,
   toUnsignedLong,
   trimASCII,
-} from "./common.ts";
-import { bool, enumerated, nonNegativeLong, str, ulong, url } from "../reflect.ts";
+} from './common.ts';
+import { bool, enumerated, nonNegativeLong, str, ulong, url } from '../reflect.ts';
 import {
   I_BUTTON,
   I_CHECKBOX,
@@ -70,7 +70,7 @@ import {
   requiredApplies,
   supportsSelectionType,
   valueMode,
-} from "./input-type.ts";
+} from './input-type.ts';
 import {
   isValidAbsoluteURL,
   isValidDateString,
@@ -93,7 +93,7 @@ import {
   serializeTime,
   serializeWeek,
   utcMs,
-} from "./microsyntaxes.ts";
+} from './microsyntaxes.ts';
 import {
   elementByIdInTree,
   formOwner,
@@ -102,10 +102,10 @@ import {
   radioIndexAdd,
   radioIndexRemove,
   isActuallyDisabled,
-} from "./form-associated.ts";
-import { LabelsNodeList } from "./collections.ts";
-import { FileList, createFileList } from "../../window/FileList.ts";
-import { popoverTargetAttributeActivation } from "../invokers.ts";
+} from './form-associated.ts';
+import { LabelsNodeList } from './collections.ts';
+import { FileList, createFileList } from '../../window/FileList.ts';
+import { popoverTargetAttributeActivation } from '../invokers.ts';
 import {
   $control,
   $customSeen,
@@ -118,14 +118,14 @@ import {
   $userValidity,
   $validity,
   $version,
-} from "../../keys.ts";
-import { ControlState } from "./control-state.ts";
-import { setSelection, textSelection } from "./selection.ts";
+} from '../../keys.ts';
+import { ControlState } from './control-state.ts';
+import { setSelection, textSelection } from './selection.ts';
 
 /** Accept a FileList or any array-like of File (user-event and tests build lists by hand). */
 function toFileList(value: unknown): FileList {
   if (value instanceof FileList) return value;
-  if (value !== null && typeof value === "object" && typeof (value as { length?: unknown }).length === "number") {
+  if (value !== null && typeof value === 'object' && typeof (value as { length?: unknown }).length === 'number') {
     const like = value as ArrayLike<File>;
     const files: File[] = [];
     for (let i = 0; i < like.length; i++) files.push(like[i]);
@@ -163,8 +163,8 @@ import {
   V_VALUE_MISSING,
   type ConstraintValidation,
   type ValidityState,
-} from "./validation.ts";
-import { FORM_ENCTYPE, FORM_METHOD, resetForm, selectedCoordinates, submitForm } from "./form-submission.ts";
+} from './validation.ts';
+import { FORM_ENCTYPE, FORM_METHOD, resetForm, selectedCoordinates, submitForm } from './form-submission.ts';
 
 // --- value sanitization ---------------------------------------------------------------------
 
@@ -179,31 +179,31 @@ export function sanitizeValue(type: number, value: string, impl: NodeImpl): stri
     case I_URL:
       return trimASCII(stripNewlines(value));
     case I_EMAIL: {
-      if (attr(impl, "multiple") === null) return trimASCII(stripNewlines(value));
+      if (attr(impl, 'multiple') === null) return trimASCII(stripNewlines(value));
       // Split on commas, strip leading/trailing whitespace from each, join with ",".
-      if (value.indexOf(",") === -1) return trimASCII(stripNewlines(value));
-      const parts = value.split(",");
+      if (value.indexOf(',') === -1) return trimASCII(stripNewlines(value));
+      const parts = value.split(',');
       for (let i = 0; i < parts.length; i++) parts[i] = trimASCII(stripNewlines(parts[i]));
-      return parts.join(",");
+      return parts.join(',');
     }
     case I_NUMBER:
-      return Number.isNaN(parseFloatStrict(value)) ? "" : value;
+      return Number.isNaN(parseFloatStrict(value)) ? '' : value;
     case I_RANGE:
       return sanitizeRange(value, impl);
     case I_DATE:
-      return isValidDateString(value) ? value : "";
+      return isValidDateString(value) ? value : '';
     case I_MONTH:
-      return isValidMonthString(value) ? value : "";
+      return isValidMonthString(value) ? value : '';
     case I_WEEK:
-      return isValidWeekString(value) ? value : "";
+      return isValidWeekString(value) ? value : '';
     case I_TIME:
-      return Number.isNaN(parseTime(value)) ? "" : value;
+      return Number.isNaN(parseTime(value)) ? '' : value;
     case I_DATETIME_LOCAL: {
       // Valid local date-time strings are normalized (T separator, shortest time).
       return normalizeLocalDateTime(value);
     }
     case I_COLOR:
-      return isValidSimpleColor(value) ? value.toLowerCase() : "#000000";
+      return isValidSimpleColor(value) ? value.toLowerCase() : '#000000';
   }
   return value;
 }
@@ -237,13 +237,13 @@ function sanitizeRange(value: string, impl: NodeImpl): string {
 }
 
 function rangeMin(impl: NodeImpl): number {
-  const v = attr(impl, "min");
+  const v = attr(impl, 'min');
   const n = v === null ? NaN : parseFloatLenient(v);
   return Number.isNaN(n) ? 0 : n;
 }
 
 function rangeMax(impl: NodeImpl): number {
-  const v = attr(impl, "max");
+  const v = attr(impl, 'max');
   const n = v === null ? NaN : parseFloatLenient(v);
   return Number.isNaN(n) ? 100 : n;
 }
@@ -287,7 +287,7 @@ export function numberToString(type: number, n: number): string {
     case I_DATETIME_LOCAL:
       return serializeLocalDateTime(n);
   }
-  return "";
+  return '';
 }
 
 /** Attribute parse for min/max/step base: numbers are parsed leniently, dates strictly. */
@@ -318,9 +318,9 @@ function stepScale(type: number): number {
 
 /** https://html.spec.whatwg.org/#concept-input-step — NaN when there is no allowed value step ("any"). */
 function allowedStep(type: number, impl: NodeImpl): number {
-  const s = attr(impl, "step");
+  const s = attr(impl, 'step');
   if (s !== null) {
-    if (s.toLowerCase() === "any") return NaN;
+    if (s.toLowerCase() === 'any') return NaN;
     let n = parseFloatLenient(s);
     if (!Number.isNaN(n) && n > 0) {
       if (type === I_DATE || type === I_MONTH || type === I_WEEK) n = Math.max(1, Math.round(n));
@@ -332,16 +332,16 @@ function allowedStep(type: number, impl: NodeImpl): number {
 
 /** https://html.spec.whatwg.org/#concept-input-min-zero */
 function stepBase(type: number, impl: NodeImpl): number {
-  let n = attrToNumber(type, attr(impl, "min"));
+  let n = attrToNumber(type, attr(impl, 'min'));
   if (!Number.isNaN(n)) return n;
-  n = attrToNumber(type, attr(impl, "value"));
+  n = attrToNumber(type, attr(impl, 'value'));
   if (!Number.isNaN(n)) return n;
   return type === I_WEEK ? -259200000 : 0;
 }
 
 function minimum(type: number, impl: NodeImpl): number {
   if (type === I_RANGE) return rangeMin(impl);
-  return attrToNumber(type, attr(impl, "min"));
+  return attrToNumber(type, attr(impl, 'min'));
 }
 
 function maximum(type: number, impl: NodeImpl): number {
@@ -350,7 +350,7 @@ function maximum(type: number, impl: NodeImpl): number {
     const max = rangeMax(impl);
     return max < min ? min : max;
   }
-  return attrToNumber(type, attr(impl, "max"));
+  return attrToNumber(type, attr(impl, 'max'));
 }
 
 /**
@@ -378,11 +378,11 @@ function toDecimal(x: number): { digits: bigint; exp: number } | null {
   if (!Number.isFinite(x)) return null;
   const m = /^(-?)(\d+)(?:\.(\d+))?(?:e([+-]\d+))?$/.exec(String(x));
   if (m === null) return null;
-  const frac = m[3] ?? "";
+  const frac = m[3] ?? '';
   const exp = (m[4] === undefined ? 0 : Number(m[4])) - frac.length;
   if (exp < -400 || exp > 400) return null;
   const digits = BigInt(m[2] + frac);
-  return { digits: m[1] === "-" ? -digits : digits, exp };
+  return { digits: m[1] === '-' ? -digits : digits, exp };
 }
 
 function isIntegral(k: number): boolean {
@@ -391,9 +391,9 @@ function isIntegral(k: number): boolean {
 
 function decimals(n: number): number {
   const s = String(n);
-  const e = s.indexOf("e-");
-  if (e !== -1) return Number(s.slice(e + 2)) + (s.indexOf(".") === -1 ? 0 : e - s.indexOf(".") - 1);
-  const dot = s.indexOf(".");
+  const e = s.indexOf('e-');
+  if (e !== -1) return Number(s.slice(e + 2)) + (s.indexOf('.') === -1 ? 0 : e - s.indexOf('.') - 1);
+  const dot = s.indexOf('.');
   return dot === -1 ? 0 : s.length - dot - 1;
 }
 
@@ -431,7 +431,7 @@ export class HTMLInputElement extends HTMLElement {
   }
 
   set type(value: string) {
-    setAttribute(this[$impl], "type", String(value));
+    setAttribute(this[$impl], 'type', String(value));
   }
 
   // --- value ------------------------------------------------------------------------------------
@@ -439,7 +439,7 @@ export class HTMLInputElement extends HTMLElement {
   /** The element's value (https://html.spec.whatwg.org/#concept-fe-value) for value mode "value". */
   _currentValue(type: number): string {
     if (this[$control].dirtyValue) return this[$control].value;
-    return sanitizeValue(type, attr(this[$impl], "value") ?? "", this[$impl]);
+    return sanitizeValue(type, attr(this[$impl], 'value') ?? '', this[$impl]);
   }
 
   /** https://html.spec.whatwg.org/#concept-fe-api-value — for the selection APIs, which apply in value mode only. */
@@ -455,16 +455,16 @@ export class HTMLInputElement extends HTMLElement {
       case MODE_VALUE:
         return this._currentValue(type);
       case MODE_DEFAULT:
-        return attr(impl, "value") ?? "";
+        return attr(impl, 'value') ?? '';
       case MODE_DEFAULT_ON:
-        return attr(impl, "value") ?? "on";
+        return attr(impl, 'value') ?? 'on';
     }
     const files = this[$control].files;
-    return files === null || files.length === 0 ? "" : "C:\\fakepath\\" + files.item(0)!.name;
+    return files === null || files.length === 0 ? '' : 'C:\\fakepath\\' + files.item(0)!.name;
   }
 
   set value(v: string) {
-    const value = v === null ? "" : String(v); // [LegacyNullToEmptyString]
+    const value = v === null ? '' : String(v); // [LegacyNullToEmptyString]
     const impl = this[$impl];
     const type = inputType(impl);
     switch (valueMode(type)) {
@@ -473,13 +473,13 @@ export class HTMLInputElement extends HTMLElement {
         return;
       case MODE_DEFAULT:
       case MODE_DEFAULT_ON:
-        setAttribute(impl, "value", value);
+        setAttribute(impl, 'value', value);
         return;
     }
-    if (value !== "") {
+    if (value !== '') {
       throw new DOMException(
         "Failed to set the 'value' property on 'HTMLInputElement': This input element accepts a filename, which may only be programmatically set to the empty string.",
-        "InvalidStateError",
+        'InvalidStateError',
       );
     }
     this[$control].files = null;
@@ -499,7 +499,7 @@ export class HTMLInputElement extends HTMLElement {
       const len = this[$control].value.length;
       this[$control].selStart = len;
       this[$control].selEnd = len;
-      this[$control].selDir = "none";
+      this[$control].selDir = 'none';
     }
   }
 
@@ -507,7 +507,7 @@ export class HTMLInputElement extends HTMLElement {
 
   /** https://html.spec.whatwg.org/#concept-fe-checked */
   _checkedness(): boolean {
-    return this[$control].checkedSet ? this[$control].checked : attr(this[$impl], "checked") !== null;
+    return this[$control].checkedSet ? this[$control].checked : attr(this[$impl], 'checked') !== null;
   }
 
   /** Set checkedness and return the previously checked peer when updating a radio group. */
@@ -572,10 +572,10 @@ export class HTMLInputElement extends HTMLElement {
     if (!isNumericType(type)) {
       throw new DOMException(
         "Failed to set the 'valueAsNumber' property on 'HTMLInputElement': This input element does not support Number values.",
-        "InvalidStateError",
+        'InvalidStateError',
       );
     }
-    this._setValueFromAPI(type, Number.isNaN(n) ? "" : numberToString(type, n));
+    this._setValueFromAPI(type, Number.isNaN(n) ? '' : numberToString(type, n));
   }
 
   /** https://html.spec.whatwg.org/#dom-input-valueasdate */
@@ -593,11 +593,11 @@ export class HTMLInputElement extends HTMLElement {
     if (type !== I_DATE && type !== I_MONTH && type !== I_WEEK && type !== I_TIME) {
       throw new DOMException(
         "Failed to set the 'valueAsDate' property on 'HTMLInputElement': This input element does not support Date values.",
-        "InvalidStateError",
+        'InvalidStateError',
       );
     }
     if (v === null) {
-      this._setValueFromAPI(type, "");
+      this._setValueFromAPI(type, '');
       return;
     }
     // WebIDL `object?` + "if the given value is not a Date object, throw": a brand check
@@ -611,7 +611,7 @@ export class HTMLInputElement extends HTMLElement {
       );
     }
     if (Number.isNaN(ms)) {
-      this._setValueFromAPI(type, "");
+      this._setValueFromAPI(type, '');
       return;
     }
     let n = ms;
@@ -635,12 +635,12 @@ export class HTMLInputElement extends HTMLElement {
   _stepUpOrDown(n: number, up: boolean): void {
     const impl = this[$impl];
     const type = inputType(impl);
-    const method = up ? "stepUp" : "stepDown";
+    const method = up ? 'stepUp' : 'stepDown';
     // Step 1: stepUp/stepDown do not apply.
     if (!isNumericType(type)) {
       throw new DOMException(
         `Failed to execute '${method}' on 'HTMLInputElement': This form element is not steppable.`,
-        "InvalidStateError",
+        'InvalidStateError',
       );
     }
     // Step 2: no allowed value step.
@@ -648,7 +648,7 @@ export class HTMLInputElement extends HTMLElement {
     if (Number.isNaN(step)) {
       throw new DOMException(
         `Failed to execute '${method}' on 'HTMLInputElement': This form element does not have an allowed value step.`,
-        "InvalidStateError",
+        'InvalidStateError',
       );
     }
     const min = minimum(type, impl);
@@ -710,7 +710,7 @@ export class HTMLInputElement extends HTMLElement {
     const type = inputType(this[$impl]);
     if (!selectApplies(type)) return;
     // Types without the selection APIs (email, number, ...) still track the selection internally.
-    setSelection(this, 0, this._selectionLength(), "none");
+    setSelection(this, 0, this._selectionLength(), 'none');
   }
 
   /** The value setRangeText() stores (https://html.spec.whatwg.org/#dom-textarea/input-setrangetext). */
@@ -735,19 +735,19 @@ export class HTMLInputElement extends HTMLElement {
    * attribute's value as a non-negative integer, else 0.
    */
   get height(): number {
-    return dimensionAttr(this[$impl], "height");
+    return dimensionAttr(this[$impl], 'height');
   }
   set height(v: number) {
     const n = toUnsignedLong(v);
-    setAttribute(this[$impl], "height", String(n <= 2147483647 ? n : 0));
+    setAttribute(this[$impl], 'height', String(n <= 2147483647 ? n : 0));
   }
   /** https://html.spec.whatwg.org/#dom-input-width — see `height`. */
   get width(): number {
-    return dimensionAttr(this[$impl], "width");
+    return dimensionAttr(this[$impl], 'width');
   }
   set width(v: number) {
     const n = toUnsignedLong(v);
-    setAttribute(this[$impl], "width", String(n <= 2147483647 ? n : 0));
+    setAttribute(this[$impl], 'width', String(n <= 2147483647 ? n : 0));
   }
   declare max: string;
   declare maxLength: number;
@@ -769,17 +769,17 @@ export class HTMLInputElement extends HTMLElement {
 
   /** https://html.spec.whatwg.org/#dom-fs-formaction */
   get formAction(): string {
-    return reflectActionURL(this[$impl], "formaction");
+    return reflectActionURL(this[$impl], 'formaction');
   }
   set formAction(v: string) {
-    setAttribute(this[$impl], "formaction", String(v));
+    setAttribute(this[$impl], 'formaction', String(v));
   }
 
   /** https://html.spec.whatwg.org/#dom-input-list */
   get list(): Element | null {
     const impl = this[$impl];
     if (!listApplies(inputType(impl))) return null;
-    const id = attr(impl, "list");
+    const id = attr(impl, 'list');
     if (id === null) return null;
     const target = elementByIdInTree(impl, id);
     return target !== null && target.tag === T.datalist ? (target.node as Element) : null;
@@ -796,7 +796,7 @@ export class HTMLInputElement extends HTMLElement {
     if (!this._isMutable()) {
       throw new DOMException(
         "Failed to execute 'showPicker' on 'HTMLInputElement': HTMLInputElement::showPicker() cannot be used on immutable controls.",
-        "InvalidStateError",
+        'InvalidStateError',
       );
     }
   }
@@ -807,7 +807,7 @@ export class HTMLInputElement extends HTMLElement {
   _isMutable(): boolean {
     const impl = this[$impl];
     if (isActuallyDisabled(impl)) return false;
-    return !(readonlyApplies(inputType(impl)) && attr(impl, "readonly") !== null);
+    return !(readonlyApplies(inputType(impl)) && attr(impl, 'readonly') !== null);
   }
 
   _barredFromValidation(): boolean {
@@ -818,7 +818,7 @@ export class HTMLInputElement extends HTMLElement {
     // bars every input with a readonly attribute; like jsdom we only bar the types readonly
     // applies to, so a controlled `<input type=checkbox readOnly required>` (React's suggested
     // fix for a checked prop without onChange) still validates. docs/deviations.md.
-    if (readonlyApplies(type) && attr(impl, "readonly") !== null) return true;
+    if (readonlyApplies(type) && attr(impl, 'readonly') !== null) return true;
     return isActuallyDisabled(impl) || hasDatalistAncestor(impl);
   }
 
@@ -828,14 +828,14 @@ export class HTMLInputElement extends HTMLElement {
     let flags = this[$customValidity] ? V_CUSTOM_ERROR : 0;
     const mode = valueMode(type);
     // valueMissing
-    if (requiredApplies(type) && attr(impl, "required") !== null) {
+    if (requiredApplies(type) && attr(impl, 'required') !== null) {
       if (type === I_CHECKBOX) {
         if (!this._checkedness()) flags |= V_VALUE_MISSING;
       } else if (type === I_RADIO) {
         if (radioGroupMissing(impl)) flags |= V_VALUE_MISSING;
       } else if (type === I_FILE) {
         if (this[$control].files === null || this[$control].files.length === 0) flags |= V_VALUE_MISSING;
-      } else if (mode === MODE_VALUE && this._isMutable() && this._currentValue(type) === "") {
+      } else if (mode === MODE_VALUE && this._isMutable() && this._currentValue(type) === '') {
         flags |= V_VALUE_MISSING;
       }
     } else if (type === I_RADIO && radioGroupMissing(impl)) {
@@ -845,11 +845,11 @@ export class HTMLInputElement extends HTMLElement {
     if (mode !== MODE_VALUE) return flags;
     const value = this._currentValue(type);
     if (this[$control].badInput) flags |= V_BAD_INPUT;
-    if (value === "") return flags;
+    if (value === '') return flags;
     // typeMismatch
     if (type === I_EMAIL) {
-      if (attr(impl, "multiple") !== null) {
-        const parts = value.split(",");
+      if (attr(impl, 'multiple') !== null) {
+        const parts = value.split(',');
         for (let i = 0; i < parts.length; i++) {
           if (!isValidEmail(parts[i])) {
             flags |= V_TYPE_MISMATCH;
@@ -860,12 +860,12 @@ export class HTMLInputElement extends HTMLElement {
     } else if (type === I_URL && !isValidAbsoluteURL(value)) flags |= V_TYPE_MISMATCH;
     if (lengthApplies(type)) {
       // patternMismatch: https://html.spec.whatwg.org/#attr-input-pattern
-      const pattern = attr(impl, "pattern");
+      const pattern = attr(impl, 'pattern');
       if (pattern !== null) {
         const re = compilePattern(pattern);
         if (re !== null) {
-          if (type === I_EMAIL && attr(impl, "multiple") !== null) {
-            const parts = value.split(",");
+          if (type === I_EMAIL && attr(impl, 'multiple') !== null) {
+            const parts = value.split(',');
             for (let i = 0; i < parts.length; i++) {
               if (!re.test(parts[i])) {
                 flags |= V_PATTERN_MISMATCH;
@@ -877,9 +877,9 @@ export class HTMLInputElement extends HTMLElement {
       }
       // tooLong / tooShort: only after a user edit.
       if (this[$control].userEdited) {
-        const max = readNonNegativeLong(impl, "maxlength", -1);
+        const max = readNonNegativeLong(impl, 'maxlength', -1);
         if (max !== -1 && value.length > max) flags |= V_TOO_LONG;
-        const min = readNonNegativeLong(impl, "minlength", -1);
+        const min = readNonNegativeLong(impl, 'minlength', -1);
         if (min !== -1 && value.length < min) flags |= V_TOO_SHORT;
       }
     }
@@ -932,7 +932,7 @@ export class HTMLInputElement extends HTMLElement {
       const high = !Number.isNaN(max) && highN > max ? null : numberToString(type, highN);
       return msgStep(low, high);
     }
-    return this[$customValidity] ?? "";
+    return this[$customValidity] ?? '';
   }
 
   // --- algorithms --------------------------------------------------------------------------
@@ -945,9 +945,9 @@ export class HTMLInputElement extends HTMLElement {
     this[$control].userEdited = false;
     this[$control].badInput = false;
     this[$control].uiValue = null;
-    this[$control].value = "";
+    this[$control].value = '';
     this[$control].files = null;
-    this._setCheckedness(attr(this[$impl], "checked") !== null, false);
+    this._setCheckedness(attr(this[$impl], 'checked') !== null, false);
   }
 
   /** Hook: attribute change steps (type change, value/checked content attribute, radio group). */
@@ -957,29 +957,29 @@ export class HTMLInputElement extends HTMLElement {
     value: string | null,
     namespace: string | null,
   ): void {
-    if (localName === "popover" || this[$impl].doc[$customSeen])
+    if (localName === 'popover' || this[$impl].doc[$customSeen])
       super._attributeChangedSteps(localName, oldValue, value, namespace);
     if (namespace !== null) return;
     switch (localName) {
-      case "type": {
+      case 'type': {
         const oldType = inputTypeFromAttr(oldValue);
         const newType = inputTypeFromAttr(value);
         this[$control].type = newType;
         if (oldType !== newType) {
           const impl = this[$impl];
           if ((impl.flags & F_CONNECTED) !== 0) {
-            const name = attr(impl, "name");
+            const name = attr(impl, 'name');
             reindexRadio(impl, radioKey(oldType, name), radioKey(newType, name));
           }
           this._typeChange(oldType, newType);
         }
         break;
       }
-      case "checked":
+      case 'checked':
         // https://html.spec.whatwg.org/#the-input-element:concept-input-checked-dirty-flag-2
         if (!this[$control].dirtyChecked) this._setCheckedness(value !== null, false);
         break;
-      case "name": {
+      case 'name': {
         const impl = this[$impl];
         if (inputType(impl) === I_RADIO) {
           if ((impl.flags & F_CONNECTED) !== 0) {
@@ -989,16 +989,16 @@ export class HTMLInputElement extends HTMLElement {
         }
         break;
       }
-      case "form":
+      case 'form':
         if (inputType(this[$impl]) === I_RADIO && this._checkedness()) uncheckOtherRadios(this[$impl]);
         break;
-      case "multiple":
+      case 'multiple':
         // https://html.spec.whatwg.org/#email-state-(type=email): "When the multiple attribute
         // is set or removed, the user agent must run the value sanitization algorithm."
         if (this[$control].dirtyValue && inputType(this[$impl]) === I_EMAIL)
           this[$control].value = sanitizeValue(I_EMAIL, this[$control].value, this[$impl]);
         break;
-      case "value": {
+      case 'value': {
         // With the dirty value flag unset the value follows the attribute (derived on read);
         // keep the selection inside it.
         break;
@@ -1018,17 +1018,17 @@ export class HTMLInputElement extends HTMLElement {
       // Step 1: carry the value over into the value content attribute.
       const v = this[$control].dirtyValue
         ? this[$control].value
-        : sanitizeValue(oldType, attr(impl, "value") ?? "", impl);
+        : sanitizeValue(oldType, attr(impl, 'value') ?? '', impl);
       this[$control].dirtyValue = false;
-      if (v !== "") setAttribute(impl, "value", v);
+      if (v !== '') setAttribute(impl, 'value', v);
     } else if (oldMode !== MODE_VALUE && newMode === MODE_VALUE) {
       // Step 2: value from the content attribute, dirty flag false.
       this[$control].dirtyValue = false;
-      this[$control].value = "";
+      this[$control].value = '';
     } else if (oldMode !== MODE_FILENAME && newMode === MODE_FILENAME) {
       // Step 3.
       this[$control].dirtyValue = false;
-      this[$control].value = "";
+      this[$control].value = '';
     }
     if (oldMode === MODE_FILENAME && newMode !== MODE_FILENAME) this[$control].files = null;
     // Step 5: radio group membership changed.
@@ -1042,7 +1042,7 @@ export class HTMLInputElement extends HTMLElement {
     if (!supportsSelectionType(oldType) && supportsSelectionType(newType)) {
       this[$control].selStart = 0;
       this[$control].selEnd = 0;
-      this[$control].selDir = "none";
+      this[$control].selDir = 'none';
     }
   }
 
@@ -1051,14 +1051,14 @@ export class HTMLInputElement extends HTMLElement {
     if (this[$impl].doc[$customSeen]) super._connectedSteps();
     const impl = this[$impl];
     if (inputType(impl) !== I_RADIO) return;
-    reindexRadio(impl, null, radioKey(I_RADIO, attr(impl, "name")));
+    reindexRadio(impl, null, radioKey(I_RADIO, attr(impl, 'name')));
     if (this._checkedness()) radioInserted(impl);
   }
 
   override _disconnectedSteps(): void {
     super._disconnectedSteps();
     const impl = this[$impl];
-    if (inputType(impl) === I_RADIO) reindexRadio(impl, radioKey(I_RADIO, attr(impl, "name")), null);
+    if (inputType(impl) === I_RADIO) reindexRadio(impl, radioKey(I_RADIO, attr(impl, 'name')), null);
   }
 
   /** https://html.spec.whatwg.org/#the-input-element:concept-node-clone-ext */
@@ -1147,8 +1147,8 @@ export class HTMLInputElement extends HTMLElement {
       // https://html.spec.whatwg.org/#checkbox-state-(type=checkbox):input-activation-behavior
       if ((impl.flags & F_CONNECTED) === 0) return;
       if (type === I_RADIO && state?.checked) return; // clicking a checked radio changes nothing
-      fireEvent(this, "input", true, false, true);
-      fireEvent(this, "change", true, false);
+      fireEvent(this, 'input', true, false, true);
+      fireEvent(this, 'change', true, false);
       return;
     }
     if (!this._isMutable()) return;
@@ -1158,7 +1158,7 @@ export class HTMLInputElement extends HTMLElement {
         // coordinate it was made at (no layout: the event's offsetX/offsetY, which mirror clientX/Y,
         // as jsdom reads them); an activation without one assumes (0,0).
         const e = _event as { offsetX?: unknown; offsetY?: unknown } | null;
-        if (e !== null && typeof e.offsetX === "number" && typeof e.offsetY === "number")
+        if (e !== null && typeof e.offsetX === 'number' && typeof e.offsetY === 'number')
           selectedCoordinates.set(impl, { x: e.offsetX, y: e.offsetY });
         else selectedCoordinates.delete(impl);
       }
@@ -1182,17 +1182,17 @@ installDefaults(HTMLInputElement, textSelection);
 
 str(
   HTMLInputElement,
-  "accept alt dirName=dirname formTarget=formtarget max min name pattern placeholder step useMap=usemap align defaultValue=value",
+  'accept alt dirName=dirname formTarget=formtarget max min name pattern placeholder step useMap=usemap align defaultValue=value',
 );
 bool(
   HTMLInputElement,
-  "disabled formNoValidate=formnovalidate multiple readOnly=readonly required defaultChecked=checked",
+  'disabled formNoValidate=formnovalidate multiple readOnly=readonly required defaultChecked=checked',
 );
-url(HTMLInputElement, "src");
-ulong(HTMLInputElement, "size", 20, true);
-nonNegativeLong(HTMLInputElement, "maxLength=maxlength minLength=minlength", -1);
-enumerated(HTMLInputElement, "formEnctype=formenctype", FORM_ENCTYPE);
-enumerated(HTMLInputElement, "formMethod=formmethod", FORM_METHOD);
+url(HTMLInputElement, 'src');
+ulong(HTMLInputElement, 'size', 20, true);
+nonNegativeLong(HTMLInputElement, 'maxLength=maxlength minLength=minlength', -1);
+enumerated(HTMLInputElement, 'formEnctype=formenctype', FORM_ENCTYPE);
+enumerated(HTMLInputElement, 'formMethod=formmethod', FORM_METHOD);
 
 /** An image button's width/height content attribute parsed with the rules for non-negative integers (0 on error). */
 function dimensionAttr(impl: NodeImpl, name: string): number {
@@ -1213,9 +1213,9 @@ function compilePattern(pattern: string): RegExp | null {
   if (re !== undefined) return re;
   try {
     // Step 1: the pattern must parse on its own, so "a)(b" cannot escape the wrapping group.
-    new RegExp(pattern, "v");
+    new RegExp(pattern, 'v');
     // Step 2.
-    re = new RegExp("^(?:" + pattern + ")$", "v");
+    re = new RegExp('^(?:' + pattern + ')$', 'v');
   } catch {
     re = null;
   }
@@ -1229,8 +1229,8 @@ function compilePattern(pattern: string): RegExp | null {
 /** https://html.spec.whatwg.org/#radio-button-group */
 export function inSameRadioGroup(a: NodeImpl, b: NodeImpl): boolean {
   if (b.tag !== T.input || inputType(b) !== I_RADIO) return false;
-  const name = attr(a, "name");
-  if (name === null || name === "" || attr(b, "name") !== name) return false;
+  const name = attr(a, 'name');
+  if (name === null || name === '' || attr(b, 'name') !== name) return false;
   if (treeRoot(a) !== treeRoot(b)) return false;
   return formOwner(a) === formOwner(b);
 }
@@ -1241,7 +1241,7 @@ export function inSameRadioGroup(a: NodeImpl, b: NodeImpl): boolean {
 
 /** An input's key in Document[$radios]: its name when it is a radio with a non-empty one. */
 function radioKey(type: number, name: string | null): string | null {
-  return type === I_RADIO && name !== null && name !== "" ? name : null;
+  return type === I_RADIO && name !== null && name !== '' ? name : null;
 }
 
 /** A connected input's key in Document[$radios] changed from `from` to `to`. */
@@ -1282,8 +1282,8 @@ function uncheck(radio: NodeImpl): boolean {
 }
 
 function forEachInRadioGroup(el: NodeImpl, fn: (other: NodeImpl) => boolean): void {
-  const name = attr(el, "name");
-  if (name === null || name === "") return;
+  const name = attr(el, 'name');
+  if (name === null || name === '') return;
   const owner = formOwner(el);
   if ((el.flags & F_CONNECTED) !== 0) {
     const members = el.doc[$radios]?.get(name);
@@ -1304,7 +1304,7 @@ function forEachInRadioGroup(el: NodeImpl, fn: (other: NodeImpl) => boolean): vo
     n = nextElementInTree(n, root)
   ) {
     if (n === el || n.tag !== T.input) continue;
-    if (attr(n, "name") !== name || inputType(n) !== I_RADIO) continue;
+    if (attr(n, 'name') !== name || inputType(n) !== I_RADIO) continue;
     if (formOwner(n) !== owner) continue;
     if (fn(n)) return;
   }
@@ -1340,16 +1340,16 @@ function radioGroupMissing(el: NodeImpl): boolean {
   // A radio without a (non-empty) name is in no radio button group
   // (https://html.spec.whatwg.org/#radio-button-group), so nothing makes it missing (as in
   // browsers; WPT form-validation-validity-valueMissing.html).
-  const name = attr(el, "name");
-  if (name === null || name === "") return false;
-  let required = attr(el, "required") !== null;
+  const name = attr(el, 'name');
+  if (name === null || name === '') return false;
+  let required = attr(el, 'required') !== null;
   let checked = false;
   forEachInRadioGroup(el, (other) => {
     if ((other.node as HTMLInputElement)._checkedness()) {
       checked = true;
       return true;
     }
-    if (attr(other, "required") !== null) required = true;
+    if (attr(other, 'required') !== null) required = true;
     return false;
   });
   return required && !checked;

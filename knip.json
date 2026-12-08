@@ -1,73 +1,36 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "ignore": [
-    "downstream/**",
-    "tools/release/**",
-    "**/fixtures/**",
-    "**/*.fixture.*",
-    "tests/pack/fixture/**",
-    "packages/dom/test/**/wpt/**/*.js",
-    "packages/dom/test/selectors/wpt/selectors.data.d.ts"
-  ],
-  "ignoreDependencies": ["vitest-environment-ctrl-dom", "ctrl-dom"],
+  "ignore": ["downstream/**", "tools/release/**", "**/*.fixture.*", "tests/pack/fixture/**"],
+  "ignoreDependencies": ["vitest-environment-ctrl-dom", "ctrl-dom", "@arethetypeswrong/cli"],
   "ignoreExportsUsedInFile": true,
   "workspaces": {
     ".": {
       "entry": ["scripts/*.ts"],
       "project": ["scripts/**/*.ts"]
     },
-    "packages/aria": {
-      "entry": ["scripts/*.{ts,cjs}", "test/**/*.test.{ts,tsx,js}"],
-      "project": ["**/*.{ts,tsx,js,cjs,mjs}"]
-    },
     "packages/dom": {
       "entry": [
         "src/**/generate*.ts",
+        "scripts/**/*.{ts,cjs}",
         "test/**/*.test.{ts,tsx,js}",
         "test/**/vitest*.config.ts",
+        "test/**/setup*.ts",
+        "test/**/_setup.ts",
+        "test/**/{global-setup,record,counter,scenario}.{ts,tsx}",
         "test/perf/*.ts",
-        "test/wpt/survey.ts"
+        "test/testing-library/types/*.ts",
+        "types/**/*.d.ts",
+        "jest-preset.{cjs,d.cts}"
       ],
-      "project": ["**/*.{ts,tsx,js,cjs,mjs}"]
-    },
-    "packages/jest-dom": {
-      "entry": ["scripts/*.{ts,cjs}", "test/**/*.test.{ts,tsx,js}", "test/setup-*.ts"],
       "project": ["**/*.{ts,tsx,js,cjs,mjs}"],
-      "ignoreDependencies": ["dom-accessibility-api"]
+      "ignoreDependencies": ["dom-accessibility-api", "@babel/code-frame"]
     },
     "packages/jest-environment": {
       "entry": ["test/**/*.test.{ts,tsx,js}", "jest/*.cjs"],
-      "project": ["**/*.{ts,tsx,js,cjs,mjs}"],
-      "ignoreDependencies": ["jest"]
-    },
-    "packages/react": {
-      "entry": ["test/**/*.test.{ts,tsx,js}"],
       "project": ["**/*.{ts,tsx,js,cjs,mjs}"]
-    },
-    "packages/register": {
-      "entry": ["test/**/*.test.{ts,tsx,js}"],
-      "project": ["**/*.{ts,tsx,js,cjs,mjs}"],
-      "ignoreDependencies": ["react", "expect", "@types/react"]
     },
     "packages/sentry-tests": {
       "entry": ["scripts/*.{ts,cjs}", "test/**/*.test.{ts,tsx,js}", "test/**/vitest*.config.ts"],
-      "project": ["**/*.{ts,tsx,js,cjs,mjs}"]
-    },
-    "packages/testing-library": {
-      "entry": ["test/**/*.test.{ts,tsx,js}", "test/types/*.ts"],
-      "project": ["**/*.{ts,tsx,js,cjs,mjs}"],
-      "ignoreDependencies": ["@babel/code-frame"]
-    },
-    "packages/user-event": {
-      "entry": ["test/**/*.test.{ts,tsx,js}", "types/*.d.ts"],
-      "project": ["**/*.{ts,tsx,js,cjs,mjs}"]
-    },
-    "packages/vitest-environment": {
-      "entry": [
-        "test/**/*.test.{ts,tsx,js}",
-        "test/**/vitest*.config.ts",
-        "test/**/{global-setup,record,counter,scenario}.{ts,tsx}"
-      ],
       "project": ["**/*.{ts,tsx,js,cjs,mjs}"]
     },
     "bench": {
@@ -103,8 +66,8 @@
   },
   "ignoreIssues": {
     "packages/dom/src/parser/tags.ts": ["exports"],
-    "packages/user-event/src/setup/directApi.ts": ["exports"],
-    "packages/aria/src/data/*.generated.ts": ["exports"],
-    "packages/*/types/**": ["exports", "types"]
+    "packages/dom/src/user-event/setup/directApi.ts": ["exports"],
+    "packages/dom/src/aria/data/*.generated.ts": ["exports"],
+    "packages/dom/types/**": ["exports", "types"]
   }
 }

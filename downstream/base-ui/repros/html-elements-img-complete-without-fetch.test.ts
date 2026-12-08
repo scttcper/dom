@@ -11,14 +11,14 @@
  * completely available or broken; a request that never progresses is neither).
  * Owner: html-elements (revisit the img deviation: never-fetched => complete false, like jsdom).
  */
-import { expect, test } from "vitest";
-import { differential } from "./engines.ts";
+import { expect, test } from 'vitest';
+import { differential } from './engines.ts';
 
-differential("img.complete for a src that is never fetched", (make) => {
-  test("<img src> without loading is not complete", () => {
+differential('img.complete for a src that is never fetched', (make) => {
+  test('<img src> without loading is not complete', () => {
     const { document } = make();
-    const img = document.createElement("img");
-    img.src = "https://example.com/avatar.png";
+    const img = document.createElement('img');
+    img.src = 'https://example.com/avatar.png';
     document.body.append(img);
     expect(img.complete).toBe(false);
   });

@@ -13,15 +13,15 @@
 // wraps that property) still sees the old value and `onChange` fires on the next input event.
 // A script assignment to `value` clears the UI value, as in upstream user-event.
 
-import type { Element } from "../../nodes/Element.ts";
-import type { NodeImpl } from "../../nodes/NodeImpl.ts";
-import { T } from "../../nodes/tags.ts";
-import { I_EMAIL, MODE_VALUE, inputType, isTextualType, valueMode } from "./input-type.ts";
-import { normalizeNewlines } from "./common.ts";
-import { sanitizeValue, type HTMLInputElement } from "./HTMLInputElement.ts";
-import type { HTMLTextAreaElement } from "./HTMLTextAreaElement.ts";
-import type { ControlState } from "./control-state.ts";
-import { $control, $impl, $version } from "../../keys.ts";
+import type { Element } from '../../nodes/Element.ts';
+import type { NodeImpl } from '../../nodes/NodeImpl.ts';
+import { T } from '../../nodes/tags.ts';
+import { I_EMAIL, MODE_VALUE, inputType, isTextualType, valueMode } from './input-type.ts';
+import { normalizeNewlines } from './common.ts';
+import { sanitizeValue, type HTMLInputElement } from './HTMLInputElement.ts';
+import type { HTMLTextAreaElement } from './HTMLTextAreaElement.ts';
+import type { ControlState } from './control-state.ts';
+import { $control, $impl, $version } from '../../keys.ts';
 
 type El = Element | NodeImpl;
 
@@ -37,7 +37,7 @@ export function getUIValue(el: El): string {
     return input[$control].uiValue ?? input.value;
   }
   if (impl.tag === T.textarea) return (impl.node as HTMLTextAreaElement).value;
-  return "";
+  return '';
 }
 
 /**
@@ -57,7 +57,7 @@ export function setUIValue(el: El, value: string): void {
     input[$control].dirtyValue = true;
     input[$control].userEdited = true;
     input[$control].uiValue = sanitized === value ? null : value;
-    input[$control].badInput = sanitized === "" && value !== "" && type !== I_EMAIL && !isTextualType(type);
+    input[$control].badInput = sanitized === '' && value !== '' && type !== I_EMAIL && !isTextualType(type);
     const len = value.length;
     if (input[$control].selStart > len) input[$control].selStart = len;
     if (input[$control].selEnd > len) input[$control].selEnd = len;
@@ -85,7 +85,7 @@ export function clearUIValue(el: El): void {
 export interface UISelection {
   start: number;
   end: number;
-  direction: "forward" | "backward" | "none";
+  direction: 'forward' | 'backward' | 'none';
 }
 
 /** The caret/selection inside an input or textarea (works for every value-mode input type). */
@@ -105,7 +105,7 @@ export function setUISelection(
   el: El,
   start: number,
   end: number = start,
-  direction: UISelection["direction"] = "none",
+  direction: UISelection['direction'] = 'none',
 ): void {
   const impl = implOf(el);
   if (impl.tag !== T.input && impl.tag !== T.textarea) return;

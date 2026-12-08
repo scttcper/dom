@@ -16,28 +16,28 @@
  * @ctrl/dom's current window (jsdom has none). `new X()` from user code after A closed differs on
  * purpose (it throws here, docs/deviations.md) and is pinned in tests/compat/test/leaks/dom.test.ts.
  */
-import { describe, expect, test } from "vitest";
-import { JSDOM } from "jsdom";
-import { createWindow } from "@ctrl/dom";
+import { describe, expect, test } from 'vitest';
+import { JSDOM } from 'jsdom';
+import { createWindow } from '@ctrl/dom';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Win = any;
 
 const makers: Record<string, () => Win> = {
-  "@ctrl/dom": () => createWindow(),
-  jsdom: () => new JSDOM("<!doctype html><body></body>").window,
+  '@ctrl/dom': () => createWindow(),
+  jsdom: () => new JSDOM('<!doctype html><body></body>').window,
 };
 
 /** A logging custom element class for window `a`. */
 function loggingClass(a: Win, log: string[]) {
   return class Logged extends a.HTMLElement {
-    static observedAttributes = ["a"];
+    static observedAttributes = ['a'];
     constructor() {
       super();
-      log.push("constructor");
+      log.push('constructor');
     }
     connectedCallback() {
-      log.push("connected");
+      log.push('connected');
     }
     attributeChangedCallback(name: string, oldValue: string | null, value: string | null) {
       log.push(`attributeChanged ${name} ${oldValue} ${value}`);
@@ -57,41 +57,41 @@ function documentDriven(make: () => Win, then: (a: Win) => void): Observed {
   const a = make();
   const log: string[] = [];
   const X = loggingClass(a, log);
-  a.customElements.define("x-doc", X);
+  a.customElements.define('x-doc', X);
   const registry = a.customElements;
   const doc = a.document;
   const b = make();
   then(a);
-  const el = doc.createElement("x-doc");
-  el.setAttribute("a", "1");
+  const el = doc.createElement('x-doc');
+  el.setAttribute('a', '1');
   doc.body.append(el);
   const created = [el instanceof X, el.localName, ...log.splice(0)];
-  const host = doc.createElement("div");
-  host.innerHTML = "<x-doc a=2></x-doc>";
+  const host = doc.createElement('div');
+  host.innerHTML = '<x-doc a=2></x-doc>';
   doc.body.append(host);
   const upgraded = [host.firstChild instanceof X, host.firstChild.localName, ...log.splice(0)];
-  const observed = { created, upgraded, get: registry.get("x-doc") === X, getName: registry.getName(X) };
+  const observed = { created, upgraded, get: registry.get('x-doc') === X, getName: registry.getName(X) };
   b.close();
   a.close();
   return observed;
 }
 
 const expected: Observed = {
-  created: [true, "x-doc", "constructor", "attributeChanged a null 1", "connected"],
-  upgraded: [true, "x-doc", "constructor", "attributeChanged a null 2", "connected"],
+  created: [true, 'x-doc', 'constructor', 'attributeChanged a null 1', 'connected'],
+  upgraded: [true, 'x-doc', 'constructor', 'attributeChanged a null 2', 'connected'],
   get: true,
-  getName: "x-doc",
+  getName: 'x-doc',
 };
 
-describe("active custom element constructor map — https://html.spec.whatwg.org/#active-custom-element-constructor-map (differential: jsdom)", () => {
+describe('active custom element constructor map — https://html.spec.whatwg.org/#active-custom-element-constructor-map (differential: jsdom)', () => {
   test.each([
-    ["open, not current", (_a: Win) => {}],
+    ['open, not current', (_a: Win) => {}],
     // jsdom's close() empties the body; both keep the document usable.
-    ["closed", (a: Win) => a.close()],
+    ['closed', (a: Win) => a.close()],
   ])(
     "create an element and upgrade an element through window A's document (A %s) construct A's definition and run constructor, attributeChangedCallback, connectedCallback in order",
     (_, then) => {
-      const ours = documentDriven(makers["@ctrl/dom"], then);
+      const ours = documentDriven(makers['@ctrl/dom'], then);
       expect(ours).toEqual(documentDriven(makers.jsdom, then));
       expect(ours).toEqual(expected);
     },
@@ -102,16 +102,16 @@ describe("active custom element constructor map — https://html.spec.whatwg.org
       const a = make();
       const b = make();
       class X extends a.HTMLElement {}
-      a.customElements.define("x-a", X);
-      b.customElements.define("x-b", X);
-      const el = a.document.createElement("x-a");
+      a.customElements.define('x-a', X);
+      b.customElements.define('x-b', X);
+      const el = a.document.createElement('x-a');
       const observed = [el instanceof X, el.localName, el.ownerDocument === a.document];
       b.close();
       a.close();
       return observed;
     };
-    const ours = observe(makers["@ctrl/dom"]);
+    const ours = observe(makers['@ctrl/dom']);
     expect(ours).toEqual(observe(makers.jsdom));
-    expect(ours).toEqual([true, "x-a", true]);
+    expect(ours).toEqual([true, 'x-a', true]);
   });
 });

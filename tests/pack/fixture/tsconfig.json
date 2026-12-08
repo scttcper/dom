@@ -14,10 +14,9 @@
   "include": [
     "app.tsx",
     "single-dom.ts",
-    "ctrl.test.tsx",
-    "pure-js.test.tsx",
     "types.check.ts",
     "types.jest.check.ts",
+    "types.cjs.check.cts",
     "plugin.check.ts"
   ]
 }

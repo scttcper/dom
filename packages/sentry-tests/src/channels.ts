@@ -48,5 +48,5 @@ export interface FailureMessage {
 }
 
 /** Tracing channels whose spans are recorded. */
-export const SPAN_CHANNELS = ["sentry-tests:span", "ctrl-dom:span"] as const;
-export const FAILURE_CHANNEL = "sentry-tests:failure";
+export const SPAN_CHANNELS = ['sentry-tests:span', 'ctrl-dom:span'] as const;
+export const FAILURE_CHANNEL = 'sentry-tests:failure';
