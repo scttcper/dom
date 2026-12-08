@@ -1,20 +1,19 @@
 name: Release
 
-# Manually triggered release-please + pnpm publish workflow.
+# release-please keeps a Release PR open with the next versions and changelogs from conventional
+# commits on main (`node-workspace` bumps dependents, including the jest environment on @ctrl/dom
+# releases). Merging it tags `<name>@<version>` and creates the GitHub releases, then this workflow
+# runs CI and publishes the released packages with `pnpm publish -r`, which skips versions already on
+# npm and resolves `workspace:` and `catalog:`.
 #
-# How it works:
-#   1. Trigger this workflow on `main`: release-please opens/updates a Release PR with version
-#      bumps and changelogs from conventional commits (add `push: { branches: [main] }` below if
-#      you want Release PRs updated automatically on every merge).
-#   2. Review and merge the Release PR.
-#   3. Trigger this workflow again on `main`: release-please tags (`<name>@<version>`) and creates
-#      the GitHub Release(s), runs CI, builds, and publishes changed packages with `pnpm publish -r`.
-#
-# npm: trusted publishing only (OIDC, no token). Each package's trusted publisher on npmjs.com
-# names this repository and this workflow file (`release.yml`). `pnpm publish -r` natively skips
-# private packages and already-published versions, and resolves `workspace:` / `catalog:` protocols.
+# release-please uses GITHUB_TOKEN, so the repository must allow GitHub Actions to create pull
+# requests (Settings > Actions > General), and its PRs get no CI runs; `verify` runs CI before
+# publishing. npm: trusted publishing only (OIDC, no token), each package's trusted publisher on
+# npmjs.com names this repository and this workflow file.
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 concurrency:
@@ -30,6 +29,7 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: write # tags and GitHub releases
+      issues: write # release PR labels
       pull-requests: write # release PRs
     outputs:
       releases_created: ${{ steps.release.outputs.releases_created }}

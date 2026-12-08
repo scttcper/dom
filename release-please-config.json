@@ -11,6 +11,7 @@
     { "type": "deps", "section": "Dependencies" },
     { "type": "revert", "section": "Reverts" }
   ],
+  "plugins": [{ "type": "node-workspace", "updatePeerDependencies": true }],
   "packages": {
     "packages/dom": {
       "component": "@ctrl/dom",

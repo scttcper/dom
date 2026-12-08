@@ -51,10 +51,11 @@ workspace to a temporary directory outside the repository, so its smoke suite se
 the README setups (Vitest plugin and Jest preset, each with `@ctrl/sentry-tests`; Jest under native
 ESM; `node:test`) and `tsrs --noEmit --skipLibCheck false`.
 
-All three packages are released independently via a manually triggered `release-please` workflow
-(`.github/workflows/release.yml`, `release-please-config.json`, `.release-please-manifest.json`),
-which opens Release PRs from conventional commits, tags `<name>@<version>` releases on merge, and
-publishes changed packages via `pnpm publish -r --provenance` with npm OIDC trusted publishing.
+All three packages are versioned independently by `release-please` (`.github/workflows/release.yml`,
+`release-please-config.json`, `.release-please-manifest.json`): pushes to `main` keep a Release PR
+up to date from conventional commits (the `node-workspace` plugin also bumps dependents, peers
+included), and merging it tags `<name>@<version>` releases, runs CI, and publishes them via
+`pnpm publish -r --provenance` with npm OIDC trusted publishing.
 
 ## Why pure TypeScript
 
