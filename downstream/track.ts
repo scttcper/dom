@@ -1,8 +1,7 @@
 #!/usr/bin/env node
 // Tracked pass counts for the downstream suites: compare each suite's latest run (the per-mode
 // report.json its runner writes under downstream/<suite>/output/) with downstream/baseline.json,
-// so a change in what passes shows up as a diff (.github/workflows/downstream.yml runs every suite
-// on demand and calls this).
+// so a change in what passes shows up as a diff.
 //
 //   node downstream/track.ts [--suites base-ui,radix,...] [--markdown out.md]
 //   node downstream/track.ts --update [--suites ...] [--modes ...]
