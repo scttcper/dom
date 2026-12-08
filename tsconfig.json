@@ -7,6 +7,7 @@
     "packages/*/src",
     "packages/*/test",
     "packages/*/scripts",
+    "packages/*/tsdown.config.ts",
     "packages/*/vitest.config.ts",
     "bench",
     "comparison",

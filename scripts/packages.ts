@@ -16,11 +16,9 @@ export interface WorkspacePackage {
   dirName: string;
   dir: string;
   isMember: boolean;
-  hasCjs: boolean;
   exports: WorkspaceExport[];
 }
 
-const CJS_MEMBERS = new Set(["aria", "jest-dom", "react", "testing-library", "user-event"]);
 const STANDALONE_DIRS = ["jest-environment", "sentry-tests"];
 
 const readJson = (path: string): Record<string, any> => JSON.parse(readFileSync(path, "utf8"));
@@ -52,7 +50,6 @@ export function workspacePackages(): WorkspacePackage[] {
         dirName,
         dir,
         isMember: true,
-        hasCjs: CJS_MEMBERS.has(dirName),
         exports: [],
       };
       byDir.set(dirName, pkg);
@@ -81,7 +78,7 @@ export function workspacePackages(): WorkspacePackage[] {
         dist: join(dir, "dist", `${entryName}.js`),
       });
     }
-    byDir.set(dirName, { name: pkg.name, dirName, dir, isMember: false, hasCjs: false, exports });
+    byDir.set(dirName, { name: pkg.name, dirName, dir, isMember: false, exports });
   }
 
   cached = [...byDir.values()].sort((a, b) => a.dirName.localeCompare(b.dirName));

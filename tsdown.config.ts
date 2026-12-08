@@ -1,9 +1,7 @@
-import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { defineConfig, type UserConfig } from "tsdown";
-import { repoRoot, workspacePackages } from "./scripts/packages.ts";
+import { defineConfig } from "tsdown";
 
-const tsconfig = join(repoRoot, "tsconfig.json");
+const tsconfig = join(import.meta.dirname, "tsconfig.build.json");
 
 // Rolldown's CJS `__toESM` uses `Object.create(proto)`, which caches a V8 map owned by the first
 // Jest vm realm to load the bundle and leaks that file's realm for the life of the worker.
@@ -28,32 +26,23 @@ const defaultIsModuleExports = {
   },
 };
 
-export default defineConfig(
-  workspacePackages().map((pkg): UserConfig => {
-    const entry = Object.fromEntries(pkg.exports.map((e) => [e.entryName, e.source]));
-    const dts = existsSync(join(pkg.dir, "types")) ? false : { tsconfig };
+export default defineConfig({
+  workspace: ["packages/*"],
+  platform: "node",
+  fixedExtension: false,
+  tsconfig,
+  dts: { tsconfig },
+  deps: { neverBundle: [/^[^./]/] },
+  minify: true,
+  cjsDefault: false,
+  plugins: [crossRealmInterop, defaultIsModuleExports],
+  outputOptions(opts, format) {
     return {
-      name: pkg.name,
-      cwd: pkg.dir,
-      entry,
-      outDir: join(pkg.dir, "dist"),
-      clean: true,
-      platform: "node" as const,
-      fixedExtension: false,
-      tsconfig,
-      format: pkg.hasCjs ? { esm: { dts }, cjs: { dts: false } } : { esm: { dts } },
-      deps: { neverBundle: [/^[^./]/] },
-      minify: true,
-      cjsDefault: false,
-      plugins: [crossRealmInterop, defaultIsModuleExports],
-      outputOptions(opts, format) {
-        return {
-          ...opts,
-          keepNames: true,
-          ...(format === "cjs" ? { exports: "named" } : {}),
-        };
-      },
-      suppressWarnings: [/recommend using the ESM format/i],
+      ...opts,
+      keepNames: true,
+      ...(format === "cjs" ? { exports: "named" } : {}),
     };
-  }),
-);
+  },
+  inputOptions: { checks: { pluginTimings: false } },
+  suppressWarnings: [/recommend using the ESM format/i],
+});

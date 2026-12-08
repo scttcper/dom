@@ -5,9 +5,20 @@
 import { memberPackageDirs } from "../../scripts/packages.ts";
 
 const MEMBERS = memberPackageDirs();
-const member = (dir: string) => [`packages/${dir}/src`, `packages/${dir}/types`, `packages/${dir}/package.json`];
+const member = (dir: string) => [
+  `packages/${dir}/src`,
+  `packages/${dir}/types`,
+  `packages/${dir}/package.json`,
+  `packages/${dir}/tsdown.config.ts`,
+];
 /** How every package is built and assembled: a fix here can change any published package. */
-const BUILD = ["tsdown.config.ts", "scripts/release.ts", "scripts/packages.ts", "tsconfig.base.json"];
+const BUILD = [
+  "tsdown.config.ts",
+  "scripts/release.ts",
+  "scripts/packages.ts",
+  "tsconfig.base.json",
+  "tsconfig.build.json",
+];
 
 export interface ReleasePackage {
   name: string;
