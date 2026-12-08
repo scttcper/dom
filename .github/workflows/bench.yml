@@ -13,6 +13,8 @@ on:
       - "packages/**"
       - "bench/**"
       - "scripts/**" # the build the startup rows load
+      - "tsdown.config.ts"
+      - "tsconfig.build.json"
       - "package.json"
       - "pnpm-lock.yaml"
   workflow_dispatch:
