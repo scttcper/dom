@@ -8,7 +8,7 @@ bench/results/
 downstream/*/checkout
 downstream/*/output
 downstream/*/results
-/release
+.turbo
 
 comparison/results/raw
 comparison/results/*.json

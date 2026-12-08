@@ -13,7 +13,7 @@ on:
       - 'packages/**'
       - 'bench/**'
       - 'scripts/**' # the build the startup rows load
-      - 'tsdown.config.ts'
+      - 'tsdown.base.ts'
       - 'tsconfig.build.json'
       - 'package.json'
       - 'pnpm-lock.yaml'

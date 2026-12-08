@@ -1,7 +1,7 @@
 import { join } from 'node:path';
-import { defineConfig } from 'tsdown';
+import type { UserConfig } from 'tsdown';
 
-const tsconfig = join(import.meta.dirname, 'tsconfig.build.json');
+export const buildTsconfig = join(import.meta.dirname, 'tsconfig.build.json');
 
 // Rolldown's CJS `__toESM` uses `Object.create(proto)`, which caches a V8 map owned by the first
 // Jest vm realm to load the bundle and leaks that file's realm for the life of the worker.
@@ -10,8 +10,9 @@ const crossRealmInterop = {
   renderChunk(code: string, _chunk: unknown, options: { format: string }): string | null {
     if (options.format !== 'cjs' || !code.includes('var __toESM =')) return null;
     const out = code.replace('__create(__getProtoOf(mod))', '{ __proto__: __getProtoOf(mod) }');
-    if (out === code)
-      throw new Error("rolldown's __toESM helper changed: update crossRealmInterop in tsdown.config.ts");
+    if (out === code) {
+      throw new Error("rolldown's __toESM helper changed: update crossRealmInterop in tsdown.base.ts");
+    }
     return out;
   },
 };
@@ -26,12 +27,11 @@ const defaultIsModuleExports = {
   },
 };
 
-export default defineConfig({
-  workspace: ['packages/*'],
+export const baseConfig: UserConfig = {
   platform: 'node',
   fixedExtension: false,
-  tsconfig,
-  dts: { generator: 'oxc', tsconfig },
+  tsconfig: buildTsconfig,
+  dts: { generator: 'oxc', tsconfig: buildTsconfig },
   deps: { neverBundle: [/^(?!src\/)[^./]/] },
   minify: true,
   cjsDefault: false,
@@ -45,4 +45,4 @@ export default defineConfig({
   },
   inputOptions: { checks: { pluginTimings: false } },
   suppressWarnings: [/recommend using the ESM format/i],
-});
+};

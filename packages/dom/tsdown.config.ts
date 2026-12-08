@@ -2,6 +2,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, write
 import { dirname, join, relative, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { defineConfig } from 'tsdown';
+import { baseConfig, buildTsconfig } from '../../tsdown.base.ts';
 
 const pkgDir = import.meta.dirname;
 const distDir = join(pkgDir, 'dist');
@@ -128,16 +129,18 @@ async function onGroupSuccess(): Promise<void> {
 
 export default defineConfig([
   {
+    ...baseConfig,
     // Core DOM: hundreds of class methods without explicit return types, so keep tsrs here.
     entry: {
       'dom/index': 'src/index.ts',
       'dom/internal': 'src/internal.ts',
     },
-    dts: { generator: 'tsrs' },
+    dts: { generator: 'tsrs', tsconfig: buildTsconfig },
     clean: false,
     onSuccess: onGroupSuccess,
   },
   {
+    ...baseConfig,
     // Dual-format packages with tsdown-emitted ESM + CJS declarations via oxc.
     entry: {
       'aria/index': 'src/aria/index.ts',
@@ -151,6 +154,7 @@ export default defineConfig([
     onSuccess: onGroupSuccess,
   },
   {
+    ...baseConfig,
     // ESM-only environment & register entries with oxc declarations.
     entry: {
       'register/index': 'src/register/index.ts',
@@ -166,6 +170,7 @@ export default defineConfig([
     onSuccess: onGroupSuccess,
   },
   {
+    ...baseConfig,
     // Dual-format packages with hand-maintained upstream-identical typings under types/.
     entry: {
       'jest-dom/index': 'src/jest-dom/index.ts',

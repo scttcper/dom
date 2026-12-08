@@ -1,0 +1,35 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  "ui": "stream",
+  "tasks": {
+    "build": {
+      "dependsOn": ["^build"],
+      "outputLogs": "new-only",
+      "inputs": [
+        "src/**",
+        "types/**",
+        "package.json",
+        "tsdown.config.ts",
+        "jest-preset.*",
+        "$TURBO_ROOT$/tsdown.base.ts",
+        "$TURBO_ROOT$/tsconfig.base.json",
+        "$TURBO_ROOT$/tsconfig.build.json"
+      ],
+      "outputs": ["dist/**"]
+    },
+    "lint:pkg": {
+      "dependsOn": ["build"],
+      "outputLogs": "new-only",
+      "inputs": ["dist/**", "package.json", "README.md", "LICENSE", "NOTICE", "jest-preset.*"],
+      "outputs": []
+    },
+    "ctrl-dom-pack-smoke#test": {
+      "dependsOn": ["^lint:pkg"],
+      "outputs": []
+    },
+    "test": {
+      "dependsOn": ["^build"],
+      "cache": false
+    }
+  }
+}

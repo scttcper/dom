@@ -11,7 +11,7 @@ const pkgFiles = (dir: string) => [
 ];
 
 /** How every package is built: a fix here can change any published package. */
-const BUILD = ['tsdown.config.ts', 'tsconfig.base.json', 'tsconfig.build.json'];
+const BUILD = ['tsdown.base.ts', 'tsconfig.base.json', 'tsconfig.build.json'];
 
 export interface ReleasePackage {
   name: string;

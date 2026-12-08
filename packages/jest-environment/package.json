@@ -44,6 +44,11 @@
   "engines": {
     "node": ">=26"
   },
+  "scripts": {
+    "build": "tsdown",
+    "lint:pkg": "publint --strict && attw --pack --profile node16 --ignore-rules cjs-resolves-to-esm",
+    "test": "vitest run"
+  },
   "dependencies": {
     "@jest/environment": "^30.0.0",
     "@jest/fake-timers": "^30.0.0",

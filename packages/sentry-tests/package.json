@@ -56,6 +56,11 @@
   "engines": {
     "node": ">=26"
   },
+  "scripts": {
+    "build": "tsdown",
+    "lint:pkg": "publint --strict && attw --pack --profile node16 --ignore-rules cjs-resolves-to-esm",
+    "test": "vitest run"
+  },
   "publishConfig": {
     "access": "public"
   },
