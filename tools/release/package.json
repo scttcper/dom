@@ -7,7 +7,8 @@
     "node": ">=26"
   },
   "scripts": {
-    "release": "node release.ts"
+    "release": "node release.ts",
+    "test": "node --test release.test.ts"
   },
   "dependencies": {
     "@semantic-release/commit-analyzer": "13.0.1",

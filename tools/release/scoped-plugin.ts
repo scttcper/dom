@@ -68,7 +68,7 @@ function latestCtrlDom(cwd: string, mergedAt?: string): string | null {
 }
 
 /** True when `latest` no longer satisfies `^previous` (semver caret boundary crossed). */
-function peerRangeOutgrown(previous: string | null, latest: string): boolean {
+export function peerRangeOutgrown(previous: string | null, latest: string): boolean {
   if (previous === null) return false;
   const parse = (v: string) => v.split("-")[0].split(".").map(Number);
   const [pMaj, pMin, pPatch] = parse(previous);

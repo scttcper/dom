@@ -76,6 +76,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:pack": "node tests/pack/src/run.ts",
+    "test:release": "node --test tools/release/release.test.ts",
     "typecheck": "tsc -p tsconfig.json",
     "lint": "oxlint",
     "lint:pkg": "publint --strict release/ctrl-dom && publint --strict release/dom-jest-environment && publint --strict release/sentry-tests && attw --pack release/ctrl-dom --profile node16 --ignore-rules cjs-resolves-to-esm && attw --pack release/dom-jest-environment --profile node16 --ignore-rules cjs-resolves-to-esm && attw --pack release/sentry-tests --profile node16 --ignore-rules cjs-resolves-to-esm",
