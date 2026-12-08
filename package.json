@@ -5,7 +5,7 @@
   "engines": {
     "node": ">=26"
   },
-  "packageManager": "pnpm@12.25.1",
+  "packageManager": "pnpm@12.28.0",
   "scripts": {
     "test": "turbo run build && vitest run",
     "test:changed": "turbo run build && vitest run --changed",
@@ -34,17 +34,17 @@
     "vitest:watch": "vitest"
   },
   "devDependencies": {
-    "@arethetypeswrong/cli": "^0.18.5",
+    "@arethetypeswrong/cli": "0.18.5",
     "@ctrl/dom": "workspace:*",
     "@types/node": "catalog:",
     "jsdom": "catalog:",
-    "knip": "^6.49.0",
-    "oxfmt": "0.81.0",
-    "oxlint": "1.96.0",
-    "publint": "^0.3.25",
-    "tsdown": "^0.23.8",
+    "knip": "6.54.0",
+    "oxfmt": "0.82.0",
+    "oxlint": "1.97.0",
+    "publint": "0.3.25",
+    "tsdown": "0.23.9",
     "tsrs": "catalog:",
-    "turbo": "^2.11.14",
+    "turbo": "2.11.14",
     "vitest": "catalog:",
     "vitest-pool-fastforks": "0.1.6"
   }

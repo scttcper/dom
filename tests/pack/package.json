@@ -10,7 +10,7 @@
     "@ctrl/dom": "workspace:*",
     "@ctrl/dom-jest-environment": "workspace:*",
     "@ctrl/sentry-tests": "workspace:*",
-    "@jest/globals": "^30.0.0",
+    "@jest/globals": "catalog:",
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",

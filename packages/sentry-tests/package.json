@@ -71,7 +71,7 @@
     "@ctrl/dom": "workspace:*",
     "@types/react": "catalog:",
     "jest": "catalog:",
-    "jest-circus": "30.5.2",
+    "jest-circus": "catalog:",
     "jsdom": "catalog:",
     "react": "catalog:"
   },
