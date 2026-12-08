@@ -68,7 +68,7 @@ export function parseDsn(dsn: string): Dsn {
   };
 }
 
-export const SDK = { name: "ctrl.sentry-tests", version: PKG_META.version };
+export const SDK: { name: string; version: string } = { name: "ctrl.sentry-tests", version: PKG_META.version };
 
 /** 32 hex characters (event and trace ids). */
 export const uuid = (): string => randomUUID().replaceAll("-", "");

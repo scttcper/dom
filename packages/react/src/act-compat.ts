@@ -43,7 +43,7 @@ const reactInternals = (React as unknown as Record<string, ReactInternals>)
   .__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE;
 
 /** Roots created by render()/renderHook(), whose suspended work survives a synchronous act. */
-export const actRoots = new Set<object>();
+export const actRoots: Set<object> = new Set<object>();
 
 // Suspending on data (`use`, `lazy`) inside a synchronous act: React commits the fallback and
 // queues a prerender that waits on the promise. React's flushActQueue stops at that task, the act

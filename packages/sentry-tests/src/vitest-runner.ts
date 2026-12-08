@@ -251,4 +251,5 @@ function fullName(task: RunnerTask): string {
   return names.join(" > ");
 }
 
-export default withSentry(TestRunner);
+const SentryTestRunner: typeof TestRunner = withSentry(TestRunner);
+export default SentryTestRunner;

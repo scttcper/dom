@@ -31,7 +31,7 @@ export default defineConfig({
   platform: "node",
   fixedExtension: false,
   tsconfig,
-  dts: { tsconfig },
+  dts: { generator: "oxc", tsconfig },
   deps: { neverBundle: [/^(?!src\/)[^./]/] },
   minify: true,
   cjsDefault: false,

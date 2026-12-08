@@ -222,23 +222,35 @@ export class AriaQueryMap<K, V> {
 }
 
 /** `aria-query`'s `roles`: role name → role definition. */
-export const roles = new AriaQueryMap<string, ARIARoleDefinition>(() => data().roles);
+export const roles: AriaQueryMap<string, ARIARoleDefinition> = new AriaQueryMap<string, ARIARoleDefinition>(
+  () => data().roles,
+);
 
 /** `aria-query`'s `elementRoles`: HTML element concept → roles (looked up by name + deep-equal attributes). */
-export const elementRoles = new AriaQueryMap<ARIARoleRelationConcept, string[]>(
+export const elementRoles: AriaQueryMap<ARIARoleRelationConcept, string[]> = new AriaQueryMap<
+  ARIARoleRelationConcept,
+  string[]
+>(
   () => data().elementRoles,
   (entries, key) =>
     entries.find(([concept]) => key.name === concept.name && dequal(key.attributes, concept.attributes)),
 );
 
 /** `aria-query`'s `roleElements`: role → HTML element concepts. */
-export const roleElements = new AriaQueryMap<string, ARIARoleRelationConcept[]>(() => data().roleElements);
+export const roleElements: AriaQueryMap<string, ARIARoleRelationConcept[]> = new AriaQueryMap<
+  string,
+  ARIARoleRelationConcept[]
+>(() => data().roleElements);
 
 /** `aria-query`'s `aria`: aria-* property → definition. */
-export const aria = new AriaQueryMap<string, Record<string, unknown>>(() => data().aria);
+export const aria: AriaQueryMap<string, Record<string, unknown>> = new AriaQueryMap<string, Record<string, unknown>>(
+  () => data().aria,
+);
 
 /** `aria-query`'s `dom`: element name → definition. */
-export const dom = new AriaQueryMap<string, Record<string, unknown>>(() => data().dom);
+export const dom: AriaQueryMap<string, Record<string, unknown>> = new AriaQueryMap<string, Record<string, unknown>>(
+  () => data().dom,
+);
 
 /** Whether `role`'s definition supports the given state/property (`roles.get(role)?.props[prop] !== undefined`). */
 export function roleSupportsProp(role: string, prop: string): boolean {

@@ -81,7 +81,14 @@ export function isDisabled(element: Element): boolean {
 }
 
 /** dom-accessibility-api@0.6.3 behavior (aria-description, role="none" ≡ presentation), as used by jest-dom@7. */
-export const daa06 = {
+export const daa06: {
+  computeAccessibleName(root: Element, options?: ComputeTextAlternativeOptions): string;
+  computeAccessibleDescription(root: Element, options?: ComputeTextAlternativeOptions): string;
+  getRole(element: Element): string | null;
+  isDisabled: typeof isDisabled;
+  isInaccessible: typeof isInaccessible;
+  isSubtreeInaccessible: typeof isSubtreeInaccessible;
+} = {
   computeAccessibleName(root: Element, options?: ComputeTextAlternativeOptions): string {
     const impl = implOf(root);
     return computeAccessibleNameImpl(impl, withStyleOverride(impl, options), 6);

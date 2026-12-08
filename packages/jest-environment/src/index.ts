@@ -32,7 +32,7 @@ import type { CompatProfile, Window, WindowOptions } from "@ctrl/dom";
 import { failureSnapshotHandler } from "./failure-snapshot.ts";
 
 /** The vm-global key the bridges and shims read. */
-export const CTRL_DOM_MODULES = internal.DOM_MODULES;
+export const CTRL_DOM_MODULES: typeof internal.DOM_MODULES = internal.DOM_MODULES;
 
 export interface CtrlDomTestEnvironmentOptions extends Omit<WindowOptions, "shareStorageWith"> {
   customExportConditions?: string[];
@@ -371,4 +371,4 @@ export default class CtrlDomEnvironment implements JestEnvironment<number> {
   }
 }
 
-export const TestEnvironment = CtrlDomEnvironment;
+export const TestEnvironment: typeof CtrlDomEnvironment = CtrlDomEnvironment;
