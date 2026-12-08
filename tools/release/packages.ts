@@ -41,9 +41,8 @@ export const PACKAGES: ReleasePackage[] = [
   {
     name: "@ctrl/dom-jest-environment",
     pkgRoot: "release/dom-jest-environment",
-    // Also every @ctrl/dom release: the environment runs on @ctrl/dom/internal, and a release is
-    // what moves its `^<@ctrl/dom>` peer range (0.x carets stop at the next minor).
-    paths: [...member("jest-environment"), "packages/jest-environment/README.md", ...MEMBERS.flatMap(member), ...BUILD],
+    // Releases on its own commits, or when @ctrl/dom crosses a `^` peer range boundary (handled in scoped-plugin.ts).
+    paths: [...member("jest-environment"), "packages/jest-environment/README.md", ...BUILD],
     peersOnCtrlDom: true,
   },
   {

@@ -59,19 +59,50 @@ function scoped(options: Options, context: any) {
   return { ...context, commits, cwd: toolsDir };
 }
 
-export function analyzeCommits(options: Options, context: any) {
-  return analyze(COMMITS, scoped(options, context));
+/** Latest `@ctrl/dom@*` version reachable from `ref` (defaults to all tags). */
+function latestCtrlDom(cwd: string, mergedAt?: string): string | null {
+  const args = ["tag", "--list", "@ctrl/dom@*", "--sort=-v:refname"];
+  if (mergedAt) args.push("--merged", mergedAt);
+  const tags = git(cwd, args).split("\n").filter(Boolean);
+  return tags.length > 0 ? tags[0].slice("@ctrl/dom@".length) : null;
 }
 
-export function generateNotes(options: Options, context: any) {
-  return notes(COMMITS, scoped(options, context));
+/** True when `latest` no longer satisfies `^previous` (semver caret boundary crossed). */
+function peerRangeOutgrown(previous: string | null, latest: string): boolean {
+  if (previous === null) return false;
+  const parse = (v: string) => v.split("-")[0].split(".").map(Number);
+  const [pMaj, pMin, pPatch] = parse(previous);
+  const [lMaj, lMin, lPatch] = parse(latest);
+  if (pMaj > 0) return lMaj !== pMaj;
+  if (pMin > 0) return lMaj !== 0 || lMin !== pMin;
+  return lMaj !== 0 || lMin !== 0 || lPatch !== pPatch;
 }
 
-/** The latest released @ctrl/dom version (this run's, when it released first). */
-function latestCtrlDom(cwd: string): string {
-  const tags = git(cwd, ["tag", "--list", "@ctrl/dom@*", "--sort=-v:refname"]).split("\n").filter(Boolean);
-  if (tags.length === 0) throw new Error("@ctrl/dom has never been released: release it before the environments");
-  return tags[0].slice("@ctrl/dom@".length);
+export async function analyzeCommits(options: Options, context: any) {
+  const release = await analyze(COMMITS, scoped(options, context));
+  if (release) return release;
+  if (options.peersOnCtrlDom && context.lastRelease?.gitHead) {
+    const latest = latestCtrlDom(context.cwd);
+    const previous = latestCtrlDom(context.cwd, context.lastRelease.gitHead);
+    if (latest && peerRangeOutgrown(previous, latest)) {
+      context.logger.log(`@ctrl/dom moved from ${previous} to ${latest}: bumping peer range`);
+      return "patch";
+    }
+  }
+  return null;
+}
+
+export async function generateNotes(options: Options, context: any) {
+  const body = await notes(COMMITS, scoped(options, context));
+  if (options.peersOnCtrlDom) {
+    const latest = latestCtrlDom(context.cwd);
+    const previous = context.lastRelease?.gitHead ? latestCtrlDom(context.cwd, context.lastRelease.gitHead) : null;
+    if (latest && peerRangeOutgrown(previous, latest)) {
+      const note = `### Dependencies\n\n* Update \`@ctrl/dom\` peer dependency to \`^${latest}\``;
+      return body ? `${body}\n\n${note}` : note;
+    }
+  }
+  return body;
 }
 
 /** "https://github.com/owner/repo" of the repository being released. */
@@ -91,7 +122,9 @@ export function prepare(options: Options, context: any) {
   pkg.repository = { ...pkg.repository, type: "git", url: `git+${githubRepository(context)}.git` };
   context.logger.log(`repository = ${pkg.repository.url}`);
   if (options.peersOnCtrlDom) {
-    const range = `^${latestCtrlDom(context.cwd)}`;
+    const latest = latestCtrlDom(context.cwd);
+    if (latest === null) throw new Error("@ctrl/dom has never been released: release it before the environments");
+    const range = `^${latest}`;
     pkg.peerDependencies = { ...pkg.peerDependencies, "@ctrl/dom": range };
     context.logger.log(`peerDependencies["@ctrl/dom"] = ${range}`);
   }
