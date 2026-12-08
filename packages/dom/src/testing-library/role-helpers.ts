@@ -4,12 +4,12 @@
 // Delegates to @ctrl/dom/aria and @ctrl/dom/aria/internal, wiring in prettyDOM and
 // testing-library's computedStyleSupportsPseudoElements config.
 
-import type { NodeImpl } from '@ctrl/dom/internal';
+import type { NodeImpl } from "@ctrl/dom/internal";
 import {
   getRoles as ariaGetRoles,
   isInaccessible as ariaIsInaccessible,
   prettyRoles as ariaPrettyRoles,
-} from '@ctrl/dom/aria';
+} from "@ctrl/dom/aria";
 import {
   computeAriaBusy,
   computeAriaChecked,
@@ -23,11 +23,11 @@ import {
   computeAriaValueText,
   computeHeadingLevel as computeHeadingLevelImpl,
   isInaccessibleImpl,
-} from '@ctrl/dom/aria/internal';
-import { aria, styleOverride } from './aria.ts';
-import { prettyDOM } from './pretty-dom.ts';
-import { getConfig } from './config.ts';
-import { implOf } from './helpers.ts';
+} from "@ctrl/dom/aria/internal";
+import { aria, styleOverride } from "./aria.ts";
+import { prettyDOM } from "./pretty-dom.ts";
+import { getConfig } from "./config.ts";
+import { implOf } from "./helpers.ts";
 
 export {
   computeAriaBusy,
@@ -75,7 +75,7 @@ export function getRoles(container: any, { hidden = false }: { hidden?: boolean 
 }
 
 // Always HTML, also under CTRL_DOM_DEBUG (a shallow clone has no accessible content to snapshot).
-const PRETTY = { format: 'pretty' } as const;
+const PRETTY = { format: "pretty" } as const;
 const formatShallow = (el: any) => prettyDOM(el, undefined, PRETTY);
 
 export function prettyRoles(

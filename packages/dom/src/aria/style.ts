@@ -27,7 +27,7 @@ import {
   styledDisplay,
   uaDisplay,
   type NodeImpl,
-} from '@ctrl/dom/internal';
+} from "@ctrl/dom/internal";
 
 /** Computed `display` is `none` (the element itself; `display` is not inherited). */
 export function isDisplayNone(impl: NodeImpl): boolean {
@@ -36,7 +36,7 @@ export function isDisplayNone(impl: NodeImpl): boolean {
 
 /** Computed `display` is exactly `inline` (accname: inline children are not space-separated). */
 export function isDisplayInline(impl: NodeImpl): boolean {
-  return (styledDisplay(impl) ?? uaDisplay(impl)) === 'inline';
+  return (styledDisplay(impl) ?? uaDisplay(impl)) === "inline";
 }
 
 /**
@@ -44,7 +44,7 @@ export function isDisplayInline(impl: NodeImpl): boolean {
  * Library and dom-accessibility-api compare against "hidden" only.
  */
 export function isVisibilityHidden(impl: NodeImpl): boolean {
-  return computedVisibility(impl) === 'hidden';
+  return computedVisibility(impl) === "hidden";
 }
 
 /**
@@ -52,14 +52,14 @@ export function isVisibilityHidden(impl: NodeImpl): boolean {
  * `getComputedStyle(el, pseudo).getPropertyValue("content")`: a value that starts and ends
  * with a quote, with the outer quotes sliced off; anything else is "".
  */
-export function pseudoText(impl: NodeImpl, pseudo: '::before' | '::after'): string {
+export function pseudoText(impl: NodeImpl, pseudo: "::before" | "::after"): string {
   // Cheap guard: no author rule targets this pseudo-element → no generated text.
-  if (pseudoContent(impl, pseudo) === '') {
+  if (pseudoContent(impl, pseudo) === "") {
     // `content: ""` and attr()-only values with empty attributes also land here; both yield
     // "" under dom-accessibility-api's extraction too.
-    return '';
+    return "";
   }
-  const content = computedValue(impl, 'content', pseudo);
+  const content = computedValue(impl, "content", pseudo);
   if (/^["'].*["']$/.test(content)) return content.slice(1, -1);
-  return '';
+  return "";
 }

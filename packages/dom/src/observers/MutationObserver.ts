@@ -2,8 +2,8 @@
 //
 // OWNER: dom-core. Algorithms (record queueing, delivery) live in observers/queue.ts.
 
-import type { Node } from '../nodes/Node.ts';
-import type { MutationRecord } from './MutationRecord.ts';
+import type { Node } from "../nodes/Node.ts";
+import type { MutationRecord } from "./MutationRecord.ts";
 import {
   NormalizedOptions,
   RegisteredObserver,
@@ -13,9 +13,9 @@ import {
   registeredObserverList,
   removeRegistration,
   removeTransientRegistrations,
-} from './queue.ts';
-import { $callback, $transients, $id, $impl, $nodes, $records } from '../keys.ts';
-import { setToStringTag } from '../webidl-runtime.ts';
+} from "./queue.ts";
+import { $callback, $transients, $id, $impl, $nodes, $records } from "../keys.ts";
+import { setToStringTag } from "../webidl-runtime.ts";
 
 export interface MutationObserverInit {
   childList?: boolean;
@@ -44,7 +44,7 @@ export class MutationObserver {
   declare [$transients]: RegisteredObserver[] | null;
 
   constructor(callback: MutationCallback) {
-    if (typeof callback !== 'function') {
+    if (typeof callback !== "function") {
       throw new TypeError("Failed to construct 'MutationObserver': parameter 1 is not of type 'Function'.");
     }
     this[$id] = nextId++;
@@ -56,7 +56,7 @@ export class MutationObserver {
 
   /** https://dom.spec.whatwg.org/#dom-mutationobserver-observe */
   observe(target: Node, options: MutationObserverInit = {}): void {
-    if (target === null || typeof target !== 'object' || !($impl in target)) {
+    if (target === null || typeof target !== "object" || !($impl in target)) {
       throw new TypeError("Failed to execute 'observe' on 'MutationObserver': parameter 1 is not of type 'Node'.");
     }
     let attributes = options.attributes;
@@ -71,10 +71,10 @@ export class MutationObserver {
         "Failed to execute 'observe' on 'MutationObserver': The options object must set at least one of 'attributes', 'characterData', or 'childList' to true.",
       );
     }
-    if (options.attributeOldValue && !attributes) throw onlyWhen("attributeOldValue' to true", 'attributes');
-    if (options.attributeFilter !== undefined && !attributes) throw onlyWhen("attributeFilter'", 'attributes');
+    if (options.attributeOldValue && !attributes) throw onlyWhen("attributeOldValue' to true", "attributes");
+    if (options.attributeFilter !== undefined && !attributes) throw onlyWhen("attributeFilter'", "attributes");
     if (options.characterDataOldValue && !characterData)
-      throw onlyWhen("characterDataOldValue' to true", 'characterData');
+      throw onlyWhen("characterDataOldValue' to true", "characterData");
     const normalized = new NormalizedOptions(options, !!attributes, !!characterData);
     const node = target[$impl];
     // Step 7.

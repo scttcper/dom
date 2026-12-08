@@ -22,35 +22,35 @@
  * DOMQuad) and idlharness.any.js (needs WebIDLParser.js / idlharness.js). Hand-written tests for
  * the steps WPT leaves out are in geometry.test.ts.
  */
-import { describe } from 'vitest';
-import { defineWPT } from '../wpt/harness.ts';
+import { describe } from "vitest";
+import { defineWPT } from "../wpt/harness.ts";
 
-const G = 'css/geometry';
+const G = "css/geometry";
 
-describe('The DOMPoint interfaces — https://drafts.csswg.org/geometry/#DOMPoint', () => {
-  for (const name of ['DOMPoint-001', 'DOMPoint-002', 'DOMPoint-matrixTransform-translation-w']) {
+describe("The DOMPoint interfaces — https://drafts.csswg.org/geometry/#DOMPoint", () => {
+  for (const name of ["DOMPoint-001", "DOMPoint-002", "DOMPoint-matrixTransform-translation-w"]) {
     defineWPT(`${G}/${name}.html`);
   }
 });
 
-describe('The DOMRect interfaces — https://drafts.csswg.org/geometry/#DOMRect', () => {
-  for (const name of ['DOMRect-001', 'DOMRect-002', 'DOMRect-nan']) {
+describe("The DOMRect interfaces — https://drafts.csswg.org/geometry/#DOMRect", () => {
+  for (const name of ["DOMRect-001", "DOMRect-002", "DOMRect-nan"]) {
     defineWPT(`${G}/${name}.html`);
   }
 });
 
-describe('The DOMRectList interface — https://drafts.csswg.org/geometry/#domrectlist', () => {
+describe("The DOMRectList interface — https://drafts.csswg.org/geometry/#domrectlist", () => {
   // getClientRects() needs layout to return a box.
-  defineWPT(`${G}/DOMRectList.html`, '', { windowOptions: { layout: 'lite' } });
+  defineWPT(`${G}/DOMRectList.html`, "", { windowOptions: { layout: "lite" } });
 });
 
-describe('The DOMQuad interface — https://drafts.csswg.org/geometry/#DOMQuad', () => {
-  for (const name of ['DOMQuad-001', 'DOMQuad-002', 'DOMQuad-nan']) {
+describe("The DOMQuad interface — https://drafts.csswg.org/geometry/#DOMQuad", () => {
+  for (const name of ["DOMQuad-001", "DOMQuad-002", "DOMQuad-nan"]) {
     defineWPT(`${G}/${name}.html`);
   }
 });
 
-describe('The DOMMatrix interfaces — https://drafts.csswg.org/geometry/#DOMMatrix', () => {
+describe("The DOMMatrix interfaces — https://drafts.csswg.org/geometry/#DOMMatrix", () => {
   // DOMMatrix-002 (operations leave the receiver unchanged) and DOMMatrix-003 (their results)
   // cover every DOMMatrixReadOnly operation, each of which runs the matching *Self steps on a copy:
   //   https://drafts.csswg.org/geometry/#dom-dommatrixreadonly-translate
@@ -77,14 +77,14 @@ describe('The DOMMatrix interfaces — https://drafts.csswg.org/geometry/#DOMMat
   // https://drafts.csswg.org/geometry/#dom-dommatrix-frommatrix,
   // https://drafts.csswg.org/geometry/#dom-dommatrix-multiplyself).
   for (const name of [
-    'DOMMatrix-002',
-    'DOMMatrix-003',
-    'DOMMatrix-a-f-alias',
-    'DOMMatrix-attributes',
-    'DOMMatrix-invert-invertible',
-    'DOMMatrix-invert-non-invertible',
-    'DOMMatrix-invertSelf',
-    'DOMMatrixInit-validate-fixup',
+    "DOMMatrix-002",
+    "DOMMatrix-003",
+    "DOMMatrix-a-f-alias",
+    "DOMMatrix-attributes",
+    "DOMMatrix-invert-invertible",
+    "DOMMatrix-invert-non-invertible",
+    "DOMMatrix-invertSelf",
+    "DOMMatrixInit-validate-fixup",
   ]) {
     defineWPT(`${G}/${name}.html`);
   }
@@ -94,11 +94,11 @@ describe('The DOMMatrix interfaces — https://drafts.csswg.org/geometry/#DOMMat
   defineWPT(`${G}/DOMMatrix-stringifier.html`);
   defineWPT(
     `${G}/WebKitCSSMatrix.html`,
-    'deviation: interface objects are shared classes installed once on Window.prototype, not own properties of each window (docs/deviations.md, Window), so getOwnPropertyDescriptor(window, name) is undefined',
+    "deviation: interface objects are shared classes installed once on Window.prototype, not own properties of each window (docs/deviations.md, Window), so getOwnPropertyDescriptor(window, name) is undefined",
   );
 });
 
-describe('Changes from earlier publications — https://drafts.csswg.org/geometry/#changes', () => {
+describe("Changes from earlier publications — https://drafts.csswg.org/geometry/#changes", () => {
   defineWPT(`${G}/historical.html`);
   defineWPT(`${G}/spec-examples.html`);
 });

@@ -6,12 +6,12 @@ import {
   wrapAllByQueryWithSuggestion,
   buildQueries,
   type GetErrorFunction,
-} from '../query-helpers.ts';
-import { checkContainerType } from '../helpers.ts';
+} from "../query-helpers.ts";
+import { checkContainerType } from "../helpers.ts";
 
 function queryAllByPlaceholderText(...args: [any, any, any?]): any[] {
   checkContainerType(args[0]);
-  return queryAllByAttribute('placeholder', ...args);
+  return queryAllByAttribute("placeholder", ...args);
 }
 const getMultipleError: GetErrorFunction<[unknown]> = (c, text) =>
   `Found multiple elements with the placeholder text of: ${text}`;
@@ -21,7 +21,7 @@ const getMissingError: GetErrorFunction<[unknown]> = (c, text) =>
 const queryAllByPlaceholderTextWithSuggestions = wrapAllByQueryWithSuggestion(
   queryAllByPlaceholderText,
   queryAllByPlaceholderText.name,
-  'queryAll',
+  "queryAll",
 );
 
 const [

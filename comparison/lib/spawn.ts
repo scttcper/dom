@@ -1,5 +1,5 @@
 // Child processes for the runners, and the statistics they report.
-import { spawn } from 'node:child_process';
+import { spawn } from "node:child_process";
 
 export interface Exit {
   code: number | null;
@@ -19,14 +19,14 @@ export function run(
     const child = spawn(command, args, {
       cwd: options.cwd,
       env: options.env ?? process.env,
-      stdio: ['ignore', 'pipe', 'pipe'],
+      stdio: ["ignore", "pipe", "pipe"],
     });
-    let stdout = '';
-    let stderr = '';
-    child.stdout.on('data', (d) => (stdout += d));
-    child.stderr.on('data', (d) => (stderr += d));
-    const timer = options.timeoutMs ? setTimeout(() => child.kill('SIGKILL'), options.timeoutMs) : null;
-    child.on('close', (code) => {
+    let stdout = "";
+    let stderr = "";
+    child.stdout.on("data", (d) => (stdout += d));
+    child.stderr.on("data", (d) => (stderr += d));
+    const timer = options.timeoutMs ? setTimeout(() => child.kill("SIGKILL"), options.timeoutMs) : null;
+    child.on("close", (code) => {
       if (timer) clearTimeout(timer);
       resolve({ code, stdout, stderr, wallMs: performance.now() - started });
     });

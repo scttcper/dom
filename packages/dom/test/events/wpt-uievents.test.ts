@@ -15,24 +15,24 @@
  * idlharness.window.js (needs WebIDLParser) and the pseudoTarget tentative member (jsdom lacks
  * it; adding it would change the event object shape).
  */
-import { defineWPT } from '../wpt/harness.ts';
+import { defineWPT } from "../wpt/harness.ts";
 
 for (const file of [
-  'uievents/constructors/event-getmodifierstate.html',
-  'uievents/constructors/inputevent-constructor.html',
-  'uievents/focusevents/blur-relatedTarget.html',
-  'uievents/getModifierState.html',
-  'uievents/historical.html',
-  'uievents/interface/click-event.htm',
-  'uievents/keyboard/keyboardevent-legacy.html',
-  'uievents/legacy/Event-subclasses-init.html',
-  'uievents/legacy-domevents-tests/approved/stopImmediatePropagation.effect.html',
-  'uievents/legacy-domevents-tests/approved/stopPropagation.deferred.effect.html',
-  'uievents/legacy-domevents-tests/submissions/Microsoft/converted/EventListener.dispatch.new.event.html',
+  "uievents/constructors/event-getmodifierstate.html",
+  "uievents/constructors/inputevent-constructor.html",
+  "uievents/focusevents/blur-relatedTarget.html",
+  "uievents/getModifierState.html",
+  "uievents/historical.html",
+  "uievents/interface/click-event.htm",
+  "uievents/keyboard/keyboardevent-legacy.html",
+  "uievents/legacy/Event-subclasses-init.html",
+  "uievents/legacy-domevents-tests/approved/stopImmediatePropagation.effect.html",
+  "uievents/legacy-domevents-tests/approved/stopPropagation.deferred.effect.html",
+  "uievents/legacy-domevents-tests/submissions/Microsoft/converted/EventListener.dispatch.new.event.html",
 ]) {
   defineWPT(file);
 }
 defineWPT(
-  'uievents/order-of-events/focus-events/focus-automated-blink-webkit.html',
+  "uievents/order-of-events/focus-events/focus-automated-blink-webkit.html",
   "focusing an element of another document (iframe) does not blur the outer document's focused element first (html focus area)",
 );

@@ -2,10 +2,10 @@
 // oracle (jsdom + dom-accessibility-api + aria-query + Testing Library role-helpers, the
 // exact versions @testing-library/dom@10.4.2 and @testing-library/jest-dom@7 resolve).
 
-import { createRequire } from 'node:module';
-import { afterAll } from 'vitest';
-import { createWindow, type Document, type Element, type Window } from '@ctrl/dom';
-import * as ctrlDom from '@ctrl/dom/aria';
+import { createRequire } from "node:module";
+import { afterAll } from "vitest";
+import { createWindow, type Document, type Element, type Window } from "@ctrl/dom";
+import * as ctrlDom from "@ctrl/dom/aria";
 
 /** dom-accessibility-api test-utils `render`/`renderIntoDocument`/`cleanup`, on @ctrl/dom. */
 export function makeDocument(): {
@@ -19,7 +19,7 @@ export function makeDocument(): {
   const document = window.document;
   return {
     document,
-    render(html, container = document.createElement('div')) {
+    render(html, container = document.createElement("div")) {
       container.innerHTML = html;
       return container;
     },
@@ -28,7 +28,7 @@ export function makeDocument(): {
       return document.body!;
     },
     cleanup() {
-      document.body!.innerHTML = '';
+      document.body!.innerHTML = "";
     },
   };
 }
@@ -51,13 +51,13 @@ export interface Oracle {
 let oracle: Oracle | null = null;
 export function loadOracle(): Oracle {
   if (oracle !== null) return oracle;
-  const tlDir = require.resolve('@testing-library/dom/package.json').replace(/package\.json$/, '');
+  const tlDir = require.resolve("@testing-library/dom/package.json").replace(/package\.json$/, "");
   oracle = {
-    JSDOM: require('jsdom').JSDOM,
-    daa05: require('dom-accessibility-api-0.5'),
-    daa06: require('dom-accessibility-api-0.6'),
-    ariaQuery: require('aria-query'),
-    roleHelpers: require(tlDir + 'dist/role-helpers.js'),
+    JSDOM: require("jsdom").JSDOM,
+    daa05: require("dom-accessibility-api-0.5"),
+    daa06: require("dom-accessibility-api-0.6"),
+    ariaQuery: require("aria-query"),
+    roleHelpers: require(tlDir + "dist/role-helpers.js"),
   };
   return oracle;
 }
@@ -90,24 +90,24 @@ export function jestDomImplicitRoles(ariaQuery: any): (node: any) => string[] {
   function makeElementSelector({ name, attributes }: any) {
     return `${name}${attributes
       .map(({ name: attributeName, value, constraints = [] }: any) => {
-        const shouldNotExist = constraints.indexOf('undefined') !== -1;
+        const shouldNotExist = constraints.indexOf("undefined") !== -1;
         if (shouldNotExist) return `:not([${attributeName}])`;
         else if (value) return `[${attributeName}="${value}"]`;
         else return `[${attributeName}]`;
       })
-      .join('')}`;
+      .join("")}`;
   }
   function match(element: any) {
     let { attributes = [] } = element;
     const typeTextIndex = attributes.findIndex(
-      (attribute: any) => attribute.value && attribute.name === 'type' && attribute.value === 'text',
+      (attribute: any) => attribute.value && attribute.name === "type" && attribute.value === "text",
     );
     if (typeTextIndex >= 0) {
       attributes = [...attributes.slice(0, typeTextIndex), ...attributes.slice(typeTextIndex + 1)];
     }
     const selector = makeElementSelector({ ...element, attributes });
     return (node: any) => {
-      if (typeTextIndex >= 0 && node.type !== 'text') return false;
+      if (typeTextIndex >= 0 && node.type !== "text") return false;
       return node.matches(selector);
     };
   }
@@ -157,7 +157,7 @@ export interface AriaApi {
 function roleIds(roles: Record<string, any[]>): Record<string, string[]> {
   const out: Record<string, string[]> = {};
   for (const [role, els] of Object.entries(roles)) {
-    const ids = els.map((e) => e.getAttribute('data-id')).filter((id) => id !== null);
+    const ids = els.map((e) => e.getAttribute("data-id")).filter((id) => id !== null);
     if (ids.length > 0) out[role] = ids;
   }
   return out;
@@ -166,7 +166,7 @@ function roleIds(roles: Record<string, any[]>): Record<string, string[]> {
 /**
  * Runs `probe(api, doc)` on both engines and returns both results for a single comparison.
  */
-export function both<R>(html: string, probe: (api: AriaApi, doc: any) => R): { 'ctrl-dom': R; upstream: R } {
+export function both<R>(html: string, probe: (api: AriaApi, doc: any) => R): { "ctrl-dom": R; upstream: R } {
   const O = loadOracle();
   const RH = O.roleHelpers;
   const ctrlDomApi: AriaApi = {
@@ -206,14 +206,14 @@ export function both<R>(html: string, probe: (api: AriaApi, doc: any) => R): { '
     disabled: (el) => O.daa06.isDisabled(el),
   };
   return {
-    'ctrl-dom': withCtrlDom(html, ({ document }) => probe(ctrlDomApi, document)),
+    "ctrl-dom": withCtrlDom(html, ({ document }) => probe(ctrlDomApi, document)),
     upstream: withJsdom(html, ({ document }) => probe(oracleApi, document)),
   };
 }
 
 /** `[data-test]` of a loaded document. */
 export function testNode(doc: any): any {
-  const el = doc.querySelector('[data-test]');
-  if (el === null) throw new Error('no [data-test] element');
+  const el = doc.querySelector("[data-test]");
+  if (el === null) throw new Error("no [data-test] element");
   return el;
 }

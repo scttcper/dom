@@ -12,7 +12,7 @@
 // re-export, a custom `plugins` option, nodes the DOMElement plugin would not handle) loads it,
 // from the project, when one is used.
 
-import { createRequire } from 'node:module';
+import { createRequire } from "node:module";
 import {
   COMMENT_NODE,
   DOCUMENT_FRAGMENT_NODE,
@@ -21,14 +21,14 @@ import {
   serializeNode,
   syncStyleAttribute,
   type NodeImpl,
-} from '@ctrl/dom/internal';
-import { getUserCodeFrame } from './get-user-code-frame.ts';
-import { getDocument } from './helpers.ts';
-import { getConfig } from './config.ts';
-import { matchesSelector } from './selectors.ts';
-import { $impl, SVG_NS } from '@ctrl/dom/internal';
-import { ariaSnapshot, type AriaSnapshotOptions } from './aria-snapshot.ts';
-import { envDebugFormat, type DebugFormat } from './agent-debug.ts';
+} from "@ctrl/dom/internal";
+import { getUserCodeFrame } from "./get-user-code-frame.ts";
+import { getDocument } from "./helpers.ts";
+import { getConfig } from "./config.ts";
+import { matchesSelector } from "./selectors.ts";
+import { $impl, SVG_NS } from "@ctrl/dom/internal";
+import { ariaSnapshot, type AriaSnapshotOptions } from "./aria-snapshot.ts";
+import { envDebugFormat, type DebugFormat } from "./agent-debug.ts";
 
 declare const process: any;
 
@@ -38,7 +38,7 @@ let prettyFormatModule: any = null;
 function loadPrettyFormat(feature: string): any {
   if (prettyFormatModule !== null) return prettyFormatModule;
   try {
-    return (prettyFormatModule = createRequire(import.meta.url)('pretty-format'));
+    return (prettyFormatModule = createRequire(import.meta.url)("pretty-format"));
   } catch (cause) {
     throw new Error(
       `${feature} needs pretty-format, which @ctrl/dom does not install: add pretty-format@27 to the project's devDependencies.`,
@@ -51,7 +51,7 @@ function loadPrettyFormat(feature: string): any {
  * Upstream re-exports pretty-format's module namespace as `prettyFormat`. Same keys here; the
  * module loads (from the project) when one of them is first read.
  */
-const PRETTY_FORMAT_EXPORT = 'The prettyFormat export';
+const PRETTY_FORMAT_EXPORT = "The prettyFormat export";
 
 export const prettyFormat: {
   readonly format: (val: unknown, options?: any) => string;
@@ -66,7 +66,7 @@ export const prettyFormat: {
 });
 
 const shouldHighlight = (): boolean => {
-  if (typeof process === 'undefined') {
+  if (typeof process === "undefined") {
     // Don't colorize in non-node environments (e.g. Browsers)
     return false;
   }
@@ -82,7 +82,7 @@ const shouldHighlight = (): boolean => {
     // care about `true` or `false`, we can safely ignore the error.
   }
 
-  if (typeof colors === 'boolean') {
+  if (typeof colors === "boolean") {
     // If `colors` is set explicitly (both `true` and `false`), use that value.
     return colors;
   } else {
@@ -128,7 +128,7 @@ interface PrintConfig {
   compact: boolean;
 }
 
-const NO_COLOR: Color = { open: '', close: '' };
+const NO_COLOR: Color = { open: "", close: "" };
 const EMPTY_COLORS: Colors = { comment: NO_COLOR, content: NO_COLOR, prop: NO_COLOR, tag: NO_COLOR, value: NO_COLOR };
 // ansi-styles 5 (pretty-format 27's): every named style as its [open, close] SGR codes.
 const ANSI_STYLES: Record<string, readonly [number, number]> = {
@@ -147,7 +147,7 @@ const ANSI_STYLES: Record<string, readonly [number, number]> = {
   bgGrey: [100, 49],
 };
 // black..white: 30-37 (bright 90-97), close 39; their bg* forms: 40-47 (bright 100-107), close 49.
-for (const [i, name] of ['black', 'red', 'green', 'yellow', 'blue', 'magenta', 'cyan', 'white'].entries()) {
+for (const [i, name] of ["black", "red", "green", "yellow", "blue", "magenta", "cyan", "white"].entries()) {
   const bg = `bg${name[0].toUpperCase()}${name.slice(1)}`;
   ANSI_STYLES[name] = [30 + i, 39];
   ANSI_STYLES[`${name}Bright`] = [90 + i, 39];
@@ -156,11 +156,11 @@ for (const [i, name] of ['black', 'red', 'green', 'yellow', 'blue', 'magenta', '
 }
 
 const DEFAULT_THEME: Record<keyof Colors, string> = {
-  comment: 'gray',
-  content: 'reset',
-  prop: 'yellow',
-  tag: 'cyan',
-  value: 'green',
+  comment: "gray",
+  content: "reset",
+  prop: "yellow",
+  tag: "cyan",
+  value: "green",
 };
 
 /** pretty-format's getColorsHighlight: the theme over DEFAULT_THEME, each name an ansi-styles style. */
@@ -168,7 +168,7 @@ function highlightColors(theme: Record<string, unknown> | undefined): Colors {
   const colors = {} as Colors;
   for (const key of Object.keys(DEFAULT_THEME) as (keyof Colors)[]) {
     const value = theme !== undefined && theme[key] !== undefined ? theme[key] : DEFAULT_THEME[key];
-    const codes = typeof value === 'string' && Object.hasOwn(ANSI_STYLES, value) ? ANSI_STYLES[value] : undefined;
+    const codes = typeof value === "string" && Object.hasOwn(ANSI_STYLES, value) ? ANSI_STYLES[value] : undefined;
     if (codes === undefined) {
       throw new Error(
         `pretty-format: Option "theme" has a key "${key}" whose value "${value}" is undefined in ansi-styles.`,
@@ -183,22 +183,22 @@ const HIGHLIGHT_COLORS = highlightColors(undefined);
 
 // pretty-format 27 DEFAULT_OPTIONS keys (validateOptions rejects anything else).
 const KNOWN_OPTIONS = new Set([
-  'callToJSON',
-  'compareKeys',
-  'escapeRegex',
-  'escapeString',
-  'highlight',
-  'indent',
-  'maxDepth',
-  'min',
-  'plugins',
-  'printBasicPrototype',
-  'printFunctionName',
-  'theme',
+  "callToJSON",
+  "compareKeys",
+  "escapeRegex",
+  "escapeString",
+  "highlight",
+  "indent",
+  "maxDepth",
+  "min",
+  "plugins",
+  "printBasicPrototype",
+  "printFunctionName",
+  "theme",
 ]);
 
 /** Thrown when the printer meets a node only pretty-format itself prints identically. */
-const DELEGATE = Symbol('delegate');
+const DELEGATE = Symbol("delegate");
 
 const ELEMENT_REGEXP = /^((HTML|SVG)\w*)?Element$/;
 // Weak: custom element classes defined by test files must not outlive them.
@@ -207,8 +207,8 @@ const ctorIsElementName = new WeakMap<object, boolean>();
 function isCustomElement(val: any): boolean {
   const { tagName } = val;
   return Boolean(
-    (typeof tagName === 'string' && tagName.includes('-')) ||
-    (typeof val.hasAttribute === 'function' && val.hasAttribute('is')),
+    (typeof tagName === "string" && tagName.includes("-")) ||
+    (typeof val.hasAttribute === "function" && val.hasAttribute("is")),
   );
 }
 
@@ -220,29 +220,29 @@ function pluginHandles(impl: NodeImpl): boolean {
   switch (impl.type) {
     case ELEMENT_NODE: {
       if (!constructorName && !isCustomElement(node)) return false;
-      if (typeof ctor !== 'function') return ELEMENT_REGEXP.test(constructorName) || isCustomElement(node);
+      if (typeof ctor !== "function") return ELEMENT_REGEXP.test(constructorName) || isCustomElement(node);
       let ok = ctorIsElementName.get(ctor);
       if (ok === undefined) ctorIsElementName.set(ctor, (ok = ELEMENT_REGEXP.test(constructorName)));
       return ok || isCustomElement(node);
     }
     case TEXT_NODE:
-      return constructorName === 'Text';
+      return constructorName === "Text";
     case COMMENT_NODE:
-      return constructorName === 'Comment';
+      return constructorName === "Comment";
     case DOCUMENT_FRAGMENT_NODE:
-      return constructorName === 'DocumentFragment';
+      return constructorName === "DocumentFragment";
   }
   return false;
 }
 
 function escapeHTML(str: string): string {
-  if (str.indexOf('<') === -1 && str.indexOf('>') === -1) return str;
-  return str.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  if (str.indexOf("<") === -1 && str.indexOf(">") === -1) return str;
+  return str.replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
 function printString(val: string, config: PrintConfig): string {
   if (config.escapeString) {
-    return '"' + val.replace(/"|\\/g, '\\$&') + '"';
+    return '"' + val.replace(/"|\\/g, "\\$&") + '"';
   }
   return '"' + val + '"';
 }
@@ -251,7 +251,7 @@ function keepChild(child: NodeImpl, config: PrintConfig): boolean {
   if (config.filterNode !== null) return Boolean(config.filterNode(child.node));
   if (child.type === COMMENT_NODE) return false;
   if (child.type !== ELEMENT_NODE) return true;
-  if (config.scriptStyleIgnore) return child.name !== 'script' && child.name !== 'style';
+  if (config.scriptStyleIgnore) return child.name !== "script" && child.name !== "style";
   return !matchesSelector(child, config.defaultIgnore);
 }
 
@@ -261,7 +261,7 @@ function tagNameLower(impl: NodeImpl): string {
 
 function printProps(impl: NodeImpl, config: PrintConfig, indentation: string): string {
   const attrs = impl.attrs;
-  if (attrs === null || attrs.length === 0) return '';
+  if (attrs === null || attrs.length === 0) return "";
   // The values are read off the records: an inline style written through `el.style` (React's
   // `style` prop) is only serialized into its attribute on demand.
   syncStyleAttribute(impl);
@@ -273,7 +273,7 @@ function printProps(impl: NodeImpl, config: PrintConfig, indentation: string): s
     props.set(attrs[i].name, attrs[i].value);
   }
   keys.sort();
-  let out = '';
+  let out = "";
   for (let i = 0; i < keys.length; i++) {
     out += printProp(keys[i], printString(props.get(keys[i])!, config), config, indentation);
   }
@@ -291,7 +291,7 @@ function printProp(key: string, printed: string, config: PrintConfig, indentatio
     colors.prop.open +
     key +
     colors.prop.close +
-    '=' +
+    "=" +
     colors.value.open +
     printed +
     colors.value.close
@@ -303,30 +303,30 @@ function printText(text: string, config: PrintConfig): string {
 }
 
 function printComment(comment: string, config: PrintConfig): string {
-  return config.colors.comment.open + '<!--' + escapeHTML(comment) + '-->' + config.colors.comment.close;
+  return config.colors.comment.open + "<!--" + escapeHTML(comment) + "-->" + config.colors.comment.close;
 }
 
 function printElementAsLeaf(type: string, config: PrintConfig): string {
   const tagColor = config.colors.tag;
-  return tagColor.open + '<' + type + tagColor.close + ' …' + tagColor.open + ' />' + tagColor.close;
+  return tagColor.open + "<" + type + tagColor.close + " …" + tagColor.open + " />" + tagColor.close;
 }
 
 function isNoiseAttribute(impl: NodeImpl, name: string): boolean {
-  if (name === 'class' || name === 'style') return true;
+  if (name === "class" || name === "style") return true;
   // Inside <svg> only what queries read survives (role, aria-*, data-testid, id).
   return (
-    impl.ns === SVG_NS && name !== 'role' && name !== 'id' && !name.startsWith('aria-') && !name.startsWith('data-')
+    impl.ns === SVG_NS && name !== "role" && name !== "id" && !name.startsWith("aria-") && !name.startsWith("data-")
   );
 }
 
 const COMPACT_MAX_TEXT = 200;
 
 function printChildren(impl: NodeImpl, config: PrintConfig, indentation: string, depth: number): string {
-  if (config.compact && impl.ns === SVG_NS && impl.name === 'svg') return '';
-  let out = '';
+  if (config.compact && impl.ns === SVG_NS && impl.name === "svg") return "";
+  let out = "";
   for (let c = impl.first; c !== null; c = c.next) {
     if (!keepChild(c, config)) continue;
-    if (config.compact && c.type === TEXT_NODE && c.data.trim() === '') continue;
+    if (config.compact && c.type === TEXT_NODE && c.data.trim() === "") continue;
     out += config.spacingOuter + indentation + printNode(c, config, indentation, depth);
   }
   return out;
@@ -343,13 +343,13 @@ function printElement(
   const tagColor = config.colors.tag;
   return (
     tagColor.open +
-    '<' +
+    "<" +
     type +
     (printedProps && tagColor.close + printedProps + config.spacingOuter + indentation + tagColor.open) +
     (printedChildren
-      ? '>' + tagColor.close + printedChildren + config.spacingOuter + indentation + tagColor.open + '</' + type
-      : (printedProps && !config.min ? '' : ' ') + '/') +
-    '>' +
+      ? ">" + tagColor.close + printedChildren + config.spacingOuter + indentation + tagColor.open + "</" + type
+      : (printedProps && !config.min ? "" : " ") + "/") +
+    ">" +
     tagColor.close
   );
 }
@@ -359,16 +359,16 @@ function printNode(impl: NodeImpl, config: PrintConfig, indentation: string, dep
   if (impl.type === TEXT_NODE) {
     const data =
       config.compact && impl.data.length > COMPACT_MAX_TEXT
-        ? impl.data.slice(0, COMPACT_MAX_TEXT - 1) + '…'
+        ? impl.data.slice(0, COMPACT_MAX_TEXT - 1) + "…"
         : impl.data;
     return printText(data, config);
   }
   if (impl.type === COMMENT_NODE) return printComment(impl.data, config);
-  const type = impl.type === DOCUMENT_FRAGMENT_NODE ? 'DocumentFragment' : tagNameLower(impl);
+  const type = impl.type === DOCUMENT_FRAGMENT_NODE ? "DocumentFragment" : tagNameLower(impl);
   if (++depth > config.maxDepth) return printElementAsLeaf(type, config);
 
   const childIndentation = indentation + config.indent;
-  const printedProps = impl.type === DOCUMENT_FRAGMENT_NODE ? '' : printProps(impl, config, childIndentation);
+  const printedProps = impl.type === DOCUMENT_FRAGMENT_NODE ? "" : printProps(impl, config, childIndentation);
   return printElement(type, printedProps, printChildren(impl, config, childIndentation, depth), config, indentation);
 }
 
@@ -388,10 +388,10 @@ function printForeignNode(
   if (node.nodeType === TEXT_NODE) return printText(node.data, config);
   if (node.nodeType === COMMENT_NODE) return printComment(node.data, config);
   const isFragment = node.nodeType === DOCUMENT_FRAGMENT_NODE;
-  const type = isFragment ? 'DocumentFragment' : node.tagName.toLowerCase();
+  const type = isFragment ? "DocumentFragment" : node.tagName.toLowerCase();
   if (++depth > config.maxDepth) return printElementAsLeaf(type, config);
   const childIndentation = indentation + config.indent;
-  let printedProps = '';
+  let printedProps = "";
   if (!isFragment) {
     const attrs = Array.from(node.attributes as ArrayLike<{ name: string; value: string }>);
     attrs.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
@@ -399,7 +399,7 @@ function printForeignNode(
       printedProps += printProp(name, printString(value, config), config, childIndentation);
     }
   }
-  let printedChildren = '';
+  let printedChildren = "";
   const children = node.childNodes || node.children;
   for (let i = 0; i < children.length; i++) {
     if (!filterNode(children[i])) continue;
@@ -419,11 +419,11 @@ function foreignHandles(val: any): boolean {
     case ELEMENT_NODE:
       return ELEMENT_REGEXP.test(name) || isCustomElement(val);
     case TEXT_NODE:
-      return name === 'Text';
+      return name === "Text";
     case COMMENT_NODE:
-      return name === 'Comment';
+      return name === "Comment";
     case DOCUMENT_FRAGMENT_NODE:
-      return name === 'DocumentFragment';
+      return name === "DocumentFragment";
   }
   return false;
 }
@@ -444,7 +444,7 @@ function makePrintConfig(
   }
   if (options.theme !== undefined) {
     if (options.theme === null) throw new Error('pretty-format: Option "theme" must not be null.');
-    if (typeof options.theme !== 'object') {
+    if (typeof options.theme !== "object") {
       throw new Error(
         `pretty-format: Option "theme" must be of type "object" but instead received "${typeof options.theme}".`,
       );
@@ -461,13 +461,13 @@ function makePrintConfig(
         ? HIGHLIGHT_COLORS
         : highlightColors(options.theme),
     escapeString: options.escapeString !== undefined ? options.escapeString : true,
-    indent: min ? '' : new Array(indentWidth + 1).join(' '),
+    indent: min ? "" : new Array(indentWidth + 1).join(" "),
     maxDepth: options.maxDepth !== undefined ? options.maxDepth : Infinity,
     min,
-    spacingInner: min ? ' ' : '\n',
-    spacingOuter: min ? '' : '\n',
+    spacingInner: min ? " " : "\n",
+    spacingOuter: min ? "" : "\n",
     filterNode,
-    scriptStyleIgnore: defaultIgnore === 'script, style',
+    scriptStyleIgnore: defaultIgnore === "script, style",
     defaultIgnore,
     compact: false,
   };
@@ -488,7 +488,7 @@ function formatDOM(
   config.compact = compact;
   const impl: NodeImpl | undefined = dom[$impl];
   try {
-    return impl !== undefined ? printNode(impl, config, '', 0) : printForeignNode(dom, config, effectiveFilter, '', 0);
+    return impl !== undefined ? printNode(impl, config, "", 0) : printForeignNode(dom, config, effectiveFilter, "", 0);
   } catch (e) {
     if (e !== DELEGATE) throw e;
   }
@@ -496,7 +496,7 @@ function formatDOM(
     dom,
     effectiveFilter,
     allOptions,
-    'Printing a node other than an element, text, comment or fragment',
+    "Printing a node other than an element, text, comment or fragment",
   );
 }
 
@@ -525,8 +525,8 @@ export function formatWithFastPrinter(
   const impl: NodeImpl | undefined = dom[$impl];
   try {
     return impl !== undefined
-      ? printNode(impl, config, '', 0)
-      : printForeignNode(dom, config, filterNode ?? filterCommentsAndDefaultIgnoreTagsTags, '', 0);
+      ? printNode(impl, config, "", 0)
+      : printForeignNode(dom, config, filterNode ?? filterCommentsAndDefaultIgnoreTagsTags, "", 0);
   } catch (e) {
     if (e === DELEGATE) return null;
     throw e;
@@ -539,36 +539,36 @@ export function prettyDOM(dom?: any, maxLength?: any, options: Record<string, an
   if (!dom) {
     dom = getDocument().body;
   }
-  const explicitMaxLength: number | undefined = typeof maxLength === 'number' ? maxLength : undefined;
-  if (typeof maxLength !== 'number') {
+  const explicitMaxLength: number | undefined = typeof maxLength === "number" ? maxLength : undefined;
+  if (typeof maxLength !== "number") {
     maxLength =
-      (typeof process !== 'undefined' && typeof process.env !== 'undefined' && process.env.DEBUG_PRINT_LIMIT) || 7000;
+      (typeof process !== "undefined" && typeof process.env !== "undefined" && process.env.DEBUG_PRINT_LIMIT) || 7000;
   }
 
   if (maxLength === 0) {
-    return '';
+    return "";
   }
   if (dom.documentElement) {
     dom = dom.documentElement;
   }
 
   let domTypeName: string = typeof dom;
-  if (domTypeName === 'object') {
+  if (domTypeName === "object") {
     domTypeName = dom.constructor.name;
   } else {
     // To don't fall with `in` operator
     dom = {};
   }
-  if (!('outerHTML' in dom)) {
+  if (!("outerHTML" in dom)) {
     throw new TypeError(`Expected an element or document but got ${domTypeName}`);
   }
 
   // Ours: `format` ("pretty" | "aria" | "compact"), defaulting to CTRL_DOM_DEBUG (./agent-debug.ts).
   // Without either, `options` reaches the upstream path untouched.
   const format: DebugFormat | null = options.format ?? envDebugFormat();
-  if (format !== null || 'format' in options) {
+  if (format !== null || "format" in options) {
     const { format: _format, hidden, maxLines, maxTextLength, collapseAfter, urls, ...rest } = options;
-    if (format === 'aria') {
+    if (format === "aria") {
       const snapshot = ariaSnapshot(dom, {
         hidden,
         maxLines,
@@ -581,7 +581,7 @@ export function prettyDOM(dom?: any, maxLength?: any, options: Record<string, an
         : snapshot;
     }
     options = rest;
-    if (format === 'compact') {
+    if (format === "compact") {
       // No ANSI colors unless asked for: they cost an agent more tokens than the markup.
       const withoutColors: Record<string, any> = { highlight: false, ...options };
       const { filterNode, ...prettyFormatOptions } = withoutColors;
@@ -630,15 +630,15 @@ function createDOMElementFilter(filterNode: (node: any) => boolean): any {
       .map((key) => {
         const value = props[key];
         let printed = printer(value, config, indentationNext, depth, refs);
-        if (typeof value !== 'string') {
-          if (printed.indexOf('\n') !== -1) {
+        if (typeof value !== "string") {
+          if (printed.indexOf("\n") !== -1) {
             printed = config.spacingOuter + indentationNext + printed + config.spacingOuter + indentation;
           }
-          printed = '{' + printed + '}';
+          printed = "{" + printed + "}";
         }
         return printProp(key, printed, config, indentation);
       })
-      .join('');
+      .join("");
   };
   const printChildrenPF = (
     children: any[],
@@ -651,22 +651,22 @@ function createDOMElementFilter(filterNode: (node: any) => boolean): any {
     children
       .map((child) => {
         const printedChild =
-          typeof child === 'string' ? printText(child, config) : printer(child, config, indentation, depth, refs);
-        if (printedChild === '' && typeof child === 'object' && child !== null && child.nodeType !== TEXT_NODE) {
+          typeof child === "string" ? printText(child, config) : printer(child, config, indentation, depth, refs);
+        if (printedChild === "" && typeof child === "object" && child !== null && child.nodeType !== TEXT_NODE) {
           // A plugin serialized this Node to '' meaning we should ignore it.
-          return '';
+          return "";
         }
         return config.spacingOuter + indentation + printedChild;
       })
-      .join('');
+      .join("");
   const testNode = (val: any) => {
     const constructorName = val.constructor.name;
     const { nodeType } = val;
     return (
       (nodeType === ELEMENT_NODE && (ELEMENT_REGEXP.test(constructorName) || isCustomElement(val))) ||
-      (nodeType === TEXT_NODE && constructorName === 'Text') ||
-      (nodeType === COMMENT_NODE && constructorName === 'Comment') ||
-      (nodeType === DOCUMENT_FRAGMENT_NODE && constructorName === 'DocumentFragment')
+      (nodeType === TEXT_NODE && constructorName === "Text") ||
+      (nodeType === COMMENT_NODE && constructorName === "Comment") ||
+      (nodeType === DOCUMENT_FRAGMENT_NODE && constructorName === "DocumentFragment")
     );
   };
   return {

@@ -17,7 +17,7 @@
  * returns the numeric index (0 <= n < 2^32 - 1) for a canonical array index string, or -1.
  */
 export function arrayIndex(key: PropertyKey): number {
-  if (typeof key !== 'string' || key === '' || key.length > 10) return -1;
+  if (typeof key !== "string" || key === "" || key.length > 10) return -1;
   const c = key.charCodeAt(0);
   if (c < 48 || c > 57) return -1;
   const n = Number(key);

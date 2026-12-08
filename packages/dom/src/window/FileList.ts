@@ -3,7 +3,7 @@
 // A leaf module (no EventTarget dependency): DataTransfer and <input type=file> import it
 // while the events modules are still evaluating.
 
-const kConstruct = Symbol('FileList');
+const kConstruct = Symbol("FileList");
 
 /** https://w3c.github.io/FileAPI/#filelist-section */
 export class FileList {
@@ -11,11 +11,11 @@ export class FileList {
   [index: number]: File;
 
   constructor(token?: symbol, files?: readonly File[]) {
-    if (token !== kConstruct) throw new TypeError('Illegal constructor');
+    if (token !== kConstruct) throw new TypeError("Illegal constructor");
     const list = files ?? [];
     // New properties: neither writable nor configurable (nor enumerable unless stated).
     for (let i = 0; i < list.length; i++) Object.defineProperty(this, i, { value: list[i], enumerable: true });
-    Object.defineProperty(this, 'length', { value: list.length });
+    Object.defineProperty(this, "length", { value: list.length });
   }
 
   item(index: number): File | null {
@@ -28,7 +28,7 @@ export class FileList {
   }
 
   get [Symbol.toStringTag](): string {
-    return 'FileList';
+    return "FileList";
   }
 }
 

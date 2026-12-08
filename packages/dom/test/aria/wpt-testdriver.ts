@@ -15,9 +15,9 @@
 //        https://w3c.github.io/aria/#document-handling_author-errors_roles,
 //        https://w3c.github.io/accname/#mapping_additional_nd_te
 
-import type { Element } from '@ctrl/dom';
-import { computeAccessibleName } from '@ctrl/dom/aria';
-import { implOf, tlRole } from '@ctrl/dom/aria/internal';
+import type { Element } from "@ctrl/dom";
+import { computeAccessibleName } from "@ctrl/dom/aria";
+import { implOf, tlRole } from "@ctrl/dom/aria/internal";
 
 /**
  * Pure naming differences between Testing Library / aria-query role names and the
@@ -27,10 +27,10 @@ const WPT_ROLE_NAME: Record<string, string> = {
   // https://w3c.github.io/aria/#presentation: "presentation" is a synonym of "none"
   // (https://w3c.github.io/aria/#none); Chromium and WPT report the preferred name "none".
   // aria-query/Testing Library keep "presentation" (e.g. <img alt="">).
-  presentation: 'none',
+  presentation: "none",
   // https://w3c.github.io/aria/#image: ARIA 1.3 renamed "img" to "image" and kept "img" as a
   // synonym; WPT expects "image". aria-query@5.3.0 only knows "img".
-  img: 'image',
+  img: "image",
 };
 
 /** The role string WPT would see for `el` (see module comment). */
@@ -45,9 +45,9 @@ export function ariaTestDriver(): Record<string, unknown> {
   return {
     get_computed_role: async (el: Element) => wptComputedRole(el),
     get_computed_label: async (el: Element) => computeAccessibleName(el),
-    get_accessibility_properties_for_element: unsupported('get_accessibility_properties_for_element'),
+    get_accessibility_properties_for_element: unsupported("get_accessibility_properties_for_element"),
     get_accessibility_properties_for_accessibility_node: unsupported(
-      'get_accessibility_properties_for_accessibility_node',
+      "get_accessibility_properties_for_accessibility_node",
     ),
   };
 }

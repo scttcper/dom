@@ -20,11 +20,11 @@ import {
   TK_RPAREN,
   TK_SEMICOLON,
   TK_WHITESPACE,
-} from './tokenizer.ts';
-import { DeclBlock } from './declarations.ts';
-import { isCustomPropertyName } from './properties.ts';
-import { asciiLowercase } from '../nodes/attributes.ts';
-import { isSupportedSelector } from '../selectors/internal.ts';
+} from "./tokenizer.ts";
+import { DeclBlock } from "./declarations.ts";
+import { isCustomPropertyName } from "./properties.ts";
+import { asciiLowercase } from "../nodes/attributes.ts";
+import { isSupportedSelector } from "../selectors/internal.ts";
 
 /**
  * Valid `<declaration-value>?` for a custom property in `CSS.supports()` / `@supports`
@@ -44,7 +44,7 @@ function isValidCustomDeclValue(value: string): boolean {
     else if (type === TK_RPAREN || type === TK_RBRACKET || type === TK_RBRACE) {
       if (stack.length === 0 || stack[stack.length - 1] !== type) return false;
       stack.pop();
-    } else if (stack.length === 0 && (type === TK_SEMICOLON || (type === TK_DELIM && t.value === '!'))) {
+    } else if (stack.length === 0 && (type === TK_SEMICOLON || (type === TK_DELIM && t.value === "!"))) {
       return false;
     }
   }
@@ -93,7 +93,7 @@ class Cursor {
 
 /** Kleene result: 1 true, 0 false, -1 parse failure. */
 function condition(c: Cursor): number {
-  if (c.type === TK_IDENT && asciiLowercase(c.t.value) === 'not') {
+  if (c.type === TK_IDENT && asciiLowercase(c.t.value) === "not") {
     c.next();
     const v = inParens(c);
     return v === -1 ? -1 : 1 - v;
@@ -102,12 +102,12 @@ function condition(c: Cursor): number {
   if (v === -1) return -1;
   if (c.type !== TK_IDENT) return v;
   const op = asciiLowercase(c.t.value);
-  if (op !== 'and' && op !== 'or') return -1;
+  if (op !== "and" && op !== "or") return -1;
   while (c.type === TK_IDENT && asciiLowercase(c.t.value) === op) {
     c.next();
     const w = inParens(c);
     if (w === -1) return -1;
-    v = op === 'and' ? v & w : v | w;
+    v = op === "and" ? v & w : v | w;
   }
   if (c.type === TK_IDENT) return -1;
   return v;
@@ -118,8 +118,8 @@ function inParens(c: Cursor): number {
     const name = asciiLowercase(c.t.value);
     const inner = c.block();
     if (inner === null) return -1;
-    if (name === 'selector') return isSupportedSelector(inner.trim()) ? 1 : 0;
-    if (name === 'font-tech' || name === 'font-format') return 0;
+    if (name === "selector") return isSupportedSelector(inner.trim()) ? 1 : 0;
+    if (name === "font-tech" || name === "font-format") return 0;
     return 0; // <general-enclosed>
   }
   if (c.type !== TK_LPAREN) return -1;
@@ -130,7 +130,7 @@ function inParens(c: Cursor): number {
   const isNested =
     sub.type === TK_LPAREN ||
     sub.type === TK_FUNCTION ||
-    (sub.type === TK_IDENT && asciiLowercase(sub.t.value) === 'not');
+    (sub.type === TK_IDENT && asciiLowercase(sub.t.value) === "not");
   if (isNested) {
     const v = condition(sub);
     if (v !== -1 && sub.type === TK_EOF) return v;

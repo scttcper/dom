@@ -32,7 +32,9 @@ function build(onlyDigitsValue: string, index: number): string {
   const minuteCharacters = onlyDigitsValue.slice(index)
   const parsedMinutes = parseInt(minuteCharacters, 10)
   const validMinutes = Math.min(parsedMinutes, 59)
-  return `${validHours.toString().padStart(2, '0')}:${validMinutes.toString().padStart(2, '0')}`
+  return `${validHours.toString().padStart(2, '0')}:${validMinutes
+    .toString()
+    .padStart(2, '0')}`
 }
 
 export function isValidDateOrTimeValue(

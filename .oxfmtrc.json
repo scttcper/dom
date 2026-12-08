@@ -1,7 +1,6 @@
 {
   "$schema": "./node_modules/oxfmt/configuration_schema.json",
   "printWidth": 120,
-  "singleQuote": true,
   // Keep the hand-ordered package.json keys.
   "sortPackageJson": false,
   "ignorePatterns": [

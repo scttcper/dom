@@ -8,14 +8,14 @@ import {
   nextInTree,
   treeRoot,
   type NodeImpl,
-} from '@ctrl/dom/internal';
-import type { Element, Node } from '@ctrl/dom';
-import { $impl } from '@ctrl/dom/internal';
+} from "@ctrl/dom/internal";
+import type { Element, Node } from "@ctrl/dom";
+import { $impl } from "@ctrl/dom/internal";
 
 /** The NodeImpl behind a public wrapper. */
 export function implOf(node: Node | Element): NodeImpl {
   const impl = (node as unknown as { [$impl]?: NodeImpl })[$impl];
-  if (impl === undefined) throw new TypeError('Expected a node created by @ctrl/dom.');
+  if (impl === undefined) throw new TypeError("Expected a node created by @ctrl/dom.");
   return impl;
 }
 
@@ -24,7 +24,7 @@ export function implOf(node: Node | Element): NodeImpl {
  * https://dom.spec.whatwg.org/#dom-nonelementparentnode-getelementbyid
  */
 export function elementByIdInRoot(root: NodeImpl, id: string): NodeImpl | null {
-  if (id === '') return null;
+  if (id === "") return null;
   if (root.type === DOCUMENT_NODE) {
     return root.doc._idLookup(id);
   }
@@ -49,7 +49,7 @@ export function queryIdRefs(impl: NodeImpl, value: string | null, out: NodeImpl[
   let start = 0;
   const len = value.length;
   while (start <= len) {
-    let end = value.indexOf(' ', start);
+    let end = value.indexOf(" ", start);
     if (end === -1) end = len;
     if (end > start) {
       const el = elementByIdInRoot(root, value.slice(start, end));
@@ -62,7 +62,7 @@ export function queryIdRefs(impl: NodeImpl, value: string | null, out: NodeImpl[
 
 /** https://dom.spec.whatwg.org/#dom-node-textcontent for an element (descendant text, tree order). */
 export function textContent(impl: NodeImpl): string {
-  let s = '';
+  let s = "";
   for (let n = impl.first; n !== null; n = nextInTree(n, impl)) {
     if (n.type === TEXT_NODE || n.type === CDATA_SECTION_NODE) s += n.data;
   }

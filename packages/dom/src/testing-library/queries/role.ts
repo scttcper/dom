@@ -19,8 +19,8 @@ import {
   nextElementInTree,
   nextSkippingChildren,
   type NodeImpl,
-} from '@ctrl/dom/internal';
-import { aria, styleOverride } from '../aria.ts';
+} from "@ctrl/dom/internal";
+import { aria, styleOverride } from "../aria.ts";
 import {
   computeAriaSelected,
   computeAriaBusy,
@@ -35,13 +35,13 @@ import {
   computeHeadingLevelImpl,
   prettyRoles,
   isInaccessibleImpl,
-} from '../role-helpers.ts';
-import { wrapAllByQueryWithSuggestion, buildQueries, type GetErrorFunction } from '../query-helpers.ts';
-import { checkContainerType, implOf, NO_OPTIONS } from '../helpers.ts';
-import { exactIdentityMatcher, isPureTextMatcher, matches, type Matcher } from '../matches.ts';
-import { getConfig } from '../config.ts';
-import { envDebugFormat } from '../agent-debug.ts';
-import { roleCandidates } from '../candidates.ts';
+} from "../role-helpers.ts";
+import { wrapAllByQueryWithSuggestion, buildQueries, type GetErrorFunction } from "../query-helpers.ts";
+import { checkContainerType, implOf, NO_OPTIONS } from "../helpers.ts";
+import { exactIdentityMatcher, isPureTextMatcher, matches, type Matcher } from "../matches.ts";
+import { getConfig } from "../config.ts";
+import { envDebugFormat } from "../agent-debug.ts";
+import { roleCandidates } from "../candidates.ts";
 
 export interface ByRoleOptions {
   suggest?: boolean;
@@ -88,24 +88,24 @@ function queryAllByRole(
 ): any[] {
   checkContainerType(container);
 
-  if (selected !== undefined) assertSupported(role, 'aria-selected');
-  if (busy !== undefined) assertSupported(role, 'aria-busy');
-  if (checked !== undefined) assertSupported(role, 'aria-checked');
-  if (pressed !== undefined) assertSupported(role, 'aria-pressed');
+  if (selected !== undefined) assertSupported(role, "aria-selected");
+  if (busy !== undefined) assertSupported(role, "aria-busy");
+  if (checked !== undefined) assertSupported(role, "aria-checked");
+  if (pressed !== undefined) assertSupported(role, "aria-pressed");
   // All currently released ARIA versions support `aria-current` on all roles.
   // Leaving this for symmetry and forward compatibility
-  if (current !== undefined) assertSupported(role, 'aria-current');
+  if (current !== undefined) assertSupported(role, "aria-current");
   if (level !== undefined) {
     // guard against using `level` option with any role other than `heading`
-    if (role !== 'heading') {
+    if (role !== "heading") {
       throw new Error(`Role "${role}" cannot have "level" property.`);
     }
   }
-  if (valueNow !== undefined) assertSupported(role, 'aria-valuenow');
-  if (valueMax !== undefined) assertSupported(role, 'aria-valuemax');
-  if (valueMin !== undefined) assertSupported(role, 'aria-valuemin');
-  if (valueText !== undefined) assertSupported(role, 'aria-valuetext');
-  if (expanded !== undefined) assertSupported(role, 'aria-expanded');
+  if (valueNow !== undefined) assertSupported(role, "aria-valuenow");
+  if (valueMax !== undefined) assertSupported(role, "aria-valuemax");
+  if (valueMin !== undefined) assertSupported(role, "aria-valuemin");
+  if (valueText !== undefined) assertSupported(role, "aria-valuetext");
+  if (expanded !== undefined) assertSupported(role, "aria-expanded");
 
   const hasState =
     selected !== undefined ||
@@ -151,7 +151,7 @@ function queryAllByRole(
   // upstream runs before the hidden one: fine unless the filter is user code or a stateful RegExp.
   const pruneHidden = fastHidden && (valueText === undefined || isPureTextMatcher(valueText));
   const canPrecheckName =
-    fastHidden && !pseudo && nameMatch !== null && isPureTextMatcher(name) && !nameMatch('', null);
+    fastHidden && !pseudo && nameMatch !== null && isPureTextMatcher(name) && !nameMatch("", null);
   for (let el = firstElementChild(root); el !== null;) {
     // Skip entire subtrees excluded by `hidden` or `aria-hidden="true"` on containers
     // (elements that actually hold child elements, so leaf controls pay no attribute scan).
@@ -160,8 +160,8 @@ function queryAllByRole(
       (el.flags & (F_ARIA_ATTRS | F_HIDDEN_OR_POPOVER)) !== 0 &&
       el.first !== null &&
       (el.first.type === ELEMENT_NODE || el.first !== el.last) &&
-      (((el.flags & F_ARIA_ATTRS) !== 0 && ariaAttr(el, 'aria-hidden') === 'true') ||
-        (el.ns === HTML_NS && attr(el, 'hidden') !== null))
+      (((el.flags & F_ARIA_ATTRS) !== 0 && ariaAttr(el, "aria-hidden") === "true") ||
+        (el.ns === HTML_NS && attr(el, "hidden") !== null))
     ) {
       el = nextSkippingChildren(el, root);
       if (el !== null && el.type !== ELEMENT_NODE) el = nextElementInTree(el, root);
@@ -255,13 +255,13 @@ function matchesState(element: NodeImpl, s: StateFilter): boolean {
   return true;
 }
 
-const getOptionHint = (label: string, value: ByRoleOptions['name']): string => {
-  if (value === undefined) return '';
-  return typeof value === 'string' ? ` and ${label} "${value}"` : ` and ${label} \`${value}\``;
+const getOptionHint = (label: string, value: ByRoleOptions["name"]): string => {
+  if (value === undefined) return "";
+  return typeof value === "string" ? ` and ${label} "${value}"` : ` and ${label} \`${value}\``;
 };
 
 const getMultipleError: GetErrorFunction<[any, ByRoleOptions?]> = (c, role, { name } = {}) => {
-  return `Found multiple elements with the role "${role}"${getOptionHint('name', name)}`;
+  return `Found multiple elements with the role "${role}"${getOptionHint("name", name)}`;
 };
 
 const getMissingError: GetErrorFunction<[any, ByRoleOptions?]> = (container, role, options = {}) => {
@@ -270,10 +270,10 @@ const getMissingError: GetErrorFunction<[any, ByRoleOptions?]> = (container, rol
   // context that follows is the accessibility snapshot), also inside waitFor.
   if (envDebugFormat() !== null) return agentMissingError(container, role, options, hidden);
   if (getConfig()._disableExpensiveErrorDiagnostics) {
-    return `Unable to find role="${role}"${getOptionHint('name', name)}`;
+    return `Unable to find role="${role}"${getOptionHint("name", name)}`;
   }
 
-  let roles = '';
+  let roles = "";
   Array.from(container.children as ArrayLike<any>).forEach((childElement) => {
     roles += prettyRoles(childElement, {
       hidden,
@@ -285,22 +285,22 @@ const getMissingError: GetErrorFunction<[any, ByRoleOptions?]> = (container, rol
   if (roles.length === 0) {
     if (hidden === false) {
       roleMessage =
-        'There are no accessible roles. But there might be some inaccessible roles. ' +
-        'If you wish to access them, then set the `hidden` option to `true`. ' +
-        'Learn more about this here: https://testing-library.com/docs/dom-testing-library/api-queries#byrole';
+        "There are no accessible roles. But there might be some inaccessible roles. " +
+        "If you wish to access them, then set the `hidden` option to `true`. " +
+        "Learn more about this here: https://testing-library.com/docs/dom-testing-library/api-queries#byrole";
     } else {
-      roleMessage = 'There are no available roles.';
+      roleMessage = "There are no available roles.";
     }
   } else {
     roleMessage = `
-Here are the ${hidden === false ? 'accessible' : 'available'} roles:
+Here are the ${hidden === false ? "accessible" : "available"} roles:
 
-  ${roles.replace(/\n/g, '\n  ').replace(/\n\s\s\n/g, '\n\n')}
+  ${roles.replace(/\n/g, "\n  ").replace(/\n\s\s\n/g, "\n\n")}
 `.trim();
   }
 
   return `
-Unable to find an ${hidden === false ? 'accessible ' : ''}element with the role "${role}"${getOptionHint('name', name)}${getOptionHint('description', description)}
+Unable to find an ${hidden === false ? "accessible " : ""}element with the role "${role}"${getOptionHint("name", name)}${getOptionHint("description", description)}
 
 ${roleMessage}`.trim();
 };
@@ -329,8 +329,8 @@ function agentMissingError(container: any, role: any, options: ByRoleOptions, hi
   const stateHint = Object.entries({ selected, busy, checked, pressed, current, level, expanded, value: options.value })
     .filter(([, v]) => v !== undefined)
     .map(([k, v]) => `${k}: ${JSON.stringify(v)}`)
-    .join(', ');
-  const head = `Unable to find an ${hidden === false ? 'accessible ' : ''}element with the role "${role}"${getOptionHint('name', name)}${getOptionHint('description', description)}`;
+    .join(", ");
+  const head = `Unable to find an ${hidden === false ? "accessible " : ""}element with the role "${role}"${getOptionHint("name", name)}${getOptionHint("description", description)}`;
   const candidates = roleCandidates(container, {
     role: String(role),
     name: name as Matcher | undefined,
@@ -339,10 +339,10 @@ function agentMissingError(container: any, role: any, options: ByRoleOptions, hi
     matchesState: (el) => matchesState(el, state),
     stateHint: `{ ${stateHint} }`,
   });
-  return candidates === '' ? head : `${head}\n\n${candidates}`;
+  return candidates === "" ? head : `${head}\n\n${candidates}`;
 }
 
-const queryAllByRoleWithSuggestions = wrapAllByQueryWithSuggestion(queryAllByRole, queryAllByRole.name, 'queryAll');
+const queryAllByRoleWithSuggestions = wrapAllByQueryWithSuggestion(queryAllByRole, queryAllByRole.name, "queryAll");
 const [queryByRole, getAllByRole, getByRole, findAllByRole, findByRole] = buildQueries(
   queryAllByRole,
   getMultipleError as GetErrorFunction<any[]>,

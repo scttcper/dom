@@ -13,15 +13,15 @@
 // changes are detected when the element itself is connected, disconnected, upgraded or has its
 // form/disabled attribute changed.
 
-import type { Element } from '../../nodes/Element.ts';
-import type { NodeImpl } from '../../nodes/NodeImpl.ts';
-import { F_FACE, HTML_NS } from '../../nodes/constants.ts';
-import { isShadowIncludingInclusiveAncestor } from '../../nodes/traverse.ts';
-import { attr } from '../../nodes/attributes.ts';
-import { enqueueFormCallback, flushReactions, setFaceUpgradeHook } from '../custom-elements.ts';
-import { fireEvent } from './common.ts';
-import { formOwner, hasDatalistAncestor, isActuallyDisabled } from './form-associated.ts';
-import { LabelsNodeList } from './collections.ts';
+import type { Element } from "../../nodes/Element.ts";
+import type { NodeImpl } from "../../nodes/NodeImpl.ts";
+import { F_FACE, HTML_NS } from "../../nodes/constants.ts";
+import { isShadowIncludingInclusiveAncestor } from "../../nodes/traverse.ts";
+import { attr } from "../../nodes/attributes.ts";
+import { enqueueFormCallback, flushReactions, setFaceUpgradeHook } from "../custom-elements.ts";
+import { fireEvent } from "./common.ts";
+import { formOwner, hasDatalistAncestor, isActuallyDisabled } from "./form-associated.ts";
+import { LabelsNodeList } from "./collections.ts";
 import {
   ValidityState,
   V_BAD_INPUT,
@@ -35,21 +35,21 @@ import {
   V_TYPE_MISMATCH,
   V_VALUE_MISSING,
   type Validatable,
-} from './validation.ts';
-import { $customValidity, $impl, $validity } from '../../keys.ts';
+} from "./validation.ts";
+import { $customValidity, $impl, $validity } from "../../keys.ts";
 
 /** ValidityStateFlags dictionary keys in V_* bit order. */
 const FLAG_NAMES: [string, number][] = [
-  ['valueMissing', V_VALUE_MISSING],
-  ['typeMismatch', V_TYPE_MISMATCH],
-  ['patternMismatch', V_PATTERN_MISMATCH],
-  ['tooLong', V_TOO_LONG],
-  ['tooShort', V_TOO_SHORT],
-  ['rangeUnderflow', V_RANGE_UNDERFLOW],
-  ['rangeOverflow', V_RANGE_OVERFLOW],
-  ['stepMismatch', V_STEP_MISMATCH],
-  ['badInput', V_BAD_INPUT],
-  ['customError', V_CUSTOM_ERROR],
+  ["valueMissing", V_VALUE_MISSING],
+  ["typeMismatch", V_TYPE_MISMATCH],
+  ["patternMismatch", V_PATTERN_MISMATCH],
+  ["tooLong", V_TOO_LONG],
+  ["tooShort", V_TOO_SHORT],
+  ["rangeUnderflow", V_RANGE_UNDERFLOW],
+  ["rangeOverflow", V_RANGE_OVERFLOW],
+  ["stepMismatch", V_STEP_MISMATCH],
+  ["badInput", V_BAD_INPUT],
+  ["customError", V_CUSTOM_ERROR],
 ];
 
 /**
@@ -79,7 +79,7 @@ export class FaceState {
     this.value = null;
     this.state = null;
     this.flags = 0;
-    this.message = '';
+    this.message = "";
     this.validity = null;
     this.labels = null;
     this.lastOwner = null;
@@ -93,7 +93,7 @@ export class FaceState {
   /** https://html.spec.whatwg.org/#barred-from-constraint-validation (FACE: disabled, readonly, datalist). */
   _barredFromValidation(): boolean {
     const impl = this.impl;
-    return isActuallyDisabled(impl) || attr(impl, 'readonly') !== null || hasDatalistAncestor(impl);
+    return isActuallyDisabled(impl) || attr(impl, "readonly") !== null || hasDatalistAncestor(impl);
   }
 
   _validationMessage(_flags: number): string {
@@ -125,7 +125,7 @@ function assertFACE(impl: NodeImpl, member: string): void {
   if (!isFACE(impl)) {
     throw new DOMException(
       `Failed to execute '${member}' on 'ElementInternals': The target element is not a form-associated custom element.`,
-      'NotSupportedError',
+      "NotSupportedError",
     );
   }
 }
@@ -134,7 +134,7 @@ function assertFACE(impl: NodeImpl, member: string): void {
 
 /** https://html.spec.whatwg.org/#dom-elementinternals-setformvalue */
 export function internalsSetFormValue(impl: NodeImpl, value: unknown, state?: unknown): void {
-  assertFACE(impl, 'setFormValue');
+  assertFACE(impl, "setFormValue");
   const s = faceState(impl);
   s.value = cloneSubmission(value);
   s.state = state === undefined ? s.value : cloneSubmission(state);
@@ -153,14 +153,14 @@ function cloneSubmission(value: unknown): unknown {
 
 /** https://html.spec.whatwg.org/#dom-elementinternals-form */
 export function internalsForm(impl: NodeImpl): Element | null {
-  assertFACE(impl, 'form');
+  assertFACE(impl, "form");
   const owner = formOwner(impl);
   return owner === null ? null : (owner.node as Element);
 }
 
 /** https://html.spec.whatwg.org/#dom-elementinternals-labels */
 export function internalsLabels(impl: NodeImpl): LabelsNodeList {
-  assertFACE(impl, 'labels');
+  assertFACE(impl, "labels");
   const s = faceState(impl);
   return (s.labels ??= new LabelsNodeList(impl));
 }
@@ -172,12 +172,12 @@ export function internalsSetValidity(
   message?: string,
   anchor?: Element,
 ): void {
-  assertFACE(impl, 'setValidity');
+  assertFACE(impl, "setValidity");
   let bits = 0;
   if (flags !== undefined && flags !== null) {
     for (const [name, bit] of FLAG_NAMES) if (flags[name]) bits |= bit;
   }
-  if (bits !== 0 && (message === undefined || String(message) === '')) {
+  if (bits !== 0 && (message === undefined || String(message) === "")) {
     throw new TypeError(
       "Failed to execute 'setValidity' on 'ElementInternals': The second argument should not be empty if one or more flags in the first argument are true.",
     );
@@ -194,38 +194,38 @@ export function internalsSetValidity(
     if (!isShadowIncludingInclusiveAncestor(impl, a))
       throw new DOMException(
         "Failed to execute 'setValidity' on 'ElementInternals': The validation anchor is not a shadow-including descendant of the element.",
-        'NotFoundError',
+        "NotFoundError",
       );
   }
   const s = faceState(impl);
   s.flags = bits;
   // Step 5: "normalize newlines" in the message.
-  s.message = bits === 0 ? '' : String(message).replace(/\r\n?/g, '\n');
+  s.message = bits === 0 ? "" : String(message).replace(/\r\n?/g, "\n");
 }
 
 export function internalsWillValidate(impl: NodeImpl): boolean {
-  assertFACE(impl, 'willValidate');
+  assertFACE(impl, "willValidate");
   return !faceState(impl)._barredFromValidation();
 }
 
 export function internalsValidity(impl: NodeImpl): ValidityState {
-  assertFACE(impl, 'validity');
+  assertFACE(impl, "validity");
   const s = faceState(impl);
   return (s.validity ??= new ValidityState(s as unknown as Validatable));
 }
 
 export function internalsValidationMessage(impl: NodeImpl): string {
-  assertFACE(impl, 'validationMessage');
+  assertFACE(impl, "validationMessage");
   const s = faceState(impl);
-  return s._barredFromValidation() ? '' : s.message;
+  return s._barredFromValidation() ? "" : s.message;
 }
 
 /** https://html.spec.whatwg.org/#dom-elementinternals-checkvalidity (reportValidity has no UI). */
-export function internalsCheckValidity(impl: NodeImpl, member = 'checkValidity'): boolean {
+export function internalsCheckValidity(impl: NodeImpl, member = "checkValidity"): boolean {
   assertFACE(impl, member);
   const s = faceState(impl);
   if (s._barredFromValidation() || s.flags === 0) return true;
-  fireEvent(impl.node, 'invalid', false, true);
+  fireEvent(impl.node, "invalid", false, true);
   return false;
 }
 
@@ -239,14 +239,14 @@ export function faceEntries(impl: NodeImpl, out: [string, string | File][]): voi
     for (const [k, v] of value) out.push([k, v as string | File]);
     return;
   }
-  const name = attr(impl, 'name');
-  if (name === null || name === '') return;
+  const name = attr(impl, "name");
+  if (name === null || name === "") return;
   out.push([name, value as string | File]);
 }
 
 function invoke(
   impl: NodeImpl,
-  name: 'formResetCallback' | 'formAssociatedCallback' | 'formDisabledCallback',
+  name: "formResetCallback" | "formAssociatedCallback" | "formDisabledCallback",
   args: unknown[],
 ): void {
   enqueueFormCallback(impl.node as Element, name, args);
@@ -254,7 +254,7 @@ function invoke(
 
 /** Reset algorithm for a FACE: enqueue formResetCallback. */
 export function faceReset(impl: NodeImpl): void {
-  invoke(impl, 'formResetCallback', []);
+  invoke(impl, "formResetCallback", []);
 }
 
 /** End of a [CEReactions] API that enqueued FACE callbacks (form.reset()). */
@@ -272,12 +272,12 @@ export function faceStateMaybeChanged(impl: NodeImpl): void {
   // A collected former owner still needs its transition to null reported.
   if (owner !== (s.lastOwner === null ? null : s.lastOwner.deref())) {
     s.lastOwner = owner === null ? null : new WeakRef(owner);
-    invoke(impl, 'formAssociatedCallback', [owner === null ? null : owner.node]);
+    invoke(impl, "formAssociatedCallback", [owner === null ? null : owner.node]);
   }
   const disabled = isActuallyDisabled(impl);
   if (disabled !== s.lastDisabled) {
     s.lastDisabled = disabled;
-    invoke(impl, 'formDisabledCallback', [disabled]);
+    invoke(impl, "formDisabledCallback", [disabled]);
   }
 }
 

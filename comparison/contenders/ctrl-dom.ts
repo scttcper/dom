@@ -3,40 +3,40 @@
 //   ctrl-dom        the environment alone; stock @testing-library/* (swap only the DOM)
 //   ctrl-dom-stack  plus @ctrl/dom's Testing Library, user-event and jest-dom (the whole stack)
 
-import { execFileSync } from 'node:child_process';
-import { existsSync, statSync, readdirSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { join } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
-import type { Contender } from './types.ts';
+import { execFileSync } from "node:child_process";
+import { existsSync, statSync, readdirSync } from "node:fs";
+import { createRequire } from "node:module";
+import { join } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import type { Contender } from "./types.ts";
 
-const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
-const domDist = (file: string) => join(repoRoot, 'packages/dom/dist', file);
-const jestEnvDist = join(repoRoot, 'packages/jest-environment/dist/index.js');
+const repoRoot = fileURLToPath(new URL("../..", import.meta.url));
+const domDist = (file: string) => join(repoRoot, "packages/dom/dist", file);
+const jestEnvDist = join(repoRoot, "packages/jest-environment/dist/index.js");
 
-const environment = domDist('vitest-environment/index.js');
+const environment = domDist("vitest-environment/index.js");
 const external = [/[\\/]packages[\\/]dom[\\/]dist[\\/]/];
 
 // Jest: the environment bundle plus @ctrl/dom's preset moduleNameMapper for the full stack.
-const preset = createRequire(import.meta.url)(join(repoRoot, 'packages/dom/jest-preset.cjs')) as {
+const preset = createRequire(import.meta.url)(join(repoRoot, "packages/dom/jest-preset.cjs")) as {
   moduleNameMapper: Record<string, string>;
 };
 
 function version(): string {
-  const sha = execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: repoRoot, encoding: 'utf8' }).trim();
+  const sha = execFileSync("git", ["rev-parse", "--short", "HEAD"], { cwd: repoRoot, encoding: "utf8" }).trim();
   const dirty =
-    execFileSync('git', ['status', '--porcelain', '--untracked-files=no', '--', 'packages'], {
+    execFileSync("git", ["status", "--porcelain", "--untracked-files=no", "--", "packages"], {
       cwd: repoRoot,
-      encoding: 'utf8',
-    }).trim() !== '';
-  return `${sha}${dirty ? '+changes' : ''}`;
+      encoding: "utf8",
+    }).trim() !== "";
+  return `${sha}${dirty ? "+changes" : ""}`;
 }
 
 /** Every bundle exists and is newer than its package's sources. */
 function check(): void {
   for (const [name, entry, srcDir] of [
-    ['@ctrl/dom', domDist('dom/index.js'), join(repoRoot, 'packages/dom/src')],
-    ['@ctrl/dom-jest-environment', jestEnvDist, join(repoRoot, 'packages/jest-environment/src')],
+    ["@ctrl/dom", domDist("dom/index.js"), join(repoRoot, "packages/dom/src")],
+    ["@ctrl/dom-jest-environment", jestEnvDist, join(repoRoot, "packages/jest-environment/src")],
   ]) {
     if (!existsSync(entry)) throw new Error(`${name}: ${entry} is missing — run \`pnpm build\` first`);
     const newest = Math.max(
@@ -53,13 +53,13 @@ function check(): void {
 const loadEnvironment = async () => (await import(pathToFileURL(environment).href)).default;
 
 export const ctrlDom: Contender = {
-  id: 'ctrl-dom',
-  label: 'ctrl-dom',
+  id: "ctrl-dom",
+  label: "ctrl-dom",
   version,
   environment,
   external,
   loadEnvironment,
-  imports: { react: '@testing-library/react', userEvent: '@testing-library/user-event' },
+  imports: { react: "@testing-library/react", userEvent: "@testing-library/user-event" },
   check,
   jest: {
     label: () => `@ctrl/dom-jest-environment ${version()}`,
@@ -68,20 +68,20 @@ export const ctrlDom: Contender = {
 };
 
 export const ctrlDomStack: Contender = {
-  id: 'ctrl-dom-stack',
-  label: 'ctrl-dom + its Testing Library',
+  id: "ctrl-dom-stack",
+  label: "ctrl-dom + its Testing Library",
   version,
   environment,
   external,
   alias: [
-    { find: /^@testing-library\/react$/, replacement: domDist('react/index.js') },
-    { find: /^@testing-library\/dom$/, replacement: domDist('testing-library/index.js') },
-    { find: /^@testing-library\/user-event$/, replacement: domDist('user-event/index.js') },
-    { find: /^@testing-library\/jest-dom\/vitest$/, replacement: domDist('jest-dom/vitest.js') },
+    { find: /^@testing-library\/react$/, replacement: domDist("react/index.js") },
+    { find: /^@testing-library\/dom$/, replacement: domDist("testing-library/index.js") },
+    { find: /^@testing-library\/user-event$/, replacement: domDist("user-event/index.js") },
+    { find: /^@testing-library\/jest-dom\/vitest$/, replacement: domDist("jest-dom/vitest.js") },
   ],
   loadEnvironment,
-  imports: { react: '@ctrl/dom/react', userEvent: '@ctrl/dom/user-event' },
-  sameDomAs: 'ctrl-dom',
+  imports: { react: "@ctrl/dom/react", userEvent: "@ctrl/dom/user-event" },
+  sameDomAs: "ctrl-dom",
   check,
   jest: {
     label: () => `@ctrl/dom-jest-environment + its Testing Library ${version()}`,

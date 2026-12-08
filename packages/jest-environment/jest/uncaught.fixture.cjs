@@ -4,21 +4,21 @@
  * https://html.spec.whatwg.org/#report-an-exception
  * Run by test/jest.test.ts, which asserts the failure.
  */
-'use strict';
-const React = require('react');
-const { render, fireEvent } = require('@testing-library/react');
+"use strict";
+const React = require("react");
+const { render, fireEvent } = require("@testing-library/react");
 
-test('throwing onClick', () => {
+test("throwing onClick", () => {
   const { container } = render(
     React.createElement(
-      'button',
+      "button",
       {
         onClick: () => {
-          throw new Error('boom from onClick');
+          throw new Error("boom from onClick");
         },
       },
-      'x',
+      "x",
     ),
   );
-  fireEvent.click(container.querySelector('button'));
+  fireEvent.click(container.querySelector("button"));
 });

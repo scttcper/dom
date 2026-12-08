@@ -1,34 +1,34 @@
 // Port of @testing-library/dom src/suggestions.js (MIT).
 // https://github.com/testing-library/dom-testing-library/blob/main/src/suggestions.js
 
-import { attr } from '@ctrl/dom/internal';
-import { getDefaultNormalizer } from './matches.ts';
-import { getNodeTextImpl } from './get-node-text.ts';
-import { getConfig } from './config.ts';
-import { getImplicitAriaRolesImpl, isInaccessibleChecked } from './role-helpers.ts';
-import { getLabelsImpl, LabelContext } from './label-helpers.ts';
-import { aria, styleOverride } from './aria.ts';
-import { getDocument, implOf } from './helpers.ts';
-import { matchesSelector } from './selectors.ts';
+import { attr } from "@ctrl/dom/internal";
+import { getDefaultNormalizer } from "./matches.ts";
+import { getNodeTextImpl } from "./get-node-text.ts";
+import { getConfig } from "./config.ts";
+import { getImplicitAriaRolesImpl, isInaccessibleChecked } from "./role-helpers.ts";
+import { getLabelsImpl, LabelContext } from "./label-helpers.ts";
+import { aria, styleOverride } from "./aria.ts";
+import { getDocument, implOf } from "./helpers.ts";
+import { matchesSelector } from "./selectors.ts";
 
-export type Variant = 'find' | 'findAll' | 'get' | 'getAll' | 'query' | 'queryAll';
+export type Variant = "find" | "findAll" | "get" | "getAll" | "query" | "queryAll";
 export type Method =
-  | 'AltText'
-  | 'alttext'
-  | 'DisplayValue'
-  | 'displayvalue'
-  | 'LabelText'
-  | 'labeltext'
-  | 'PlaceholderText'
-  | 'placeholdertext'
-  | 'Role'
-  | 'role'
-  | 'TestId'
-  | 'testid'
-  | 'Text'
-  | 'text'
-  | 'Title'
-  | 'title';
+  | "AltText"
+  | "alttext"
+  | "DisplayValue"
+  | "displayvalue"
+  | "LabelText"
+  | "labeltext"
+  | "PlaceholderText"
+  | "placeholdertext"
+  | "Role"
+  | "role"
+  | "TestId"
+  | "testid"
+  | "Text"
+  | "text"
+  | "Title"
+  | "title";
 
 export interface Suggestion {
   queryName: string;
@@ -42,11 +42,11 @@ export interface Suggestion {
 const normalize = getDefaultNormalizer();
 
 function escapeRegExp(string: string): string {
-  return string.replace(/[.*+\-?^${}()|[\]\\]/g, '\\$&'); // $& means the whole matched string
+  return string.replace(/[.*+\-?^${}()|[\]\\]/g, "\\$&"); // $& means the whole matched string
 }
 
 function getRegExpMatcher(string: string): RegExp {
-  return new RegExp(escapeRegExp(string.toLowerCase()), 'i');
+  return new RegExp(escapeRegExp(string.toLowerCase()), "i");
 }
 
 function makeSuggestion(
@@ -55,17 +55,17 @@ function makeSuggestion(
   content: string,
   { variant, name }: { variant: string; name?: string },
 ): Suggestion {
-  let warning = '';
+  let warning = "";
   const queryOptions: Record<string, RegExp | boolean> = {};
-  const queryArgs: Suggestion['queryArgs'] = [
-    ['Role', 'TestId'].includes(queryName) ? content : getRegExpMatcher(content),
+  const queryArgs: Suggestion["queryArgs"] = [
+    ["Role", "TestId"].includes(queryName) ? content : getRegExpMatcher(content),
   ];
 
   if (name) {
     queryOptions.name = getRegExpMatcher(name);
   }
 
-  if (queryName === 'Role' && isInaccessibleChecked(implOf(element))) {
+  if (queryName === "Role" && isInaccessibleChecked(implOf(element))) {
     queryOptions.hidden = true;
     warning = `Element is inaccessible. This means that the element and all its children are invisible to screen readers.
     If you are using the aria-hidden prop, make sure this is the right choice for your case.
@@ -89,13 +89,13 @@ function makeSuggestion(
       }
       let [text, options]: [any, any] = queryArgs as [any, any];
 
-      text = typeof text === 'string' ? `'${text}'` : text;
+      text = typeof text === "string" ? `'${text}'` : text;
 
       options = options
         ? `, { ${Object.entries(options)
             .map(([k, v]) => `${k}: ${v}`)
-            .join(', ')} }`
-        : '';
+            .join(", ")} }`
+        : "";
 
       return `${queryMethod}(${text}${options})`;
     },
@@ -106,7 +106,7 @@ function canSuggest(currentMethod: string, requestedMethod: string | undefined, 
   return Boolean(data && (!requestedMethod || requestedMethod.toLowerCase() === currentMethod.toLowerCase()));
 }
 
-export function getSuggestedQuery(element: any, variant: Variant = 'get', method?: Method): Suggestion | undefined {
+export function getSuggestedQuery(element: any, variant: Variant = "get", method?: Method): Suggestion | undefined {
   const impl = implOf(element);
   // don't create suggestions for script and style elements
   if (matchesSelector(impl, getConfig().defaultIgnore)) {
@@ -114,9 +114,9 @@ export function getSuggestedQuery(element: any, variant: Variant = 'get', method
   }
 
   //We prefer to suggest something else if the role is generic
-  const role = attr(impl, 'role') ?? getImplicitAriaRolesImpl(impl)?.[0];
-  if (role !== 'generic' && canSuggest('Role', method, role)) {
-    return makeSuggestion('Role', element, role, {
+  const role = attr(impl, "role") ?? getImplicitAriaRolesImpl(impl)?.[0];
+  if (role !== "generic" && canSuggest("Role", method, role)) {
+    return makeSuggestion("Role", element, role, {
       variant,
       name: aria.computeAccessibleName(impl, getConfig().computedStyleSupportsPseudoElements, styleOverride(impl)),
     });
@@ -124,38 +124,38 @@ export function getSuggestedQuery(element: any, variant: Variant = 'get', method
 
   const labelText = getLabelsImpl(new LabelContext(implOf(getDocument())), impl)
     .map((label) => label.content)
-    .join(' ');
-  if (canSuggest('LabelText', method, labelText)) {
-    return makeSuggestion('LabelText', element, labelText, { variant });
+    .join(" ");
+  if (canSuggest("LabelText", method, labelText)) {
+    return makeSuggestion("LabelText", element, labelText, { variant });
   }
 
-  const placeholderText = attr(impl, 'placeholder');
-  if (canSuggest('PlaceholderText', method, placeholderText)) {
-    return makeSuggestion('PlaceholderText', element, placeholderText!, { variant });
+  const placeholderText = attr(impl, "placeholder");
+  if (canSuggest("PlaceholderText", method, placeholderText)) {
+    return makeSuggestion("PlaceholderText", element, placeholderText!, { variant });
   }
 
   const textContent = normalize(getNodeTextImpl(impl));
-  if (canSuggest('Text', method, textContent)) {
-    return makeSuggestion('Text', element, textContent, { variant });
+  if (canSuggest("Text", method, textContent)) {
+    return makeSuggestion("Text", element, textContent, { variant });
   }
 
-  if (canSuggest('DisplayValue', method, element.value)) {
-    return makeSuggestion('DisplayValue', element, normalize(element.value), { variant });
+  if (canSuggest("DisplayValue", method, element.value)) {
+    return makeSuggestion("DisplayValue", element, normalize(element.value), { variant });
   }
 
-  const alt = attr(impl, 'alt');
-  if (canSuggest('AltText', method, alt)) {
-    return makeSuggestion('AltText', element, alt!, { variant });
+  const alt = attr(impl, "alt");
+  if (canSuggest("AltText", method, alt)) {
+    return makeSuggestion("AltText", element, alt!, { variant });
   }
 
-  const title = attr(impl, 'title');
-  if (canSuggest('Title', method, title)) {
-    return makeSuggestion('Title', element, title!, { variant });
+  const title = attr(impl, "title");
+  if (canSuggest("Title", method, title)) {
+    return makeSuggestion("Title", element, title!, { variant });
   }
 
   const testId = element.getAttribute(getConfig().testIdAttribute);
-  if (canSuggest('TestId', method, testId)) {
-    return makeSuggestion('TestId', element, testId, { variant });
+  if (canSuggest("TestId", method, testId)) {
+    return makeSuggestion("TestId", element, testId, { variant });
   }
 
   return undefined;

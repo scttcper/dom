@@ -13,7 +13,7 @@
 // it does in browsers and `Object.defineProperty(event, ...)` (Testing Library) still works.
 // No layout: pageX/offsetX mirror clientX like jsdom (docs/deviations.md).
 
-import { argumentsRequired, exposeConstants, exposeMembers, setToStringTag } from '../webidl-runtime.ts';
+import { argumentsRequired, exposeConstants, exposeMembers, setToStringTag } from "../webidl-runtime.ts";
 import {
   EF_BUBBLES,
   EF_CANCELABLE,
@@ -28,13 +28,13 @@ import {
   isInternalConstruct,
   setFastEventFlags,
   withInternalConstruct as withConstruct,
-} from './Event.ts';
-import type { EventTarget } from './EventTarget.ts';
-import type { EventInit } from '../webidl.ts';
-import type { Window } from '../window/Window.ts';
-import type { DataTransfer } from './DataTransfer.ts';
-import { toDOMString, toDouble, toFloat, toLong, toShort, toUnsignedLong, toUnsignedShort } from '../webidl-convert.ts';
-import { $window } from '../keys.ts';
+} from "./Event.ts";
+import type { EventTarget } from "./EventTarget.ts";
+import type { EventInit } from "../webidl.ts";
+import type { Window } from "../window/Window.ts";
+import type { DataTransfer } from "./DataTransfer.ts";
+import { toDOMString, toDouble, toFloat, toLong, toShort, toUnsignedLong, toUnsignedShort } from "../webidl-convert.ts";
+import { $window } from "../keys.ts";
 
 type Dict = Record<string, unknown>;
 
@@ -45,19 +45,19 @@ type Dict = Record<string, unknown>;
  */
 type Iface = string | { readonly name: string };
 
-const ifaceName = (iface: Iface): string => (typeof iface === 'string' ? iface : iface.name);
+const ifaceName = (iface: Iface): string => (typeof iface === "string" ? iface : iface.name);
 
 export function requireArgs(given: number, needed: number, iface: Iface): void {
   if (given < needed) {
     throw new TypeError(
-      `Failed to construct '${ifaceName(iface)}': ${needed} argument${needed > 1 ? 's' : ''} required, but only ${given} present.`,
+      `Failed to construct '${ifaceName(iface)}': ${needed} argument${needed > 1 ? "s" : ""} required, but only ${given} present.`,
     );
   }
 }
 
 function dict(v: unknown, iface: string): Dict | null {
   if (v === undefined || v === null) return null;
-  if (typeof v !== 'object' && typeof v !== 'function') {
+  if (typeof v !== "object" && typeof v !== "function") {
     throw new TypeError(`Failed to construct '${iface}': The provided value is not of type '${iface}Init'.`);
   }
   return v as Dict;
@@ -65,7 +65,7 @@ function dict(v: unknown, iface: string): Dict | null {
 
 /** Window detection without importing the Window class (avoids an import cycle). */
 export function isWindow(v: unknown): v is Window {
-  if (v === null || typeof v !== 'object') return false;
+  if (v === null || typeof v !== "object") return false;
   const w = v as { document?: { [$window]?: unknown }; window?: unknown };
   return w.window === v || (w.document != null && w.document[$window] === v);
 }
@@ -96,18 +96,18 @@ function targetMember(v: unknown): EventTarget | null {
 // init dictionary observe the order, so the subclass tests pin it against jsdom.
 const NO_INIT: Dict = Object.freeze({});
 
-const str = (v: unknown, def: string): string => (v === undefined ? def : typeof v === 'string' ? v : toDOMString(v));
-const long = (v: unknown, def = 0): number => (v === undefined ? def : typeof v === 'number' ? v | 0 : toLong(v));
-const ulong = (v: unknown): number => (v === undefined ? 0 : typeof v === 'number' ? v >>> 0 : toUnsignedLong(v));
+const str = (v: unknown, def: string): string => (v === undefined ? def : typeof v === "string" ? v : toDOMString(v));
+const long = (v: unknown, def = 0): number => (v === undefined ? def : typeof v === "number" ? v | 0 : toLong(v));
+const ulong = (v: unknown): number => (v === undefined ? 0 : typeof v === "number" ? v >>> 0 : toUnsignedLong(v));
 // Messages are built only when a value fails to convert.
 const double = (v: unknown, k: string, iface: Iface, def = 0): number => {
   if (v === undefined) return def;
-  if (typeof v === 'number' && Number.isFinite(v)) return v;
+  if (typeof v === "number" && Number.isFinite(v)) return v;
   return toDouble(v, `Failed to construct '${ifaceName(iface)}': member ${k}`);
 };
 const float = (v: unknown, k: string, iface: Iface, def = 0): number => {
   if (v === undefined) return def;
-  if (typeof v === 'number') {
+  if (typeof v === "number") {
     const f = Math.fround(v);
     if (Number.isFinite(f)) return f;
   }
@@ -156,46 +156,46 @@ function modifiers(d: Dict): number {
 function modifierState(mods: number, key: string): boolean {
   let bit: number;
   switch (key) {
-    case 'Control':
+    case "Control":
       bit = M_CTRL;
       break;
-    case 'Shift':
+    case "Shift":
       bit = M_SHIFT;
       break;
-    case 'Alt':
+    case "Alt":
       bit = M_ALT;
       break;
-    case 'Meta':
+    case "Meta":
       bit = M_META;
       break;
-    case 'AltGraph':
+    case "AltGraph":
       bit = M_ALT_GRAPH;
       break;
-    case 'CapsLock':
+    case "CapsLock":
       bit = M_CAPS_LOCK;
       break;
-    case 'Fn':
+    case "Fn":
       bit = M_FN;
       break;
-    case 'FnLock':
+    case "FnLock":
       bit = M_FN_LOCK;
       break;
-    case 'Hyper':
+    case "Hyper":
       bit = M_HYPER;
       break;
-    case 'NumLock':
+    case "NumLock":
       bit = M_NUM_LOCK;
       break;
-    case 'ScrollLock':
+    case "ScrollLock":
       bit = M_SCROLL_LOCK;
       break;
-    case 'Super':
+    case "Super":
       bit = M_SUPER;
       break;
-    case 'Symbol':
+    case "Symbol":
       bit = M_SYMBOL;
       break;
-    case 'SymbolLock':
+    case "SymbolLock":
       bit = M_SYMBOL_LOCK;
       break;
     default:
@@ -221,16 +221,16 @@ let fButton = 0;
 let fButtons = 0;
 let fPointerId = 0;
 let fPressure = 0;
-let fPointerType = '';
+let fPointerType = "";
 let fIsPrimary = false;
-let fKey = '';
-let fCode = '';
+let fKey = "";
+let fCode = "";
 let fLocation = 0;
 let fRepeat = false;
 let fCharCode = 0;
 let fKeyCode = 0;
 let fData: string | null = null;
-let fInputType = '';
+let fInputType = "";
 
 // --- UIEvent --------------------------------------------------------------------------------
 
@@ -279,7 +279,7 @@ export class UIEvent extends Event {
 
   /** https://w3c.github.io/uievents/#dom-uievent-inituievent */
   initUIEvent(type: string, bubbles = false, cancelable = false, view: Window | null = null, detail = 0): void {
-    if (arguments.length === 0) argumentsRequired('initUIEvent', 'UIEvent', 1, 0);
+    if (arguments.length === 0) argumentsRequired("initUIEvent", "UIEvent", 1, 0);
     if (view !== null && view !== undefined && !isWindow(view)) {
       throw new TypeError(
         `Failed to execute 'initUIEvent' on '${this.constructor.name}': parameter 4 is not of type 'Window'.`,
@@ -377,18 +377,18 @@ export class MouseEvent extends UIEvent {
     // EventModifierInit's members, then MouseEventInit's.
     this.#mods = modifiers(d);
     const button = d.button;
-    this.#button = button === undefined ? 0 : typeof button === 'number' ? (button << 16) >> 16 : toShort(button);
+    this.#button = button === undefined ? 0 : typeof button === "number" ? (button << 16) >> 16 : toShort(button);
     const buttons = d.buttons;
     this.#buttons =
-      buttons === undefined ? 0 : typeof buttons === 'number' ? buttons & 0xffff : toUnsignedShort(buttons);
-    this.#clientX = double(d.clientX, 'clientX', iface);
-    this.#clientY = double(d.clientY, 'clientY', iface);
-    this.#movementX = double(d.movementX, 'movementX', iface);
-    this.#movementY = double(d.movementY, 'movementY', iface);
+      buttons === undefined ? 0 : typeof buttons === "number" ? buttons & 0xffff : toUnsignedShort(buttons);
+    this.#clientX = double(d.clientX, "clientX", iface);
+    this.#clientY = double(d.clientY, "clientY", iface);
+    this.#movementX = double(d.movementX, "movementX", iface);
+    this.#movementY = double(d.movementY, "movementY", iface);
     const s = this._s;
     s.relatedTarget = targetMember(d.relatedTarget);
-    this.#screenX = double(d.screenX, 'screenX', iface);
-    this.#screenY = double(d.screenY, 'screenY', iface);
+    this.#screenX = double(d.screenX, "screenX", iface);
+    this.#screenY = double(d.screenY, "screenY", iface);
     s.flags |= EF_MOUSE_EVENT;
   }
 
@@ -475,7 +475,7 @@ export class MouseEvent extends UIEvent {
     button = 0,
     relatedTarget: EventTarget | null = null,
   ): void {
-    if (arguments.length === 0) argumentsRequired('initMouseEvent', 'MouseEvent', 1, 0);
+    if (arguments.length === 0) argumentsRequired("initMouseEvent", "MouseEvent", 1, 0);
     if ((this._s.flags & EF_DISPATCH) !== 0) return;
     this.initUIEvent(type, bubbles, cancelable, view, detail);
     this.#screenX = toLong(screenX);
@@ -615,26 +615,26 @@ export class PointerEvent extends MouseEvent {
     const iface = new.target;
     // PointerEventInit's members in lexicographic order.
     const altitudeInit = d.altitudeAngle;
-    let altitude = double(altitudeInit, 'altitudeAngle', iface, Math.PI / 2);
+    let altitude = double(altitudeInit, "altitudeAngle", iface, Math.PI / 2);
     const azimuthInit = d.azimuthAngle;
-    let azimuth = double(azimuthInit, 'azimuthAngle', iface, 0);
+    let azimuth = double(azimuthInit, "azimuthAngle", iface, 0);
     const coalesced = d.coalescedEvents;
     this.#coalesced = coalesced == null ? NO_EVENTS : Array.from(coalesced as Iterable<PointerEvent>);
-    this.#height = double(d.height, 'height', iface, 1);
+    this.#height = double(d.height, "height", iface, 1);
     this.#isPrimary = !!d.isPrimary;
     this.#persistentDeviceId = long(d.persistentDeviceId);
     this.#pointerId = long(d.pointerId);
-    this.#pointerType = str(d.pointerType, '');
+    this.#pointerType = str(d.pointerType, "");
     const predicted = d.predictedEvents;
     this.#predicted = predicted == null ? NO_EVENTS : Array.from(predicted as Iterable<PointerEvent>);
-    this.#pressure = float(d.pressure, 'pressure', iface);
-    this.#tangentialPressure = float(d.tangentialPressure, 'tangentialPressure', iface);
+    this.#pressure = float(d.pressure, "pressure", iface);
+    this.#tangentialPressure = float(d.tangentialPressure, "tangentialPressure", iface);
     const tiltXInit = d.tiltX;
     let tiltX = long(tiltXInit);
     const tiltYInit = d.tiltY;
     let tiltY = long(tiltYInit);
     this.#twist = long(d.twist);
-    this.#width = double(d.width, 'width', iface, 1);
+    this.#width = double(d.width, "width", iface, 1);
     // https://w3c.github.io/pointerevents/#dom-pointerevent-constructor: when only one of the
     // tilt pair and the angle pair is given, the other is derived from it.
     const hasTilt = tiltXInit !== undefined || tiltYInit !== undefined;
@@ -724,9 +724,9 @@ export class WheelEvent extends MouseEvent {
     const d = (eventInitDict ?? NO_INIT) as Dict;
     const iface = new.target;
     this.#deltaMode = ulong(d.deltaMode);
-    this.#deltaX = double(d.deltaX, 'deltaX', iface);
-    this.#deltaY = double(d.deltaY, 'deltaY', iface);
-    this.#deltaZ = double(d.deltaZ, 'deltaZ', iface);
+    this.#deltaX = double(d.deltaX, "deltaX", iface);
+    this.#deltaY = double(d.deltaY, "deltaY", iface);
+    this.#deltaZ = double(d.deltaZ, "deltaZ", iface);
   }
 
   get deltaX(): number {
@@ -814,9 +814,9 @@ export class KeyboardEvent extends UIEvent {
     // EventModifierInit's members, then KeyboardEventInit's.
     this.#mods = modifiers(d);
     this.#charCode = ulong(d.charCode);
-    this.#code = str(d.code, '');
+    this.#code = str(d.code, "");
     this.#isComposing = !!d.isComposing;
-    this.#key = str(d.key, '');
+    this.#key = str(d.key, "");
     this.#keyCode = ulong(d.keyCode);
     this.#location = ulong(d.location);
     this.#repeat = !!d.repeat;
@@ -868,14 +868,14 @@ export class KeyboardEvent extends UIEvent {
     bubbles = false,
     cancelable = false,
     view: Window | null = null,
-    key = '',
+    key = "",
     location = 0,
     ctrlKey = false,
     altKey = false,
     shiftKey = false,
     metaKey = false,
   ): void {
-    if (arguments.length === 0) argumentsRequired('initKeyboardEvent', 'KeyboardEvent', 1, 0);
+    if (arguments.length === 0) argumentsRequired("initKeyboardEvent", "KeyboardEvent", 1, 0);
     if ((this._s.flags & EF_DISPATCH) !== 0) return;
     this.initUIEvent(type, bubbles, cancelable, view, 0);
     this.#key = toDOMString(key);
@@ -922,7 +922,7 @@ export class InputEvent extends UIEvent {
     const data = d.data;
     this.#data = data === undefined || data === null ? null : toDOMString(data);
     this.#dataTransfer = (d.dataTransfer ?? null) as DataTransfer | null;
-    this.#inputType = str(d.inputType, '');
+    this.#inputType = str(d.inputType, "");
     this.#isComposing = !!d.isComposing;
   }
 
@@ -954,7 +954,7 @@ export class CompositionEvent extends UIEvent {
   constructor(type: string, eventInitDict?: CompositionEventInit | null) {
     requireArgs(arguments.length, 1, new.target);
     super(type, eventInitDict);
-    this.#data = str(((eventInitDict ?? NO_INIT) as Dict).data, '');
+    this.#data = str(((eventInitDict ?? NO_INIT) as Dict).data, "");
   }
 
   get data(): string {
@@ -962,8 +962,8 @@ export class CompositionEvent extends UIEvent {
   }
 
   /** https://w3c.github.io/uievents/#dom-compositionevent-initcompositionevent */
-  initCompositionEvent(type: string, bubbles = false, cancelable = false, view: Window | null = null, data = ''): void {
-    if (arguments.length === 0) argumentsRequired('initCompositionEvent', 'CompositionEvent', 1, 0);
+  initCompositionEvent(type: string, bubbles = false, cancelable = false, view: Window | null = null, data = ""): void {
+    if (arguments.length === 0) argumentsRequired("initCompositionEvent", "CompositionEvent", 1, 0);
     if ((this._s.flags & EF_DISPATCH) !== 0) return;
     this.initUIEvent(type, bubbles, cancelable, view, 0);
     this.#data = toDOMString(data);
@@ -978,9 +978,9 @@ export class TextEvent extends UIEvent {
   #data: string;
 
   constructor(type: string, eventInitDict?: UIEventInit | null) {
-    if (!isInternalConstruct()) throw new TypeError('Illegal constructor');
+    if (!isInternalConstruct()) throw new TypeError("Illegal constructor");
     super(type, eventInitDict);
-    this.#data = '';
+    this.#data = "";
   }
 
   get data(): string {
@@ -992,7 +992,7 @@ export class TextEvent extends UIEvent {
     bubbles = false,
     cancelable = false,
     view: Window | null = null,
-    data = 'undefined',
+    data = "undefined",
   ): void {
     if ((this._s.flags & EF_DISPATCH) !== 0) return;
     this.initUIEvent(type, bubbles, cancelable, view, 0);
@@ -1018,7 +1018,7 @@ export interface TouchInit {
   force?: number;
   altitudeAngle?: number;
   azimuthAngle?: number;
-  touchType?: 'direct' | 'stylus';
+  touchType?: "direct" | "stylus";
 }
 
 /**
@@ -1044,29 +1044,29 @@ export class Touch {
   #touchType: string;
 
   constructor(touchInitDict: TouchInit) {
-    requireArgs(arguments.length, 1, 'Touch');
-    const d = dict(touchInitDict, 'Touch');
+    requireArgs(arguments.length, 1, "Touch");
+    const d = dict(touchInitDict, "Touch");
     if (d === null || d.identifier === undefined)
       throw new TypeError("Failed to construct 'Touch': required member identifier is undefined.");
     if (d.target === undefined)
       throw new TypeError("Failed to construct 'Touch': required member target is undefined.");
-    const n = 'Touch';
+    const n = "Touch";
     // TouchInit's members in lexicographic order.
-    this.#altitudeAngle = double(d.altitudeAngle, 'altitudeAngle', n);
-    this.#azimuthAngle = double(d.azimuthAngle, 'azimuthAngle', n);
-    this.#clientX = double(d.clientX, 'clientX', n);
-    this.#clientY = double(d.clientY, 'clientY', n);
-    this.#force = float(d.force, 'force', n);
+    this.#altitudeAngle = double(d.altitudeAngle, "altitudeAngle", n);
+    this.#azimuthAngle = double(d.azimuthAngle, "azimuthAngle", n);
+    this.#clientX = double(d.clientX, "clientX", n);
+    this.#clientY = double(d.clientY, "clientY", n);
+    this.#force = float(d.force, "force", n);
     this.#identifier = toLong(d.identifier);
-    this.#pageX = double(d.pageX, 'pageX', n);
-    this.#pageY = double(d.pageY, 'pageY', n);
-    this.#radiusX = float(d.radiusX, 'radiusX', n);
-    this.#radiusY = float(d.radiusY, 'radiusY', n);
-    this.#rotationAngle = float(d.rotationAngle, 'rotationAngle', n);
-    this.#screenX = double(d.screenX, 'screenX', n);
-    this.#screenY = double(d.screenY, 'screenY', n);
+    this.#pageX = double(d.pageX, "pageX", n);
+    this.#pageY = double(d.pageY, "pageY", n);
+    this.#radiusX = float(d.radiusX, "radiusX", n);
+    this.#radiusY = float(d.radiusY, "radiusY", n);
+    this.#rotationAngle = float(d.rotationAngle, "rotationAngle", n);
+    this.#screenX = double(d.screenX, "screenX", n);
+    this.#screenY = double(d.screenY, "screenY", n);
     this.#target = d.target as EventTarget;
-    this.#touchType = str(d.touchType, 'direct');
+    this.#touchType = str(d.touchType, "direct");
   }
 
   get identifier(): number {
@@ -1123,7 +1123,7 @@ export class TouchList {
   #items: Touch[];
 
   constructor() {
-    if (!isInternalConstruct()) throw new TypeError('Illegal constructor');
+    if (!isInternalConstruct()) throw new TypeError("Illegal constructor");
     this.#items = [];
   }
 
@@ -1167,7 +1167,7 @@ function touchSequence(v: unknown, member: string): Touch[] {
   if (v === undefined || v === null) return [];
   const out = Array.from(v as Iterable<unknown>);
   for (const t of out) {
-    if (t === null || (typeof t !== 'object' && typeof t !== 'function')) {
+    if (t === null || (typeof t !== "object" && typeof t !== "function")) {
       throw new TypeError(
         `Failed to construct 'TouchEvent': Failed to read the '${member}' property from 'TouchEventInit': Failed to convert value to 'Touch'.`,
       );
@@ -1189,9 +1189,9 @@ export class TouchEvent extends UIEvent {
     const d = (eventInitDict ?? NO_INIT) as Dict;
     // EventModifierInit's members, then TouchEventInit's.
     this.#mods = modifiers(d);
-    this.#changedTouches = TouchList._create(touchSequence(d.changedTouches, 'changedTouches'));
-    this.#targetTouches = TouchList._create(touchSequence(d.targetTouches, 'targetTouches'));
-    this.#touches = TouchList._create(touchSequence(d.touches, 'touches'));
+    this.#changedTouches = TouchList._create(touchSequence(d.changedTouches, "changedTouches"));
+    this.#targetTouches = TouchList._create(touchSequence(d.targetTouches, "targetTouches"));
+    this.#touches = TouchList._create(touchSequence(d.touches, "touches"));
     this._s.flags |= EF_TOUCH_EVENT;
   }
 
@@ -1228,7 +1228,7 @@ export class TouchEvent extends UIEvent {
       for (const t of list) {
         // Touch-like plain objects carry `target` (if any) as a normal property.
         const target = (t as { target?: unknown }).target;
-        if (target !== null && typeof target === 'object') out.push(target as EventTarget);
+        if (target !== null && typeof target === "object") out.push(target as EventTarget);
       }
     }
     return out;

@@ -12,8 +12,8 @@
  *   https://webidl.spec.whatwg.org/#dfn-create-operation-function
  *   HTML Standard — https://html.spec.whatwg.org/#dom-animationframeprovider-requestanimationframe
  */
-import { afterEach, describe, expect, test, vi } from 'vitest';
-import { createWindow, installGlobals, type Window } from '@ctrl/dom';
+import { afterEach, describe, expect, test, vi } from "vitest";
+import { createWindow, installGlobals, type Window } from "@ctrl/dom";
 
 type AnyFn = (...args: unknown[]) => unknown;
 
@@ -36,11 +36,11 @@ function installed(): { window: Window; global: Record<string, unknown> } {
   return { window, global };
 }
 
-describe('operations on the host global — https://webidl.spec.whatwg.org/#dfn-create-operation-function', () => {
+describe("operations on the host global — https://webidl.spec.whatwg.org/#dfn-create-operation-function", () => {
   test("an iframe's requestAnimationFrame bound to the page global schedules on the page window (rrweb getImplementation)", () => {
     vi.useFakeTimers();
     const { window, global } = installed();
-    const sandbox = window.document.createElement('iframe');
+    const sandbox = window.document.createElement("iframe");
     window.document.head!.appendChild(sandbox);
     const impl = (sandbox as unknown as { contentWindow: Window }).contentWindow.requestAnimationFrame;
     window.document.head!.removeChild(sandbox);
@@ -55,7 +55,7 @@ describe('operations on the host global — https://webidl.spec.whatwg.org/#dfn-
     expect(spy).toHaveBeenCalledTimes(1);
   });
 
-  test('Window.prototype methods accept the global they are installed on', () => {
+  test("Window.prototype methods accept the global they are installed on", () => {
     vi.useFakeTimers();
     const { window, global } = installed();
     const other = createWindow();
@@ -64,7 +64,7 @@ describe('operations on the host global — https://webidl.spec.whatwg.org/#dfn-
     proto.scrollTo.call(global, 0, 40);
     expect(window.scrollY).toBe(40);
     expect(other.scrollY).toBe(0);
-    expect((proto.matchMedia.call(global, '(min-width: 1px)') as { matches: boolean }).matches).toBe(true);
+    expect((proto.matchMedia.call(global, "(min-width: 1px)") as { matches: boolean }).matches).toBe(true);
     const spy = vi.fn();
     proto.setTimeout.call(global, spy, 5);
     const id = proto.requestIdleCallback.call(global, spy);
@@ -73,7 +73,7 @@ describe('operations on the host global — https://webidl.spec.whatwg.org/#dfn-
     expect(spy).toHaveBeenCalledTimes(1);
   });
 
-  test('an unrelated receiver is an illegal invocation (TypeError)', () => {
+  test("an unrelated receiver is an illegal invocation (TypeError)", () => {
     const window = createWindow();
     cleanup.push(() => window.close());
     const proto = Object.getPrototypeOf(window) as Record<string, AnyFn>;
@@ -82,7 +82,7 @@ describe('operations on the host global — https://webidl.spec.whatwg.org/#dfn-
     );
   });
 
-  test('after uninstall the old global is no longer a receiver', () => {
+  test("after uninstall the old global is no longer a receiver", () => {
     const window = createWindow();
     const global: Record<string, unknown> = {};
     installGlobals(window, global)();

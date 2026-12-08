@@ -13,8 +13,8 @@
  *       https://dom.spec.whatwg.org/#interface-node
  * Owner: dom-core (packages/dom/src/nodes/Node.ts: constants are `static` only).
  */
-import { expect, test } from 'vitest';
-import { differential, requireFromReact } from './engines.ts';
+import { expect, test } from "vitest";
+import { differential, requireFromReact } from "./engines.ts";
 
 const NODE_CONSTANTS = {
   ELEMENT_NODE: 1,
@@ -25,22 +25,22 @@ const NODE_CONSTANTS = {
   DOCUMENT_POSITION_CONTAINED_BY: 16,
 };
 
-differential('Node constants are exposed on the prototype', (make) => {
-  test.each(Object.entries(NODE_CONSTANTS))('node.%s === %d on instances', (name, value) => {
+differential("Node constants are exposed on the prototype", (make) => {
+  test.each(Object.entries(NODE_CONSTANTS))("node.%s === %d on instances", (name, value) => {
     const window = make();
-    const span = window.document.createElement('span');
+    const span = window.document.createElement("span");
     expect(span[name]).toBe(value);
     expect(window.Node.prototype[name]).toBe(value);
   });
 
-  test('stock dom-accessibility-api computes aria-label / content names', () => {
+  test("stock dom-accessibility-api computes aria-label / content names", () => {
     const window = make();
     const { computeAccessibleName } = requireFromReact(
-      'dom-accessibility-api',
-    ) as typeof import('dom-accessibility-api');
+      "dom-accessibility-api",
+    ) as typeof import("dom-accessibility-api");
     window.document.body.innerHTML = '<span role="checkbox" aria-label="lease.pdf"></span><button>Submit</button>';
     const [checkbox, button] = window.document.body.children;
-    expect(computeAccessibleName(checkbox)).toBe('lease.pdf');
-    expect(computeAccessibleName(button)).toBe('Submit');
+    expect(computeAccessibleName(checkbox)).toBe("lease.pdf");
+    expect(computeAccessibleName(button)).toBe("Submit");
   });
 });

@@ -21,27 +21,27 @@
  * so implementing it gives browser behaviour and makes these tests pass. Owner: css
  * (HTMLElement.offsetParent, cssom-view). The jsdom case uses upstream's jsdom 26 from the checkout.
  */
-import { createRequire } from 'node:module';
-import { fileURLToPath } from 'node:url';
-import { describe, expect, test } from 'vitest';
-import { hasCheckout, windows } from './engines.ts';
+import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
+import { describe, expect, test } from "vitest";
+import { hasCheckout, windows } from "./engines.ts";
 
 function getContainingBlock(window: any, node: any): any {
   const { document } = window;
   const isContainingBlock = (n: any): boolean => {
     const style = window.getComputedStyle(n);
     return (
-      style.transform !== 'none' ||
+      style.transform !== "none" ||
       /transform|perspective/.test(style.willChange) ||
-      style.filter !== 'none' ||
-      style.contain === 'paint'
+      style.filter !== "none" ||
+      style.contain === "paint"
     );
   };
   let offsetParent = node.offsetParent;
   if (
     offsetParent &&
     offsetParent === document.body &&
-    window.getComputedStyle(offsetParent).position === 'static' &&
+    window.getComputedStyle(offsetParent).position === "static" &&
     !isContainingBlock(offsetParent)
   ) {
     offsetParent = document.documentElement;
@@ -54,43 +54,43 @@ function getContainingBlock(window: any, node: any): any {
 }
 
 const engines = {
-  'jsdom 26 (upstream)': () => {
-    const require = createRequire(fileURLToPath(new URL('../checkout/package.json', import.meta.url)));
-    return new (require('jsdom').JSDOM)('').window;
+  "jsdom 26 (upstream)": () => {
+    const require = createRequire(fileURLToPath(new URL("../checkout/package.json", import.meta.url)));
+    return new (require("jsdom").JSDOM)("").window;
   },
-  'ctrl-dom': windows['ctrl-dom'],
+  "ctrl-dom": windows["ctrl-dom"],
 };
 
-describe.each(Object.keys(engines) as Array<keyof typeof engines>)('%s', (engine) => {
-  test.skipIf(engine !== 'ctrl-dom' && !hasCheckout)(
-    'an overlay inside a position:relative container resolves that container as its containing block',
+describe.each(Object.keys(engines) as Array<keyof typeof engines>)("%s", (engine) => {
+  test.skipIf(engine !== "ctrl-dom" && !hasCheckout)(
+    "an overlay inside a position:relative container resolves that container as its containing block",
     () => {
       const window = engines[engine]();
       const { document } = window;
-      const container = document.createElement('div');
-      container.style.position = 'relative';
-      const overlay = document.createElement('div');
+      const container = document.createElement("div");
+      container.style.position = "relative";
+      const overlay = document.createElement("div");
       container.append(overlay);
       document.body.append(container);
       expect(getContainingBlock(window, overlay) === container).toBe(true);
     },
   );
 
-  test.skipIf(engine === 'ctrl-dom')('(jsdom 26 gets there by accident: offsetParent is null)', () => {
+  test.skipIf(engine === "ctrl-dom")("(jsdom 26 gets there by accident: offsetParent is null)", () => {
     const { document } = engines[engine]();
-    const container = document.createElement('div');
-    container.style.position = 'relative';
-    const overlay = document.createElement('div');
+    const container = document.createElement("div");
+    container.style.position = "relative";
+    const overlay = document.createElement("div");
     container.append(overlay);
     document.body.append(container);
     expect(overlay.offsetParent).toBe(null);
   });
 
-  test.skipIf(engine !== 'ctrl-dom')('offsetParent is the nearest positioned ancestor (CSSOM View)', () => {
+  test.skipIf(engine !== "ctrl-dom")("offsetParent is the nearest positioned ancestor (CSSOM View)", () => {
     const { document } = engines[engine]();
-    const container = document.createElement('div');
-    container.style.position = 'relative';
-    const overlay = document.createElement('div');
+    const container = document.createElement("div");
+    container.style.position = "relative";
+    const overlay = document.createElement("div");
     container.append(overlay);
     document.body.append(container);
     expect(overlay.offsetParent === container).toBe(true);

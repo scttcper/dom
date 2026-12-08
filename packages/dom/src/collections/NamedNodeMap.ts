@@ -13,16 +13,16 @@
 // `attributes` is read; Element caches it). The element lives under a symbol, not a #private
 // field, because methods are called with the Proxy as `this`.
 
-import { F_HTML } from '../nodes/constants.ts';
-import type { NodeImpl } from '../nodes/NodeImpl.ts';
-import type { Attr } from '../nodes/Attr.ts';
-import { asciiLowercase, findAttributeByName, findAttributeNS, removeAttributeRecord } from '../nodes/attributes.ts';
-import { attrNode, setAttributeNode } from '../nodes/attr-nodes.ts';
-import { ensureIndexGetters, indexGetterTable, isArrayIndex, type IndexGetterTable } from './indexed.ts';
-import { defineCollectionIterator } from './iterator.ts';
+import { F_HTML } from "../nodes/constants.ts";
+import type { NodeImpl } from "../nodes/NodeImpl.ts";
+import type { Attr } from "../nodes/Attr.ts";
+import { asciiLowercase, findAttributeByName, findAttributeNS, removeAttributeRecord } from "../nodes/attributes.ts";
+import { attrNode, setAttributeNode } from "../nodes/attr-nodes.ts";
+import { ensureIndexGetters, indexGetterTable, isArrayIndex, type IndexGetterTable } from "./indexed.ts";
+import { defineCollectionIterator } from "./iterator.ts";
 
 let table: IndexGetterTable | null = null;
-const $el = Symbol('NamedNodeMap.element');
+const $el = Symbol("NamedNodeMap.element");
 
 /**
  * The attribute a supported property name names, or null.
@@ -42,7 +42,7 @@ function namedAttribute(map: NamedNodeMap, key: string) {
  * setter, so writes are ordinary (an expando then shadows the name, as an own property would).
  */
 function named(target: NamedNodeMap, key: string | symbol) {
-  return typeof key === 'string' && !(key in target) && !isArrayIndex(key) ? namedAttribute(target, key) : null;
+  return typeof key === "string" && !(key in target) && !isArrayIndex(key) ? namedAttribute(target, key) : null;
 }
 const handler: ProxyHandler<NamedNodeMap> = {
   get(target, key) {
@@ -50,7 +50,7 @@ const handler: ProxyHandler<NamedNodeMap> = {
     // costs one trap instead of a trap per inner `this.item` / `this[$el]` read — and one chain
     // walk: only an undefined result needs `in` to tell an absent key (maybe a name) from a member.
     const value = Reflect.get(target, key, target);
-    if (value !== undefined || typeof key === 'symbol' || key in target) return value;
+    if (value !== undefined || typeof key === "symbol" || key in target) return value;
     const a = isArrayIndex(key) ? null : namedAttribute(target, key);
     return a === null ? undefined : attrNode(target[$el], a);
   },
@@ -133,7 +133,7 @@ export class NamedNodeMap {
   removeNamedItem(qualifiedName: string): Attr {
     const el = this[$el];
     const a = byName(this[$el], qualifiedName);
-    if (a === null) throw new DOMException(`No item with name '${qualifiedName}' was found.`, 'NotFoundError');
+    if (a === null) throw new DOMException(`No item with name '${qualifiedName}' was found.`, "NotFoundError");
     const node = attrNode(el, a);
     removeAttributeRecord(el, a);
     return node;
@@ -143,7 +143,7 @@ export class NamedNodeMap {
     const el = this[$el];
     const a = findAttributeNS(el, namespace, localName);
     if (a === null)
-      throw new DOMException(`No item with name '${namespace}::${localName}' was found.`, 'NotFoundError');
+      throw new DOMException(`No item with name '${namespace}::${localName}' was found.`, "NotFoundError");
     const node = attrNode(el, a);
     removeAttributeRecord(el, a);
     return node;
@@ -187,7 +187,7 @@ class AttributeIterator extends Iterator<Attr, undefined> {
   }
 }
 
-Object.defineProperty(AttributeIterator.prototype, Symbol.toStringTag, { value: 'Array Iterator', configurable: true });
+Object.defineProperty(AttributeIterator.prototype, Symbol.toStringTag, { value: "Array Iterator", configurable: true });
 
 const arrayValues = Array.prototype.values;
 /** A method (named "values", not a constructor), like the builtin it stands in for. */

@@ -2,9 +2,9 @@
 // inline styles, read directly by the cascade (no CSSStyleDeclaration allocation needed).
 // https://drafts.csswg.org/cssom/#css-declaration-blocks
 
-import { asciiLowercase } from '../nodes/attributes.ts';
-import { parseDeclarationList, type RawDecl } from './parser.ts';
-import { canonicalPropertyName, isCustomPropertyName, isSupportedProperty } from './properties.ts';
+import { asciiLowercase } from "../nodes/attributes.ts";
+import { parseDeclarationList, type RawDecl } from "./parser.ts";
+import { canonicalPropertyName, isCustomPropertyName, isSupportedProperty } from "./properties.ts";
 import {
   containsVar,
   isCSSWideKeyword,
@@ -12,7 +12,7 @@ import {
   normalizeLonghand,
   splitComponents,
   TK_IDENT,
-} from './values.ts';
+} from "./values.ts";
 import {
   expandShorthand,
   isExpandedShorthand,
@@ -21,7 +21,7 @@ import {
   serializeShorthand,
   shorthandFamily,
   shorthandsContaining,
-} from './shorthands.ts';
+} from "./shorthands.ts";
 
 export class DeclBlock {
   /** Property names (lowercase, or custom property names as written). */
@@ -72,7 +72,7 @@ export class DeclBlock {
     this.important = null;
     this.dirty = false;
     this.namesSynced = 0;
-    this.serialized = '';
+    this.serialized = "";
     this.serializedCount = 0;
     this.serializedFamilies = 0;
     this.serializedPlain = true;
@@ -106,7 +106,7 @@ export class DeclBlock {
     this.values.length = 0;
     this.important = null;
     this.namesSynced = 0;
-    this.serialized = '';
+    this.serialized = "";
     this.serializedCount = 0;
     this.serializedFamilies = 0;
     this.serializedPlain = true;
@@ -349,9 +349,9 @@ export class DeclBlock {
       if (this.spliceIdx !== -1) {
         this.serializedCount = -1;
         this.spliceIdx = -1;
-      } else if (!parsing && this.serializedCount === from && entry.serialized !== '') {
+      } else if (!parsing && this.serializedCount === from && entry.serialized !== "") {
         const piece = important ? entry.serializedImportant : entry.serialized;
-        this.serialized = this.serialized === '' ? piece : this.serialized + ' ' + piece;
+        this.serialized = this.serialized === "" ? piece : this.serialized + " " + piece;
         this.serializedCount = names.length;
         this.serializedPlain = false;
         if (this.serializedFamilies !== -1) this.serializedFamilies |= fam;
@@ -371,7 +371,7 @@ export class DeclBlock {
   /** https://drafts.csswg.org/cssom/#parse-a-css-declaration-block — replaces the contents. */
   parse(text: string): void {
     this.clear();
-    if (text === '') return;
+    if (text === "") return;
     this.addRaw(parseDeclarationList(text));
   }
 
@@ -402,16 +402,16 @@ export class DeclBlock {
       if (i !== -1) return this.values[i];
     }
     const longhands = longhandsOf(property);
-    if (longhands === undefined) return '';
-    if ((this.families & shorthandFamily(longhands[0])) === 0) return '';
+    if (longhands === undefined) return "";
+    if ((this.families & shorthandFamily(longhands[0])) === 0) return "";
     const vals: string[] = [];
     let imp = -1;
     for (const l of longhands) {
       const j = this.indexOf(l);
-      if (j === -1) return '';
+      if (j === -1) return "";
       const li = this.isImportant(j) ? 1 : 0;
       if (imp === -1) imp = li;
-      else if (imp !== li) return '';
+      else if (imp !== li) return "";
       vals.push(this.values[j]);
     }
     return serializeShorthand(property, vals, false);
@@ -419,17 +419,17 @@ export class DeclBlock {
 
   /** https://drafts.csswg.org/cssom/#dom-cssstyledeclaration-getpropertypriority */
   getPropertyPriority(property: string): string {
-    if (this.important === null) return '';
+    if (this.important === null) return "";
     property = canonicalPropertyName(property);
     const i = this.indexOf(property);
-    if (i !== -1) return this.isImportant(i) ? 'important' : '';
+    if (i !== -1) return this.isImportant(i) ? "important" : "";
     const longhands = longhandsOf(property);
-    if (longhands === undefined) return '';
+    if (longhands === undefined) return "";
     for (const l of longhands) {
       const j = this.indexOf(l);
-      if (j === -1 || !this.isImportant(j)) return '';
+      if (j === -1 || !this.isImportant(j)) return "";
     }
-    return 'important';
+    return "important";
   }
 
   /**
@@ -473,7 +473,7 @@ export class DeclBlock {
     const n = names.length;
     if (this.families === 0) {
       const appended = this.serializeAll(from);
-      this.serialized = this.serialized === '' ? appended : this.serialized + ' ' + appended;
+      this.serialized = this.serialized === "" ? appended : this.serialized + " " + appended;
       this.serializedCount = n;
       return true;
     }
@@ -487,7 +487,7 @@ export class DeclBlock {
     if ((families & before) !== 0) return false;
     const appended = this.serializeAll(from);
     if (lastSerializationGrouped) this.serializedPlain = false;
-    this.serialized = this.serialized === '' ? appended : this.serialized + ' ' + appended;
+    this.serialized = this.serialized === "" ? appended : this.serialized + " " + appended;
     this.serializedCount = n;
     this.serializedFamilies = before === -1 ? -1 : before | families;
     return true;
@@ -503,17 +503,17 @@ export class DeclBlock {
     const values = this.values;
     const n = names.length;
     lastSerializationGrouped = false;
-    if (n === from) return '';
+    if (n === from) return "";
     // A single declaration cannot combine into any of the expanded shorthands.
     if (n === from + 1) return serializeDeclaration(names[from], values[from], this.isImportant(from));
     if (this.families === 0) {
       let out = serializeDeclaration(names[from], values[from], this.isImportant(from));
       for (let i = from + 1; i < n; i++) {
-        out += ' ' + serializeDeclaration(names[i], values[i], this.isImportant(i));
+        out += " " + serializeDeclaration(names[i], values[i], this.isImportant(i));
       }
       return out;
     }
-    let out = '';
+    let out = "";
     const count = n - from;
     const useMask = count <= 32;
     let doneMask = 0;
@@ -554,7 +554,7 @@ export class DeclBlock {
           scratchVals.length = len;
           const v = serializeShorthand(sh, scratchVals, false);
           scratchVals.length = 0;
-          if (v === '') continue;
+          if (v === "") continue;
           grouped = true;
           if (useMask) {
             for (let k = 0; k < len; k++) doneMask |= 1 << (scratchIdxs[k] - from);
@@ -562,12 +562,12 @@ export class DeclBlock {
             if (doneSet === null) doneSet = new Set();
             for (let k = 0; k < len; k++) doneSet.add(scratchIdxs[k]);
           }
-          out += (out === '' ? '' : ' ') + serializeDeclaration(sh, v, important);
+          out += (out === "" ? "" : " ") + serializeDeclaration(sh, v, important);
           emitted = true;
         }
       }
       if (emitted) continue;
-      out += (out === '' ? '' : ' ') + serializeDeclaration(name, values[i], important);
+      out += (out === "" ? "" : " ") + serializeDeclaration(name, values[i], important);
     }
     lastSerializationGrouped = grouped;
     return out;
@@ -598,7 +598,7 @@ export function nameBit(name: string): number {
 
 /** https://drafts.csswg.org/cssom/#serialize-a-css-declaration */
 function serializeDeclaration(property: string, value: string, important: boolean): string {
-  return property + ': ' + value + (important ? ' !important;' : ';');
+  return property + ": " + value + (important ? " !important;" : ";");
 }
 
 export interface ShorthandCacheEntry {
@@ -612,8 +612,8 @@ export interface ShorthandCacheEntry {
 const KEEP_SHORTHAND_ENTRY: ShorthandCacheEntry = {
   vals: MULTI_LAYER,
   family: 0,
-  serialized: '',
-  serializedImportant: '',
+  serialized: "",
+  serializedImportant: "",
 };
 
 export interface ShorthandCache {
@@ -628,7 +628,7 @@ const shorthandValues = new Map<string, ShorthandCache>();
 export function shorthandCacheFor(property: string): ShorthandCache {
   let cache = shorthandValues.get(property);
   if (cache === undefined) {
-    cache = { values: new Map(), lastIn: '', lastOut: null };
+    cache = { values: new Map(), lastIn: "", lastOut: null };
     shorthandValues.set(property, cache);
   }
   return cache;
@@ -647,7 +647,7 @@ function computeShorthandEntry(
 ): ShorthandCacheEntry | null {
   let vals: string[] | null = null;
   const trimmed = value.trim();
-  const comps = trimmed === '' ? null : splitComponents(trimmed);
+  const comps = trimmed === "" ? null : splitComponents(trimmed);
   if (comps === null) vals = null;
   else if (comps.length === 1 && comps[0].type === TK_IDENT && isCSSWideKeyword(comps[0].lower))
     vals = new Array(longhands.length).fill(comps[0].lower);
@@ -661,8 +661,8 @@ function computeShorthandEntry(
     result = {
       vals,
       family: shorthandFamily(longhands[0]),
-      serialized: shText === '' ? '' : serializeDeclaration(property, shText, false),
-      serializedImportant: shText === '' ? '' : serializeDeclaration(property, shText, true),
+      serialized: shText === "" ? "" : serializeDeclaration(property, shText, false),
+      serializedImportant: shText === "" ? "" : serializeDeclaration(property, shText, true),
     };
   }
   if (byValue.size === 256) byValue.clear();

@@ -29,8 +29,8 @@
 // steps after a timeout). Node's Timeout object API (ref/unref/hasRef/refresh/close,
 // Symbol.toPrimitive): https://nodejs.org/api/timers.html#class-timeout.
 
-import { AsyncResource } from 'node:async_hooks';
-import { clearTimeout as nodeClearTimeout, setTimeout as nodeSetTimeout } from 'node:timers';
+import { AsyncResource } from "node:async_hooks";
+import { clearTimeout as nodeClearTimeout, setTimeout as nodeSetTimeout } from "node:timers";
 
 type Callback = (...args: unknown[]) => unknown;
 
@@ -45,7 +45,7 @@ export const realNow: () => number = hostPerformance.now.bind(hostPerformance);
 const getActiveResourcesInfo = process.getActiveResourcesInfo.bind(process);
 const EMPTY_ARGS: unknown[] = [];
 /** On the setTimeout/setInterval installClock puts on a global: its clock. Copies of the functions' own properties keep it. */
-const $clock = Symbol('ctrl-dom.clock');
+const $clock = Symbol("ctrl-dom.clock");
 
 /**
  * One pending timer. Fields are `declare`d: the constructor assigns each one (a class field would
@@ -95,7 +95,7 @@ class TimerRecord {
     this.handle = createHandle ? new VirtualTimeout(clock, this) : null;
     this.real = null;
     this.realDue = 0;
-    this.context = createHandle ? new AsyncResource('Timeout') : null;
+    this.context = createHandle ? new AsyncResource("Timeout") : null;
   }
   invoke(): void {
     if (this.context === null) {
@@ -113,9 +113,9 @@ class FiredTimers {
   records: WeakMap<VirtualTimeout, TimerRecord> | null = new WeakMap();
 }
 
-const timerRecord = Symbol('timerRecord');
-const timerFired = Symbol('timerFired');
-const timerCleared = Symbol('timerCleared');
+const timerRecord = Symbol("timerRecord");
+const timerFired = Symbol("timerFired");
+const timerCleared = Symbol("timerCleared");
 
 /** The handle setTimeout/setInterval return: Node's Timeout API surface. */
 export class VirtualTimeout {
@@ -268,7 +268,7 @@ export class VirtualClock {
       // write as pending I/O and stop skipping for the rest of the run. stdin too: the first
       // `import ... from "node:process"` builds that module's namespace from every process
       // property, which opens it (Base UI's suite does this after environment setup).
-      if (typeof process === 'object') {
+      if (typeof process === "object") {
         void process.stdin;
         void process.stdout;
         void process.stderr;
@@ -391,7 +391,7 @@ export class VirtualClock {
     const record =
       handle instanceof VirtualTimeout
         ? handle[timerRecord]
-        : typeof handle === 'number'
+        : typeof handle === "number"
           ? this.byId.get(handle)
           : undefined;
     if (record === undefined || record.clock !== this || (record.index === -1 && record.real === null)) return false;
@@ -634,7 +634,7 @@ export class VirtualClock {
     const busy = this.busy();
     if (busy !== null) {
       this.idleTurns = 0;
-      if (busy === 'immediate') this.kickDriver();
+      if (busy === "immediate") this.kickDriver();
       else {
         // I/O in flight: look again shortly without spinning.
         this.driverScheduled = true;
@@ -672,7 +672,7 @@ export class VirtualClock {
    * 0.31 and 0.83 µs. `ownImmediates` queued immediates are disregarded: the clock's own, for a
    * caller outside the driver's turn (skipZeroDelayWait).
    */
-  busy(ownImmediates = 0): 'immediate' | 'io' | null {
+  busy(ownImmediates = 0): "immediate" | "io" | null {
     const resources = getActiveResourcesInfo();
     const types = this.ioTypes;
     const baseline = this.ioBaseline;
@@ -682,18 +682,18 @@ export class VirtualClock {
     let immediates = 0;
     for (let i = 0; i < resources.length; i++) {
       const type = resources[i];
-      if (type === 'Immediate') {
-        if (++immediates > ownImmediates) return 'immediate';
+      if (type === "Immediate") {
+        if (++immediates > ownImmediates) return "immediate";
         continue;
       }
       // Once I/O is found only an Immediate further on changes the answer.
-      if (io || type === 'Timeout') continue;
+      if (io || type === "Timeout") continue;
       let k = 0;
       while (k < types.length && types[k] !== type) k++;
       // A type the baseline lacks, or one more of a type than the baseline had.
       if (k === types.length || ++counts[k] > baseline[k]) io = true;
     }
-    return io ? 'io' : null;
+    return io ? "io" : null;
   }
 
   // --- heap -----------------------------------------------------------------------------------
@@ -767,7 +767,7 @@ export class VirtualClock {
 /** The I/O resource types active right now into `types`, how many of each into `counts` (busy()'s baseline). */
 function countIO(types: string[], counts: number[]): void {
   for (const type of getActiveResourcesInfo()) {
-    if (type === 'Timeout' || type === 'Immediate') continue;
+    if (type === "Timeout" || type === "Immediate") continue;
     const k = types.indexOf(type);
     if (k === -1) {
       types.push(type);
@@ -836,7 +836,7 @@ export function canSkipZeroDelayWait(global: Global): boolean {
   const clock = activeClock;
   if (clock === null || !isClockTimer(global.setTimeout)) return false;
   const immediate = global.setImmediate as (Callback & { clock?: unknown; _isMockFunction?: boolean }) | undefined;
-  if (typeof immediate !== 'function' || immediate.clock !== undefined || immediate._isMockFunction === true)
+  if (typeof immediate !== "function" || immediate.clock !== undefined || immediate._isMockFunction === true)
     return false;
   if (clock.busy(clock.ownImmediates) !== null) return false;
   const first = clock.heap[0];
@@ -859,7 +859,7 @@ export function skipZeroDelayWait(global: Global): boolean {
  */
 export function isClockTimer(fn: unknown): boolean {
   return (
-    activeClock !== null && typeof fn === 'function' && (fn as { [$clock]?: VirtualClock })[$clock] === activeClock
+    activeClock !== null && typeof fn === "function" && (fn as { [$clock]?: VirtualClock })[$clock] === activeClock
   );
 }
 
@@ -871,7 +871,7 @@ export function isClockTimer(fn: unknown): boolean {
 export function foreignImmediatesPending(): boolean {
   const resources = getActiveResourcesInfo();
   let immediates = 0;
-  for (let i = 0; i < resources.length; i++) if (resources[i] === 'Immediate') immediates++;
+  for (let i = 0; i < resources.length; i++) if (resources[i] === "Immediate") immediates++;
   return immediates > (activeClock === null ? 0 : activeClock.ownImmediates);
 }
 
@@ -1068,19 +1068,19 @@ export function yieldZeroDelay(resolve: (end: YieldEnd) => void, onFallback?: ()
       return;
     }
     const waiters = clock.yieldWaiters;
-    let busy: 'immediate' | 'io' | null = null;
+    let busy: "immediate" | "io" | null = null;
     if (
       realNow() - lastLoopTurn > MAX_TURNLESS_MS ||
       // A wait out on its turn since before this one took its own: this one ends after it.
       (waiters.length !== 0 && waiters[0] !== ticket) ||
       // Others' immediates: behind those queued before the wait's first turn, and behind those
       // they queue while its millisecond lasts. (busy() answers "io" only without an immediate.)
-      ((busy = clock.busy(clock.ownImmediates)) === 'immediate' && (ticket === -1 || realNow() - startReal < 1))
+      ((busy = clock.busy(clock.ownImmediates)) === "immediate" && (ticket === -1 || realNow() - startReal < 1))
     ) {
       if (ticket === -1) {
         // Before the first turn, which may run timers: whose immediates are queued now (busy() is
         // "immediate" here when computed, null when the turn was decided before it was).
-        if (busy === 'immediate' || clock.busy(clock.ownImmediates) === 'immediate') ended = YIELD_BEHIND_IMMEDIATES;
+        if (busy === "immediate" || clock.busy(clock.ownImmediates) === "immediate") ended = YIELD_BEHIND_IMMEDIATES;
         waiters.push((ticket = clock.yieldTicket++));
         place = clock.place(
           () => {
@@ -1094,7 +1094,7 @@ export function yieldZeroDelay(resolve: (end: YieldEnd) => void, onFallback?: ()
       yieldTurn(clock, step);
       return;
     }
-    if (busy === 'io') {
+    if (busy === "io") {
       fallback();
       return;
     }
@@ -1108,7 +1108,7 @@ export function yieldZeroDelay(resolve: (end: YieldEnd) => void, onFallback?: ()
         if (gap > 0) clock.skipped += gap;
       }
       if (ticket !== -1) leaveYieldWait(clock, ticket, place!, generation);
-      resolve(busy === 'immediate' ? ended : YIELD_IDLE);
+      resolve(busy === "immediate" ? ended : YIELD_IDLE);
       return;
     }
     // A user-agent task is due. As a real task it would run after everything the current one
@@ -1171,7 +1171,7 @@ export function virtualDate(clock: VirtualClock, NativeDate: DateConstructor): D
   let startMs = NaN;
   let endMs = NaN;
   let cachedOffset = NaN;
-  let cachedStr = '';
+  let cachedStr = "";
   // A rest parameter with the two common arities taken directly, the rest through
   // Reflect.construct. Seven formal parameters and an arity switch measured slower on the common
   // paths (rest / formals): new Date(ms) 29 / 38 ns, new Date() 46.5 / 50, three arguments
@@ -1214,9 +1214,9 @@ export function virtualPerformance(clock: VirtualClock, native: Performance): Pe
   const perf = Object.create(Object.getPrototypeOf(native) as object) as Record<string, unknown>;
   for (let o: object | null = native; o !== null && o !== Object.prototype; o = Object.getPrototypeOf(o)) {
     for (const key of Reflect.ownKeys(o)) {
-      if (key === 'constructor' || (key in perf && Object.hasOwn(perf, key))) continue;
+      if (key === "constructor" || (key in perf && Object.hasOwn(perf, key))) continue;
       const desc = Object.getOwnPropertyDescriptor(o, key)!;
-      if (typeof desc.value === 'function') {
+      if (typeof desc.value === "function") {
         Object.defineProperty(perf, key, {
           value: (desc.value as Callback).bind(native),
           writable: true,
@@ -1232,7 +1232,7 @@ export function virtualPerformance(clock: VirtualClock, native: Performance): Pe
       }
     }
   }
-  Object.defineProperty(perf, 'now', {
+  Object.defineProperty(perf, "now", {
     value: () => clock.now(),
     writable: true,
     configurable: true,
@@ -1249,16 +1249,16 @@ export function virtualPerformance(clock: VirtualClock, native: Performance): Pe
     start?: string | MeasureOptions,
     end?: string,
   ) => unknown;
-  Object.defineProperty(perf, 'mark', {
+  Object.defineProperty(perf, "mark", {
     value: (name: string, options?: MarkOptions) =>
       mark(name, options?.startTime === undefined ? { ...options, startTime: clock.now() } : options),
     writable: true,
     configurable: true,
     enumerable: true,
   });
-  Object.defineProperty(perf, 'measure', {
+  Object.defineProperty(perf, "measure", {
     value: (name: string, start?: string | MeasureOptions, end?: string) => {
-      if (typeof start === 'object' && start !== null) {
+      if (typeof start === "object" && start !== null) {
         // Without end or duration it ends now; a lone duration stays the TypeError it is.
         const open = start.end === undefined && start.duration === undefined;
         return measure(name, open ? { ...start, end: clock.now() } : start);
@@ -1273,7 +1273,7 @@ export function virtualPerformance(clock: VirtualClock, native: Performance): Pe
   return perf as unknown as Performance;
 }
 
-const PROMISIFY_CUSTOM = Symbol.for('nodejs.util.promisify.custom');
+const PROMISIFY_CUSTOM = Symbol.for("nodejs.util.promisify.custom");
 
 export interface InstalledClock {
   clock: VirtualClock;
@@ -1301,11 +1301,11 @@ export function installClock(clock: VirtualClock, global: Global): InstalledCloc
     // Once disposed (the test file's window closed) nothing is scheduled and 0 is returned, as by
     // jsdom's closed window.
     setTimeout(callback: unknown, delay?: unknown, ...args: unknown[]): unknown {
-      if (typeof callback !== 'function') throw new TypeError('The "callback" argument must be of type function');
+      if (typeof callback !== "function") throw new TypeError('The "callback" argument must be of type function');
       return clock.disposed ? 0 : clock.schedule(callback as Callback, delay, args, false);
     },
     setInterval(callback: unknown, delay?: unknown, ...args: unknown[]): unknown {
-      if (typeof callback !== 'function') throw new TypeError('The "callback" argument must be of type function');
+      if (typeof callback !== "function") throw new TypeError('The "callback" argument must be of type function');
       return clock.disposed ? 0 : clock.schedule(callback as Callback, delay, args, true);
     },
     clearTimeout(handle?: unknown): void {
@@ -1324,18 +1324,18 @@ export function installClock(clock: VirtualClock, global: Global): InstalledCloc
   });
   Object.defineProperty(timers.setTimeout, $clock, { value: clock });
   Object.defineProperty(timers.setInterval, $clock, { value: clock });
-  define('setTimeout', timers.setTimeout);
-  define('setInterval', timers.setInterval);
-  define('clearTimeout', timers.clearTimeout);
-  define('clearInterval', timers.clearInterval);
+  define("setTimeout", timers.setTimeout);
+  define("setInterval", timers.setInterval);
+  define("clearTimeout", timers.clearTimeout);
+  define("clearInterval", timers.clearInterval);
   if (clock.skip) {
     // A contextified vm sandbox does not expose its realm's intrinsics as own properties: fall back
     // to this realm's Date (Date must follow the clock wherever its timers run, or Date-based
     // debounces would re-arm forever).
-    const NativeDate = (typeof global.Date === 'function' ? global.Date : Date) as DateConstructor;
-    define('Date', virtualDate(clock, NativeDate));
+    const NativeDate = (typeof global.Date === "function" ? global.Date : Date) as DateConstructor;
+    define("Date", virtualDate(clock, NativeDate));
     define(
-      'performance',
+      "performance",
       virtualPerformance(clock, (global.performance as Performance | undefined) ?? hostPerformance),
     );
     activeClock = clock;

@@ -16,13 +16,13 @@
  *
  * Owner: user-event. Both cases run on @ctrl/dom; the comparison package is stock user-event 14.6.8.
  */
-import { afterEach, describe, expect, test } from 'vitest';
-import { createWindow, installGlobals } from '../../../packages/dom/src/index.ts';
-import { requireFromReact } from './engines.ts';
+import { afterEach, describe, expect, test } from "vitest";
+import { createWindow, installGlobals } from "../../../packages/dom/src/index.ts";
+import { requireFromReact } from "./engines.ts";
 
 const implementations = {
-  stock: () => (requireFromReact('@testing-library/user-event') as { default: any }).default,
-  'ctrl-dom': async () => (await import('../../../packages/user-event/src/index.ts')).default as any,
+  stock: () => (requireFromReact("@testing-library/user-event") as { default: any }).default,
+  "ctrl-dom": async () => (await import("../../../packages/user-event/src/index.ts")).default as any,
 };
 
 let uninstall: (() => void) | null = null;
@@ -32,17 +32,17 @@ afterEach(() => {
 });
 
 describe.each(Object.keys(implementations) as Array<keyof typeof implementations>)(
-  'user-event %s on @ctrl/dom',
+  "user-event %s on @ctrl/dom",
   (impl) => {
-    test('a setTimeout(cb, 0) scheduled during keyboard() has run when the call resolves, even if the handler also cleared a timer', async () => {
-      const window = createWindow({ url: 'http://localhost/' });
+    test("a setTimeout(cb, 0) scheduled during keyboard() has run when the call resolves, even if the handler also cleared a timer", async () => {
+      const window = createWindow({ url: "http://localhost/" });
       uninstall = installGlobals(window, globalThis as never);
       const userEvent = await implementations[impl]();
-      const button = document.createElement('button');
+      const button = document.createElement("button");
       document.body.append(button);
       let pending: ReturnType<typeof setTimeout> | undefined;
-      let committed = '';
-      button.addEventListener('keydown', (event: any) => {
+      let committed = "";
+      button.addEventListener("keydown", (event: any) => {
         clearTimeout(pending); // restart a timer: clear one ...
         setTimeout(() => (committed = event.key), 0); // ... and schedule the "rAF" commit
       });
@@ -51,10 +51,10 @@ describe.each(Object.keys(implementations) as Array<keyof typeof implementations
       // Timing dependent (the 1 ms timer races setImmediate), so sample it.
       let stale = 0;
       for (let i = 0; i < 50; i++) {
-        committed = '';
+        committed = "";
         pending = setTimeout(() => {}, 10_000); // e.g. a typeahead reset timer
-        await user.keyboard('a');
-        if (committed !== 'a') stale++;
+        await user.keyboard("a");
+        if (committed !== "a") stale++;
       }
       clearTimeout(pending);
       expect(stale).toBe(0);

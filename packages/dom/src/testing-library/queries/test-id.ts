@@ -6,9 +6,9 @@ import {
   wrapAllByQueryWithSuggestion,
   buildQueries,
   type GetErrorFunction,
-} from '../query-helpers.ts';
-import { checkContainerType } from '../helpers.ts';
-import { getConfig } from '../config.ts';
+} from "../query-helpers.ts";
+import { checkContainerType } from "../helpers.ts";
+import { getConfig } from "../config.ts";
 
 const getTestIdAttribute = () => getConfig().testIdAttribute;
 
@@ -25,7 +25,7 @@ const getMissingError: GetErrorFunction<[unknown]> = (c, id) =>
 const queryAllByTestIdWithSuggestions = wrapAllByQueryWithSuggestion(
   queryAllByTestId,
   queryAllByTestId.name,
-  'queryAll',
+  "queryAll",
 );
 
 const [queryByTestId, getAllByTestId, getByTestId, findAllByTestId, findByTestId] = buildQueries(

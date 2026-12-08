@@ -6,11 +6,11 @@
 // returning the environment's DOM instance (scripts/release.ts, writeBridges), so nothing here
 // needs to be inlined.
 
-import { realpathSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { fileURLToPath } from 'node:url';
-import type { Plugin } from 'vitest/config';
-import type { CtrlDomEnvironmentOptions } from './index.ts';
+import { realpathSync } from "node:fs";
+import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
+import type { Plugin } from "vitest/config";
+import type { CtrlDomEnvironmentOptions } from "./index.ts";
 
 export type { CtrlDomEnvironmentOptions };
 
@@ -29,7 +29,7 @@ export interface CtrlDomPluginOptions extends CtrlDomEnvironmentOptions {
    * When on (here or through `CTRL_DOM_DEBUG`), the plugin also adds a setup file that appends a
    * snapshot of `document.body` to every failing test's error, taken before cleanup.
    */
-  debug?: 'aria' | 'compact';
+  debug?: "aria" | "compact";
   /**
    * Resolve `react/jsx-runtime` and `react/jsx-dev-runtime` to ES module copies of them (default
    * true). Vitest hands the code it transforms a Proxy over a CommonJS dependency, so every
@@ -54,24 +54,24 @@ export interface CtrlDomPluginOptions extends CtrlDomEnvironmentOptions {
 // The environment and agent debug mode's failure snapshots (docs/agent-debugging.md: a setup file
 // that appends an aria snapshot of document.body to every failing test's error), next to this
 // module and in its form: the TypeScript sources in the workspace, the bundles once published.
-const extension = import.meta.url.endsWith('.ts') ? '.ts' : '.js';
+const extension = import.meta.url.endsWith(".ts") ? ".ts" : ".js";
 const environment = fileURLToPath(new URL(`./index${extension}`, import.meta.url));
 const failureSnapshot = fileURLToPath(new URL(`./failure-snapshot${extension}`, import.meta.url));
 const sharedWorkersSetup = fileURLToPath(new URL(`./shared-workers${extension}`, import.meta.url));
 /** React's JSX runtimes as ES modules without a default export (./jsx-runtime.ts has the reason). */
 const JSX_RUNTIMES: Record<string, string> = {
-  'react/jsx-runtime': fileURLToPath(new URL(`./jsx-runtime${extension}`, import.meta.url)),
-  'react/jsx-dev-runtime': fileURLToPath(new URL(`./jsx-dev-runtime${extension}`, import.meta.url)),
+  "react/jsx-runtime": fileURLToPath(new URL(`./jsx-runtime${extension}`, import.meta.url)),
+  "react/jsx-dev-runtime": fileURLToPath(new URL(`./jsx-dev-runtime${extension}`, import.meta.url)),
 };
-const DEBUG_FORMATS = new Set(['aria', 'compact', 'html']);
-const ENVIRONMENT_NAME = 'ctrl-dom';
+const DEBUG_FORMATS = new Set(["aria", "compact", "html"]);
+const ENVIRONMENT_NAME = "ctrl-dom";
 const ENVIRONMENT_PACKAGE = `vitest-environment-${ENVIRONMENT_NAME}`;
 
 const TESTING_LIBRARY = [
-  { find: /^@testing-library\/react(\/.*)?$/, replacement: '@ctrl/dom/react$1' },
-  { find: /^@testing-library\/dom$/, replacement: '@ctrl/dom/testing-library' },
-  { find: /^@testing-library\/user-event$/, replacement: '@ctrl/dom/user-event' },
-  { find: /^@testing-library\/jest-dom(\/.*)?$/, replacement: '@ctrl/dom/jest-dom$1' },
+  { find: /^@testing-library\/react(\/.*)?$/, replacement: "@ctrl/dom/react$1" },
+  { find: /^@testing-library\/dom$/, replacement: "@ctrl/dom/testing-library" },
+  { find: /^@testing-library\/user-event$/, replacement: "@ctrl/dom/user-event" },
+  { find: /^@testing-library\/jest-dom(\/.*)?$/, replacement: "@ctrl/dom/jest-dom$1" },
 ];
 
 /**
@@ -92,7 +92,7 @@ export function ctrlDom(options: CtrlDomPluginOptions = {}): Plugin {
   const { testingLibrary = true, debug, jsxRuntime = true, sharedWorkers = false, ...rest } = options;
   if (sharedWorkers && !testingLibrary) {
     throw new Error(
-      '@ctrl/dom: `sharedWorkers` needs `testingLibrary` (the default): stock @testing-library/react registers its cleanup for the first test file of a worker only.',
+      "@ctrl/dom: `sharedWorkers` needs `testingLibrary` (the default): stock @testing-library/react registers its cleanup for the first test file of a worker only.",
     );
   }
   // Set once Vitest configures a project: the same plugins may serve a Vite build or dev server.
@@ -103,14 +103,14 @@ export function ctrlDom(options: CtrlDomPluginOptions = {}): Plugin {
   // Agent debug output (docs/agent-debugging.md); a CTRL_DOM_DEBUG set in the shell wins.
   const shellDebug = process.env.CTRL_DOM_DEBUG;
   const agentMode = DEBUG_FORMATS.has(
-    String(shellDebug ?? debug ?? '')
+    String(shellDebug ?? debug ?? "")
       .trim()
       .toLowerCase(),
   );
   return {
-    name: '@ctrl/dom',
+    name: "@ctrl/dom",
     // Before Vite's own resolver, which would look for the package in node_modules.
-    enforce: 'pre',
+    enforce: "pre",
     // `// @vitest-environment ctrl-dom`: Vitest looks a custom environment name up as the package
     // `vitest-environment-<name>`, through Vite's resolver.
     async resolveId(id, importer, resolveOptions) {
@@ -125,7 +125,7 @@ export function ctrlDom(options: CtrlDomPluginOptions = {}): Plugin {
       if (resolved === null) return null;
       let file: string;
       try {
-        file = realpathSync(resolved.id.split('?')[0]);
+        file = realpathSync(resolved.id.split("?")[0]);
       } catch {
         return null;
       }
@@ -173,10 +173,10 @@ export function ctrlDom(options: CtrlDomPluginOptions = {}): Plugin {
       // each resolves JSX to its own copy of the runtime.
       defineCacheKeyGenerator(() => `@ctrl/dom testingLibrary=${testingLibrary} jsxRuntime=${jsxRuntime}${extension}`);
       // First, so each file starts from the reset: before the project's setup files import anything.
-      if (sharedWorkers && config.pool !== 'vmThreads' && config.pool !== 'vmForks') {
+      if (sharedWorkers && config.pool !== "vmThreads" && config.pool !== "vmForks") {
         config.setupFiles = [sharedWorkersSetup, ...config.setupFiles];
         // Its end-of-file reset is an afterAll hook that must run last (./shared-workers.ts).
-        if (config.sequence.hooks !== 'stack') config.env = { ...config.env, CTRL_DOM_SHARED_WORKERS_END: '0' };
+        if (config.sequence.hooks !== "stack") config.env = { ...config.env, CTRL_DOM_SHARED_WORKERS_END: "0" };
       }
     },
   };

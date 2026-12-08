@@ -9,17 +9,17 @@
 //     Testing Library package, whatever the request (moduleNameMapper hands us mapped paths);
 //   - every module resolved into this repository outside the checkout, marked `workspace`: a
 //     guard failure (run.ts). harness/env-ctrl-dom.cjs checks the environment's own loads.
-'use strict';
-const fs = require('node:fs');
-const path = require('node:path');
+"use strict";
+const fs = require("node:fs");
+const path = require("node:path");
 
 const checkout = process.env.CTRL_DOM_SENTRY_CHECKOUT;
 const out = process.env.CTRL_DOM_SENTRY_OUT;
-const repo = path.resolve(__dirname, '../../..');
+const repo = path.resolve(__dirname, "../../..");
 const harness = __dirname + path.sep;
 const scratch = process.env.CTRL_DOM_SENTRY_SCRATCH;
-const upstream = require(path.join(checkout, 'tests/js/jestWorkspaceResolver.cjs'));
-const testsJs = path.join(checkout, 'tests/js');
+const upstream = require(path.join(checkout, "tests/js/jestWorkspaceResolver.cjs"));
+const testsJs = path.join(checkout, "tests/js");
 // Jest's default resolver returns real paths.
 const realCheckout = fs.realpathSync(checkout);
 
@@ -29,9 +29,9 @@ const seen = new Set();
 const inCheckout = (p) => p === realCheckout || p.startsWith(realCheckout + path.sep);
 const fmt = (p) =>
   inCheckout(p)
-    ? path.relative(realCheckout, p) || '.'
+    ? path.relative(realCheckout, p) || "."
     : p.startsWith(repo + path.sep)
-      ? '<ctrl-dom>/' + path.relative(repo, p)
+      ? "<ctrl-dom>/" + path.relative(repo, p)
       : p;
 
 module.exports = function resolve(request, options) {
@@ -41,7 +41,7 @@ module.exports = function resolve(request, options) {
     options.basedir.startsWith(harness) ||
     (scratch && options.basedir.startsWith(scratch))
   ) {
-    if (!request.startsWith('.') && !path.isAbsolute(request)) opts = { ...options, basedir: testsJs };
+    if (!request.startsWith(".") && !path.isAbsolute(request)) opts = { ...options, basedir: testsJs };
   }
   const result = upstream(request, opts);
   if (out) {
@@ -59,7 +59,7 @@ module.exports = function resolve(request, options) {
       });
       if (!seen.has(line)) {
         seen.add(line);
-        fs.appendFileSync(path.join(out, 'resolutions.jsonl'), line + '\n');
+        fs.appendFileSync(path.join(out, "resolutions.jsonl"), line + "\n");
       }
     }
   }

@@ -1,15 +1,15 @@
 // Ported from @testing-library/react@16.3.3
 // https://github.com/testing-library/react-testing-library/blob/v16.3.3/src/__tests__/rerender.js
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, test, vi } from 'vitest';
-import * as React from 'react';
-import { render, configure, type Config } from '@ctrl/dom/react';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, test, vi } from "vitest";
+import * as React from "react";
+import { render, configure, type Config } from "@ctrl/dom/react";
 
 // No lib.dom in this repo: environment globals are untyped here.
 declare const document: any;
 declare const window: any;
 declare const Event: any;
 
-describe('rerender API', () => {
+describe("rerender API", () => {
   let originalConfig: Config;
   beforeEach(() => {
     // Grab the existing configuration so we can restore
@@ -25,21 +25,21 @@ describe('rerender API', () => {
     configure(originalConfig);
   });
 
-  test('rerender will re-render the element', () => {
+  test("rerender will re-render the element", () => {
     const Greeting = (props: { message: string }) => <div>{props.message}</div>;
     const { container, rerender } = render(<Greeting message="hi" />);
-    expect(container.firstChild).toHaveTextContent('hi');
+    expect(container.firstChild).toHaveTextContent("hi");
     rerender(<Greeting message="hey" />);
-    expect(container.firstChild).toHaveTextContent('hey');
+    expect(container.firstChild).toHaveTextContent("hey");
   });
 
-  test('hydrate will not update props until next render', () => {
-    const initialInputElement = document.createElement('input');
-    const container = document.createElement('div');
+  test("hydrate will not update props until next render", () => {
+    const initialInputElement = document.createElement("input");
+    const container = document.createElement("div");
     container.appendChild(initialInputElement);
     document.body.appendChild(container);
 
-    const firstValue = 'hello';
+    const firstValue = "hello";
     const { rerender } = render(<input value={firstValue} onChange={() => null} />, {
       container,
       hydrate: true,
@@ -47,12 +47,12 @@ describe('rerender API', () => {
 
     expect(initialInputElement).toHaveValue(firstValue);
 
-    const secondValue = 'goodbye';
+    const secondValue = "goodbye";
     rerender(<input value={secondValue} onChange={() => null} />);
     expect(initialInputElement).toHaveValue(secondValue);
   });
 
-  test('re-renders options.wrapper around node when reactStrictMode is true', () => {
+  test("re-renders options.wrapper around node when reactStrictMode is true", () => {
     configure({ reactStrictMode: true });
 
     const WrapperComponent = ({ children }: { children: React.ReactNode }) => (
@@ -85,7 +85,7 @@ describe('rerender API', () => {
     `);
   });
 
-  test('re-renders twice when reactStrictMode is true', () => {
+  test("re-renders twice when reactStrictMode is true", () => {
     configure({ reactStrictMode: true });
 
     const spy = vi.fn();

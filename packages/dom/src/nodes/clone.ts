@@ -24,21 +24,21 @@ import {
   F_ROLE_ATTR,
   F_STYLE_DIRTY,
   F_TABINDEX_ATTR,
-} from './constants.ts';
-import { noteInlineStyle } from '../css/inline-count.ts';
-import { findAttributeByNamespace, syncStyleAttribute } from './attributes.ts';
-import { AttrRecord, type NodeImpl } from './NodeImpl.ts';
-import type { Document } from './Document.ts';
-import type { Element } from './Element.ts';
-import { appendDetached, connectDetachedChildren } from './tree.ts';
-import { attrValue } from './Node.ts';
+} from "./constants.ts";
+import { noteInlineStyle } from "../css/inline-count.ts";
+import { findAttributeByNamespace, syncStyleAttribute } from "./attributes.ts";
+import { AttrRecord, type NodeImpl } from "./NodeImpl.ts";
+import type { Document } from "./Document.ts";
+import type { Element } from "./Element.ts";
+import { appendDetached, connectDetachedChildren } from "./tree.ts";
+import { attrValue } from "./Node.ts";
 import {
   ceReactionsPending,
   createCloneElementImpl,
   createElementImpl,
   createHtmlElementByTag,
   flushCEReactions,
-} from './create.ts';
+} from "./create.ts";
 import {
   $clonable,
   $customSeen,
@@ -51,8 +51,8 @@ import {
   $serializable,
   $shadowRoot,
   $slotAssignment,
-} from '../keys.ts';
-import { T } from './tags.ts';
+} from "../keys.ts";
+import { T } from "./tags.ts";
 
 /** Clone `node` into `doc`. Deep clones build the copy detached and never fire hooks. */
 export function cloneNode(node: NodeImpl, doc: Document, deep: boolean): NodeImpl {
@@ -131,7 +131,7 @@ function cloneOne(node: NodeImpl, doc: Document, deep: boolean): NodeImpl {
             F_ROLE_ATTR);
         if ((el.flags & F_HAS_STYLE_ATTR) !== 0) noteInlineStyle(doc, 1);
         if ((node.flags & F_FORM_ATTR) !== 0) el.doc[$formAttrSeen] = true;
-        if (el.tag === T.fieldset && findAttributeByNamespace(el, null, 'disabled') !== null)
+        if (el.tag === T.fieldset && findAttributeByNamespace(el, null, "disabled") !== null)
           el.doc[$disabledFieldsetSeen] = true;
       }
       // Element-specific cloning steps (input value/checkedness, template contents, ...).
@@ -158,14 +158,14 @@ function cloneOne(node: NodeImpl, doc: Document, deep: boolean): NodeImpl {
     case DOCUMENT_NODE:
       return (node.node as Document)._cloneDocument()[$impl];
     case ATTRIBUTE_NODE: {
-      const a = doc.createAttributeNS(node.ns, node.prefix === null ? node.name : node.prefix + ':' + node.name);
+      const a = doc.createAttributeNS(node.ns, node.prefix === null ? node.name : node.prefix + ":" + node.name);
       // An attached Attr's value lives in its element's record (and a style attribute's may still be
       // unserialized), not in `data`.
       a.value = attrValue(node.node);
       return a[$impl];
     }
   }
-  throw new DOMException('Cannot clone this node.', 'NotSupportedError');
+  throw new DOMException("Cannot clone this node.", "NotSupportedError");
 }
 
 export function isEqualNode(a: NodeImpl, b: NodeImpl): boolean {

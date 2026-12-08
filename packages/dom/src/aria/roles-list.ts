@@ -4,12 +4,12 @@
 // Specs: https://www.w3.org/TR/html-aam-1.0/#html-element-role-mappings,
 //        https://www.w3.org/TR/wai-aria-1.2/#tree_exclusion
 
-import { ELEMENT_NODE, attr, getComputedStyleOverride, nextElementInTree, type NodeImpl } from '@ctrl/dom/internal';
-import type { Element } from '@ctrl/dom';
-import { implicitRole } from './role.ts';
-import { isInaccessibleImpl, isInaccessibleWithStyle } from './hidden.ts';
-import { computeAccessibleNameImpl, computeAccessibleDescriptionImpl } from './accname.ts';
-import { implOf } from './tree.ts';
+import { ELEMENT_NODE, attr, getComputedStyleOverride, nextElementInTree, type NodeImpl } from "@ctrl/dom/internal";
+import type { Element } from "@ctrl/dom";
+import { implicitRole } from "./role.ts";
+import { isInaccessibleImpl, isInaccessibleWithStyle } from "./hidden.ts";
+import { computeAccessibleNameImpl, computeAccessibleDescriptionImpl } from "./accname.ts";
+import { implOf } from "./tree.ts";
 
 /** Role → elements (tree order), keyed in order of first appearance. Implicit role "" elements are skipped. */
 export function getRolesImpl(container: NodeImpl, hidden: boolean): Map<string, NodeImpl[]> {
@@ -23,15 +23,15 @@ export function getRolesImpl(container: NodeImpl, hidden: boolean): Map<string, 
       n.type === ELEMENT_NODE &&
       (hidden || !(gcs === null ? isInaccessibleImpl(n) : isInaccessibleWithStyle(n, gcs, memo)))
     ) {
-      const roleAttr = attr(n, 'role');
+      const roleAttr = attr(n, "role");
       let role: string;
       if (roleAttr !== null) {
-        const sp = roleAttr.indexOf(' ');
+        const sp = roleAttr.indexOf(" ");
         role = sp === -1 ? roleAttr : roleAttr.slice(0, sp);
       } else {
         role = implicitRole(n);
       }
-      if (roleAttr !== null || role !== '') {
+      if (roleAttr !== null || role !== "") {
         const list = out.get(role);
         if (list === undefined) out.set(role, [n]);
         else list.push(n);
@@ -68,11 +68,11 @@ export function prettyRoles(dom: Element, options: PrettyRolesOptions, prettyDOM
     gcs === null
       ? { computedStyleSupportsPseudoElements: pseudo }
       : { computedStyleSupportsPseudoElements: pseudo, getComputedStyle: gcs };
-  const delimiterBar = '-'.repeat(50);
+  const delimiterBar = "-".repeat(50);
   const parts: string[] = [];
   for (const [role, elements] of map) {
     // We prefer to skip generic role, we don't recommend it
-    if (role === 'generic') continue;
+    if (role === "generic") continue;
     const elementsString = elements
       .map((el) => {
         const nameString = `Name "${computeAccessibleNameImpl(el, nameOptions, 5)}":\n`;
@@ -83,8 +83,8 @@ export function prettyRoles(dom: Element, options: PrettyRolesOptions, prettyDOM
         }
         return `${nameString}${domString}`;
       })
-      .join('\n\n');
+      .join("\n\n");
     parts.push(`${role}:\n\n${elementsString}\n\n${delimiterBar}`);
   }
-  return parts.join('\n');
+  return parts.join("\n");
 }

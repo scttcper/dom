@@ -30,9 +30,9 @@ import {
   TK_PI,
   TK_START,
   Tokenizer,
-} from './tokenizer.ts';
-import * as T from './tags.ts';
-import { asciiLowercase, isAsciiWhitespace } from '../nodes/attributes.ts';
+} from "./tokenizer.ts";
+import * as T from "./tags.ts";
+import { asciiLowercase, isAsciiWhitespace } from "../nodes/attributes.ts";
 
 // --- namespaces and attribute namespaces -----------------------------------------------------
 export const NS_HTML = 0;
@@ -173,61 +173,61 @@ for (let i = 0; i < SVG_TAGS.length; i++) svgTagMap.set(SVG_TAGS[i].toLowerCase(
 
 // https://html.spec.whatwg.org/#the-initial-insertion-mode (quirks mode public identifiers)
 const QUIRKS_PUBLIC_PREFIXES: string[] = [
-  '+//silmaril//dtd html pro v0r11 19970101//',
-  '-//as//dtd html 3.0 aswedit + extensions//',
-  '-//advasoft ltd//dtd html 3.0 aswedit + extensions//',
-  '-//ietf//dtd html 2.0 level 1//',
-  '-//ietf//dtd html 2.0 level 2//',
-  '-//ietf//dtd html 2.0 strict level 1//',
-  '-//ietf//dtd html 2.0 strict level 2//',
-  '-//ietf//dtd html 2.0 strict//',
-  '-//ietf//dtd html 2.0//',
-  '-//ietf//dtd html 2.1e//',
-  '-//ietf//dtd html 3.0//',
-  '-//ietf//dtd html 3.2 final//',
-  '-//ietf//dtd html 3.2//',
-  '-//ietf//dtd html 3//',
-  '-//ietf//dtd html level 0//',
-  '-//ietf//dtd html level 1//',
-  '-//ietf//dtd html level 2//',
-  '-//ietf//dtd html level 3//',
-  '-//ietf//dtd html strict level 0//',
-  '-//ietf//dtd html strict level 1//',
-  '-//ietf//dtd html strict level 2//',
-  '-//ietf//dtd html strict level 3//',
-  '-//ietf//dtd html strict//',
-  '-//ietf//dtd html//',
-  '-//metrius//dtd metrius presentational//',
-  '-//microsoft//dtd internet explorer 2.0 html strict//',
-  '-//microsoft//dtd internet explorer 2.0 html//',
-  '-//microsoft//dtd internet explorer 2.0 tables//',
-  '-//microsoft//dtd internet explorer 3.0 html strict//',
-  '-//microsoft//dtd internet explorer 3.0 html//',
-  '-//microsoft//dtd internet explorer 3.0 tables//',
-  '-//netscape comm. corp.//dtd html//',
-  '-//netscape comm. corp.//dtd strict html//',
+  "+//silmaril//dtd html pro v0r11 19970101//",
+  "-//as//dtd html 3.0 aswedit + extensions//",
+  "-//advasoft ltd//dtd html 3.0 aswedit + extensions//",
+  "-//ietf//dtd html 2.0 level 1//",
+  "-//ietf//dtd html 2.0 level 2//",
+  "-//ietf//dtd html 2.0 strict level 1//",
+  "-//ietf//dtd html 2.0 strict level 2//",
+  "-//ietf//dtd html 2.0 strict//",
+  "-//ietf//dtd html 2.0//",
+  "-//ietf//dtd html 2.1e//",
+  "-//ietf//dtd html 3.0//",
+  "-//ietf//dtd html 3.2 final//",
+  "-//ietf//dtd html 3.2//",
+  "-//ietf//dtd html 3//",
+  "-//ietf//dtd html level 0//",
+  "-//ietf//dtd html level 1//",
+  "-//ietf//dtd html level 2//",
+  "-//ietf//dtd html level 3//",
+  "-//ietf//dtd html strict level 0//",
+  "-//ietf//dtd html strict level 1//",
+  "-//ietf//dtd html strict level 2//",
+  "-//ietf//dtd html strict level 3//",
+  "-//ietf//dtd html strict//",
+  "-//ietf//dtd html//",
+  "-//metrius//dtd metrius presentational//",
+  "-//microsoft//dtd internet explorer 2.0 html strict//",
+  "-//microsoft//dtd internet explorer 2.0 html//",
+  "-//microsoft//dtd internet explorer 2.0 tables//",
+  "-//microsoft//dtd internet explorer 3.0 html strict//",
+  "-//microsoft//dtd internet explorer 3.0 html//",
+  "-//microsoft//dtd internet explorer 3.0 tables//",
+  "-//netscape comm. corp.//dtd html//",
+  "-//netscape comm. corp.//dtd strict html//",
   "-//o'reilly and associates//dtd html 2.0//",
   "-//o'reilly and associates//dtd html extended 1.0//",
   "-//o'reilly and associates//dtd html extended relaxed 1.0//",
-  '-//sq//dtd html 2.0 hotmetal + extensions//',
-  '-//softquad software//dtd hotmetal pro 6.0::19990601::extensions to html 4.0//',
-  '-//softquad//dtd hotmetal pro 4.0::19971010::extensions to html 4.0//',
-  '-//spyglass//dtd html 2.0 extended//',
-  '-//sun microsystems corp.//dtd hotjava html//',
-  '-//sun microsystems corp.//dtd hotjava strict html//',
-  '-//w3c//dtd html 3 1995-03-24//',
-  '-//w3c//dtd html 3.2 draft//',
-  '-//w3c//dtd html 3.2 final//',
-  '-//w3c//dtd html 3.2//',
-  '-//w3c//dtd html 3.2s draft//',
-  '-//w3c//dtd html 4.0 frameset//',
-  '-//w3c//dtd html 4.0 transitional//',
-  '-//w3c//dtd html experimental 19960712//',
-  '-//w3c//dtd html experimental 970421//',
-  '-//w3c//dtd w3 html//',
-  '-//w3o//dtd w3 html 3.0//',
-  '-//webtechs//dtd mozilla html 2.0//',
-  '-//webtechs//dtd mozilla html//',
+  "-//sq//dtd html 2.0 hotmetal + extensions//",
+  "-//softquad software//dtd hotmetal pro 6.0::19990601::extensions to html 4.0//",
+  "-//softquad//dtd hotmetal pro 4.0::19971010::extensions to html 4.0//",
+  "-//spyglass//dtd html 2.0 extended//",
+  "-//sun microsystems corp.//dtd hotjava html//",
+  "-//sun microsystems corp.//dtd hotjava strict html//",
+  "-//w3c//dtd html 3 1995-03-24//",
+  "-//w3c//dtd html 3.2 draft//",
+  "-//w3c//dtd html 3.2 final//",
+  "-//w3c//dtd html 3.2//",
+  "-//w3c//dtd html 3.2s draft//",
+  "-//w3c//dtd html 4.0 frameset//",
+  "-//w3c//dtd html 4.0 transitional//",
+  "-//w3c//dtd html experimental 19960712//",
+  "-//w3c//dtd html experimental 970421//",
+  "-//w3c//dtd w3 html//",
+  "-//w3o//dtd w3 html 3.0//",
+  "-//webtechs//dtd mozilla html 2.0//",
+  "-//webtechs//dtd mozilla html//",
 ];
 
 function isAllWs(s: string): boolean {
@@ -244,7 +244,7 @@ function hasNonWsNonNull(s: string): boolean {
 }
 
 function removeNulls(s: string): string {
-  return s.indexOf('\0') < 0 ? s : s.replaceAll('\0', '');
+  return s.indexOf("\0") < 0 ? s : s.replaceAll("\0", "");
 }
 
 /**
@@ -439,10 +439,10 @@ export class TreeBuilder {
     this.skipNewline = false;
     this.reprocess = false;
     this.ttype = 0;
-    this.chars = '';
+    this.chars = "";
     this.cpos = 0;
     this.charsHasNull = false;
-    this.pendingTableText = '';
+    this.pendingTableText = "";
     this.pendingTableNonWs = false;
     this.locParent = -1;
     this.locRef = -1;
@@ -497,7 +497,7 @@ export class TreeBuilder {
     this.iframeSrcdoc = options.iframeSrcdoc;
     this.stopped = false;
     this.skipNewline = false;
-    this.pendingTableText = '';
+    this.pendingTableText = "";
     this.pendingTableNonWs = false;
     this.tok.processingInstructions = options.processingInstructions;
   }
@@ -516,7 +516,7 @@ export class TreeBuilder {
   parseDocument(input: string, doc: number, options: ParseOptions): void {
     this.resetState(options);
     this.docHandle = doc;
-    this.setMeta(doc, NS_HTML, 0, '#document', false);
+    this.setMeta(doc, NS_HTML, 0, "#document", false);
     this.tok.reset(input);
     this.run();
   }
@@ -540,7 +540,7 @@ export class TreeBuilder {
   ): void {
     this.resetState(options);
     this.documentMode = documentMode;
-    this.setMeta(root, NS_HTML, T.T_HTML, 'html', false);
+    this.setMeta(root, NS_HTML, T.T_HTML, "html", false);
     this.setContextMeta(context, contextName, contextNs, contextEncoding);
     this.fragmentContext = context;
     this.tok.reset(input);
@@ -578,20 +578,20 @@ export class TreeBuilder {
     let tag = 0;
     let ip = false;
     if (ns === NS_MATHML) {
-      if (name === 'mi') tag = T.F_MI;
-      else if (name === 'mo') tag = T.F_MO;
-      else if (name === 'mn') tag = T.F_MN;
-      else if (name === 'ms') tag = T.F_MS;
-      else if (name === 'mtext') tag = T.F_MTEXT;
-      else if (name === 'annotation-xml') {
+      if (name === "mi") tag = T.F_MI;
+      else if (name === "mo") tag = T.F_MO;
+      else if (name === "mn") tag = T.F_MN;
+      else if (name === "ms") tag = T.F_MS;
+      else if (name === "mtext") tag = T.F_MTEXT;
+      else if (name === "annotation-xml") {
         tag = T.F_ANNOTATION_XML;
         const e = asciiLowercase(encoding);
-        ip = e === 'text/html' || e === 'application/xhtml+xml';
+        ip = e === "text/html" || e === "application/xhtml+xml";
       }
     } else if (ns === NS_SVG) {
-      if (name === 'foreignObject') tag = T.F_FOREIGNOBJECT;
-      else if (name === 'desc') tag = T.F_DESC;
-      else if (name === 'title') tag = T.F_SVG_TITLE;
+      if (name === "foreignObject") tag = T.F_FOREIGNOBJECT;
+      else if (name === "desc") tag = T.F_DESC;
+      else if (name === "title") tag = T.F_SVG_TITLE;
       ip = tag !== 0;
     }
     this.hTag[h] = tag;
@@ -636,8 +636,8 @@ export class TreeBuilder {
       this.hContents = new Int32Array(512);
     }
     tok.release();
-    this.chars = '';
-    this.pendingTableText = '';
+    this.chars = "";
+    this.pendingTableText = "";
   }
 
   /** https://html.spec.whatwg.org/#tree-construction-dispatcher */
@@ -1046,7 +1046,7 @@ export class TreeBuilder {
       this.fragmentContext < 0 &&
       !this.parsingTemplateContents()
     ) {
-      if ((props[tag] & B_LISTED) === 0 || !withAttrs || !this.tokenHasAttr('form')) this.sink.associateForm(h, form);
+      if ((props[tag] & B_LISTED) === 0 || !withAttrs || !this.tokenHasAttr("form")) this.sink.associateForm(h, form);
     }
   }
 
@@ -1139,14 +1139,14 @@ export class TreeBuilder {
     names.length = 0;
     values.length = 0;
     nss.length = 0;
-    let encoding = '';
+    let encoding = "";
     for (let i = 0; i < tok.attrCount; i++) {
       let an = tok.attrNames[i];
       const av = tok.attrValues[i];
       let ans = ANS_NONE;
       if (ns === NS_MATHML) {
-        if (an === 'definitionurl') an = 'definitionURL';
-        else if (an === 'encoding') encoding = av;
+        if (an === "definitionurl") an = "definitionURL";
+        else if (an === "encoding") encoding = av;
       } else if (ns === NS_SVG) {
         const fixed = svgAttrMap.get(an);
         if (fixed !== undefined) an = fixed;
@@ -1154,24 +1154,24 @@ export class TreeBuilder {
       // https://html.spec.whatwg.org/#adjust-foreign-attributes
       if (an.charCodeAt(0) === 120) {
         if (
-          an === 'xlink:actuate' ||
-          an === 'xlink:arcrole' ||
-          an === 'xlink:href' ||
-          an === 'xlink:role' ||
-          an === 'xlink:show' ||
-          an === 'xlink:title' ||
-          an === 'xlink:type'
+          an === "xlink:actuate" ||
+          an === "xlink:arcrole" ||
+          an === "xlink:href" ||
+          an === "xlink:role" ||
+          an === "xlink:show" ||
+          an === "xlink:title" ||
+          an === "xlink:type"
         ) {
           ans = ANS_XLINK;
           an = an.slice(6);
-        } else if (an === 'xml:lang' || an === 'xml:space') {
+        } else if (an === "xml:lang" || an === "xml:space") {
           ans = ANS_XML;
           an = an.slice(4);
-        } else if (an === 'xmlns') {
+        } else if (an === "xmlns") {
           ans = ANS_XMLNS;
-        } else if (an === 'xmlns:xlink') {
+        } else if (an === "xmlns:xlink") {
           ans = ANS_XMLNS;
-          an = 'xlink';
+          an = "xlink";
         }
       }
       names.push(an);
@@ -1461,7 +1461,7 @@ export class TreeBuilder {
         this.insertComment(this.docHandle);
         return;
       case TK_DOCTYPE: {
-        this.sink.insertDoctype(this.docHandle, tok.hasName ? tok.name : '', tok.publicId, tok.systemId);
+        this.sink.insertDoctype(this.docHandle, tok.hasName ? tok.name : "", tok.publicId, tok.systemId);
         if (!this.iframeSrcdoc) {
           const m = this.doctypeMode();
           if (m !== MODE_NO_QUIRKS) this.setDocumentMode(m);
@@ -1482,14 +1482,14 @@ export class TreeBuilder {
 
   private doctypeMode(): number {
     const tok = this.tok;
-    if (tok.forceQuirks || !tok.hasName || tok.name !== 'html') return MODE_QUIRKS;
-    const pub = tok.hasPublicId ? asciiLowercase(tok.publicId) : '';
-    const sys = tok.hasSystemId ? asciiLowercase(tok.systemId) : '';
+    if (tok.forceQuirks || !tok.hasName || tok.name !== "html") return MODE_QUIRKS;
+    const pub = tok.hasPublicId ? asciiLowercase(tok.publicId) : "";
+    const sys = tok.hasSystemId ? asciiLowercase(tok.systemId) : "";
     if (tok.hasPublicId) {
       if (
-        pub === '-//w3o//dtd w3 html strict 3.0//en//' ||
-        pub === '-/w3c/dtd html 4.0 transitional/en' ||
-        pub === 'html'
+        pub === "-//w3o//dtd w3 html strict 3.0//en//" ||
+        pub === "-/w3c/dtd html 4.0 transitional/en" ||
+        pub === "html"
       ) {
         return MODE_QUIRKS;
       }
@@ -1497,15 +1497,15 @@ export class TreeBuilder {
         if (pub.startsWith(QUIRKS_PUBLIC_PREFIXES[i])) return MODE_QUIRKS;
       }
     }
-    if (tok.hasSystemId && sys === 'http://www.ibm.com/data/dtd/v11/ibmxhtml1-transitional.dtd') return MODE_QUIRKS;
+    if (tok.hasSystemId && sys === "http://www.ibm.com/data/dtd/v11/ibmxhtml1-transitional.dtd") return MODE_QUIRKS;
     if (tok.hasPublicId) {
       const html401 =
-        pub.startsWith('-//w3c//dtd html 4.01 frameset//') || pub.startsWith('-//w3c//dtd html 4.01 transitional//');
-      const sysMissingOrEmpty = !tok.hasSystemId || sys === '';
+        pub.startsWith("-//w3c//dtd html 4.01 frameset//") || pub.startsWith("-//w3c//dtd html 4.01 transitional//");
+      const sysMissingOrEmpty = !tok.hasSystemId || sys === "";
       if (sysMissingOrEmpty && html401) return MODE_QUIRKS;
       if (
-        pub.startsWith('-//w3c//dtd xhtml 1.0 frameset//') ||
-        pub.startsWith('-//w3c//dtd xhtml 1.0 transitional//')
+        pub.startsWith("-//w3c//dtd xhtml 1.0 frameset//") ||
+        pub.startsWith("-//w3c//dtd xhtml 1.0 transitional//")
       ) {
         return MODE_LIMITED_QUIRKS;
       }
@@ -1541,7 +1541,7 @@ export class TreeBuilder {
     // is reprocessed.
     this.locParent = this.docHandle;
     this.locRef = -1;
-    const h = this.createHtmlElement('html', T.T_HTML, fromToken);
+    const h = this.createHtmlElement("html", T.T_HTML, fromToken);
     this.sink.insert(this.docHandle, -1, h);
     this.stack.push(h);
     this.mode = M_BEFORE_HEAD;
@@ -1578,7 +1578,7 @@ export class TreeBuilder {
         break;
       }
     }
-    this.headElement = this.insertHtmlElementNamed('head', T.T_HEAD);
+    this.headElement = this.insertHtmlElementNamed("head", T.T_HEAD);
     this.mode = M_IN_HEAD;
     this.reprocess = true;
   }
@@ -1672,22 +1672,22 @@ export class TreeBuilder {
     this.templateModes.push(M_IN_TEMPLATE);
     const host = this.currentNode();
     const hostIsRoot = host === this.stack[0];
-    const mode = this.allowDSD && !hostIsRoot ? this.tokenAttr('shadowrootmode') : null;
-    const lowerMode = mode === null ? '' : asciiLowercase(mode);
-    if (lowerMode === 'open' || lowerMode === 'closed') {
+    const mode = this.allowDSD && !hostIsRoot ? this.tokenAttr("shadowrootmode") : null;
+    const lowerMode = mode === null ? "" : asciiLowercase(mode);
+    if (lowerMode === "open" || lowerMode === "closed") {
       this.appropriatePlace(-1);
       const shadow = this.sink.attachDeclarativeShadowRoot(
         host,
         lowerMode,
-        this.tokenHasAttr('shadowrootdelegatesfocus'),
-        this.tokenHasAttr('shadowrootserializable'),
-        asciiLowercase(this.tokenAttr('shadowrootslotassignment') ?? '') === 'manual' ? 'manual' : 'named',
-        this.tokenHasAttr('shadowrootclonable'),
+        this.tokenHasAttr("shadowrootdelegatesfocus"),
+        this.tokenHasAttr("shadowrootserializable"),
+        asciiLowercase(this.tokenAttr("shadowrootslotassignment") ?? "") === "manual" ? "manual" : "named",
+        this.tokenHasAttr("shadowrootclonable"),
       );
       if (shadow >= 0) {
         // The template element is created but not inserted; its contents are the shadow root.
         const h = this.createHtmlElement(this.tok.name, T.T_TEMPLATE, true);
-        this.recordElement(shadow, NS_HTML, 0, '#shadow-root');
+        this.recordElement(shadow, NS_HTML, 0, "#shadow-root");
         this.hContents[h] = shadow;
         this.stack.push(h);
         return;
@@ -1815,7 +1815,7 @@ export class TreeBuilder {
         }
         break;
     }
-    this.insertHtmlElementNamed('body', T.T_BODY);
+    this.insertHtmlElementNamed("body", T.T_BODY);
     this.framesetOk = true;
     this.mode = M_IN_BODY;
     this.reprocess = true;
@@ -2044,8 +2044,8 @@ export class TreeBuilder {
         if (this.inScope(T.T_SELECT, 0)) this.popUntil(T.T_SELECT);
         this.reconstructFormatting();
         this.insertVoidHtmlElement();
-        const type = this.tokenAttr('type');
-        if (type === null || asciiLowercase(type) !== 'hidden') this.framesetOk = false;
+        const type = this.tokenAttr("type");
+        if (type === null || asciiLowercase(type) !== "hidden") this.framesetOk = false;
         return;
       }
       case T.T_PARAM:
@@ -2060,7 +2060,7 @@ export class TreeBuilder {
         this.framesetOk = false;
         return;
       case T.T_IMAGE:
-        tok.name = 'img';
+        tok.name = "img";
         tok.tagId = T.T_IMG;
         this.reprocess = true;
         return;
@@ -2229,7 +2229,7 @@ export class TreeBuilder {
         }
         return;
       case T.T_P:
-        if (!this.inScope(T.T_P, B_BUTTON_SCOPE)) this.insertHtmlElementNamed('p', T.T_P);
+        if (!this.inScope(T.T_P, B_BUTTON_SCOPE)) this.insertHtmlElementNamed("p", T.T_P);
         this.closePElement();
         return;
       case T.T_LI:
@@ -2377,7 +2377,7 @@ export class TreeBuilder {
             t === T.T_THEAD ||
             t === T.T_TR
           ) {
-            this.pendingTableText = '';
+            this.pendingTableText = "";
             this.pendingTableNonWs = false;
             this.originalMode = this.mode;
             this.mode = M_IN_TABLE_TEXT;
@@ -2408,7 +2408,7 @@ export class TreeBuilder {
             return;
           case T.T_COL:
             this.clearStackBackTo(T.T_TABLE, T.T_TABLE, T.T_TABLE);
-            this.insertHtmlElementNamed('colgroup', T.T_COLGROUP);
+            this.insertHtmlElementNamed("colgroup", T.T_COLGROUP);
             this.mode = M_IN_COLUMN_GROUP;
             this.reprocess = true;
             return;
@@ -2423,7 +2423,7 @@ export class TreeBuilder {
           case T.T_TH:
           case T.T_TR:
             this.clearStackBackTo(T.T_TABLE, T.T_TABLE, T.T_TABLE);
-            this.insertHtmlElementNamed('tbody', T.T_TBODY);
+            this.insertHtmlElementNamed("tbody", T.T_TBODY);
             this.mode = M_IN_TABLE_BODY;
             this.reprocess = true;
             return;
@@ -2439,8 +2439,8 @@ export class TreeBuilder {
             this.inHead();
             return;
           case T.T_INPUT: {
-            const type = this.tokenAttr('type');
-            if (type === null || asciiLowercase(type) !== 'hidden') break;
+            const type = this.tokenAttr("type");
+            if (type === null || asciiLowercase(type) !== "hidden") break;
             this.insertVoidHtmlElement();
             return;
           }
@@ -2499,7 +2499,7 @@ export class TreeBuilder {
       return;
     }
     const pending = this.pendingTableText;
-    this.pendingTableText = '';
+    this.pendingTableText = "";
     if (pending.length !== 0) {
       if (this.pendingTableNonWs) {
         // Reprocess using the "anything else" entry of "in table": foster parented body text.
@@ -2633,7 +2633,7 @@ export class TreeBuilder {
       }
       if (id === T.T_TH || id === T.T_TD) {
         this.clearStackBackTo(T.T_TBODY, T.T_TFOOT, T.T_THEAD);
-        this.insertHtmlElementNamed('tr', T.T_TR);
+        this.insertHtmlElementNamed("tr", T.T_TR);
         this.mode = M_IN_ROW;
         this.reprocess = true;
         return;
@@ -2976,7 +2976,7 @@ export class TreeBuilder {
   /** Insert only the whitespace characters of the token (others are parse errors, ignored). */
   private insertWsOnly(): void {
     const s = this.restChars();
-    let ws = '';
+    let ws = "";
     let all = true;
     for (let i = 0; i < s.length; i++) {
       if (!isAsciiWhitespace(s.charCodeAt(i))) {
@@ -3057,7 +3057,7 @@ export class TreeBuilder {
       case TK_CHARS: {
         // Whitespace: "in body" rules; anything else ignored.
         const s = this.restChars();
-        let ws = '';
+        let ws = "";
         for (let i = 0; i < s.length; i++) if (isAsciiWhitespace(s.charCodeAt(i))) ws += s[i];
         if (ws.length !== 0) this.bodyChars(ws);
         return;
@@ -3078,7 +3078,7 @@ export class TreeBuilder {
     switch (this.ttype) {
       case TK_CHARS: {
         let s = this.restChars();
-        if (this.charsHasNull) s = s.replaceAll('\0', '�');
+        if (this.charsHasNull) s = s.replaceAll("\0", "�");
         this.insertChars(s);
         if (this.framesetOk && hasNonWsNonNull(this.restChars())) this.framesetOk = false;
         return;
@@ -3093,7 +3093,7 @@ export class TreeBuilder {
         const id = tok.tagId;
         let breakout = (props[id] & B_FOREIGN_BREAKOUT) !== 0;
         if (!breakout && id === T.T_FONT) {
-          breakout = this.tokenHasAttr('color') || this.tokenHasAttr('face') || this.tokenHasAttr('size');
+          breakout = this.tokenHasAttr("color") || this.tokenHasAttr("face") || this.tokenHasAttr("size");
         }
         if (breakout) {
           this.popToHtmlOrIntegrationPoint();
@@ -3116,7 +3116,7 @@ export class TreeBuilder {
         const stack = this.stack;
         let i = stack.length - 1;
         let node = stack[i];
-        if (id === T.T_SCRIPT && this.hNs[node] === NS_SVG && this.hName[node] === 'script') {
+        if (id === T.T_SCRIPT && this.hNs[node] === NS_SVG && this.hName[node] === "script") {
           this.pop();
           return;
         }

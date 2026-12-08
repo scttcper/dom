@@ -12,8 +12,8 @@
  *   HTML — document.cookie: https://html.spec.whatwg.org/#dom-document-cookie
  *   Selection API — removeAllRanges: https://w3c.github.io/selection-api/#dom-selection-removeallranges
  */
-import { afterEach, beforeEach, describe, expect, test } from 'vitest';
-import { createWindow, type Window } from '@ctrl/dom';
+import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { createWindow, type Window } from "@ctrl/dom";
 import {
   VirtualClock,
   installClock,
@@ -22,7 +22,7 @@ import {
   testHooks,
   yieldZeroDelay,
   type InstalledClock,
-} from '@ctrl/dom/internal';
+} from "@ctrl/dom/internal";
 
 // biome-ignore lint: untyped DOM surface in tests
 type Any = any;
@@ -35,7 +35,7 @@ let timers: { setTimeout: (fn: () => void, ms: number) => unknown };
 const turn = () => new Promise<void>((resolve) => setImmediate(resolve));
 
 beforeEach(() => {
-  window = createWindow({ url: 'http://localhost:3000/start?x=1' });
+  window = createWindow({ url: "http://localhost:3000/start?x=1" });
   document = window.document;
   // The file's globals: its timers are on a clock of its own, as under the environments.
   const global = { Date, performance } as unknown as Record<PropertyKey, unknown>;
@@ -48,14 +48,14 @@ afterEach(() => {
   window.close();
 });
 
-describe('resetWindowBetweenFiles — what belongs to one test file', () => {
+describe("resetWindowBetweenFiles — what belongs to one test file", () => {
   test("the body's children, the attributes of <body> and <html>, focus and the selection — https://html.spec.whatwg.org/#focus-fixup-rule", () => {
-    document.body.innerHTML = '<main><input id=field><p id=text>some text</p></main>';
-    document.body.setAttribute('class', 'modal-open');
-    document.documentElement.setAttribute('data-theme', 'dark');
-    document.getElementById('field').focus();
-    window.getSelection().selectAllChildren(document.getElementById('text'));
-    expect(document.activeElement.id).toBe('field');
+    document.body.innerHTML = "<main><input id=field><p id=text>some text</p></main>";
+    document.body.setAttribute("class", "modal-open");
+    document.documentElement.setAttribute("data-theme", "dark");
+    document.getElementById("field").focus();
+    window.getSelection().selectAllChildren(document.getElementById("text"));
+    expect(document.activeElement.id).toBe("field");
     expect(window.getSelection().rangeCount).toBe(1);
 
     resetWindowBetweenFiles(window);
@@ -67,12 +67,12 @@ describe('resetWindowBetweenFiles — what belongs to one test file', () => {
     expect(window.getSelection().rangeCount).toBe(0);
   });
 
-  test('pending timers, animation frames and idle callbacks never run — https://html.spec.whatwg.org/#timers', async () => {
+  test("pending timers, animation frames and idle callbacks never run — https://html.spec.whatwg.org/#timers", async () => {
     const ran: string[] = [];
-    timers.setTimeout(() => ran.push('clock timer'), 1);
-    window.setTimeout(() => ran.push('window timer'), 1);
-    window.requestAnimationFrame(() => ran.push('frame'));
-    window.requestIdleCallback(() => ran.push('idle'));
+    timers.setTimeout(() => ran.push("clock timer"), 1);
+    window.setTimeout(() => ran.push("window timer"), 1);
+    window.requestAnimationFrame(() => ran.push("frame"));
+    window.requestIdleCallback(() => ran.push("idle"));
 
     resetWindowBetweenFiles(window);
     for (let i = 0; i < 6; i++) await turn();
@@ -84,53 +84,53 @@ describe('resetWindowBetweenFiles — what belongs to one test file', () => {
     expect(ran).toEqual([]);
   });
 
-  test('localStorage, sessionStorage and cookies — https://html.spec.whatwg.org/#webstorage', () => {
-    window.localStorage.setItem('token', 'a');
-    window.sessionStorage.setItem('step', '2');
-    document.cookie = 'seen=1';
+  test("localStorage, sessionStorage and cookies — https://html.spec.whatwg.org/#webstorage", () => {
+    window.localStorage.setItem("token", "a");
+    window.sessionStorage.setItem("step", "2");
+    document.cookie = "seen=1";
 
     resetWindowBetweenFiles(window);
 
     expect(window.localStorage.length).toBe(0);
     expect(window.sessionStorage.length).toBe(0);
-    expect(document.cookie).toBe('');
+    expect(document.cookie).toBe("");
   });
 
-  test('the URL and session history go back to where the first file started — https://html.spec.whatwg.org/#the-history-interface', () => {
+  test("the URL and session history go back to where the first file started — https://html.spec.whatwg.org/#the-history-interface", () => {
     // The first file's start: the URL the reset remembers.
     resetWindowBetweenFiles(window);
-    window.history.pushState({ page: 2 }, '', '/checkout?step=2#pay');
-    window.history.pushState({ page: 3 }, '', '/done');
+    window.history.pushState({ page: 2 }, "", "/checkout?step=2#pay");
+    window.history.pushState({ page: 3 }, "", "/done");
     expect(window.history.length).toBe(3);
 
     resetWindowBetweenFiles(window);
 
-    expect(window.location.href).toBe('http://localhost:3000/start?x=1');
-    expect(document.URL).toBe('http://localhost:3000/start?x=1');
+    expect(window.location.href).toBe("http://localhost:3000/start?x=1");
+    expect(document.URL).toBe("http://localhost:3000/start?x=1");
     expect(window.history.length).toBe(1);
     expect(window.history.state).toBeNull();
   });
 
-  test('<head>, listeners on the window and document, and properties put on them stay: modules that stay loaded may hold them', () => {
-    const style = document.head.appendChild(document.createElement('style'));
+  test("<head>, listeners on the window and document, and properties put on them stay: modules that stay loaded may hold them", () => {
+    const style = document.head.appendChild(document.createElement("style"));
     const calls: string[] = [];
-    document.addEventListener('keydown', () => calls.push('document'));
-    window.addEventListener('resize', () => calls.push('window'));
+    document.addEventListener("keydown", () => calls.push("document"));
+    window.addEventListener("resize", () => calls.push("window"));
     document.__marker = true;
-    window.__marker = 'window';
+    window.__marker = "window";
 
     resetWindowBetweenFiles(window);
 
     expect(style.parentNode).toBe(document.head);
-    document.dispatchEvent(new window.KeyboardEvent('keydown'));
-    window.dispatchEvent(new window.Event('resize'));
-    expect(calls).toEqual(['document', 'window']);
+    document.dispatchEvent(new window.KeyboardEvent("keydown"));
+    window.dispatchEvent(new window.Event("resize"));
+    expect(calls).toEqual(["document", "window"]);
     expect(document.__marker).toBe(true);
-    expect(window.__marker).toBe('window');
+    expect(window.__marker).toBe("window");
   });
 });
 
-describe('resetWindowBetweenFiles: a 0 ms wait (yieldZeroDelay) the last file left — https://html.spec.whatwg.org/multipage/timers-and-user-prompts.html#timers', () => {
+describe("resetWindowBetweenFiles: a 0 ms wait (yieldZeroDelay) the last file left — https://html.spec.whatwg.org/multipage/timers-and-user-prompts.html#timers", () => {
   /** Busy-waits `ms` of real time. */
   const stall = (ms: number) => {
     const end = performance.now() + ms;
@@ -142,7 +142,7 @@ describe('resetWindowBetweenFiles: a 0 ms wait (yieldZeroDelay) the last file le
     await new Promise<void>((resolve) => timers.setTimeout(resolve, 1));
   };
 
-  test('never ends when the reset comes before its first step, as its 0 ms timer would never have run', async () => {
+  test("never ends when the reset comes before its first step, as its 0 ms timer would never have run", async () => {
     let ended = false;
     yieldZeroDelay(() => (ended = true));
     resetWindowBetweenFiles(window);
@@ -163,7 +163,7 @@ describe('resetWindowBetweenFiles: a 0 ms wait (yieldZeroDelay) the last file le
     expect(ended).toBe(false);
   });
 
-  test('never ends when the reset comes while it is out on the real turn taken after 1 ms without one', async () => {
+  test("never ends when the reset comes while it is out on the real turn taken after 1 ms without one", async () => {
     let ended = false;
     let turnsQueued = -1;
     // Over 1 ms since the last event-loop turn the clock saw: the wait's first step takes a turn.
@@ -183,22 +183,22 @@ describe('resetWindowBetweenFiles: a 0 ms wait (yieldZeroDelay) the last file le
 });
 
 describe("registerTestHooks — a testing library's hooks, for the runner's setup file to call", () => {
-  test('hooks are kept per library for the current window; registering again adds to and replaces them', () => {
+  test("hooks are kept per library for the current window; registering again adds to and replaces them", () => {
     const first = () => {};
     const second = () => {};
     const enter = () => {};
     expect(testHooks()).toEqual([]);
-    registerTestHooks('react', { afterEach: first });
-    registerTestHooks('react', { beforeAll: enter });
-    registerTestHooks('other', { afterEach: second });
+    registerTestHooks("react", { afterEach: first });
+    registerTestHooks("react", { beforeAll: enter });
+    registerTestHooks("other", { afterEach: second });
     expect(testHooks()).toEqual([{ afterEach: first, beforeAll: enter }, { afterEach: second }]);
     // A fresh instance of the library, after a module reset.
-    registerTestHooks('react', { afterEach: second });
+    registerTestHooks("react", { afterEach: second });
     expect(testHooks()[0]).toEqual({ afterEach: second, beforeAll: enter });
   });
 
-  test('a window made for another file starts without them', () => {
-    registerTestHooks('react', { afterEach() {} });
+  test("a window made for another file starts without them", () => {
+    registerTestHooks("react", { afterEach() {} });
     const other = createWindow();
     expect(testHooks()).toEqual([]);
     other.close();
@@ -206,18 +206,18 @@ describe("registerTestHooks — a testing library's hooks, for the runner's setu
 
   test("resetWindowBetweenFiles runs every library's fileEnd, and one that throws does not stop the reset", () => {
     const ended: string[] = [];
-    registerTestHooks('react', {
+    registerTestHooks("react", {
       fileEnd() {
-        ended.push('react');
-        throw new Error('unmount failed');
+        ended.push("react");
+        throw new Error("unmount failed");
       },
     });
-    registerTestHooks('other', { fileEnd: () => void ended.push('other') });
-    document.body.innerHTML = '<p>left</p>';
+    registerTestHooks("other", { fileEnd: () => void ended.push("other") });
+    document.body.innerHTML = "<p>left</p>";
 
     resetWindowBetweenFiles(window);
 
-    expect(ended).toEqual(['react', 'other']);
+    expect(ended).toEqual(["react", "other"]);
     expect(document.body.childNodes.length).toBe(0);
   });
 });

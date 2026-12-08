@@ -22,19 +22,19 @@ import {
   F_HAS_SHADOW,
   F_SHADOW_ROOT,
   HTML_NS,
-} from '../nodes/constants.ts';
-import type { NodeImpl } from '../nodes/NodeImpl.ts';
-import type { Document } from '../nodes/Document.ts';
-import type { Element } from '../nodes/Element.ts';
-import type { Event } from '../events/Event.ts';
-import { T } from '../nodes/tags.ts';
-import { assignedSlotForEventPath } from '../nodes/slots.ts';
-import { setPostDispatchHook } from '../events/dispatch.ts';
-import { contentAttr } from './reflect.ts';
-import { fireToggleEvent, queueToggleTask, type ToggleTask } from './events.ts';
-import { targetPopover } from './invokers.ts';
-import { isShadowIncludingInclusiveAncestor } from './shared.ts';
-import { $focused, $host, $impl, $styleVersion, $window } from '../keys.ts';
+} from "../nodes/constants.ts";
+import type { NodeImpl } from "../nodes/NodeImpl.ts";
+import type { Document } from "../nodes/Document.ts";
+import type { Element } from "../nodes/Element.ts";
+import type { Event } from "../events/Event.ts";
+import { T } from "../nodes/tags.ts";
+import { assignedSlotForEventPath } from "../nodes/slots.ts";
+import { setPostDispatchHook } from "../events/dispatch.ts";
+import { contentAttr } from "./reflect.ts";
+import { fireToggleEvent, queueToggleTask, type ToggleTask } from "./events.ts";
+import { targetPopover } from "./invokers.ts";
+import { isShadowIncludingInclusiveAncestor } from "./shared.ts";
+import { $focused, $host, $impl, $styleVersion, $window } from "../keys.ts";
 
 /** https://html.spec.whatwg.org/#close-watcher */
 export interface CloseWatcher {
@@ -237,7 +237,7 @@ export function isFullyActive(doc: Document): boolean {
 /** https://html.spec.whatwg.org/#establish-a-close-watcher */
 export function establishCloseWatcher(
   doc: Document,
-  cancelAction: CloseWatcher['cancelAction'],
+  cancelAction: CloseWatcher["cancelAction"],
   closeAction: () => void,
   getEnabledState: () => boolean,
 ): CloseWatcher {
@@ -313,16 +313,16 @@ export const P_HINT = 3;
 /** https://html.spec.whatwg.org/#attr-popover state. */
 export function popoverState(el: NodeImpl): number {
   if (el.ns !== HTML_NS || el.type !== ELEMENT_NODE) return P_NONE;
-  const v = contentAttr(el, 'popover');
+  const v = contentAttr(el, "popover");
   return v === null ? P_NONE : popoverKeyword(v);
 }
 
 function popoverKeyword(v: string): number {
   switch (v.toLowerCase()) {
-    case '':
-    case 'auto':
+    case "":
+    case "auto":
       return P_AUTO;
-    case 'hint':
+    case "hint":
       return P_HINT;
   }
   return P_MANUAL;
@@ -385,7 +385,7 @@ export function checkPopoverValidity(
   if (popoverState(el) === P_NONE && el !== hidingAfterAttributeRemoval) {
     throw new DOMException(
       "Not supported on elements that do not have a valid value for the 'popover' attribute.",
-      'NotSupportedError',
+      "NotSupportedError",
     );
   }
   // 2.
@@ -399,7 +399,7 @@ export function checkPopoverValidity(
   ) {
     throw new DOMException(
       "Invalid on popover elements which aren't connected, or are modal dialogs.",
-      'InvalidStateError',
+      "InvalidStateError",
     );
   }
   return true;
@@ -426,7 +426,7 @@ function queuePopoverToggle(el: NodeImpl, oldState: string, newState: string, so
   const tracker = queueToggleTask(el, r.toggleTracker, oldState, (initial) => {
     fireToggleEvent(
       el.node as Element,
-      'toggle',
+      "toggle",
       initial,
       newState,
       false,
@@ -539,7 +539,7 @@ export function showPopover(el: NodeImpl, throwExceptions: boolean, source: Node
   const s = state(doc);
   // 2.
   if (s.showingPopover || s.hidingPopoverNestingCount !== 0) {
-    if (throwExceptions) throw new DOMException('A popover is already being shown or hidden.', 'InvalidStateError');
+    if (throwExceptions) throw new DOMException("A popover is already being shown or hidden.", "InvalidStateError");
     return;
   }
   // 3-4.
@@ -553,9 +553,9 @@ export function showPopover(el: NodeImpl, throwExceptions: boolean, source: Node
   if (
     !fireToggleEvent(
       el.node as Element,
-      'beforetoggle',
-      'closed',
-      'open',
+      "beforetoggle",
+      "closed",
+      "open",
       true,
       source === null ? null : (source.node as Element),
     )
@@ -593,7 +593,7 @@ export function showPopover(el: NodeImpl, throwExceptions: boolean, source: Node
     if (originalType !== popoverState(el)) {
       cleanupShowingSteps();
       if (throwExceptions)
-        throw new DOMException('The popover attribute changed while showing the popover.', 'InvalidStateError');
+        throw new DOMException("The popover attribute changed while showing the popover.", "InvalidStateError");
       return;
     }
     // 15.6-15.7.
@@ -638,7 +638,7 @@ export function showPopover(el: NodeImpl, throwExceptions: boolean, source: Node
   if (shouldRestoreFocus && popoverState(el) !== P_NONE) setPreviouslyFocused(el, originallyFocusedElement);
   // 25-26.
   cleanupShowingSteps();
-  queuePopoverToggle(el, 'closed', 'open', source);
+  queuePopoverToggle(el, "closed", "open", source);
 }
 
 /** https://html.spec.whatwg.org/#hide-popover-algorithm */
@@ -683,9 +683,9 @@ export function hidePopover(
     if (fireEvents) {
       fireToggleEvent(
         el.node as Element,
-        'beforetoggle',
-        'open',
-        'closed',
+        "beforetoggle",
+        "open",
+        "closed",
         false,
         source === null ? null : (source.node as Element),
       );
@@ -698,7 +698,7 @@ export function hidePopover(
     r.showing = false;
     if (el === s.hintStackParent || lastShowingPopover(doc, P_HINT) === null) s.hintStackParent = null;
     // 18.
-    if (fireEvents) queuePopoverToggle(el, 'open', 'closed', source);
+    if (fireEvents) queuePopoverToggle(el, "open", "closed", source);
     // 19-20.
     const previouslyFocusedElement = getPreviouslyFocused(el);
     if (previouslyFocusedElement !== null) {
@@ -728,7 +728,7 @@ function popoverFocusingSteps(el: NodeImpl): void {
     return;
   }
   // 3-5.
-  const control = contentAttr(el, 'autofocus') !== null ? el : (autofocusDelegateHook?.(el) ?? null);
+  const control = contentAttr(el, "autofocus") !== null ? el : (autofocusDelegateHook?.(el) ?? null);
   if (control === null) return;
   // 6.
   focusHook?.(control);
@@ -852,7 +852,7 @@ function lightDismissOpenPopovers(doc: Document, s: TopLayerState, target: NodeI
   if (topmostAutoOrHintPopover(doc) === null) return;
   // 5-6.
   const ancestor = topmostClickedPopover(target);
-  if (matchesLightDismissTarget(s, 'popoverPointerdownTarget', type, ancestor))
+  if (matchesLightDismissTarget(s, "popoverPointerdownTarget", type, ancestor))
     hidePopoversUntil(doc, ancestor, false, true);
 }
 
@@ -864,15 +864,15 @@ function lightDismissOpenPopovers(doc: Document, s: TopLayerState, target: NodeI
  */
 function postDispatch(event: Event, target: unknown): void {
   const type = event.type;
-  if (type !== 'pointerdown' && type !== 'pointerup' && type !== 'keydown') return;
+  if (type !== "pointerdown" && type !== "pointerup" && type !== "keydown") return;
   const impl = (target as { [$impl]?: NodeImpl } | null)?.[$impl];
   if (impl === undefined) return;
   const doc = impl.doc;
   const s = states.get(doc);
   if (s === undefined) return;
-  if (type === 'keydown') {
+  if (type === "keydown") {
     // https://html.spec.whatwg.org/#close-requests: a canceled keydown is not a close request.
-    if ((event as unknown as { key?: string }).key !== 'Escape' || event.defaultPrevented) return;
+    if ((event as unknown as { key?: string }).key !== "Escape" || event.defaultPrevented) return;
     if (!isFullyActive(doc)) return;
     processCloseWatchers(doc);
     return;
@@ -887,11 +887,11 @@ function postDispatch(event: Event, target: unknown): void {
 /** Compare the endpoints of a light-dismiss gesture without retaining a removed overlay. */
 export function matchesLightDismissTarget(
   s: TopLayerState,
-  key: 'dialogPointerdownTarget' | 'popoverPointerdownTarget',
+  key: "dialogPointerdownTarget" | "popoverPointerdownTarget",
   type: string,
   ancestor: NodeImpl | null,
 ): boolean {
-  if (type === 'pointerdown') {
+  if (type === "pointerdown") {
     s[key] = ancestor === null ? null : new WeakRef(ancestor);
     return false;
   }

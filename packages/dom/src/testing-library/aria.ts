@@ -4,8 +4,8 @@
 // It reproduces the exact libraries @testing-library/dom@10.4.2 uses (aria-query 5.3.0
 // element roles, dom-accessibility-api 0.5.16 names/descriptions).
 
-import { getComputedStyleOverride, type NodeImpl } from '@ctrl/dom/internal';
-import { roleSupportsProp, type GetComputedStyle } from '@ctrl/dom/aria';
+import { getComputedStyleOverride, type NodeImpl } from "@ctrl/dom/internal";
+import { roleSupportsProp, type GetComputedStyle } from "@ctrl/dom/aria";
 import {
   implicitRole as ariaImplicitRole,
   tlRoleMatcher,
@@ -16,7 +16,7 @@ import {
   isInaccessibleImpl,
   isSubtreeInaccessibleImpl,
   isInaccessibleWithStyle,
-} from '@ctrl/dom/aria/internal';
+} from "@ctrl/dom/aria/internal";
 
 const PSEUDO_OPTIONS = { computedStyleSupportsPseudoElements: true };
 
@@ -43,13 +43,13 @@ export const aria = {
   /** First implicit ARIA role (aria-query 5.3.0 `elementRoles` semantics), or null. */
   implicitRole(el: NodeImpl): string | null {
     const r = ariaImplicitRole(el);
-    return r === '' ? null : r;
+    return r === "" ? null : r;
   },
   /** Testing Library's role filter (explicit first token / any token with queryFallbacks / implicit). */
   roleMatcher: tlRoleMatcher,
   /** `roles.get(role)?.props[prop] !== undefined` (aria-query 5.3.0). */
   roleSupportsProp(role: unknown, prop: string): boolean {
-    return typeof role === 'string' && roleSupportsProp(role, prop);
+    return typeof role === "string" && roleSupportsProp(role, prop);
   },
   /** `gcs`: `styleOverride(el)` (or null), checked once by the caller. */
   computeAccessibleName(
@@ -69,7 +69,7 @@ export const aria = {
   },
   /** Called for names that cannot match "". Null leaves the full accessible-name check to the caller. */
   precheckName(el: NodeImpl, name: unknown, match: (name: string, node: unknown) => boolean): boolean | null {
-    if (typeof name === 'string') {
+    if (typeof name === "string") {
       // With no labelledby reference, the name is either the label or "" (hidden or prohibited).
       // A matching label still needs the normal visibility and accessible-name checks.
       const labelMayMatch = directAriaLabelMayMatch(el, name);

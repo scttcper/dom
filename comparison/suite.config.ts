@@ -6,11 +6,11 @@
 //   COMPARE_EXEC_ARGV="--cpu-prof --cpu-prof-dir=/tmp/p"   extra Node flags for every worker
 //                              (whitespace separated; for profiling and experiments)
 
-import { fileURLToPath } from 'node:url';
-import { defineConfig } from 'vitest/config';
-import { selectContenders } from './contenders/index.ts';
+import { fileURLToPath } from "node:url";
+import { defineConfig } from "vitest/config";
+import { selectContenders } from "./contenders/index.ts";
 
-const root = fileURLToPath(new URL('.', import.meta.url));
+const root = fileURLToPath(new URL(".", import.meta.url));
 const extraExecArgv = process.env.COMPARE_EXEC_ARGV?.split(/\s+/).filter(Boolean) ?? [];
 
 export default defineConfig({
@@ -20,15 +20,15 @@ export default defineConfig({
       test: {
         name: c.id,
         root,
-        include: ['.generated/*.test.tsx'],
+        include: [".generated/*.test.tsx"],
         environment: c.environment,
-        setupFiles: ['./lib/suite-setup.ts'],
-        execArgv: [...(c.preload ?? []).flatMap((p) => ['--import', p]), ...extraExecArgv],
+        setupFiles: ["./lib/suite-setup.ts"],
+        execArgv: [...(c.preload ?? []).flatMap((p) => ["--import", p]), ...extraExecArgv],
         env: c.env,
         server: { deps: { external: c.external ?? [] } },
       },
     })),
     maxWorkers: Number(process.env.COMPARE_WORKERS ?? 4),
-    reporters: ['default', './lib/suite-reporter.ts'],
+    reporters: ["default", "./lib/suite-reporter.ts"],
   },
 });

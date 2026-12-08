@@ -12,9 +12,9 @@
  * plain Window, the bound method installGlobals defines on a host global); otherwise the
  * replacement bound to that window, including Vitest spies (which may call through).
  */
-import { afterEach, describe, expect, test, vi } from 'vitest';
-import { createWindow, installGlobals, type Window } from '@ctrl/dom';
-import { $impl, getComputedStyleOverride } from '@ctrl/dom/internal';
+import { afterEach, describe, expect, test, vi } from "vitest";
+import { createWindow, installGlobals, type Window } from "@ctrl/dom";
+import { $impl, getComputedStyleOverride } from "@ctrl/dom/internal";
 
 let cleanup: (() => void) | null = null;
 afterEach(() => {
@@ -25,17 +25,17 @@ afterEach(() => {
 
 function setup(): { window: Window; el: any } {
   const window = createWindow();
-  window.document.body!.innerHTML = '<div class=x></div>';
-  return { window, el: window.document.querySelector('.x') };
+  window.document.body!.innerHTML = "<div class=x></div>";
+  return { window, el: window.document.querySelector(".x") };
 }
 
-describe('getComputedStyleOverride — https://drafts.csswg.org/cssom/#dom-window-getcomputedstyle', () => {
-  test('own Window.prototype.getComputedStyle: null', () => {
+describe("getComputedStyleOverride — https://drafts.csswg.org/cssom/#dom-window-getcomputedstyle", () => {
+  test("own Window.prototype.getComputedStyle: null", () => {
     const { el } = setup();
     expect(getComputedStyleOverride(el[$impl])).toBe(null);
   });
 
-  test('replaced on a plain window: the replacement, called with this = window', () => {
+  test("replaced on a plain window: the replacement, called with this = window", () => {
     const { window, el } = setup();
     let self: unknown = null;
     (window as any).getComputedStyle = function (this: unknown, e: any) {
@@ -48,7 +48,7 @@ describe('getComputedStyleOverride — https://drafts.csswg.org/cssom/#dom-windo
     expect(self).toBe(window);
   });
 
-  test('restored after replacement: null again', () => {
+  test("restored after replacement: null again", () => {
     const { window, el } = setup();
     (window as any).getComputedStyle = (e: any) => e.style;
     expect(getComputedStyleOverride(el[$impl])).not.toBe(null);
@@ -64,16 +64,16 @@ describe('getComputedStyleOverride — https://drafts.csswg.org/cssom/#dom-windo
       uninstall();
       window.close();
     };
-    window.document.body!.innerHTML = '<p></p>';
-    const p = window.document.querySelector('p') as any;
+    window.document.body!.innerHTML = "<p></p>";
+    const p = window.document.querySelector("p") as any;
     expect(getComputedStyleOverride(p[$impl])).toBe(null);
     target.getComputedStyle = (e: any) => e.style;
     expect(getComputedStyleOverride(p[$impl])!(p)).toBe(p.style);
   });
 
-  test('vi.spyOn calling through is an override that returns the real computed style', () => {
+  test("vi.spyOn calling through is an override that returns the real computed style", () => {
     const { window, el } = setup();
-    const spy = vi.spyOn(window, 'getComputedStyle');
+    const spy = vi.spyOn(window, "getComputedStyle");
     const gcs = getComputedStyleOverride(el[$impl])!;
     expect(gcs).not.toBe(null);
     expect(gcs(el)).toBe(window.getComputedStyle(el));
@@ -81,9 +81,9 @@ describe('getComputedStyleOverride — https://drafts.csswg.org/cssom/#dom-windo
     expect(gcs(el)).toBe(el.style);
   });
 
-  test('document without a browsing context (defaultView null): null', () => {
+  test("document without a browsing context (defaultView null): null", () => {
     const { window } = setup();
-    const doc = window.document.implementation.createHTMLDocument('x');
+    const doc = window.document.implementation.createHTMLDocument("x");
     expect(getComputedStyleOverride((doc.body as any)[$impl])).toBe(null);
   });
 });

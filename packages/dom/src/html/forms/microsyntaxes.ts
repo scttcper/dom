@@ -18,7 +18,7 @@ export function parseFloatStrict(s: string): number {
   return Number.isFinite(n) ? n : NaN;
 }
 
-import { parseFloatingPoint } from '../reflect.ts';
+import { parseFloatingPoint } from "../reflect.ts";
 
 /**
  * https://html.spec.whatwg.org/#rules-for-parsing-floating-point-number-values (lenient: used for
@@ -94,14 +94,14 @@ export function isValidWeekString(s: string): boolean {
  * https://html.spec.whatwg.org/#local-date-and-time-state-(type=datetime-local)
  */
 export function normalizeLocalDateTime(s: string): string {
-  let sep = s.indexOf('T');
-  if (sep === -1) sep = s.indexOf(' ');
-  if (sep === -1) return '';
+  let sep = s.indexOf("T");
+  if (sep === -1) sep = s.indexOf(" ");
+  if (sep === -1) return "";
   const date = s.slice(0, sep);
-  if (!isValidDateString(date)) return '';
+  if (!isValidDateString(date)) return "";
   const time = parseTime(s.slice(sep + 1));
-  if (Number.isNaN(time)) return '';
-  return date + 'T' + serializeTime(time);
+  if (Number.isNaN(time)) return "";
+  return date + "T" + serializeTime(time);
 }
 
 /** https://html.spec.whatwg.org/#parse-a-month-string → months since 1970-01, or NaN. */
@@ -132,15 +132,15 @@ export function parseTime(s: string): number {
   const hour = Number(m[1]);
   const minute = Number(m[2]);
   const second = m[3] === undefined ? 0 : Number(m[3]);
-  const ms = m[4] === undefined ? 0 : Number(m[4].padEnd(3, '0'));
+  const ms = m[4] === undefined ? 0 : Number(m[4].padEnd(3, "0"));
   if (hour > 23 || minute > 59 || second > 59) return NaN;
   return ((hour * 60 + minute) * 60 + second) * 1000 + ms;
 }
 
 /** https://html.spec.whatwg.org/#parse-a-local-date-and-time-string → ms, or NaN. */
 export function parseLocalDateTime(s: string): number {
-  let sep = s.indexOf('T');
-  if (sep === -1) sep = s.indexOf(' ');
+  let sep = s.indexOf("T");
+  if (sep === -1) sep = s.indexOf(" ");
   if (sep === -1) return NaN;
   const date = parseDate(s.slice(0, sep));
   if (Number.isNaN(date)) return NaN;
@@ -171,7 +171,7 @@ export function parseWeek(s: string): number {
 }
 
 function pad(n: number, width: number): string {
-  return String(n).padStart(width, '0');
+  return String(n).padStart(width, "0");
 }
 
 export function serializeDate(ms: number): string {
@@ -194,15 +194,15 @@ export function serializeTime(ms: number): string {
   const milli = Math.round(t % 1000);
   let s = `${pad(hour, 2)}:${pad(minute, 2)}`;
   if (second !== 0 || milli !== 0) {
-    s += ':' + pad(second, 2);
-    if (milli !== 0) s += '.' + pad(milli, 3).replace(/0+$/, '');
+    s += ":" + pad(second, 2);
+    if (milli !== 0) s += "." + pad(milli, 3).replace(/0+$/, "");
   }
   return s;
 }
 
 export function serializeLocalDateTime(ms: number): string {
   const dayMs = Math.floor(ms / 86400000) * 86400000;
-  return serializeDate(dayMs) + 'T' + serializeTime(ms - dayMs);
+  return serializeDate(dayMs) + "T" + serializeTime(ms - dayMs);
 }
 
 export function serializeWeek(ms: number): string {

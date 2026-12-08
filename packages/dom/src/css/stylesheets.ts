@@ -6,15 +6,15 @@
 // https://drafts.csswg.org/cssom/#dom-documentorshadowroot-adoptedstylesheets
 // https://html.spec.whatwg.org/#update-a-style-block
 
-import type { Document } from '../nodes/Document.ts';
-import type { Element } from '../nodes/Element.ts';
-import type { NodeImpl } from '../nodes/NodeImpl.ts';
-import { DOCUMENT_NODE, F_SHADOW_ROOT } from '../nodes/constants.ts';
-import { treeRoot } from '../nodes/traverse.ts';
-import { compareTreeOrder } from '../nodes/traverse.ts';
-import { CSSStyleSheet, StyleSheetList } from './cssom.ts';
-import { ShadowAttributeNames, type ShadowAttributeUses } from './style-deps.ts';
-import type { RuleIndex } from './cascade.ts';
+import type { Document } from "../nodes/Document.ts";
+import type { Element } from "../nodes/Element.ts";
+import type { NodeImpl } from "../nodes/NodeImpl.ts";
+import { DOCUMENT_NODE, F_SHADOW_ROOT } from "../nodes/constants.ts";
+import { treeRoot } from "../nodes/traverse.ts";
+import { compareTreeOrder } from "../nodes/traverse.ts";
+import { CSSStyleSheet, StyleSheetList } from "./cssom.ts";
+import { ShadowAttributeNames, type ShadowAttributeUses } from "./style-deps.ts";
+import type { RuleIndex } from "./cascade.ts";
 import {
   $constructed,
   $css,
@@ -24,7 +24,7 @@ import {
   $ownerNode,
   $styleVersion,
   $templateContentsOwner,
-} from '../keys.ts';
+} from "../keys.ts";
 
 /** Style sheets of one tree (a document or a shadow root). */
 export class RootStyles {
@@ -144,7 +144,7 @@ export class DocCSS {
     const doc = root.doc;
     // A template's inert contents and their host document share the adopted sheets on transfer.
     if (this.doc[$templateContentsOwner] !== doc && doc[$templateContentsOwner] !== this.doc) {
-      if (!Reflect.set(rs.adopted, 'length', 0)) {
+      if (!Reflect.set(rs.adopted, "length", 0)) {
         rs.adopted = [];
         rs.adoptedView = null;
       }
@@ -299,7 +299,7 @@ export function createOwnerSheet(owner: NodeImpl, text: string, media: string): 
 
 /** `styleSheetHooks.createLinkSheet` — an empty sheet (nothing is fetched). */
 export function createLinkSheet(owner: NodeImpl, href: string, media: string): CSSStyleSheet {
-  const sheet = CSSStyleSheet._forOwner(owner.node as Element, '', media, href);
+  const sheet = CSSStyleSheet._forOwner(owner.node as Element, "", media, href);
   registerOwnerSheet(owner, sheet);
   return sheet;
 }
@@ -337,8 +337,8 @@ class AdoptedSheetChanges extends WeakRef<RootStyles> implements ProxyHandler<CS
     if (rs === undefined || rs.adopted !== sheets) return Reflect.defineProperty(sheets, key, descriptor);
     const oldLength = sheets.length;
     if (isSheetIndex(key)) {
-      if ('get' in descriptor || 'set' in descriptor) return false;
-      if (!('value' in descriptor) && Object.hasOwn(sheets, key))
+      if ("get" in descriptor || "set" in descriptor) return false;
+      if (!("value" in descriptor) && Object.hasOwn(sheets, key))
         return Reflect.defineProperty(sheets, key, descriptor);
       const sheet = validateAdoptedSheet(descriptor.value, rs.root.doc);
       if (!Reflect.defineProperty(sheets, key, descriptor)) return false;
@@ -348,7 +348,7 @@ class AdoptedSheetChanges extends WeakRef<RootStyles> implements ProxyHandler<CS
     }
     const ok = Reflect.defineProperty(sheets, key, descriptor);
     // A failed truncation can still remove entries above a non-configurable index.
-    if (key === 'length' && sheets.length !== oldLength) adoptedSheetsChanged(rs, sheets.length < oldLength);
+    if (key === "length" && sheets.length !== oldLength) adoptedSheetsChanged(rs, sheets.length < oldLength);
     return ok;
   }
 
@@ -369,7 +369,7 @@ function adoptedSheetsChanged(rs: RootStyles, removed: boolean): void {
 }
 
 function isSheetIndex(key: PropertyKey): boolean {
-  if (typeof key !== 'string') return false;
+  if (typeof key !== "string") return false;
   const index = Number(key) >>> 0;
   return index !== 0xffffffff && String(index) === key;
 }
@@ -382,7 +382,7 @@ export function adoptedStyleSheetsOf(root: NodeImpl): CSSStyleSheet[] {
 
 /** Setter: every entry must be a constructed sheet of the same document. */
 export function setAdoptedStyleSheets(root: NodeImpl, value: unknown): void {
-  if (value === null || typeof value !== 'object' || typeof (value as { length?: unknown }).length !== 'number') {
+  if (value === null || typeof value !== "object" || typeof (value as { length?: unknown }).length !== "number") {
     throw new TypeError(
       "Failed to set the 'adoptedStyleSheets' property: The provided value cannot be converted to a sequence.",
     );
@@ -405,13 +405,13 @@ function validateAdoptedSheet(s: unknown, doc: Document): CSSStyleSheet {
   if (!s[$constructed]) {
     throw new DOMException(
       "Failed to set the 'adoptedStyleSheets' property: Can't adopt non-constructed stylesheets.",
-      'NotAllowedError',
+      "NotAllowedError",
     );
   }
   if (s[$doc] !== null && s[$doc] !== doc) {
     throw new DOMException(
       "Failed to set the 'adoptedStyleSheets' property: Sharing constructed stylesheets in multiple documents is not allowed",
-      'NotAllowedError',
+      "NotAllowedError",
     );
   }
   return s;

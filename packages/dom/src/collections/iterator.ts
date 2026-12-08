@@ -45,13 +45,13 @@ export class CollectionIterator extends Iterator<unknown, undefined> {
 }
 
 Object.defineProperty(CollectionIterator.prototype, Symbol.toStringTag, {
-  value: 'Array Iterator',
+  value: "Array Iterator",
   configurable: true,
 });
 
 /** Array.prototype.values's ToObject step: collections only ever pass themselves, but `.call(x)` works on any array-like. */
 export function iterableTarget(self: unknown): ArrayLike<unknown> {
-  if (self === null || self === undefined) throw new TypeError('values method called on null or undefined');
+  if (self === null || self === undefined) throw new TypeError("values method called on null or undefined");
   return Object(self) as ArrayLike<unknown>;
 }
 
@@ -71,7 +71,7 @@ export const collectionForEach = {
     const o = Object(this) as ArrayLike<unknown>;
     // LengthOfArrayLike: ToLength(Get(O, "length")).
     const len = Math.min(Math.max(Math.trunc(Number(o.length)) || 0, 0), Number.MAX_SAFE_INTEGER);
-    if (typeof callback !== 'function') {
+    if (typeof callback !== "function") {
       arrayForEach.call(o, callback, thisArg);
       return;
     }

@@ -12,18 +12,18 @@
  *       https://html.spec.whatwg.org/#hidden-elements ([hidden] { display: none })
  * Owner: css (or html-elements, wherever Element.checkVisibility lives).
  */
-import { expect, test } from 'vitest';
-import { differential } from './engines.ts';
+import { expect, test } from "vitest";
+import { differential } from "./engines.ts";
 
-differential('checkVisibility() is false for display:none', (make) => {
-  test('[hidden] element and child of a display:none parent', () => {
+differential("checkVisibility() is false for display:none", (make) => {
+  test("[hidden] element and child of a display:none parent", () => {
     const window = make();
     window.document.body.innerHTML = '<button hidden>x</button><div style="display:none"><span>y</span></div>';
-    const button = window.document.querySelector('button');
-    const span = window.document.querySelector('span');
-    expect(window.getComputedStyle(button).display).toBe('none');
+    const button = window.document.querySelector("button");
+    const span = window.document.querySelector("span");
+    expect(window.getComputedStyle(button).display).toBe("none");
     // jsdom has no checkVisibility (Base UI then uses getComputedStyle); if implemented it must agree.
-    if (typeof button.checkVisibility === 'function') {
+    if (typeof button.checkVisibility === "function") {
       expect(button.checkVisibility()).toBe(false);
       expect(span.checkVisibility()).toBe(false);
     }

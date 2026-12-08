@@ -6,8 +6,8 @@
 // (reflect.ts). Elements with behavior live in their own modules (anchor.ts, media.ts,
 // interactive.ts, template.ts, slot.ts, resources.ts, table.ts).
 
-import { installEventHandlers } from '../events/handlers.ts';
-import { HTMLElement } from './HTMLElement.ts';
+import { installEventHandlers } from "../events/handlers.ts";
+import { HTMLElement } from "./HTMLElement.ts";
 import {
   bool,
   clampedUlong,
@@ -23,23 +23,23 @@ import {
   ulong,
   url,
   contentAttr,
-} from './reflect.ts';
-import type { Element } from '../nodes/Element.ts';
-import type { NodeImpl } from '../nodes/NodeImpl.ts';
-import { ELEMENT_NODE, F_CONNECT_HOOK, HTML_NS } from '../nodes/constants.ts';
-import type { Document } from '../nodes/Document.ts';
-import type { Window } from '../window/Window.ts';
-import { frameConnected, frameContentWindow, frameDisconnected } from '../window/browsing-context.ts';
-import { T } from '../nodes/tags.ts';
-import { nextElementInTree } from '../nodes/traverse.ts';
-import { setAttribute } from '../nodes/attributes.ts';
-import { fnCollection } from './collection.ts';
-import { installConstraintValidation, type ConstraintValidation, type ValidityState } from './forms/validation.ts';
-import { currentDocument } from '../window/current.ts';
-import type { HTMLCollection } from '../collections/HTMLCollection.ts';
-import { $customValidity, $impl, $validity } from '../keys.ts';
-import { defineConstants } from '../webidl-runtime.ts';
-import { queueElementTask } from './events.ts';
+} from "./reflect.ts";
+import type { Element } from "../nodes/Element.ts";
+import type { NodeImpl } from "../nodes/NodeImpl.ts";
+import { ELEMENT_NODE, F_CONNECT_HOOK, HTML_NS } from "../nodes/constants.ts";
+import type { Document } from "../nodes/Document.ts";
+import type { Window } from "../window/Window.ts";
+import { frameConnected, frameContentWindow, frameDisconnected } from "../window/browsing-context.ts";
+import { T } from "../nodes/tags.ts";
+import { nextElementInTree } from "../nodes/traverse.ts";
+import { setAttribute } from "../nodes/attributes.ts";
+import { fnCollection } from "./collection.ts";
+import { installConstraintValidation, type ConstraintValidation, type ValidityState } from "./forms/validation.ts";
+import { currentDocument } from "../window/current.ts";
+import type { HTMLCollection } from "../collections/HTMLCollection.ts";
+import { $customValidity, $impl, $validity } from "../keys.ts";
+import { defineConstants } from "../webidl-runtime.ts";
+import { queueElementTask } from "./events.ts";
 
 /** Lazily created, per-element [SameObject] value stored under a non-enumerable symbol. */
 export function sameObject<V>(el: object, key: symbol, create: () => V): V {
@@ -55,7 +55,7 @@ export function sameObject<V>(el: object, key: symbol, create: () => V): V {
 // --- document metadata ----------------------------------------------------------------------
 
 export class HTMLHtmlElement extends HTMLElement {}
-str(HTMLHtmlElement, 'version');
+str(HTMLHtmlElement, "version");
 
 export class HTMLHeadElement extends HTMLElement {}
 
@@ -63,89 +63,89 @@ export class HTMLBaseElement extends HTMLElement {
   /** https://html.spec.whatwg.org/#dom-base-href — resolved against the document's fallback base URL. */
   get href(): string {
     const impl = this[$impl];
-    const v = contentAttr(impl, 'href') ?? '';
+    const v = contentAttr(impl, "href") ?? "";
     const parsed = URL.parse(v, impl.doc.URL);
     return parsed === null ? v : parsed.href;
   }
   set href(v: string) {
-    setAttribute(this[$impl], 'href', String(v));
+    setAttribute(this[$impl], "href", String(v));
   }
 }
-str(HTMLBaseElement, 'target');
+str(HTMLBaseElement, "target");
 
 export class HTMLMetaElement extends HTMLElement {}
-str(HTMLMetaElement, 'name httpEquiv=http-equiv content media scheme');
+str(HTMLMetaElement, "name httpEquiv=http-equiv content media scheme");
 
 // --- sections & grouping ----------------------------------------------------------------------
 
 export class HTMLBodyElement extends HTMLElement {}
-installEventHandlers(HTMLBodyElement.prototype, 'body'); // WindowEventHandlers forwarded to the Window
-strNullEmpty(HTMLBodyElement, 'text link vLink=vlink aLink=alink bgColor=bgcolor');
-str(HTMLBodyElement, 'background');
+installEventHandlers(HTMLBodyElement.prototype, "body"); // WindowEventHandlers forwarded to the Window
+strNullEmpty(HTMLBodyElement, "text link vLink=vlink aLink=alink bgColor=bgcolor");
+str(HTMLBodyElement, "background");
 
 export class HTMLHeadingElement extends HTMLElement {}
-str(HTMLHeadingElement, 'align');
+str(HTMLHeadingElement, "align");
 
 export class HTMLParagraphElement extends HTMLElement {}
-str(HTMLParagraphElement, 'align');
+str(HTMLParagraphElement, "align");
 
 export class HTMLHRElement extends HTMLElement {}
-str(HTMLHRElement, 'align color size width');
-bool(HTMLHRElement, 'noShade=noshade');
+str(HTMLHRElement, "align color size width");
+bool(HTMLHRElement, "noShade=noshade");
 
 export class HTMLPreElement extends HTMLElement {}
-long(HTMLPreElement, 'width');
+long(HTMLPreElement, "width");
 
 export class HTMLQuoteElement extends HTMLElement {}
-url(HTMLQuoteElement, 'cite');
+url(HTMLQuoteElement, "cite");
 
 export class HTMLOListElement extends HTMLElement {}
-bool(HTMLOListElement, 'reversed compact');
-long(HTMLOListElement, 'start', 1);
-str(HTMLOListElement, 'type');
+bool(HTMLOListElement, "reversed compact");
+long(HTMLOListElement, "start", 1);
+str(HTMLOListElement, "type");
 
 export class HTMLUListElement extends HTMLElement {}
-bool(HTMLUListElement, 'compact');
-str(HTMLUListElement, 'type');
+bool(HTMLUListElement, "compact");
+str(HTMLUListElement, "type");
 
 export class HTMLMenuElement extends HTMLElement {}
-bool(HTMLMenuElement, 'compact');
+bool(HTMLMenuElement, "compact");
 
 export class HTMLLIElement extends HTMLElement {}
-long(HTMLLIElement, 'value');
-str(HTMLLIElement, 'type');
+long(HTMLLIElement, "value");
+str(HTMLLIElement, "type");
 
 export class HTMLDListElement extends HTMLElement {}
-bool(HTMLDListElement, 'compact');
+bool(HTMLDListElement, "compact");
 
 export class HTMLDivElement extends HTMLElement {}
-str(HTMLDivElement, 'align');
+str(HTMLDivElement, "align");
 
 // --- text-level semantics -------------------------------------------------------------------
 
 export class HTMLDataElement extends HTMLElement {}
-str(HTMLDataElement, 'value');
+str(HTMLDataElement, "value");
 
 export class HTMLTimeElement extends HTMLElement {}
-str(HTMLTimeElement, 'dateTime=datetime');
+str(HTMLTimeElement, "dateTime=datetime");
 
 export class HTMLSpanElement extends HTMLElement {}
 
 export class HTMLBRElement extends HTMLElement {}
-str(HTMLBRElement, 'clear');
+str(HTMLBRElement, "clear");
 
 export class HTMLModElement extends HTMLElement {}
-url(HTMLModElement, 'cite');
-str(HTMLModElement, 'dateTime=datetime');
+url(HTMLModElement, "cite");
+str(HTMLModElement, "dateTime=datetime");
 
 // --- embedded content -------------------------------------------------------------------------
 
 export class HTMLPictureElement extends HTMLElement {}
 
 export class HTMLSourceElement extends HTMLElement {}
-url(HTMLSourceElement, 'src');
-str(HTMLSourceElement, 'type srcset sizes media');
-ulong(HTMLSourceElement, 'width height');
+url(HTMLSourceElement, "src");
+str(HTMLSourceElement, "type srcset sizes media");
+ulong(HTMLSourceElement, "width height");
 
 /**
  * https://html.spec.whatwg.org/#htmlimageelement — nothing is fetched, so an image with a source
@@ -160,9 +160,9 @@ export class HTMLImageElement extends HTMLElement {
    */
   get complete(): boolean {
     const impl = this[$impl];
-    if (contentAttr(impl, 'srcset') !== null) return false;
-    const src = contentAttr(impl, 'src');
-    return src === null || src === '';
+    if (contentAttr(impl, "srcset") !== null) return false;
+    const src = contentAttr(impl, "src");
+    return src === null || src === "";
   }
   get naturalWidth(): number {
     return 0;
@@ -181,31 +181,31 @@ export class HTMLImageElement extends HTMLElement {
   }
   /** https://html.spec.whatwg.org/#dom-img-width — rendered width unavailable: the attribute, or the natural width (0). */
   get width(): number {
-    return dimension(this[$impl], 'width');
+    return dimension(this[$impl], "width");
   }
   set width(v: number) {
-    setAttribute(this[$impl], 'width', String(clampUlong(v)));
+    setAttribute(this[$impl], "width", String(clampUlong(v)));
   }
   get height(): number {
-    return dimension(this[$impl], 'height');
+    return dimension(this[$impl], "height");
   }
   set height(v: number) {
-    setAttribute(this[$impl], 'height', String(clampUlong(v)));
+    setAttribute(this[$impl], "height", String(clampUlong(v)));
   }
   decode(): Promise<void> {
     return Promise.resolve();
   }
 }
-str(HTMLImageElement, 'alt srcset sizes useMap=usemap name align');
-strNullEmpty(HTMLImageElement, 'border');
-url(HTMLImageElement, 'src longDesc=longdesc lowsrc');
-enumerated(HTMLImageElement, 'crossOrigin=crossorigin', CROSS_ORIGIN);
-bool(HTMLImageElement, 'isMap=ismap');
-ulong(HTMLImageElement, 'hspace vspace');
-enumerated(HTMLImageElement, 'referrerPolicy=referrerpolicy', REFERRER_POLICY);
-enumerated(HTMLImageElement, 'decoding', { keywords: ['sync', 'async', 'auto'], missing: 'auto', invalid: 'auto' });
-enumerated(HTMLImageElement, 'loading', LOADING);
-enumerated(HTMLImageElement, 'fetchPriority=fetchpriority', FETCH_PRIORITY);
+str(HTMLImageElement, "alt srcset sizes useMap=usemap name align");
+strNullEmpty(HTMLImageElement, "border");
+url(HTMLImageElement, "src longDesc=longdesc lowsrc");
+enumerated(HTMLImageElement, "crossOrigin=crossorigin", CROSS_ORIGIN);
+bool(HTMLImageElement, "isMap=ismap");
+ulong(HTMLImageElement, "hspace vspace");
+enumerated(HTMLImageElement, "referrerPolicy=referrerpolicy", REFERRER_POLICY);
+enumerated(HTMLImageElement, "decoding", { keywords: ["sync", "async", "auto"], missing: "auto", invalid: "auto" });
+enumerated(HTMLImageElement, "loading", LOADING);
+enumerated(HTMLImageElement, "fetchPriority=fetchpriority", FETCH_PRIORITY);
 
 /** `unsigned long` setter conversion for reflected dimensions (values above 2^31-1 become 0). */
 function clampUlong(v: unknown): number {
@@ -226,9 +226,9 @@ function dimension(impl: NodeImpl, name: string): number {
  */
 export const Image = function Image(this: unknown, width?: number, height?: number): HTMLImageElement {
   if (new.target === undefined) throw new TypeError("Failed to construct 'Image': Please use the 'new' operator.");
-  const el = currentDocument().createElementNS(HTML_NS, 'img') as HTMLImageElement;
-  if (width !== undefined) setAttribute(el[$impl], 'width', String(Number(width) >>> 0));
-  if (height !== undefined) setAttribute(el[$impl], 'height', String(Number(height) >>> 0));
+  const el = currentDocument().createElementNS(HTML_NS, "img") as HTMLImageElement;
+  if (width !== undefined) setAttribute(el[$impl], "width", String(Number(width) >>> 0));
+  if (height !== undefined) setAttribute(el[$impl], "height", String(Number(height) >>> 0));
   return el;
 } as unknown as { new (width?: number, height?: number): HTMLImageElement; prototype: HTMLImageElement };
 Image.prototype = HTMLImageElement.prototype;
@@ -260,35 +260,35 @@ export class HTMLIFrameElement extends HTMLElement {
     return null;
   }
 }
-url(HTMLIFrameElement, 'src longDesc=longdesc');
-str(HTMLIFrameElement, 'srcdoc name allow width height align scrolling frameBorder=frameborder');
-strNullEmpty(HTMLIFrameElement, 'marginHeight=marginheight marginWidth=marginwidth');
-tokenList(HTMLIFrameElement, 'sandbox', 'sandbox', [
-  'allow-downloads',
-  'allow-forms',
-  'allow-modals',
-  'allow-orientation-lock',
-  'allow-pointer-lock',
-  'allow-popups',
-  'allow-popups-to-escape-sandbox',
-  'allow-presentation',
-  'allow-same-origin',
-  'allow-scripts',
-  'allow-top-navigation',
-  'allow-top-navigation-by-user-activation',
-  'allow-top-navigation-to-custom-protocols',
+url(HTMLIFrameElement, "src longDesc=longdesc");
+str(HTMLIFrameElement, "srcdoc name allow width height align scrolling frameBorder=frameborder");
+strNullEmpty(HTMLIFrameElement, "marginHeight=marginheight marginWidth=marginwidth");
+tokenList(HTMLIFrameElement, "sandbox", "sandbox", [
+  "allow-downloads",
+  "allow-forms",
+  "allow-modals",
+  "allow-orientation-lock",
+  "allow-pointer-lock",
+  "allow-popups",
+  "allow-popups-to-escape-sandbox",
+  "allow-presentation",
+  "allow-same-origin",
+  "allow-scripts",
+  "allow-top-navigation",
+  "allow-top-navigation-by-user-activation",
+  "allow-top-navigation-to-custom-protocols",
 ]);
-bool(HTMLIFrameElement, 'allowFullscreen=allowfullscreen');
-enumerated(HTMLIFrameElement, 'referrerPolicy=referrerpolicy', REFERRER_POLICY);
-enumerated(HTMLIFrameElement, 'loading', LOADING);
+bool(HTMLIFrameElement, "allowFullscreen=allowfullscreen");
+enumerated(HTMLIFrameElement, "referrerPolicy=referrerpolicy", REFERRER_POLICY);
+enumerated(HTMLIFrameElement, "loading", LOADING);
 
 export class HTMLEmbedElement extends HTMLElement {
   getSVGDocument(): null {
     return null;
   }
 }
-url(HTMLEmbedElement, 'src');
-str(HTMLEmbedElement, 'type width height align name');
+url(HTMLEmbedElement, "src");
+str(HTMLEmbedElement, "type width height align name");
 
 /**
  * https://html.spec.whatwg.org/#htmlobjectelement — never loads; no nested browsing context.
@@ -312,14 +312,14 @@ export class HTMLObjectElement extends HTMLElement {
 }
 export interface HTMLObjectElement extends ConstraintValidation {}
 installConstraintValidation(HTMLObjectElement);
-url(HTMLObjectElement, 'data codeBase=codebase');
-str(HTMLObjectElement, 'type name useMap=usemap width height align archive code standby codeType=codetype');
-strNullEmpty(HTMLObjectElement, 'border');
-bool(HTMLObjectElement, 'declare');
-ulong(HTMLObjectElement, 'hspace vspace');
+url(HTMLObjectElement, "data codeBase=codebase");
+str(HTMLObjectElement, "type name useMap=usemap width height align archive code standby codeType=codetype");
+strNullEmpty(HTMLObjectElement, "border");
+bool(HTMLObjectElement, "declare");
+ulong(HTMLObjectElement, "hspace vspace");
 
 export class HTMLParamElement extends HTMLElement {}
-str(HTMLParamElement, 'name value type valueType=valuetype');
+str(HTMLParamElement, "name value type valueType=valuetype");
 
 export class HTMLTrackElement extends HTMLElement {
   static readonly NONE = 0;
@@ -339,14 +339,14 @@ export class HTMLTrackElement extends HTMLElement {
   }
 }
 defineConstants(HTMLTrackElement, { NONE: 0, LOADING: 1, LOADED: 2, ERROR: 3 });
-enumerated(HTMLTrackElement, 'kind', {
-  keywords: ['subtitles', 'captions', 'descriptions', 'chapters', 'metadata'],
-  missing: 'subtitles',
-  invalid: 'metadata',
+enumerated(HTMLTrackElement, "kind", {
+  keywords: ["subtitles", "captions", "descriptions", "chapters", "metadata"],
+  missing: "subtitles",
+  invalid: "metadata",
 });
-url(HTMLTrackElement, 'src');
-str(HTMLTrackElement, 'srclang label');
-bool(HTMLTrackElement, 'default');
+url(HTMLTrackElement, "src");
+str(HTMLTrackElement, "srclang label");
+bool(HTMLTrackElement, "default");
 
 export class HTMLMapElement extends HTMLElement {
   /** https://html.spec.whatwg.org/#dom-map-areas */
@@ -360,8 +360,8 @@ export class HTMLMapElement extends HTMLElement {
     );
   }
 }
-const AREAS = Symbol('areas');
-str(HTMLMapElement, 'name');
+const AREAS = Symbol("areas");
+str(HTMLMapElement, "name");
 
 /** https://html.spec.whatwg.org/#htmlcanvaselement — no rendering backend. */
 export class HTMLCanvasElement extends HTMLElement {
@@ -369,7 +369,7 @@ export class HTMLCanvasElement extends HTMLElement {
     return null;
   }
   toDataURL(_type?: string, _quality?: unknown): string {
-    return 'data:,';
+    return "data:,";
   }
   toBlob(callback: (blob: null) => void): void {
     queueElementTask(this, () => callback(null));
@@ -378,8 +378,8 @@ export class HTMLCanvasElement extends HTMLElement {
   // passes `"captureStream" in canvas` and then fails, where code written for jsdom (which has
   // neither) takes its fallback.
 }
-ulong(HTMLCanvasElement, 'width', 300);
-ulong(HTMLCanvasElement, 'height', 150);
+ulong(HTMLCanvasElement, "width", 300);
+ulong(HTMLCanvasElement, "height", 150);
 
 // --- tables -----------------------------------------------------------------------------------
 
@@ -390,16 +390,16 @@ function childOfType(parent: NodeImpl, tag: number): NodeImpl | null {
 }
 
 function hierarchyError(message: string): DOMException {
-  return new DOMException(message, 'HierarchyRequestError');
+  return new DOMException(message, "HierarchyRequestError");
 }
 
 function indexError(index: number): DOMException {
-  return new DOMException(`The index provided (${index}) is outside the valid range.`, 'IndexSizeError');
+  return new DOMException(`The index provided (${index}) is outside the valid range.`, "IndexSizeError");
 }
 
-const ROWS = Symbol('rows');
-const TBODIES = Symbol('tBodies');
-const CELLS = Symbol('cells');
+const ROWS = Symbol("rows");
+const TBODIES = Symbol("tBodies");
+const CELLS = Symbol("cells");
 
 /** https://html.spec.whatwg.org/#dom-table-rows ordering: thead rows, then table/tbody rows, then tfoot rows. */
 function fillTableRows(table: NodeImpl, out: Element[]): void {
@@ -438,7 +438,7 @@ export class HTMLTableElement extends HTMLElement {
   createCaption(): Element {
     const c = childOfType(this[$impl], T.caption);
     if (c !== null) return c.node as Element;
-    const el = this[$impl].doc.createElement('caption');
+    const el = this[$impl].doc.createElement("caption");
     this.insertBefore(el, this.firstChild);
     return el;
   }
@@ -451,7 +451,7 @@ export class HTMLTableElement extends HTMLElement {
     return c === null ? null : (c.node as Element);
   }
   set tHead(value: Element | null) {
-    if (value != null && value[$impl].tag !== T.thead) throw hierarchyError('Not a thead element.');
+    if (value != null && value[$impl].tag !== T.thead) throw hierarchyError("Not a thead element.");
     const old = childOfType(this[$impl], T.thead);
     if (old !== null) this.removeChild(old.node);
     if (value != null) this.insertBefore(value, this._afterCaptionAndColgroups());
@@ -459,7 +459,7 @@ export class HTMLTableElement extends HTMLElement {
   createTHead(): Element {
     const c = childOfType(this[$impl], T.thead);
     if (c !== null) return c.node as Element;
-    const el = this[$impl].doc.createElement('thead');
+    const el = this[$impl].doc.createElement("thead");
     this.insertBefore(el, this._afterCaptionAndColgroups());
     return el;
   }
@@ -472,7 +472,7 @@ export class HTMLTableElement extends HTMLElement {
     return c === null ? null : (c.node as Element);
   }
   set tFoot(value: Element | null) {
-    if (value != null && value[$impl].tag !== T.tfoot) throw hierarchyError('Not a tfoot element.');
+    if (value != null && value[$impl].tag !== T.tfoot) throw hierarchyError("Not a tfoot element.");
     const old = childOfType(this[$impl], T.tfoot);
     if (old !== null) this.removeChild(old.node);
     if (value != null) this.appendChild(value);
@@ -480,7 +480,7 @@ export class HTMLTableElement extends HTMLElement {
   createTFoot(): Element {
     const c = childOfType(this[$impl], T.tfoot);
     if (c !== null) return c.node as Element;
-    return this.appendChild(this[$impl].doc.createElement('tfoot'));
+    return this.appendChild(this[$impl].doc.createElement("tfoot"));
   }
   deleteTFoot(): void {
     const c = childOfType(this[$impl], T.tfoot);
@@ -495,7 +495,7 @@ export class HTMLTableElement extends HTMLElement {
     );
   }
   createTBody(): Element {
-    const el = this[$impl].doc.createElement('tbody');
+    const el = this[$impl].doc.createElement("tbody");
     let lastBody: NodeImpl | null = null;
     for (let c = this[$impl].first; c !== null; c = c.next)
       if (c.type === ELEMENT_NODE && c.tag === T.tbody && c.ns === HTML_NS) lastBody = c;
@@ -512,9 +512,9 @@ export class HTMLTableElement extends HTMLElement {
     const n = rows.length;
     if (index < -1 || index > n) throw indexError(index);
     const doc = this[$impl].doc;
-    const tr = doc.createElement('tr');
+    const tr = doc.createElement("tr");
     if (n === 0 && childOfType(this[$impl], T.tbody) === null) {
-      this.appendChild(doc.createElement('tbody')).appendChild(tr);
+      this.appendChild(doc.createElement("tbody")).appendChild(tr);
     } else if (n === 0) {
       let lastBody: Element | null = null;
       for (let c = this[$impl].first; c !== null; c = c.next)
@@ -547,15 +547,15 @@ export class HTMLTableElement extends HTMLElement {
     return null;
   }
 }
-str(HTMLTableElement, 'align border frame rules summary width');
-strNullEmpty(HTMLTableElement, 'bgColor=bgcolor cellPadding=cellpadding cellSpacing=cellspacing');
+str(HTMLTableElement, "align border frame rules summary width");
+strNullEmpty(HTMLTableElement, "bgColor=bgcolor cellPadding=cellpadding cellSpacing=cellspacing");
 
 export class HTMLTableCaptionElement extends HTMLElement {}
-str(HTMLTableCaptionElement, 'align');
+str(HTMLTableCaptionElement, "align");
 
 export class HTMLTableColElement extends HTMLElement {}
-clampedUlong(HTMLTableColElement, 'span', 'span', 1, 1, 1000);
-str(HTMLTableColElement, 'align ch=char chOff=charoff vAlign=valign width');
+clampedUlong(HTMLTableColElement, "span", "span", 1, 1, 1000);
+str(HTMLTableColElement, "align ch=char chOff=charoff vAlign=valign width");
 
 export class HTMLTableSectionElement extends HTMLElement {
   get rows(): HTMLCollection {
@@ -566,7 +566,7 @@ export class HTMLTableSectionElement extends HTMLElement {
     const rows = this.rows;
     const n = rows.length;
     if (index < -1 || index > n) throw indexError(index);
-    const tr = this[$impl].doc.createElement('tr');
+    const tr = this[$impl].doc.createElement("tr");
     if (index === -1 || index === n) this.appendChild(tr);
     else this.insertBefore(tr, rows.item(index));
     return tr;
@@ -583,7 +583,7 @@ export class HTMLTableSectionElement extends HTMLElement {
     rows.item(index)!.remove();
   }
 }
-str(HTMLTableSectionElement, 'align ch=char chOff=charoff vAlign=valign');
+str(HTMLTableSectionElement, "align ch=char chOff=charoff vAlign=valign");
 
 export class HTMLTableRowElement extends HTMLElement {
   /** https://html.spec.whatwg.org/#dom-tr-rowindex */
@@ -626,7 +626,7 @@ export class HTMLTableRowElement extends HTMLElement {
     const cells = this.cells;
     const n = cells.length;
     if (index < -1 || index > n) throw indexError(index);
-    const td = this[$impl].doc.createElement('td');
+    const td = this[$impl].doc.createElement("td");
     if (index === -1 || index === n) this.appendChild(td);
     else this.insertBefore(td, cells.item(index));
     return td;
@@ -643,8 +643,8 @@ export class HTMLTableRowElement extends HTMLElement {
     cells.item(index)!.remove();
   }
 }
-str(HTMLTableRowElement, 'align ch=char chOff=charoff vAlign=valign');
-strNullEmpty(HTMLTableRowElement, 'bgColor=bgcolor');
+str(HTMLTableRowElement, "align ch=char chOff=charoff vAlign=valign");
+strNullEmpty(HTMLTableRowElement, "bgColor=bgcolor");
 
 export class HTMLTableCellElement extends HTMLElement {
   get cellIndex(): number {
@@ -658,25 +658,25 @@ export class HTMLTableCellElement extends HTMLElement {
     return -1;
   }
 }
-clampedUlong(HTMLTableCellElement, 'colSpan', 'colspan', 1, 1, 1000);
-clampedUlong(HTMLTableCellElement, 'rowSpan', 'rowspan', 1, 0, 65534);
-str(HTMLTableCellElement, 'headers abbr axis align ch=char chOff=charoff vAlign=valign width height');
-strNullEmpty(HTMLTableCellElement, 'bgColor=bgcolor');
-enumerated(HTMLTableCellElement, 'scope', { keywords: ['row', 'col', 'rowgroup', 'colgroup'] });
-bool(HTMLTableCellElement, 'noWrap=nowrap');
+clampedUlong(HTMLTableCellElement, "colSpan", "colspan", 1, 1, 1000);
+clampedUlong(HTMLTableCellElement, "rowSpan", "rowspan", 1, 0, 65534);
+str(HTMLTableCellElement, "headers abbr axis align ch=char chOff=charoff vAlign=valign width height");
+strNullEmpty(HTMLTableCellElement, "bgColor=bgcolor");
+enumerated(HTMLTableCellElement, "scope", { keywords: ["row", "col", "rowgroup", "colgroup"] });
+bool(HTMLTableCellElement, "noWrap=nowrap");
 
 // --- legacy -----------------------------------------------------------------------------------
 
 export class HTMLDirectoryElement extends HTMLElement {}
-bool(HTMLDirectoryElement, 'compact');
+bool(HTMLDirectoryElement, "compact");
 
 export class HTMLFontElement extends HTMLElement {}
-strNullEmpty(HTMLFontElement, 'color');
-str(HTMLFontElement, 'face size');
+strNullEmpty(HTMLFontElement, "color");
+str(HTMLFontElement, "face size");
 
 export class HTMLFrameSetElement extends HTMLElement {}
-installEventHandlers(HTMLFrameSetElement.prototype, 'body');
-str(HTMLFrameSetElement, 'cols rows');
+installEventHandlers(HTMLFrameSetElement.prototype, "body");
+str(HTMLFrameSetElement, "cols rows");
 
 export class HTMLFrameElement extends HTMLElement {
   get contentDocument(): null {
@@ -686,21 +686,21 @@ export class HTMLFrameElement extends HTMLElement {
     return null;
   }
 }
-str(HTMLFrameElement, 'name scrolling frameBorder=frameborder');
-strNullEmpty(HTMLFrameElement, 'marginHeight=marginheight marginWidth=marginwidth');
-url(HTMLFrameElement, 'src longDesc=longdesc');
-bool(HTMLFrameElement, 'noResize=noresize');
+str(HTMLFrameElement, "name scrolling frameBorder=frameborder");
+strNullEmpty(HTMLFrameElement, "marginHeight=marginheight marginWidth=marginwidth");
+url(HTMLFrameElement, "src longDesc=longdesc");
+bool(HTMLFrameElement, "noResize=noresize");
 
 export class HTMLMarqueeElement extends HTMLElement {
   start(): void {}
   stop(): void {}
 }
-str(HTMLMarqueeElement, 'behavior bgColor=bgcolor direction height width');
-ulong(HTMLMarqueeElement, 'hspace vspace');
-long(HTMLMarqueeElement, 'loop', -1);
-ulong(HTMLMarqueeElement, 'scrollAmount=scrollamount', 6);
-ulong(HTMLMarqueeElement, 'scrollDelay=scrolldelay', 85);
-bool(HTMLMarqueeElement, 'trueSpeed=truespeed');
+str(HTMLMarqueeElement, "behavior bgColor=bgcolor direction height width");
+ulong(HTMLMarqueeElement, "hspace vspace");
+long(HTMLMarqueeElement, "loop", -1);
+ulong(HTMLMarqueeElement, "scrollAmount=scrollamount", 6);
+ulong(HTMLMarqueeElement, "scrollDelay=scrolldelay", 85);
+bool(HTMLMarqueeElement, "trueSpeed=truespeed");
 
 /** https://html.spec.whatwg.org/#htmlunknownelement */
 export class HTMLUnknownElement extends HTMLElement {}

@@ -11,9 +11,9 @@
  *   - adopt: https://dom.spec.whatwg.org/#concept-node-adopt
  *   - live ranges: https://dom.spec.whatwg.org/#concept-live-range
  */
-import { describe, expect, test } from 'vitest';
-import { differential, makeCtrlDomWindow, type AnyWindow } from '../../../../tests/compat/src/harness.ts';
-import { $iterators, $ranges } from '../../src/keys.ts';
+import { describe, expect, test } from "vitest";
+import { differential, makeCtrlDomWindow, type AnyWindow } from "../../../../tests/compat/src/harness.ts";
+import { $iterators, $ranges } from "../../src/keys.ts";
 
 interface Filed {
   [$iterators]: { refs: unknown[] } | null;
@@ -24,38 +24,38 @@ const filed = (document: unknown) => document as Filed;
 
 function iteratorAtA(w: AnyWindow) {
   w.document.body.innerHTML = '<div id="root"><p id="a"></p><p id="b"></p></div>';
-  const root = w.document.getElementById('root');
+  const root = w.document.getElementById("root");
   const it = w.document.createNodeIterator(root, w.NodeFilter.SHOW_ELEMENT);
   it.nextNode();
   it.nextNode();
   return { root, it };
 }
 
-describe('NodeIterator pre-removing steps — https://dom.spec.whatwg.org/#nodeiterator-pre-removing-steps', () => {
+describe("NodeIterator pre-removing steps — https://dom.spec.whatwg.org/#nodeiterator-pre-removing-steps", () => {
   // Not differential: jsdom keeps the iterator with the document that created it, so after the
   // adoption it skips these steps and the reference stays on the removed node.
-  test('step 7 of remove still reaches an iterator whose root was adopted into another document', () => {
+  test("step 7 of remove still reaches an iterator whose root was adopted into another document", () => {
     const w = makeCtrlDomWindow();
     const { root, it } = iteratorAtA(w);
-    const other = w.document.implementation.createHTMLDocument('other');
+    const other = w.document.implementation.createHTMLDocument("other");
     other.body.appendChild(root);
-    other.getElementById('a').remove();
-    expect([it.referenceNode.id, it.pointerBeforeReferenceNode, it.nextNode().id]).toEqual(['root', false, 'b']);
+    other.getElementById("a").remove();
+    expect([it.referenceNode.id, it.pointerBeforeReferenceNode, it.nextNode().id]).toEqual(["root", false, "b"]);
   });
 
-  differential('an iterator whose root stayed behind is not moved by an adoption elsewhere in its document', (w) => {
+  differential("an iterator whose root stayed behind is not moved by an adoption elsewhere in its document", (w) => {
     const { it } = iteratorAtA(w);
-    const other = w.document.implementation.createHTMLDocument('other');
-    other.body.appendChild(w.document.getElementById('b'));
-    w.document.getElementById('a').remove();
+    const other = w.document.implementation.createHTMLDocument("other");
+    other.body.appendChild(w.document.getElementById("b"));
+    w.document.getElementById("a").remove();
     return [it.referenceNode.id, it.pointerBeforeReferenceNode, it.nextNode() === null];
   });
 });
 
-describe('per-document bookkeeping — https://dom.spec.whatwg.org/#concept-node-remove', () => {
+describe("per-document bookkeeping — https://dom.spec.whatwg.org/#concept-node-remove", () => {
   test("a NodeIterator is filed under its root's node document only", () => {
     const w = makeCtrlDomWindow();
-    const parsed = new w.DOMParser().parseFromString('<p>one</p><p>two</p>', 'text/html');
+    const parsed = new w.DOMParser().parseFromString("<p>one</p><p>two</p>", "text/html");
     const it = parsed.createNodeIterator(parsed.body);
     expect(it.nextNode()).toBe(parsed.body);
     expect(filed(parsed)[$iterators]?.refs).toHaveLength(1);
@@ -65,7 +65,7 @@ describe('per-document bookkeeping — https://dom.spec.whatwg.org/#concept-node
   test("adoption moves the iterator's entry to the new document and empties the old list", () => {
     const w = makeCtrlDomWindow();
     const { root, it } = iteratorAtA(w);
-    const other = w.document.implementation.createHTMLDocument('other');
+    const other = w.document.implementation.createHTMLDocument("other");
     other.body.appendChild(root);
     expect(it.root).toBe(root);
     expect(filed(w.document)[$iterators]).toBeNull();
@@ -77,7 +77,7 @@ describe('per-document bookkeeping — https://dom.spec.whatwg.org/#concept-node
     const range = first.document.createRange();
     range.selectNodeContents(first.document.body);
     const second = makeCtrlDomWindow();
-    second.document.body.innerHTML = '<p>a</p><p>b</p>';
+    second.document.body.innerHTML = "<p>a</p><p>b</p>";
     second.document.body.replaceChildren();
     expect(range.collapsed).toBe(true);
     expect(filed(first.document)[$ranges]?.refs).toHaveLength(1);

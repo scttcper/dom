@@ -3,7 +3,7 @@
 // serializes colors as authored (jsdom <= 26, happy-dom, @ctrl/dom) or as rgb() (jsdom 30).
 // Delegates parsing to @ctrl/dom's CSS color parser.
 
-import { canonicalColor } from '@ctrl/dom/internal';
+import { canonicalColor } from "@ctrl/dom/internal";
 
 export { canonicalColor };
 

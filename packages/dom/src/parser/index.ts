@@ -20,12 +20,12 @@ import {
   XLINK_NS,
   XML_NS,
   XMLNS_NS,
-} from '../nodes/constants.ts';
-import type { Document } from '../nodes/Document.ts';
-import type { Element } from '../nodes/Element.ts';
-import type { NodeImpl } from '../nodes/NodeImpl.ts';
-import { ceParserCreated, createElementImpl, createHtmlElementByTag } from '../nodes/create.ts';
-import { append, appendDetached, insertDetached, remove, replaceAll, adopt } from '../nodes/tree.ts';
+} from "../nodes/constants.ts";
+import type { Document } from "../nodes/Document.ts";
+import type { Element } from "../nodes/Element.ts";
+import type { NodeImpl } from "../nodes/NodeImpl.ts";
+import { ceParserCreated, createElementImpl, createHtmlElementByTag } from "../nodes/create.ts";
+import { append, appendDetached, insertDetached, remove, replaceAll, adopt } from "../nodes/tree.ts";
 import {
   appendAttributeDetached,
   setAttributesDetached,
@@ -33,13 +33,13 @@ import {
   findAttributeByName,
   attr,
   prefixFlag,
-} from '../nodes/attributes.ts';
-import { Comment, ProcessingInstruction, Text } from '../nodes/CharacterData.ts';
-import { DocumentFragment } from '../nodes/DocumentFragment.ts';
-import { DocumentType } from '../nodes/DocumentType.ts';
-import { T, tagId } from '../nodes/tags.ts';
-import { TAG_NAMES as PARSER_TAG_NAMES } from './tags.ts';
-import { ATTR_NAMES as PARSER_ATTR_NAMES } from './tokenizer.ts';
+} from "../nodes/attributes.ts";
+import { Comment, ProcessingInstruction, Text } from "../nodes/CharacterData.ts";
+import { DocumentFragment } from "../nodes/DocumentFragment.ts";
+import { DocumentType } from "../nodes/DocumentType.ts";
+import { T, tagId } from "../nodes/tags.ts";
+import { TAG_NAMES as PARSER_TAG_NAMES } from "./tags.ts";
+import { ATTR_NAMES as PARSER_ATTR_NAMES } from "./tokenizer.ts";
 import {
   ANS_XLINK,
   ANS_XML,
@@ -53,10 +53,10 @@ import {
   ParseOptions,
   TreeBuilder,
   TreeSink,
-} from './treebuilder.ts';
-import { attachShadowRoot } from '../nodes/Element.ts';
+} from "./treebuilder.ts";
+import { attachShadowRoot } from "../nodes/Element.ts";
 
-import { parseXMLFragment } from './xml.ts';
+import { parseXMLFragment } from "./xml.ts";
 import {
   $availableToElementInternals,
   $customSeen,
@@ -66,9 +66,9 @@ import {
   $isHTML,
   $mode,
   $shadowRoot,
-} from '../keys.ts';
+} from "../keys.ts";
 
-export { parseXML, PARSERERROR_NS } from './xml.ts';
+export { parseXML, PARSERERROR_NS } from "./xml.ts";
 
 /** Options for the HTML parser entry points. */
 export interface HTMLParseOptions {
@@ -87,9 +87,9 @@ for (let i = 1; i < PARSER_TAG_NAMES.length; i++) PARSER_TO_DOM_TAG[i] = tagId(P
 /** Precomputed prefixFlag() for every interned attribute name in tokenizer.ts. */
 const PARSER_ATTR_FLAGS = new Uint32Array(PARSER_ATTR_NAMES.length);
 for (let i = 1; i < PARSER_ATTR_NAMES.length; i++) PARSER_ATTR_FLAGS[i] = prefixFlag(PARSER_ATTR_NAMES[i]);
-const ID_ATTR_ID = PARSER_ATTR_NAMES.indexOf('id');
-const STYLE_ATTR_ID = PARSER_ATTR_NAMES.indexOf('style');
-const DISABLED_ATTR_ID = PARSER_ATTR_NAMES.indexOf('disabled');
+const ID_ATTR_ID = PARSER_ATTR_NAMES.indexOf("id");
+const STYLE_ATTR_ID = PARSER_ATTR_NAMES.indexOf("style");
+const DISABLED_ATTR_ID = PARSER_ATTR_NAMES.indexOf("disabled");
 
 /** The DOM side of the tree builder. Handles index `nodes`. */
 class DomSink extends TreeSink {
@@ -154,10 +154,10 @@ class DomSink extends TreeSink {
         for (let i = 0; i < count; i++) {
           const a = attrNs[i];
           if (a === 0) appendAttributeDetached(el, names[i], values[i], null, null);
-          else if (a === ANS_XLINK) appendAttributeDetached(el, names[i], values[i], XLINK_NS, 'xlink');
-          else if (a === ANS_XML) appendAttributeDetached(el, names[i], values[i], XML_NS, 'xml');
+          else if (a === ANS_XLINK) appendAttributeDetached(el, names[i], values[i], XLINK_NS, "xlink");
+          else if (a === ANS_XML) appendAttributeDetached(el, names[i], values[i], XML_NS, "xml");
           else if (a === ANS_XMLNS)
-            appendAttributeDetached(el, names[i], values[i], XMLNS_NS, names[i] === 'xmlns' ? null : 'xmlns');
+            appendAttributeDetached(el, names[i], values[i], XMLNS_NS, names[i] === "xmlns" ? null : "xmlns");
         }
       } else {
         setAttributesDetached(el, names, values, count);
@@ -294,11 +294,11 @@ class DomSink extends TreeSink {
     try {
       const shadow = attachShadowRoot(
         el,
-        mode === 'closed' ? 'closed' : 'open',
+        mode === "closed" ? "closed" : "open",
         clonable,
         serializable,
         delegatesFocus,
-        slotAssignment === 'manual' ? 'manual' : 'named',
+        slotAssignment === "manual" ? "manual" : "named",
       );
       shadow[$declarative] = true;
       shadow[$availableToElementInternals] = true;
@@ -310,13 +310,13 @@ class DomSink extends TreeSink {
 
   override associateForm(element: number, form: number): void {
     const el = this.nodes[element].node as unknown as { _parserAssociateForm?: (form: unknown) => void };
-    if (typeof el._parserAssociateForm === 'function') el._parserAssociateForm(this.nodes[form].node);
+    if (typeof el._parserAssociateForm === "function") el._parserAssociateForm(this.nodes[form].node);
   }
 
   override setDocumentMode(mode: number): void {
     const doc = this.modeTarget;
     if (doc !== null)
-      doc[$mode] = mode === MODE_QUIRKS ? 'quirks' : mode === MODE_LIMITED_QUIRKS ? 'limited-quirks' : 'no-quirks';
+      doc[$mode] = mode === MODE_QUIRKS ? "quirks" : mode === MODE_LIMITED_QUIRKS ? "limited-quirks" : "no-quirks";
   }
 }
 
@@ -383,8 +383,8 @@ export function parseFragment(html: string, context: NodeImpl, options?: HTMLPar
         break;
       }
     }
-    const mode = doc[$mode] === 'quirks' ? MODE_QUIRKS : doc[$mode] === 'limited-quirks' ? MODE_LIMITED_QUIRKS : 0;
-    const encoding = ns === NS_MATHML ? (attr(context, 'encoding') ?? '') : '';
+    const mode = doc[$mode] === "quirks" ? MODE_QUIRKS : doc[$mode] === "limited-quirks" ? MODE_LIMITED_QUIRKS : 0;
+    const encoding = ns === NS_MATHML ? (attr(context, "encoding") ?? "") : "";
     builder.parseFragment(html, root, ctx, context.name, ns, encoding, form, mode, toOptions(options));
     sink.finish();
   } finally {
@@ -404,7 +404,7 @@ export function parseDocument(html: string, doc: Document, options?: HTMLParseOp
   const sink = builder.sink as DomSink;
   try {
     sink.begin(doc);
-    doc[$mode] = 'no-quirks';
+    doc[$mode] = "no-quirks";
     const root = sink.register(fragment);
     builder.parseDocument(html, root, toOptions(options));
     sink.finish();
@@ -425,7 +425,7 @@ export function setHTMLUnsafe(target: NodeImpl, html: string): void {
   let context = target;
   if (target.type !== ELEMENT_NODE) {
     const host = (target.node as unknown as { [$host]: Element | null })[$host];
-    if (host === null) throw new TypeError('setHTMLUnsafe: no context element');
+    if (host === null) throw new TypeError("setHTMLUnsafe: no context element");
     context = host[$impl];
   }
   const fragment = parseFragment(html, context, { allowDeclarativeShadowRoots: true });

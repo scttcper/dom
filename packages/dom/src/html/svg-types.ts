@@ -10,12 +10,12 @@
 // The viewBox and preserveAspectRatio parsing and reserialization follow jsdom's
 // lib/jsdom/living/svg (MIT, https://github.com/jsdom/jsdom), which code written for jsdom expects.
 
-import type { Element } from '../nodes/Element.ts';
-import { setAttribute } from '../nodes/attributes.ts';
-import { DOMRect, DOMRectReadOnly } from '../window/geometry.ts';
-import { defineConstants, defineInterfaceShape, exposeMembers } from '../webidl-runtime.ts';
-import { contentAttr } from './reflect.ts';
-import { $impl } from '../keys.ts';
+import type { Element } from "../nodes/Element.ts";
+import { setAttribute } from "../nodes/attributes.ts";
+import { DOMRect, DOMRectReadOnly } from "../window/geometry.ts";
+import { defineConstants, defineInterfaceShape, exposeMembers } from "../webidl-runtime.ts";
+import { contentAttr } from "./reflect.ts";
+import { $impl } from "../keys.ts";
 
 /** https://svgwg.org/svg2-draft/types.html#InterfaceSVGNumber — a standalone number (createSVGNumber()). */
 export class SVGNumber {
@@ -36,8 +36,8 @@ export class SVGNumber {
 
 // --- viewBox -----------------------------------------------------------------------------------
 
-const WS = '[ \\t\\n\\r\\f]';
-const NUM = '[+-]?(?:\\d*\\.)?\\d+(?:[eE][+-]?\\d+)?';
+const WS = "[ \\t\\n\\r\\f]";
+const NUM = "[+-]?(?:\\d*\\.)?\\d+(?:[eE][+-]?\\d+)?";
 const SEP = `(?:${WS}*,${WS}*|${WS}+)`;
 const VIEW_BOX = new RegExp(`^${WS}*(${NUM})${SEP}(${NUM})${SEP}(${NUM})${SEP}(${NUM})${WS}*$`);
 
@@ -47,7 +47,7 @@ const VIEW_BOX = new RegExp(`^${WS}*(${NUM})${SEP}(${NUM})${SEP}(${NUM})${SEP}($
  * zero rect.
  */
 function parseViewBox(el: Element): [number, number, number, number] {
-  const m = VIEW_BOX.exec(contentAttr(el[$impl], 'viewBox') ?? '');
+  const m = VIEW_BOX.exec(contentAttr(el[$impl], "viewBox") ?? "");
   if (m !== null) {
     const width = Number(m[3]);
     const height = Number(m[4]);
@@ -67,7 +67,7 @@ function writeViewBox(rect: object, index: number, value: number): void {
   const el = viewBoxElement.get(rect)!;
   const r = parseViewBox(el);
   r[index] = Number(value);
-  setAttribute(el[$impl], 'viewBox', `${r[0]} ${r[1]} ${r[2]} ${r[3]}`);
+  setAttribute(el[$impl], "viewBox", `${r[0]} ${r[1]} ${r[2]} ${r[3]}`);
 }
 
 /**
@@ -140,7 +140,7 @@ const viewBoxSetters = {
 };
 
 for (const key of Reflect.ownKeys(ReflectedRectReadOnly.prototype)) {
-  if (key === 'constructor') continue;
+  if (key === "constructor") continue;
   const d = Object.getOwnPropertyDescriptor(ReflectedRectReadOnly.prototype, key)!;
   const set = Object.getOwnPropertyDescriptor(viewBoxSetters, key)?.set;
   if (set !== undefined) d.set = set;
@@ -149,8 +149,8 @@ for (const key of Reflect.ownKeys(ReflectedRectReadOnly.prototype)) {
 
 // Attributes are enumerable as on DOMRect (WebIDL), and `constructor` is the public interface.
 exposeMembers(ReflectedRect, ReflectedRectReadOnly);
-Object.defineProperty(ReflectedRect.prototype, 'constructor', { value: DOMRect, configurable: true, writable: true });
-Object.defineProperty(ReflectedRectReadOnly.prototype, 'constructor', {
+Object.defineProperty(ReflectedRect.prototype, "constructor", { value: DOMRect, configurable: true, writable: true });
+Object.defineProperty(ReflectedRectReadOnly.prototype, "constructor", {
   value: DOMRectReadOnly,
   configurable: true,
   writable: true,
@@ -180,26 +180,26 @@ export class SVGAnimatedRect {
 // --- preserveAspectRatio -----------------------------------------------------------------------
 
 const ALIGN = [
-  'unknown',
-  'none',
-  'xMinYMin',
-  'xMidYMin',
-  'xMaxYMin',
-  'xMinYMid',
-  'xMidYMid',
-  'xMaxYMid',
-  'xMinYMax',
-  'xMidYMax',
-  'xMaxYMax',
+  "unknown",
+  "none",
+  "xMinYMin",
+  "xMidYMin",
+  "xMaxYMin",
+  "xMinYMid",
+  "xMidYMid",
+  "xMaxYMid",
+  "xMinYMax",
+  "xMidYMax",
+  "xMaxYMax",
 ];
-const MEET_OR_SLICE = ['unknown', 'meet', 'slice'];
+const MEET_OR_SLICE = ["unknown", "meet", "slice"];
 // https://svgwg.org/svg2-draft/coords.html#PreserveAspectRatioAttribute
 const PRESERVE_ASPECT_RATIO = /^(none|x(?:Min|Mid|Max)Y(?:Min|Mid|Max))(?: +(meet|slice))?$/;
 
 /** The parsed attribute: `xMidYMid meet` when missing or invalid. */
 function parsePreserveAspectRatio(el: Element): [string, string] {
-  const m = PRESERVE_ASPECT_RATIO.exec(contentAttr(el[$impl], 'preserveAspectRatio') ?? '');
-  return m === null ? ['xMidYMid', 'meet'] : [m[1], m[2] ?? 'meet'];
+  const m = PRESERVE_ASPECT_RATIO.exec(contentAttr(el[$impl], "preserveAspectRatio") ?? "");
+  return m === null ? ["xMidYMid", "meet"] : [m[1], m[2] ?? "meet"];
 }
 
 /** https://svgwg.org/svg2-draft/coords.html#InterfaceSVGPreserveAspectRatio */
@@ -246,26 +246,26 @@ export class SVGPreserveAspectRatio {
     return ALIGN.indexOf(parsePreserveAspectRatio(this.#el)[0]);
   }
   set align(value: number) {
-    this.#write(ALIGN, value, 0, 'Invalid alignment');
+    this.#write(ALIGN, value, 0, "Invalid alignment");
   }
 
   get meetOrSlice(): number {
     return MEET_OR_SLICE.indexOf(parsePreserveAspectRatio(this.#el)[1]);
   }
   set meetOrSlice(value: number) {
-    this.#write(MEET_OR_SLICE, value, 1, 'Invalid meet-or-slice value');
+    this.#write(MEET_OR_SLICE, value, 1, "Invalid meet-or-slice value");
   }
 
   #write(names: string[], value: number, index: 0 | 1, error: string): void {
     if (this.#readOnly) {
-      throw new DOMException('Attempting to modify a read-only SVGPreserveAspectRatio', 'NoModificationAllowedError');
+      throw new DOMException("Attempting to modify a read-only SVGPreserveAspectRatio", "NoModificationAllowedError");
     }
     // `unsigned short`: https://webidl.spec.whatwg.org/#es-unsigned-short
     const name = names[Number(value) & 0xffff];
-    if (name === undefined || name === 'unknown') throw new TypeError(error);
+    if (name === undefined || name === "unknown") throw new TypeError(error);
     const parts = parsePreserveAspectRatio(this.#el);
     parts[index] = name;
-    setAttribute(this.#el[$impl], 'preserveAspectRatio', `${parts[0]} ${parts[1]}`);
+    setAttribute(this.#el[$impl], "preserveAspectRatio", `${parts[0]} ${parts[1]}`);
   }
 }
 
@@ -310,8 +310,8 @@ export class SVGAnimatedPreserveAspectRatio {
 // --- SVGFitToViewBox ---------------------------------------------------------------------------
 
 const FIT_TO_VIEW_BOX = [
-  ['viewBox', Symbol('viewBox'), SVGAnimatedRect],
-  ['preserveAspectRatio', Symbol('preserveAspectRatio'), SVGAnimatedPreserveAspectRatio],
+  ["viewBox", Symbol("viewBox"), SVGAnimatedRect],
+  ["preserveAspectRatio", Symbol("preserveAspectRatio"), SVGAnimatedPreserveAspectRatio],
 ] as const;
 
 /** Install the SVGFitToViewBox mixin's [SameObject] `viewBox` and `preserveAspectRatio`. */

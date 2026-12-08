@@ -55,13 +55,13 @@ import {
   type Event,
   exposedWindow,
   type EventState,
-} from './Event.ts';
-import type { EventTarget } from './EventTarget.ts';
-import { mayHaveActivationBehavior, type ActivationTarget, type InputActivationState } from './activation.ts';
-import type { NodeImpl } from '../nodes/NodeImpl.ts';
-import { DOCUMENT_NODE, ELEMENT_NODE, F_HAS_SHADOW, F_SHADOW_ROOT, TEXT_NODE } from '../nodes/constants.ts';
-import { isShadowIncludingInclusiveAncestor, treeRoot } from '../nodes/traverse.ts';
-import { reportException } from './report.ts';
+} from "./Event.ts";
+import type { EventTarget } from "./EventTarget.ts";
+import { mayHaveActivationBehavior, type ActivationTarget, type InputActivationState } from "./activation.ts";
+import type { NodeImpl } from "../nodes/NodeImpl.ts";
+import { DOCUMENT_NODE, ELEMENT_NODE, F_HAS_SHADOW, F_SHADOW_ROOT, TEXT_NODE } from "../nodes/constants.ts";
+import { isShadowIncludingInclusiveAncestor, treeRoot } from "../nodes/traverse.ts";
+import { reportException } from "./report.ts";
 import {
   LISTENER_CAPTURE,
   LISTENER_ONCE,
@@ -75,9 +75,9 @@ import {
   typeIdOf,
   type Listener,
   type ListenerType,
-} from './listeners.ts';
-import { noteChangeDispatch } from '../html/forms/user-validity.ts';
-import { $globalObject, $host, $impl, $listeners, $window } from '../keys.ts';
+} from "./listeners.ts";
+import { noteChangeDispatch } from "../html/forms/user-validity.ts";
+import { $globalObject, $host, $impl, $listeners, $window } from "../keys.ts";
 
 type NodeLike = EventTarget & { [$impl]: NodeImpl };
 type MaybeNode = EventTarget & { [$impl]?: NodeImpl };
@@ -230,7 +230,7 @@ function appendToEventPath(
   if (root !== null && (root.flags & F_SHADOW_ROOT) !== 0) {
     f |= PF_IN_SHADOW_TREE;
     const impl = (item as MaybeNode)[$impl];
-    if (impl === root && (item as unknown as ShadowRootLike).mode === 'closed') f |= PF_ROOT_OF_CLOSED_TREE;
+    if (impl === root && (item as unknown as ShadowRootLike).mode === "closed") f |= PF_ROOT_OF_CLOSED_TREE;
   }
   if (slotInClosedTree) f |= PF_SLOT_IN_CLOSED_TREE;
   PATH[o] = item;
@@ -318,12 +318,12 @@ export function dispatchWithState(
       const targetImpl = (target as MaybeNode)[$impl];
       // Steps 6.4-6.5.
       const isActivationEvent =
-        (s.flags & (EF_MOUSE_EVENT | EF_SKIP_ACTIVATION)) === EF_MOUSE_EVENT && s.type === 'click';
+        (s.flags & (EF_MOUSE_EVENT | EF_SKIP_ACTIVATION)) === EF_MOUSE_EVENT && s.type === "click";
       const bubbles = (s.flags & EF_BUBBLES) !== 0;
       if (isActivationEvent && hasActivationBehavior(target, targetImpl)) activationTarget = target;
       // A `change` dispatched at a form control sets its user validity (html/forms/user-validity.ts)
       // before any listener runs; it used to ride on the control's "get the parent" (step 6.8).
-      if (targetImpl !== undefined && s.type === 'change') noteChangeDispatch(targetImpl);
+      if (targetImpl !== undefined && s.type === "change") noteChangeDispatch(targetImpl);
       // Offset of the last struct with a shadow-adjusted target (clearTargetsStruct, step 6.10).
       let lastShadowAdjusted = base;
       let targetRootIsShadow = false;
@@ -360,7 +360,7 @@ export function dispatchWithState(
             cur = p;
             p = cur.parent;
           }
-          if (cur.type === DOCUMENT_NODE && s.type !== 'load') {
+          if (cur.type === DOCUMENT_NODE && s.type !== "load") {
             const win = (cur.node as unknown as { [$window]: EventTarget | null })[$window];
             if (win !== null) {
               if (top + STRIDE > cap) {
@@ -446,7 +446,7 @@ export function dispatchWithState(
             if (
               parentRoot !== null &&
               (parentRoot.flags & F_SHADOW_ROOT) !== 0 &&
-              (parentRoot.node as unknown as ShadowRootLike).mode === 'closed'
+              (parentRoot.node as unknown as ShadowRootLike).mode === "closed"
             ) {
               slotInClosedTree = true;
             }
@@ -632,14 +632,14 @@ export function dispatchWithState(
 // https://dom.spec.whatwg.org/#concept-event-listener-invoke step 8 (legacy pre-fixed types).
 function legacyType(type: string): string | null {
   switch (type) {
-    case 'animationend':
-      return 'webkitAnimationEnd';
-    case 'animationiteration':
-      return 'webkitAnimationIteration';
-    case 'animationstart':
-      return 'webkitAnimationStart';
-    case 'transitionend':
-      return 'webkitTransitionEnd';
+    case "animationend":
+      return "webkitAnimationEnd";
+    case "animationiteration":
+      return "webkitAnimationIteration";
+    case "animationstart":
+      return "webkitAnimationStart";
+    case "transitionend":
+      return "webkitTransitionEnd";
     default:
       return null;
   }
@@ -715,10 +715,10 @@ function innerInvoke(
     // Step 2.10.
     const callback = listener.callback;
     try {
-      if (typeof callback === 'function') callback.call(currentTarget, event);
+      if (typeof callback === "function") callback.call(currentTarget, event);
       else {
         const handleEvent = callback.handleEvent;
-        if (typeof handleEvent !== 'function')
+        if (typeof handleEvent !== "function")
           throw new TypeError("The provided callback is not a function and has no callable 'handleEvent' property.");
         handleEvent.call(callback, event);
       }

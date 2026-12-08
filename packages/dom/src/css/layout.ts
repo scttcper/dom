@@ -21,10 +21,10 @@
 // Boxes live in a WeakMap keyed by NodeImpl and stamped with the layout generation, so removed
 // subtrees are never kept alive and stale boxes read as "no box".
 
-import type { Document } from '../nodes/Document.ts';
-import type { NodeImpl } from '../nodes/NodeImpl.ts';
-import { derivedCache, peekDerivedCache } from '../nodes/derived.ts';
-import { shadowRootImpl, treeRoot } from '../nodes/traverse.ts';
+import type { Document } from "../nodes/Document.ts";
+import type { NodeImpl } from "../nodes/NodeImpl.ts";
+import { derivedCache, peekDerivedCache } from "../nodes/derived.ts";
+import { shadowRootImpl, treeRoot } from "../nodes/traverse.ts";
 import {
   CDATA_SECTION_NODE,
   ELEMENT_NODE,
@@ -34,10 +34,10 @@ import {
   HTML_NS,
   SVG_NS,
   TEXT_NODE,
-} from '../nodes/constants.ts';
-import { T } from '../nodes/tags.ts';
-import { attr, asciiLowercase } from '../nodes/attributes.ts';
-import { findFlattenedSlottables } from '../nodes/slots.ts';
+} from "../nodes/constants.ts";
+import { T } from "../nodes/tags.ts";
+import { attr, asciiLowercase } from "../nodes/attributes.ts";
+import { findFlattenedSlottables } from "../nodes/slots.ts";
 import {
   type StyleRecord,
   computedDisplay,
@@ -45,11 +45,11 @@ import {
   currentStyleVersion,
   hasAuthorStyles,
   styleRecord,
-} from './cascade.ts';
-import { absoluteLength } from './values.ts';
-import { layoutEnabled } from './layout-mode.ts';
-import { $impl, $innerHeight, $innerWidth, $options, $version, $window } from '../keys.ts';
-import type { Window } from '../window/Window.ts';
+} from "./cascade.ts";
+import { absoluteLength } from "./values.ts";
+import { layoutEnabled } from "./layout-mode.ts";
+import { $impl, $innerHeight, $innerWidth, $options, $version, $window } from "../keys.ts";
+import type { Window } from "../window/Window.ts";
 
 export const BOX_SCROLLER = 1;
 /** position: fixed on the element or an ancestor box: not moved by window scrolling. */
@@ -148,7 +148,7 @@ export function setRelayoutListener(fn: (doc: Document) => void): void {
 export function layoutOn(doc: Document): boolean {
   if (!layoutEnabled) return false;
   const win = doc[$window];
-  return win !== null && win[$options].layout === 'lite';
+  return win !== null && win[$options].layout === "lite";
 }
 
 /** The document's laid-out state, recomputed if the DOM, styles or viewport changed. */
@@ -229,8 +229,8 @@ function run(st: LayoutState, doc: Document, vw: number, vh: number): void {
     // The root element's containing block is the initial containing block: the viewport at 0,0.
     // https://drafts.csswg.org/css2/#containing-block-details
     const d = computedDisplay(root);
-    if (d !== 'none' && d !== 'contents') {
-      layoutBox(root, 0, 0, vw, vh, 16, 'normal', NaN, NaN, false, BOX_ROOT);
+    if (d !== "none" && d !== "contents") {
+      layoutBox(root, 0, 0, vw, vh, 16, "normal", NaN, NaN, false, BOX_ROOT);
     }
     // Absolutely positioned boxes whose containing block is the initial containing block.
     flushPending(0, 0, 0, vw, vh, true);
@@ -241,7 +241,7 @@ function run(st: LayoutState, doc: Document, vw: number, vh: number): void {
   } finally {
     REC = null as unknown as StyleRecord;
     currentBoxes = emptyBoxList;
-    P_SRC = '';
+    P_SRC = "";
     while (poolDepth > 0) childPool[--poolDepth].length = 0;
     pendingAbs.length = 0;
     pendingFixed.length = 0;
@@ -303,26 +303,26 @@ class Style {
   declare lh: string;
   constructor() {
     this.gen = -1;
-    this.position = 'static';
-    this.transform = 'none';
+    this.position = "static";
+    this.transform = "none";
     this.borderBox = false;
     this.scroller = false;
-    this.mt = this.mr = this.mb = this.ml = '0px';
-    this.bt = this.br = this.bb = this.bl = '0px';
-    this.pt = this.pr = this.pb = this.pl = '0px';
-    this.width = this.height = this.minW = this.minH = 'auto';
-    this.maxW = this.maxH = 'none';
-    this.top = this.right = this.bottom = this.left = 'auto';
-    this.flexDir = 'row';
+    this.mt = this.mr = this.mb = this.ml = "0px";
+    this.bt = this.br = this.bb = this.bl = "0px";
+    this.pt = this.pr = this.pb = this.pl = "0px";
+    this.width = this.height = this.minW = this.minH = "auto";
+    this.maxW = this.maxH = "none";
+    this.top = this.right = this.bottom = this.left = "auto";
+    this.flexDir = "row";
     this.grow = 0;
     this.shrink = 1;
-    this.basis = 'auto';
-    this.alignSelf = 'auto';
-    this.alignItems = 'normal';
-    this.justify = 'normal';
-    this.rowGap = this.colGap = 'normal';
+    this.basis = "auto";
+    this.alignSelf = "auto";
+    this.alignItems = "normal";
+    this.justify = "normal";
+    this.rowGap = this.colGap = "normal";
     this.fs = NaN;
-    this.lh = '';
+    this.lh = "";
   }
 }
 
@@ -352,55 +352,55 @@ function g(name: string, initial: string): string {
 /** border-*-width: computed `medium` (3px) when only the style is declared, 0 when neither is. */
 function gBorder(width: string, style: string): string {
   const decls = REC.decls;
-  if (decls === null || (!decls.has(width) && !decls.has(style))) return '0px';
+  if (decls === null || (!decls.has(width) && !decls.has(style))) return "0px";
   return computedValueOf(REC, width);
 }
 
 function fillStyle(el: NodeImpl, s: Style): void {
   s.gen = generation;
   REC = styleRecord(el);
-  s.position = g('position', 'static');
-  s.transform = g('transform', 'none');
-  s.borderBox = g('box-sizing', 'content-box') === 'border-box';
-  const ox = g('overflow-x', 'visible');
-  const oy = g('overflow-y', 'visible');
-  s.scroller = (ox !== 'visible' && ox !== 'clip' && ox !== '') || (oy !== 'visible' && oy !== 'clip' && oy !== '');
-  s.mt = g('margin-top', '0px');
-  s.mr = g('margin-right', '0px');
-  s.mb = g('margin-bottom', '0px');
-  s.ml = g('margin-left', '0px');
-  s.bt = gBorder('border-top-width', 'border-top-style');
-  s.br = gBorder('border-right-width', 'border-right-style');
-  s.bb = gBorder('border-bottom-width', 'border-bottom-style');
-  s.bl = gBorder('border-left-width', 'border-left-style');
-  s.pt = g('padding-top', '0px');
-  s.pr = g('padding-right', '0px');
-  s.pb = g('padding-bottom', '0px');
-  s.pl = g('padding-left', '0px');
-  s.width = g('width', 'auto');
-  s.height = g('height', 'auto');
-  s.minW = g('min-width', 'auto');
-  s.maxW = g('max-width', 'none');
-  s.minH = g('min-height', 'auto');
-  s.maxH = g('max-height', 'none');
-  s.top = g('top', 'auto');
-  s.right = g('right', 'auto');
-  s.bottom = g('bottom', 'auto');
-  s.left = g('left', 'auto');
-  s.flexDir = g('flex-direction', 'row');
-  s.grow = Number(g('flex-grow', '0')) || 0;
-  const shrink = Number(g('flex-shrink', '1'));
+  s.position = g("position", "static");
+  s.transform = g("transform", "none");
+  s.borderBox = g("box-sizing", "content-box") === "border-box";
+  const ox = g("overflow-x", "visible");
+  const oy = g("overflow-y", "visible");
+  s.scroller = (ox !== "visible" && ox !== "clip" && ox !== "") || (oy !== "visible" && oy !== "clip" && oy !== "");
+  s.mt = g("margin-top", "0px");
+  s.mr = g("margin-right", "0px");
+  s.mb = g("margin-bottom", "0px");
+  s.ml = g("margin-left", "0px");
+  s.bt = gBorder("border-top-width", "border-top-style");
+  s.br = gBorder("border-right-width", "border-right-style");
+  s.bb = gBorder("border-bottom-width", "border-bottom-style");
+  s.bl = gBorder("border-left-width", "border-left-style");
+  s.pt = g("padding-top", "0px");
+  s.pr = g("padding-right", "0px");
+  s.pb = g("padding-bottom", "0px");
+  s.pl = g("padding-left", "0px");
+  s.width = g("width", "auto");
+  s.height = g("height", "auto");
+  s.minW = g("min-width", "auto");
+  s.maxW = g("max-width", "none");
+  s.minH = g("min-height", "auto");
+  s.maxH = g("max-height", "none");
+  s.top = g("top", "auto");
+  s.right = g("right", "auto");
+  s.bottom = g("bottom", "auto");
+  s.left = g("left", "auto");
+  s.flexDir = g("flex-direction", "row");
+  s.grow = Number(g("flex-grow", "0")) || 0;
+  const shrink = Number(g("flex-shrink", "1"));
   s.shrink = Number.isFinite(shrink) ? shrink : 1;
-  s.basis = g('flex-basis', 'auto');
-  s.alignSelf = g('align-self', 'auto');
-  s.alignItems = g('align-items', 'normal');
-  s.justify = g('justify-content', 'normal');
-  s.rowGap = g('row-gap', 'normal');
-  s.colGap = g('column-gap', 'normal');
+  s.basis = g("flex-basis", "auto");
+  s.alignSelf = g("align-self", "auto");
+  s.alignItems = g("align-items", "normal");
+  s.justify = g("justify-content", "normal");
+  s.rowGap = g("row-gap", "normal");
+  s.colGap = g("column-gap", "normal");
   // Inherited: computed values (font-size is already absolute px).
-  const fs = parseFloat(computedValueOf(REC, 'font-size'));
+  const fs = parseFloat(computedValueOf(REC, "font-size"));
   s.fs = Number.isFinite(fs) ? fs : NaN;
-  s.lh = computedValueOf(REC, 'line-height');
+  s.lh = computedValueOf(REC, "line-height");
 }
 
 function hasUAFontSize(el: NodeImpl): boolean {
@@ -428,7 +428,7 @@ function fontSize(el: NodeImpl, parentFs: number): number {
 
 /** https://drafts.csswg.org/css-inline-3/#line-height-property — `normal` is 1.2. */
 function lineHeightPx(v: string, fs: number): number {
-  if (v === 'normal' || v === '') return (fs * 6) / 5; // not fs * 1.2: 16 * 1.2 is 19.200000000000003
+  if (v === "normal" || v === "") return (fs * 6) / 5; // not fs * 1.2: 16 * 1.2 is 19.200000000000003
   const n = Number(v);
   if (Number.isFinite(n)) return n * fs;
   const l = length(v, fs, fs);
@@ -438,7 +438,7 @@ function lineHeightPx(v: string, fs: number): number {
 /** Computed line-height, or the parent's. */
 function lineHeightOf(el: NodeImpl, parent: string): string {
   const lh = sty(el).lh;
-  return lh === '' ? parent : lh;
+  return lh === "" ? parent : lh;
 }
 
 // --- lengths --------------------------------------------------------------------------------------
@@ -455,8 +455,8 @@ export function length(v: string, pct: number, fs: number): number {
     const f = Number(v.slice(0, -2));
     if (Number.isFinite(f)) return f;
   }
-  if (v === '0') return 0;
-  if (v === 'auto' || v === 'none' || v === 'normal') return NaN;
+  if (v === "0") return 0;
+  if (v === "auto" || v === "none" || v === "normal") return NaN;
   P_SRC = v;
   P_POS = 0;
   P_PCT = pct;
@@ -466,7 +466,7 @@ export function length(v: string, pct: number, fs: number): number {
   return P_POS === v.length ? r : NaN;
 }
 
-let P_SRC = '';
+let P_SRC = "";
 let P_POS = 0;
 let P_PCT = NaN;
 let P_FS = 16;
@@ -480,10 +480,10 @@ function parseSum(): number {
   for (;;) {
     skipWs();
     const c = P_SRC[P_POS];
-    if (c !== '+' && c !== '-') return r;
+    if (c !== "+" && c !== "-") return r;
     P_POS++;
     const rhs = parseProduct();
-    r = c === '+' ? r + rhs : r - rhs;
+    r = c === "+" ? r + rhs : r - rhs;
   }
 }
 
@@ -492,10 +492,10 @@ function parseProduct(): number {
   for (;;) {
     skipWs();
     const c = P_SRC[P_POS];
-    if (c !== '*' && c !== '/') return r;
+    if (c !== "*" && c !== "/") return r;
     P_POS++;
     const rhs = parseValue();
-    r = c === '*' ? r * rhs : r / rhs;
+    r = c === "*" ? r * rhs : r / rhs;
   }
 }
 
@@ -505,11 +505,11 @@ const UNIT_RE = /[a-z]+|%/iy;
 function parseValue(): number {
   skipWs();
   const src = P_SRC;
-  if (src[P_POS] === '(') {
+  if (src[P_POS] === "(") {
     P_POS++;
     const r = parseSum();
     skipWs();
-    if (src[P_POS] !== ')') return NaN;
+    if (src[P_POS] !== ")") return NaN;
     P_POS++;
     return r;
   }
@@ -519,16 +519,16 @@ function parseValue(): number {
       P_POS += fn.length;
       const args: number[] = [parseSum()];
       skipWs();
-      while (src[P_POS] === ',') {
+      while (src[P_POS] === ",") {
         P_POS++;
         args.push(parseSum());
         skipWs();
       }
-      if (src[P_POS] !== ')') return NaN;
+      if (src[P_POS] !== ")") return NaN;
       P_POS++;
-      if (fn === 'calc(') return args.length === 1 ? args[0] : NaN;
-      if (fn === 'min(') return Math.min(...args);
-      if (fn === 'max(') return Math.max(...args);
+      if (fn === "calc(") return args.length === 1 ? args[0] : NaN;
+      if (fn === "min(") return Math.min(...args);
+      if (fn === "max(") return Math.max(...args);
       return args.length === 3 ? Math.max(args[0], Math.min(args[1], args[2])) : NaN;
     }
   }
@@ -544,36 +544,36 @@ function parseValue(): number {
   return unitPx(num, u[0].toLowerCase());
 }
 
-const FUNCTIONS = ['calc(', 'min(', 'max(', 'clamp('];
+const FUNCTIONS = ["calc(", "min(", "max(", "clamp("];
 
 function unitPx(num: number, unit: string): number {
   switch (unit) {
-    case 'px':
+    case "px":
       return num;
-    case '%':
+    case "%":
       return (num * P_PCT) / 100;
-    case 'em':
+    case "em":
       return num * P_FS;
-    case 'rem':
+    case "rem":
       return num * rootFs;
-    case 'ex':
-    case 'ch':
+    case "ex":
+    case "ch":
       return num * P_FS * 0.5;
-    case 'lh':
+    case "lh":
       return num * P_FS * 1.2;
-    case 'vw':
-    case 'svw':
-    case 'lvw':
-    case 'dvw':
+    case "vw":
+    case "svw":
+    case "lvw":
+    case "dvw":
       return (num * viewW) / 100;
-    case 'vh':
-    case 'svh':
-    case 'lvh':
-    case 'dvh':
+    case "vh":
+    case "svh":
+    case "lvh":
+    case "dvh":
       return (num * viewH) / 100;
-    case 'vmin':
+    case "vmin":
       return (num * Math.min(viewW, viewH)) / 100;
-    case 'vmax':
+    case "vmax":
       return (num * Math.max(viewW, viewH)) / 100;
   }
   return absoluteLength(num, unit);
@@ -627,7 +627,7 @@ function clampSize(
   fs: number,
   pb: number,
 ): number {
-  if (minV === 'auto' && maxV === 'none') return content;
+  if (minV === "auto" && maxV === "none") return content;
   const max = length(maxV, base, fs);
   if (!Number.isNaN(max)) content = Math.min(content, toContent(max, el, pb));
   const min = length(minV, base, fs);
@@ -638,7 +638,7 @@ function clampSize(
 // --- box kinds ------------------------------------------------------------------------------------
 
 function isReplaced(el: NodeImpl): boolean {
-  if (el.ns === SVG_NS) return el.name === 'svg';
+  if (el.ns === SVG_NS) return el.name === "svg";
   if (el.ns !== HTML_NS) return false;
   switch (el.tag) {
     case T.img:
@@ -667,34 +667,34 @@ let intrinsicH = 0;
 /** Intrinsic content width of a replaced element (height in `intrinsicH`). */
 function intrinsicW(el: NodeImpl, fs: number, lh: number): number {
   if (el.ns === SVG_NS) {
-    intrinsicH = intAttr(el, 'height', 150);
-    return intAttr(el, 'width', 300);
+    intrinsicH = intAttr(el, "height", 150);
+    return intAttr(el, "width", 300);
   }
   switch (el.tag) {
     case T.img:
-      intrinsicH = intAttr(el, 'height', 0);
-      return intAttr(el, 'width', 0);
+      intrinsicH = intAttr(el, "height", 0);
+      return intAttr(el, "width", 0);
     case T.audio:
       intrinsicH = 54;
       return 300;
     case T.input: {
-      const type = asciiLowercase(attr(el, 'type') ?? 'text');
-      if (type === 'checkbox' || type === 'radio') {
+      const type = asciiLowercase(attr(el, "type") ?? "text");
+      if (type === "checkbox" || type === "radio") {
         intrinsicH = 13;
         return 13;
       }
       intrinsicH = lh;
-      if (type === 'submit' || type === 'reset' || type === 'button') {
-        return textWidth(attr(el, 'value') ?? (type === 'submit' ? 'Submit' : type === 'reset' ? 'Reset' : ''), fs);
+      if (type === "submit" || type === "reset" || type === "button") {
+        return textWidth(attr(el, "value") ?? (type === "submit" ? "Submit" : type === "reset" ? "Reset" : ""), fs);
       }
-      return intAttr(el, 'size', 20) * fs * 0.5;
+      return intAttr(el, "size", 20) * fs * 0.5;
     }
     case T.textarea:
-      intrinsicH = intAttr(el, 'rows', 2) * lh;
-      return intAttr(el, 'cols', 20) * fs * 0.5;
+      intrinsicH = intAttr(el, "rows", 2) * lh;
+      return intAttr(el, "cols", 20) * fs * 0.5;
     case T.select: {
-      const multiple = attr(el, 'multiple') !== null;
-      intrinsicH = (multiple || intAttr(el, 'size', 1) > 1 ? intAttr(el, 'size', 4) : 1) * lh;
+      const multiple = attr(el, "multiple") !== null;
+      intrinsicH = (multiple || intAttr(el, "size", 1) > 1 ? intAttr(el, "size", 4) : 1) * lh;
       let w = 0;
       for (let c = el.first; c !== null; c = c.next) {
         if (c.type === ELEMENT_NODE) w = Math.max(w, textWidth(textContent(c), fs));
@@ -702,12 +702,12 @@ function intrinsicW(el: NodeImpl, fs: number, lh: number): number {
       return w + 20;
     }
   }
-  intrinsicH = intAttr(el, 'height', 150);
-  return intAttr(el, 'width', 300);
+  intrinsicH = intAttr(el, "height", 150);
+  return intAttr(el, "width", 300);
 }
 
 function textContent(n: NodeImpl): string {
-  let s = '';
+  let s = "";
   for (let c = n.first; c !== null; c = c.next) {
     if (c.type === TEXT_NODE || c.type === CDATA_SECTION_NODE) s += c.data;
     else if (c.type === ELEMENT_NODE) s += textContent(c);
@@ -751,21 +751,21 @@ const K_ATOMIC = 3;
 /** Outer display kind of a child (https://drafts.csswg.org/css-display-3/#outer-role). */
 function kindOf(el: NodeImpl, d: string): number {
   switch (d) {
-    case 'none':
+    case "none":
       return K_NONE;
-    case 'inline':
+    case "inline":
       if (isReplaced(el)) return K_ATOMIC;
       return hasBlockChild(el) ? K_BLOCK : K_INLINE;
-    case 'inline-block':
-    case 'inline-flex':
-    case 'inline-grid':
-    case 'inline-table':
-    case 'inline flow-root':
-    case 'inline flex':
-    case 'inline grid':
+    case "inline-block":
+    case "inline-flex":
+    case "inline-grid":
+    case "inline-table":
+    case "inline flow-root":
+    case "inline flex":
+    case "inline grid":
       return K_ATOMIC;
   }
-  if (isReplaced(el) && d !== 'block') return K_ATOMIC;
+  if (isReplaced(el) && d !== "block") return K_ATOMIC;
   return K_BLOCK;
 }
 
@@ -774,13 +774,13 @@ function hasBlockChild(el: NodeImpl): boolean {
   for (let c = el.first; c !== null; c = c.next) {
     if (c.type !== ELEMENT_NODE) continue;
     const d = computedDisplay(c);
-    if (d === 'contents' ? hasBlockChild(c) : d !== 'none' && d !== 'inline' && kindOf(c, d) === K_BLOCK) return true;
+    if (d === "contents" ? hasBlockChild(c) : d !== "none" && d !== "inline" && kindOf(c, d) === K_BLOCK) return true;
   }
   return false;
 }
 
 function isFlex(d: string): boolean {
-  return d === 'flex' || d === 'inline-flex' || d === 'inline flex' || d === 'block flex';
+  return d === "flex" || d === "inline-flex" || d === "inline flex" || d === "block flex";
 }
 
 // --- children (flat tree) -------------------------------------------------------------------------
@@ -799,7 +799,7 @@ function collectNode(c: NodeImpl, out: NodeImpl[]): void {
     out.push(c);
   } else if (c.type === ELEMENT_NODE) {
     if (c.ns === HTML_NS && c.tag === T.slot && c.parent !== null && isInShadowTree(c)) {
-      if (computedDisplay(c) !== 'contents') {
+      if (computedDisplay(c) !== "contents") {
         out.push(c);
         return;
       }
@@ -807,7 +807,7 @@ function collectNode(c: NodeImpl, out: NodeImpl[]): void {
       for (let i = 0; i < assigned.length; i++) collectNode(assigned[i], out);
       return;
     }
-    if (computedDisplay(c) === 'contents') collect(c, out);
+    if (computedDisplay(c) === "contents") collect(c, out);
     else out.push(c);
   }
 }
@@ -864,14 +864,14 @@ function translation(v: string, w: number, h: number, fs: number): void {
   const re = /(translate3d|translatex|translatey|translate|matrix)\(([^)]*)\)/gi;
   for (let m = re.exec(v); m !== null; m = re.exec(v)) {
     const fn = m[1].toLowerCase();
-    const args = m[2].split(',').map((s) => s.trim());
-    if (fn === 'matrix') {
+    const args = m[2].split(",").map((s) => s.trim());
+    if (fn === "matrix") {
       if (args.length === 6) {
         TX += Number(args[4]) || 0;
         TY += Number(args[5]) || 0;
       }
-    } else if (fn === 'translatex') TX += lenOr0(args[0], w, fs);
-    else if (fn === 'translatey') TY += lenOr0(args[0], h, fs);
+    } else if (fn === "translatex") TX += lenOr0(args[0], w, fs);
+    else if (fn === "translatey") TY += lenOr0(args[0], h, fs);
     else {
       TX += lenOr0(args[0], w, fs);
       if (args.length > 1) TY += lenOr0(args[1], h, fs);
@@ -907,8 +907,8 @@ function layoutBox(
   const fs = fontSize(el, pfs);
   const lhStr = lineHeightOf(el, plh);
   const lh = lineHeightPx(lhStr, fs);
-  const position = plain(el) ? 'static' : sty(el).position;
-  const transform = plain(el) ? 'none' : sty(el).transform;
+  const position = plain(el) ? "static" : sty(el).position;
+  const transform = plain(el) ? "none" : sty(el).transform;
   edges(el, b, availW, fs);
   const hpb = b.pl + b.pr + b.bl + b.br;
   const vpb = b.pt + b.pb + b.bt + b.bb;
@@ -930,8 +930,8 @@ function layoutBox(
   }
   if (Number.isNaN(forcedW)) cw = clampSize(el, Math.max(0, cw), sty(el).minW, sty(el).maxW, availW, fs, hpb);
   if (!autoW && Number.isNaN(forcedW) && !shrink && !plain(el)) {
-    const autoL = sty(el).ml === 'auto';
-    const autoR = sty(el).mr === 'auto';
+    const autoL = sty(el).ml === "auto";
+    const autoR = sty(el).mr === "auto";
     const free = availW - cw - hpb - b.ml - b.mr;
     if (autoL && autoR) b.ml += Math.max(0, free / 2);
     else if (autoL) b.ml += Math.max(0, free);
@@ -948,14 +948,14 @@ function layoutBox(
     defH = clampSize(el, toContent(specH, el, vpb), sty(el).minH, sty(el).maxH, cbH, fs, vpb);
   else if (replaced) defH = replacedHeight(el, fs, lh, cw);
 
-  const isCB = position !== 'static' || transform !== 'none' || (flags & BOX_ROOT) !== 0;
+  const isCB = position !== "static" || transform !== "none" || (flags & BOX_ROOT) !== 0;
   const mark = pendingAbs.length;
   const cx = b.x + b.bl + b.pl;
   const cy = b.y + b.bt + b.pt;
   let inner = 0;
   if (!replaced) {
     if (isFlex(d)) inner = layoutFlex(el, cx, cy, cw, defH, fs, lhStr, lh, false);
-    else if (d === 'table-row') inner = layoutFlex(el, cx, cy, cw, defH, fs, lhStr, lh, true);
+    else if (d === "table-row") inner = layoutFlex(el, cx, cy, cw, defH, fs, lhStr, lh, true);
     else inner = flow(el, cx, cy, cw, defH, fs, lhStr, lh);
   }
   let ch = Number.isNaN(defH) ? clampSize(el, inner, sty(el).minH, sty(el).maxH, cbH, fs, vpb) : defH;
@@ -970,14 +970,14 @@ function layoutBox(
   b.end = currentBoxes.length;
 
   // https://drafts.csswg.org/css2/#relative-positioning (sticky boxes stay in place)
-  if (position === 'relative') {
+  if (position === "relative") {
     const left = length(sty(el).left, availW, fs);
     const top = length(sty(el).top, cbH, fs);
     const dx = !Number.isNaN(left) ? left : -lenOr0(sty(el).right, availW, fs);
     const dy = !Number.isNaN(top) ? top : -lenOr0(sty(el).bottom, cbH, fs);
     shift(b, dx, dy, false);
   }
-  if (transform !== 'none') {
+  if (transform !== "none") {
     translation(transform, b.w, b.h, fs);
     shift(b, TX, TY, true);
   }
@@ -1012,7 +1012,7 @@ function replacedHeight(el: NodeImpl, fs: number, lh: number, cw: number): numbe
 
 /** Queues an absolutely positioned child at its static position. */
 function deferAbs(el: NodeImpl, position: string, sx: number, sy: number, fs: number, lh: string): void {
-  pendingAbs.push(new PendingAbs(el, sx, sy, fs, lh, position === 'fixed'));
+  pendingAbs.push(new PendingAbs(el, sx, sy, fs, lh, position === "fixed"));
 }
 
 /** Lays out the absolutely positioned descendants queued since `mark` against a containing block. */
@@ -1101,8 +1101,8 @@ function flow(
     const d = computedDisplay(c);
     const kind = kindOf(c, d);
     if (kind === K_NONE) continue;
-    const position = plain(c) ? 'static' : sty(c).position;
-    if (position === 'absolute' || position === 'fixed') {
+    const position = plain(c) ? "static" : sty(c).position;
+    if (position === "absolute" || position === "fixed") {
       deferAbs(c, position, lineOpen ? lineX : cx, cy + h, fs, lhStr);
       continue;
     }
@@ -1169,8 +1169,8 @@ function layoutInline(el: NodeImpl, x: number, y: number, cw: number, pfs: numbe
     const d = computedDisplay(c);
     const kind = kindOf(c, d);
     if (kind === K_NONE) continue;
-    const position = plain(c) ? 'static' : sty(c).position;
-    if (position === 'absolute' || position === 'fixed') {
+    const position = plain(c) ? "static" : sty(c).position;
+    if (position === "absolute" || position === "fixed") {
       deferAbs(c, position, cursor, y, fs, lhStr);
       continue;
     }
@@ -1185,8 +1185,8 @@ function layoutInline(el: NodeImpl, x: number, y: number, cw: number, pfs: numbe
   b.w = cursor + b.pr + b.br - b.x;
   b.h = lineH + b.pt + b.pb + b.bt + b.bb;
   b.end = currentBoxes.length;
-  const position = plain(el) ? 'static' : sty(el).position;
-  if (position === 'relative') {
+  const position = plain(el) ? "static" : sty(el).position;
+  if (position === "relative") {
     const left = length(sty(el).left, cw, fs);
     const top = length(sty(el).top, NaN, fs);
     shift(b, Number.isNaN(left) ? 0 : left, Number.isNaN(top) ? 0 : top, false);
@@ -1213,7 +1213,7 @@ class FlexItem {
   declare align: string;
   constructor() {
     this.el = null;
-    this.text = '';
+    this.text = "";
     this.grow = 0;
     this.shrink = 1;
     this.main = 0;
@@ -1221,7 +1221,7 @@ class FlexItem {
     this.m1 = 0;
     this.cross = 0;
     this.autoCross = true;
-    this.align = 'stretch';
+    this.align = "stretch";
   }
 }
 
@@ -1242,13 +1242,13 @@ function layoutFlex(
   lh: number,
   equal: boolean,
 ): number {
-  const dir = equal || plain(el) ? 'row' : sty(el).flexDir;
-  const column = dir === 'column' || dir === 'column-reverse';
-  const reverse = dir === 'row-reverse' || dir === 'column-reverse';
-  const gapV = equal || plain(el) ? 'normal' : column ? sty(el).rowGap : sty(el).colGap;
+  const dir = equal || plain(el) ? "row" : sty(el).flexDir;
+  const column = dir === "column" || dir === "column-reverse";
+  const reverse = dir === "row-reverse" || dir === "column-reverse";
+  const gapV = equal || plain(el) ? "normal" : column ? sty(el).rowGap : sty(el).colGap;
   const gap = Math.max(0, lenOr0(gapV, column ? defH : cw, fs));
-  const alignItems = equal || plain(el) ? 'normal' : sty(el).alignItems;
-  const justify = equal || plain(el) ? 'normal' : sty(el).justify;
+  const alignItems = equal || plain(el) ? "normal" : sty(el).alignItems;
+  const justify = equal || plain(el) ? "normal" : sty(el).justify;
   const kids = children(el);
   const items: FlexItem[] = [];
   for (let i = 0; i < kids.length; i++) {
@@ -1264,9 +1264,9 @@ function layoutFlex(
       continue;
     }
     const d = computedDisplay(c);
-    if (d === 'none') continue;
-    const position = plain(c) ? 'static' : sty(c).position;
-    if (position === 'absolute' || position === 'fixed') {
+    if (d === "none") continue;
+    const position = plain(c) ? "static" : sty(c).position;
+    if (position === "absolute" || position === "fixed") {
       deferAbs(c, position, cx, cy, fs, lhStr);
       continue;
     }
@@ -1286,10 +1286,10 @@ function layoutFlex(
     } else {
       it.grow = p ? 0 : sty(c).grow;
       it.shrink = sty(c).shrink;
-      const basis = p ? 'auto' : sty(c).basis;
+      const basis = p ? "auto" : sty(c).basis;
       const mainBase = column ? defH : cw;
       const pb = column ? vpb : hpb;
-      let size = basis === 'auto' || basis === 'content' ? NaN : length(basis, mainBase, cfs);
+      let size = basis === "auto" || basis === "content" ? NaN : length(basis, mainBase, cfs);
       if (!Number.isNaN(size)) size = toContent(size, c, pb) + pb;
       else {
         const spec = p ? NaN : length(column ? sty(c).height : sty(c).width, mainBase, cfs);
@@ -1297,10 +1297,10 @@ function layoutFlex(
       }
       it.main = size; // NaN: content-sized, measured below
     }
-    const align = p ? 'auto' : sty(c).alignSelf;
-    it.align = align === 'auto' || align === 'normal' ? (alignItems === 'normal' ? 'stretch' : alignItems) : align;
-    const crossSpec = p ? 'auto' : column ? sty(c).width : sty(c).height;
-    it.autoCross = crossSpec === 'auto' && !isReplaced(c);
+    const align = p ? "auto" : sty(c).alignSelf;
+    it.align = align === "auto" || align === "normal" ? (alignItems === "normal" ? "stretch" : alignItems) : align;
+    const crossSpec = p ? "auto" : column ? sty(c).width : sty(c).height;
+    it.autoCross = crossSpec === "auto" && !isReplaced(c);
     items.push(it);
   }
   releaseChildren(kids);
@@ -1317,7 +1317,7 @@ function layoutFlex(
       pos += it.main + gap;
       continue;
     }
-    const stretchW = column && it.autoCross && it.align === 'stretch' ? cw - crossMargins(it.el, cw, fs, true) : NaN;
+    const stretchW = column && it.autoCross && it.align === "stretch" ? cw - crossMargins(it.el, cw, fs, true) : NaN;
     if (column) {
       const h = layoutBox(it.el, cx, pos, cw, defH, fs, lhStr, stretchW, it.main, Number.isNaN(stretchW), 0);
       const b = boxes.get(it.el)!;
@@ -1326,7 +1326,7 @@ function layoutFlex(
       pos += h + gap;
     } else {
       const forcedH =
-        it.autoCross && it.align === 'stretch' && !Number.isNaN(defH) ? defH - crossMargins(it.el, cw, fs, false) : NaN;
+        it.autoCross && it.align === "stretch" && !Number.isNaN(defH) ? defH - crossMargins(it.el, cw, fs, false) : NaN;
       layoutBox(it.el, pos, cy, cw, defH, fs, lhStr, it.main, forcedH, Number.isNaN(it.main), 0);
       const b = boxes.get(it.el)!;
       if (Number.isNaN(it.main)) it.main = b.w;
@@ -1377,7 +1377,7 @@ function layoutFlex(
   if (!column && Number.isNaN(defH)) {
     for (let i = 0; i < items.length; i++) {
       const it = items[i];
-      if (it.el !== null && it.autoCross && it.align === 'stretch' && it.cross < lineCross) changed = true;
+      if (it.el !== null && it.autoCross && it.align === "stretch" && it.cross < lineCross) changed = true;
     }
   }
 
@@ -1386,26 +1386,26 @@ function layoutFlex(
   let between = gap;
   if (free > 0 && items.length > 0) {
     switch (justify) {
-      case 'center':
+      case "center":
         lead = free / 2;
         break;
-      case 'flex-end':
-      case 'end':
+      case "flex-end":
+      case "end":
         lead = free;
         break;
-      case 'space-between':
+      case "space-between":
         between += items.length > 1 ? free / (items.length - 1) : 0;
         break;
-      case 'space-around':
+      case "space-around":
         lead = free / items.length / 2;
         between += free / items.length;
         break;
-      case 'space-evenly':
+      case "space-evenly":
         lead = free / (items.length + 1);
         between += free / (items.length + 1);
         break;
     }
-    if (reverse && (justify === 'normal' || justify === 'flex-start' || justify === 'start')) lead = free;
+    if (reverse && (justify === "normal" || justify === "flex-start" || justify === "start")) lead = free;
   }
 
   // Pass 2: final sizes and positions.
@@ -1425,7 +1425,7 @@ function layoutFlex(
     }
     const b = boxes.get(it.el)!;
     if (column) {
-      const stretchW = it.autoCross && it.align === 'stretch' ? cw - crossMargins(it.el, cw, fs, true) : NaN;
+      const stretchW = it.autoCross && it.align === "stretch" ? cw - crossMargins(it.el, cw, fs, true) : NaN;
       if (changed) layoutBox(it.el, cx, pos, cw, defH, fs, lhStr, stretchW, it.main, Number.isNaN(stretchW), 0);
       else shift(b, 0, pos + b.mt - b.y, false);
       const off = crossOffset(it.align, cw, b.w + b.ml + b.mr);
@@ -1433,7 +1433,7 @@ function layoutFlex(
       pos += b.h + b.mt + b.mb + between;
       total += b.h + b.mt + b.mb + between;
     } else {
-      const forcedH = it.autoCross && it.align === 'stretch' ? lineCross - crossMargins(it.el, cw, fs, false) : NaN;
+      const forcedH = it.autoCross && it.align === "stretch" ? lineCross - crossMargins(it.el, cw, fs, false) : NaN;
       if (changed) layoutBox(it.el, pos, cy, it.main, defH, fs, lhStr, it.main, forcedH, false, 0);
       else shift(b, pos + b.ml - b.x, 0, false);
       const off = crossOffset(it.align, lineCross, b.h + b.mt + b.mb);
@@ -1453,11 +1453,11 @@ function crossMargins(c: NodeImpl, cw: number, fs: number, column: boolean): num
 function crossOffset(align: string, line: number, outer: number): number {
   if (Number.isNaN(line)) return 0;
   switch (align) {
-    case 'center':
+    case "center":
       return (line - outer) / 2;
-    case 'flex-end':
-    case 'end':
-    case 'self-end':
+    case "flex-end":
+    case "end":
+    case "self-end":
       return line - outer;
   }
   return 0;
@@ -1474,7 +1474,7 @@ function maxContent(el: NodeImpl, pfs: number): number {
   edges(el, TMP, NaN, fs);
   const hpb = TMP.pl + TMP.pr + TMP.bl + TMP.br;
   if (isReplaced(el)) {
-    const lh = lineHeightPx(lineHeightOf(el, 'normal'), fs);
+    const lh = lineHeightPx(lineHeightOf(el, "normal"), fs);
     return intrinsicW(el, fs, lh) + hpb;
   }
   if (!plain(el)) {
@@ -1482,7 +1482,7 @@ function maxContent(el: NodeImpl, pfs: number): number {
     if (!Number.isNaN(spec)) return toContent(spec, el, hpb) + hpb;
   }
   const d = computedDisplay(el);
-  const row = isFlex(d) && (plain(el) || !sty(el).flexDir.startsWith('column'));
+  const row = isFlex(d) && (plain(el) || !sty(el).flexDir.startsWith("column"));
   const rowGap = row && !plain(el) ? Math.max(0, lenOr0(sty(el).colGap, NaN, fs)) : 0;
   const kids = children(el);
   let best = 0;
@@ -1499,7 +1499,7 @@ function maxContent(el: NodeImpl, pfs: number): number {
     if (kind === K_NONE) continue;
     if (!plain(c)) {
       const position = sty(c).position;
-      if (position === 'absolute' || position === 'fixed') continue;
+      if (position === "absolute" || position === "fixed") continue;
     }
     if (c.ns === HTML_NS && c.tag === T.br) {
       best = Math.max(best, line);

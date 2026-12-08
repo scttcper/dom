@@ -15,19 +15,19 @@
 
 /** Lines removed (`- `), added (`+ `) and their unchanged parents (`  `); "(no changes)" if equal. */
 export function diffAriaSnapshots(before: string, after: string): string {
-  const a = before.split('\n');
-  const b = after.split('\n');
+  const a = before.split("\n");
+  const b = after.split("\n");
   const ops = diffLines(a, b);
   const show = new Uint8Array(ops.length);
   let changed = false;
   for (let i = 0; i < ops.length; i++) {
-    if (ops[i].kind === '=') continue;
+    if (ops[i].kind === "=") continue;
     changed = true;
     show[i] = 1;
     // Mark the unchanged ancestors: the nearest earlier lines with smaller indentation.
     let target = indentOf(ops[i].text);
     for (let j = i - 1; j >= 0 && target > 0; j--) {
-      if (ops[j].kind !== '=') continue;
+      if (ops[j].kind !== "=") continue;
       const indent = indentOf(ops[j].text);
       if (indent < target) {
         show[j] = 1;
@@ -35,20 +35,20 @@ export function diffAriaSnapshots(before: string, after: string): string {
       }
     }
   }
-  if (!changed) return '(no changes)';
+  if (!changed) return "(no changes)";
   const out: string[] = [];
   let last = -1;
   for (let i = 0; i < ops.length; i++) {
     if (show[i] === 0) continue;
-    if (last !== -1 && i !== last + 1) out.push('  …');
-    out.push(`${ops[i].kind === '=' ? ' ' : ops[i].kind} ${ops[i].text}`);
+    if (last !== -1 && i !== last + 1) out.push("  …");
+    out.push(`${ops[i].kind === "=" ? " " : ops[i].kind} ${ops[i].text}`);
     last = i;
   }
-  return out.join('\n');
+  return out.join("\n");
 }
 
 export interface Op {
-  kind: '=' | '-' | '+';
+  kind: "=" | "-" | "+";
   text: string;
 }
 
@@ -69,13 +69,13 @@ export function diffLines(a: string[], b: string[]): Op[] {
     endB--;
   }
   const ops: Op[] = [];
-  for (let i = 0; i < start; i++) ops.push({ kind: '=', text: a[i] });
+  for (let i = 0; i < start; i++) ops.push({ kind: "=", text: a[i] });
   const n = endA - start;
   const m = endB - start;
   if (n * m > 4_000_000) {
     // Too large for the table: report the middle as replaced.
-    for (let i = start; i < endA; i++) ops.push({ kind: '-', text: a[i] });
-    for (let j = start; j < endB; j++) ops.push({ kind: '+', text: b[j] });
+    for (let i = start; i < endA; i++) ops.push({ kind: "-", text: a[i] });
+    for (let j = start; j < endB; j++) ops.push({ kind: "+", text: b[j] });
   } else {
     // lcs[i][j] = LCS length of a[start+i..endA) and b[start+j..endB)
     const width = m + 1;
@@ -92,18 +92,18 @@ export function diffLines(a: string[], b: string[]): Op[] {
     let j = 0;
     while (i < n || j < m) {
       if (i < n && j < m && a[start + i] === b[start + j]) {
-        ops.push({ kind: '=', text: a[start + i] });
+        ops.push({ kind: "=", text: a[start + i] });
         i++;
         j++;
       } else if (i < n && (j === m || lcs[(i + 1) * width + j] >= lcs[i * width + j + 1])) {
-        ops.push({ kind: '-', text: a[start + i] });
+        ops.push({ kind: "-", text: a[start + i] });
         i++;
       } else {
-        ops.push({ kind: '+', text: b[start + j] });
+        ops.push({ kind: "+", text: b[start + j] });
         j++;
       }
     }
   }
-  for (let i = endA; i < a.length; i++) ops.push({ kind: '=', text: a[i] });
+  for (let i = endA; i < a.length; i++) ops.push({ kind: "=", text: a[i] });
   return ops;
 }

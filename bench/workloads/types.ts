@@ -1,4 +1,4 @@
-import type { ConfigName, Env } from '../lib/configs.ts';
+import type { ConfigName, Env } from "../lib/configs.ts";
 
 export interface Instance {
   /** Untimed per-iteration reset. */
@@ -18,7 +18,7 @@ export interface Workload {
   id: string;
   title: string;
   /** dom: DOM-only (runs DOM_CONFIGS); react: React + testing-library (DEFAULT_CONFIGS). */
-  kind: 'dom' | 'react';
+  kind: "dom" | "react";
   iterations: number;
   warmup: number;
   configs?: ConfigName[];
@@ -28,7 +28,7 @@ export interface Workload {
 export interface StartupWorkload {
   id: string;
   title: string;
-  kind: 'startup';
+  kind: "startup";
   configs?: ConfigName[];
 }
 

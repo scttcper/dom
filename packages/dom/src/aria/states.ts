@@ -13,14 +13,14 @@
 //   https://www.w3.org/TR/wai-aria-1.2/#aria-valuenow
 //   https://www.w3.org/TR/wai-aria-1.2/#aria-disabled
 
-import { HTML_NS, T, ariaAttr, attr, type NodeImpl } from '@ctrl/dom/internal';
-import { checkedness, indeterminate, optionSelected } from './forms.ts';
-import { anyTag } from './role.ts';
+import { HTML_NS, T, ariaAttr, attr, type NodeImpl } from "@ctrl/dom/internal";
+import { checkedness, indeterminate, optionSelected } from "./forms.ts";
+import { anyTag } from "./role.ts";
 
 function checkBooleanAttribute(impl: NodeImpl, name: string): boolean | undefined {
   const v = ariaAttr(impl, name);
-  if (v === 'true') return true;
-  if (v === 'false') return false;
+  if (v === "true") return true;
+  if (v === "false") return false;
   return undefined;
 }
 
@@ -32,11 +32,11 @@ function isHTMLTag(impl: NodeImpl, tag: number): boolean {
 export function computeAriaSelected(impl: NodeImpl): boolean | undefined {
   // https://www.w3.org/TR/html-aam-1.0/#details-id-97
   if (isHTMLTag(impl, T.option)) return optionSelected(impl);
-  return checkBooleanAttribute(impl, 'aria-selected');
+  return checkBooleanAttribute(impl, "aria-selected");
 }
 
 export function computeAriaBusy(impl: NodeImpl): boolean {
-  return ariaAttr(impl, 'aria-busy') === 'true';
+  return ariaAttr(impl, "aria-busy") === "true";
 }
 
 /**
@@ -47,49 +47,49 @@ export function computeAriaChecked(impl: NodeImpl): boolean | undefined {
   // https://www.w3.org/TR/html-aam-1.0/#details-id-56, #details-id-67
   const element = impl.node as { indeterminate?: boolean; checked?: boolean };
   if (element.indeterminate) return undefined;
-  if ('checked' in element) return element.checked;
-  return checkBooleanAttribute(impl, 'aria-checked');
+  if ("checked" in element) return element.checked;
+  return checkBooleanAttribute(impl, "aria-checked");
 }
 
 /** Tri-state checked: true / false / "mixed" / undefined (not checkable). */
-export function ariaCheckedState(impl: NodeImpl): boolean | 'mixed' | undefined {
+export function ariaCheckedState(impl: NodeImpl): boolean | "mixed" | undefined {
   if (isHTMLTag(impl, T.input)) {
-    if (indeterminate(impl)) return 'mixed';
+    if (indeterminate(impl)) return "mixed";
     return checkedness(impl);
   }
-  const v = ariaAttr(impl, 'aria-checked');
-  if (v === 'true') return true;
-  if (v === 'false') return false;
-  if (v === 'mixed') return 'mixed';
+  const v = ariaAttr(impl, "aria-checked");
+  if (v === "true") return true;
+  if (v === "false") return false;
+  if (v === "mixed") return "mixed";
   return undefined;
 }
 
 export function computeAriaPressed(impl: NodeImpl): boolean | undefined {
-  return checkBooleanAttribute(impl, 'aria-pressed');
+  return checkBooleanAttribute(impl, "aria-pressed");
 }
 
 /** Tri-state pressed: true / false / "mixed" / undefined. */
-export function ariaPressedState(impl: NodeImpl): boolean | 'mixed' | undefined {
-  const v = ariaAttr(impl, 'aria-pressed');
-  if (v === 'true') return true;
-  if (v === 'false') return false;
-  if (v === 'mixed') return 'mixed';
+export function ariaPressedState(impl: NodeImpl): boolean | "mixed" | undefined {
+  const v = ariaAttr(impl, "aria-pressed");
+  if (v === "true") return true;
+  if (v === "false") return false;
+  if (v === "mixed") return "mixed";
   return undefined;
 }
 
 export function computeAriaCurrent(impl: NodeImpl): boolean | string {
-  return checkBooleanAttribute(impl, 'aria-current') ?? ariaAttr(impl, 'aria-current') ?? false;
+  return checkBooleanAttribute(impl, "aria-current") ?? ariaAttr(impl, "aria-current") ?? false;
 }
 
 export function computeAriaExpanded(impl: NodeImpl): boolean | undefined {
-  return checkBooleanAttribute(impl, 'aria-expanded');
+  return checkBooleanAttribute(impl, "aria-expanded");
 }
 
 /** Explicit `aria-level` (if truthy as a Number) or the h1–h6 level; undefined otherwise. */
 export function computeHeadingLevel(impl: NodeImpl): number | undefined {
   // https://w3c.github.io/html-aam/#el-h1-h6
-  const ariaLevel = ariaAttr(impl, 'aria-level');
-  if (ariaLevel !== null && ariaLevel !== '') {
+  const ariaLevel = ariaAttr(impl, "aria-level");
+  if (ariaLevel !== null && ariaLevel !== "") {
     const n = Number(ariaLevel);
     if (n) return n;
   }
@@ -113,22 +113,22 @@ export function computeHeadingLevel(impl: NodeImpl): number | undefined {
 }
 
 export function computeAriaValueNow(impl: NodeImpl): number | undefined {
-  const v = ariaAttr(impl, 'aria-valuenow');
+  const v = ariaAttr(impl, "aria-valuenow");
   return v === null ? undefined : +v;
 }
 
 export function computeAriaValueMax(impl: NodeImpl): number | undefined {
-  const v = ariaAttr(impl, 'aria-valuemax');
+  const v = ariaAttr(impl, "aria-valuemax");
   return v === null ? undefined : +v;
 }
 
 export function computeAriaValueMin(impl: NodeImpl): number | undefined {
-  const v = ariaAttr(impl, 'aria-valuemin');
+  const v = ariaAttr(impl, "aria-valuemin");
   return v === null ? undefined : +v;
 }
 
 export function computeAriaValueText(impl: NodeImpl): string | undefined {
-  return ariaAttr(impl, 'aria-valuetext') ?? undefined;
+  return ariaAttr(impl, "aria-valuetext") ?? undefined;
 }
 
 /**
@@ -145,7 +145,7 @@ export function isDisabledImpl(impl: NodeImpl): boolean {
     case T.option:
     case T.select:
     case T.textarea:
-      if (attr(impl, 'disabled') !== null) return true;
+      if (attr(impl, "disabled") !== null) return true;
   }
-  return ariaAttr(impl, 'aria-disabled') === 'true';
+  return ariaAttr(impl, "aria-disabled") === "true";
 }

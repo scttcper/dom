@@ -18,46 +18,46 @@
  * shim. Scripts do NOT run during parsing (no script execution in this DOM), so tests that rely
  * on parse-time scripts are listed in EXPECTED_FAILURES with the reason.
  */
-import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { dirname, join, relative } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { describe, expect, test } from 'vitest';
-import { createWindow } from '@ctrl/dom';
-import { domExceptionMismatch } from '../wpt/dom-exception.ts';
+import { readFileSync, readdirSync, statSync } from "node:fs";
+import { dirname, join, relative } from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, expect, test } from "vitest";
+import { createWindow } from "@ctrl/dom";
+import { domExceptionMismatch } from "../wpt/dom-exception.ts";
 
-const ROOT = fileURLToPath(new URL('./wpt/tree/', import.meta.url));
+const ROOT = fileURLToPath(new URL("./wpt/tree/", import.meta.url));
 
 /**
  * Known failures: "<file>" (whole file) or "<file> :: <test name>", each with the reason.
  * Keep this list short and justified (see docs/deviations.md for DOM-wide deviations).
  */
-const NO_PARSE_SCRIPTS = 'relies on scripts running during parsing (no script execution)';
-const NO_LAYOUT = 'needs layout (offsetHeight); there is no layout engine';
+const NO_PARSE_SCRIPTS = "relies on scripts running during parsing (no script execution)";
+const NO_LAYOUT = "needs layout (offsetHeight); there is no layout engine";
 const EXPECTED_FAILURES = new Map<string, string>([
   [
-    'css/selectors/child-indexed-during-parse.html :: :first-child against an element still being parsed',
+    "css/selectors/child-indexed-during-parse.html :: :first-child against an element still being parsed",
     NO_PARSE_SCRIPTS,
   ],
   [
-    'css/selectors/child-indexed-during-parse.html :: :first-of-type against an element still being parsed',
+    "css/selectors/child-indexed-during-parse.html :: :first-of-type against an element still being parsed",
     NO_PARSE_SCRIPTS,
   ],
   [
-    'css/selectors/child-indexed-during-parse.html :: :nth-child(1) against an element still being parsed',
+    "css/selectors/child-indexed-during-parse.html :: :nth-child(1) against an element still being parsed",
     NO_PARSE_SCRIPTS,
   ],
   [
-    'css/selectors/child-indexed-during-parse.html :: :nth-of-type(1) against an element still being parsed',
+    "css/selectors/child-indexed-during-parse.html :: :nth-of-type(1) against an element still being parsed",
     NO_PARSE_SCRIPTS,
   ],
   [
-    'css/selectors/selectors-case-sensitive-001.html :: CSS selector should match for Unicode uppercase element',
+    "css/selectors/selectors-case-sensitive-001.html :: CSS selector should match for Unicode uppercase element",
     NO_LAYOUT,
   ],
-  ['css/selectors/selectors-case-sensitive-001.html :: Elements with namespace should work the same way', NO_LAYOUT],
+  ["css/selectors/selectors-case-sensitive-001.html :: Elements with namespace should work the same way", NO_LAYOUT],
   [
-    'css/selectors/focus-within-focus-move.html :: test 1',
-    'needs an inline onblur= event handler attribute to run (no script execution)',
+    "css/selectors/focus-within-focus-move.html :: test 1",
+    "needs an inline onblur= event handler attribute to run (no script execution)",
   ],
 ]);
 
@@ -65,7 +65,7 @@ function walk(dir: string, out: string[] = []): string[] {
   for (const name of readdirSync(dir).sort()) {
     const p = join(dir, name);
     if (statSync(p).isDirectory()) walk(p, out);
-    else if (name.endsWith('.html')) out.push(relative(ROOT, p));
+    else if (name.endsWith(".html")) out.push(relative(ROOT, p));
   }
   return out;
 }
@@ -77,19 +77,19 @@ interface Result {
 }
 
 class AssertionError extends Error {
-  override name = 'AssertionError';
+  override name = "AssertionError";
 }
 
 function fmt(v: unknown): string {
   try {
-    return typeof v === 'string' ? JSON.stringify(v) : String(v);
+    return typeof v === "string" ? JSON.stringify(v) : String(v);
   } catch {
-    return '<value>';
+    return "<value>";
   }
 }
 
 function sameValue(a: unknown, b: unknown): boolean {
-  if (typeof a === 'number' && typeof b === 'number') return Object.is(a, b) || (a === 0 && b === 0 && Object.is(a, b));
+  if (typeof a === "number" && typeof b === "number") return Object.is(a, b) || (a === 0 && b === 0 && Object.is(a, b));
   return a === b;
 }
 
@@ -143,7 +143,7 @@ function makeHarness(results: Result[], singleTest: { on: boolean }) {
       });
     },
     async_test(fnOrName?: unknown, maybeName?: string) {
-      const name = typeof fnOrName === 'string' ? fnOrName : (maybeName ?? `async_test ${results.length + 1}`);
+      const name = typeof fnOrName === "string" ? fnOrName : (maybeName ?? `async_test ${results.length + 1}`);
       let resolve!: () => void;
       let reject!: (e: unknown) => void;
       const p = new Promise<void>((res, rej) => {
@@ -182,14 +182,14 @@ function makeHarness(results: Result[], singleTest: { on: boolean }) {
         add_cleanup: () => {},
         unreached_func: (msg: string) => () => reject(new AssertionError(msg)),
       };
-      if (typeof fnOrName === 'function') t.step(() => (fnOrName as (this: unknown, t: unknown) => void).call(t, t));
+      if (typeof fnOrName === "function") t.step(() => (fnOrName as (this: unknown, t: unknown) => void).call(t, t));
       results.push({
         name,
         error: null,
         run: () =>
           Promise.race([
             p,
-            new Promise<void>((_, rej) => setTimeout(() => rej(new AssertionError('async_test timed out')), 2000)),
+            new Promise<void>((_, rej) => setTimeout(() => rej(new AssertionError("async_test timed out")), 2000)),
           ]),
       });
       return t;
@@ -218,11 +218,11 @@ function makeHarness(results: Result[], singleTest: { on: boolean }) {
       if (!(a > b)) fail(`${a} not > ${b}`, d);
     },
     assert_unreached(d?: string) {
-      fail('reached unreachable code', d);
+      fail("reached unreachable code", d);
     },
     assert_throws_dom(code: string | number, ctorOrFn: unknown, fnOrDesc?: (() => void) | string, d?: string) {
-      const fn = (typeof fnOrDesc === 'function' ? fnOrDesc : ctorOrFn) as () => void;
-      const desc = typeof fnOrDesc === 'string' ? fnOrDesc : d;
+      const fn = (typeof fnOrDesc === "function" ? fnOrDesc : ctorOrFn) as () => void;
+      const desc = typeof fnOrDesc === "string" ? fnOrDesc : d;
       try {
         fn();
       } catch (e) {
@@ -246,22 +246,22 @@ function makeHarness(results: Result[], singleTest: { on: boolean }) {
 }
 
 function scriptsOf(html: string, file: string): string {
-  let code = '';
+  let code = "";
   for (const m of html.matchAll(/<script(\s[^>]*)?>([\s\S]*?)<\/script>/gi)) {
-    const src = /src\s*=\s*["']([^"']+)["']/i.exec(m[1] ?? '')?.[1];
+    const src = /src\s*=\s*["']([^"']+)["']/i.exec(m[1] ?? "")?.[1];
     if (src !== undefined) {
-      if (src.includes('testharness')) continue;
-      const path = src.startsWith('/') ? join(ROOT, src) : join(ROOT, dirname(file), src);
-      code += readFileSync(path, 'utf8') + '\n;\n';
+      if (src.includes("testharness")) continue;
+      const path = src.startsWith("/") ? join(ROOT, src) : join(ROOT, dirname(file), src);
+      code += readFileSync(path, "utf8") + "\n;\n";
     } else {
-      code += m[2] + '\n;\n';
+      code += m[2] + "\n;\n";
     }
   }
   return code;
 }
 
 function runFile(file: string): Result[] {
-  const html = readFileSync(join(ROOT, file), 'utf8');
+  const html = readFileSync(join(ROOT, file), "utf8");
   const results: Result[] = [];
   const singleTest = { on: false };
   const harness = makeHarness(results, singleTest);
@@ -273,19 +273,19 @@ function runFile(file: string): Result[] {
   const h = harness as unknown as Record<string, unknown>;
   const scope = new Proxy(Object.create(null) as Record<string | symbol, unknown>, {
     has(_t, k) {
-      if (typeof k !== 'string') return false;
-      if (k in h || k === 'window' || k === 'self' || k === 'document') return true;
+      if (typeof k !== "string") return false;
+      if (k in h || k === "window" || k === "self" || k === "document") return true;
       if (k in Object.prototype) return false;
       if (k in window) return true;
       return !(k in globalThis) && doc.getElementById(k) !== null;
     },
     get(_t, k) {
-      if (typeof k !== 'string') return undefined;
+      if (typeof k !== "string") return undefined;
       if (k in h) return h[k];
-      if (k === 'window' || k === 'self') return window;
+      if (k === "window" || k === "self") return window;
       if (k in window) {
         const v = window[k];
-        return typeof v === 'function' && /^[a-z]/.test(k) ? (v as (...a: unknown[]) => unknown).bind(window) : v;
+        return typeof v === "function" && /^[a-z]/.test(k) ? (v as (...a: unknown[]) => unknown).bind(window) : v;
       }
       return doc.getElementById(k) ?? undefined;
     },
@@ -298,12 +298,12 @@ function runFile(file: string): Result[] {
   try {
     // Sloppy-mode `with` so the scope proxy acts as the global object ("use strict" inside is inert).
     // eslint-disable-next-line @typescript-eslint/no-implied-eval
-    new Function('__scope', `with (__scope) {\n${code}\n}`)(scope);
+    new Function("__scope", `with (__scope) {\n${code}\n}`)(scope);
   } catch (e) {
-    if (singleTest.on) results.push({ name: 'single test', error: e, run: null });
-    else results.push({ name: '<page script>', error: e, run: null });
+    if (singleTest.on) results.push({ name: "single test", error: e, run: null });
+    else results.push({ name: "<page script>", error: e, run: null });
   }
-  if (singleTest.on && results.length === 0) results.push({ name: 'single test', error: null, run: null });
+  if (singleTest.on && results.length === 0) results.push({ name: "single test", error: null, run: null });
   // The page has finished loading: DOMContentLoaded, then load.
   try {
     const w = window as unknown as {
@@ -311,15 +311,15 @@ function runFile(file: string): Result[] {
       dispatchEvent(e: unknown): void;
       Event: new (t: string) => unknown;
     };
-    w.document.dispatchEvent(new w.Event('DOMContentLoaded') as Event);
-    w.dispatchEvent(new w.Event('load'));
+    w.document.dispatchEvent(new w.Event("DOMContentLoaded") as Event);
+    w.dispatchEvent(new w.Event("load"));
   } catch (e) {
-    results.push({ name: '<load event>', error: e, run: null });
+    results.push({ name: "<load event>", error: e, run: null });
   }
   return results;
 }
 
-describe('WPT selector files — https://drafts.csswg.org/selectors-4/', () => {
+describe("WPT selector files — https://drafts.csswg.org/selectors-4/", () => {
   for (const file of walk(ROOT)) {
     describe(`${file} — https://github.com/web-platform-tests/wpt/blob/master/${file}`, () => {
       const fileReason = EXPECTED_FAILURES.get(file);
@@ -327,10 +327,10 @@ describe('WPT selector files — https://drafts.csswg.org/selectors-4/', () => {
       try {
         results = runFile(file);
       } catch (e) {
-        results = [{ name: '<setup>', error: e, run: null }];
+        results = [{ name: "<setup>", error: e, run: null }];
       }
       if (results.length === 0)
-        results.push({ name: '<no tests>', error: new Error('page declared no tests'), run: null });
+        results.push({ name: "<no tests>", error: new Error("page declared no tests"), run: null });
       const seen = new Map<string, number>();
       for (const r of results) {
         const n = seen.get(r.name) ?? 0;
@@ -351,6 +351,6 @@ describe('WPT selector files — https://drafts.csswg.org/selectors-4/', () => {
   }
 });
 
-test('the WPT tree is present', () => {
+test("the WPT tree is present", () => {
   expect(walk(ROOT).length).toBeGreaterThan(50);
 });

@@ -11,11 +11,11 @@
 // This module is a leaf (html/elements.ts imports it while the node modules initialize):
 // Window.ts registers the factory when it loads.
 
-import { Event } from '../events/Event.ts';
-import type { Element } from '../nodes/Element.ts';
-import { attr } from '../nodes/attributes.ts';
-import type { Window } from './Window.ts';
-import { $closed, $impl, $window } from '../keys.ts';
+import { Event } from "../events/Event.ts";
+import type { Element } from "../nodes/Element.ts";
+import { attr } from "../nodes/attributes.ts";
+import type { Window } from "./Window.ts";
+import { $closed, $impl, $window } from "../keys.ts";
 
 type NestedWindowFactory = (frameElement: Element, parent: Window, src: string | null, srcdoc: string | null) => Window;
 
@@ -40,12 +40,12 @@ export function frameConnected(frame: Element): void {
   // Only documents with a browsing context get nested ones (not DOMParser/template documents).
   if (parent === null || parent[$closed]) return;
   const impl = frame[$impl];
-  const window = factory(frame, parent, attr(impl, 'src'), attr(impl, 'srcdoc'));
+  const window = factory(frame, parent, attr(impl, "src"), attr(impl, "srcdoc"));
   contexts.set(frame, window);
   // https://html.spec.whatwg.org/#iframe-load-event-steps — queued, so listeners added right
   // after insertion see it.
   parent._task(() => {
-    if (contexts.get(frame) === window) frame.dispatchEvent(new Event('load'));
+    if (contexts.get(frame) === window) frame.dispatchEvent(new Event("load"));
   }, 0);
 }
 

@@ -7,19 +7,19 @@
  *   HTML Standard — Reporting exceptions: https://html.spec.whatwg.org/#report-an-exception
  *   DOM Standard — Events: https://dom.spec.whatwg.org/#events
  */
-'use strict';
-const React = require('react');
-const { render, screen, fireEvent, act, cleanup } = require('@testing-library/react');
+"use strict";
+const React = require("react");
+const { render, screen, fireEvent, act, cleanup } = require("@testing-library/react");
 
 const h = React.createElement;
 
 function Counter() {
   const [n, setN] = React.useState(0);
   return h(
-    'div',
+    "div",
     null,
-    h('h1', null, `Count: ${n}`),
-    h('button', { type: 'button', onClick: () => setN(n + 1) }, 'Increment'),
+    h("h1", null, `Count: ${n}`),
+    h("button", { type: "button", onClick: () => setN(n + 1) }, "Increment"),
   );
 }
 
@@ -29,7 +29,7 @@ function Frame() {
     const id = requestAnimationFrame(() => setFrames((f) => f + 1));
     return () => cancelAnimationFrame(id);
   }, []);
-  return h('output', null, `frames: ${frames}`);
+  return h("output", null, `frames: ${frames}`);
 }
 
 afterEach(() => {
@@ -37,33 +37,33 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
-describe('environment globals — https://html.spec.whatwg.org/#the-window-object', () => {
-  test('window is the vm global; testEnvironmentOptions apply', () => {
+describe("environment globals — https://html.spec.whatwg.org/#the-window-object", () => {
+  test("window is the vm global; testEnvironmentOptions apply", () => {
     expect(window).toBe(globalThis);
     expect(document.defaultView).toBe(window);
-    expect(location.href).toBe('http://localhost:3000/start');
+    expect(location.href).toBe("http://localhost:3000/start");
     expect(innerWidth).toBe(1280);
-    expect(document.createElement('div')).toBeInstanceOf(HTMLElement);
+    expect(document.createElement("div")).toBeInstanceOf(HTMLElement);
   });
 
   test("@ctrl/dom required from a test is the environment's instance (singleton shim)", () => {
-    const dom = require('@ctrl/dom');
-    const internal = require('@ctrl/dom/internal');
+    const dom = require("@ctrl/dom");
+    const internal = require("@ctrl/dom/internal");
     expect(dom.Node).toBe(Node);
     expect(dom.currentWindowOrNull().document).toBe(document);
-    expect(typeof internal.windowHooks).toBe('object');
+    expect(typeof internal.windowHooks).toBe("object");
     expect(document.body[internal.$impl]).toBeInstanceOf(internal.NodeImpl);
   });
 });
 
-describe('React + Testing Library — https://dom.spec.whatwg.org/#events', () => {
-  test('render, getByRole, fireEvent', () => {
+describe("React + Testing Library — https://dom.spec.whatwg.org/#events", () => {
+  test("render, getByRole, fireEvent", () => {
     render(h(Counter));
-    fireEvent.click(screen.getByRole('button', { name: 'Increment' }));
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Count: 1');
+    fireEvent.click(screen.getByRole("button", { name: "Increment" }));
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Count: 1");
   });
 
-  test('jest.useFakeTimers() fakes requestAnimationFrame itself, like jest-environment-jsdom', () => {
+  test("jest.useFakeTimers() fakes requestAnimationFrame itself, like jest-environment-jsdom", () => {
     const real = requestAnimationFrame;
     jest.useFakeTimers();
     expect(requestAnimationFrame).not.toBe(real);
@@ -77,26 +77,26 @@ describe('React + Testing Library — https://dom.spec.whatwg.org/#events', () =
 
   test("errors thrown by the DOM are instanceof the test realm's error constructors", () => {
     expect(() => getComputedStyle({})).toThrow(TypeError);
-    expect(() => document.createElement('1')).toThrow(DOMException);
+    expect(() => document.createElement("1")).toThrow(DOMException);
     let caught;
     try {
-      document.createElement('div').appendChild(null);
+      document.createElement("div").appendChild(null);
     } catch (e) {
       caught = e;
     }
     expect(caught instanceof TypeError).toBe(true);
     expect(caught instanceof Error).toBe(true);
-    expect(new TypeError('x') instanceof TypeError).toBe(true);
-    expect(new RangeError('x') instanceof TypeError).toBe(false);
+    expect(new TypeError("x") instanceof TypeError).toBe(true);
+    expect(new RangeError("x") instanceof TypeError).toBe(false);
   });
 
-  test('Jest modern fake timers control requestAnimationFrame', () => {
+  test("Jest modern fake timers control requestAnimationFrame", () => {
     jest.useFakeTimers();
     render(h(Frame));
-    expect(screen.getByText('frames: 0')).toBeTruthy();
+    expect(screen.getByText("frames: 0")).toBeTruthy();
     act(() => {
       jest.advanceTimersByTime(20);
     });
-    expect(screen.getByText('frames: 1')).toBeTruthy();
+    expect(screen.getByText("frames: 1")).toBeTruthy();
   });
 });

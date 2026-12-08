@@ -106,7 +106,7 @@ function findQuoteEnd(src: string, from: number, quote: number): number {
 }
 
 function stripComments(text: string): string {
-  return text.includes('/*') ? text.replace(COMMENT, '') : text;
+  return text.includes("/*") ? text.replace(COMMENT, "") : text;
 }
 
 class Parser {
@@ -121,7 +121,7 @@ class Parser {
   fail(reason: string): never {
     let line = 1;
     const src = this.src;
-    for (let i = src.indexOf('\n'); i !== -1 && i < this.pos; i = src.indexOf('\n', i + 1)) line++;
+    for (let i = src.indexOf("\n"); i !== -1 && i < this.pos; i = src.indexOf("\n", i + 1)) line++;
     throw new CSSParseError(reason, line);
   }
 
@@ -136,8 +136,8 @@ class Parser {
   comments(): void {
     const src = this.src;
     while (src.charCodeAt(this.pos) === SLASH && src.charCodeAt(this.pos + 1) === STAR) {
-      const end = src.indexOf('*/', this.pos + 2);
-      if (end === -1) this.fail('End of comment missing');
+      const end = src.indexOf("*/", this.pos + 2);
+      if (end === -1) this.fail("End of comment missing");
       this.pos = end + 2;
       this.whitespace();
     }
@@ -161,7 +161,7 @@ class Parser {
   /** rule(): selector, then ruleBody(); a rule without a selector is an error. */
   rule(out: Record<string, string> | null): void {
     const brace = findOutside(this.src, this.pos, LBRACE, -1);
-    if (brace === -1 || brace === this.pos) this.fail('selector missing');
+    if (brace === -1 || brace === this.pos) this.fail("selector missing");
     // selector() consumes up to the "{"; ruleBody()'s open() then always succeeds.
     this.pos = brace + 1;
     this.whitespace();
@@ -190,8 +190,8 @@ class Parser {
         continue;
       }
       // Silent-mode recovery: skip to the next ";" when it comes before any "}".
-      const semi = src.indexOf(';', this.pos);
-      const brace = src.indexOf('}', this.pos);
+      const semi = src.indexOf(";", this.pos);
+      const brace = src.indexOf("}", this.pos);
       if (semi !== -1 && (brace === -1 || semi < brace)) {
         this.pos = semi + 1;
         this.whitespace();
@@ -205,7 +205,7 @@ class Parser {
   /** looksLikeNestedRule(): a "{" comes before any ";" and "}". */
   looksLikeNestedRule(): boolean {
     const src = this.src;
-    if (src.indexOf('{', this.pos) === -1) return false;
+    if (src.indexOf("{", this.pos) === -1) return false;
     const brace = findOutside(src, this.pos, LBRACE, -1);
     if (brace === -1) return false;
     const semi = findOutside(src, this.pos, SEMI, -1);
@@ -260,7 +260,7 @@ class Parser {
     this.pos++;
     this.whitespace();
 
-    let value = '';
+    let value = "";
     const end = findOutside(src, this.pos, SEMI, RBRACE);
     if (end !== -1) {
       value = stripComments(src.slice(this.pos, end).trim());
@@ -279,7 +279,7 @@ class Parser {
  * `selector { ${css} }` as css-tools 4.5.0 parses them; throws CSSParseError on the first error.
  */
 export function parseDeclarations(css: unknown): Record<string, string> {
-  if (typeof css === 'string') {
+  if (typeof css === "string") {
     const plain = parsePlain(css);
     if (plain !== null) return plain;
   }

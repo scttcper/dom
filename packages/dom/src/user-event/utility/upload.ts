@@ -20,7 +20,9 @@ export async function upload(
 
   if (!input || !isElementType(input, 'input', {type: 'file' as const})) {
     throw new TypeError(
-      `The ${input === element ? 'given' : 'associated'} ${input?.tagName} element does not accept file uploads`,
+      `The ${input === element ? 'given' : 'associated'} ${
+        input?.tagName
+      } element does not accept file uploads`,
     )
   }
   if (isDisabled(element)) return

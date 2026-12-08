@@ -41,8 +41,8 @@ import {
   attr,
   setFailureSnapshot,
   type NodeImpl,
-} from '@ctrl/dom/internal';
-import { roleSupportsProp } from '@ctrl/dom/aria';
+} from "@ctrl/dom/internal";
+import { roleSupportsProp } from "@ctrl/dom/aria";
 import {
   ariaCheckedState,
   ariaPressedState,
@@ -59,9 +59,9 @@ import {
   isSubtreeInaccessibleImpl,
   isVisibilityHidden,
   tlRole,
-} from '@ctrl/dom/aria/internal';
-import { getDocument } from './helpers.ts';
-import { envDebugFormat } from './agent-debug.ts';
+} from "@ctrl/dom/aria/internal";
+import { getDocument } from "./helpers.ts";
+import { envDebugFormat } from "./agent-debug.ts";
 
 declare const process: any;
 
@@ -97,7 +97,7 @@ const DEFAULT_COLLAPSE_AFTER = 5;
 
 /** `CTRL_DOM_DEBUG_LINES`, when set to a positive number. */
 export function envMaxLines(): number | undefined {
-  const raw = typeof process !== 'undefined' ? process.env?.CTRL_DOM_DEBUG_LINES : undefined;
+  const raw = typeof process !== "undefined" ? process.env?.CTRL_DOM_DEBUG_LINES : undefined;
   const n = raw ? Number(raw) : NaN;
   return n > 0 ? n : undefined;
 }
@@ -109,7 +109,7 @@ export function envMaxLines(): number | undefined {
 export function ariaSnapshot(container?: any, options: AriaSnapshotOptions = {}): string {
   const { header, lines, empty } = ariaSnapshotLines(container, options);
   if (empty !== null) return header + empty;
-  return header + budgetLines(lines, options.maxLines ?? envMaxLines() ?? DEFAULT_MAX_LINES).join('\n');
+  return header + budgetLines(lines, options.maxLines ?? envMaxLines() ?? DEFAULT_MAX_LINES).join("\n");
 }
 
 // The page of a test @ctrl/sentry-tests reports as failed, as its accessibility-snapshot.txt
@@ -128,7 +128,7 @@ function buildTree(container: any, options: AriaSnapshotOptions): BuiltTree {
   const root = rootImpl(container);
   const ctx = new SnapshotContext(root, options);
   const children: Array<SnapshotNode | string> = [];
-  let header = '';
+  let header = "";
   // A root inside an excluded subtree (e.g. the element of a "multiple elements" error) still
   // prints, with the reason it is hidden from ByRole.
   if (!ctx.includeHidden && root.type === ELEMENT_NODE && isInaccessibleImpl(root)) {
@@ -157,17 +157,17 @@ export function ariaSnapshotLines(
 ): { header: string; lines: string[]; empty: string | null } {
   const { root, ctx, children, header } = buildTree(container, options);
   const lines: string[] = [];
-  ctx.renderList(children, '', lines);
+  ctx.renderList(children, "", lines);
   const empty =
     lines.length > 0
       ? null
       : ctx.sawHidden
-        ? '# no accessible content (hidden elements exist: pass { hidden: true })'
-        : '# no accessible content';
+        ? "# no accessible content (hidden elements exist: pass { hidden: true })"
+        : "# no accessible content";
   // Agent mode remembers the last whole-page snapshot, so a failing test can show what changed
   // since then (./agent.ts). It is kept on the document: Jest's environment reads it from another
   // realm than the test's.
-  if (root === bodyOf(root) && envDebugFormat() !== null) recordBodySnapshot(root.doc, empty ?? lines.join('\n'));
+  if (root === bodyOf(root) && envDebugFormat() !== null) recordBodySnapshot(root.doc, empty ?? lines.join("\n"));
   return { header, lines, empty };
 }
 
@@ -176,11 +176,11 @@ export function budgetLines(lines: string[], maxLines: number): string[] {
   if (lines.length <= maxLines) return lines;
   const rest = lines.length - maxLines;
   const out = lines.slice(0, maxLines);
-  out.push(`# … ${rest} more line${rest === 1 ? '' : 's'} (raise maxLines or CTRL_DOM_DEBUG_LINES)`);
+  out.push(`# … ${rest} more line${rest === 1 ? "" : "s"} (raise maxLines or CTRL_DOM_DEBUG_LINES)`);
   return out;
 }
 
-const LAST_BODY_SNAPSHOT = Symbol.for('ctrl-dom.agent.lastBodySnapshot');
+const LAST_BODY_SNAPSHOT = Symbol.for("ctrl-dom.agent.lastBodySnapshot");
 
 function recordBodySnapshot(doc: any, text: string): void {
   if (doc != null)
@@ -206,7 +206,7 @@ function rootImpl(container: any): NodeImpl {
   const node = container ?? getDocument().body;
   const impl: NodeImpl | undefined = node?.[$impl];
   if (impl === undefined)
-    throw new TypeError(`Expected an element, document or fragment but got ${node === null ? 'null' : typeof node}`);
+    throw new TypeError(`Expected an element, document or fragment but got ${node === null ? "null" : typeof node}`);
   // A document (or its <html>, which prettyDOM passes) prints its body.
   if (impl.type === DOCUMENT_NODE || (impl.tag === T.html && impl.ns === HTML_NS)) {
     const body = impl.doc.body;
@@ -224,11 +224,11 @@ function bodyOf(impl: NodeImpl): NodeImpl | null {
 
 /** Collapse whitespace like the accessible name computation does for text. */
 function normalizeSpace(s: string): string {
-  return s.replace(/[\t\n\f\r ]+/g, ' ');
+  return s.replace(/[\t\n\f\r ]+/g, " ");
 }
 
 export function truncate(s: string, max: number): string {
-  return s.length > max ? s.slice(0, Math.max(1, max - 1)) + '…' : s;
+  return s.length > max ? s.slice(0, Math.max(1, max - 1)) + "…" : s;
 }
 
 /** A double-quoted YAML/JSON string (Playwright prints names this way). */
@@ -246,18 +246,18 @@ export function yamlValue(s: string): string {
 }
 
 /** `- role "name" [props]` without the leading dash. */
-export function nodeKey(node: Pick<SnapshotNode, 'role' | 'name' | 'props'>, maxText: number): string {
+export function nodeKey(node: Pick<SnapshotNode, "role" | "name" | "props">, maxText: number): string {
   let key = node.role;
-  if (node.name !== '') key += ' ' + quote(truncate(node.name, maxText));
-  for (let i = 0; i < node.props.length; i++) key += ' ' + node.props[i];
+  if (node.name !== "") key += " " + quote(truncate(node.name, maxText));
+  for (let i = 0; i < node.props.length; i++) key += " " + node.props[i];
   return key;
 }
 
 /** Short CSS-ish description of an element for comments: `<div id="x">`, `<span data-testid="y">`. */
 export function describeElement(impl: NodeImpl): string {
   const tag = impl.name;
-  if (impl.id !== '') return `<${tag} id="${impl.id}">`;
-  const testId = attr(impl, 'data-testid');
+  if (impl.id !== "") return `<${tag} id="${impl.id}">`;
+  const testId = attr(impl, "data-testid");
   if (testId !== null) return `<${tag} data-testid="${testId}">`;
   return `<${tag}>`;
 }
@@ -265,22 +265,22 @@ export function describeElement(impl: NodeImpl): string {
 /** Why `impl` is excluded from the accessibility tree, or "" when it is not. */
 export function hiddenReason(impl: NodeImpl): string {
   const chain = hiddenChainReason(impl);
-  if (chain !== '') return chain;
-  return isVisibilityHidden(impl) ? `visibility: hidden on ${describeElement(impl)}` : '';
+  if (chain !== "") return chain;
+  return isVisibilityHidden(impl) ? `visibility: hidden on ${describeElement(impl)}` : "";
 }
 
 function hiddenChainReason(impl: NodeImpl): string {
   for (let cur: NodeImpl | null = impl; cur !== null && cur.type === ELEMENT_NODE; cur = cur.parent) {
-    if (cur.ns === HTML_NS && attr(cur, 'hidden') !== null) return `hidden attribute on ${describeElement(cur)}`;
-    if (ariaAttr(cur, 'aria-hidden') === 'true') return `aria-hidden="true" on ${describeElement(cur)}`;
+    if (cur.ns === HTML_NS && attr(cur, "hidden") !== null) return `hidden attribute on ${describeElement(cur)}`;
+    if (ariaAttr(cur, "aria-hidden") === "true") return `aria-hidden="true" on ${describeElement(cur)}`;
     if (isDisplayNone(cur)) return `display: none on ${describeElement(cur)}`;
   }
-  return '';
+  return "";
 }
 
 // --- tree building -------------------------------------------------------------------------
 
-const PRESENTATIONAL = new Set(['', 'generic', 'none', 'presentation']);
+const PRESENTATIONAL = new Set(["", "generic", "none", "presentation"]);
 
 function isSkippedTag(impl: NodeImpl): boolean {
   if (impl.ns !== HTML_NS) return false;
@@ -298,60 +298,60 @@ function isSkippedTag(impl: NodeImpl): boolean {
 /** The state/property annotations of one node, in Playwright's order plus ours. */
 export function nodeProps(impl: NodeImpl, role: string, active: boolean, hidden: boolean): string[] {
   const props: string[] = [];
-  if (roleSupportsProp(role, 'aria-checked')) {
+  if (roleSupportsProp(role, "aria-checked")) {
     const checked = ariaCheckedState(impl);
-    if (checked === true) props.push('[checked]');
-    else if (checked === 'mixed') props.push('[checked=mixed]');
+    if (checked === true) props.push("[checked]");
+    else if (checked === "mixed") props.push("[checked=mixed]");
   }
-  if (isDisabledImpl(impl)) props.push('[disabled]');
+  if (isDisabledImpl(impl)) props.push("[disabled]");
   const expanded = computeAriaExpanded(impl);
-  if (expanded === true) props.push('[expanded]');
-  else if (expanded === false) props.push('[expanded=false]');
-  if (active) props.push('[active]');
-  const level = role === 'heading' ? computeHeadingLevel(impl) : levelAttr(impl);
+  if (expanded === true) props.push("[expanded]");
+  else if (expanded === false) props.push("[expanded=false]");
+  if (active) props.push("[active]");
+  const level = role === "heading" ? computeHeadingLevel(impl) : levelAttr(impl);
   if (level !== undefined) props.push(`[level=${level}]`);
   const pressed = ariaPressedState(impl);
-  if (pressed === true) props.push('[pressed]');
-  else if (pressed === 'mixed') props.push('[pressed=mixed]');
-  else if (pressed === false) props.push('[pressed=false]');
-  if (computeAriaSelected(impl) === true) props.push('[selected]');
+  if (pressed === true) props.push("[pressed]");
+  else if (pressed === "mixed") props.push("[pressed=mixed]");
+  else if (pressed === false) props.push("[pressed=false]");
+  if (computeAriaSelected(impl) === true) props.push("[selected]");
   const current = computeAriaCurrent(impl);
-  if (current === true) props.push('[current]');
-  else if (typeof current === 'string' && current !== '') props.push(`[current=${current}]`);
-  if (computeAriaBusy(impl)) props.push('[busy]');
-  if (hidden) props.push('[hidden]');
+  if (current === true) props.push("[current]");
+  else if (typeof current === "string" && current !== "") props.push(`[current=${current}]`);
+  if (computeAriaBusy(impl)) props.push("[busy]");
+  if (hidden) props.push("[hidden]");
   return props;
 }
 
 function levelAttr(impl: NodeImpl): number | undefined {
-  const v = ariaAttr(impl, 'aria-level');
+  const v = ariaAttr(impl, "aria-level");
   const n = v === null ? NaN : Number(v);
   return n > 0 ? n : undefined;
 }
 
 const VALUE_ROLES = new Set([
-  'textbox',
-  'searchbox',
-  'combobox',
-  'spinbutton',
-  'slider',
-  'progressbar',
-  'meter',
-  'scrollbar',
-  'separator',
+  "textbox",
+  "searchbox",
+  "combobox",
+  "spinbutton",
+  "slider",
+  "progressbar",
+  "meter",
+  "scrollbar",
+  "separator",
 ]);
 
 /** What Playwright prints after the colon for value-bearing widgets. */
 function nodeValue(impl: NodeImpl, role: string): string | null {
   if (!VALUE_ROLES.has(role)) return null;
-  const valueText = ariaAttr(impl, 'aria-valuetext');
+  const valueText = ariaAttr(impl, "aria-valuetext");
   if (valueText !== null) return valueText;
-  const valueNow = ariaAttr(impl, 'aria-valuenow');
+  const valueNow = ariaAttr(impl, "aria-valuenow");
   if (valueNow !== null) return valueNow;
   if (impl.ns !== HTML_NS) return null;
   if (impl.tag === T.input || impl.tag === T.textarea) {
-    const v = String((impl.node as any).value ?? '');
-    return v === '' ? null : v;
+    const v = String((impl.node as any).value ?? "");
+    return v === "" ? null : v;
   }
   // A <select>'s value is its `[selected]` option child.
   return null;
@@ -424,7 +424,7 @@ class SnapshotContext {
       children: [],
       element: el,
     };
-    if (this.urls && role === 'link') node.url = attr(el, 'href');
+    if (this.urls && role === "link") node.url = attr(el, "href");
     // A textarea's children are its default value, already printed as the value.
     if (!(el.ns === HTML_NS && el.tag === T.textarea)) this.visitChildren(el, node.children, hidden, false);
     finishChildren(node.children, node.name);
@@ -434,7 +434,7 @@ class SnapshotContext {
   renderList(list: Array<SnapshotNode | string>, indent: string, lines: string[]): void {
     for (let i = 0; i < list.length; i++) {
       const item = list[i];
-      if (typeof item === 'string') {
+      if (typeof item === "string") {
         lines.push(`${indent}- text: ${yamlValue(truncate(item, this.maxText))}`);
         continue;
       }
@@ -442,7 +442,7 @@ class SnapshotContext {
       let run = 1;
       while (
         i + run < list.length &&
-        typeof list[i + run] !== 'string' &&
+        typeof list[i + run] !== "string" &&
         (list[i + run] as SnapshotNode).role === item.role
       )
         run++;
@@ -461,7 +461,7 @@ class SnapshotContext {
     const children = node.children;
     if (
       node.url === null &&
-      (children.length === 0 || (children.length === 1 && typeof children[0] === 'string' && node.value === null))
+      (children.length === 0 || (children.length === 1 && typeof children[0] === "string" && node.value === null))
     ) {
       const inline = node.value ?? (children.length === 1 ? (children[0] as string) : null);
       lines.push(
@@ -474,7 +474,7 @@ class SnapshotContext {
         ? `${indent}- ${key}:`
         : `${indent}- ${key}: ${yamlValue(truncate(node.value, this.maxText))}`,
     );
-    const childIndent = indent + '  ';
+    const childIndent = indent + "  ";
     if (node.url !== null) lines.push(`${childIndent}- /url: ${yamlValue(node.url)}`);
     // A value line cannot also be a mapping: children of a valued node are rare (combobox
     // popups); print them as siblings one level down anyway, which YAML tools tolerate.
@@ -484,18 +484,18 @@ class SnapshotContext {
 
 // Text runs: raw text is concatenated (inline elements join words); a block-level wrapper ends
 // the run (BREAK entry). `finishChildren` drops the breaks and collapses whitespace per run.
-const BREAK = '\u0000';
+const BREAK = "\u0000";
 
 function appendText(out: Array<SnapshotNode | string>, data: string): void {
-  if (data === '') return;
+  if (data === "") return;
   const last = out.length - 1;
-  if (last >= 0 && typeof out[last] === 'string' && out[last] !== BREAK) out[last] = (out[last] as string) + data;
+  if (last >= 0 && typeof out[last] === "string" && out[last] !== BREAK) out[last] = (out[last] as string) + data;
   else out.push(data);
 }
 
 function appendBreak(out: Array<SnapshotNode | string>): void {
   const last = out.length - 1;
-  if (last >= 0 && typeof out[last] === 'string' && out[last] !== BREAK) out.push(BREAK);
+  if (last >= 0 && typeof out[last] === "string" && out[last] !== BREAK) out.push(BREAK);
 }
 
 /** Trim text runs, drop empty ones and text that repeats the name (`name` null at the top level). */
@@ -503,43 +503,43 @@ function finishChildren(children: Array<SnapshotNode | string>, name: string | n
   let w = 0;
   for (let r = 0; r < children.length; r++) {
     let c = children[r];
-    if (typeof c === 'string') {
+    if (typeof c === "string") {
       if (c === BREAK) continue;
       c = normalizeSpace(c).trim();
-      if (c === '') continue;
+      if (c === "") continue;
     }
     children[w++] = c;
   }
   children.length = w;
   // Text that repeats the name: the whole content (`<button>Save</button>`) or a leading
   // caption the name came from (`<legend>`, `<caption>`, `<figcaption>`).
-  if (children.length > 0 && typeof children[0] === 'string' && children[0] === name) children.splice(0, 1);
+  if (children.length > 0 && typeof children[0] === "string" && children[0] === name) children.splice(0, 1);
   // `<label>Email <input></label>`: the label text is already the control's name.
   w = 0;
   for (let r = 0; r < children.length; r++) {
     const c = children[r];
-    if (typeof c === 'string' && (labels(children[r - 1], c) || labels(children[r + 1], c))) continue;
+    if (typeof c === "string" && (labels(children[r - 1], c) || labels(children[r + 1], c))) continue;
     children[w++] = c;
   }
   children.length = w;
 }
 
 const LABELLED_ROLES = new Set([
-  'textbox',
-  'searchbox',
-  'combobox',
-  'listbox',
-  'checkbox',
-  'radio',
-  'switch',
-  'slider',
-  'spinbutton',
-  'meter',
-  'progressbar',
+  "textbox",
+  "searchbox",
+  "combobox",
+  "listbox",
+  "checkbox",
+  "radio",
+  "switch",
+  "slider",
+  "spinbutton",
+  "meter",
+  "progressbar",
 ]);
 
 function labels(sibling: SnapshotNode | string | undefined, text: string): boolean {
   return (
-    sibling !== undefined && typeof sibling !== 'string' && sibling.name === text && LABELLED_ROLES.has(sibling.role)
+    sibling !== undefined && typeof sibling !== "string" && sibling.name === text && LABELLED_ROLES.has(sibling.role)
   );
 }

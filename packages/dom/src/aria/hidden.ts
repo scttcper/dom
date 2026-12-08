@@ -15,20 +15,20 @@ import {
   nodeCache,
   type NodeCache,
   type NodeImpl,
-} from '@ctrl/dom/internal';
-import type { Element } from '@ctrl/dom';
-import { isDisplayNone, isVisibilityHidden } from './style.ts';
-import type { GetComputedStyle } from './accname.ts';
-import { implOf } from './tree.ts';
-import { $styleVersion, $version, $window, getComputedStyleOverride } from '@ctrl/dom/internal';
+} from "@ctrl/dom/internal";
+import type { Element } from "@ctrl/dom";
+import { isDisplayNone, isVisibilityHidden } from "./style.ts";
+import type { GetComputedStyle } from "./accname.ts";
+import { implOf } from "./tree.ts";
+import { $styleVersion, $version, $window, getComputedStyleOverride } from "@ctrl/dom/internal";
 
 /**
  * Subtree exclusion for one element: `element.hidden === true` (HTMLElement only),
  * `aria-hidden="true"`, or computed `display: none`.
  */
 export function isSubtreeInaccessibleImpl(impl: NodeImpl): boolean {
-  if ((impl.flags & F_HIDDEN_OR_POPOVER) !== 0 && impl.ns === HTML_NS && attr(impl, 'hidden') !== null) return true;
-  if (ariaAttr(impl, 'aria-hidden') === 'true') return true;
+  if ((impl.flags & F_HIDDEN_OR_POPOVER) !== 0 && impl.ns === HTML_NS && attr(impl, "hidden") !== null) return true;
+  if (ariaAttr(impl, "aria-hidden") === "true") return true;
   return isDisplayNone(impl);
 }
 
@@ -79,7 +79,7 @@ export function isInaccessibleWithStyle(
   memo: Map<NodeImpl, boolean> | null,
 ): boolean {
   // since visibility is inherited we can exit early
-  if (gcs(impl.node as unknown as Element).visibility === 'hidden') return true;
+  if (gcs(impl.node as unknown as Element).visibility === "hidden") return true;
   for (let cur: NodeImpl | null = impl; cur !== null && cur.type === ELEMENT_NODE; cur = cur.parent) {
     let hidden = memo !== null ? memo.get(cur) : undefined;
     if (hidden === undefined) {
@@ -93,9 +93,9 @@ export function isInaccessibleWithStyle(
 
 /** role-helpers.js `isSubtreeInaccessible` reading `display` through `gcs`. */
 function isSubtreeInaccessibleWithStyle(impl: NodeImpl, gcs: GetComputedStyle): boolean {
-  if ((impl.flags & F_HIDDEN_OR_POPOVER) !== 0 && impl.ns === HTML_NS && attr(impl, 'hidden') !== null) return true;
-  if (ariaAttr(impl, 'aria-hidden') === 'true') return true;
-  return gcs(impl.node as unknown as Element).display === 'none';
+  if ((impl.flags & F_HIDDEN_OR_POPOVER) !== 0 && impl.ns === HTML_NS && attr(impl, "hidden") !== null) return true;
+  if (ariaAttr(impl, "aria-hidden") === "true") return true;
+  return gcs(impl.node as unknown as Element).display === "none";
 }
 
 // --- public, dom-accessibility-api / Testing Library compatible ---------------------------
@@ -110,15 +110,15 @@ export interface IsInaccessibleOptions {
   isSubtreeInaccessible?: (element: Element) => boolean;
 }
 
-const NO_WINDOW = 'Owner document of the element needs to have an associated window.';
+const NO_WINDOW = "Owner document of the element needs to have an associated window.";
 
 function checkGetComputedStyle(
   impl: NodeImpl,
   options: IsSubtreeInaccessibleOptions | undefined,
 ): GetComputedStyle | null {
-  if (options !== undefined && 'getComputedStyle' in options && options.getComputedStyle !== undefined) {
+  if (options !== undefined && "getComputedStyle" in options && options.getComputedStyle !== undefined) {
     const gcs = options.getComputedStyle;
-    if (typeof gcs !== 'function') throw new TypeError(NO_WINDOW);
+    if (typeof gcs !== "function") throw new TypeError(NO_WINDOW);
     return gcs;
   }
   if (impl.doc[$window] === null) throw new TypeError(NO_WINDOW);
@@ -135,9 +135,9 @@ export function isSubtreeInaccessible(element: Element, options?: IsSubtreeInacc
   const impl = implOf(element);
   const gcs = checkGetComputedStyle(impl, options);
   if (gcs === null) return isSubtreeInaccessibleImpl(impl);
-  if ((impl.flags & F_HIDDEN_OR_POPOVER) !== 0 && impl.ns === HTML_NS && attr(impl, 'hidden') !== null) return true;
-  if (ariaAttr(impl, 'aria-hidden') === 'true') return true;
-  return gcs(element).display === 'none';
+  if ((impl.flags & F_HIDDEN_OR_POPOVER) !== 0 && impl.ns === HTML_NS && attr(impl, "hidden") !== null) return true;
+  if (ariaAttr(impl, "aria-hidden") === "true") return true;
+  return gcs(element).display === "none";
 }
 
 /**
@@ -151,7 +151,7 @@ export function isInaccessible(element: Element, options?: IsInaccessibleOptions
   const custom = options?.isSubtreeInaccessible;
   if (gcs === null && custom === undefined) return isInaccessibleImpl(impl);
   // Slow path: user-supplied getComputedStyle and/or subtree check.
-  if (gcs !== null ? gcs(element).visibility === 'hidden' : isVisibilityHidden(impl)) return true;
+  if (gcs !== null ? gcs(element).visibility === "hidden" : isVisibilityHidden(impl)) return true;
   for (let cur: NodeImpl | null = impl; cur !== null && cur.type === ELEMENT_NODE; cur = cur.parent) {
     const el = cur.node as unknown as Element;
     const hidden =

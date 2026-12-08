@@ -20,39 +20,39 @@
  *       https://webidl.spec.whatwg.org/#LegacyUnenumerableNamedProperties
  * Owner: dom-core (packages/dom/src/collections/NamedNodeMap.ts).
  */
-import { expect, test } from 'vitest';
-import { differential } from './engines.ts';
+import { expect, test } from "vitest";
+import { differential } from "./engines.ts";
 
 /** react-hook-form's getCheckboxValue for a single checkbox, verbatim logic. */
 function getCheckboxValue(option: any): { value: unknown; isValid: boolean } {
   if (!option || !option.checked || option.disabled) return { value: false, isValid: false };
-  if (!option.attributes || !('value' in option.attributes)) return { value: true, isValid: true };
-  return option.value === undefined || option.value === ''
+  if (!option.attributes || !("value" in option.attributes)) return { value: true, isValid: true };
+  return option.value === undefined || option.value === ""
     ? { value: true, isValid: true }
     : { value: option.value, isValid: true };
 }
 
-differential('NamedNodeMap named properties (react-hook-form getCheckboxValue)', (make) => {
-  test('a checked checkbox with a value attribute yields its value', () => {
+differential("NamedNodeMap named properties (react-hook-form getCheckboxValue)", (make) => {
+  test("a checked checkbox with a value attribute yields its value", () => {
     const { document } = make();
-    const input = document.createElement('input');
-    input.type = 'checkbox';
-    input.setAttribute('value', 'test');
+    const input = document.createElement("input");
+    input.type = "checkbox";
+    input.setAttribute("value", "test");
     input.checked = true;
-    expect('value' in input.attributes).toBe(true);
-    expect(input.attributes.value.value).toBe('test');
-    expect(getCheckboxValue(input)).toEqual({ value: 'test', isValid: true });
+    expect("value" in input.attributes).toBe(true);
+    expect(input.attributes.value.value).toBe("test");
+    expect(getCheckboxValue(input)).toEqual({ value: "test", isValid: true });
   });
 
-  test('without a value attribute it yields true; named properties are not enumerable', () => {
+  test("without a value attribute it yields true; named properties are not enumerable", () => {
     const { document } = make();
-    const input = document.createElement('input');
-    input.type = 'checkbox';
+    const input = document.createElement("input");
+    input.type = "checkbox";
     input.checked = true;
-    expect('value' in input.attributes).toBe(false);
+    expect("value" in input.attributes).toBe(false);
     expect(getCheckboxValue(input)).toEqual({ value: true, isValid: true });
-    input.setAttribute('value', 'x');
+    input.setAttribute("value", "x");
     // (jsdom also lists own index keys here; @ctrl/dom's indices are prototype accessors, see docs/deviations.md.)
-    expect(Object.keys(input.attributes)).not.toContain('value');
+    expect(Object.keys(input.attributes)).not.toContain("value");
   });
 });

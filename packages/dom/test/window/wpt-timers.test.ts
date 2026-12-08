@@ -16,21 +16,21 @@
  * *-cross-realm-callback-report-exception). clearinterval-from-callback passes but takes 1.25 s;
  * timer-nesting-not-inherited-in-microtask passes but asserts a < 4 ms delay (flaky under load).
  */
-import { describe } from 'vitest';
-import { defineWPT } from '../wpt/harness.ts';
+import { describe } from "vitest";
+import { defineWPT } from "../wpt/harness.ts";
 
-const T = 'html/webappapis/timers';
+const T = "html/webappapis/timers";
 
-describe('Timers — https://html.spec.whatwg.org/#timers', () => {
+describe("Timers — https://html.spec.whatwg.org/#timers", () => {
   defineWPT(`${T}/arguments.html`);
   for (const name of [
-    'cleartimeout-clearinterval',
-    'missing-timeout-setinterval',
-    'negative-setinterval',
-    'negative-settimeout',
-    'setinterval-settimeout-clamping',
-    'type-long-setinterval',
-    'type-long-settimeout',
+    "cleartimeout-clearinterval",
+    "missing-timeout-setinterval",
+    "negative-setinterval",
+    "negative-settimeout",
+    "setinterval-settimeout-clamping",
+    "type-long-setinterval",
+    "type-long-settimeout",
   ]) {
     defineWPT(`${T}/${name}.any.js`);
   }

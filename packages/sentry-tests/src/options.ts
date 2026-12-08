@@ -1,8 +1,8 @@
 // What the reporters send and where. Every option has an environment variable fallback, so CI can
 // turn reporting on without touching the test config.
 
-import { execFileSync } from 'node:child_process';
-import { parseDsn, type Target } from './envelope.ts';
+import { execFileSync } from "node:child_process";
+import { parseDsn, type Target } from "./envelope.ts";
 
 export interface SentryTestsOptions {
   /** Project DSN. Default: `SENTRY_DSN`. */
@@ -49,7 +49,7 @@ export interface ResolvedOptions {
   tags: Record<string, string>;
 }
 
-const SPOTLIGHT_DEFAULT = 'http://localhost:8969/stream';
+const SPOTLIGHT_DEFAULT = "http://localhost:8969/stream";
 
 /** Where reports go and what they contain, or null when there is nowhere to send them. */
 export function resolveOptions(
@@ -64,11 +64,11 @@ export function resolveOptions(
   }
   const spotlight = options.spotlight ?? spotlightFromEnv(env.SENTRY_SPOTLIGHT);
   if (spotlight)
-    targets.push({ label: 'Spotlight', url: spotlight === true ? SPOTLIGHT_DEFAULT : spotlight, dsn: null });
+    targets.push({ label: "Spotlight", url: spotlight === true ? SPOTLIGHT_DEFAULT : spotlight, dsn: null });
   if (targets.length === 0) return null;
   return {
     targets,
-    environment: options.environment ?? env.SENTRY_ENVIRONMENT ?? (env.CI ? 'ci' : 'local'),
+    environment: options.environment ?? env.SENTRY_ENVIRONMENT ?? (env.CI ? "ci" : "local"),
     release: options.release ?? env.SENTRY_RELEASE ?? env.GITHUB_SHA ?? gitCommit(),
     traces: options.traces ?? true,
     tracesSampleRate: sampleRate(options.tracesSampleRate ?? env.SENTRY_TRACES_SAMPLE_RATE),
@@ -80,20 +80,20 @@ export function resolveOptions(
 }
 
 function sampleRate(value: number | string | undefined): number {
-  const rate = typeof value === 'string' ? Number(value) : (value ?? 1);
+  const rate = typeof value === "string" ? Number(value) : (value ?? 1);
   return Number.isFinite(rate) ? Math.min(1, Math.max(0, rate)) : 1;
 }
 
 function spotlightFromEnv(value: string | undefined): boolean | string {
-  if (value === undefined || value === '' || value === '0' || value.toLowerCase() === 'false') return false;
-  if (value === '1' || value.toLowerCase() === 'true') return true;
+  if (value === undefined || value === "" || value === "0" || value.toLowerCase() === "false") return false;
+  if (value === "1" || value.toLowerCase() === "true") return true;
   return value;
 }
 
 function gitCommit(): string | undefined {
   try {
     return (
-      execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() ||
+      execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim() ||
       undefined
     );
   } catch {

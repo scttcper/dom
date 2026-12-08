@@ -5,7 +5,7 @@ import {
   configure as configureDTL,
   getConfig as getConfigDTL,
   type Config as ConfigDTL,
-} from '@ctrl/dom/testing-library';
+} from "@ctrl/dom/testing-library";
 
 export interface Config extends ConfigDTL {
   reactStrictMode: boolean;
@@ -45,7 +45,7 @@ export function getConfig(): Config {
 }
 
 export function configure(newConfig: ConfigFn | Partial<Config>): void {
-  if (typeof newConfig === 'function') {
+  if (typeof newConfig === "function") {
     // Pass the existing config out to the provided function and accept a delta in return.
     newConfig = newConfig(getConfig());
   }

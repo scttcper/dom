@@ -13,13 +13,13 @@
  * shape, window area), xpath-*.html (XPath is not implemented), idlharness.window.js (needs
  * WebIDLParser.js).
  */
-import { defineWPT } from '../wpt/harness.ts';
+import { defineWPT } from "../wpt/harness.ts";
 
 for (const f of [
-  'attributes-are-nodes.html',
-  'eventPathRemoved.html',
-  'historical.html',
-  'historical-mutation-events.html',
+  "attributes-are-nodes.html",
+  "eventPathRemoved.html",
+  "historical.html",
+  "historical-mutation-events.html",
 ]) {
   defineWPT(`dom/${f}`);
 }

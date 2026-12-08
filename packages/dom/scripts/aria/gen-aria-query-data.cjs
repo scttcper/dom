@@ -4,12 +4,12 @@
 //
 // Stores `roles`, `aria` and `dom` in a compact form that src/data/aria-query.ts expands;
 // `elementRoles` and `roleElements` are derived from `roles` there, as aria-query does.
-'use strict';
-const fs = require('node:fs');
-const path = require('node:path');
+"use strict";
+const fs = require("node:fs");
+const path = require("node:path");
 const dir = path.resolve(process.argv[2]);
 const aq = require(dir);
-const pkg = require(path.join(dir, 'package.json'));
+const pkg = require(path.join(dir, "package.json"));
 
 const aria = [];
 for (const [name, def] of aq.aria.entries()) aria.push([name, def]);
@@ -26,12 +26,12 @@ function intern(value) {
 }
 // A `{ concept, module }` relation (in that key order) is stored as `[concept, module]`, and a
 // concept that is only `{ name }` as the name.
-const concept = (c) => (Object.keys(c).join() === 'name' ? c.name : c);
-const relation = (r) => (Object.keys(r).join() === 'concept,module' ? [concept(r.concept), r.module] : r);
+const concept = (c) => (Object.keys(c).join() === "name" ? c.name : c);
+const relation = (r) => (Object.keys(r).join() === "concept,module" ? [concept(r.concept), r.module] : r);
 
 // The global ARIA props inherited by nearly every role; any contiguous occurrence in a role's
 // prop key list is replaced with `-1` so it is stored once instead of ~50 times.
-const globalProps = Object.keys(aq.roles.get('roletype').props).map((key) => ariaIndex.get(key));
+const globalProps = Object.keys(aq.roles.get("roletype").props).map((key) => ariaIndex.get(key));
 function compactPropKeys(keys) {
   const n = globalProps.length;
   for (let i = 0; i <= keys.length - n; i++) {
@@ -50,8 +50,8 @@ function compactPropKeys(keys) {
 // Each role is a tuple (see RawRole in src/data/aria-query.ts). Fail loudly when an
 // aria-query release breaks an assumption the compact form relies on.
 const KEYS =
-  'abstract,accessibleNameRequired,baseConcepts,childrenPresentational,nameFrom,prohibitedProps,props,' +
-  'relatedConcepts,requireContextRole,requiredContextRole,requiredOwnedElements,requiredProps,superClass';
+  "abstract,accessibleNameRequired,baseConcepts,childrenPresentational,nameFrom,prohibitedProps,props," +
+  "relatedConcepts,requireContextRole,requiredContextRole,requiredOwnedElements,requiredProps,superClass";
 const roles = aq.roles.entries().map(([name, def]) => {
   if (Object.keys(def).join() !== KEYS) throw new Error(`${name}: unexpected keys ${Object.keys(def)}`);
   if (def.baseConcepts.length !== 0) throw new Error(`${name}: baseConcepts is not empty`);
@@ -87,7 +87,7 @@ const roles = aq.roles.entries().map(([name, def]) => {
 // `dom` entries are all `{ reserved: boolean }`: stored as names, reserved ones prefixed "!".
 const dom = [];
 for (const [name, def] of aq.dom.entries()) {
-  if (Object.keys(def).join() !== 'reserved') throw new Error(`dom ${name}: unexpected keys`);
+  if (Object.keys(def).join() !== "reserved") throw new Error(`dom ${name}: unexpected keys`);
   dom.push(def.reserved ? `!${name}` : name);
 }
 
@@ -123,5 +123,5 @@ export const ROLE_TAGS = new Map<string, [fixed: string[], conditional: string[]
 
 export const ARIA_QUERY_DATA: string = ${JSON.stringify(json)};
 `;
-fs.writeFileSync(path.join(__dirname, '../src/data/aria-query.generated.ts'), out);
-console.log('wrote', out.length, 'bytes');
+fs.writeFileSync(path.join(__dirname, "../src/data/aria-query.generated.ts"), out);
+console.log("wrote", out.length, "bytes");

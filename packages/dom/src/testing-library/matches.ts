@@ -36,16 +36,16 @@ export function fuzzyMatches(
   matcher: Matcher | null,
   normalizer: NormalizerFn,
 ): boolean {
-  if (typeof textToMatch !== 'string') {
+  if (typeof textToMatch !== "string") {
     return false;
   }
   assertNotNullOrUndefined(matcher);
 
   const normalizedText = normalizer(textToMatch);
 
-  if (typeof matcher === 'string' || typeof matcher === 'number') {
+  if (typeof matcher === "string" || typeof matcher === "number") {
     return normalizedText.toLowerCase().includes(matcher.toString().toLowerCase());
-  } else if (typeof matcher === 'function') {
+  } else if (typeof matcher === "function") {
     return matcher(normalizedText, node);
   } else {
     return matchRegExp(matcher, normalizedText);
@@ -58,7 +58,7 @@ export function matches(
   matcher: Matcher | null,
   normalizer: NormalizerFn,
 ): boolean {
-  if (typeof textToMatch !== 'string') {
+  if (typeof textToMatch !== "string") {
     return false;
   }
   assertNotNullOrUndefined(matcher);
@@ -170,14 +170,14 @@ export function getDefaultNormalizer({
   if (trim && collapseWhitespace) {
     return (text) => {
       if (classifyDefault(text) !== 2) return text;
-      return text.trim().replace(WHITESPACE_RUN, ' ');
+      return text.trim().replace(WHITESPACE_RUN, " ");
     };
   }
   return (text) => {
     if (!changedByNormalizing(text, trim, collapseWhitespace)) return text;
     let normalizedText = text;
     normalizedText = trim ? normalizedText.trim() : normalizedText;
-    normalizedText = collapseWhitespace ? normalizedText.replace(WHITESPACE_RUN, ' ') : normalizedText;
+    normalizedText = collapseWhitespace ? normalizedText.replace(WHITESPACE_RUN, " ") : normalizedText;
     return normalizedText;
   };
 }
@@ -232,7 +232,7 @@ export function textMatcher(
   normalizer: NormalizerFn,
 ): (textToMatch: string | null, node: any) => boolean {
   if (!exact) {
-    if (typeof matcher === 'string' || typeof matcher === 'number') {
+    if (typeof matcher === "string" || typeof matcher === "number") {
       const needle = String(matcher).toLowerCase();
       const nLen = needle.length;
       const ascii = isPlainAscii(needle);
@@ -248,7 +248,7 @@ export function textMatcher(
         //   lowercased raw and normalized texts can differ outside whitespace.
         const searchRaw = ascii && !hasRegExpWhitespace(needle);
         return (textToMatch) => {
-          if (typeof textToMatch !== 'string') return false;
+          if (typeof textToMatch !== "string") return false;
           if (nLen === 0) return true;
           if (ascii && textToMatch.length < nLen) return false;
           const kind = classifyDefault(textToMatch);
@@ -261,12 +261,12 @@ export function textMatcher(
               ? asciiIncludesLowerKnown(textToMatch, needle)
               : textToMatch.toLowerCase().includes(needle);
           }
-          const norm = kind === 2 && !searchRaw ? textToMatch.trim().replace(WHITESPACE_RUN, ' ') : textToMatch;
+          const norm = kind === 2 && !searchRaw ? textToMatch.trim().replace(WHITESPACE_RUN, " ") : textToMatch;
           return norm.toLowerCase().includes(needle);
         };
       }
       return (textToMatch) => {
-        if (typeof textToMatch !== 'string') return false;
+        if (typeof textToMatch !== "string") return false;
         return normalizer(textToMatch).toLowerCase().includes(needle);
       };
     }
@@ -279,20 +279,20 @@ export function textMatcher(
       // one test of "" instead of a normalize and a test each.
       let empty: boolean | undefined;
       return (textToMatch) => {
-        if (typeof textToMatch !== 'string') return false;
-        if (textToMatch.length === 0) return (empty ??= matcher.test(''));
+        if (typeof textToMatch !== "string") return false;
+        if (textToMatch.length === 0) return (empty ??= matcher.test(""));
         return matcher.test(defaultNormalizer(textToMatch));
       };
     }
-    if (typeof matcher === 'string' || typeof matcher === 'number') {
+    if (typeof matcher === "string" || typeof matcher === "number") {
       const m = String(matcher);
       if (classifyDefault(m) === 2) return () => false;
       const length = m.length;
       const first = m.charCodeAt(0);
       const last = m.charCodeAt(length - 1);
-      const hasSpace = m.indexOf(' ') !== -1;
+      const hasSpace = m.indexOf(" ") !== -1;
       return (textToMatch) => {
-        if (typeof textToMatch !== 'string') return false;
+        if (typeof textToMatch !== "string") return false;
         const tLen = textToMatch.length;
         if (tLen < length) return false;
         if (tLen === length) {
@@ -314,20 +314,20 @@ export function textMatcher(
 
 /** True when `matcher` is a pure string, number, or side-effect-free RegExp (safe to pre-test before visibility). */
 export function isPureTextMatcher(matcher: unknown): boolean {
-  return typeof matcher === 'string' || typeof matcher === 'number' || isPlainRegExp(matcher);
+  return typeof matcher === "string" || typeof matcher === "number" || isPlainRegExp(matcher);
 }
 
 /** Exact matcher with no normalization (used by ByRole for `name` / `description`, already flat). */
 export function exactIdentityMatcher(matcher: Matcher): (textToMatch: string | null, node: any) => boolean {
-  if (typeof matcher === 'string' || typeof matcher === 'number') {
+  if (typeof matcher === "string" || typeof matcher === "number") {
     const m = String(matcher);
     return (textToMatch) => textToMatch === m;
   }
   if (isPlainRegExp(matcher)) {
-    return (textToMatch) => typeof textToMatch === 'string' && matcher.test(textToMatch);
+    return (textToMatch) => typeof textToMatch === "string" && matcher.test(textToMatch);
   }
-  if (typeof matcher === 'function') {
-    return (textToMatch, node) => typeof textToMatch === 'string' && matcher(textToMatch, node);
+  if (typeof matcher === "function") {
+    return (textToMatch, node) => typeof textToMatch === "string" && matcher(textToMatch, node);
   }
   return (textToMatch, node) => matches(textToMatch, node, matcher, identityNormalizer);
 }
@@ -344,10 +344,10 @@ export function resolveNormalizer(
     if (trim === undefined && collapseWhitespace === undefined) return defaultNormalizer;
     return getDefaultNormalizer({ trim, collapseWhitespace });
   }
-  if (typeof trim !== 'undefined' || typeof collapseWhitespace !== 'undefined') {
+  if (typeof trim !== "undefined" || typeof collapseWhitespace !== "undefined") {
     throw new Error(
-      'trim and collapseWhitespace are not supported with a normalizer. ' +
-        'If you want to use the default trim and collapseWhitespace logic in your normalizer, ' +
+      "trim and collapseWhitespace are not supported with a normalizer. " +
+        "If you want to use the default trim and collapseWhitespace logic in your normalizer, " +
         'use "getDefaultNormalizer({trim, collapseWhitespace})" and compose that into your normalizer',
     );
   }
@@ -373,8 +373,8 @@ function isPlainRegExp(matcher: unknown): matcher is RegExp {
     !matcher.global &&
     !matcher.sticky &&
     Object.getPrototypeOf(matcher) === RegExp.prototype &&
-    !Object.hasOwn(matcher, 'exec') &&
-    !Object.hasOwn(matcher, 'test') &&
+    !Object.hasOwn(matcher, "exec") &&
+    !Object.hasOwn(matcher, "test") &&
     RegExp.prototype.exec === regExpExec &&
     RegExp.prototype.test === regExpTest
   );

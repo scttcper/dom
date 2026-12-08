@@ -23,48 +23,48 @@ import {
   formatNumber,
   serializeFamilyList,
   serializeUrl,
-} from './values.ts';
-import { normalizeColor } from './colors.ts';
+} from "./values.ts";
+import { normalizeColor } from "./colors.ts";
 
-const SIDES = ['top', 'right', 'bottom', 'left'];
+const SIDES = ["top", "right", "bottom", "left"];
 
 function box(prefix: string, suffix: string): string[] {
   return SIDES.map((s) => prefix + s + suffix);
 }
 
-const BORDER_WIDTHS = box('border-', '-width');
-const BORDER_STYLES = box('border-', '-style');
-const BORDER_COLORS = box('border-', '-color');
+const BORDER_WIDTHS = box("border-", "-width");
+const BORDER_STYLES = box("border-", "-style");
+const BORDER_COLORS = box("border-", "-color");
 
 /** Expanded shorthand → longhands (in serialization order). */
 export const SHORTHANDS = new Map<string, string[]>([
-  ['margin', box('margin-', '')],
-  ['padding', box('padding-', '')],
-  ['border-width', BORDER_WIDTHS],
-  ['border-style', BORDER_STYLES],
-  ['border-color', BORDER_COLORS],
-  ['border-top', ['border-top-width', 'border-top-style', 'border-top-color']],
-  ['border-right', ['border-right-width', 'border-right-style', 'border-right-color']],
-  ['border-bottom', ['border-bottom-width', 'border-bottom-style', 'border-bottom-color']],
-  ['border-left', ['border-left-width', 'border-left-style', 'border-left-color']],
-  ['border', [...BORDER_WIDTHS, ...BORDER_STYLES, ...BORDER_COLORS, 'border-image']],
-  ['flex', ['flex-grow', 'flex-shrink', 'flex-basis']],
+  ["margin", box("margin-", "")],
+  ["padding", box("padding-", "")],
+  ["border-width", BORDER_WIDTHS],
+  ["border-style", BORDER_STYLES],
+  ["border-color", BORDER_COLORS],
+  ["border-top", ["border-top-width", "border-top-style", "border-top-color"]],
+  ["border-right", ["border-right-width", "border-right-style", "border-right-color"]],
+  ["border-bottom", ["border-bottom-width", "border-bottom-style", "border-bottom-color"]],
+  ["border-left", ["border-left-width", "border-left-style", "border-left-color"]],
+  ["border", [...BORDER_WIDTHS, ...BORDER_STYLES, ...BORDER_COLORS, "border-image"]],
+  ["flex", ["flex-grow", "flex-shrink", "flex-basis"]],
   [
-    'background',
+    "background",
     [
-      'background-image',
-      'background-position-x',
-      'background-position-y',
-      'background-size',
-      'background-repeat',
-      'background-origin',
-      'background-clip',
-      'background-attachment',
-      'background-color',
+      "background-image",
+      "background-position-x",
+      "background-position-y",
+      "background-size",
+      "background-repeat",
+      "background-origin",
+      "background-clip",
+      "background-attachment",
+      "background-color",
     ],
   ],
-  ['background-position', ['background-position-x', 'background-position-y']],
-  ['font', ['font-style', 'font-variant', 'font-weight', 'font-size', 'line-height', 'font-family']],
+  ["background-position", ["background-position-x", "background-position-y"]],
+  ["font", ["font-style", "font-variant", "font-weight", "font-size", "line-height", "font-family"]],
 ]);
 
 /** Longhand → expanded shorthands containing it, largest first (preferred order). */
@@ -148,16 +148,16 @@ function expandBox(longhands: string[], value: string): string[] | null {
 }
 
 const STYLE_KEYWORDS = new Set([
-  'none',
-  'hidden',
-  'dotted',
-  'dashed',
-  'solid',
-  'double',
-  'groove',
-  'ridge',
-  'inset',
-  'outset',
+  "none",
+  "hidden",
+  "dotted",
+  "dashed",
+  "solid",
+  "double",
+  "groove",
+  "ridge",
+  "inset",
+  "outset",
 ]);
 
 /**
@@ -168,16 +168,16 @@ const STYLE_KEYWORDS = new Set([
 function parseBorderSide(value: string, outline: boolean): string[] | null {
   const parts = items(value);
   if (parts === null || parts.length < 1 || parts.length > 3) return null;
-  let width = '';
-  let style = '';
-  let color = '';
-  const gw = grammarFor('border-top-width');
+  let width = "";
+  let style = "";
+  let color = "";
+  const gw = grammarFor("border-top-width");
   for (const p of parts) {
     if (
-      style === '' &&
+      style === "" &&
       p.type === TK_IDENT &&
       (outline
-        ? p.lower !== 'hidden' && (p.lower === 'auto' || STYLE_KEYWORDS.has(p.lower))
+        ? p.lower !== "hidden" && (p.lower === "auto" || STYLE_KEYWORDS.has(p.lower))
         : STYLE_KEYWORDS.has(p.lower))
     ) {
       style = p.lower;
@@ -185,37 +185,37 @@ function parseBorderSide(value: string, outline: boolean): string[] | null {
     }
     const w = normalizeComponent(p, gw);
     if (w !== null) {
-      if (width !== '') return null;
+      if (width !== "") return null;
       width = w;
       continue;
     }
-    if (outline && p.type === TK_IDENT && p.lower === 'auto') {
-      if (color !== '') return null;
-      color = 'auto';
+    if (outline && p.type === TK_IDENT && p.lower === "auto") {
+      if (color !== "") return null;
+      color = "auto";
       continue;
     }
     const c = normalizeColor(p.text);
     if (c !== null && p.type !== TK_NUMBER) {
-      if (color !== '') return null;
+      if (color !== "") return null;
       color = c;
       continue;
     }
     return null;
   }
-  return [width || 'medium', style || 'none', color || 'currentcolor'];
+  return [width || "medium", style || "none", color || "currentcolor"];
 }
 
-const FLEX_BASIS_KEYWORDS = new Set(['auto', 'content', 'min-content', 'max-content', 'fit-content']);
+const FLEX_BASIS_KEYWORDS = new Set(["auto", "content", "min-content", "max-content", "fit-content"]);
 
 /** https://drafts.csswg.org/css-flexbox-1/#flex-property */
 function expandFlex(value: string): string[] | null {
   const parts = items(value);
   if (parts === null || parts.length < 1 || parts.length > 3) return null;
   if (parts.length === 1 && parts[0].type === TK_IDENT) {
-    if (parts[0].lower === 'none') return ['0', '0', 'auto'];
-    if (parts[0].lower === 'auto') return ['1', '1', 'auto'];
+    if (parts[0].lower === "none") return ["0", "0", "auto"];
+    if (parts[0].lower === "auto") return ["1", "1", "auto"];
   }
-  const gb = grammarFor('flex-basis');
+  const gb = grammarFor("flex-basis");
   const num = (p: Comp | undefined): string | null =>
     p !== undefined && p.type === TK_NUMBER && p.num >= 0 ? formatNumber(p.num) : null;
   const basisOf = (p: Comp): string | null => {
@@ -244,53 +244,53 @@ function expandFlex(value: string): string[] | null {
     }
   }
   if (i !== parts.length) return null;
-  if (grow === null) return ['1', '1', basis!];
-  return [grow, shrink ?? '1', basis ?? '0%'];
+  if (grow === null) return ["1", "1", basis!];
+  return [grow, shrink ?? "1", basis ?? "0%"];
 }
 
-const POSITION_KEYWORDS = new Set(['left', 'center', 'right', 'top', 'bottom']);
-const REPEAT_KEYWORDS = new Set(['repeat-x', 'repeat-y', 'repeat', 'space', 'round', 'no-repeat']);
-const ATTACHMENT_KEYWORDS = new Set(['scroll', 'fixed', 'local']);
-const BOX_KEYWORDS = new Set(['border-box', 'padding-box', 'content-box']);
+const POSITION_KEYWORDS = new Set(["left", "center", "right", "top", "bottom"]);
+const REPEAT_KEYWORDS = new Set(["repeat-x", "repeat-y", "repeat", "space", "round", "no-repeat"]);
+const ATTACHMENT_KEYWORDS = new Set(["scroll", "fixed", "local"]);
+const BOX_KEYWORDS = new Set(["border-box", "padding-box", "content-box"]);
 const IMAGE_FUNCTIONS = new Set([
-  'linear-gradient',
-  'radial-gradient',
-  'conic-gradient',
-  'repeating-linear-gradient',
-  'repeating-radial-gradient',
-  'repeating-conic-gradient',
-  'image-set',
-  '-webkit-image-set',
-  'image',
-  'cross-fade',
-  'element',
-  'paint',
-  '-webkit-linear-gradient',
-  '-webkit-radial-gradient',
-  '-webkit-gradient',
-  '-moz-linear-gradient',
-  '-moz-radial-gradient',
+  "linear-gradient",
+  "radial-gradient",
+  "conic-gradient",
+  "repeating-linear-gradient",
+  "repeating-radial-gradient",
+  "repeating-conic-gradient",
+  "image-set",
+  "-webkit-image-set",
+  "image",
+  "cross-fade",
+  "element",
+  "paint",
+  "-webkit-linear-gradient",
+  "-webkit-radial-gradient",
+  "-webkit-gradient",
+  "-moz-linear-gradient",
+  "-moz-radial-gradient",
 ]);
 
 function isPositionComp(p: Comp): boolean {
   if (p.type === TK_IDENT) return POSITION_KEYWORDS.has(p.lower);
-  return normalizeComponent(p, grammarFor('margin-top')) !== null && !(p.type === TK_IDENT);
+  return normalizeComponent(p, grammarFor("margin-top")) !== null && !(p.type === TK_IDENT);
 }
 
 function positionComp(p: Comp): string {
   if (p.type === TK_IDENT) return p.lower;
-  return normalizeComponent(p, grammarFor('margin-top'))!;
+  return normalizeComponent(p, grammarFor("margin-top"))!;
 }
 
 /** https://drafts.csswg.org/css-backgrounds-3/#typedef-bg-position → [x, y]. */
 export function parsePosition(parts: Comp[]): string[] | null {
   if (parts.length < 1 || parts.length > 4) return null;
   const v = parts.map(positionComp);
-  const isY = (s: string): boolean => s === 'top' || s === 'bottom';
-  const isX = (s: string): boolean => s === 'left' || s === 'right';
+  const isY = (s: string): boolean => s === "top" || s === "bottom";
+  const isX = (s: string): boolean => s === "left" || s === "right";
   if (v.length === 1) {
-    if (isY(v[0])) return ['center', v[0]];
-    return [v[0], 'center'];
+    if (isY(v[0])) return ["center", v[0]];
+    return [v[0], "center"];
   }
   if (v.length === 2) {
     if (isY(v[0]) || isX(v[1])) {
@@ -303,49 +303,49 @@ export function parsePosition(parts: Comp[]): string[] | null {
   let y: string;
   if (v.length === 3) {
     if (!POSITION_KEYWORDS.has(v[1])) {
-      x = v[0] + ' ' + v[1];
+      x = v[0] + " " + v[1];
       y = v[2];
     } else {
       x = v[0];
-      y = v[1] + ' ' + v[2];
+      y = v[1] + " " + v[2];
     }
   } else {
-    x = v[0] + ' ' + v[1];
-    y = v[2] + ' ' + v[3];
+    x = v[0] + " " + v[1];
+    y = v[2] + " " + v[3];
   }
-  if (isY(x.split(' ')[0])) return [y, x];
+  if (isY(x.split(" ")[0])) return [y, x];
   return [x, y];
 }
 
-const BACKGROUND_INITIAL = ['none', '0%', '0%', 'auto', 'repeat', 'padding-box', 'border-box', 'scroll', 'transparent'];
+const BACKGROUND_INITIAL = ["none", "0%", "0%", "auto", "repeat", "padding-box", "border-box", "scroll", "transparent"];
 
 /** One <bg-layer> / <final-bg-layer> → background longhand values. */
 function parseBackgroundLayer(parts: Comp[], final: boolean): string[] | null {
-  let image = '';
-  let posX = '';
-  let posY = '';
-  let size = '';
-  let repeat = '';
-  let origin = '';
-  let clip = '';
-  let attachment = '';
-  let color = '';
+  let image = "";
+  let posX = "";
+  let posY = "";
+  let size = "";
+  let repeat = "";
+  let origin = "";
+  let clip = "";
+  let attachment = "";
+  let color = "";
   let i = 0;
   while (i < parts.length) {
     const p = parts[i];
-    if (p.type === TK_IDENT && p.lower === 'none' && image === '') {
-      image = 'none';
+    if (p.type === TK_IDENT && p.lower === "none" && image === "") {
+      image = "none";
       i++;
       continue;
     }
-    if (p.type === TK_URL || (p.type === TK_FUNCTION && (p.lower === 'url' || IMAGE_FUNCTIONS.has(p.lower)))) {
-      if (image !== '') return null;
+    if (p.type === TK_URL || (p.type === TK_FUNCTION && (p.lower === "url" || IMAGE_FUNCTIONS.has(p.lower)))) {
+      if (image !== "") return null;
       image =
-        p.type === TK_URL ? serializeUrl(p.value) : (normalizeComponent(p, grammarFor('background-image')) ?? p.text);
+        p.type === TK_URL ? serializeUrl(p.value) : (normalizeComponent(p, grammarFor("background-image")) ?? p.text);
       i++;
       continue;
     }
-    if (isPositionComp(p) && posX === '') {
+    if (isPositionComp(p) && posX === "") {
       let j = i;
       while (j < parts.length && j - i < 4 && isPositionComp(parts[j])) j++;
       const pos = parsePosition(parts.slice(i, j));
@@ -353,47 +353,47 @@ function parseBackgroundLayer(parts: Comp[], final: boolean): string[] | null {
       posX = pos[0];
       posY = pos[1];
       i = j;
-      if (i < parts.length && parts[i].type === TK_DELIM && parts[i].value === '/') {
+      if (i < parts.length && parts[i].type === TK_DELIM && parts[i].value === "/") {
         i++;
-        const gs = grammarFor('background-size');
+        const gs = grammarFor("background-size");
         const sz: string[] = [];
         while (i < parts.length && sz.length < 2) {
           const s = normalizeComponent(parts[i], gs);
           if (s === null) break;
           sz.push(s);
           i++;
-          if (s === 'cover' || s === 'contain') break;
+          if (s === "cover" || s === "contain") break;
         }
         if (sz.length === 0) return null;
-        size = sz.join(' ');
+        size = sz.join(" ");
       }
       continue;
     }
-    if (p.type === TK_IDENT && REPEAT_KEYWORDS.has(p.lower) && repeat === '') {
+    if (p.type === TK_IDENT && REPEAT_KEYWORDS.has(p.lower) && repeat === "") {
       repeat = p.lower;
-      if (p.lower !== 'repeat-x' && p.lower !== 'repeat-y' && i + 1 < parts.length) {
+      if (p.lower !== "repeat-x" && p.lower !== "repeat-y" && i + 1 < parts.length) {
         const n = parts[i + 1];
-        if (n.type === TK_IDENT && REPEAT_KEYWORDS.has(n.lower) && n.lower !== 'repeat-x' && n.lower !== 'repeat-y') {
-          repeat += ' ' + n.lower;
+        if (n.type === TK_IDENT && REPEAT_KEYWORDS.has(n.lower) && n.lower !== "repeat-x" && n.lower !== "repeat-y") {
+          repeat += " " + n.lower;
           i++;
         }
       }
       i++;
       continue;
     }
-    if (p.type === TK_IDENT && ATTACHMENT_KEYWORDS.has(p.lower) && attachment === '') {
+    if (p.type === TK_IDENT && ATTACHMENT_KEYWORDS.has(p.lower) && attachment === "") {
       attachment = p.lower;
       i++;
       continue;
     }
     if (p.type === TK_IDENT && BOX_KEYWORDS.has(p.lower)) {
-      if (origin === '') origin = p.lower;
-      else if (clip === '') clip = p.lower;
+      if (origin === "") origin = p.lower;
+      else if (clip === "") clip = p.lower;
       else return null;
       i++;
       continue;
     }
-    if (final && color === '') {
+    if (final && color === "") {
       const c = normalizeColor(p.text);
       if (c !== null && p.type !== TK_NUMBER) {
         color = c;
@@ -403,72 +403,72 @@ function parseBackgroundLayer(parts: Comp[], final: boolean): string[] | null {
     }
     return null;
   }
-  if (clip === '' && origin !== '') clip = origin;
+  if (clip === "" && origin !== "") clip = origin;
   const vals = [image, posX, posY, size, repeat, origin, clip, attachment, color];
-  for (let k = 0; k < vals.length; k++) if (vals[k] === '') vals[k] = BACKGROUND_INITIAL[k];
+  for (let k = 0; k < vals.length; k++) if (vals[k] === "") vals[k] = BACKGROUND_INITIAL[k];
   return vals;
 }
 
-const FONT_STYLE = new Set(['italic', 'oblique']);
-const FONT_VARIANT = new Set(['small-caps']);
-const FONT_WEIGHT = new Set(['bold', 'bolder', 'lighter']);
+const FONT_STYLE = new Set(["italic", "oblique"]);
+const FONT_VARIANT = new Set(["small-caps"]);
+const FONT_WEIGHT = new Set(["bold", "bolder", "lighter"]);
 const FONT_STRETCH = new Set([
-  'ultra-condensed',
-  'extra-condensed',
-  'condensed',
-  'semi-condensed',
-  'semi-expanded',
-  'expanded',
-  'extra-expanded',
-  'ultra-expanded',
+  "ultra-condensed",
+  "extra-condensed",
+  "condensed",
+  "semi-condensed",
+  "semi-expanded",
+  "expanded",
+  "extra-expanded",
+  "ultra-expanded",
 ]);
 
 /** https://drafts.csswg.org/css-fonts-4/#font-prop → [style, variant, weight, size, line-height, family]. */
 function expandFont(value: string): string[] | null {
   const parts = items(value);
   if (parts === null || parts.length < 2) return null;
-  let style = '';
-  let variant = '';
-  let weight = '';
+  let style = "";
+  let variant = "";
+  let weight = "";
   let i = 0;
   let normals = 0;
   for (; i < parts.length && i < 4; i++) {
     const p = parts[i];
     if (p.type === TK_IDENT) {
-      if (p.lower === 'normal') {
+      if (p.lower === "normal") {
         normals++;
         continue;
       }
-      if (FONT_STYLE.has(p.lower) && style === '') {
+      if (FONT_STYLE.has(p.lower) && style === "") {
         style = p.lower;
         continue;
       }
-      if (FONT_VARIANT.has(p.lower) && variant === '') {
+      if (FONT_VARIANT.has(p.lower) && variant === "") {
         variant = p.lower;
         continue;
       }
-      if (FONT_WEIGHT.has(p.lower) && weight === '') {
+      if (FONT_WEIGHT.has(p.lower) && weight === "") {
         weight = p.lower;
         continue;
       }
       if (FONT_STRETCH.has(p.lower)) continue;
       break;
     }
-    if (p.type === TK_NUMBER && weight === '' && p.num >= 1 && p.num <= 1000) {
+    if (p.type === TK_NUMBER && weight === "" && p.num >= 1 && p.num <= 1000) {
       weight = formatNumber(p.num);
       continue;
     }
     break;
   }
   if (i >= parts.length) return null;
-  const size = normalizeComponent(parts[i], grammarFor('font-size'));
+  const size = normalizeComponent(parts[i], grammarFor("font-size"));
   if (size === null) return null;
   i++;
-  let lineHeight = 'normal';
-  if (i < parts.length && parts[i].type === TK_DELIM && parts[i].value === '/') {
+  let lineHeight = "normal";
+  if (i < parts.length && parts[i].type === TK_DELIM && parts[i].value === "/") {
     i++;
     if (i >= parts.length) return null;
-    const lh = normalizeComponent(parts[i], grammarFor('line-height'));
+    const lh = normalizeComponent(parts[i], grammarFor("line-height"));
     if (lh === null) return null;
     lineHeight = lh;
     i++;
@@ -478,7 +478,7 @@ function expandFont(value: string): string[] | null {
   const family = serializeFamilyList(parts.slice(i));
   if (family === null) return null;
   if (normals > 3) return null;
-  return [style || 'normal', variant || 'normal', weight || 'normal', size, lineHeight, family];
+  return [style || "normal", variant || "normal", weight || "normal", size, lineHeight, family];
 }
 
 const expandCache = new Map<string, Map<string, string[] | null>>();
@@ -504,18 +504,18 @@ export function expandShorthand(name: string, value: string): string[] | null {
 
 function expandShorthandUncached(name: string, value: string): string[] | null {
   switch (name) {
-    case 'margin':
-    case 'padding':
-    case 'border-width':
-    case 'border-style':
-    case 'border-color':
+    case "margin":
+    case "padding":
+    case "border-width":
+    case "border-style":
+    case "border-color":
       return expandBox(SHORTHANDS.get(name)!, value);
-    case 'border-top':
-    case 'border-right':
-    case 'border-bottom':
-    case 'border-left':
+    case "border-top":
+    case "border-right":
+    case "border-bottom":
+    case "border-left":
       return parseBorderSide(value, false);
-    case 'border': {
+    case "border": {
       const side = parseBorderSide(value, false);
       if (side === null) return null;
       return [
@@ -531,18 +531,18 @@ function expandShorthandUncached(name: string, value: string): string[] | null {
         side[2],
         side[2],
         side[2],
-        'none',
+        "none",
       ];
     }
-    case 'flex':
+    case "flex":
       return expandFlex(value);
-    case 'background-position': {
+    case "background-position": {
       const parts = items(value);
       if (parts === null) return null;
       for (const p of parts) if (!isPositionComp(p)) return null;
       return parsePosition(parts);
     }
-    case 'background': {
+    case "background": {
       const parts = items(value);
       if (parts === null || parts.length === 0) return null;
       // Multiple layers: validate each, report "multi" so the caller stores the value as-is.
@@ -561,7 +561,7 @@ function expandShorthandUncached(name: string, value: string): string[] | null {
       if (layers > 1) return MULTI_LAYER;
       return last;
     }
-    case 'font':
+    case "font":
       return expandFont(value);
   }
   return null;
@@ -576,12 +576,12 @@ function expandShorthandUncached(name: string, value: string): string[] | null {
  * `overflow: hidden` → `overflow-x: hidden`). https://drafts.csswg.org/css-cascade-5/#shorthand
  */
 const CASCADE_SHORTHANDS = new Map<string, string[]>([
-  ['outline', ['outline-color', 'outline-style', 'outline-width']],
-  ['overflow', ['overflow-x', 'overflow-y']],
-  ['gap', ['row-gap', 'column-gap']],
-  ['inset', ['top', 'right', 'bottom', 'left']],
-  ['list-style', ['list-style-position', 'list-style-image', 'list-style-type']],
-  ['flex-flow', ['flex-direction', 'flex-wrap']],
+  ["outline", ["outline-color", "outline-style", "outline-width"]],
+  ["overflow", ["overflow-x", "overflow-y"]],
+  ["gap", ["row-gap", "column-gap"]],
+  ["inset", ["top", "right", "bottom", "left"]],
+  ["list-style", ["list-style-position", "list-style-image", "list-style-type"]],
+  ["flex-flow", ["flex-direction", "flex-wrap"]],
 ]);
 
 /** One map of every shorthand the cascade records per longhand (expanded and cascade-only). */
@@ -598,9 +598,9 @@ export function isCascadeOnlyShorthand(name: string): boolean {
   return CASCADE_SHORTHANDS.has(name);
 }
 
-const OVERFLOW_KEYWORDS = new Set(['visible', 'hidden', 'clip', 'scroll', 'auto', 'overlay']);
-const FLEX_DIRECTIONS = new Set(['row', 'row-reverse', 'column', 'column-reverse']);
-const FLEX_WRAPS = new Set(['nowrap', 'wrap', 'wrap-reverse']);
+const OVERFLOW_KEYWORDS = new Set(["visible", "hidden", "clip", "scroll", "auto", "overlay"]);
+const FLEX_DIRECTIONS = new Set(["row", "row-reverse", "column", "column-reverse"]);
+const FLEX_WRAPS = new Set(["nowrap", "wrap", "wrap-reverse"]);
 
 /** Expands a cascade-only shorthand into values aligned with `cascadeLonghandsOf(name)`, or null if invalid. */
 export function expandCascadeShorthand(name: string, value: string): string[] | null {
@@ -619,37 +619,37 @@ export function expandCascadeShorthand(name: string, value: string): string[] | 
 
 function expandCascadeShorthandUncached(name: string, value: string): string[] | null {
   switch (name) {
-    case 'outline': {
+    case "outline": {
       // https://drafts.csswg.org/css-ui-4/#outline: <outline-color> || <outline-line-style> || <outline-line-width>
       // (outline-width has border-top-width's grammar).
       const side = parseBorderSide(value, true);
       return side === null ? null : [side[2], side[1], side[0]];
     }
-    case 'overflow':
-    case 'flex-flow': {
+    case "overflow":
+    case "flex-flow": {
       // https://drafts.csswg.org/css-overflow-3/#propdef-overflow: <'overflow-block'>{1,2}
       // https://drafts.csswg.org/css-flexbox-1/#flex-flow-property: <'flex-direction'> || <'flex-wrap'>
       const parts = items(value);
       if (parts === null || parts.length < 1 || parts.length > 2) return null;
       for (const p of parts) if (p.type !== TK_IDENT) return null;
-      if (name === 'overflow') {
+      if (name === "overflow") {
         for (const p of parts) if (!OVERFLOW_KEYWORDS.has(p.lower)) return null;
         return [parts[0].lower, (parts[1] ?? parts[0]).lower];
       }
-      let dir = '';
-      let wrap = '';
+      let dir = "";
+      let wrap = "";
       for (const p of parts) {
-        if (FLEX_DIRECTIONS.has(p.lower) && dir === '') dir = p.lower;
-        else if (FLEX_WRAPS.has(p.lower) && wrap === '') wrap = p.lower;
+        if (FLEX_DIRECTIONS.has(p.lower) && dir === "") dir = p.lower;
+        else if (FLEX_WRAPS.has(p.lower) && wrap === "") wrap = p.lower;
         else return null;
       }
-      return [dir || 'row', wrap || 'nowrap'];
+      return [dir || "row", wrap || "nowrap"];
     }
-    case 'gap': {
+    case "gap": {
       // https://drafts.csswg.org/css-align-3/#gap-shorthand: <'row-gap'> <'column-gap'>?
       const parts = items(value);
       if (parts === null || parts.length < 1 || parts.length > 2) return null;
-      const g = grammarFor('row-gap');
+      const g = grammarFor("row-gap");
       const vals: string[] = [];
       for (const p of parts) {
         const v = normalizeComponent(p, g);
@@ -658,38 +658,38 @@ function expandCascadeShorthandUncached(name: string, value: string): string[] |
       }
       return [vals[0], vals[1] ?? vals[0]];
     }
-    case 'inset':
+    case "inset":
       // https://drafts.csswg.org/css-position-3/#inset-shorthands: <'top'>{1,4}
-      return expandBox(CASCADE_SHORTHANDS.get('inset')!, value);
-    case 'list-style': {
+      return expandBox(CASCADE_SHORTHANDS.get("inset")!, value);
+    case "list-style": {
       // https://drafts.csswg.org/css-lists-3/#list-style-property:
       // <'list-style-position'> || <'list-style-image'> || <'list-style-type'>; `none` sets
       // whichever of image/type is otherwise unset.
       const parts = items(value);
       if (parts === null || parts.length < 1 || parts.length > 3) return null;
-      let position = '';
-      let image = '';
-      let type = '';
+      let position = "";
+      let image = "";
+      let type = "";
       let nones = 0;
       for (const p of parts) {
-        if (p.type === TK_IDENT && (p.lower === 'inside' || p.lower === 'outside') && position === '')
+        if (p.type === TK_IDENT && (p.lower === "inside" || p.lower === "outside") && position === "")
           position = p.lower;
-        else if (p.type === TK_IDENT && p.lower === 'none') nones++;
-        else if ((p.type === TK_URL || (p.type === TK_FUNCTION && IMAGE_FUNCTIONS.has(p.lower))) && image === '')
+        else if (p.type === TK_IDENT && p.lower === "none") nones++;
+        else if ((p.type === TK_URL || (p.type === TK_FUNCTION && IMAGE_FUNCTIONS.has(p.lower))) && image === "")
           image = p.type === TK_URL ? serializeUrl(p.value) : p.text;
         else if (
-          (p.type === TK_IDENT || p.type === TK_STRING || (p.type === TK_FUNCTION && p.lower === 'symbols')) &&
-          type === ''
+          (p.type === TK_IDENT || p.type === TK_STRING || (p.type === TK_FUNCTION && p.lower === "symbols")) &&
+          type === ""
         )
           type = p.type === TK_IDENT ? p.lower : p.text;
         else return null;
       }
-      if (nones > (image === '' ? 1 : 0) + (type === '' ? 1 : 0)) return null;
+      if (nones > (image === "" ? 1 : 0) + (type === "" ? 1 : 0)) return null;
       if (nones !== 0) {
-        if (image === '') image = 'none';
-        if (type === '') type = 'none';
+        if (image === "") image = "none";
+        if (type === "") type = "none";
       }
-      return [position || 'outside', image || 'none', type || 'disc'];
+      return [position || "outside", image || "none", type || "disc"];
     }
   }
   return null;
@@ -698,17 +698,17 @@ function expandCascadeShorthandUncached(name: string, value: string): string[] |
 /** Computed-value serialization of a cascade-only shorthand from its computed longhands (Blink's order). */
 export function serializeCascadeShorthand(name: string, v: string[]): string {
   switch (name) {
-    case 'overflow':
-    case 'gap':
-      return v[0] === v[1] ? v[0] : v[0] + ' ' + v[1];
-    case 'inset':
+    case "overflow":
+    case "gap":
+      return v[0] === v[1] ? v[0] : v[0] + " " + v[1];
+    case "inset":
       return serializeBox(v);
-    case 'outline':
-    case 'list-style':
-    case 'flex-flow':
-      return v.join(' ');
+    case "outline":
+    case "list-style":
+    case "flex-flow":
+      return v.join(" ");
   }
-  return '';
+  return "";
 }
 
 /** Sentinel: a valid value that is stored unexpanded (multi-layer backgrounds). */
@@ -719,19 +719,19 @@ export const MULTI_LAYER: string[] = [];
 function serializeBox(v: string[]): string {
   const [t, r, b, l] = v;
   if (l === r) {
-    if (b === t) return r === t ? t : t + ' ' + r;
-    return t + ' ' + r + ' ' + b;
+    if (b === t) return r === t ? t : t + " " + r;
+    return t + " " + r + " " + b;
   }
-  return t + ' ' + r + ' ' + b + ' ' + l;
+  return t + " " + r + " " + b + " " + l;
 }
 
 function serializeSide(w: string, s: string, c: string, computed: boolean): string {
-  if (computed) return w + ' ' + s + ' ' + c;
-  let out = '';
-  if (w !== 'medium') out = w;
-  if (s !== 'none') out = out === '' ? s : out + ' ' + s;
-  if (c !== 'currentcolor') out = out === '' ? c : out + ' ' + c;
-  return out === '' ? w : out;
+  if (computed) return w + " " + s + " " + c;
+  let out = "";
+  if (w !== "medium") out = w;
+  if (s !== "none") out = out === "" ? s : out + " " + s;
+  if (c !== "currentcolor") out = out === "" ? c : out + " " + c;
+  return out === "" ? w : out;
 }
 
 /**
@@ -744,60 +744,60 @@ export function serializeShorthand(name: string, v: string[], computed: boolean)
   let wide = 0;
   for (const x of v) if (isCSSWideKeyword(x)) wide++;
   if (wide !== 0) {
-    if (wide !== v.length) return '';
-    for (const x of v) if (x !== v[0]) return '';
+    if (wide !== v.length) return "";
+    for (const x of v) if (x !== v[0]) return "";
     return v[0];
   }
   switch (name) {
-    case 'margin':
-    case 'padding':
-    case 'border-width':
-    case 'border-style':
-    case 'border-color':
+    case "margin":
+    case "padding":
+    case "border-width":
+    case "border-style":
+    case "border-color":
       return serializeBox(v);
-    case 'border-top':
-    case 'border-right':
-    case 'border-bottom':
-    case 'border-left':
+    case "border-top":
+    case "border-right":
+    case "border-bottom":
+    case "border-left":
       return serializeSide(v[0], v[1], v[2], computed);
-    case 'border':
+    case "border":
       for (let i = 0; i < 3; i++) {
         const k = i * 4;
-        if (v[k] !== v[k + 1] || v[k] !== v[k + 2] || v[k] !== v[k + 3]) return '';
+        if (v[k] !== v[k + 1] || v[k] !== v[k + 2] || v[k] !== v[k + 3]) return "";
       }
-      if (v[12] !== 'none') return '';
+      if (v[12] !== "none") return "";
       return serializeSide(v[0], v[4], v[8], computed);
-    case 'flex':
-      return v[0] + ' ' + v[1] + ' ' + v[2];
-    case 'background-position':
-      return v[0] + ' ' + v[1];
-    case 'background': {
+    case "flex":
+      return v[0] + " " + v[1] + " " + v[2];
+    case "background-position":
+      return v[0] + " " + v[1];
+    case "background": {
       if (computed) {
-        return `${v[8]} ${v[0]} ${v[7]} ${v[4]} ${v[1]} ${v[2]} / ${v[3]} ${v[5]} ${v[6]}`.replace(/\s+/g, ' ');
+        return `${v[8]} ${v[0]} ${v[7]} ${v[4]} ${v[1]} ${v[2]} / ${v[3]} ${v[5]} ${v[6]}`.replace(/\s+/g, " ");
       }
       const parts: string[] = [];
-      if (v[0] !== 'none') parts.push(v[0]);
-      const posDefault = v[1] === '0%' && v[2] === '0%';
-      if (!posDefault || v[3] !== 'auto') {
-        parts.push(v[1] + ' ' + v[2] + (v[3] !== 'auto' ? ' / ' + v[3] : ''));
+      if (v[0] !== "none") parts.push(v[0]);
+      const posDefault = v[1] === "0%" && v[2] === "0%";
+      if (!posDefault || v[3] !== "auto") {
+        parts.push(v[1] + " " + v[2] + (v[3] !== "auto" ? " / " + v[3] : ""));
       }
-      if (v[4] !== 'repeat') parts.push(v[4]);
-      if (v[7] !== 'scroll') parts.push(v[7]);
-      if (v[5] !== 'padding-box' || v[6] !== 'border-box') {
-        parts.push(v[5] === v[6] ? v[5] : v[5] + ' ' + v[6]);
+      if (v[4] !== "repeat") parts.push(v[4]);
+      if (v[7] !== "scroll") parts.push(v[7]);
+      if (v[5] !== "padding-box" || v[6] !== "border-box") {
+        parts.push(v[5] === v[6] ? v[5] : v[5] + " " + v[6]);
       }
-      if (v[8] !== 'transparent' && v[8] !== 'rgba(0, 0, 0, 0)') parts.push(v[8]);
-      return parts.length === 0 ? 'none' : parts.join(' ');
+      if (v[8] !== "transparent" && v[8] !== "rgba(0, 0, 0, 0)") parts.push(v[8]);
+      return parts.length === 0 ? "none" : parts.join(" ");
     }
-    case 'font': {
+    case "font": {
       const parts: string[] = [];
-      if (v[0] !== 'normal') parts.push(v[0]);
-      if (v[1] !== 'normal') parts.push(v[1]);
-      if (v[2] !== 'normal' && !(computed && v[2] === '400')) parts.push(v[2]);
-      parts.push(v[3] + (v[4] !== 'normal' ? ' / ' + v[4] : ''));
+      if (v[0] !== "normal") parts.push(v[0]);
+      if (v[1] !== "normal") parts.push(v[1]);
+      if (v[2] !== "normal" && !(computed && v[2] === "400")) parts.push(v[2]);
+      parts.push(v[3] + (v[4] !== "normal" ? " / " + v[4] : ""));
       parts.push(v[5]);
-      return parts.join(' ');
+      return parts.join(" ");
     }
   }
-  return '';
+  return "";
 }

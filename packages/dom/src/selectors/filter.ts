@@ -16,9 +16,9 @@
 // ancestor steps), and it is a generation-stamped table (slot === generation) so rebuilding
 // never clears memory.
 
-import type { NodeImpl } from '../nodes/NodeImpl.ts';
-import { ELEMENT_NODE, F_HTML } from '../nodes/constants.ts';
-import { classTokens, asciiLowercase } from '../nodes/attributes.ts';
+import type { NodeImpl } from "../nodes/NodeImpl.ts";
+import { ELEMENT_NODE, F_HTML } from "../nodes/constants.ts";
+import { classTokens, asciiLowercase } from "../nodes/attributes.ts";
 
 const BITS = 12;
 const SIZE = 1 << BITS;
@@ -92,7 +92,7 @@ export function buildAncestorFilter(el: NodeImpl): number[] {
     const tag = elementTagHash(p);
     slots[tag] = g;
     hashes[count++] = tag;
-    if (p.id !== '') {
+    if (p.id !== "") {
       const id = idHash(p.id);
       slots[id] = g;
       hashes[count++] = id;

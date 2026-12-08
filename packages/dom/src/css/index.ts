@@ -4,11 +4,11 @@
 // - `styleSheets` / `adoptedStyleSheets` on Document and ShadowRoot
 //   (https://drafts.csswg.org/cssom/#extensions-to-the-document-or-shadow-root-interface).
 
-import { Document } from '../nodes/Document.ts';
-import { ShadowRoot } from '../nodes/ShadowRoot.ts';
-import type { Element } from '../nodes/Element.ts';
-import { styleSheetHooks } from '../html/resources.ts';
-import { windowHooks } from '../window/hooks.ts';
+import { Document } from "../nodes/Document.ts";
+import { ShadowRoot } from "../nodes/ShadowRoot.ts";
+import type { Element } from "../nodes/Element.ts";
+import { styleSheetHooks } from "../html/resources.ts";
+import { windowHooks } from "../window/hooks.ts";
 import {
   appendOwnerSheetText,
   createLinkSheet,
@@ -17,16 +17,16 @@ import {
   styleSheetsOf,
   adoptedStyleSheetsOf,
   setAdoptedStyleSheets,
-} from './stylesheets.ts';
-import { getComputedStyle } from './computed.ts';
-import { installElementView, installHTMLElementView } from './view.ts';
-import './resize-observer.ts';
-import { HTMLElement as HTMLElementClass } from '../html/HTMLElement.ts';
-import { Element as ElementClass } from '../nodes/Element.ts';
-import { setComputedColorMode } from './cascade.ts';
-import { $impl } from '../keys.ts';
+} from "./stylesheets.ts";
+import { getComputedStyle } from "./computed.ts";
+import { installElementView, installHTMLElementView } from "./view.ts";
+import "./resize-observer.ts";
+import { HTMLElement as HTMLElementClass } from "../html/HTMLElement.ts";
+import { Element as ElementClass } from "../nodes/Element.ts";
+import { setComputedColorMode } from "./cascade.ts";
+import { $impl } from "../keys.ts";
 
-export { CSSStyleDeclaration } from './CSSStyleDeclaration.ts';
+export { CSSStyleDeclaration } from "./CSSStyleDeclaration.ts";
 export {
   CSSRule,
   CSSRuleList,
@@ -52,9 +52,9 @@ export {
   CSSStyleSheet,
   StyleSheetList,
   MediaList,
-} from './cssom.ts';
-export { CSS } from './CSS.ts';
-export { getComputedStyle } from './computed.ts';
+} from "./cssom.ts";
+export { CSS } from "./CSS.ts";
+export { getComputedStyle } from "./computed.ts";
 
 styleSheetHooks.createSheet = createOwnerSheet;
 styleSheetHooks.removeSheet = removeOwnerSheet;
@@ -67,10 +67,10 @@ installElementView(ElementClass);
 installHTMLElementView(HTMLElementClass);
 
 /** https://drafts.csswg.org/cssom-view/#dom-document-scrollingelement */
-if (!Object.hasOwn(Document.prototype, 'scrollingElement')) {
-  Object.defineProperty(Document.prototype, 'scrollingElement', {
+if (!Object.hasOwn(Document.prototype, "scrollingElement")) {
+  Object.defineProperty(Document.prototype, "scrollingElement", {
     get(this: Document) {
-      return this.compatMode === 'BackCompat' ? this.body : this.documentElement;
+      return this.compatMode === "BackCompat" ? this.body : this.documentElement;
     },
     enumerable: true,
     configurable: true,
@@ -79,21 +79,21 @@ if (!Object.hasOwn(Document.prototype, 'scrollingElement')) {
 
 for (const C of [Document, ShadowRoot]) {
   const proto = C.prototype as object;
-  if (!Object.hasOwn(proto, 'styleSheets')) {
-    Object.defineProperty(proto, 'styleSheets', {
-      get(this: { [$impl]: import('../nodes/NodeImpl.ts').NodeImpl }) {
+  if (!Object.hasOwn(proto, "styleSheets")) {
+    Object.defineProperty(proto, "styleSheets", {
+      get(this: { [$impl]: import("../nodes/NodeImpl.ts").NodeImpl }) {
         return styleSheetsOf(this[$impl]);
       },
       enumerable: true,
       configurable: true,
     });
   }
-  if (!Object.hasOwn(proto, 'adoptedStyleSheets')) {
-    Object.defineProperty(proto, 'adoptedStyleSheets', {
-      get(this: { [$impl]: import('../nodes/NodeImpl.ts').NodeImpl }) {
+  if (!Object.hasOwn(proto, "adoptedStyleSheets")) {
+    Object.defineProperty(proto, "adoptedStyleSheets", {
+      get(this: { [$impl]: import("../nodes/NodeImpl.ts").NodeImpl }) {
         return adoptedStyleSheetsOf(this[$impl]);
       },
-      set(this: { [$impl]: import('../nodes/NodeImpl.ts').NodeImpl }, value: unknown) {
+      set(this: { [$impl]: import("../nodes/NodeImpl.ts").NodeImpl }, value: unknown) {
         setAdoptedStyleSheets(this[$impl], value);
       },
       enumerable: true,

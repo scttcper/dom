@@ -7,10 +7,10 @@
  * Spec of record: the stock library's behavior (https://github.com/testing-library/dom-testing-library).
  */
 
-import { describe, expect, test, vi } from 'vitest';
-import { JSDOM } from 'jsdom';
-import * as stock from '@testing-library/dom';
-import * as ours from '../../../src/testing-library/index.ts';
+import { describe, expect, test, vi } from "vitest";
+import { JSDOM } from "jsdom";
+import * as stock from "@testing-library/dom";
+import * as ours from "../../../src/testing-library/index.ts";
 
 type Lib = typeof stock;
 
@@ -22,22 +22,22 @@ interface Scenario {
 
 function jsdomContainer(html: string): any {
   const dom = new JSDOM(`<!doctype html><html><head></head><body><div id="root">${html}</div></body></html>`);
-  return dom.window.document.getElementById('root');
+  return dom.window.document.getElementById("root");
 }
 
 function ctrlDomContainer(html: string): any {
   document.body.innerHTML = `<div id="root">${html}</div>`;
-  return document.getElementById('root');
+  return document.getElementById("root");
 }
 
 function normalize(value: unknown): unknown {
   if (value === null || value === undefined) return value;
   if (Array.isArray(value)) return value.map(normalize);
-  if (typeof value === 'object' && typeof (value as any).nodeType === 'number') {
+  if (typeof value === "object" && typeof (value as any).nodeType === "number") {
     const node = value as any;
     return node.nodeType === 1 ? `<el> ${node.outerHTML}` : `<node ${node.nodeType}> ${node.textContent}`;
   }
-  if (typeof value === 'object' && typeof (value as any).toString === 'function' && 'queryMethod' in (value as any)) {
+  if (typeof value === "object" && typeof (value as any).toString === "function" && "queryMethod" in (value as any)) {
     const s = value as any;
     return {
       queryName: s.queryName,
@@ -47,7 +47,7 @@ function normalize(value: unknown): unknown {
       string: s.toString(),
     };
   }
-  if (typeof value === 'object') {
+  if (typeof value === "object") {
     const out: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(value as object)) out[k] = normalize(v);
     return out;
@@ -55,20 +55,20 @@ function normalize(value: unknown): unknown {
   return value;
 }
 
-function outcome(lib: Lib, container: any, run: Scenario['run']): unknown {
-  const log = vi.spyOn(console, 'log').mockImplementation(() => {});
-  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+function outcome(lib: Lib, container: any, run: Scenario["run"]): unknown {
+  const log = vi.spyOn(console, "log").mockImplementation(() => {});
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
   try {
     const result = run(lib, container);
     return {
       result: normalize(result),
-      logs: log.mock.calls.map((c) => c.join(' ')),
+      logs: log.mock.calls.map((c) => c.join(" ")),
       warnings: warn.mock.calls.slice(),
     };
   } catch (e: any) {
     return {
       error: { name: e?.name, message: e?.message },
-      logs: log.mock.calls.map((c) => c.join(' ')),
+      logs: log.mock.calls.map((c) => c.join(" ")),
       warnings: warn.mock.calls.slice(),
     };
   } finally {
@@ -110,50 +110,50 @@ const FORM = `
   </form>
 `;
 
-describe('ByText — https://github.com/testing-library/dom-testing-library/blob/main/src/queries/text.ts', () => {
+describe("ByText — https://github.com/testing-library/dom-testing-library/blob/main/src/queries/text.ts", () => {
   differential([
-    { name: 'exact match', html: FORM, run: (l, c) => l.getByText(c, 'Home link') },
+    { name: "exact match", html: FORM, run: (l, c) => l.getByText(c, "Home link") },
     {
-      name: 'queries a Document container with and without a selector',
-      html: '<p>hello</p>',
+      name: "queries a Document container with and without a selector",
+      html: "<p>hello</p>",
       run: (l, c) => [
-        l.queryAllByText(c.ownerDocument, 'hello'),
-        l.queryAllByText(c.ownerDocument, 'not here'),
-        l.queryAllByText(c.ownerDocument, 'hello', { selector: 'span' }),
+        l.queryAllByText(c.ownerDocument, "hello"),
+        l.queryAllByText(c.ownerDocument, "not here"),
+        l.queryAllByText(c.ownerDocument, "hello", { selector: "span" }),
       ],
     },
-    { name: 'regex, multiple', html: FORM, run: (l, c) => l.getAllByText(c, /o/) },
-    { name: 'fuzzy', html: FORM, run: (l, c) => l.getAllByText(c, 'ONE', { exact: false }) },
+    { name: "regex, multiple", html: FORM, run: (l, c) => l.getAllByText(c, /o/) },
+    { name: "fuzzy", html: FORM, run: (l, c) => l.getAllByText(c, "ONE", { exact: false }) },
     // `{ exact = true }` defaults only undefined: null is falsy, so the match is fuzzy.
-    { name: 'exact: null is fuzzy', html: FORM, run: (l, c) => l.queryAllByText(c, 'ONE', { exact: null as any }) },
+    { name: "exact: null is fuzzy", html: FORM, run: (l, c) => l.queryAllByText(c, "ONE", { exact: null as any }) },
     {
-      name: 'exact: null is fuzzy (by attribute)',
+      name: "exact: null is fuzzy (by attribute)",
       html: FORM,
-      run: (l, c) => l.queryAllByPlaceholderText(c, 'jan', { exact: null as any }),
+      run: (l, c) => l.queryAllByPlaceholderText(c, "jan", { exact: null as any }),
     },
     {
-      name: 'exact: null is fuzzy (by label)',
+      name: "exact: null is fuzzy (by label)",
       html: FORM,
-      run: (l, c) => l.queryAllByLabelText(c, 'first', { exact: null as any }),
+      run: (l, c) => l.queryAllByLabelText(c, "first", { exact: null as any }),
     },
     {
-      name: 'function matcher',
+      name: "function matcher",
       html: FORM,
-      run: (l, c) => l.queryAllByText(c, (content, el) => el?.tagName === 'LI' && content.length > 2),
+      run: (l, c) => l.queryAllByText(c, (content, el) => el?.tagName === "LI" && content.length > 2),
     },
     {
-      name: 'scopes the selector and snapshots eligible elements before matching',
-      html: '<p>first</p><p>second</p><p hidden>third</p><section><p>nested</p></section>',
+      name: "scopes the selector and snapshots eligible elements before matching",
+      html: "<p>first</p><p>second</p><p hidden>third</p><section><p>nested</p></section>",
       run: (l, c) => {
-        const options = { selector: ':scope > p', ignore: '[hidden]' };
+        const options = { selector: ":scope > p", ignore: "[hidden]" };
         const matched = l.queryAllByText(
           c,
           (text, node) => {
-            if (text === 'first') {
+            if (text === "first") {
               node!.remove();
               c.firstElementChild.hidden = true;
               c.children[1].hidden = false;
-              c.appendChild(c.ownerDocument.createElement('p')).textContent = 'new';
+              c.appendChild(c.ownerDocument.createElement("p")).textContent = "new";
             }
             return true;
           },
@@ -163,60 +163,60 @@ describe('ByText — https://github.com/testing-library/dom-testing-library/blob
       },
     },
     {
-      name: 'a container without a callable matches still searches its descendants',
-      html: 'Hello<span>Hello</span>',
+      name: "a container without a callable matches still searches its descendants",
+      html: "Hello<span>Hello</span>",
       run: (l, c) => {
-        Object.defineProperty(c, 'matches', { value: undefined });
-        return [l.queryAllByText(c, 'Hello'), l.queryAllByText(c, 'Hello', { selector: 'span' })];
+        Object.defineProperty(c, "matches", { value: undefined });
+        return [l.queryAllByText(c, "Hello"), l.queryAllByText(c, "Hello", { selector: "span" })];
       },
     },
-    { name: 'selector', html: FORM, run: (l, c) => l.getAllByText(c, /./, { selector: 'li' }) },
+    { name: "selector", html: FORM, run: (l, c) => l.getAllByText(c, /./, { selector: "li" }) },
     {
-      name: 'ignore false includes script',
+      name: "ignore false includes script",
       html: FORM,
       run: (l, c) => l.queryAllByText(c, /var x/, { ignore: false }),
     },
-    { name: 'default ignore skips script', html: FORM, run: (l, c) => l.queryAllByText(c, /var x/) },
-    { name: 'missing (error + DOM dump)', html: FORM, run: (l, c) => l.getByText(c, 'Nope') },
-    { name: 'missing normalized', html: FORM, run: (l, c) => l.getByText(c, '  Nope   here ') },
-    { name: 'multiple error', html: FORM, run: (l, c) => l.getByText(c, /o/i) },
+    { name: "default ignore skips script", html: FORM, run: (l, c) => l.queryAllByText(c, /var x/) },
+    { name: "missing (error + DOM dump)", html: FORM, run: (l, c) => l.getByText(c, "Nope") },
+    { name: "missing normalized", html: FORM, run: (l, c) => l.getByText(c, "  Nope   here ") },
+    { name: "multiple error", html: FORM, run: (l, c) => l.getByText(c, /o/i) },
     {
-      name: 'button inputs use value',
+      name: "button inputs use value",
       html: `<input type="submit" value="Send"><input type="BUTTON" value="Go">`,
       run: (l, c) => l.getAllByText(c, /Send|Go/),
     },
-    { name: 'container itself matches', html: 'x', run: (l, c) => l.getAllByText(c.firstChild ? c : c, 'x') },
-    { name: 'whitespace normalization', html: '<p>  a \n\t b  </p>', run: (l, c) => l.getByText(c, 'a b') },
+    { name: "container itself matches", html: "x", run: (l, c) => l.getAllByText(c.firstChild ? c : c, "x") },
+    { name: "whitespace normalization", html: "<p>  a \n\t b  </p>", run: (l, c) => l.getByText(c, "a b") },
     {
-      name: 'no collapse',
-      html: '<p>a  b</p>',
-      run: (l, c) => l.queryByText(c, 'a  b', { collapseWhitespace: false }),
+      name: "no collapse",
+      html: "<p>a  b</p>",
+      run: (l, c) => l.queryByText(c, "a  b", { collapseWhitespace: false }),
     },
   ]);
 });
 
-describe('ByLabelText', () => {
+describe("ByLabelText", () => {
   differential([
     {
-      name: 'label associations follow retargeting, input type changes, and removal between queries',
+      name: "label associations follow retargeting, input type changes, and removal between queries",
       html: `<label for="a">Name</label><input id="a"><input id="b">`,
       run: (l, c) => {
         const snapshots: string[][] = [];
-        const read = () => snapshots.push(l.queryAllByLabelText(c, 'Name').map((node) => node.id));
+        const read = () => snapshots.push(l.queryAllByLabelText(c, "Name").map((node) => node.id));
         read();
-        c.querySelector('label').htmlFor = 'b';
+        c.querySelector("label").htmlFor = "b";
         read();
-        c.querySelector('#b').type = 'hidden';
+        c.querySelector("#b").type = "hidden";
         read();
-        c.querySelector('#b').type = 'text';
+        c.querySelector("#b").type = "text";
         read();
-        c.querySelector('label').remove();
+        c.querySelector("label").remove();
         read();
         return snapshots;
       },
     },
     {
-      name: 'single-label matching preserves custom matcher and normalizer calls',
+      name: "single-label matching preserves custom matcher and normalizer calls",
       html: `<label> One <input id="a"></label><label for="b"></label><input id="b"><span id="title">Two</span><input id="c" aria-labelledby="title">`,
       run: (l, c) => {
         const calls: unknown[] = [];
@@ -224,7 +224,7 @@ describe('ByLabelText', () => {
           c,
           (text, node) => {
             calls.push([text, node?.id]);
-            return text === 'One';
+            return text === "One";
           },
           {
             normalizer: (text) => {
@@ -240,18 +240,18 @@ describe('ByLabelText', () => {
       name: "aria-labelledby content preserves join's string coercion",
       html: `<span id="title">Fallback</span><input aria-labelledby="title">`,
       run: (l, c) => {
-        c.querySelector('span').value = 7;
-        return l.getByLabelText(c, '7');
+        c.querySelector("span").value = 7;
+        return l.getByLabelText(c, "7");
       },
     },
-    { name: 'for/id', html: FORM, run: (l, c) => l.getByLabelText(c, 'First name') },
-    { name: 'wrapping label', html: FORM, run: (l, c) => l.getByLabelText(c, 'Last name') },
-    { name: 'aria-labelledby', html: FORM, run: (l, c) => l.getByLabelText(c, 'Email') },
+    { name: "for/id", html: FORM, run: (l, c) => l.getByLabelText(c, "First name") },
+    { name: "wrapping label", html: FORM, run: (l, c) => l.getByLabelText(c, "Last name") },
+    { name: "aria-labelledby", html: FORM, run: (l, c) => l.getByLabelText(c, "Email") },
     {
-      name: 'aria-labelledby resolves the first matching descendant of a connected or detached container',
+      name: "aria-labelledby resolves the first matching descendant of a connected or detached container",
       html: '<span id="title">Outside</span><section id="scope"><b id="title">First</b><b id="title">Second</b><input aria-labelledby="title"><input aria-labelledby="scope"></section>',
       run: (l, c) => {
-        const scope = c.querySelector('section');
+        const scope = c.querySelector("section");
         const names = () => {
           const seen: string[] = [];
           l.queryAllByLabelText(scope, (name) => {
@@ -269,89 +269,89 @@ describe('ByLabelText', () => {
       },
     },
     {
-      name: 'aria-labelledby in a shadow root resolves its own label when the document shares the id',
+      name: "aria-labelledby in a shadow root resolves its own label when the document shares the id",
       html: '<span id="title">Outside</span><div></div>',
       run: (l, c) => {
-        const shadow = c.querySelector('div').attachShadow({ mode: 'open' });
+        const shadow = c.querySelector("div").attachShadow({ mode: "open" });
         shadow.innerHTML = '<span id="title">Inside</span><input aria-labelledby="title">';
-        return [l.queryByLabelText(shadow, 'Inside'), l.queryByLabelText(shadow, 'Outside')];
+        return [l.queryByLabelText(shadow, "Inside"), l.queryByLabelText(shadow, "Outside")];
       },
     },
-    { name: 'aria-label', html: FORM, run: (l, c) => l.getByLabelText(c, 'Phone') },
-    { name: 'checkbox label with text after', html: FORM, run: (l, c) => l.getByLabelText(c, /agree/) },
-    { name: 'regex many', html: FORM, run: (l, c) => l.getAllByLabelText(c, /name/i) },
-    { name: 'selector', html: FORM, run: (l, c) => l.queryAllByLabelText(c, /name/i, { selector: '#last' }) },
-    { name: 'missing', html: FORM, run: (l, c) => l.getByLabelText(c, 'Nope') },
-    { name: 'label without control', html: `<label>Orphan</label>`, run: (l, c) => l.getByLabelText(c, 'Orphan') },
+    { name: "aria-label", html: FORM, run: (l, c) => l.getByLabelText(c, "Phone") },
+    { name: "checkbox label with text after", html: FORM, run: (l, c) => l.getByLabelText(c, /agree/) },
+    { name: "regex many", html: FORM, run: (l, c) => l.getAllByLabelText(c, /name/i) },
+    { name: "selector", html: FORM, run: (l, c) => l.queryAllByLabelText(c, /name/i, { selector: "#last" }) },
+    { name: "missing", html: FORM, run: (l, c) => l.getByLabelText(c, "Nope") },
+    { name: "label without control", html: `<label>Orphan</label>`, run: (l, c) => l.getByLabelText(c, "Orphan") },
     {
-      name: 'label for non-labellable',
+      name: "label for non-labellable",
       html: `<label for="d">Div label</label><div id="d"></div>`,
-      run: (l, c) => l.getByLabelText(c, 'Div label'),
+      run: (l, c) => l.getByLabelText(c, "Div label"),
     },
     {
-      name: 'multiple labels',
+      name: "multiple labels",
       html: `<label for="m">A</label><label for="m">B</label><label for="m">C</label><input id="m">`,
-      run: (l, c) => [l.getAllByLabelText(c, 'A B C'), l.getAllByLabelText(c, 'B'), l.getAllByLabelText(c, 'A C')],
+      run: (l, c) => [l.getAllByLabelText(c, "A B C"), l.getAllByLabelText(c, "B"), l.getAllByLabelText(c, "A C")],
     },
     {
-      name: 'multiple labelledby ids',
+      name: "multiple labelledby ids",
       html: `<span id="a">Foo</span><span id="b">Bar</span><input aria-labelledby="a b">`,
-      run: (l, c) => l.getByLabelText(c, 'Foo Bar'),
+      run: (l, c) => l.getByLabelText(c, "Foo Bar"),
     },
     {
-      name: 'hidden input not labelable',
+      name: "hidden input not labelable",
       html: `<label for="h">Hidden</label><input type="hidden" id="h">`,
-      run: (l, c) => l.queryAllByLabelText(c, 'Hidden'),
+      run: (l, c) => l.queryAllByLabelText(c, "Hidden"),
     },
     {
-      name: 'label content skips control text',
+      name: "label content skips control text",
       html: `<label>Pick <select><option>X</option></select> one</label>`,
-      run: (l, c) => l.getByLabelText(c, 'Pick  one', { normalizer: (s) => s }),
+      run: (l, c) => l.getByLabelText(c, "Pick  one", { normalizer: (s) => s }),
     },
   ]);
 });
 
-describe('ByRole — https://github.com/testing-library/dom-testing-library/blob/main/src/queries/role.ts', () => {
+describe("ByRole — https://github.com/testing-library/dom-testing-library/blob/main/src/queries/role.ts", () => {
   differential([
-    { name: 'button by name', html: FORM, run: (l, c) => l.getByRole(c, 'button', { name: 'Create' }) },
+    { name: "button by name", html: FORM, run: (l, c) => l.getByRole(c, "button", { name: "Create" }) },
     {
-      name: 'implicit role candidates follow attribute changes in HTML and SVG',
+      name: "implicit role candidates follow attribute changes in HTML and SVG",
       html: '<button id="b"></button><input id="i" type="button"><a id="a"></a><svg><a id="s" href="#"></a></svg>',
       run: (l, c) => {
-        const roles = () => ['button', 'checkbox', 'link'].map((role) => l.queryAllByRole(c, role).map((el) => el.id));
+        const roles = () => ["button", "checkbox", "link"].map((role) => l.queryAllByRole(c, role).map((el) => el.id));
         const before = roles();
-        c.querySelector('input').type = 'checkbox';
-        c.querySelector('button').setAttribute('role', '');
-        c.querySelector('#a').setAttribute('href', '#');
-        const svgAnchor = c.querySelector('#s');
-        svgAnchor.removeAttribute('href');
+        c.querySelector("input").type = "checkbox";
+        c.querySelector("button").setAttribute("role", "");
+        c.querySelector("#a").setAttribute("href", "#");
+        const svgAnchor = c.querySelector("#s");
+        svgAnchor.removeAttribute("href");
         const withoutSvgLink = roles();
-        svgAnchor.setAttribute('href', '#');
+        svgAnchor.setAttribute("href", "#");
         return [before, withoutSvgLink, roles()];
       },
     },
     {
-      name: 'an icon button follows its current label, references, and ancestor visibility',
+      name: "an icon button follows its current label, references, and ancestor visibility",
       html: `<div hidden><button aria-label="Edit item"></button></div>gap<!--gap-->
         <section><button aria-label="  Edit   item  "><svg></svg></button></section>
         <span id="action">Delete item</span>`,
       run: (l, c) => {
-        const button = c.querySelector('section button');
-        const names = () => ['Edit item', 'Delete item'].map((name) => l.queryAllByRole(c, 'button', { name }).length);
+        const button = c.querySelector("section button");
+        const names = () => ["Edit item", "Delete item"].map((name) => l.queryAllByRole(c, "button", { name }).length);
         const initial = names();
-        button.setAttribute('aria-labelledby', 'action');
+        button.setAttribute("aria-labelledby", "action");
         const referenced = names();
-        button.removeAttribute('aria-labelledby');
-        button.setAttribute('aria-label', 'Delete item');
+        button.removeAttribute("aria-labelledby");
+        button.setAttribute("aria-label", "Delete item");
         const renamed = names();
-        button.parentElement.style.display = 'none';
+        button.parentElement.style.display = "none";
         return [initial, referenced, renamed, names()];
       },
     },
     // An icon in a control adds nothing to its name from content (aria/src/accname.ts isSilentSvg
     // skips it); each button below has an SVG that must not be skipped, or one that may.
     {
-      name: 'names from content skip silent icons but read SVG titles, text, labels, roles, references and embedded controls',
+      name: "names from content skip silent icons but read SVG titles, text, labels, roles, references and embedded controls",
       html: `<button><svg viewBox="0 0 24 24"><path d="M0 0"></path><!--c--><g><circle r="1"></circle></g></svg>Plain</button>
         <button><svg><title>Pencil</title><path></path></svg>Titled</button>
         <button><svg><text>Label</text></svg>Texted</button>
@@ -366,107 +366,107 @@ describe('ByRole — https://github.com/testing-library/dom-testing-library/blob
         // SVG-namespace elements with HTML names that name themselves (the parser would move an
         // <img> out of the <svg>).
         for (const [local, attribute, value] of [
-          ['img', 'alt', 'Alt'],
-          ['progress', 'value', '7'],
-          ['optgroup', 'label', 'Group'],
+          ["img", "alt", "Alt"],
+          ["progress", "value", "7"],
+          ["optgroup", "label", "Group"],
         ]) {
-          const button = c.appendChild(c.ownerDocument.createElement('button'));
-          const svg = button.appendChild(c.ownerDocument.createElementNS('http://www.w3.org/2000/svg', 'svg'));
+          const button = c.appendChild(c.ownerDocument.createElement("button"));
+          const svg = button.appendChild(c.ownerDocument.createElementNS("http://www.w3.org/2000/svg", "svg"));
           svg
-            .appendChild(c.ownerDocument.createElementNS('http://www.w3.org/2000/svg', local))
+            .appendChild(c.ownerDocument.createElementNS("http://www.w3.org/2000/svg", local))
             .setAttribute(attribute, value);
           button.append(local);
         }
         const names: string[] = [];
-        l.queryAllByRole(c, 'button', { name: (name) => names.push(name) > 0 });
+        l.queryAllByRole(c, "button", { name: (name) => names.push(name) > 0 });
         return [
           names,
-          l.queryAllByRole(c, 'button', { name: 'PlainPlain' }),
-          l.queryAllByRole(c, 'button', { name: 'Plain' }),
+          l.queryAllByRole(c, "button", { name: "PlainPlain" }),
+          l.queryAllByRole(c, "button", { name: "Plain" }),
         ];
       },
     },
     {
-      name: 'SVG and custom elements with and without HTML local names get implicit roles by name',
+      name: "SVG and custom elements with and without HTML local names get implicit roles by name",
       html: `<svg><a href="#">svg link</a><g><path></path><title>Tip</title><text>t</text></g><image href="x.png"></image></svg>
         <x-link>custom</x-link><math><mi>x</mi></math><a href="#">html link</a><section aria-label="s"><span>s</span></section>`,
       run: (l, c) =>
-        ['link', 'img', 'graphics-document', 'generic', 'region', 'math', 'presentation'].map((role) =>
+        ["link", "img", "graphics-document", "generic", "region", "math", "presentation"].map((role) =>
           l.queryAllByRole(c, role, { hidden: true }),
         ),
     },
     {
-      name: 'aria-labels longer, shorter or as long as the name match only after whitespace is flattened',
+      name: "aria-labels longer, shorter or as long as the name match only after whitespace is flattened",
       html: `<button aria-label="Save  file"></button><button aria-label=" Save"></button>
         <button aria-label="&nbsp;Open"></button><button aria-label="Sav"></button>
         <button aria-label="Savf"></button><button aria-label=" ">Save</button><button aria-label="Close ">x</button>`,
       run: (l, c) =>
-        ['Save file', 'Save', 'Open', 'Sav', 'Savf', ' Save', 'Close', 'Close '].map((name) =>
-          l.queryAllByRole(c, 'button', { name }),
+        ["Save file", "Save", "Open", "Sav", "Savf", " Save", "Close", "Close "].map((name) =>
+          l.queryAllByRole(c, "button", { name }),
         ),
     },
     {
-      name: 'blank aria-label falls back to contents and a prohibited name stays empty',
+      name: "blank aria-label falls back to contents and a prohibited name stays empty",
       html: '<button aria-label="  "><span>Save</span></button><p aria-label="Save">Paragraph</p>',
       run: (l, c) => [
-        l.queryAllByRole(c, 'button', { name: 'Save' }),
-        l.queryAllByRole(c, 'paragraph', { name: 'Save' }),
-        l.queryAllByRole(c, 'paragraph', { name: '' }),
+        l.queryAllByRole(c, "button", { name: "Save" }),
+        l.queryAllByRole(c, "paragraph", { name: "Save" }),
+        l.queryAllByRole(c, "paragraph", { name: "" }),
       ],
     },
-    { name: 'all buttons (hidden excluded)', html: FORM, run: (l, c) => l.getAllByRole(c, 'button') },
-    { name: 'hidden: true', html: FORM, run: (l, c) => l.getAllByRole(c, 'button', { hidden: true }) },
-    { name: 'textboxes', html: FORM, run: (l, c) => l.getAllByRole(c, 'textbox') },
-    { name: 'heading level', html: FORM, run: (l, c) => l.getByRole(c, 'heading', { level: 1 }) },
-    { name: 'checkbox checked', html: FORM, run: (l, c) => l.getByRole(c, 'checkbox', { checked: true }) },
-    { name: 'combobox name', html: FORM, run: (l, c) => l.getByRole(c, 'combobox', { name: 'Country' }) },
-    { name: 'option selected', html: FORM, run: (l, c) => l.getByRole(c, 'option', { selected: true }) },
-    { name: 'link', html: FORM, run: (l, c) => l.getByRole(c, 'link', { name: /home/i }) },
-    { name: 'listitems', html: FORM, run: (l, c) => l.getAllByRole(c, 'listitem') },
-    { name: 'form by aria-label', html: FORM, run: (l, c) => l.getByRole(c, 'form', { name: 'Sign up' }) },
-    { name: 'img', html: FORM, run: (l, c) => l.getByRole(c, 'img', { name: 'Avatar' }) },
-    { name: 'missing role lists accessible roles', html: FORM, run: (l, c) => l.getByRole(c, 'dialog') },
-    { name: 'missing name', html: FORM, run: (l, c) => l.getByRole(c, 'button', { name: 'Nope' }) },
+    { name: "all buttons (hidden excluded)", html: FORM, run: (l, c) => l.getAllByRole(c, "button") },
+    { name: "hidden: true", html: FORM, run: (l, c) => l.getAllByRole(c, "button", { hidden: true }) },
+    { name: "textboxes", html: FORM, run: (l, c) => l.getAllByRole(c, "textbox") },
+    { name: "heading level", html: FORM, run: (l, c) => l.getByRole(c, "heading", { level: 1 }) },
+    { name: "checkbox checked", html: FORM, run: (l, c) => l.getByRole(c, "checkbox", { checked: true }) },
+    { name: "combobox name", html: FORM, run: (l, c) => l.getByRole(c, "combobox", { name: "Country" }) },
+    { name: "option selected", html: FORM, run: (l, c) => l.getByRole(c, "option", { selected: true }) },
+    { name: "link", html: FORM, run: (l, c) => l.getByRole(c, "link", { name: /home/i }) },
+    { name: "listitems", html: FORM, run: (l, c) => l.getAllByRole(c, "listitem") },
+    { name: "form by aria-label", html: FORM, run: (l, c) => l.getByRole(c, "form", { name: "Sign up" }) },
+    { name: "img", html: FORM, run: (l, c) => l.getByRole(c, "img", { name: "Avatar" }) },
+    { name: "missing role lists accessible roles", html: FORM, run: (l, c) => l.getByRole(c, "dialog") },
+    { name: "missing name", html: FORM, run: (l, c) => l.getByRole(c, "button", { name: "Nope" }) },
     {
-      name: 'missing with hidden: true',
+      name: "missing with hidden: true",
       html: `<div hidden><button>x</button></div>`,
-      run: (l, c) => l.getByRole(c, 'link', { hidden: true }),
+      run: (l, c) => l.getByRole(c, "link", { hidden: true }),
     },
     {
-      name: 'no accessible roles',
+      name: "no accessible roles",
       html: `<div aria-hidden="true"><button>x</button></div>`,
-      run: (l, c) => l.getByRole(c, 'button'),
+      run: (l, c) => l.getByRole(c, "button"),
     },
-    { name: 'multiple error', html: FORM, run: (l, c) => l.getByRole(c, 'textbox') },
+    { name: "multiple error", html: FORM, run: (l, c) => l.getByRole(c, "textbox") },
     {
-      name: 'explicit role first token',
+      name: "explicit role first token",
       html: `<div role="button link">x</div><div role="link button">y</div>`,
-      run: (l, c) => l.getAllByRole(c, 'button'),
+      run: (l, c) => l.getAllByRole(c, "button"),
     },
     {
-      name: 'queryFallbacks',
+      name: "queryFallbacks",
       html: `<div role="button link">x</div><div role="link button">y</div>`,
-      run: (l, c) => l.getAllByRole(c, 'link', { queryFallbacks: true }),
+      run: (l, c) => l.getAllByRole(c, "link", { queryFallbacks: true }),
     },
-    { name: 'unsupported state throws', html: FORM, run: (l, c) => l.getByRole(c, 'link', { checked: true }) },
-    { name: 'level on non-heading throws', html: FORM, run: (l, c) => l.getByRole(c, 'button', { level: 2 }) },
+    { name: "unsupported state throws", html: FORM, run: (l, c) => l.getByRole(c, "link", { checked: true }) },
+    { name: "level on non-heading throws", html: FORM, run: (l, c) => l.getByRole(c, "button", { level: 2 }) },
     {
-      name: 'pressed',
+      name: "pressed",
       html: `<button aria-pressed="true">B</button><button aria-pressed="false">I</button>`,
-      run: (l, c) => l.getByRole(c, 'button', { pressed: false }),
+      run: (l, c) => l.getByRole(c, "button", { pressed: false }),
     },
     {
-      name: 'expanded',
+      name: "expanded",
       html: `<button aria-expanded="true">a</button><button>b</button>`,
-      run: (l, c) => l.getAllByRole(c, 'button', { expanded: true }),
+      run: (l, c) => l.getAllByRole(c, "button", { expanded: true }),
     },
     {
-      name: 'current',
+      name: "current",
       html: `<a href="#" aria-current="page">a</a><a href="#">b</a>`,
-      run: (l, c) => [l.getByRole(c, 'link', { current: 'page' }), l.getByRole(c, 'link', { current: false })],
+      run: (l, c) => [l.getByRole(c, "link", { current: "page" }), l.getByRole(c, "link", { current: false })],
     },
     {
-      name: 'value filters sliders by now, min, max, and text',
+      name: "value filters sliders by now, min, max, and text",
       html: `
         <div role="slider" aria-valuenow="5" aria-valuemin="0" aria-valuemax="10" aria-valuetext="five"></div>
         <div role="slider" aria-valuenow="6" aria-valuemin="0" aria-valuemax="10" aria-valuetext="five"></div>
@@ -474,174 +474,174 @@ describe('ByRole — https://github.com/testing-library/dom-testing-library/blob
         <div role="slider" aria-valuenow="5" aria-valuemin="0" aria-valuemax="11" aria-valuetext="five"></div>
         <div role="slider" aria-valuenow="5" aria-valuemin="0" aria-valuemax="10" aria-valuetext="middle"></div>`,
       run: (l, c) => [
-        l.getByRole(c, 'slider', { value: { now: 5, min: 0, max: 10, text: /fi/ } }),
-        l.getAllByRole(c, 'slider', { value: { text: /fi/ } }),
+        l.getByRole(c, "slider", { value: { now: 5, min: 0, max: 10, text: /fi/ } }),
+        l.getAllByRole(c, "slider", { value: { text: /fi/ } }),
       ],
     },
     {
-      name: 'description',
+      name: "description",
       html: `<button aria-describedby="d">x</button><p id="d">Deletes it</p>`,
-      run: (l, c) => l.getByRole(c, 'button', { description: 'Deletes it' }),
+      run: (l, c) => l.getByRole(c, "button", { description: "Deletes it" }),
     },
     {
-      name: 'missing description lists descriptions',
+      name: "missing description lists descriptions",
       html: `<button aria-describedby="d">x</button><p id="d">Deletes it</p>`,
-      run: (l, c) => l.getByRole(c, 'button', { description: 'nope' }),
+      run: (l, c) => l.getByRole(c, "button", { description: "nope" }),
     },
     {
-      name: 'display:none inline style',
+      name: "display:none inline style",
       html: `<div style="display: none"><button>a</button></div><button>b</button>`,
-      run: (l, c) => l.getAllByRole(c, 'button'),
+      run: (l, c) => l.getAllByRole(c, "button"),
     },
     {
-      name: 'visibility hidden',
+      name: "visibility hidden",
       html: `<div style="visibility: hidden"><button>a</button></div><button>b</button>`,
-      run: (l, c) => l.getAllByRole(c, 'button'),
+      run: (l, c) => l.getAllByRole(c, "button"),
     },
     {
-      name: 'name function',
+      name: "name function",
       html: FORM,
-      run: (l, c) => l.getAllByRole(c, 'button', { name: (n: string) => n.startsWith('C') }),
+      run: (l, c) => l.getAllByRole(c, "button", { name: (n: string) => n.startsWith("C") }),
     },
   ]);
 });
 
-describe('other queries', () => {
+describe("other queries", () => {
   differential([
     {
-      name: 'visits nested elements in tree order and stops at the query container',
+      name: "visits nested elements in tree order and stops at the query container",
       html: `<section>before<!--a--><div><b data-testid="a">Hit</b></div><!--b--><b data-testid="b">Hit</b>after</section><b data-testid="outside">Hit</b>`,
       run: (l, c) => {
         const within = l.within(c.firstElementChild);
-        return [within.queryAllByText('Hit'), within.queryAllByTestId(/./)];
+        return [within.queryAllByText("Hit"), within.queryAllByTestId(/./)];
       },
     },
-    { name: 'test id', html: FORM, run: (l, c) => l.getByTestId(c, 'submit') },
+    { name: "test id", html: FORM, run: (l, c) => l.getByTestId(c, "submit") },
     {
-      name: 'test id regex',
+      name: "test id regex",
       html: `<i data-testid="a1"></i><i data-testid="a2"></i>`,
       run: (l, c) => l.getAllByTestId(c, /a\d/),
     },
-    { name: 'test id missing', html: FORM, run: (l, c) => l.getByTestId(c, 'nope') },
+    { name: "test id missing", html: FORM, run: (l, c) => l.getByTestId(c, "nope") },
     {
-      name: 'test id multiple',
+      name: "test id multiple",
       html: `<i data-testid="a"></i><i data-testid="a"></i>`,
-      run: (l, c) => l.getByTestId(c, 'a'),
+      run: (l, c) => l.getByTestId(c, "a"),
     },
-    { name: 'placeholder', html: FORM, run: (l, c) => l.getByPlaceholderText(c, 'Jane') },
+    { name: "placeholder", html: FORM, run: (l, c) => l.getByPlaceholderText(c, "Jane") },
     {
-      name: 'alt text',
+      name: "alt text",
       html: FORM + `<div alt="Avatar"></div><x-img alt="Avatar"></x-img>`,
-      run: (l, c) => l.getAllByAltText(c, 'Avatar'),
+      run: (l, c) => l.getAllByAltText(c, "Avatar"),
     },
-    { name: 'title', html: FORM + `<svg><title>Bio</title></svg>`, run: (l, c) => l.getAllByTitle(c, 'Bio') },
-    { name: 'display value input', html: FORM, run: (l, c) => l.getByDisplayValue(c, 'Doe') },
-    { name: 'display value select', html: FORM, run: (l, c) => l.getByDisplayValue(c, 'Sweden') },
-    { name: 'display value textarea', html: FORM, run: (l, c) => l.getByDisplayValue(c, 'Hello there') },
+    { name: "title", html: FORM + `<svg><title>Bio</title></svg>`, run: (l, c) => l.getAllByTitle(c, "Bio") },
+    { name: "display value input", html: FORM, run: (l, c) => l.getByDisplayValue(c, "Doe") },
+    { name: "display value select", html: FORM, run: (l, c) => l.getByDisplayValue(c, "Sweden") },
+    { name: "display value textarea", html: FORM, run: (l, c) => l.getByDisplayValue(c, "Hello there") },
     {
-      name: 'queryByAttribute',
+      name: "queryByAttribute",
       html: `<div data-foo="bar"></div><div data-foo="rubar"></div>`,
-      run: (l, c) => [l.queryByAttribute('data-foo', c, 'bar'), l.queryAllByAttribute('data-foo', c, /bar/)],
+      run: (l, c) => [l.queryByAttribute("data-foo", c, "bar"), l.queryAllByAttribute("data-foo", c, /bar/)],
     },
-    { name: 'within', html: FORM, run: (l, c) => l.within(c.querySelector('ul')).getAllByRole('listitem') },
-    { name: 'getNodeText', html: `<p>a<!--x-->b<span>c</span>d</p>`, run: (l, c) => l.getNodeText(c.firstChild) },
+    { name: "within", html: FORM, run: (l, c) => l.within(c.querySelector("ul")).getAllByRole("listitem") },
+    { name: "getNodeText", html: `<p>a<!--x-->b<span>c</span>d</p>`, run: (l, c) => l.getNodeText(c.firstChild) },
   ]);
 });
 
-describe('suggestions — https://github.com/testing-library/dom-testing-library/blob/main/src/suggestions.js', () => {
+describe("suggestions — https://github.com/testing-library/dom-testing-library/blob/main/src/suggestions.js", () => {
   differential([
-    { name: 'getSuggestedQuery button', html: FORM, run: (l, c) => l.getSuggestedQuery(c.querySelector('button')) },
+    { name: "getSuggestedQuery button", html: FORM, run: (l, c) => l.getSuggestedQuery(c.querySelector("button")) },
     {
-      name: 'getSuggestedQuery input',
+      name: "getSuggestedQuery input",
       html: FORM,
-      run: (l, c) => l.getSuggestedQuery(c.querySelector('#first'), 'query'),
+      run: (l, c) => l.getSuggestedQuery(c.querySelector("#first"), "query"),
     },
     {
-      name: 'getSuggestedQuery div text',
+      name: "getSuggestedQuery div text",
       html: `<div>Just text</div>`,
-      run: (l, c) => l.getSuggestedQuery(c.firstChild, 'get'),
+      run: (l, c) => l.getSuggestedQuery(c.firstChild, "get"),
     },
     {
-      name: 'getSuggestedQuery by method',
+      name: "getSuggestedQuery by method",
       html: FORM,
-      run: (l, c) => l.getSuggestedQuery(c.querySelector('[data-testid]'), 'get', 'TestId'),
+      run: (l, c) => l.getSuggestedQuery(c.querySelector("[data-testid]"), "get", "TestId"),
     },
-    { name: 'throw suggestions', html: FORM, run: (l, c) => l.getByTestId(c, 'submit', { suggest: true } as any) },
+    { name: "throw suggestions", html: FORM, run: (l, c) => l.getByTestId(c, "submit", { suggest: true } as any) },
     {
-      name: 'suggesting a hidden role exposes and emits an accessibility warning',
+      name: "suggesting a hidden role exposes and emits an accessibility warning",
       html: `<div aria-hidden="true"><button>x</button></div>`,
-      run: (l, c) => l.getSuggestedQuery(c.querySelector('button')),
+      run: (l, c) => l.getSuggestedQuery(c.querySelector("button")),
     },
   ]);
 });
 
-describe('roles + printing', () => {
+describe("roles + printing", () => {
   differential([
-    { name: 'logRoles', html: FORM, run: (l, c) => l.logRoles(c) },
-    { name: 'getRoles keys', html: FORM, run: (l, c) => Object.keys(l.getRoles(c)) },
+    { name: "logRoles", html: FORM, run: (l, c) => l.logRoles(c) },
+    { name: "getRoles keys", html: FORM, run: (l, c) => Object.keys(l.getRoles(c)) },
     {
-      name: 'isInaccessible',
+      name: "isInaccessible",
       html: FORM,
-      run: (l, c) => Array.from(c.querySelectorAll('button')).map((b: any) => l.isInaccessible(b)),
+      run: (l, c) => Array.from(c.querySelectorAll("button")).map((b: any) => l.isInaccessible(b)),
     },
-    { name: 'prettyDOM default', html: FORM, run: (l, c) => l.prettyDOM(c) },
-    { name: 'prettyDOM no highlight', html: FORM, run: (l, c) => l.prettyDOM(c, undefined, { highlight: false }) },
-    { name: 'prettyDOM maxLength', html: FORM, run: (l, c) => l.prettyDOM(c, 100) },
-    { name: 'prettyDOM min', html: FORM, run: (l, c) => l.prettyDOM(c, undefined, { min: true, highlight: false }) },
+    { name: "prettyDOM default", html: FORM, run: (l, c) => l.prettyDOM(c) },
+    { name: "prettyDOM no highlight", html: FORM, run: (l, c) => l.prettyDOM(c, undefined, { highlight: false }) },
+    { name: "prettyDOM maxLength", html: FORM, run: (l, c) => l.prettyDOM(c, 100) },
+    { name: "prettyDOM min", html: FORM, run: (l, c) => l.prettyDOM(c, undefined, { min: true, highlight: false }) },
     {
-      name: 'prettyDOM maxDepth',
+      name: "prettyDOM maxDepth",
       html: FORM,
       run: (l, c) => l.prettyDOM(c, undefined, { maxDepth: 2, highlight: false }),
     },
     {
-      name: 'prettyDOM filterNode',
+      name: "prettyDOM filterNode",
       html: FORM,
       run: (l, c) => l.prettyDOM(c, undefined, { filterNode: () => true, highlight: false }),
     },
     {
-      name: 'prettyDOM escaping',
+      name: "prettyDOM escaping",
       html: `<p title='a"b\\c'>1 &lt; 2 &amp;&gt;</p>`,
       run: (l, c) => l.prettyDOM(c, undefined, { highlight: false }),
     },
     {
-      name: 'prettyDOM svg',
+      name: "prettyDOM svg",
       html: `<svg viewBox="0 0 1 1"><linearGradient id="g"/><circle r="1"/></svg>`,
       run: (l, c) => l.prettyDOM(c, undefined, { highlight: false }),
     },
     {
-      name: 'prettyDOM fragment child',
+      name: "prettyDOM fragment child",
       html: `<template><b>x</b></template>`,
       run: (l, c) => l.prettyDOM(c.firstChild.content.firstChild),
     },
-    { name: 'prettyDOM invalid', html: '', run: (l) => l.prettyDOM({} as any) },
+    { name: "prettyDOM invalid", html: "", run: (l) => l.prettyDOM({} as any) },
     // Inline styles written through `element.style`, as React writes a `style` prop: @ctrl/dom
     // serializes them into the attribute only when it is read, and the printer reads the
     // attribute records directly.
     {
-      name: 'prettyDOM inline style written through element.style',
+      name: "prettyDOM inline style written through element.style",
       html: `<p id="styled" class="a">x</p>`,
       run: (l, c) => {
         const p = c.firstChild;
-        p.style.color = 'red';
-        p.style.marginTop = '4px';
+        p.style.color = "red";
+        p.style.marginTop = "4px";
         const first = l.prettyDOM(c, undefined, { highlight: false });
-        p.style.color = 'blue';
+        p.style.color = "blue";
         return [first, l.prettyDOM(c, undefined, { highlight: false })];
       },
     },
     {
-      name: 'getBy error prints an inline style written through element.style',
+      name: "getBy error prints an inline style written through element.style",
       html: `<p>x</p>`,
       run: (l, c) => {
-        c.firstChild.style.setProperty('display', 'none');
-        return l.getByText(c, 'missing');
+        c.firstChild.style.setProperty("display", "none");
+        return l.getByText(c, "missing");
       },
     },
     {
-      name: 'logRoles prints an inline style written through element.style',
+      name: "logRoles prints an inline style written through element.style",
       html: `<button>x</button>`,
       run: (l, c) => {
-        c.firstChild.style.opacity = '0.5';
+        c.firstChild.style.opacity = "0.5";
         return l.logRoles(c);
       },
     },

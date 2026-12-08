@@ -19,11 +19,11 @@
  * Jest:  https://github.com/jestjs/jest/blob/v30.4.1/packages/jest-environment-jsdom-abstract/src/index.ts
  * Owner: jest-environment (forwardNotImplemented in packages/jest-environment/src/index.ts).
  */
-import { expect, test } from 'vitest';
-import { differential, requireFromReact } from './engines.ts';
-import CtrlDomEnvironment from '../../../packages/jest-environment/src/index.ts';
+import { expect, test } from "vitest";
+import { differential, requireFromReact } from "./engines.ts";
+import CtrlDomEnvironment from "../../../packages/jest-environment/src/index.ts";
 
-const { JSDOM, VirtualConsole } = requireFromReact('jsdom');
+const { JSDOM, VirtualConsole } = requireFromReact("jsdom");
 
 function capturingConsole(calls: unknown[][]): Console {
   return { ...console, error: (...args: unknown[]) => void calls.push(args) } as Console;
@@ -34,29 +34,29 @@ function jsdomAsJestBuildsIt(calls: unknown[][]): any {
   const target = capturingConsole(calls);
   const virtualConsole = new VirtualConsole();
   virtualConsole.forwardTo(target);
-  virtualConsole.on('jsdomError', (error: Error) => target.error(error));
-  return new JSDOM('<!doctype html>', { url: 'http://localhost/', virtualConsole }).window;
+  virtualConsole.on("jsdomError", (error: Error) => target.error(error));
+  return new JSDOM("<!doctype html>", { url: "http://localhost/", virtualConsole }).window;
 }
 
 differential("jsdom 'Not implemented' diagnostics on the test's console (jsdom-30 profile)", (_make, engine) => {
-  test('a cross-document link click logs only arguments that contain the message', async () => {
+  test("a cross-document link click logs only arguments that contain the message", async () => {
     const calls: unknown[][] = [];
     let window: any;
     let env: CtrlDomEnvironment | undefined;
-    if (engine === 'jsdom') {
+    if (engine === "jsdom") {
       window = jsdomAsJestBuildsIt(calls);
     } else {
       env = new CtrlDomEnvironment(
         {
           globalConfig: {},
           projectConfig: {
-            testEnvironmentOptions: { compat: 'jsdom-30', timeSkip: false },
+            testEnvironmentOptions: { compat: "jsdom-30", timeSkip: false },
             globals: {},
             fakeTimers: {},
-            testPath: 'x.test.js',
+            testPath: "x.test.js",
           },
         } as never,
-        { console, docblockPragmas: {}, testPath: 'x.test.js' } as never,
+        { console, docblockPragmas: {}, testPath: "x.test.js" } as never,
       );
       await env.setup();
       // jest-runner installs the test file's console on the environment's global.
@@ -65,11 +65,11 @@ differential("jsdom 'Not implemented' diagnostics on the test's console (jsdom-3
     }
     try {
       window.document.body.innerHTML = '<a href="/elsewhere/">Attachments</a>';
-      window.document.querySelector('a').click();
+      window.document.querySelector("a").click();
       await new Promise((resolve) => setTimeout(resolve, 20));
       expect(calls.length).toBeGreaterThan(0);
       expect(
-        calls.flat().map((arg) => String(arg).includes('Not implemented: navigation to another Document')),
+        calls.flat().map((arg) => String(arg).includes("Not implemented: navigation to another Document")),
       ).toEqual(calls.flat().map(() => true));
     } finally {
       await env?.teardown();

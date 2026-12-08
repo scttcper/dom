@@ -31,12 +31,12 @@
  * (event-global-replaceable), coarsened timestamps (Event-timestamp-safe-resolution) and the
  * 2 s AbortSignal.any.js wait.
  */
-import { readdirSync } from 'node:fs';
-import { join } from 'node:path';
-import { describe, expect, test } from 'vitest';
-import { defineWPT, defineWPTDirectory, FIXTURES, JS_TEST } from '../wpt/harness.ts';
-import { AnimationEvent, TransitionEvent } from '../../src/index.ts';
-import { setup } from './helpers.ts';
+import { readdirSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, test } from "vitest";
+import { defineWPT, defineWPTDirectory, FIXTURES, JS_TEST } from "../wpt/harness.ts";
+import { AnimationEvent, TransitionEvent } from "../../src/index.ts";
+import { setup } from "./helpers.ts";
 
 /**
  * `.any.js` / `.window.js` tests of a vendored directory (defineWPTDirectory registers `.html`
@@ -44,63 +44,63 @@ import { setup } from './helpers.ts';
  */
 function defineJSTests(dir: string, reasons: Record<string, string> = {}): void {
   for (const f of readdirSync(join(FIXTURES, dir)).sort())
-    if (JS_TEST.test(f)) defineWPT(`${dir}/${f}`, reasons[f] ?? '');
+    if (JS_TEST.test(f)) defineWPT(`${dir}/${f}`, reasons[f] ?? "");
 }
 
-const INLINE_HANDLERS = 'inline event handler content attributes are not compiled (docs/deviations.md Scripting)';
+const INLINE_HANDLERS = "inline event handler content attributes are not compiled (docs/deviations.md Scripting)";
 const NODE_EVENT_TARGETS =
   "AbortSignal and Performance are Node's own EventTargets, which reject our Event objects (window area)";
 
 defineWPTDirectory(
-  'dom/events',
+  "dom/events",
   {
-    'Body-FrameSet-Event-Handlers.html': INLINE_HANDLERS,
-    'EventTarget-dispatchEvent.html':
-      'DeviceMotionEvent / DeviceOrientationEvent are not implemented (no device sensors)',
-    'event-global.html': 'window.event is a prototype accessor, not an own property (window area)',
-    'event-global-event-targets.html': NODE_EVENT_TARGETS,
-    'passive-by-default-non-node.html': NODE_EVENT_TARGETS,
+    "Body-FrameSet-Event-Handlers.html": INLINE_HANDLERS,
+    "EventTarget-dispatchEvent.html":
+      "DeviceMotionEvent / DeviceOrientationEvent are not implemented (no device sensors)",
+    "event-global.html": "window.event is a prototype accessor, not an own property (window area)",
+    "event-global-event-targets.html": NODE_EVENT_TARGETS,
+    "passive-by-default-non-node.html": NODE_EVENT_TARGETS,
   },
   {
     // Every subtest but one is synchronous; the `<a href="javascript:...">` one never completes.
-    'Event-dispatch-click.html': 'registered below with a short timeout',
+    "Event-dispatch-click.html": "registered below with a short timeout",
   },
 );
-defineWPT('dom/events/Event-dispatch-click.html', 'javascript: URLs never run (no script execution, no navigation)', {
+defineWPT("dom/events/Event-dispatch-click.html", "javascript: URLs never run (no script execution, no navigation)", {
   timeout: 300,
 });
-defineJSTests('dom/events', {
-  'Event-isTrusted.any.js': 'isTrusted is an own data property, not an accessor (docs/deviations.md Events)',
+defineJSTests("dom/events", {
+  "Event-isTrusted.any.js": "isTrusted is an own data property, not an accessor (docs/deviations.md Events)",
 });
-defineWPTDirectory('dom/events/non-cancelable-when-passive', {}, {});
-defineJSTests('dom/abort');
+defineWPTDirectory("dom/events/non-cancelable-when-passive", {}, {});
+defineJSTests("dom/abort");
 
 // Only the event files of shadow-dom/ (other areas own the rest of that directory).
-defineWPTDirectory('shadow-dom', {}, {}, (file) =>
+defineWPTDirectory("shadow-dom", {}, {}, (file) =>
   /^shadow-dom\/(capturing-and-bubbling-event-listeners-across-shadow-trees|event-[^/]*|slotchange-event)\.html$/.test(
     file,
   ),
 );
 for (const dir of [
-  '',
-  '/event-dispatch',
-  '/event-retargeting',
-  '/retargeting-focus-events',
-  '/retargeting-relatedtarget',
+  "",
+  "/event-dispatch",
+  "/event-retargeting",
+  "/retargeting-focus-events",
+  "/retargeting-relatedtarget",
 ]) {
   defineWPTDirectory(`shadow-dom/untriaged/events${dir}`, {}, {});
 }
 
-describe('HTML §8.1.8.2 Event handlers on elements, Document objects, and Window objects (https://html.spec.whatwg.org/#event-handlers-on-elements,-document-objects,-and-window-objects)', () => {
+describe("HTML §8.1.8.2 Event handlers on elements, Document objects, and Window objects (https://html.spec.whatwg.org/#event-handlers-on-elements,-document-objects,-and-window-objects)", () => {
   // Pins the fix behind WPT dom/events/webkit-*-event.html "dispatchEvent of a webkit… event does
   // trigger a prefixed event handler or listener" (the rest of those files need CSS animations).
   test.each([
-    ['onwebkitanimationend', 'webkitAnimationEnd', AnimationEvent],
-    ['onwebkitanimationiteration', 'webkitAnimationIteration', AnimationEvent],
-    ['onwebkitanimationstart', 'webkitAnimationStart', AnimationEvent],
-    ['onwebkittransitionend', 'webkitTransitionEnd', TransitionEvent],
+    ["onwebkitanimationend", "webkitAnimationEnd", AnimationEvent],
+    ["onwebkitanimationiteration", "webkitAnimationIteration", AnimationEvent],
+    ["onwebkitanimationstart", "webkitAnimationStart", AnimationEvent],
+    ["onwebkittransitionend", "webkitTransitionEnd", TransitionEvent],
   ] as const)("%s's event handler event type is the camel-cased %s", (handler, type, Ctor) => {
-    const div = setup().document.createElement('div') as unknown as Record<string, unknown> & {
+    const div = setup().document.createElement("div") as unknown as Record<string, unknown> & {
       dispatchEvent(e: unknown): boolean;
     };
     let calls = 0;

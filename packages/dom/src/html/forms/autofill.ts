@@ -2,11 +2,11 @@
 // autofill value. https://html.spec.whatwg.org/#dom-fe-autocomplete,
 // https://html.spec.whatwg.org/#autofill-processing-model
 
-import type { NodeImpl } from '../../nodes/NodeImpl.ts';
-import { asciiLowercase, attr, setAttribute, splitOnAsciiWhitespace } from '../../nodes/attributes.ts';
-import { T } from '../../nodes/tags.ts';
-import { I_HIDDEN, inputType } from './input-type.ts';
-import { $impl } from '../../keys.ts';
+import type { NodeImpl } from "../../nodes/NodeImpl.ts";
+import { asciiLowercase, attr, setAttribute, splitOnAsciiWhitespace } from "../../nodes/attributes.ts";
+import { T } from "../../nodes/tags.ts";
+import { I_HIDDEN, inputType } from "./input-type.ts";
+import { $impl } from "../../keys.ts";
 
 const OFF = 0;
 const AUTOMATIC = 1;
@@ -16,9 +16,9 @@ const CREDENTIAL = 4;
 
 /** Autofill field names → category (https://html.spec.whatwg.org/#autofill-field). */
 const CATEGORY = new Map<string, number>([
-  ['off', OFF],
-  ['on', AUTOMATIC],
-  ['webauthn', CREDENTIAL],
+  ["off", OFF],
+  ["on", AUTOMATIC],
+  ["webauthn", CREDENTIAL],
 ]);
 // oxfmt-ignore
 for (const f of [
@@ -43,19 +43,19 @@ const MAX_TOKENS = [1, 1, 3, 4, 5];
  */
 export function idlExposedAutofillValue(el: NodeImpl): string {
   // Step 1.
-  const value = attr(el, 'autocomplete');
-  if (value === null) return '';
+  const value = attr(el, "autocomplete");
+  if (value === null) return "";
   // Steps 2–3.
   const tokens = splitOnAsciiWhitespace(value);
-  if (tokens.length === 0) return '';
+  if (tokens.length === 0) return "";
   // Steps 4–7.
   let index = tokens.length - 1;
   const field = asciiLowercase(tokens[index]);
   let category = CATEGORY.get(field);
-  if (category === undefined || tokens.length > MAX_TOKENS[category]) return '';
+  if (category === undefined || tokens.length > MAX_TOKENS[category]) return "";
   // Steps 8–10: off/on; an input type=hidden wears the autofill anchor mantle.
   if (category === OFF || category === AUTOMATIC) {
-    if (el.tag === T.input && inputType(el) === I_HIDDEN) return '';
+    if (el.tag === T.input && inputType(el) === I_HIDDEN) return "";
     return field;
   }
   // Step 13.
@@ -66,9 +66,9 @@ export function idlExposedAutofillValue(el: NodeImpl): string {
     index--;
     const token = asciiLowercase(tokens[index]);
     category = CATEGORY.get(token);
-    if (category !== NORMAL && category !== CONTACT) return '';
-    if (index > MAX_TOKENS[category] - 1) return '';
-    idl = token + ' ' + idl;
+    if (category !== NORMAL && category !== CONTACT) return "";
+    if (index > MAX_TOKENS[category] - 1) return "";
+    idl = token + " " + idl;
   }
   // Steps 15–16.
   if (index === 0) return idl;
@@ -77,33 +77,33 @@ export function idlExposedAutofillValue(el: NodeImpl): string {
   let token = asciiLowercase(tokens[index]);
   if (
     category === CONTACT &&
-    (token === 'home' || token === 'work' || token === 'mobile' || token === 'fax' || token === 'pager')
+    (token === "home" || token === "work" || token === "mobile" || token === "fax" || token === "pager")
   ) {
-    idl = token + ' ' + idl;
+    idl = token + " " + idl;
     if (index === 0) return idl;
     index--;
     token = asciiLowercase(tokens[index]);
   }
   // Step 18: mode.
-  if (token === 'shipping' || token === 'billing') {
-    idl = token + ' ' + idl;
+  if (token === "shipping" || token === "billing") {
+    idl = token + " " + idl;
     if (index === 0) return idl;
     index--;
     token = asciiLowercase(tokens[index]);
   }
   // Steps 19–20: only a section-* token may remain.
-  if (index !== 0 || !token.startsWith('section-')) return '';
-  return token + ' ' + idl;
+  if (index !== 0 || !token.startsWith("section-")) return "";
+  return token + " " + idl;
 }
 
 /** Install the `autocomplete` accessor (getter: IDL-exposed autofill value; setter: reflects). */
 export function installAutocomplete(C: { prototype: object }): void {
-  Object.defineProperty(C.prototype, 'autocomplete', {
+  Object.defineProperty(C.prototype, "autocomplete", {
     get(this: { [$impl]: NodeImpl }) {
       return idlExposedAutofillValue(this[$impl]);
     },
     set(this: { [$impl]: NodeImpl }, v: string) {
-      setAttribute(this[$impl], 'autocomplete', String(v));
+      setAttribute(this[$impl], "autocomplete", String(v));
     },
     enumerable: true,
     configurable: true,

@@ -28,27 +28,27 @@ import {
   MATHML_NS,
   DOCUMENT_FRAGMENT_NODE,
   XLINK_NS,
-} from '../nodes/constants.ts';
-import type { NodeImpl } from '../nodes/NodeImpl.ts';
-import type { Document } from '../nodes/Document.ts';
-import type { Element } from '../nodes/Element.ts';
-import { T } from '../nodes/tags.ts';
-import { nextInTree, treeRoot } from '../nodes/traverse.ts';
-import { contentAttr, parseInteger } from './reflect.ts';
-import { fireFocusEvent } from './events.ts';
-import { isActuallyDisabled } from './forms/form-associated.ts';
-import { isEditingHost, isRenderingHidden, isShadowIncludingInclusiveAncestor, parentOrHost } from './shared.ts';
-import { inertByModal, setTopLayerFocusHooks } from './top-layer.ts';
-import { frameContentWindow } from '../window/browsing-context.ts';
-import { setRenderingUpdateHook } from '../window/Window.ts';
-import { $focused, $frameElement, $impl, $shadowRoot, $window } from '../keys.ts';
+} from "../nodes/constants.ts";
+import type { NodeImpl } from "../nodes/NodeImpl.ts";
+import type { Document } from "../nodes/Document.ts";
+import type { Element } from "../nodes/Element.ts";
+import { T } from "../nodes/tags.ts";
+import { nextInTree, treeRoot } from "../nodes/traverse.ts";
+import { contentAttr, parseInteger } from "./reflect.ts";
+import { fireFocusEvent } from "./events.ts";
+import { isActuallyDisabled } from "./forms/form-associated.ts";
+import { isEditingHost, isRenderingHidden, isShadowIncludingInclusiveAncestor, parentOrHost } from "./shared.ts";
+import { inertByModal, setTopLayerFocusHooks } from "./top-layer.ts";
+import { frameContentWindow } from "../window/browsing-context.ts";
+import { setRenderingUpdateHook } from "../window/Window.ts";
+import { $focused, $frameElement, $impl, $shadowRoot, $window } from "../keys.ts";
 
 // --- predicates ---------------------------------------------------------------------------
 
 /** Parsed `tabindex` (https://html.spec.whatwg.org/#attr-tabindex), or NaN when absent/invalid. */
 export function tabIndexValue(impl: NodeImpl): number {
   if ((impl.flags & F_TABINDEX_ATTR) === 0) return NaN;
-  const v = contentAttr(impl, 'tabindex');
+  const v = contentAttr(impl, "tabindex");
   if (v === null) return NaN;
   const n = parseInteger(v);
   return n >= -2147483648 && n <= 2147483647 ? n : NaN;
@@ -74,7 +74,7 @@ function focusableByDefault(impl: NodeImpl): boolean {
     switch (impl.tag) {
       case T.a:
       case T.area:
-        return contentAttr(impl, 'href') !== null;
+        return contentAttr(impl, "href") !== null;
       case T.button:
       case T.select:
       case T.textarea:
@@ -82,17 +82,17 @@ function focusableByDefault(impl: NodeImpl): boolean {
       case T.frame:
         return true;
       case T.input:
-        return contentAttr(impl, 'type')?.toLowerCase() !== 'hidden';
+        return contentAttr(impl, "type")?.toLowerCase() !== "hidden";
       case T.summary:
         return isSummaryForParentDetails(impl);
       case T.audio:
       case T.video:
-        return contentAttr(impl, 'controls') !== null;
+        return contentAttr(impl, "controls") !== null;
     }
     return isEditingHost(impl);
   }
   if (impl.ns === SVG_NS) {
-    return impl.name === 'a' && (contentAttr(impl, 'href') !== null || hasXlinkHref(impl));
+    return impl.name === "a" && (contentAttr(impl, "href") !== null || hasXlinkHref(impl));
   }
   return false;
 }
@@ -100,7 +100,7 @@ function focusableByDefault(impl: NodeImpl): boolean {
 function hasXlinkHref(impl: NodeImpl): boolean {
   const attrs = impl.attrs;
   if (attrs === null) return false;
-  for (let i = 0; i < attrs.length; i++) if (attrs[i].localName === 'href' && attrs[i].ns === XLINK_NS) return true;
+  for (let i = 0; i < attrs.length; i++) if (attrs[i].localName === "href" && attrs[i].ns === XLINK_NS) return true;
   return false;
 }
 
@@ -123,13 +123,13 @@ export function defaultTabIndex(impl: NodeImpl): number {
     }
     return -1;
   }
-  return impl.ns === SVG_NS && impl.name === 'a' ? 0 : -1;
+  return impl.ns === SVG_NS && impl.name === "a" ? 0 : -1;
 }
 
 /** https://html.spec.whatwg.org/#inert — the element or a flat-tree ancestor has `inert`, or a modal dialog blocks it. */
 export function isInert(impl: NodeImpl): boolean {
   for (let n: NodeImpl | null = impl; n !== null; n = parentOrHost(n)) {
-    if ((n.flags & F_INERT_ATTR) !== 0 && n.type === ELEMENT_NODE && contentAttr(n, 'inert') !== null) return true;
+    if ((n.flags & F_INERT_ATTR) !== 0 && n.type === ELEMENT_NODE && contentAttr(n, "inert") !== null) return true;
   }
   return inertByModal(impl);
 }
@@ -309,8 +309,8 @@ function runFocusUpdate(doc: Document, old: NodeImpl | null, next: NodeImpl | nu
     doc[$focused] = null;
     const oldNode = old.node as Element;
     const related = next === null ? null : (next.node as Element);
-    fireFocusEvent(oldNode, 'blur', related, false, view);
-    fireFocusEvent(oldNode, 'focusout', related, true, view);
+    fireFocusEvent(oldNode, "blur", related, false, view);
+    fireFocusEvent(oldNode, "focusout", related, true, view);
     // A blur/focusout handler may have focused something else (or detached `next`).
     if (doc[$focused] !== null) return;
   }
@@ -320,9 +320,9 @@ function runFocusUpdate(doc: Document, old: NodeImpl | null, next: NodeImpl | nu
   if (!fireFocus) return;
   const nextNode = next.node as Element;
   const related = old === null ? null : (old.node as Element);
-  fireFocusEvent(nextNode, 'focus', related, false, view);
+  fireFocusEvent(nextNode, "focus", related, false, view);
   if (doc[$focused] !== next) return;
-  fireFocusEvent(nextNode, 'focusin', related, true, view);
+  fireFocusEvent(nextNode, "focusin", related, true, view);
 }
 
 // Pointer-initiated focus (user-event marks it) does not match :focus-visible, except on
@@ -451,7 +451,7 @@ function appendOne(n: NodeImpl, out: Element[]): void {
 /** https://html.spec.whatwg.org/#autofocus-delegate (focus trigger "other"). */
 export function autofocusDelegate(root: NodeImpl): NodeImpl | null {
   for (let n = root.first; n !== null; n = nextInTree(n, root)) {
-    if (n.type !== ELEMENT_NODE || contentAttr(n, 'autofocus') === null) continue;
+    if (n.type !== ELEMENT_NODE || contentAttr(n, "autofocus") === null) continue;
     const area = isFocusable(n) ? n : getFocusableArea(n);
     if (area !== null) return area;
   }

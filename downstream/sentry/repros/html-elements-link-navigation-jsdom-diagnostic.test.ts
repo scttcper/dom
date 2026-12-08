@@ -15,28 +15,28 @@
  * limitation) or emit the same diagnostic for jsdom parity.
  * Owner: html-elements (HTMLAnchorElement activation behaviour).
  */
-import { expect, test, vi } from 'vitest';
-import { differential, requireFromReact } from './engines.ts';
+import { expect, test, vi } from "vitest";
+import { differential, requireFromReact } from "./engines.ts";
 
-const { JSDOM, VirtualConsole } = requireFromReact('jsdom');
+const { JSDOM, VirtualConsole } = requireFromReact("jsdom");
 
-differential('clicking a cross-document link', (make, engine) => {
+differential("clicking a cross-document link", (make, engine) => {
   test("reports jsdom's 'Not implemented: navigation' diagnostic", async () => {
     const errors: string[] = [];
     let window;
-    if (engine === 'jsdom') {
+    if (engine === "jsdom") {
       // jsdom's virtual console: Jest's environment forwards "jsdomError" to console.error.
       const virtualConsole = new VirtualConsole();
-      virtualConsole.on('jsdomError', (e: Error) => errors.push(e.message));
-      window = new JSDOM('', { url: 'http://localhost/', virtualConsole }).window;
+      virtualConsole.on("jsdomError", (e: Error) => errors.push(e.message));
+      window = new JSDOM("", { url: "http://localhost/", virtualConsole }).window;
     } else {
       window = make();
-      vi.spyOn(console, 'error').mockImplementation((...args: unknown[]) => void errors.push(String(args[0])));
+      vi.spyOn(console, "error").mockImplementation((...args: unknown[]) => void errors.push(String(args[0])));
     }
     window.document.body.innerHTML = '<a href="/test2">Item</a>';
-    window.document.querySelector('a').click();
+    window.document.querySelector("a").click();
     await new Promise((resolve) => setTimeout(resolve, 20));
     vi.restoreAllMocks();
-    expect(errors.join('\n')).toMatch(/Not implemented: navigation/);
+    expect(errors.join("\n")).toMatch(/Not implemented: navigation/);
   });
 });

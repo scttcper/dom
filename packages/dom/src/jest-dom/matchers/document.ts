@@ -8,8 +8,8 @@
 // https://github.com/testing-library/jest-dom/blob/v7.0.1/src/to-have-focus.js
 // https://github.com/testing-library/jest-dom/blob/v7.0.1/src/to-appear-before.js
 
-import { $impl, F_CONNECTED, type NodeImpl } from '@ctrl/dom/internal';
-import { checkHtmlElement, deprecate, type DOMNode, type MatcherContext, type MatcherResult } from '../utils.ts';
+import { $impl, F_CONNECTED, type NodeImpl } from "@ctrl/dom/internal";
+import { checkHtmlElement, deprecate, type DOMNode, type MatcherContext, type MatcherResult } from "../utils.ts";
 
 export function toBeInTheDocument(this: MatcherContext, element: DOMNode): MatcherResult {
   if (element !== null || !this.isNot) {
@@ -38,18 +38,18 @@ export function toBeInTheDocument(this: MatcherContext, element: DOMNode): Match
     pass,
     message: () => {
       return [
-        this.utils.matcherHint(`${this.isNot ? '.not' : ''}.toBeInTheDocument`, 'element', ''),
-        '',
+        this.utils.matcherHint(`${this.isNot ? ".not" : ""}.toBeInTheDocument`, "element", ""),
+        "",
         this.utils.RECEIVED_COLOR(this.isNot ? errorFound() : errorNotFound()),
-      ].join('\n');
+      ].join("\n");
     },
   };
 }
 
 export function toBeInTheDOM(this: MatcherContext, element: DOMNode, container?: DOMNode): MatcherResult {
   deprecate(
-    'toBeInTheDOM',
-    'Please use toBeInTheDocument for searching the entire document and toContainElement for searching a specific container.',
+    "toBeInTheDOM",
+    "Please use toBeInTheDocument for searching the entire document and toContainElement for searching a specific container.",
   );
 
   if (element) {
@@ -64,11 +64,11 @@ export function toBeInTheDOM(this: MatcherContext, element: DOMNode, container?:
     pass: container ? container.contains(element) : !!element,
     message: () => {
       return [
-        this.utils.matcherHint(`${this.isNot ? '.not' : ''}.toBeInTheDOM`, 'element', ''),
-        '',
-        'Received:',
+        this.utils.matcherHint(`${this.isNot ? ".not" : ""}.toBeInTheDOM`, "element", ""),
+        "",
+        "Received:",
         `  ${this.utils.printReceived(element ? element.cloneNode(false) : element)}`,
-      ].join('\n');
+      ].join("\n");
     },
   };
 }
@@ -92,28 +92,28 @@ export function toBeEmptyDOMElement(this: MatcherContext, element: DOMNode): Mat
     pass: isEmptyElement(element),
     message: () => {
       return [
-        this.utils.matcherHint(`${this.isNot ? '.not' : ''}.toBeEmptyDOMElement`, 'element', ''),
-        '',
-        'Received:',
+        this.utils.matcherHint(`${this.isNot ? ".not" : ""}.toBeEmptyDOMElement`, "element", ""),
+        "",
+        "Received:",
         `  ${this.utils.printReceived(element.innerHTML)}`,
-      ].join('\n');
+      ].join("\n");
     },
   };
 }
 
 export function toBeEmpty(this: MatcherContext, element: DOMNode): MatcherResult {
-  deprecate('toBeEmpty', 'Please use instead toBeEmptyDOMElement for finding empty nodes in the DOM.');
+  deprecate("toBeEmpty", "Please use instead toBeEmptyDOMElement for finding empty nodes in the DOM.");
   checkHtmlElement(element, toBeEmpty, this);
 
   return {
-    pass: element.innerHTML === '',
+    pass: element.innerHTML === "",
     message: () => {
       return [
-        this.utils.matcherHint(`${this.isNot ? '.not' : ''}.toBeEmpty`, 'element', ''),
-        '',
-        'Received:',
+        this.utils.matcherHint(`${this.isNot ? ".not" : ""}.toBeEmpty`, "element", ""),
+        "",
+        "Received:",
         `  ${this.utils.printReceived(element.innerHTML)}`,
-      ].join('\n');
+      ].join("\n");
     },
   };
 }
@@ -129,20 +129,20 @@ export function toContainElement(this: MatcherContext, container: DOMNode, eleme
     pass: container.contains(element),
     message: () => {
       return [
-        this.utils.matcherHint(`${this.isNot ? '.not' : ''}.toContainElement`, 'element', 'element'),
-        '',
+        this.utils.matcherHint(`${this.isNot ? ".not" : ""}.toContainElement`, "element", "element"),
+        "",
         // The trailing newline + 8 spaces come from upstream's template literal.
         this.utils.RECEIVED_COLOR(`${this.utils.stringify(container.cloneNode(false))} ${
-          this.isNot ? 'contains:' : 'does not contain:'
+          this.isNot ? "contains:" : "does not contain:"
         } ${this.utils.stringify(element ? element.cloneNode(false) : element)}
         `),
-      ].join('\n');
+      ].join("\n");
     },
   };
 }
 
 function getNormalizedHtml(container: DOMNode, htmlText: string): string {
-  const div = container.ownerDocument.createElement('div');
+  const div = container.ownerDocument.createElement("div");
   div.innerHTML = htmlText;
   return div.innerHTML;
 }
@@ -150,7 +150,7 @@ function getNormalizedHtml(container: DOMNode, htmlText: string): string {
 export function toContainHTML(this: MatcherContext, container: DOMNode, htmlText: string): MatcherResult {
   checkHtmlElement(container, toContainHTML, this);
 
-  if (typeof htmlText !== 'string') {
+  if (typeof htmlText !== "string") {
     throw new Error(`.toContainHTML() expects a string value, got ${htmlText}`);
   }
 
@@ -158,12 +158,12 @@ export function toContainHTML(this: MatcherContext, container: DOMNode, htmlText
     pass: container.outerHTML.includes(getNormalizedHtml(container, htmlText)),
     message: () => {
       return [
-        this.utils.matcherHint(`${this.isNot ? '.not' : ''}.toContainHTML`, 'element', ''),
-        'Expected:',
+        this.utils.matcherHint(`${this.isNot ? ".not" : ""}.toContainHTML`, "element", ""),
+        "Expected:",
         `  ${this.utils.EXPECTED_COLOR(htmlText)}`,
-        'Received:',
+        "Received:",
         `  ${this.utils.printReceived(container.cloneNode(true))}`,
-      ].join('\n');
+      ].join("\n");
     },
   };
 }
@@ -175,17 +175,17 @@ export function toHaveFocus(this: MatcherContext, element: DOMNode): MatcherResu
     pass: element.ownerDocument.activeElement === element,
     message: () => {
       return [
-        this.utils.matcherHint(`${this.isNot ? '.not' : ''}.toHaveFocus`, 'element', ''),
-        '',
+        this.utils.matcherHint(`${this.isNot ? ".not" : ""}.toHaveFocus`, "element", ""),
+        "",
         ...(this.isNot
-          ? ['Received element is focused:', `  ${this.utils.printReceived(element)}`]
+          ? ["Received element is focused:", `  ${this.utils.printReceived(element)}`]
           : [
-              'Expected element with focus:',
+              "Expected element with focus:",
               `  ${this.utils.printExpected(element)}`,
-              'Received element with focus:',
+              "Received element with focus:",
               `  ${this.utils.printReceived(element.ownerDocument.activeElement)}`,
             ]),
-      ].join('\n');
+      ].join("\n");
     },
   };
 }
@@ -199,12 +199,12 @@ const DOCUMENT_POSITION_CONTAINED_BY = 0x10;
 const DOCUMENT_POSITION_IMPLEMENTATION_SPECIFIC = 0x20;
 
 const DOCUMENT_POSITIONS_STRINGS: Record<number, string> = {
-  [DOCUMENT_POSITION_DISCONNECTED]: 'Node.DOCUMENT_POSITION_DISCONNECTED',
-  [DOCUMENT_POSITION_PRECEDING]: 'Node.DOCUMENT_POSITION_PRECEDING',
-  [DOCUMENT_POSITION_FOLLOWING]: 'Node.DOCUMENT_POSITION_FOLLOWING',
-  [DOCUMENT_POSITION_CONTAINS]: 'Node.DOCUMENT_POSITION_CONTAINS',
-  [DOCUMENT_POSITION_CONTAINED_BY]: 'Node.DOCUMENT_POSITION_CONTAINED_BY',
-  [DOCUMENT_POSITION_IMPLEMENTATION_SPECIFIC]: 'Node.DOCUMENT_POSITION_IMPLEMENTATION_SPECIFIC',
+  [DOCUMENT_POSITION_DISCONNECTED]: "Node.DOCUMENT_POSITION_DISCONNECTED",
+  [DOCUMENT_POSITION_PRECEDING]: "Node.DOCUMENT_POSITION_PRECEDING",
+  [DOCUMENT_POSITION_FOLLOWING]: "Node.DOCUMENT_POSITION_FOLLOWING",
+  [DOCUMENT_POSITION_CONTAINS]: "Node.DOCUMENT_POSITION_CONTAINS",
+  [DOCUMENT_POSITION_CONTAINED_BY]: "Node.DOCUMENT_POSITION_CONTAINED_BY",
+  [DOCUMENT_POSITION_IMPLEMENTATION_SPECIFIC]: "Node.DOCUMENT_POSITION_IMPLEMENTATION_SPECIFIC",
 };
 
 function makeDocumentPositionErrorString(documentPosition: number): string {
@@ -232,18 +232,18 @@ function checkToAppear(
     pass,
     message: () => {
       return [
-        context.utils.matcherHint(`${context.isNot ? '.not' : ''}.${methodName}`, 'element', 'secondElement'),
-        '',
+        context.utils.matcherHint(`${context.isNot ? ".not" : ""}.${methodName}`, "element", "secondElement"),
+        "",
         `Received: ${makeDocumentPositionErrorString(documentPosition)}`,
-      ].join('\n');
+      ].join("\n");
     },
   };
 }
 
 export function toAppearBefore(this: MatcherContext, element: DOMNode, secondElement: DOMNode): MatcherResult {
-  return checkToAppear(this, 'toAppearBefore', DOCUMENT_POSITION_FOLLOWING, element, secondElement);
+  return checkToAppear(this, "toAppearBefore", DOCUMENT_POSITION_FOLLOWING, element, secondElement);
 }
 
 export function toAppearAfter(this: MatcherContext, element: DOMNode, secondElement: DOMNode): MatcherResult {
-  return checkToAppear(this, 'toAppearAfter', DOCUMENT_POSITION_PRECEDING, element, secondElement);
+  return checkToAppear(this, "toAppearAfter", DOCUMENT_POSITION_PRECEDING, element, secondElement);
 }

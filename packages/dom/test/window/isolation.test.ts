@@ -4,32 +4,32 @@
  * shared interface objects (https://webidl.spec.whatwg.org/#es-interfaces) once and undo test
  * files' patches at teardown.
  */
-import { execFileSync } from 'node:child_process';
-import { describe, expect, test } from 'vitest';
-import { createWindow } from '@ctrl/dom';
-import { captureInterfaceBaseline, restoreInterfaces } from '@ctrl/dom/internal';
+import { execFileSync } from "node:child_process";
+import { describe, expect, test } from "vitest";
+import { createWindow } from "@ctrl/dom";
+import { captureInterfaceBaseline, restoreInterfaces } from "@ctrl/dom/internal";
 
-describe('restoreInterfaces', () => {
-  test('keeps the index getters collections grow on demand (downstream/sentry TRIAGE #1)', () => {
+describe("restoreInterfaces", () => {
+  test("keeps the index getters collections grow on demand (downstream/sentry TRIAGE #1)", () => {
     captureInterfaceBaseline();
     const file = () => {
       const window = createWindow();
-      const div = window.document.createElement('div');
+      const div = window.document.createElement("div");
       // More children than the initial index-getter bound (32): the table grows after the baseline.
-      div.innerHTML = Array.from({ length: 40 }, (_, i) => `<span>${i}</span>`).join('');
+      div.innerHTML = Array.from({ length: 40 }, (_, i) => `<span>${i}</span>`).join("");
       const seen = [
         div.children[0]?.textContent,
         div.children[39]?.textContent,
-        div.getElementsByTagName('span')[39]?.textContent,
+        div.getElementsByTagName("span")[39]?.textContent,
       ];
       window.close();
       restoreInterfaces();
       return seen;
     };
     expect([file(), file(), file()]).toEqual([
-      ['0', '39', '39'],
-      ['0', '39', '39'],
-      ['0', '39', '39'],
+      ["0", "39", "39"],
+      ["0", "39", "39"],
+      ["0", "39", "39"],
     ]);
   });
 
@@ -40,35 +40,35 @@ describe('restoreInterfaces', () => {
     HTMLElement.prototype.scrollIntoViewPatched = () => {};
     window.close();
     restoreInterfaces();
-    expect('scrollIntoViewPatched' in HTMLElement.prototype).toBe(false);
+    expect("scrollIntoViewPatched" in HTMLElement.prototype).toBe(false);
   });
 
-  test('restores removed and reordered keys even when the own-key count is unchanged', () => {
+  test("restores removed and reordered keys even when the own-key count is unchanged", () => {
     captureInterfaceBaseline();
     const window = createWindow();
     const HTMLElement = (window as unknown as { HTMLElement: { prototype: Record<PropertyKey, unknown> } }).HTMLElement;
     const proto = HTMLElement.prototype;
-    const focus = Object.getOwnPropertyDescriptor(proto, 'focus')!;
-    const hidden = Object.getOwnPropertyDescriptor(proto, 'hidden')!;
-    const added = Symbol('added by a test file');
+    const focus = Object.getOwnPropertyDescriptor(proto, "focus")!;
+    const hidden = Object.getOwnPropertyDescriptor(proto, "hidden")!;
+    const added = Symbol("added by a test file");
     const count = Reflect.ownKeys(proto).length;
     delete proto.focus;
-    Object.defineProperty(proto, 'focus', { ...focus, value: () => {} });
+    Object.defineProperty(proto, "focus", { ...focus, value: () => {} });
     delete proto.hidden;
     proto[added] = () => {};
     expect(Reflect.ownKeys(proto)).toHaveLength(count);
     window.close();
     restoreInterfaces();
-    expect(Object.getOwnPropertyDescriptor(proto, 'focus')).toEqual(focus);
-    expect(Object.getOwnPropertyDescriptor(proto, 'hidden')).toEqual(hidden);
+    expect(Object.getOwnPropertyDescriptor(proto, "focus")).toEqual(focus);
+    expect(Object.getOwnPropertyDescriptor(proto, "hidden")).toEqual(hidden);
     expect(Object.hasOwn(proto, added)).toBe(false);
     expect(restoreInterfaces()).toBe(0);
   });
 
-  test('definitions made through a guarded realm stay configurable, so they are undone (downstream/react-aria TRIAGE)', () => {
+  test("definitions made through a guarded realm stay configurable, so they are undone (downstream/react-aria TRIAGE)", () => {
     // A broken guard could leave non-configurable properties on the shared prototypes.
-    const domUrl = new URL('../../src/index.ts', import.meta.url).href;
-    const internalUrl = new URL('../../src/internal.ts', import.meta.url).href;
+    const domUrl = new URL("../../src/index.ts", import.meta.url).href;
+    const internalUrl = new URL("../../src/internal.ts", import.meta.url).href;
     const script = `
       import assert from "node:assert/strict";
       import { constants, createContext } from "node:vm";
@@ -104,6 +104,6 @@ describe('restoreInterfaces', () => {
         assert.equal(key in prototype, false, key);
       }
     `;
-    execFileSync(process.execPath, ['--input-type=module', '-e', script], { timeout: 4_000 });
+    execFileSync(process.execPath, ["--input-type=module", "-e", script], { timeout: 4_000 });
   });
 });

@@ -3,12 +3,12 @@
 // OWNER: dom-core. Attr nodes are created lazily for `attributes` / `getAttributeNode`;
 // the element's AttrRecord stays the source of truth while attached.
 
-import { ATTRIBUTE_NODE } from './constants.ts';
-import type { Document } from './Document.ts';
-import type { Element } from './Element.ts';
-import { attrValue, Node, setAttrValue } from './Node.ts';
-import type { AttrRecord } from './NodeImpl.ts';
-import { $impl, $owner, $record } from '../keys.ts';
+import { ATTRIBUTE_NODE } from "./constants.ts";
+import type { Document } from "./Document.ts";
+import type { Element } from "./Element.ts";
+import { attrValue, Node, setAttrValue } from "./Node.ts";
+import type { AttrRecord } from "./NodeImpl.ts";
+import { $impl, $owner, $record } from "../keys.ts";
 
 export class Attr extends Node {
   /** Backing record while attached to an element; null for a detached Attr. */
@@ -49,7 +49,7 @@ export class Attr extends Node {
 
   get name(): string {
     const impl = this[$impl];
-    return impl.prefix === null ? impl.name : impl.prefix + ':' + impl.name;
+    return impl.prefix === null ? impl.name : impl.prefix + ":" + impl.name;
   }
 
   /** https://dom.spec.whatwg.org/#dom-attr-value */

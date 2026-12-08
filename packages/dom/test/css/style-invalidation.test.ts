@@ -12,10 +12,10 @@
  *   CSS Cascade 5 â€” cascade sorting: https://drafts.csswg.org/css-cascade-5/#cascade-sort
  *   HTML â€” the hidden attribute: https://html.spec.whatwg.org/#the-hidden-attribute
  */
-import { describe, expect, test } from 'vitest';
-import { createWindow } from '@ctrl/dom';
-import { styleRecord } from '../../src/css/cascade.ts';
-import { $impl } from '../../src/keys.ts';
+import { describe, expect, test } from "vitest";
+import { createWindow } from "@ctrl/dom";
+import { styleRecord } from "../../src/css/cascade.ts";
+import { $impl } from "../../src/keys.ts";
 
 // biome-ignore lint: untyped DOM surface in tests
 type Any = any;
@@ -44,58 +44,58 @@ const HTML = `
 function page(): { window: Any; document: Any } {
   const window: Any = createWindow();
   const document = window.document;
-  const style = document.createElement('style');
+  const style = document.createElement("style");
   style.textContent = CSS;
   document.head.append(style);
   document.body.innerHTML = HTML;
   return { window, document };
 }
 
-const PROPERTIES = ['display', 'color', 'visibility'];
+const PROPERTIES = ["display", "color", "visibility"];
 function styles(window: Any, document: Any): Record<string, string> {
   const out: Record<string, string> = {};
-  for (const el of document.body.querySelectorAll('*')) {
+  for (const el of document.body.querySelectorAll("*")) {
     const computed = window.getComputedStyle(el);
-    out[el.id] = PROPERTIES.map((p) => computed.getPropertyValue(p)).join(' ');
+    out[el.id] = PROPERTIES.map((p) => computed.getPropertyValue(p)).join(" ");
   }
   return out;
 }
 
-describe('changes that cannot change a computed style keep the cached style records â€” https://drafts.csswg.org/cssom/#dom-window-getcomputedstyle', () => {
+describe("changes that cannot change a computed style keep the cached style records â€” https://drafts.csswg.org/cssom/#dom-window-getcomputedstyle", () => {
   const record = (document: Any, id: string) => styleRecord(document.getElementById(id)[$impl]);
 
-  test('a text node changing between two non-empty strings', () => {
+  test("a text node changing between two non-empty strings", () => {
     const { window, document } = page();
     styles(window, document);
-    const before = record(document, 'panel');
-    document.getElementById('panel').firstChild.data = 'Other text';
-    document.getElementById('item1').firstChild.nodeValue = '1';
-    expect(record(document, 'panel')).toBe(before);
+    const before = record(document, "panel");
+    document.getElementById("panel").firstChild.data = "Other text";
+    document.getElementById("item1").firstChild.nodeValue = "1";
+    expect(record(document, "panel")).toBe(before);
   });
 
-  test('an aria-* or data-* attribute no selector mentions, set, changed and removed', () => {
+  test("an aria-* or data-* attribute no selector mentions, set, changed and removed", () => {
     const { window, document } = page();
     styles(window, document);
-    const before = record(document, 'card');
-    const card = document.getElementById('card');
-    card.setAttribute('data-unused', '2');
-    card.setAttribute('data-new', '');
-    card.removeAttribute('aria-label');
-    document.getElementById('toggle').setAttribute('aria-describedby', 'y');
-    expect(record(document, 'card')).toBe(before);
+    const before = record(document, "card");
+    const card = document.getElementById("card");
+    card.setAttribute("data-unused", "2");
+    card.setAttribute("data-new", "");
+    card.removeAttribute("aria-label");
+    document.getElementById("toggle").setAttribute("aria-describedby", "y");
+    expect(record(document, "card")).toBe(before);
   });
 
   test.each([
-    ['id', (d: Any) => (d.getElementById('item1').id = 'special')],
-    ['style', (d: Any) => d.getElementById('card').setAttribute('style', 'color: red')],
-    ['hidden', (d: Any) => d.getElementById('hidden').removeAttribute('hidden')],
-    ['a data-* attribute in a selector', (d: Any) => d.getElementById('card').setAttribute('data-state', 'open')],
-    ['an aria-* attribute in a selector', (d: Any) => d.getElementById('toggle').setAttribute('aria-expanded', 'true')],
-    ['an attribute named inside :has()', (d: Any) => d.getElementById('item1').setAttribute('data-selected', '')],
-    ['an attribute named inside :not()', (d: Any) => d.getElementById('item2').removeAttribute('aria-disabled')],
-    ['an attribute named inside :is()', (d: Any) => d.getElementById('group').setAttribute('data-kind', 'b')],
-    ['text that becomes empty (:empty)', (d: Any) => (d.getElementById('note').firstChild.data = '')],
-  ])('a change to %s is seen', (_what, change) => {
+    ["id", (d: Any) => (d.getElementById("item1").id = "special")],
+    ["style", (d: Any) => d.getElementById("card").setAttribute("style", "color: red")],
+    ["hidden", (d: Any) => d.getElementById("hidden").removeAttribute("hidden")],
+    ["a data-* attribute in a selector", (d: Any) => d.getElementById("card").setAttribute("data-state", "open")],
+    ["an aria-* attribute in a selector", (d: Any) => d.getElementById("toggle").setAttribute("aria-expanded", "true")],
+    ["an attribute named inside :has()", (d: Any) => d.getElementById("item1").setAttribute("data-selected", "")],
+    ["an attribute named inside :not()", (d: Any) => d.getElementById("item2").removeAttribute("aria-disabled")],
+    ["an attribute named inside :is()", (d: Any) => d.getElementById("group").setAttribute("data-kind", "b")],
+    ["text that becomes empty (:empty)", (d: Any) => (d.getElementById("note").firstChild.data = "")],
+  ])("a change to %s is seen", (_what, change) => {
     const warm = page();
     styles(warm.window, warm.document);
     change(warm.document);
@@ -106,36 +106,36 @@ describe('changes that cannot change a computed style keep the cached style reco
 
   test.each([
     {
-      mutation: 'removing the class a rule matches',
-      id: 'card',
-      property: 'display',
-      before: 'flex',
-      after: 'block',
-      change: (d: Any) => d.getElementById('card').classList.remove('card'),
+      mutation: "removing the class a rule matches",
+      id: "card",
+      property: "display",
+      before: "flex",
+      after: "block",
+      change: (d: Any) => d.getElementById("card").classList.remove("card"),
     },
     {
-      mutation: 'inserting a descendant that matches :has()',
-      id: 'list',
-      property: 'color',
-      before: 'black',
-      after: 'blue',
+      mutation: "inserting a descendant that matches :has()",
+      id: "list",
+      property: "color",
+      before: "black",
+      after: "blue",
       change(d: Any) {
-        const item = d.createElement('li');
-        item.id = 'selected';
-        item.setAttribute('data-selected', '');
-        d.getElementById('list').append(item);
+        const item = d.createElement("li");
+        item.id = "selected";
+        item.setAttribute("data-selected", "");
+        d.getElementById("list").append(item);
       },
     },
     {
-      mutation: 'removing the previous sibling that a rule matches',
-      id: 'panel',
-      property: 'display',
-      before: 'block',
-      after: 'none',
-      prepare: (d: Any) => d.getElementById('toggle').setAttribute('aria-expanded', 'true'),
-      change: (d: Any) => d.getElementById('toggle').remove(),
+      mutation: "removing the previous sibling that a rule matches",
+      id: "panel",
+      property: "display",
+      before: "block",
+      after: "none",
+      prepare: (d: Any) => d.getElementById("toggle").setAttribute("aria-expanded", "true"),
+      change: (d: Any) => d.getElementById("toggle").remove(),
     },
-  ])('$mutation updates cached styles', ({ id, property, before, after, prepare, change }) => {
+  ])("$mutation updates cached styles", ({ id, property, before, after, prepare, change }) => {
     const warm = page();
     const cold = page();
     prepare?.(warm.document);
@@ -149,60 +149,60 @@ describe('changes that cannot change a computed style keep the cached style reco
     expect(styles(warm.window, warm.document)).toEqual(styles(cold.window, cold.document));
   });
 
-  test('text going from empty to non-empty is seen (:empty stops matching)', () => {
+  test("text going from empty to non-empty is seen (:empty stops matching)", () => {
     const { window, document } = page();
-    const note = document.getElementById('note');
-    note.firstChild.data = '';
-    expect(window.getComputedStyle(note).display).toBe('none');
-    note.firstChild.data = 'again';
-    expect(window.getComputedStyle(note).display).toBe('block');
+    const note = document.getElementById("note");
+    note.firstChild.data = "";
+    expect(window.getComputedStyle(note).display).toBe("none");
+    note.firstChild.data = "again";
+    expect(window.getComputedStyle(note).display).toBe("block");
   });
 
-  test('attribute dependencies live with the applicable sheets of each document and shadow tree', () => {
+  test("attribute dependencies live with the applicable sheets of each document and shadow tree", () => {
     const { window, document } = page();
-    const card = document.getElementById('card');
+    const card = document.getElementById("card");
     function mount(root: Any) {
-      const style = document.createElement('style');
-      style.textContent = '[aria-pressed] { display: grid }';
+      const style = document.createElement("style");
+      style.textContent = "[aria-pressed] { display: grid }";
       root.appendChild(style);
-      const button = root.appendChild(document.createElement('button'));
-      button.setAttribute('aria-pressed', 'true');
-      expect(window.getComputedStyle(button).display).toBe('grid');
+      const button = root.appendChild(document.createElement("button"));
+      button.setAttribute("aria-pressed", "true");
+      expect(window.getComputedStyle(button).display).toBe("grid");
       return style;
     }
     const mainSheet = mount(document.body);
-    const first = mount(card.attachShadow({ mode: 'open' }));
-    const second = mount(document.getElementById('panel').attachShadow({ mode: 'open' }));
+    const first = mount(card.attachShadow({ mode: "open" }));
+    const second = mount(document.getElementById("panel").attachShadow({ mode: "open" }));
     const independent = page();
-    const other = record(independent.document, 'card');
-    independent.document.body.setAttribute('aria-pressed', '');
-    expect(record(independent.document, 'card')).toBe(other);
+    const other = record(independent.document, "card");
+    independent.document.body.setAttribute("aria-pressed", "");
+    expect(record(independent.document, "card")).toBe(other);
 
     mainSheet.remove();
     first.remove();
-    const withShadowRule = record(document, 'card');
-    card.setAttribute('aria-pressed', 'true');
-    expect(record(document, 'card')).not.toBe(withShadowRule);
+    const withShadowRule = record(document, "card");
+    card.setAttribute("aria-pressed", "true");
+    expect(record(document, "card")).not.toBe(withShadowRule);
     second.remove();
-    const withoutRule = record(document, 'card');
-    card.removeAttribute('aria-pressed');
-    expect(record(document, 'card')).toBe(withoutRule);
+    const withoutRule = record(document, "card");
+    card.removeAttribute("aria-pressed");
+    expect(record(document, "card")).toBe(withoutRule);
     window.close();
     independent.window.close();
   });
 
-  test('a sheet added later that mentions an attribute makes changes to it count from then on', () => {
+  test("a sheet added later that mentions an attribute makes changes to it count from then on", () => {
     const { window, document } = page();
-    const card = document.getElementById('card');
-    expect(window.getComputedStyle(card).color).toBe('black');
-    const style = document.createElement('style');
+    const card = document.getElementById("card");
+    expect(window.getComputedStyle(card).color).toBe("black");
+    const style = document.createElement("style");
     style.textContent = '[data-late="on"] { color: purple }';
     document.head.append(style);
-    expect(window.getComputedStyle(card).color).toBe('black');
-    card.setAttribute('data-late', 'on');
-    expect(window.getComputedStyle(card).color).toBe('purple');
-    card.setAttribute('data-late', 'off');
-    expect(window.getComputedStyle(card).color).toBe('black');
+    expect(window.getComputedStyle(card).color).toBe("black");
+    card.setAttribute("data-late", "on");
+    expect(window.getComputedStyle(card).color).toBe("purple");
+    card.setAttribute("data-late", "off");
+    expect(window.getComputedStyle(card).color).toBe("black");
   });
 });
 
@@ -215,19 +215,19 @@ describe("cached answers equal a cold document's after any sequence of changes â
       return state / 2 ** 32;
     };
   }
-  const IDS = ['card', 'toggle', 'panel', 'list', 'item1', 'item2', 'group', 'label', 'note', 'hidden'];
+  const IDS = ["card", "toggle", "panel", "list", "item1", "item2", "group", "label", "note", "hidden"];
   const ATTRIBUTES: [string, string[]][] = [
-    ['data-state', ['open', 'closed']],
-    ['aria-expanded', ['true', 'false']],
-    ['data-selected', ['']],
-    ['aria-disabled', ['true', 'false']],
-    ['data-kind', ['a', 'b', 'c']],
-    ['data-unused', ['1', '2']],
-    ['aria-label', ['x', 'y']],
-    ['class', ['card', 'panel', 'item a', 'label', 'note']],
-    ['hidden', ['']],
+    ["data-state", ["open", "closed"]],
+    ["aria-expanded", ["true", "false"]],
+    ["data-selected", [""]],
+    ["aria-disabled", ["true", "false"]],
+    ["data-kind", ["a", "b", "c"]],
+    ["data-unused", ["1", "2"]],
+    ["aria-label", ["x", "y"]],
+    ["class", ["card", "panel", "item a", "label", "note"]],
+    ["hidden", [""]],
   ];
-  const TEXTS = ['', 'a', 'longer text'];
+  const TEXTS = ["", "a", "longer text"];
 
   function step(document: Any, next: () => number): string {
     const el = document.getElementById(IDS[Math.floor(next() * IDS.length)]);
@@ -235,7 +235,7 @@ describe("cached answers equal a cold document's after any sequence of changes â
     if (kind < 0.35) {
       const text = [...el.childNodes].find((n: Any) => n.nodeType === 3);
       const value = TEXTS[Math.floor(next() * TEXTS.length)];
-      if (text === undefined) return 'skip';
+      if (text === undefined) return "skip";
       text.data = value;
       return `text of #${el.id} = ${JSON.stringify(value)}`;
     }
@@ -249,7 +249,7 @@ describe("cached answers equal a cold document's after any sequence of changes â
     return `#${el.id} ${name}=${JSON.stringify(value)}`;
   }
 
-  test.each([1, 2, 3])('400 random text and attribute changes, seed %i', (seed) => {
+  test.each([1, 2, 3])("400 random text and attribute changes, seed %i", (seed) => {
     const warm = page();
     const cold = page();
     const nextWarm = random(seed);
@@ -262,7 +262,7 @@ describe("cached answers equal a cold document's after any sequence of changes â
       // cold one is rebuilt from its markup and read once.
       const fresh = page();
       fresh.document.body.innerHTML = cold.document.body.innerHTML;
-      expect(styles(warm.window, warm.document), log.slice(-3).join(' ; ')).toEqual(
+      expect(styles(warm.window, warm.document), log.slice(-3).join(" ; ")).toEqual(
         styles(fresh.window, fresh.document),
       );
     }

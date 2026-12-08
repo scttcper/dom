@@ -8,11 +8,11 @@ import {
   advanceFakeTimersByTime,
   checkContainerType,
   NO_OPTIONS,
-} from './helpers.ts';
-import { getConfig, runWithExpensiveErrorDiagnosticsDisabled } from './config.ts';
-import { envDebugFormat } from './agent-debug.ts';
-import { tracePromise, tracing, type SpanContext } from '@ctrl/dom/internal';
-import { AsyncLocalStorage } from 'node:async_hooks';
+} from "./helpers.ts";
+import { getConfig, runWithExpensiveErrorDiagnosticsDisabled } from "./config.ts";
+import { envDebugFormat } from "./agent-debug.ts";
+import { tracePromise, tracing, type SpanContext } from "@ctrl/dom/internal";
+import { AsyncLocalStorage } from "node:async_hooks";
 
 export interface WaitForOptions {
   container?: any;
@@ -40,8 +40,8 @@ const DEFAULT_MUTATION_OBSERVER_OPTIONS: Record<string, unknown> = {
 function defaultOnTimeout(error: any, container: any) {
   // Ours: under CTRL_DOM_DEBUG a query error already carries the snapshot; upstream prints
   // the DOM a second time here.
-  if (error.name === 'TestingLibraryElementError' && envDebugFormat() !== null) return error;
-  Object.defineProperty(error, 'message', {
+  if (error.name === "TestingLibraryElementError" && envDebugFormat() !== null) return error;
+  Object.defineProperty(error, "message", {
     value: getConfig().getElementError(error.message, container).message,
   });
   return error;
@@ -61,8 +61,8 @@ function waitForImpl<T>(
     mutationObserverOptions = DEFAULT_MUTATION_OBSERVER_OPTIONS,
   }: WaitForOptions,
 ): Promise<T> {
-  if (typeof callback !== 'function') {
-    throw new TypeError('Received `callback` arg must be a function');
+  if (typeof callback !== "function") {
+    throw new TypeError("Received `callback` arg must be a function");
   }
 
   const usingJestFakeTimers = jestFakeTimersAreEnabled();
@@ -83,7 +83,7 @@ function waitForImpl<T>(
   let hasFirstError = false;
   try {
     const result: any = runWithExpensiveErrorDiagnosticsDisabled(callback, !usingJestFakeTimers);
-    if (typeof result?.then === 'function') {
+    if (typeof result?.then === "function") {
       firstPending = result;
     } else {
       return Promise.resolve(result as T);
@@ -95,14 +95,14 @@ function waitForImpl<T>(
 
   // Only capture the caller stack trace once we know waitFor did not settle synchronously.
   const capturedStackTraceError =
-    stackTraceError ?? (showOriginalStackTrace ? undefined : new Error('STACK_TRACE_MESSAGE'));
+    stackTraceError ?? (showOriginalStackTrace ? undefined : new Error("STACK_TRACE_MESSAGE"));
 
   return new Promise<T>((resolve, reject) => {
     let lastError: any = hasFirstError ? firstError : undefined;
     let intervalId: ReturnType<typeof setInterval> | undefined;
     let observer: any;
     let finished = false;
-    let promiseStatus = 'idle';
+    let promiseStatus = "idle";
 
     const overallTimeoutTimer = setTimeout(handleTimeout, timeout);
 
@@ -163,14 +163,14 @@ function waitForImpl<T>(
     }
 
     function attachPending(pending: PromiseLike<T>) {
-      promiseStatus = 'pending';
+      promiseStatus = "pending";
       pending.then(
         (resolvedValue: any) => {
-          promiseStatus = 'resolved';
+          promiseStatus = "resolved";
           onDone(null, resolvedValue);
         },
         (rejectedValue: any) => {
-          promiseStatus = 'rejected';
+          promiseStatus = "rejected";
           lastError = rejectedValue;
         },
       );
@@ -205,12 +205,12 @@ function waitForImpl<T>(
     }
 
     function checkCallback() {
-      if (promiseStatus === 'pending') return;
+      if (promiseStatus === "pending") return;
       // Ours: how many times the callback ran, for the waitFor/findBy span (@ctrl/dom trace.ts).
       if (span !== null) span.data.checks = ((span.data.checks as number | undefined) ?? 0) + 1;
       try {
         const result: any = runWithExpensiveErrorDiagnosticsDisabled(callback, !usingJestFakeTimers);
-        if (typeof result?.then === 'function') {
+        if (typeof result?.then === "function") {
           attachPending(result);
         } else {
           onDone(null, result);
@@ -226,11 +226,11 @@ function waitForImpl<T>(
       let error;
       if (lastError) {
         error = lastError;
-        if (!showOriginalStackTrace && error.name === 'TestingLibraryElementError') {
+        if (!showOriginalStackTrace && error.name === "TestingLibraryElementError") {
           copyStackTrace(error, capturedStackTraceError);
         }
       } else {
-        error = new Error('Timed out in waitFor.');
+        error = new Error("Timed out in waitFor.");
         if (!showOriginalStackTrace) {
           copyStackTrace(error, capturedStackTraceError);
         }
@@ -244,7 +244,7 @@ export function waitFor<T>(callback: () => T | Promise<T>, options?: WaitForOpti
   // Ours: a span with the callback's source and how many times it ran, when something subscribes
   // to @ctrl/dom's tracing channel.
   if (!tracing()) return waitForInSpan(callback, options, null);
-  return tracePromise('testing-library.wait_for', `waitFor(${describeCallback(callback)})`, (span) =>
+  return tracePromise("testing-library.wait_for", `waitFor(${describeCallback(callback)})`, (span) =>
     waitForInSpan(callback, options, span),
   );
 }
@@ -265,14 +265,14 @@ export function waitForInSpan<T>(
  * Babel and SWC), and drops the braces around a single statement.
  */
 function describeCallback(callback: unknown): string {
-  if (typeof callback !== 'function') return String(callback);
+  if (typeof callback !== "function") return String(callback);
   let source = Function.prototype.toString
     .call(callback)
-    .replace(/\s+/g, ' ')
-    .replace(/__vite_ssr_import_\d+__\./g, '')
-    .replace(/\(0, ?([\w$.]+)\)/g, '$1')
-    .replace(/(?<![\w$.])_[a-z][\w$]*\.(?=[\w$])/g, '');
+    .replace(/\s+/g, " ")
+    .replace(/__vite_ssr_import_\d+__\./g, "")
+    .replace(/\(0, ?([\w$.]+)\)/g, "$1")
+    .replace(/(?<![\w$.])_[a-z][\w$]*\.(?=[\w$])/g, "");
   const block = /^(async )?\(\) ?=> ?\{ ?(?:return )?(.*?);? ?\}$/.exec(source);
-  if (block !== null && !block[2].includes(';')) source = `${block[1] ?? ''}() => ${block[2]}`;
+  if (block !== null && !block[2].includes(";")) source = `${block[1] ?? ""}() => ${block[2]}`;
   return source.length > 120 ? `${source.slice(0, 119)}…` : source;
 }

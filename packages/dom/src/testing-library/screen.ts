@@ -1,19 +1,19 @@
 // Port of @testing-library/dom src/screen.ts (MIT).
 // https://github.com/testing-library/dom-testing-library/blob/main/src/screen.ts
 
-import { compressToEncodedURIComponent } from './lz-string.ts';
-import { getQueriesForElement } from './get-queries-for-element.ts';
-import { getDocument } from './helpers.ts';
-import { logDOM } from './pretty-dom.ts';
-import { queries } from './queries/ordered.ts';
-import { ariaSnapshot } from './aria-snapshot.ts';
+import { compressToEncodedURIComponent } from "./lz-string.ts";
+import { getQueriesForElement } from "./get-queries-for-element.ts";
+import { getDocument } from "./helpers.ts";
+import { logDOM } from "./pretty-dom.ts";
+import { queries } from "./queries/ordered.ts";
+import { ariaSnapshot } from "./aria-snapshot.ts";
 
 declare const document: any;
 
 function unindent(string: string): string {
   // remove white spaces first, to save a few bytes.
   // testing-playground will reformat on load any ways.
-  return string.replace(/[ \t]*[\n][ \t]*/g, '\n');
+  return string.replace(/[ \t]*[\n][ \t]*/g, "\n");
 }
 
 function encode(value: string): string {
@@ -30,7 +30,7 @@ const debug = (element?: any, maxLength?: number, options?: any): void =>
     : logDOM(element, maxLength, options);
 
 const logTestingPlaygroundURL = (element = getDocument().body): string | undefined => {
-  if (!element || !('innerHTML' in element)) {
+  if (!element || !("innerHTML" in element)) {
     console.log(`The element you're providing isn't a valid DOM element.`);
     return;
   }
@@ -47,12 +47,12 @@ const logTestingPlaygroundURL = (element = getDocument().body): string | undefin
 const initialValue: Record<string, (...args: any[]) => any> = { debug, logTestingPlaygroundURL, ariaSnapshot };
 
 export const screen: any =
-  typeof document !== 'undefined' && document.body
+  typeof document !== "undefined" && document.body
     ? getQueriesForElement(document.body, queries as any, initialValue)
     : Object.keys(queries).reduce((helpers, key) => {
         helpers[key] = () => {
           throw new TypeError(
-            'For queries bound to document.body a global document has to be available... Learn more: https://testing-library.com/s/screen-global-error',
+            "For queries bound to document.body a global document has to be available... Learn more: https://testing-library.com/s/screen-global-error",
           );
         };
         return helpers;

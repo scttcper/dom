@@ -8,9 +8,9 @@
  * results, error messages, matcher pass/fail + failure messages, console.error output),
  * and both files compare it to the same oracle file in __oracle__/.
  */
-import * as React from 'react';
-import * as ReactDOM from 'react-dom';
-import { expect, vi } from 'vitest';
+import * as React from "react";
+import * as ReactDOM from "react-dom";
+import { expect, vi } from "vitest";
 
 declare const document: any;
 
@@ -33,7 +33,7 @@ export function captureMatcherContext(): object {
   expect.extend({
     __ctrlDomCaptureContext(this: object) {
       ctx = this;
-      return { pass: true, message: () => '' };
+      return { pass: true, message: () => "" };
     },
   });
   (expect(null) as any).__ctrlDomCaptureContext();
@@ -49,10 +49,10 @@ export class Transcript {
     this.ctx = ctx;
   }
   log(label: string, value: unknown): void {
-    this.lines.push(`## ${label}\n${typeof value === 'string' ? value : JSON.stringify(value, null, 2)}`);
+    this.lines.push(`## ${label}\n${typeof value === "string" ? value : JSON.stringify(value, null, 2)}`);
   }
   dom(label: string, node: any = document.body): void {
-    this.log(label, this.lib.prettyDOM(node, 100000, { highlight: false }) || '');
+    this.log(label, this.lib.prettyDOM(node, 100000, { highlight: false }) || "");
   }
   /** Runs a jest-dom matcher like `expect(el)[.not].name(...args)` would and records the outcome. */
   match(name: string, el: unknown, ...args: unknown[]): void {
@@ -62,9 +62,9 @@ export class Transcript {
       try {
         const result = this.lib.matchers[name].call(context, el, ...args);
         const failed = isNot ? result.pass : !result.pass;
-        line = `${isNot ? '.not.' : ''}${name}: ${failed ? 'FAIL\n' + result.message() : 'pass'}`;
+        line = `${isNot ? ".not." : ""}${name}: ${failed ? "FAIL\n" + result.message() : "pass"}`;
       } catch (error) {
-        line = `${isNot ? '.not.' : ''}${name}: THROWS ${(error as Error).message}`;
+        line = `${isNot ? ".not." : ""}${name}: THROWS ${(error as Error).message}`;
       }
       this.lines.push(line);
     }
@@ -72,13 +72,13 @@ export class Transcript {
   error(label: string, fn: () => unknown): void {
     try {
       fn();
-      this.log(label, '(no error)');
+      this.log(label, "(no error)");
     } catch (error) {
       this.log(label, String((error as Error).message));
     }
   }
   toString(): string {
-    return this.lines.join('\n\n') + '\n';
+    return this.lines.join("\n\n") + "\n";
   }
 }
 
@@ -98,16 +98,16 @@ function Counter() {
 }
 
 function SignupForm({ onSubmit }: { onSubmit: (values: Record<string, unknown>) => void }) {
-  const [email, setEmail] = React.useState('');
+  const [email, setEmail] = React.useState("");
   const [agree, setAgree] = React.useState(false);
-  const [error, setError] = React.useState('');
+  const [error, setError] = React.useState("");
   return (
     <form
       aria-label="signup"
       onSubmit={(e) => {
         e.preventDefault();
-        if (!email.includes('@')) {
-          setError('Enter a valid email');
+        if (!email.includes("@")) {
+          setError("Enter a valid email");
           return;
         }
         onSubmit({ email, agree });
@@ -120,7 +120,7 @@ function SignupForm({ onSubmit }: { onSubmit: (values: Record<string, unknown>) 
         type="email"
         required
         value={email}
-        aria-invalid={error ? 'true' : 'false'}
+        aria-invalid={error ? "true" : "false"}
         aria-errormessage="email-error"
         aria-describedby="email-hint"
         onChange={(e) => setEmail(e.target.value)}
@@ -156,7 +156,7 @@ function Disclosure() {
       <button aria-expanded={open} aria-pressed={open} aria-controls="panel" onClick={() => setOpen((o) => !o)}>
         Toggle
       </button>
-      <div id="panel" hidden={!open} style={{ color: 'rgb(255, 0, 0)', display: open ? 'block' : 'none' }}>
+      <div id="panel" hidden={!open} style={{ color: "rgb(255, 0, 0)", display: open ? "block" : "none" }}>
         Secret content
       </div>
       <details>
@@ -169,8 +169,8 @@ function Disclosure() {
 
 function Portal({ children }: { children: React.ReactNode }) {
   const [node] = React.useState(() => {
-    const el = document.createElement('div');
-    el.setAttribute('data-testid', 'portal-root');
+    const el = document.createElement("div");
+    el.setAttribute("data-testid", "portal-root");
     return el;
   });
   React.useLayoutEffect(() => {
@@ -210,104 +210,104 @@ function useCounter(initial: number) {
 }
 
 export const scenarios: Record<string, Scenario> = {
-  'counter-click'(t, { render, screen, fireEvent }) {
+  "counter-click"(t, { render, screen, fireEvent }) {
     const { container } = render(<Counter />);
-    t.dom('initial', container);
-    t.match('toHaveTextContent', screen.getByTestId('count'), 'Count: 0');
-    t.match('toBeDisabled', screen.getByRole('button', { name: 'Reset' }));
-    fireEvent.click(screen.getByRole('button', { name: /increment/i }));
-    fireEvent.click(screen.getByText('Increment'));
-    t.dom('after two clicks', container);
-    t.match('toHaveTextContent', screen.getByTestId('count'), 'Count: 2');
-    t.match('toBeEnabled', screen.getByRole('button', { name: 'Reset' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
-    t.match('toHaveTextContent', screen.getByTestId('count'), /Count: 0/);
+    t.dom("initial", container);
+    t.match("toHaveTextContent", screen.getByTestId("count"), "Count: 0");
+    t.match("toBeDisabled", screen.getByRole("button", { name: "Reset" }));
+    fireEvent.click(screen.getByRole("button", { name: /increment/i }));
+    fireEvent.click(screen.getByText("Increment"));
+    t.dom("after two clicks", container);
+    t.match("toHaveTextContent", screen.getByTestId("count"), "Count: 2");
+    t.match("toBeEnabled", screen.getByRole("button", { name: "Reset" }));
+    fireEvent.click(screen.getByRole("button", { name: "Reset" }));
+    t.match("toHaveTextContent", screen.getByTestId("count"), /Count: 0/);
     t.log(
-      'roles',
-      screen.getAllByRole('button').map((b: any) => b.textContent),
+      "roles",
+      screen.getAllByRole("button").map((b: any) => b.textContent),
     );
   },
 
-  'form-queries-and-matchers'(t, { render, screen, fireEvent }) {
+  "form-queries-and-matchers"(t, { render, screen, fireEvent }) {
     const onSubmit = vi.fn();
     render(<SignupForm onSubmit={onSubmit} />);
-    const email = screen.getByLabelText('Email');
-    const form = screen.getByRole('form', { name: 'signup' });
-    t.match('toBeRequired', email);
-    t.match('toBeInvalid', email);
-    t.match('toHaveAccessibleName', email, 'Email');
-    t.match('toHaveAccessibleDescription', email, 'We never share it');
-    t.match('toHaveRole', email, 'textbox');
-    t.match('toHaveValue', email, '');
-    t.match('toHaveFormValues', form, { email: '', agree: false, plan: 'pro', bio: 'hello' });
-    fireEvent.change(email, { target: { value: 'nope' } });
+    const email = screen.getByLabelText("Email");
+    const form = screen.getByRole("form", { name: "signup" });
+    t.match("toBeRequired", email);
+    t.match("toBeInvalid", email);
+    t.match("toHaveAccessibleName", email, "Email");
+    t.match("toHaveAccessibleDescription", email, "We never share it");
+    t.match("toHaveRole", email, "textbox");
+    t.match("toHaveValue", email, "");
+    t.match("toHaveFormValues", form, { email: "", agree: false, plan: "pro", bio: "hello" });
+    fireEvent.change(email, { target: { value: "nope" } });
     fireEvent.submit(form);
-    t.match('toHaveAccessibleErrorMessage', email, 'Enter a valid email');
-    t.match('toHaveValue', email, 'nope');
-    t.match('toHaveDisplayValue', email, 'nope');
-    fireEvent.change(email, { target: { value: 'a@b.co' } });
-    fireEvent.click(screen.getByRole('checkbox', { name: 'I agree' }));
-    t.match('toBeChecked', screen.getByRole('checkbox'));
-    t.match('toHaveDisplayValue', screen.getByRole('combobox', { name: 'Plan' }), 'Pro');
-    t.match('toHaveFormValues', form, { email: 'a@b.co', agree: true, plan: 'pro' });
+    t.match("toHaveAccessibleErrorMessage", email, "Enter a valid email");
+    t.match("toHaveValue", email, "nope");
+    t.match("toHaveDisplayValue", email, "nope");
+    fireEvent.change(email, { target: { value: "a@b.co" } });
+    fireEvent.click(screen.getByRole("checkbox", { name: "I agree" }));
+    t.match("toBeChecked", screen.getByRole("checkbox"));
+    t.match("toHaveDisplayValue", screen.getByRole("combobox", { name: "Plan" }), "Pro");
+    t.match("toHaveFormValues", form, { email: "a@b.co", agree: true, plan: "pro" });
     fireEvent.submit(form);
-    t.log('submitted', onSubmit.mock.calls);
-    t.match('toBeValid', email);
+    t.log("submitted", onSubmit.mock.calls);
+    t.match("toBeValid", email);
   },
 
-  async 'async-findBy-waitFor'(t, { render, screen, waitFor, waitForElementToBeRemoved }) {
+  async "async-findBy-waitFor"(t, { render, screen, waitFor, waitForElementToBeRemoved }) {
     const initial = Promise.withResolvers<string>();
     const { rerender } = render(<Loader promise={initial.promise} />);
-    t.match('toBeInTheDocument', screen.getByRole('status'));
-    const removed = waitForElementToBeRemoved(() => screen.queryByRole('status'));
-    initial.resolve('Loaded!');
+    t.match("toBeInTheDocument", screen.getByRole("status"));
+    const removed = waitForElementToBeRemoved(() => screen.queryByRole("status"));
+    initial.resolve("Loaded!");
     await removed;
-    const heading = await screen.findByRole('heading', { level: 1 });
-    t.match('toHaveTextContent', heading, 'Loaded!');
-    t.dom('loaded');
+    const heading = await screen.findByRole("heading", { level: 1 });
+    t.match("toHaveTextContent", heading, "Loaded!");
+    t.dom("loaded");
 
     const next = Promise.withResolvers<string>();
     rerender(<Loader key="next" promise={next.promise} />);
-    const waited = waitFor(() => screen.getByText('Updated!'));
-    next.resolve('Updated!');
-    t.log('waitFor returned', (await waited)?.textContent);
+    const waited = waitFor(() => screen.getByText("Updated!"));
+    next.resolve("Updated!");
+    t.log("waitFor returned", (await waited)?.textContent);
   },
 
-  'visibility-style-aria-state'(t, { render, screen, fireEvent }) {
+  "visibility-style-aria-state"(t, { render, screen, fireEvent }) {
     render(<Disclosure />);
-    const button = screen.getByRole('button', { name: 'Toggle' });
-    const panel = document.getElementById('panel');
-    t.match('toBeVisible', panel);
-    t.match('toHaveStyle', panel, { display: 'none' });
+    const button = screen.getByRole("button", { name: "Toggle" });
+    const panel = document.getElementById("panel");
+    t.match("toBeVisible", panel);
+    t.match("toHaveStyle", panel, { display: "none" });
     // Not a named color on purpose: jsdom 30 computes `red` as rgb(255, 0, 0) while keeping
     // `red` in element.style (so stock jest-dom fails toHaveStyle("color: red") there), and
     // @ctrl/dom keeps the keyword like the jsdom versions jest-dom's own tests were written
     // against. That intentional difference is pinned in @ctrl/dom/jest-dom's to-have-style suite.
-    t.match('toHaveStyle', panel, 'color: rgb(255, 0, 0); display: none');
-    t.match('toBePressed', button);
-    t.match('toHaveAttribute', button, 'aria-expanded', 'false');
-    t.match('toBeVisible', screen.getByText('Inside details'));
-    t.match('toBeVisible', screen.getByText('More'));
+    t.match("toHaveStyle", panel, "color: rgb(255, 0, 0); display: none");
+    t.match("toBePressed", button);
+    t.match("toHaveAttribute", button, "aria-expanded", "false");
+    t.match("toBeVisible", screen.getByText("Inside details"));
+    t.match("toBeVisible", screen.getByText("More"));
     fireEvent.click(button);
-    t.match('toBeVisible', panel);
-    t.match('toHaveStyle', panel, { display: 'block' });
-    t.match('toBePressed', button);
-    t.match('toHaveRole', screen.getByRole('region'), 'region');
-    t.match('toHaveAccessibleName', screen.getByRole('region'), 'Details');
-    t.dom('open');
+    t.match("toBeVisible", panel);
+    t.match("toHaveStyle", panel, { display: "block" });
+    t.match("toBePressed", button);
+    t.match("toHaveRole", screen.getByRole("region"), "region");
+    t.match("toHaveAccessibleName", screen.getByRole("region"), "Details");
+    t.dom("open");
   },
 
-  'query-error-messages'(t, { render, screen }) {
+  "query-error-messages"(t, { render, screen }) {
     render(<Counter />);
-    t.error('getByText missing', () => screen.getByText('Nope'));
-    t.error('getByRole missing', () => screen.getByRole('link', { name: 'Home' }));
-    t.error('getByRole wrong name', () => screen.getByRole('button', { name: 'Decrement' }));
-    t.error('getByRole multiple', () => screen.getByRole('button'));
-    t.error('getByLabelText missing', () => screen.getByLabelText('Username'));
-    t.error('getByTestId missing', () => screen.getByTestId('missing'));
+    t.error("getByText missing", () => screen.getByText("Nope"));
+    t.error("getByRole missing", () => screen.getByRole("link", { name: "Home" }));
+    t.error("getByRole wrong name", () => screen.getByRole("button", { name: "Decrement" }));
+    t.error("getByRole multiple", () => screen.getByRole("button"));
+    t.error("getByLabelText missing", () => screen.getByLabelText("Username"));
+    t.error("getByTestId missing", () => screen.getByTestId("missing"));
   },
 
-  'portal-within-table'(t, { render, screen, within }) {
+  "portal-within-table"(t, { render, screen, within }) {
     render(
       <div>
         <Table />
@@ -316,48 +316,48 @@ export const scenarios: Record<string, Scenario> = {
         </Portal>
       </div>,
     );
-    t.match('toBeInTheDocument', screen.getByText('Portaled text'));
-    const rows = screen.getAllByRole('row');
+    t.match("toBeInTheDocument", screen.getByText("Portaled text"));
+    const rows = screen.getAllByRole("row");
     t.log(
-      'rows',
+      "rows",
       rows.map((r: any) =>
         within(r)
-          .queryAllByRole('cell')
+          .queryAllByRole("cell")
           .map((c: any) => c.textContent),
       ),
     );
     t.log(
-      'columnheaders',
-      screen.getAllByRole('columnheader').map((h: any) => h.textContent),
+      "columnheaders",
+      screen.getAllByRole("columnheader").map((h: any) => h.textContent),
     );
-    t.match('toHaveAccessibleName', screen.getByRole('table'), 'Scores');
-    t.match('toContainElement', screen.getByRole('table'), screen.getByText('Ada'));
-    t.match('toContainHTML', screen.getByRole('table'), '<td>Ada</td>');
-    t.dom('body');
+    t.match("toHaveAccessibleName", screen.getByRole("table"), "Scores");
+    t.match("toContainElement", screen.getByRole("table"), screen.getByText("Ada"));
+    t.match("toContainHTML", screen.getByRole("table"), "<td>Ada</td>");
+    t.dom("body");
   },
 
-  'rerender-unmount-hook'(t, { render, renderHook, act }) {
+  "rerender-unmount-hook"(t, { render, renderHook, act }) {
     function Greeting({ name }: { name: string }) {
       return <h1 className={`greeting greeting--${name.toLowerCase()}`}>Hello {name}</h1>;
     }
     const { container, rerender, unmount, asFragment } = render(<Greeting name="Ada" />);
-    t.match('toHaveClass', container.firstChild, 'greeting', 'greeting--ada');
+    t.match("toHaveClass", container.firstChild, "greeting", "greeting--ada");
     rerender(<Greeting name="Linus" />);
-    t.match('toHaveClass', container.firstChild, 'greeting greeting--linus', { exact: true });
-    t.dom('fragment first child', asFragment().firstChild);
+    t.match("toHaveClass", container.firstChild, "greeting greeting--linus", { exact: true });
+    t.dom("fragment first child", asFragment().firstChild);
     unmount();
-    t.match('toBeEmptyDOMElement', container);
+    t.match("toBeEmptyDOMElement", container);
     const { result, rerender: rerenderHook } = renderHook(({ start }: { start: number }) => useCounter(start), {
       initialProps: { start: 5 },
     });
     act(() => result.current.inc());
-    t.log('hook after inc', { start: result.current.start, n: result.current.n });
+    t.log("hook after inc", { start: result.current.start, n: result.current.n });
     rerenderHook({ start: 100 });
-    t.log('hook after rerender', { start: result.current.start, n: result.current.n });
+    t.log("hook after rerender", { start: result.current.start, n: result.current.n });
   },
 
-  async 'act-warnings'(t, { render }) {
-    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+  async "act-warnings"(t, { render }) {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
     const update = Promise.withResolvers<void>();
     try {
       function Late() {
@@ -368,13 +368,13 @@ export const scenarios: Record<string, Scenario> = {
         return <span>{v}</span>;
       }
       render(<Late />);
-      t.log('console.error before flush', spy.mock.calls.length);
+      t.log("console.error before flush", spy.mock.calls.length);
       update.resolve();
       // The effect registered its update before this await attaches to the same promise.
       await update.promise;
       t.log(
-        'console.error after update',
-        spy.mock.calls.map(([format, component]) => String(format).split('\n', 1)[0].replace('%s', String(component))),
+        "console.error after update",
+        spy.mock.calls.map(([format, component]) => String(format).split("\n", 1)[0].replace("%s", String(component))),
       );
     } finally {
       spy.mockRestore();

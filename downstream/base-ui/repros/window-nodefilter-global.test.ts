@@ -12,17 +12,17 @@
  *       https://webidl.spec.whatwg.org/#legacy-callback-interface-object
  * Owner: window (packages/dom/src/window/interfaces.ts).
  */
-import { expect, test } from 'vitest';
-import { differential } from './engines.ts';
+import { expect, test } from "vitest";
+import { differential } from "./engines.ts";
 
-differential('NodeFilter is exposed on window', (make) => {
-  test('window.NodeFilter.SHOW_TEXT === 4 and createTreeWalker accepts it', () => {
+differential("NodeFilter is exposed on window", (make) => {
+  test("window.NodeFilter.SHOW_TEXT === 4 and createTreeWalker accepts it", () => {
     const window = make();
     expect(window.NodeFilter?.SHOW_TEXT).toBe(4);
-    window.document.body.innerHTML = '<p>a<b>b</b></p>';
+    window.document.body.innerHTML = "<p>a<b>b</b></p>";
     const walker = window.document.createTreeWalker(window.document.body, window.NodeFilter.SHOW_TEXT);
     let last = null;
     while (walker.nextNode()) last = walker.currentNode;
-    expect(last?.data).toBe('b');
+    expect(last?.data).toBe("b");
   });
 });

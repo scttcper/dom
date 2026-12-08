@@ -14,8 +14,8 @@
 // does. There is no handler by default, and "modern" never reports. What @ctrl/dom itself does at
 // those points is unchanged: it often implements the operation jsdom only stubs.
 
-import type { CompatProfile } from './compat.ts';
-import { $options } from '../keys.ts';
+import type { CompatProfile } from "./compat.ts";
+import { $options } from "../keys.ts";
 
 export interface NotImplementedError extends Error {
   /** "not implemented" (jsdom 26) or "not-implemented" (jsdom 30), as jsdom sets it. */
@@ -23,7 +23,7 @@ export interface NotImplementedError extends Error {
 }
 
 /** Receives each diagnostic, with the profile that produced it (environments forward per jsdom version). */
-export type NotImplementedHandler = (error: NotImplementedError, compat: 'jsdom-26' | 'jsdom-30') => void;
+export type NotImplementedHandler = (error: NotImplementedError, compat: "jsdom-26" | "jsdom-30") => void;
 
 let handler: NotImplementedHandler | null = null;
 
@@ -41,11 +41,11 @@ export function notImplementedActive(): boolean {
 export type Operation = readonly [string, string];
 
 /** https://github.com/jsdom/jsdom/blob/30.1.3/lib/jsdom/living/window/navigation.js (navigateFetch) */
-export const NAVIGATION: Operation = ['navigation (except hash changes)', 'navigation to another Document'];
+export const NAVIGATION: Operation = ["navigation (except hash changes)", "navigation to another Document"];
 
 /** jsdom's getComputedStyle with a non-empty pseudoElt (the pseudo-element is ignored there). */
 export const COMPUTED_STYLE_PSEUDO: Operation = [
-  'window.getComputedStyle(elt, pseudoElt)',
+  "window.getComputedStyle(elt, pseudoElt)",
   "Window's getComputedStyle() method: with pseudo-elements",
 ];
 
@@ -54,16 +54,16 @@ export const COMPUTED_STYLE_PSEUDO: Operation = [
  * "Window's alert() method", "HTMLMediaElement's play() method" in jsdom 30 (notImplementedMethod).
  */
 export function stubbedMethod(iface: string, name: string): Operation {
-  return [iface === 'Window' ? `window.${name}` : `${iface}.prototype.${name}`, `${iface}'s ${name}() method`];
+  return [iface === "Window" ? `window.${name}` : `${iface}.prototype.${name}`, `${iface}'s ${name}() method`];
 }
 
 /** Report `operation` for `window` (a Window, or null for a document without one, which jsdom skips too). */
 export function reportNotImplemented(window: object | null, operation: Operation): void {
   if (handler === null || window === null) return;
   const compat = (window as { [$options]?: { compat: CompatProfile } })[$options]?.compat;
-  if (compat !== 'jsdom-26' && compat !== 'jsdom-30') return;
-  const jsdom26 = compat === 'jsdom-26';
+  if (compat !== "jsdom-26" && compat !== "jsdom-30") return;
+  const jsdom26 = compat === "jsdom-26";
   const error = new Error(`Not implemented: ${jsdom26 ? operation[0] : operation[1]}`) as NotImplementedError;
-  error.type = jsdom26 ? 'not implemented' : 'not-implemented';
+  error.type = jsdom26 ? "not implemented" : "not-implemented";
   handler(error, compat);
 }

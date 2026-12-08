@@ -31,7 +31,7 @@
 // node whose children) scores best against it, projected onto the template's shape, so the
 // diff shows only what differs rather than every node the template leaves out.
 
-import { roleSupportsProp } from '@ctrl/dom/aria';
+import { roleSupportsProp } from "@ctrl/dom/aria";
 import {
   ariaSnapshot,
   ariaSnapshotTree,
@@ -41,8 +41,8 @@ import {
   truncate,
   yamlValue,
   type SnapshotNode,
-} from './aria-snapshot.ts';
-import { diffLines, type Op } from './aria-snapshot-diff.ts';
+} from "./aria-snapshot.ts";
+import { diffLines, type Op } from "./aria-snapshot-diff.ts";
 
 // --- templates -----------------------------------------------------------------------------
 
@@ -53,14 +53,14 @@ interface TextValue {
 }
 
 interface TextTemplate {
-  kind: 'text';
+  kind: "text";
   text: TextValue;
 }
 
-type ContainerMode = 'contain' | 'equal' | 'deep-equal';
+type ContainerMode = "contain" | "equal" | "deep-equal";
 
 interface RoleTemplate {
-  kind: 'role';
+  kind: "role";
   /** "fragment" for the implicit root of a template with several top-level items */
   role: string;
   name: string | RegExp | null;
@@ -75,23 +75,23 @@ type Template = TextTemplate | RoleTemplate;
 /** A template that is not valid aria snapshot YAML; the message names the line. */
 export class AriaTemplateError extends Error {
   constructor(message: string, line: number, source: string, column = -1) {
-    super(`${message} (template line ${line + 1}):\n\n${source}${column >= 0 ? `\n${' '.repeat(column)}^` : ''}`);
-    this.name = 'AriaTemplateError';
+    super(`${message} (template line ${line + 1}):\n\n${source}${column >= 0 ? `\n${" ".repeat(column)}^` : ""}`);
+    this.name = "AriaTemplateError";
   }
 }
 
 // https://github.com/microsoft/playwright/blob/v1.56.0/packages/playwright-core/src/utils/isomorphic/ariaSnapshot.ts#L222
 function normalizeWhitespace(text: string): string {
   return text
-    .replace(/[​­]/g, '')
-    .replace(/[\r\n\s\t]+/g, ' ')
+    .replace(/[​­]/g, "")
+    .replace(/[\r\n\s\t]+/g, " ")
     .trim();
 }
 
 function textValue(raw: string): TextValue {
   // Playwright's cachedRegex: a value written `/…/` is a regular expression.
   let regex: RegExp | null = null;
-  if (raw.length > 1 && raw.startsWith('/') && raw.endsWith('/')) {
+  if (raw.length > 1 && raw.startsWith("/") && raw.endsWith("/")) {
     try {
       regex = new RegExp(raw.slice(1, -1));
     } catch {
@@ -101,7 +101,7 @@ function textValue(raw: string): TextValue {
   return { raw, normalized: normalizeWhitespace(raw), regex };
 }
 
-const BOOLEAN_ATTRS = new Set(['disabled', 'expanded', 'active', 'selected', 'busy', 'hidden']);
+const BOOLEAN_ATTRS = new Set(["disabled", "expanded", "active", "selected", "busy", "hidden"]);
 
 /**
  * Parses a template: a YAML sequence of `- role "name" [attr]` items, `key: text` values, nested
@@ -114,22 +114,22 @@ export function parseAriaTemplate(text: string): Template {
   for (let i = 0; i < source.length; i++) {
     const line = source[i];
     const trimmed = line.trim();
-    if (trimmed === '' || trimmed.startsWith('#')) continue;
+    if (trimmed === "" || trimmed.startsWith("#")) continue;
     const indent = line.length - line.trimStart().length;
-    if (line.slice(0, indent).includes('\t'))
-      throw new AriaTemplateError('Tabs cannot be used for indentation', i, line);
+    if (line.slice(0, indent).includes("\t"))
+      throw new AriaTemplateError("Tabs cannot be used for indentation", i, line);
     if (indent < minIndent) minIndent = indent;
   }
   const fragment: RoleTemplate = {
-    kind: 'role',
-    role: 'fragment',
+    kind: "role",
+    role: "fragment",
     name: null,
     attrs: [],
     url: null,
     mode: null,
     children: [],
   };
-  if (minIndent === Infinity) throw new AriaTemplateError('The aria snapshot template is empty', 0, text);
+  if (minIndent === Infinity) throw new AriaTemplateError("The aria snapshot template is empty", 0, text);
   // Open containers by dash column; `node` is null for a `- text:` item, which takes no children.
   const stack: Array<{ indent: number; node: RoleTemplate | null; line: number }> = [
     { indent: -1, node: fragment, line: -1 },
@@ -137,9 +137,9 @@ export function parseAriaTemplate(text: string): Template {
   for (let i = 0; i < source.length; i++) {
     const line = source[i];
     const trimmed = line.trim();
-    if (trimmed === '' || trimmed.startsWith('#')) continue;
+    if (trimmed === "" || trimmed.startsWith("#")) continue;
     const indent = line.length - line.trimStart().length - minIndent;
-    if (trimmed !== '-' && !trimmed.startsWith('- ')) {
+    if (trimmed !== "-" && !trimmed.startsWith("- ")) {
       throw new AriaTemplateError(
         'Aria snapshot must be a YAML sequence, elements starting with "-"',
         i,
@@ -163,7 +163,7 @@ export function parseAriaTemplate(text: string): Template {
   }
   if (
     fragment.children.length === 1 &&
-    (fragment.mode === null || fragment.mode === 'contain') &&
+    (fragment.mode === null || fragment.mode === "contain") &&
     fragment.url === null
   )
     return fragment.children[0];
@@ -181,18 +181,18 @@ function parseItem(
   const fail = (message: string, offset: number): never => {
     throw new AriaTemplateError(message, lineNo, line, column + offset);
   };
-  if (item === '') fail('Empty sequence item', 0);
+  if (item === "") fail("Empty sequence item", 0);
   // `- /url: …`, `- /children: equal`: properties of the parent node.
-  if (item.startsWith('/')) {
-    const colon = item.indexOf(':');
-    if (colon < 0) fail('Property should be written `/name: value`', item.length);
+  if (item.startsWith("/")) {
+    const colon = item.indexOf(":");
+    if (colon < 0) fail("Property should be written `/name: value`", item.length);
     const prop = item.slice(1, colon).trim();
     const value = parseScalar(item.slice(colon + 1), fail, colon + 1);
-    if (prop === 'children') {
-      if (value !== 'contain' && value !== 'equal' && value !== 'deep-equal')
+    if (prop === "children") {
+      if (value !== "contain" && value !== "equal" && value !== "deep-equal")
         fail('Value of "/children" should be "contain", "equal" or "deep-equal"', colon + 1);
       parent.mode = value as ContainerMode;
-    } else if (prop === 'url') {
+    } else if (prop === "url") {
       parent.url = textValue(value);
     }
     // Other properties (Playwright's /placeholder, ...) are accepted and ignored, as Playwright does.
@@ -206,9 +206,9 @@ function parseItem(
       // A whole key in YAML quotes (Playwright prints `- 'link "a: b"'` that way).
       const [key, end] = readQuoted(item, 0, fail);
       const after = item.slice(end).trimStart();
-      if (after !== '' && after[0] !== ':') fail('Unexpected input after the quoted key', end);
-      if (after !== '') rest = after.slice(1);
-      if (key === 'text' && rest !== null) return textItem(parent, rest, fail, item.length - rest.length);
+      if (after !== "" && after[0] !== ":") fail("Unexpected input after the quoted key", end);
+      if (after !== "") rest = after.slice(1);
+      if (key === "text" && rest !== null) return textItem(parent, rest, fail, item.length - rest.length);
       node = new KeyParser(key).parse(false);
     } else {
       if (/^text:(\s|$)/.test(item)) return textItem(parent, item.slice(5), fail, 5);
@@ -220,8 +220,8 @@ function parseItem(
     if (error instanceof KeyError) fail(error.message, item[0] === '"' || item[0] === "'" ? 0 : error.pos);
     throw error;
   }
-  if (rest !== null && rest.trim() !== '') {
-    node.children.push({ kind: 'text', text: textValue(parseScalar(rest, fail, item.length - rest.length)) });
+  if (rest !== null && rest.trim() !== "") {
+    node.children.push({ kind: "text", text: textValue(parseScalar(rest, fail, item.length - rest.length)) });
   }
   parent.children.push(node);
   return node;
@@ -233,7 +233,7 @@ function textItem(
   fail: (message: string, offset: number) => never,
   offset: number,
 ): null {
-  parent.children.push({ kind: 'text', text: textValue(parseScalar(rest, fail, offset)) });
+  parent.children.push({ kind: "text", text: textValue(parseScalar(rest, fail, offset)) });
   return null;
 }
 
@@ -244,11 +244,11 @@ function parseScalar(text: string, fail: (message: string, offset: number) => ne
   if (value[0] === '"' || value[0] === "'") {
     const [unquoted, end] = readQuoted(value, 0, (m, o) => fail(m, offset + lead + o));
     const after = value.slice(end).trim();
-    if (after !== '' && !after.startsWith('#')) fail('Unexpected input after the quoted value', offset + lead + end);
+    if (after !== "" && !after.startsWith("#")) fail("Unexpected input after the quoted value", offset + lead + end);
     return unquoted;
   }
-  if (value === '|' || value === '>' || value.startsWith('|') || value.startsWith('>'))
-    fail('Block scalars are not supported in aria snapshot templates', offset + lead);
+  if (value === "|" || value === ">" || value.startsWith("|") || value.startsWith(">"))
+    fail("Block scalars are not supported in aria snapshot templates", offset + lead);
   const comment = value.search(/\s#/);
   return comment >= 0 ? value.slice(0, comment).trim() : value;
 }
@@ -256,7 +256,7 @@ function parseScalar(text: string, fail: (message: string, offset: number) => ne
 /** A YAML double-quoted (JSON-like escapes) or single-quoted (`''`) scalar starting at `start`. */
 function readQuoted(text: string, start: number, fail: (message: string, offset: number) => never): [string, number] {
   const q = text[start];
-  let out = '';
+  let out = "";
   for (let i = start + 1; i < text.length; i++) {
     const ch = text[i];
     if (q === "'") {
@@ -272,19 +272,19 @@ function readQuoted(text: string, start: number, fail: (message: string, offset:
       continue;
     }
     if (ch === '"') return [out, i + 1];
-    if (ch === '\\') {
+    if (ch === "\\") {
       const next = text[++i];
-      if (next === 'n') out += '\n';
-      else if (next === 't') out += '\t';
-      else if (next === 'u') {
+      if (next === "n") out += "\n";
+      else if (next === "t") out += "\t";
+      else if (next === "u") {
         out += String.fromCharCode(parseInt(text.slice(i + 1, i + 5), 16));
         i += 4;
-      } else out += next ?? '';
+      } else out += next ?? "";
       continue;
     }
     out += ch;
   }
-  return fail('Unterminated string', text.length);
+  return fail("Unterminated string", text.length);
 }
 
 class KeyError extends Error {
@@ -308,7 +308,7 @@ class KeyParser {
   }
 
   private peek(): string {
-    return this.input[this.pos] ?? '';
+    return this.input[this.pos] ?? "";
   }
 
   private eof(): boolean {
@@ -320,7 +320,7 @@ class KeyParser {
   }
 
   private atColon(): boolean {
-    return this.peek() === ':' && (this.pos + 1 >= this.input.length || /\s/.test(this.input[this.pos + 1]));
+    return this.peek() === ":" && (this.pos + 1 >= this.input.length || /\s/.test(this.input[this.pos + 1]));
   }
 
   private readIdentifier(type: string): string {
@@ -332,14 +332,14 @@ class KeyParser {
   }
 
   private readString(): string {
-    let result = '';
+    let result = "";
     while (!this.eof()) {
       const ch = this.input[this.pos++];
-      if (ch === '\\') {
-        const next = this.input[this.pos++] ?? '';
-        if (next === 'n') result += '\n';
-        else if (next === 't') result += '\t';
-        else if (next === 'u') {
+      if (ch === "\\") {
+        const next = this.input[this.pos++] ?? "";
+        if (next === "n") result += "\n";
+        else if (next === "t") result += "\t";
+        else if (next === "u") {
           result += String.fromCharCode(parseInt(this.input.slice(this.pos, this.pos + 4), 16));
           this.pos += 4;
         } else result += next;
@@ -349,12 +349,12 @@ class KeyParser {
         result += ch;
       }
     }
-    throw new KeyError('Unterminated string', this.pos);
+    throw new KeyError("Unterminated string", this.pos);
   }
 
   private readRegex(): RegExp {
     const start = this.pos;
-    let result = '';
+    let result = "";
     let escaped = false;
     let insideClass = false;
     while (!this.eof()) {
@@ -362,44 +362,44 @@ class KeyParser {
       if (escaped) {
         result += ch;
         escaped = false;
-      } else if (ch === '\\') {
+      } else if (ch === "\\") {
         escaped = true;
         result += ch;
-      } else if (ch === '/' && !insideClass) {
+      } else if (ch === "/" && !insideClass) {
         try {
           return new RegExp(result);
         } catch (error) {
           throw new KeyError(`Invalid regular expression: ${(error as Error).message}`, start);
         }
-      } else if (ch === '[') {
+      } else if (ch === "[") {
         insideClass = true;
         result += ch;
-      } else if (ch === ']' && insideClass) {
+      } else if (ch === "]" && insideClass) {
         result += ch;
         insideClass = false;
       } else {
         result += ch;
       }
     }
-    throw new KeyError('Unterminated regex', this.pos);
+    throw new KeyError("Unterminated regex", this.pos);
   }
 
   parse(stopAtColon: boolean): RoleTemplate {
     this.skipWhitespace();
-    const role = this.readIdentifier('role');
+    const role = this.readIdentifier("role");
     this.skipWhitespace();
     let name: string | RegExp | null = null;
     if (this.peek() === '"') {
       this.pos++;
       name = normalizeWhitespace(this.readString());
-    } else if (this.peek() === '/') {
+    } else if (this.peek() === "/") {
       this.pos++;
       name = this.readRegex();
     }
     const node: RoleTemplate = {
-      kind: 'role',
+      kind: "role",
       role,
-      name: name === '' ? null : name,
+      name: name === "" ? null : name,
       attrs: [],
       url: null,
       mode: null,
@@ -407,28 +407,28 @@ class KeyParser {
     };
     for (;;) {
       this.skipWhitespace();
-      if (this.peek() !== '[') break;
+      if (this.peek() !== "[") break;
       this.pos++;
       this.skipWhitespace();
       const errorPos = this.pos;
-      const attr = this.readIdentifier('attribute');
+      const attr = this.readIdentifier("attribute");
       this.skipWhitespace();
-      let value = '';
-      if (this.peek() === '=') {
+      let value = "";
+      if (this.peek() === "=") {
         this.pos++;
         this.skipWhitespace();
-        while (this.peek() !== ']' && !/\s/.test(this.peek()) && !this.eof()) value += this.input[this.pos++];
+        while (this.peek() !== "]" && !/\s/.test(this.peek()) && !this.eof()) value += this.input[this.pos++];
       }
       this.skipWhitespace();
-      if (this.peek() !== ']') throw new KeyError('Expected ]', this.pos);
+      if (this.peek() !== "]") throw new KeyError("Expected ]", this.pos);
       this.pos++;
-      node.attrs.push([attr, checkAttribute(attr, value || 'true', errorPos)]);
+      node.attrs.push([attr, checkAttribute(attr, value || "true", errorPos)]);
     }
     this.skipWhitespace();
     if (stopAtColon && this.atColon()) return node;
     if (!this.eof())
       throw new KeyError(
-        stopAtColon ? 'Unexpected input (a key ends with ":" and a space)' : 'Unexpected input',
+        stopAtColon ? 'Unexpected input (a key ends with ":" and a space)' : "Unexpected input",
         this.pos,
       );
     return node;
@@ -437,21 +437,21 @@ class KeyParser {
 
 /** Playwright's `_applyAttribute` checks, plus our snapshot's `current`, `busy` and `hidden`. */
 function checkAttribute(attr: string, value: string, pos: number): string {
-  if (attr === 'checked' || attr === 'pressed') {
-    if (value !== 'true' && value !== 'false' && value !== 'mixed')
+  if (attr === "checked" || attr === "pressed") {
+    if (value !== "true" && value !== "false" && value !== "mixed")
       throw new KeyError(`Value of "${attr}" attribute must be a boolean or "mixed"`, pos);
     return value;
   }
   if (BOOLEAN_ATTRS.has(attr)) {
-    if (value !== 'true' && value !== 'false')
+    if (value !== "true" && value !== "false")
       throw new KeyError(`Value of "${attr}" attribute must be a boolean`, pos);
     return value;
   }
-  if (attr === 'level') {
+  if (attr === "level") {
     if (Number.isNaN(Number(value))) throw new KeyError('Value of "level" attribute must be a number', pos);
     return String(Number(value));
   }
-  if (attr === 'current') return value;
+  if (attr === "current") return value;
   throw new KeyError(`Unsupported attribute [${attr}]`, pos);
 }
 
@@ -470,16 +470,16 @@ interface MatchNode {
 
 function toMatchNode(node: SnapshotNode): MatchNode {
   const children: Array<MatchNode | string> = [];
-  if (node.value !== null && node.value !== '') children.push(normalizeWhitespace(node.value));
+  if (node.value !== null && node.value !== "") children.push(normalizeWhitespace(node.value));
   for (let i = 0; i < node.children.length; i++) {
     const c = node.children[i];
-    children.push(typeof c === 'string' ? normalizeWhitespace(c) : toMatchNode(c));
+    children.push(typeof c === "string" ? normalizeWhitespace(c) : toMatchNode(c));
   }
   const states = new Map<string, string>();
   for (let i = 0; i < node.props.length; i++) {
     const prop = node.props[i].slice(1, -1);
-    const eq = prop.indexOf('=');
-    if (eq < 0) states.set(prop, 'true');
+    const eq = prop.indexOf("=");
+    if (eq < 0) states.set(prop, "true");
     else states.set(prop.slice(0, eq), prop.slice(eq + 1));
   }
   return { role: node.role, name: normalizeWhitespace(node.name), states, url: node.url, children, props: node.props };
@@ -490,15 +490,15 @@ function stateOf(node: MatchNode, attr: string): string | undefined {
   const value = node.states.get(attr);
   if (value !== undefined) return value;
   switch (attr) {
-    case 'checked':
-      return roleSupportsProp(node.role, 'aria-checked') ? 'false' : undefined;
-    case 'disabled':
-    case 'selected':
-    case 'active':
-    case 'busy':
-    case 'hidden':
-    case 'current':
-      return 'false';
+    case "checked":
+      return roleSupportsProp(node.role, "aria-checked") ? "false" : undefined;
+    case "disabled":
+    case "selected":
+    case "active":
+    case "busy":
+    case "hidden":
+    case "current":
+      return "false";
   }
   // `expanded`, `pressed`, `level`: absent unless the element has them.
   return undefined;
@@ -509,8 +509,8 @@ function attrsMatch(node: MatchNode, t: RoleTemplate): boolean {
     const [attr, expected] = t.attrs[i];
     const actual = stateOf(node, attr);
     // `[current]` matches any aria-current token (`[current=page]` prints for "page").
-    if (attr === 'current' && expected === 'true') {
-      if (actual === undefined || actual === 'false') return false;
+    if (attr === "current" && expected === "true") {
+      if (actual === undefined || actual === "false") return false;
     } else if (actual !== expected) return false;
   }
   return true;
@@ -519,14 +519,14 @@ function attrsMatch(node: MatchNode, t: RoleTemplate): boolean {
 // https://github.com/microsoft/playwright/blob/v1.56.0/packages/injected/src/ariaSnapshot.ts (matchesStringOrRegex)
 function matchesName(name: string, template: string | RegExp | null): boolean {
   if (template === null) return true;
-  if (name === '') return false;
-  if (typeof template === 'string') return name === template;
+  if (name === "") return false;
+  if (typeof template === "string") return name === template;
   return template.test(name);
 }
 
 // (matchesTextValue)
 function matchesText(text: string | null, template: TextValue | null): boolean {
-  if (template === null || template.normalized === '') return true;
+  if (template === null || template.normalized === "") return true;
   if (!text) return false;
   if (text === template.normalized || text === template.raw) return true;
   return template.regex !== null && template.regex.test(text);
@@ -534,7 +534,7 @@ function matchesText(text: string | null, template: TextValue | null): boolean {
 
 function headerMatches(node: MatchNode, t: RoleTemplate): boolean {
   return (
-    (t.role === 'fragment' || t.role === node.role) &&
+    (t.role === "fragment" || t.role === node.role) &&
     attrsMatch(node, t) &&
     matchesName(node.name, t.name) &&
     matchesText(node.url, t.url)
@@ -543,11 +543,11 @@ function headerMatches(node: MatchNode, t: RoleTemplate): boolean {
 
 // (matchesNode)
 function matchesNode(node: MatchNode | string, t: Template, deepEqual: boolean): boolean {
-  if (typeof node === 'string') return t.kind === 'text' && matchesText(node, t.text);
-  if (t.kind !== 'role' || !headerMatches(node, t)) return false;
-  if (t.mode === 'contain') return containsList(node.children, t.children);
-  if (t.mode === 'equal') return listEqual(node.children, t.children, false);
-  if (t.mode === 'deep-equal' || deepEqual) return listEqual(node.children, t.children, true);
+  if (typeof node === "string") return t.kind === "text" && matchesText(node, t.text);
+  if (t.kind !== "role" || !headerMatches(node, t)) return false;
+  if (t.mode === "contain") return containsList(node.children, t.children);
+  if (t.mode === "equal") return listEqual(node.children, t.children, false);
+  if (t.mode === "deep-equal" || deepEqual) return listEqual(node.children, t.children, true);
   return containsList(node.children, t.children);
 }
 
@@ -573,7 +573,7 @@ function containsList(children: Array<MatchNode | string>, templates: Template[]
 // (matchesNodeDeep): does any node of the tree match?
 function matchesDeep(node: MatchNode | string, t: Template): boolean {
   if (matchesNode(node, t, false)) return true;
-  if (typeof node === 'string') return false;
+  if (typeof node === "string") return false;
   for (let i = 0; i < node.children.length; i++) if (matchesDeep(node.children[i], t)) return true;
   return false;
 }
@@ -588,20 +588,20 @@ function textRepr(value: TextValue): string {
 
 function templateKey(t: RoleTemplate): string {
   let key = t.role;
-  if (typeof t.name === 'string') key += ' ' + quote(t.name);
+  if (typeof t.name === "string") key += " " + quote(t.name);
   else if (t.name !== null) key += ` /${t.name.source}/`;
   for (let i = 0; i < t.attrs.length; i++)
-    key += t.attrs[i][1] === 'true' ? ` [${t.attrs[i][0]}]` : ` [${t.attrs[i][0]}=${t.attrs[i][1]}]`;
+    key += t.attrs[i][1] === "true" ? ` [${t.attrs[i][0]}]` : ` [${t.attrs[i][0]}=${t.attrs[i][1]}]`;
   return key;
 }
 
 function isInline(t: RoleTemplate): boolean {
-  return t.url === null && t.mode === null && t.children.length === 1 && t.children[0].kind === 'text';
+  return t.url === null && t.mode === null && t.children.length === 1 && t.children[0].kind === "text";
 }
 
 /** The template in canonical form, one line per node. */
 function renderTemplate(t: Template, indent: string, lines: string[]): void {
-  if (t.kind === 'text') {
+  if (t.kind === "text") {
     lines.push(`${indent}- text: ${textRepr(t.text)}`);
     return;
   }
@@ -615,7 +615,7 @@ function renderTemplate(t: Template, indent: string, lines: string[]): void {
     return;
   }
   lines.push(`${indent}- ${key}:`);
-  const inner = indent + '  ';
+  const inner = indent + "  ";
   if (t.url !== null) lines.push(`${inner}- /url: ${textRepr(t.url)}`);
   if (t.mode !== null) lines.push(`${inner}- /children: ${t.mode}`);
   for (let i = 0; i < t.children.length; i++) renderTemplate(t.children[i], inner, lines);
@@ -626,8 +626,8 @@ class Scorer {
   private readonly memo = new Map<Template, Map<MatchNode | string, number>>();
 
   score(t: Template, node: MatchNode | string): number {
-    if (t.kind === 'text') return typeof node === 'string' ? (matchesText(node, t.text) ? 3 : 1) : 0;
-    if (typeof node === 'string' || (t.role !== 'fragment' && t.role !== node.role)) return 0;
+    if (t.kind === "text") return typeof node === "string" ? (matchesText(node, t.text) ? 3 : 1) : 0;
+    if (typeof node === "string" || (t.role !== "fragment" && t.role !== node.role)) return 0;
     let byNode = this.memo.get(t);
     if (byNode === undefined) this.memo.set(t, (byNode = new Map()));
     const cached = byNode.get(node);
@@ -673,7 +673,7 @@ class Scorer {
 
   /** The tree node rendered in the template's shape: matching parts print as the template does. */
   project(t: Template, node: MatchNode | string, indent: string, lines: string[]): void {
-    if (t.kind === 'text') {
+    if (t.kind === "text") {
       const text = node as string;
       lines.push(
         `${indent}- text: ${matchesText(text, t.text) ? textRepr(t.text) : yamlValue(truncate(text, MAX_TEXT))}`,
@@ -698,9 +698,9 @@ class Scorer {
       return;
     }
     lines.push(`${indent}- ${key}:`);
-    const inner = indent + '  ';
+    const inner = indent + "  ";
     if (t.url !== null)
-      lines.push(`${inner}- /url: ${matchesText(n.url, t.url) ? textRepr(t.url) : yamlValue(n.url ?? '')}`);
+      lines.push(`${inner}- /url: ${matchesText(n.url, t.url) ? textRepr(t.url) : yamlValue(n.url ?? "")}`);
     if (t.mode !== null) lines.push(`${inner}- /children: ${t.mode}`);
     for (let i = 0; i < t.children.length; i++)
       if (aligned[i] !== null) this.project(t.children[i], aligned[i]!, inner, lines);
@@ -711,7 +711,7 @@ function forEachNode(node: MatchNode, visit: (node: MatchNode | string) => void)
   visit(node);
   for (let i = 0; i < node.children.length; i++) {
     const c = node.children[i];
-    if (typeof c === 'string') visit(c);
+    if (typeof c === "string") visit(c);
     else forEachNode(c, visit);
   }
 }
@@ -720,11 +720,11 @@ function forEachNode(node: MatchNode, visit: (node: MatchNode | string) => void)
 function closestLines(root: MatchNode, t: Template): string[] {
   const scorer = new Scorer();
   const lines: string[] = [];
-  if (t.kind === 'role' && t.role === 'fragment') {
+  if (t.kind === "role" && t.role === "fragment") {
     let best: MatchNode | null = null;
     let bestScore = 0;
     forEachNode(root, (node) => {
-      if (typeof node === 'string') return;
+      if (typeof node === "string") return;
       const s = scorer.scoreList(t.children, node.children);
       if (s > bestScore) {
         best = node;
@@ -734,7 +734,7 @@ function closestLines(root: MatchNode, t: Template): string[] {
     if (best !== null) {
       const aligned = scorer.align(t.children, (best as MatchNode).children);
       for (let i = 0; i < t.children.length; i++)
-        if (aligned[i] !== null) scorer.project(t.children[i], aligned[i]!, '', lines);
+        if (aligned[i] !== null) scorer.project(t.children[i], aligned[i]!, "", lines);
     }
     return lines;
   }
@@ -747,7 +747,7 @@ function closestLines(root: MatchNode, t: Template): string[] {
       bestScore = s;
     }
   });
-  if (best !== null) scorer.project(t, best, '', lines);
+  if (best !== null) scorer.project(t, best, "", lines);
   return lines;
 }
 
@@ -758,14 +758,14 @@ function closestLines(root: MatchNode, t: Template): string[] {
 function pairChanges(ops: Op[]): Op[] {
   const out: Op[] = [];
   for (let i = 0; i < ops.length;) {
-    if (ops[i].kind === '=') {
+    if (ops[i].kind === "=") {
       out.push(ops[i++]);
       continue;
     }
     let r = i;
-    while (r < ops.length && ops[r].kind === '-') r++;
+    while (r < ops.length && ops[r].kind === "-") r++;
     let a = r;
-    while (a < ops.length && ops[a].kind === '+') a++;
+    while (a < ops.length && ops[a].kind === "+") a++;
     if (r - i === a - r) {
       for (let k = 0; k < r - i; k++) out.push(ops[i + k], ops[r + k]);
     } else {
@@ -806,21 +806,21 @@ export function matchAriaSnapshot(container: any, template: string): AriaSnapsho
   const children: Array<MatchNode | string> = [];
   for (let i = 0; i < tree.length; i++) {
     const c = tree[i];
-    children.push(typeof c === 'string' ? normalizeWhitespace(c) : toMatchNode(c));
+    children.push(typeof c === "string" ? normalizeWhitespace(c) : toMatchNode(c));
   }
-  const root: MatchNode = { role: 'fragment', name: '', states: new Map(), url: null, children, props: [] };
+  const root: MatchNode = { role: "fragment", name: "", states: new Map(), url: null, children, props: [] };
   const pass = matchesDeep(root, t);
   const expectedLines = (): string[] => {
     const lines: string[] = [];
-    if (t.kind === 'role' && t.role === 'fragment') {
+    if (t.kind === "role" && t.role === "fragment") {
       if (t.mode !== null) lines.push(`- /children: ${t.mode}`);
-      for (let i = 0; i < t.children.length; i++) renderTemplate(t.children[i], '', lines);
-    } else renderTemplate(t, '', lines);
+      for (let i = 0; i < t.children.length; i++) renderTemplate(t.children[i], "", lines);
+    } else renderTemplate(t, "", lines);
     return lines;
   };
   return {
     pass,
-    expected: () => expectedLines().join('\n'),
+    expected: () => expectedLines().join("\n"),
     diff: () => pairChanges(diffLines(expectedLines(), closestLines(root, t))),
     received: () => ariaSnapshot(container, { collapseAfter: Infinity, maxLines: envMaxLines() ?? RECEIVED_MAX_LINES }),
   };

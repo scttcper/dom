@@ -1,26 +1,26 @@
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join, relative, sep } from 'node:path';
-import { pathToFileURL } from 'node:url';
-import { defineConfig } from 'tsdown';
-import { baseConfig, buildTsconfig } from '../../tsdown.base.ts';
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join, relative, sep } from "node:path";
+import { pathToFileURL } from "node:url";
+import { defineConfig } from "tsdown";
+import { baseConfig, buildTsconfig } from "../../tsdown.base.ts";
 
 const pkgDir = import.meta.dirname;
-const distDir = join(pkgDir, 'dist');
+const distDir = join(pkgDir, "dist");
 rmSync(distDir, { recursive: true, force: true });
 
 const RELATIVE_DTS_IMPORT_RE = /(?<=\b(?:from|import)\s*|\bimport\(\s*)(["'])(\.[^"']+)\.js\1/g;
 const SELF_IMPORT_RE = /(?<=\b(?:from|import)\s*|\bimport\(\s*)(["'`])@ctrl\/dom((?:\/[\w-]+)*)\1/g;
-const LOADS_THE_DOM = new Set(['vitest-environment', 'register']);
+const LOADS_THE_DOM = new Set(["vitest-environment", "register"]);
 
 /** Mirror a `.d.ts` declaration graph to `.d.cts` with `.cjs` relative imports for node16 CJS. */
 function ensureCtsDeclaration(dtsRel: string): void {
-  const ctsPath = join(pkgDir, dtsRel.replace(/\.d\.ts$/, '.d.cts'));
+  const ctsPath = join(pkgDir, dtsRel.replace(/\.d\.ts$/, ".d.cts"));
   if (existsSync(ctsPath)) return;
   const dtsPath = join(pkgDir, dtsRel);
-  const src = readFileSync(dtsPath, 'utf8');
+  const src = readFileSync(dtsPath, "utf8");
   const deps: string[] = [];
   const rewritten = src.replace(RELATIVE_DTS_IMPORT_RE, (_m, quote: string, spec: string) => {
-    const depDts = relative(pkgDir, join(dirname(dtsPath), `${spec}.d.ts`)).replaceAll('\\', '/');
+    const depDts = relative(pkgDir, join(dirname(dtsPath), `${spec}.d.ts`)).replaceAll("\\", "/");
     if (existsSync(join(pkgDir, depDts))) {
       deps.push(depDts);
       return `${quote}${spec}.cjs${quote}`;
@@ -33,16 +33,16 @@ function ensureCtsDeclaration(dtsRel: string): void {
 
 /** Generate the `.` and `./internal` bridges that share the running environment's DOM instance. */
 async function writeBridges(): Promise<void> {
-  const out = join(distDir, 'bridge');
+  const out = join(distDir, "bridge");
   mkdirSync(out, { recursive: true });
   for (const [entry, key] of [
-    ['index', 'dom'],
-    ['internal', 'internal'],
+    ["index", "dom"],
+    ["internal", "internal"],
   ] as const) {
     const target = JSON.stringify(`../dom/${entry}.js`);
-    const ns = await import(pathToFileURL(join(distDir, 'dom', `${entry}.js`)).href);
+    const ns = await import(pathToFileURL(join(distDir, "dom", `${entry}.js`)).href);
     const names = Object.keys(ns).sort();
-    if (names.includes('default')) {
+    if (names.includes("default")) {
       throw new Error(`dist/dom/${entry}.js has a default export, which the bridge cannot destructure`);
     }
     const shared = `globalThis[Symbol.for("ctrl-dom.dom.modules")]?.${key}`;
@@ -53,9 +53,9 @@ async function writeBridges(): Promise<void> {
         header,
         'import { createRequire } from "node:module";',
         `const mod = ${shared} ?? createRequire(import.meta.url)(${target});`,
-        `export const { ${names.join(', ')} } = mod;`,
-        '',
-      ].join('\n'),
+        `export const { ${names.join(", ")} } = mod;`,
+        "",
+      ].join("\n"),
     );
     writeFileSync(
       join(out, `${entry}.cjs`),
@@ -69,31 +69,31 @@ function relativizeSelfReferences(exportsMap: Record<string, any>): void {
   let rewritten = 0;
   const pinned = new Map([...LOADS_THE_DOM].map((m) => [m, 0]));
   for (const e of readdirSync(distDir, { withFileTypes: true, recursive: true })) {
-    if (!e.isFile() || !e.name.endsWith('.js')) continue;
+    if (!e.isFile() || !e.name.endsWith(".js")) continue;
     const path = join(e.parentPath, e.name);
-    const code = readFileSync(path, 'utf8');
-    if (!code.includes('@ctrl/dom')) continue;
+    const code = readFileSync(path, "utf8");
+    if (!code.includes("@ctrl/dom")) continue;
     const member = relative(distDir, path).split(sep)[0];
     const next = code.replace(SELF_IMPORT_RE, (_match, quote: string, sub: string) => {
       let file: string | undefined;
-      if (pinned.has(member) && (sub === '' || sub === '/internal')) {
-        file = `./dist/dom/${sub === '' ? 'index' : 'internal'}.js`;
+      if (pinned.has(member) && (sub === "" || sub === "/internal")) {
+        file = `./dist/dom/${sub === "" ? "index" : "internal"}.js`;
         pinned.set(member, pinned.get(member)! + 1);
       } else {
-        const entry = exportsMap[sub === '' ? '.' : `.${sub}`];
-        file = typeof entry === 'string' ? entry : (entry?.import?.default ?? entry?.default);
+        const entry = exportsMap[sub === "" ? "." : `.${sub}`];
+        file = typeof entry === "string" ? entry : (entry?.import?.default ?? entry?.default);
       }
       if (file === undefined) {
         throw new Error(`${relative(pkgDir, path)} imports @ctrl/dom${sub}, which exports does not name`);
       }
-      const target = relative(e.parentPath, join(pkgDir, file)).replaceAll('\\', '/');
-      const specifier = target.startsWith('.') ? target : `./${target}`;
+      const target = relative(e.parentPath, join(pkgDir, file)).replaceAll("\\", "/");
+      const specifier = target.startsWith(".") ? target : `./${target}`;
       rewritten++;
       return `${quote}${specifier}${quote}`;
     });
     if (next !== code) writeFileSync(path, next);
   }
-  if (rewritten === 0) throw new Error('relativizeSelfReferences: no @ctrl/dom import found in dist');
+  if (rewritten === 0) throw new Error("relativizeSelfReferences: no @ctrl/dom import found in dist");
   for (const [member, count] of pinned) {
     if (count === 0) throw new Error(`relativizeSelfReferences: no @ctrl/dom import found in dist/${member}`);
   }
@@ -107,19 +107,19 @@ async function onGroupSuccess(): Promise<void> {
   completed = 0;
 
   // Copy hand-maintained upstream-identical typings into dist/<subpkg>/types.
-  for (const sub of ['jest-dom', 'testing-library', 'user-event']) {
-    cpSync(join(pkgDir, 'types', sub), join(distDir, sub, 'types'), { recursive: true });
+  for (const sub of ["jest-dom", "testing-library", "user-event"]) {
+    cpSync(join(pkgDir, "types", sub), join(distDir, sub, "types"), { recursive: true });
   }
 
   await writeBridges();
 
   // Mirror `.d.cts` counterparts for every dual-format export that did not emit CJS `.d.cts` via tsdown.
-  const pkg = JSON.parse(readFileSync(join(pkgDir, 'package.json'), 'utf8'));
+  const pkg = JSON.parse(readFileSync(join(pkgDir, "package.json"), "utf8"));
   const exportsMap = pkg.exports as Record<string, any>;
   for (const value of Object.values(exportsMap)) {
     const dts = value?.import?.types;
     const cts = value?.require?.types;
-    if (typeof dts === 'string' && typeof cts === 'string' && dts.endsWith('.d.ts')) {
+    if (typeof dts === "string" && typeof cts === "string" && dts.endsWith(".d.ts")) {
       ensureCtsDeclaration(dts);
     }
   }
@@ -132,10 +132,10 @@ export default defineConfig([
     ...baseConfig,
     // Core DOM: hundreds of class methods without explicit return types, so keep tsrs here.
     entry: {
-      'dom/index': 'src/index.ts',
-      'dom/internal': 'src/internal.ts',
+      "dom/index": "src/index.ts",
+      "dom/internal": "src/internal.ts",
     },
-    dts: { generator: 'tsrs', tsconfig: buildTsconfig },
+    dts: { generator: "tsrs", tsconfig: buildTsconfig },
     clean: false,
     onSuccess: onGroupSuccess,
   },
@@ -143,13 +143,13 @@ export default defineConfig([
     ...baseConfig,
     // Dual-format packages with tsdown-emitted ESM + CJS declarations via oxc.
     entry: {
-      'aria/index': 'src/aria/index.ts',
-      'aria/internal': 'src/aria/internal.ts',
-      'react/index': 'src/react/index.ts',
-      'react/pure': 'src/react/pure.ts',
-      'react/dont-cleanup-after-each': 'src/react/dont-cleanup-after-each.ts',
+      "aria/index": "src/aria/index.ts",
+      "aria/internal": "src/aria/internal.ts",
+      "react/index": "src/react/index.ts",
+      "react/pure": "src/react/pure.ts",
+      "react/dont-cleanup-after-each": "src/react/dont-cleanup-after-each.ts",
     },
-    format: ['esm', 'cjs'],
+    format: ["esm", "cjs"],
     clean: false,
     onSuccess: onGroupSuccess,
   },
@@ -157,14 +157,14 @@ export default defineConfig([
     ...baseConfig,
     // ESM-only environment & register entries with oxc declarations.
     entry: {
-      'register/index': 'src/register/index.ts',
-      'register/pure': 'src/register/pure.ts',
-      'vitest-environment/index': 'src/vitest-environment/index.ts',
-      'vitest-environment/plugin': 'src/vitest-environment/plugin.ts',
-      'vitest-environment/failure-snapshot': 'src/vitest-environment/failure-snapshot.ts',
-      'vitest-environment/jsx-runtime': 'src/vitest-environment/jsx-runtime.ts',
-      'vitest-environment/jsx-dev-runtime': 'src/vitest-environment/jsx-dev-runtime.ts',
-      'vitest-environment/shared-workers': 'src/vitest-environment/shared-workers.ts',
+      "register/index": "src/register/index.ts",
+      "register/pure": "src/register/pure.ts",
+      "vitest-environment/index": "src/vitest-environment/index.ts",
+      "vitest-environment/plugin": "src/vitest-environment/plugin.ts",
+      "vitest-environment/failure-snapshot": "src/vitest-environment/failure-snapshot.ts",
+      "vitest-environment/jsx-runtime": "src/vitest-environment/jsx-runtime.ts",
+      "vitest-environment/jsx-dev-runtime": "src/vitest-environment/jsx-dev-runtime.ts",
+      "vitest-environment/shared-workers": "src/vitest-environment/shared-workers.ts",
     },
     clean: false,
     onSuccess: onGroupSuccess,
@@ -173,15 +173,15 @@ export default defineConfig([
     ...baseConfig,
     // Dual-format packages with hand-maintained upstream-identical typings under types/.
     entry: {
-      'jest-dom/index': 'src/jest-dom/index.ts',
-      'jest-dom/matchers': 'src/jest-dom/matchers.ts',
-      'jest-dom/vitest': 'src/jest-dom/vitest.ts',
-      'jest-dom/jest-globals': 'src/jest-dom/jest-globals.ts',
-      'testing-library/index': 'src/testing-library/index.ts',
-      'testing-library/agent': 'src/testing-library/agent.ts',
-      'user-event/index': 'src/user-event/index.ts',
+      "jest-dom/index": "src/jest-dom/index.ts",
+      "jest-dom/matchers": "src/jest-dom/matchers.ts",
+      "jest-dom/vitest": "src/jest-dom/vitest.ts",
+      "jest-dom/jest-globals": "src/jest-dom/jest-globals.ts",
+      "testing-library/index": "src/testing-library/index.ts",
+      "testing-library/agent": "src/testing-library/agent.ts",
+      "user-event/index": "src/user-event/index.ts",
     },
-    format: ['esm', 'cjs'],
+    format: ["esm", "cjs"],
     dts: false,
     clean: false,
     onSuccess: onGroupSuccess,

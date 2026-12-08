@@ -18,8 +18,8 @@
  *       https://webidl.spec.whatwg.org/#es-attributes)
  * Owner: dom-core.
  */
-import { expect, test } from 'vitest';
-import { differential } from './engines.ts';
+import { expect, test } from "vitest";
+import { differential } from "./engines.ts";
 
 // DOMPurify's utils.ts lookupGetter (Apache-2.0 / MPL-2.0), trimmed.
 function lookupGetter(object: object | null, prop: string): (node: unknown) => unknown {
@@ -28,7 +28,7 @@ function lookupGetter(object: object | null, prop: string): (node: unknown) => u
     if (desc)
       return desc.get
         ? (n) => desc.get!.call(n)
-        : typeof desc.value === 'function'
+        : typeof desc.value === "function"
           ? (n) => desc.value.call(n)
           : () => null;
     object = Object.getPrototypeOf(object);
@@ -37,35 +37,35 @@ function lookupGetter(object: object | null, prop: string): (node: unknown) => u
 }
 
 const NODE_ATTRIBUTES = [
-  'nodeType',
-  'nodeName',
-  'baseURI',
-  'isConnected',
-  'ownerDocument',
-  'parentNode',
-  'parentElement',
-  'childNodes',
-  'firstChild',
-  'lastChild',
-  'previousSibling',
-  'nextSibling',
-  'nodeValue',
-  'textContent',
+  "nodeType",
+  "nodeName",
+  "baseURI",
+  "isConnected",
+  "ownerDocument",
+  "parentNode",
+  "parentElement",
+  "childNodes",
+  "firstChild",
+  "lastChild",
+  "previousSibling",
+  "nextSibling",
+  "nodeValue",
+  "textContent",
 ];
 
-differential('Node.prototype attribute accessors (DOMPurify lookupGetter)', (make) => {
+differential("Node.prototype attribute accessors (DOMPurify lookupGetter)", (make) => {
   test("nodeName read through Node.prototype's accessor", () => {
     const window = make();
-    const el = window.document.createElement('div');
-    const getNodeName = lookupGetter(window.Node.prototype, 'nodeName');
-    expect(getNodeName(el)).toBe('DIV');
-    expect(getNodeName(window.document.createTextNode('x'))).toBe('#text');
+    const el = window.document.createElement("div");
+    const getNodeName = lookupGetter(window.Node.prototype, "nodeName");
+    expect(getNodeName(el)).toBe("DIV");
+    expect(getNodeName(window.document.createTextNode("x"))).toBe("#text");
   });
 
-  test('every Node attribute is an accessor on Node.prototype', () => {
+  test("every Node attribute is an accessor on Node.prototype", () => {
     const window = make();
     const missing = NODE_ATTRIBUTES.filter(
-      (name) => typeof Object.getOwnPropertyDescriptor(window.Node.prototype, name)?.get !== 'function',
+      (name) => typeof Object.getOwnPropertyDescriptor(window.Node.prototype, name)?.get !== "function",
     );
     expect(missing).toEqual([]);
   });

@@ -1,14 +1,14 @@
 // Ported from @testing-library/react@16.3.3
 // https://github.com/testing-library/react-testing-library/blob/v16.3.3/src/__tests__/renderHook.js
 // React 18-gated tests are dropped.
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, test, vi } from 'vitest';
-import React, { useEffect } from 'react';
-import { cleanup, configure, renderHook, type Config } from '@ctrl/dom/react/pure';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, test, vi } from "vitest";
+import React, { useEffect } from "react";
+import { cleanup, configure, renderHook, type Config } from "@ctrl/dom/react/pure";
 
 // Port teardown: the pure entry point leaves cleanup to the caller.
 afterEach(cleanup);
 
-test('gives committed result', () => {
+test("gives committed result", () => {
   const { result } = renderHook(() => {
     const [state, setState] = React.useState(1);
 
@@ -22,34 +22,34 @@ test('gives committed result', () => {
   expect(result.current).toEqual([2, expect.any(Function)]);
 });
 
-test('allows rerendering', () => {
+test("allows rerendering", () => {
   const { result, rerender } = renderHook(
     ({ branch }: { branch: string }) => {
-      const [left, setLeft] = React.useState('left');
-      const [right, setRight] = React.useState('right');
+      const [left, setLeft] = React.useState("left");
+      const [right, setRight] = React.useState("right");
 
       switch (branch) {
-        case 'left':
+        case "left":
           return [left, setLeft];
-        case 'right':
+        case "right":
           return [right, setRight];
 
         default:
-          throw new Error('No Props passed. This is a bug in the implementation');
+          throw new Error("No Props passed. This is a bug in the implementation");
       }
     },
-    { initialProps: { branch: 'left' } },
+    { initialProps: { branch: "left" } },
   );
 
-  expect(result.current).toEqual(['left', expect.any(Function)]);
+  expect(result.current).toEqual(["left", expect.any(Function)]);
 
-  rerender({ branch: 'right' });
+  rerender({ branch: "right" });
 
-  expect(result.current).toEqual(['right', expect.any(Function)]);
+  expect(result.current).toEqual(["right", expect.any(Function)]);
 });
 
-test('allows wrapper components', async () => {
-  const Context = React.createContext('default');
+test("allows wrapper components", async () => {
+  const Context = React.createContext("default");
   function Wrapper({ children }: { children: React.ReactNode }) {
     return <Context.Provider value="provided">{children}</Context.Provider>;
   }
@@ -62,11 +62,11 @@ test('allows wrapper components', async () => {
     },
   );
 
-  expect(result.current).toEqual('provided');
+  expect(result.current).toEqual("provided");
 });
 
-test('legacyRoot throws', () => {
-  const Context = React.createContext('default');
+test("legacyRoot throws", () => {
+  const Context = React.createContext("default");
   function Wrapper({ children }: { children: React.ReactNode }) {
     return <Context.Provider value="provided">{children}</Context.Provider>;
   }
@@ -85,7 +85,7 @@ test('legacyRoot throws', () => {
   );
 });
 
-describe('reactStrictMode', () => {
+describe("reactStrictMode", () => {
   let originalConfig: Config;
   beforeEach(() => {
     // Grab the existing configuration so we can restore
@@ -101,7 +101,7 @@ describe('reactStrictMode', () => {
     configure(originalConfig);
   });
 
-  test('reactStrictMode in renderOptions has precedence over config when rendering', () => {
+  test("reactStrictMode in renderOptions has precedence over config when rendering", () => {
     const hookMountEffect = vi.fn();
     configure({ reactStrictMode: false });
 

@@ -15,9 +15,9 @@
  * shows after particular mutation sequences, so this replays seeded random sequences on both
  * implementations and compares every range and the selection after each step.
  */
-import { describe, expect, onTestFinished, test } from 'vitest';
-import { JSDOM } from 'jsdom';
-import { createWindow } from '@ctrl/dom';
+import { describe, expect, onTestFinished, test } from "vitest";
+import { JSDOM } from "jsdom";
+import { createWindow } from "@ctrl/dom";
 
 /** mulberry32: a seeded PRNG whose every output bit is usable (an LCG's low bits cycle). */
 function mulberry32(seed: number): (n: number) => number {
@@ -32,7 +32,7 @@ function mulberry32(seed: number): (n: number) => number {
 }
 
 const MARKUP =
-  '<div><p>aaaa<b>bbbb</b>cccc</p><p>dddd<i>eeee</i></p><ul><li>1111</li><li>2222</li><li>3333</li></ul></div><section><span>xxxx</span>yyyy</section>';
+  "<div><p>aaaa<b>bbbb</b>cccc</p><p>dddd<i>eeee</i></p><ul><li>1111</li><li>2222</li><li>3333</li></ul></div><section><span>xxxx</span>yyyy</section>";
 
 type Op = [kind: number, a: number, b: number, c: number];
 
@@ -50,7 +50,7 @@ function ops(seed: number, count: number, kinds = TREE_OPS): Op[] {
 /** Runs `ops` and returns one line per step: every range and the selection, with stable node IDs. */
 function replay(win: any, steps: Op[]): string[] {
   const d = win.document;
-  const root = d.createElement('div');
+  const root = d.createElement("div");
   root.innerHTML = MARKUP;
   d.body.replaceChildren(root);
   win.getSelection().removeAllRanges();
@@ -62,15 +62,15 @@ function replay(win: any, steps: Op[]): string[] {
   walk(root);
   // Keep observation IDs separate from the pool of nodes the generator can pick.
   const ids = new Map<unknown, string>([
-    [d, 'document'],
-    [d.documentElement, 'html'],
-    [d.head, 'head'],
-    [d.body, 'body'],
-    [d.doctype, 'doctype'],
+    [d, "document"],
+    [d.documentElement, "html"],
+    [d.head, "head"],
+    [d.body, "body"],
+    [d.doctype, "doctype"],
     ...nodes.map((node, i): [unknown, string] => [node, `initial-${i}`]),
   ]);
   const at = (node: any): string => {
-    if (node === null) return 'null';
+    if (node === null) return "null";
     const id = ids.get(node);
     if (id === undefined)
       throw new Error(
@@ -91,7 +91,7 @@ function replay(win: any, steps: Op[]): string[] {
   for (const [step, [op, a, b, c]] of steps.entries()) {
     const x = nodes[a % nodes.length];
     const y = nodes[b % nodes.length];
-    let line = '';
+    let line = "";
     try {
       switch (op) {
         case 0: {
@@ -110,7 +110,7 @@ function replay(win: any, steps: Op[]): string[] {
           y.insertBefore(x, y.childNodes[c % (y.childNodes.length + 1)] ?? null);
           break;
         case 4:
-          if (x.nodeType === 3) x.data = 'zz' + c;
+          if (x.nodeType === 3) x.data = "zz" + c;
           break;
         case 5:
           if (x.nodeType === 3 && x.data.length > 1) {
@@ -138,11 +138,11 @@ function replay(win: any, steps: Op[]): string[] {
         case 8:
           // Not normalize(): jsdom's only moves ranges that reference the merged node itself
           // (it skips steps 6.3-6.4); see the normalize test below.
-          if (x.nodeType === 3) x.insertData(Math.min(c, x.data.length), 'ins');
+          if (x.nodeType === 3) x.insertData(Math.min(c, x.data.length), "ins");
           break;
         case 9:
           if (x.nodeType === 1) {
-            x.textContent = 't' + c;
+            x.textContent = "t" + c;
             ids.set(x.firstChild, `replacement-text-${step}`);
           }
           break;
@@ -156,7 +156,7 @@ function replay(win: any, steps: Op[]): string[] {
           if (ranges.length !== 0) {
             const range = ranges[c % ranges.length];
             const start = range.startContainer;
-            const inserted = d.createTextNode('n' + c);
+            const inserted = d.createTextNode("n" + c);
             ids.set(inserted, `inserted-text-${step}`);
             range.insertNode(inserted);
             if (start.nodeType === 3 && inserted.nextSibling !== null)
@@ -205,7 +205,7 @@ function replay(win: any, steps: Op[]): string[] {
     const sel = win.getSelection();
     line += ranges
       .map((r) => `${at(r.startContainer)}:${r.startOffset}-${at(r.endContainer)}:${r.endOffset}`)
-      .join(',');
+      .join(",");
     line += ` | ${at(sel.anchorNode)}:${sel.anchorOffset}-${at(sel.focusNode)}:${sel.focusOffset}`;
     line += ` ${sel.rangeCount} ${sel.type}`;
     log.push(line);
@@ -213,11 +213,11 @@ function replay(win: any, steps: Op[]): string[] {
   return log;
 }
 
-describe('live ranges under mutation — https://dom.spec.whatwg.org/#concept-live-range', () => {
-  test('boundary points and the selection match jsdom after every step of 100 random 120-step sequences', () => {
+describe("live ranges under mutation — https://dom.spec.whatwg.org/#concept-live-range", () => {
+  test("boundary points and the selection match jsdom after every step of 100 random 120-step sequences", () => {
     const ours = createWindow();
     onTestFinished(() => ours.close());
-    const jsdom = new JSDOM('<!doctype html><body></body>').window;
+    const jsdom = new JSDOM("<!doctype html><body></body>").window;
     onTestFinished(() => jsdom.close());
     expect.assertions(100);
     for (let seed = 1; seed <= 100; seed++) {
@@ -234,10 +234,10 @@ describe('live ranges under mutation — https://dom.spec.whatwg.org/#concept-li
   // while nobody else has it, and hand that range out with getRangeAt() at random points: a range
   // moved in place has to take its boundary marks along (or a later removal misses it), and one
   // that was handed out must not move with the selection any more.
-  test('with the selection collapsing, extending, selecting and handing out its range between the mutations: 150 random 120-step sequences match jsdom', () => {
+  test("with the selection collapsing, extending, selecting and handing out its range between the mutations: 150 random 120-step sequences match jsdom", () => {
     const ours = createWindow();
     onTestFinished(() => ours.close());
-    const jsdom = new JSDOM('<!doctype html><body></body>').window;
+    const jsdom = new JSDOM("<!doctype html><body></body>").window;
     onTestFinished(() => jsdom.close());
     expect.assertions(150);
     for (let seed = 1001; seed <= 1150; seed++) {
@@ -257,19 +257,19 @@ describe("remove steps 4-7 after the boundary's subtree was inserted — https:/
   // fragment's children, removes them first, which moves the boundary out to the old parent).
   // Each way of inserting one:
   const inserts: [string, (d: any, node: any, into: any) => void][] = [
-    ['appendChild', (_d, node, into) => into.appendChild(node)],
-    ['insertBefore', (_d, node, into) => into.insertBefore(node, into.firstChild)],
-    ['replaceChildren', (_d, node, into) => into.replaceChildren(node)],
+    ["appendChild", (_d, node, into) => into.appendChild(node)],
+    ["insertBefore", (_d, node, into) => into.insertBefore(node, into.firstChild)],
+    ["replaceChildren", (_d, node, into) => into.replaceChildren(node)],
   ];
   for (const [how, insert] of inserts) {
     test(`a range set in a detached subtree inserted by ${how} follows the removal of its new ancestor`, () => {
       const w = createWindow();
       const d = w.document as any;
-      d.body.innerHTML = '<section><div id=b></div></section>';
-      const b = d.getElementById('b');
+      d.body.innerHTML = "<section><div id=b></div></section>";
+      const b = d.getElementById("b");
       const section = b.parentNode;
-      const span = d.createElement('span');
-      span.innerHTML = '<i>hello</i>';
+      const span = d.createElement("span");
+      span.innerHTML = "<i>hello</i>";
       const r = d.createRange();
       r.setStart(span.firstChild.firstChild, 2);
       insert(d, span, b);
@@ -281,13 +281,13 @@ describe("remove steps 4-7 after the boundary's subtree was inserted — https:/
   }
 });
 
-describe('normalize() — https://dom.spec.whatwg.org/#dom-node-normalize', () => {
-  test('step 6: ranges in or between the merged Text nodes move into the first one', () => {
+describe("normalize() — https://dom.spec.whatwg.org/#dom-node-normalize", () => {
+  test("step 6: ranges in or between the merged Text nodes move into the first one", () => {
     const w = createWindow();
     const d = w.document;
-    const p = d.createElement('p');
+    const p = d.createElement("p");
     d.body!.append(p);
-    p.append('ab', 'cd', 'ef');
+    p.append("ab", "cd", "ef");
     const inMerged = d.createRange();
     inMerged.setStart(p.childNodes[1]!, 1);
     // Step 6.3: start node is currentNode's parent and start offset is currentNode's index.

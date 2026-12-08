@@ -25,16 +25,16 @@
  * behavior is the browser's.
  * Owner: window (timers / not-implemented reporting).
  */
-import { expect, test } from 'vitest';
-import { differential } from './engines.ts';
+import { expect, test } from "vitest";
+import { differential } from "./engines.ts";
 
 differential(
-  'setTimeout taken from a removed iframe and bound to the page global (rrweb getImplementation)',
+  "setTimeout taken from a removed iframe and bound to the page global (rrweb getImplementation)",
   (make) => {
-    test('the callback never runs once the sandbox iframe is removed', async () => {
+    test("the callback never runs once the sandbox iframe is removed", async () => {
       const window = make();
       const { document } = window;
-      const sandbox = document.createElement('iframe');
+      const sandbox = document.createElement("iframe");
       sandbox.hidden = true;
       document.head.appendChild(sandbox);
       const sandboxSetTimeout = sandbox.contentWindow.setTimeout.bind(window);

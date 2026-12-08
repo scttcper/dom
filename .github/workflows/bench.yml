@@ -10,13 +10,13 @@ name: Benchmarks
 on:
   pull_request:
     paths:
-      - 'packages/**'
-      - 'bench/**'
-      - 'scripts/**' # the build the startup rows load
-      - 'tsdown.base.ts'
-      - 'tsconfig.build.json'
-      - 'package.json'
-      - 'pnpm-lock.yaml'
+      - "packages/**"
+      - "bench/**"
+      - "scripts/**" # the build the startup rows load
+      - "tsdown.base.ts"
+      - "tsconfig.build.json"
+      - "package.json"
+      - "pnpm-lock.yaml"
   workflow_dispatch:
     inputs:
       base:

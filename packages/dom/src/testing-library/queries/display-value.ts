@@ -9,11 +9,11 @@ import {
   optionSelected,
   T,
   type NodeImpl,
-} from '@ctrl/dom/internal';
-import { wrapAllByQueryWithSuggestion, buildQueries, type GetErrorFunction } from '../query-helpers.ts';
-import { checkContainerType, implOf, NO_OPTIONS } from '../helpers.ts';
-import { resolveNormalizer, textMatcher, type Matcher, type MatcherOptions } from '../matches.ts';
-import { getNodeTextImpl } from '../get-node-text.ts';
+} from "@ctrl/dom/internal";
+import { wrapAllByQueryWithSuggestion, buildQueries, type GetErrorFunction } from "../query-helpers.ts";
+import { checkContainerType, implOf, NO_OPTIONS } from "../helpers.ts";
+import { resolveNormalizer, textMatcher, type Matcher, type MatcherOptions } from "../matches.ts";
+import { getNodeTextImpl } from "../get-node-text.ts";
 
 function queryAllByDisplayValue(
   container: any,
@@ -28,7 +28,7 @@ function queryAllByDisplayValue(
   for (let n = firstElementChild(root); n !== null; n = nextElementInTree(n, root)) {
     // `querySelectorAll('input,textarea,select')`
     const name = n.name;
-    if (name !== 'input' && name !== 'textarea' && name !== 'select') continue;
+    if (name !== "input" && name !== "textarea" && name !== "select") continue;
     const node = n.node as any;
     if (n.tag === T.select && n.ns === HTML_NS) {
       // `Array.from(select.options).filter(o => o.selected)`
@@ -59,7 +59,7 @@ const getMissingError: GetErrorFunction<[unknown]> = (c, value) =>
 const queryAllByDisplayValueWithSuggestions = wrapAllByQueryWithSuggestion(
   queryAllByDisplayValue,
   queryAllByDisplayValue.name,
-  'queryAll',
+  "queryAll",
 );
 
 const [queryByDisplayValue, getAllByDisplayValue, getByDisplayValue, findAllByDisplayValue, findByDisplayValue] =

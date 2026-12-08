@@ -9,7 +9,7 @@
 // serialize the colors nested in them the same way. Differentially matched against jsdom
 // (@asamuzakjp/css-color), which is what Sentry's / most suites' expectations were written on.
 
-import { COMP_SPACE, type Comp, formatNumber, splitComponents } from './values.ts';
+import { COMP_SPACE, type Comp, formatNumber, splitComponents } from "./values.ts";
 import {
   TK_COMMA,
   TK_DELIM,
@@ -19,7 +19,7 @@ import {
   TK_IDENT,
   TK_NUMBER,
   TK_PERCENTAGE,
-} from './tokenizer.ts';
+} from "./tokenizer.ts";
 
 /** https://drafts.csswg.org/css-color-4/#named-colors — packed 0xRRGGBB. */
 const NAMED: Record<string, number> = {
@@ -197,23 +197,23 @@ const SYSTEM: Record<string, number> = {
 };
 
 const OTHER_COLOR_FUNCTIONS = new Set([
-  'lab',
-  'lch',
-  'oklab',
-  'oklch',
-  'color',
-  'color-mix',
-  'light-dark',
-  'device-cmyk',
-  'contrast-color',
+  "lab",
+  "lch",
+  "oklab",
+  "oklch",
+  "color",
+  "color-mix",
+  "light-dark",
+  "device-cmyk",
+  "contrast-color",
 ]);
 
 export function isNamedColor(lowerName: string): boolean {
   return (
     NAMED[lowerName] !== undefined ||
     SYSTEM[lowerName] !== undefined ||
-    lowerName === 'transparent' ||
-    lowerName === 'currentcolor'
+    lowerName === "transparent" ||
+    lowerName === "currentcolor"
   );
 }
 
@@ -283,16 +283,16 @@ export function parseHex(hex: string): RGBA | null {
  */
 function splitArgs(inner: string): string[] | null {
   const s = inner.trim();
-  if (s.indexOf(',') !== -1) {
-    const parts = s.split(',').map((p) => p.trim());
-    for (const p of parts) if (p === '' || /\s/.test(p)) return null;
+  if (s.indexOf(",") !== -1) {
+    const parts = s.split(",").map((p) => p.trim());
+    for (const p of parts) if (p === "" || /\s/.test(p)) return null;
     return parts;
   }
-  const slash = s.indexOf('/');
+  const slash = s.indexOf("/");
   const main = (slash === -1 ? s : s.slice(0, slash)).trim().split(/\s+/);
   if (slash !== -1) {
     const alpha = s.slice(slash + 1).trim();
-    if (alpha === '' || /\s/.test(alpha)) return null;
+    if (alpha === "" || /\s/.test(alpha)) return null;
     main.push(alpha);
   }
   return main;
@@ -301,12 +301,12 @@ function splitArgs(inner: string): string[] | null {
 const NUM_RE = /^([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)(%|deg|grad|rad|turn)?$/i;
 
 function parseChannel(s: string, percentScale: number): number | null {
-  if (s.toLowerCase() === 'none') return 0;
+  if (s.toLowerCase() === "none") return 0;
   const m = NUM_RE.exec(s);
   if (m === null) return null;
   const v = Number(m[1]);
   if (m[2] === undefined) return v;
-  if (m[2] === '%') return (v / 100) * percentScale;
+  if (m[2] === "%") return (v / 100) * percentScale;
   return null;
 }
 
@@ -317,15 +317,15 @@ function parseAlpha(s: string | undefined): number | null {
 }
 
 function parseHue(s: string): number | null {
-  if (s.toLowerCase() === 'none') return 0;
+  if (s.toLowerCase() === "none") return 0;
   const m = NUM_RE.exec(s);
   if (m === null) return null;
   const v = Number(m[1]);
   const unit = m[2]?.toLowerCase();
-  if (unit === undefined || unit === 'deg') return v;
-  if (unit === 'grad') return (v * 360) / 400;
-  if (unit === 'rad') return (v * 180) / Math.PI;
-  if (unit === 'turn') return v * 360;
+  if (unit === undefined || unit === "deg") return v;
+  if (unit === "grad") return (v * 360) / 400;
+  if (unit === "rad") return (v * 180) / Math.PI;
+  if (unit === "turn") return v * 360;
   return null;
 }
 
@@ -361,7 +361,7 @@ export function parseColorFunction(name: string, inner: string): RGBA | null {
   const args = splitArgs(inner);
   if (args === null) return null;
   if (args.length !== 3 && args.length !== 4) return null;
-  if (name === 'rgb' || name === 'rgba') {
+  if (name === "rgb" || name === "rgba") {
     const r = parseChannel(args[0], 255);
     const g = parseChannel(args[1], 255);
     const b = parseChannel(args[2], 255);
@@ -369,16 +369,16 @@ export function parseColorFunction(name: string, inner: string): RGBA | null {
     if (r === null || g === null || b === null || a === null) return null;
     return new RGBA(r, g, b, a);
   }
-  if (name === 'hsl' || name === 'hsla' || name === 'hwb') {
+  if (name === "hsl" || name === "hsla" || name === "hwb") {
     const h = parseHue(args[0]);
     const s = parseChannel(args[1], 1);
     const l = parseChannel(args[2], 1);
     const a = parseAlpha(args[3]);
     if (h === null || s === null || l === null || a === null) return null;
     // Unitless saturation/lightness are only valid in modern syntax (treated as percentages).
-    const s1 = args[1].endsWith('%') ? s : s / 100;
-    const l1 = args[2].endsWith('%') ? l : l / 100;
-    const [r, g, b] = name === 'hwb' ? hwbToRgb(h, s1, l1) : hslToRgb(h, s1, l1);
+    const s1 = args[1].endsWith("%") ? s : s / 100;
+    const l1 = args[2].endsWith("%") ? l : l / 100;
+    const [r, g, b] = name === "hwb" ? hwbToRgb(h, s1, l1) : hslToRgb(h, s1, l1);
     return new RGBA(r, g, b, a);
   }
   return null;
@@ -390,18 +390,18 @@ export function parseColorFunction(name: string, inner: string): RGBA | null {
  */
 export function normalizeColor(text: string): string | null {
   const s = text.trim();
-  if (s === '') return null;
+  if (s === "") return null;
   const c0 = s.charCodeAt(0);
   if (c0 === 0x23) {
     const rgba = parseHex(s.slice(1));
     return rgba === null ? null : serializeRGBA(rgba);
   }
-  const paren = s.indexOf('(');
+  const paren = s.indexOf("(");
   if (paren === -1) {
     const lower = s.toLowerCase();
     return isNamedColor(lower) ? lower : null;
   }
-  if (!s.endsWith(')')) return null;
+  if (!s.endsWith(")")) return null;
   const name = s.slice(0, paren).toLowerCase();
   const inner = s.slice(paren + 1, -1);
   if (RELATIVE_RE.test(inner) && (LEGACY_FUNCTIONS.has(name) || CANONICAL_FUNCTIONS.has(name)))
@@ -413,8 +413,8 @@ export function normalizeColor(text: string): string | null {
 
 // --- color functions other than the legacy sRGB ones ----------------------------------------
 
-const LEGACY_FUNCTIONS = new Set(['rgb', 'rgba', 'hsl', 'hsla', 'hwb']);
-const CANONICAL_FUNCTIONS = new Set(['lab', 'lch', 'oklab', 'oklch']);
+const LEGACY_FUNCTIONS = new Set(["rgb", "rgba", "hsl", "hsla", "hwb"]);
+const CANONICAL_FUNCTIONS = new Set(["lab", "lch", "oklab", "oklch"]);
 const RELATIVE_RE = /^\s*from\s/i;
 const MATH_RE =
   /^(calc|min|max|clamp|round|mod|rem|abs|sign|sin|cos|tan|asin|acos|atan|atan2|pow|sqrt|hypot|log|exp)\(/i;
@@ -433,51 +433,51 @@ const PERCENT_REF: Record<string, readonly number[]> = {
 
 /** https://drafts.csswg.org/css-color-4/#predefined — `xyz` is an alias of `xyz-d65`. */
 const PREDEFINED_SPACES = new Set([
-  'srgb',
-  'srgb-linear',
-  'display-p3',
-  'display-p3-linear',
-  'a98-rgb',
-  'prophoto-rgb',
-  'rec2020',
-  'xyz',
-  'xyz-d50',
-  'xyz-d65',
+  "srgb",
+  "srgb-linear",
+  "display-p3",
+  "display-p3-linear",
+  "a98-rgb",
+  "prophoto-rgb",
+  "rec2020",
+  "xyz",
+  "xyz-d50",
+  "xyz-d65",
 ]);
 
 /** https://drafts.csswg.org/css-color-5/#color-mix — <color-interpolation-method> color spaces. */
-const POLAR_SPACES = new Set(['hsl', 'hwb', 'lch', 'oklch']);
+const POLAR_SPACES = new Set(["hsl", "hwb", "lch", "oklch"]);
 const RECTANGULAR_SPACES = new Set([
-  'srgb',
-  'srgb-linear',
-  'display-p3',
-  'display-p3-linear',
-  'a98-rgb',
-  'prophoto-rgb',
-  'rec2020',
-  'lab',
-  'oklab',
-  'xyz',
-  'xyz-d50',
-  'xyz-d65',
+  "srgb",
+  "srgb-linear",
+  "display-p3",
+  "display-p3-linear",
+  "a98-rgb",
+  "prophoto-rgb",
+  "rec2020",
+  "lab",
+  "oklab",
+  "xyz",
+  "xyz-d50",
+  "xyz-d65",
 ]);
-const HUE_METHODS = new Set(['shorter', 'longer', 'increasing', 'decreasing']);
+const HUE_METHODS = new Set(["shorter", "longer", "increasing", "decreasing"]);
 
 /** Rounds to `digits` significant digits and serializes like a CSS <number>. */
 function roundSig(n: number, digits: number): string {
-  if (n === 0) return '0';
+  if (n === 0) return "0";
   return formatNumber(Number(n.toPrecision(digits)));
 }
 
 /** https://drafts.csswg.org/css-color-4/#serializing-alpha-values (non-legacy functions keep 3 decimals) */
 function alphaText(c: Comp): string | null {
-  if (c.type === TK_IDENT) return c.lower === 'none' ? 'none' : null;
+  if (c.type === TK_IDENT) return c.lower === "none" ? "none" : null;
   let a: number;
   if (c.type === TK_NUMBER) a = c.num;
   else if (c.type === TK_PERCENTAGE) a = c.num / 100;
   else return null;
   a = clamp(a, 0, 1);
-  return a === 1 ? '' : formatNumber(Math.round(a * 1000) / 1000);
+  return a === 1 ? "" : formatNumber(Math.round(a * 1000) / 1000);
 }
 
 /** Splits `comps` (spaces dropped) into channel components and an optional alpha after "/". */
@@ -490,7 +490,7 @@ function channelsAndAlpha(comps: Comp[]): [Comp[], Comp | null] | null {
     if (c.type === COMP_SPACE) continue;
     if (c.type === TK_COMMA) return null;
     if (c.type === TK_DELIM) {
-      if (c.value !== '/' || afterSlash) return null;
+      if (c.value !== "/" || afterSlash) return null;
       afterSlash = true;
       continue;
     }
@@ -504,10 +504,10 @@ function channelsAndAlpha(comps: Comp[]): [Comp[], Comp | null] | null {
 }
 
 function withAlpha(body: string, alpha: Comp | null): string | null {
-  if (alpha === null) return body + ')';
+  if (alpha === null) return body + ")";
   const a = alphaText(alpha);
   if (a === null) return null;
-  return a === '' ? body + ')' : body + ' / ' + a + ')';
+  return a === "" ? body + ")" : body + " / " + a + ")";
 }
 
 /**
@@ -521,13 +521,13 @@ function normalizeCanonical(name: string, comps: Comp[]): string | null {
   if (parts === null || parts[0].length !== 3) return null;
   const [channels, alpha] = parts;
   const ref = PERCENT_REF[name];
-  const polar = name === 'lch' || name === 'oklch';
-  const maxL = name === 'lab' || name === 'lch' ? 100 : 1;
-  let body = name + '(';
+  const polar = name === "lch" || name === "oklch";
+  const maxL = name === "lab" || name === "lch" ? 100 : 1;
+  let body = name + "(";
   for (let i = 0; i < 3; i++) {
     const c = channels[i];
     let text: string;
-    if (c.type === TK_IDENT && c.lower === 'none') text = 'none';
+    if (c.type === TK_IDENT && c.lower === "none") text = "none";
     else if (polar && i === 2) {
       let h: number;
       if (c.type === TK_NUMBER) h = c.num;
@@ -538,7 +538,7 @@ function normalizeCanonical(name: string, comps: Comp[]): string | null {
       } else return null;
       // Normalized to [0, 360) after rounding too: 359.99999 serializes as 0, not 360.
       text = roundSig(((h % 360) + 360) % 360, 6);
-      if (text === '360') text = '0';
+      if (text === "360") text = "0";
     } else {
       let v: number;
       if (c.type === TK_NUMBER) v = c.num;
@@ -548,7 +548,7 @@ function normalizeCanonical(name: string, comps: Comp[]): string | null {
       else if (polar && i === 1 && v < 0) v = 0;
       text = roundSig(v, 6);
     }
-    body += (i === 0 ? '' : ' ') + text;
+    body += (i === 0 ? "" : " ") + text;
   }
   return withAlpha(body, alpha);
 }
@@ -562,11 +562,11 @@ function normalizeColorFn(comps: Comp[]): string | null {
   const parts = channelsAndAlpha(comps.slice(i + 1));
   if (parts === null || parts[0].length !== 3) return null;
   const [channels, alpha] = parts;
-  let body = 'color(' + (space.lower === 'xyz' ? 'xyz-d65' : space.lower);
+  let body = "color(" + (space.lower === "xyz" ? "xyz-d65" : space.lower);
   for (const c of channels) {
-    if (c.type === TK_IDENT && c.lower === 'none') body += ' none';
-    else if (c.type === TK_NUMBER) body += ' ' + roundSig(c.num, 5);
-    else if (c.type === TK_PERCENTAGE) body += ' ' + roundSig(c.num / 100, 5);
+    if (c.type === TK_IDENT && c.lower === "none") body += " none";
+    else if (c.type === TK_NUMBER) body += " " + roundSig(c.num, 5);
+    else if (c.type === TK_PERCENTAGE) body += " " + roundSig(c.num / 100, 5);
     else return null;
   }
   return withAlpha(body, alpha);
@@ -599,27 +599,27 @@ function colorComponent(c: Comp): string | null {
  */
 function normalizeColorMix(comps: Comp[]): string | null {
   const args = commaArgs(comps);
-  let methodText = '';
+  let methodText = "";
   let first = 0;
   const method = args[0];
-  if (method.length >= 1 && method[0].type === TK_IDENT && method[0].lower === 'in') {
+  if (method.length >= 1 && method[0].type === TK_IDENT && method[0].lower === "in") {
     if (method.length < 2 || method[1].type !== TK_IDENT) return null;
     // `xyz` is an alias of xyz-d65 and serializes as it (https://drafts.csswg.org/css-color-4/#predefined-xyz).
-    const space = method[1].lower === 'xyz' ? 'xyz-d65' : method[1].lower;
-    let hue = '';
+    const space = method[1].lower === "xyz" ? "xyz-d65" : method[1].lower;
+    let hue = "";
     if (POLAR_SPACES.has(space)) {
       if (method.length === 4) {
         if (
           method[2].type !== TK_IDENT ||
           !HUE_METHODS.has(method[2].lower) ||
           method[3].type !== TK_IDENT ||
-          method[3].lower !== 'hue'
+          method[3].lower !== "hue"
         )
           return null;
-        if (method[2].lower !== 'shorter') hue = ' ' + method[2].lower + ' hue';
+        if (method[2].lower !== "shorter") hue = " " + method[2].lower + " hue";
       } else if (method.length !== 2) return null;
     } else if (!RECTANGULAR_SPACES.has(space) || method.length !== 2) return null;
-    if (space !== 'oklab' || hue !== '') methodText = 'in ' + space + hue + ', ';
+    if (space !== "oklab" || hue !== "") methodText = "in " + space + hue + ", ";
     first = 1;
   }
   const n = args.length - first;
@@ -650,15 +650,15 @@ function normalizeColorMix(comps: Comp[]): string | null {
     colors.push(color);
     percents.push(pct);
   }
-  const anyCalc = percents.some((p) => typeof p === 'string');
+  const anyCalc = percents.some((p) => typeof p === "string");
   let sum = 0;
   let omitted = 0;
   for (const p of percents) {
-    if (typeof p === 'number') sum += p;
+    if (typeof p === "number") sum += p;
     else if (p === null) omitted++;
   }
   const fill = omitted === 0 || anyCalc ? null : Math.max(0, (100 - sum) / omitted);
-  const effective = percents.map((p) => (typeof p === 'number' ? p : p === null ? fill : null));
+  const effective = percents.map((p) => (typeof p === "number" ? p : p === null ? fill : null));
   const allEqual =
     effective.every((e) => e !== null) &&
     effective.every((e) => Math.abs(e! - effective[0]!) < 1e-9) &&
@@ -668,13 +668,13 @@ function normalizeColorMix(comps: Comp[]): string | null {
     const p = percents[k];
     let text = colors[k];
     if (!allEqual) {
-      if (typeof p === 'string') text += ' ' + p;
-      else if (typeof p === 'number') text += ' ' + roundSig(p, 6) + '%';
-      else if (fill !== null) text += ' ' + roundSig(fill, 6) + '%';
+      if (typeof p === "string") text += " " + p;
+      else if (typeof p === "number") text += " " + roundSig(p, 6) + "%";
+      else if (fill !== null) text += " " + roundSig(fill, 6) + "%";
     }
     out.push(text);
   }
-  return 'color-mix(' + methodText + out.join(', ') + ')';
+  return "color-mix(" + methodText + out.join(", ") + ")";
 }
 
 /** https://drafts.csswg.org/css-color-5/#light-dark — both colors serialized. */
@@ -683,7 +683,7 @@ function normalizeLightDark(comps: Comp[]): string | null {
   if (args.length !== 2 || args[0].length !== 1 || args[1].length !== 1) return null;
   const light = colorComponent(args[0][0]);
   const dark = colorComponent(args[1][0]);
-  return light === null || dark === null ? null : 'light-dark(' + light + ', ' + dark + ')';
+  return light === null || dark === null ? null : "light-dark(" + light + ", " + dark + ")";
 }
 
 /**
@@ -694,22 +694,22 @@ function normalizeLightDark(comps: Comp[]): string | null {
 function normalizeRelativeColor(name: string, inner: string): string | null {
   const comps = splitComponents(inner);
   if (comps === null) return null;
-  let out = (name === 'rgba' ? 'rgb' : name === 'hsla' ? 'hsl' : name) + '(from';
+  let out = (name === "rgba" ? "rgb" : name === "hsla" ? "hsl" : name) + "(from";
   let sawOrigin = false;
   for (let i = 0; i < comps.length; i++) {
     const c = comps[i];
     if (c.type === COMP_SPACE) continue;
-    if (i === 0 || (c.type === TK_IDENT && c.lower === 'from' && !sawOrigin && out.endsWith('(from'))) continue;
+    if (i === 0 || (c.type === TK_IDENT && c.lower === "from" && !sawOrigin && out.endsWith("(from"))) continue;
     if (!sawOrigin) {
       const origin = colorComponent(c);
       if (origin === null) return null;
-      out += ' ' + origin;
+      out += " " + origin;
       sawOrigin = true;
       continue;
     }
-    out += ' ' + (c.type === TK_IDENT ? c.lower : c.text);
+    out += " " + (c.type === TK_IDENT ? c.lower : c.text);
   }
-  return sawOrigin ? out + ')' : null;
+  return sawOrigin ? out + ")" : null;
 }
 
 /** lab()/lch()/oklab()/oklch()/color()/color-mix()/light-dark() and the rest of OTHER_COLOR_FUNCTIONS. */
@@ -719,16 +719,16 @@ function normalizeOtherColorFunction(name: string, inner: string, source: string
   // Channel math (calc() & co.) needs a resolver we do not have: keep the author's text.
   for (const c of comps) if (c.type === TK_FUNCTION && MATH_RE.test(c.text)) return name + source.slice(name.length);
   switch (name) {
-    case 'lab':
-    case 'lch':
-    case 'oklab':
-    case 'oklch':
+    case "lab":
+    case "lch":
+    case "oklab":
+    case "oklch":
       return normalizeCanonical(name, comps);
-    case 'color':
+    case "color":
       return normalizeColorFn(comps);
-    case 'color-mix':
+    case "color-mix":
       return normalizeColorMix(comps);
-    case 'light-dark':
+    case "light-dark":
       return normalizeLightDark(comps);
     default:
       return name + source.slice(name.length);
@@ -743,16 +743,16 @@ function normalizeOtherColorFunction(name: string, inner: string, source: string
 export function computeColor(specified: string, currentColor: string): string {
   const s = specified.trim();
   const lower = s.toLowerCase();
-  if (lower === 'currentcolor') return currentColor;
-  if (lower === 'transparent') return 'rgba(0, 0, 0, 0)';
+  if (lower === "currentcolor") return currentColor;
+  if (lower === "transparent") return "rgba(0, 0, 0, 0)";
   const named = NAMED[lower] ?? SYSTEM[lower];
   if (named !== undefined) return serializeRGBA(fromPacked(named, 1));
   if (s.charCodeAt(0) === 0x23) {
     const rgba = parseHex(s.slice(1));
     return rgba === null ? s : serializeRGBA(rgba);
   }
-  const paren = s.indexOf('(');
-  if (paren !== -1 && s.endsWith(')')) {
+  const paren = s.indexOf("(");
+  if (paren !== -1 && s.endsWith(")")) {
     const rgba = parseColorFunction(s.slice(0, paren).toLowerCase(), s.slice(paren + 1, -1));
     if (rgba !== null) return serializeRGBA(rgba);
   }
@@ -768,22 +768,22 @@ function canonicalKey(c: RGBA): string {
  * Used by `@ctrl/dom/jest-dom` `toHaveStyle` to compare equivalent color serializations.
  */
 export function canonicalColor(text: unknown): string | null {
-  if (typeof text !== 'string') return null;
+  if (typeof text !== "string") return null;
   const s = text.trim().toLowerCase();
-  if (s === '') return null;
-  if (s === 'transparent') return '0,0,0,0';
+  if (s === "") return null;
+  if (s === "transparent") return "0,0,0,0";
   if (s.charCodeAt(0) === 0x23) {
     const rgba = parseHex(s.slice(1));
     return rgba === null ? null : canonicalKey(rgba);
   }
-  const paren = s.indexOf('(');
+  const paren = s.indexOf("(");
   if (paren === -1) {
     const packed = NAMED[s];
     return packed === undefined ? null : canonicalKey(fromPacked(packed, 1));
   }
-  if (!s.endsWith(')')) return null;
+  if (!s.endsWith(")")) return null;
   const name = s.slice(0, paren);
-  if (name !== 'rgb' && name !== 'rgba' && name !== 'hsl' && name !== 'hsla') return null;
+  if (name !== "rgb" && name !== "rgba" && name !== "hsl" && name !== "hsla") return null;
   const rgba = parseColorFunction(name, s.slice(paren + 1, -1));
   return rgba === null ? null : canonicalKey(rgba);
 }

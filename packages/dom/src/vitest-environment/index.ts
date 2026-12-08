@@ -14,13 +14,13 @@
 // it (cancelling its pending animation frames, idle callbacks and tasks) and restores every
 // global it replaced. React's IS_REACT_ACT_ENVIRONMENT is left to the testing library.
 
-import { fileURLToPath } from 'node:url';
-import { constants as vmConstants, createContext, type Context } from 'node:vm';
-import type { Environment } from 'vitest/runtime';
-import type { CompatProfile, WindowOptions } from '@ctrl/dom';
+import { fileURLToPath } from "node:url";
+import { constants as vmConstants, createContext, type Context } from "node:vm";
+import type { Environment } from "vitest/runtime";
+import type { CompatProfile, WindowOptions } from "@ctrl/dom";
 
-type Dom = typeof import('@ctrl/dom');
-type Internal = typeof import('@ctrl/dom/internal');
+type Dom = typeof import("@ctrl/dom");
+type Internal = typeof import("@ctrl/dom/internal");
 
 let dom: Dom | null = null;
 let internal: Internal | null = null;
@@ -37,10 +37,10 @@ let internal: Internal | null = null;
  */
 async function load(): Promise<void> {
   if (dom !== null) return;
-  [dom, internal] = await Promise.all([import('@ctrl/dom'), import('@ctrl/dom/internal')]);
+  [dom, internal] = await Promise.all([import("@ctrl/dom"), import("@ctrl/dom/internal")]);
 }
 
-export interface CtrlDomEnvironmentOptions extends Omit<WindowOptions, 'shareStorageWith'> {
+export interface CtrlDomEnvironmentOptions extends Omit<WindowOptions, "shareStorageWith"> {
   /**
    * Skip idle time (default true): timers live on a virtual clock that jumps to the next timer
    * whenever the event loop has nothing else to do (no pending immediates, no I/O), with Date and
@@ -58,60 +58,60 @@ export interface CtrlDomEnvironmentOptions extends Omit<WindowOptions, 'shareSto
 }
 
 /** Same default URL as Vitest's jsdom and happy-dom environments. */
-const DEFAULT_URL = 'http://localhost:3000/';
+const DEFAULT_URL = "http://localhost:3000/";
 
 /** The environment by path, as the ctrlDom() plugin configures it. */
 const SELF = fileURLToPath(import.meta.url);
 
 /** This environment's options out of Vitest's `environmentOptions` (see the header). */
 function ownOptions(options: Record<string, unknown> | undefined): CtrlDomEnvironmentOptions {
-  return (options?.['ctrl-dom'] ?? options?.ctrlDom ?? options?.[SELF] ?? {}) as CtrlDomEnvironmentOptions;
+  return (options?.["ctrl-dom"] ?? options?.ctrlDom ?? options?.[SELF] ?? {}) as CtrlDomEnvironmentOptions;
 }
 
 function windowOptions(options: Record<string, unknown>): WindowOptions {
   const { timeSkip: _timeSkip, ...rest } = ownOptions(options);
-  return { ...rest, compat: rest.compat ?? 'jsdom-30', url: rest.url ?? DEFAULT_URL };
+  return { ...rest, compat: rest.compat ?? "jsdom-30", url: rest.url ?? DEFAULT_URL };
 }
 
 // Host globals a fresh vm context needs (the window itself supplies the DOM).
 const VM_HOST_GLOBALS = [
-  'setTimeout',
-  'clearTimeout',
-  'setInterval',
-  'clearInterval',
-  'queueMicrotask',
-  'structuredClone',
-  'atob',
-  'btoa',
-  'fetch',
-  'crypto',
-  'performance',
-  'URL',
-  'URLSearchParams',
-  'AbortController',
-  'AbortSignal',
-  'Blob',
-  'File',
-  'TextEncoder',
-  'TextDecoder',
-  'ReadableStream',
-  'WritableStream',
-  'TransformStream',
-  'Headers',
-  'Request',
-  'Response',
-  'FormData',
-  'BroadcastChannel',
-  'MessageChannel',
-  'MessagePort',
-  'WebSocket',
-  'DOMException',
-  'Buffer',
+  "setTimeout",
+  "clearTimeout",
+  "setInterval",
+  "clearInterval",
+  "queueMicrotask",
+  "structuredClone",
+  "atob",
+  "btoa",
+  "fetch",
+  "crypto",
+  "performance",
+  "URL",
+  "URLSearchParams",
+  "AbortController",
+  "AbortSignal",
+  "Blob",
+  "File",
+  "TextEncoder",
+  "TextDecoder",
+  "ReadableStream",
+  "WritableStream",
+  "TransformStream",
+  "Headers",
+  "Request",
+  "Response",
+  "FormData",
+  "BroadcastChannel",
+  "MessageChannel",
+  "MessagePort",
+  "WebSocket",
+  "DOMException",
+  "Buffer",
 ];
 
 const environment: Environment = {
-  name: 'ctrl-dom',
-  viteEnvironment: 'client',
+  name: "ctrl-dom",
+  viteEnvironment: "client",
   // Setup takes well under a millisecond; prewarming would only compete with the worker.
   prewarmModules: false,
 

@@ -5,16 +5,16 @@
 // OWNER: dom-core. The element's AttrRecord list stays the source of truth; an Attr wrapper is
 // created on first request (`attributes`, `getAttributeNode`) and cached on `AttrRecord.attr`.
 
-import { Attr } from './Attr.ts';
-import type { Element } from './Element.ts';
-import { AttrRecord, type NodeImpl } from './NodeImpl.ts';
+import { Attr } from "./Attr.ts";
+import type { Element } from "./Element.ts";
+import { AttrRecord, type NodeImpl } from "./NodeImpl.ts";
 import {
   appendAttribute,
   findAttributeByNamespace,
   handleAttributeChanges,
   removeAttributeRecord,
-} from './attributes.ts';
-import { $impl, $owner, $record } from '../keys.ts';
+} from "./attributes.ts";
+import { $impl, $owner, $record } from "../keys.ts";
 
 /** The Attr wrapper for `record` on element `el`, created on first use. */
 export function attrNode(el: NodeImpl, record: AttrRecord): Attr {
@@ -31,7 +31,7 @@ export function setAttributeNode(el: NodeImpl, attr: Attr): Attr | null {
   const owner = attr[$owner];
   // Step 2.
   if (owner !== null && owner[$impl] !== el) {
-    throw new DOMException('The attribute is in use by another element.', 'InUseAttributeError');
+    throw new DOMException("The attribute is in use by another element.", "InUseAttributeError");
   }
   const impl = attr[$impl];
   // Step 3.
@@ -61,7 +61,7 @@ export function removeAttributeNode(el: NodeImpl, attr: Attr): Attr {
   const record = attr[$record];
   const attrs = el.attrs;
   if (record === null || attrs === null || !attrs.includes(record)) {
-    throw new DOMException('The attribute is not an attribute of this element.', 'NotFoundError');
+    throw new DOMException("The attribute is not an attribute of this element.", "NotFoundError");
   }
   removeAttributeRecord(el, record);
   return attr;

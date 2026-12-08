@@ -1,15 +1,15 @@
 // https://html.spec.whatwg.org/#the-fieldset-element
 // https://html.spec.whatwg.org/#the-legend-element
 
-import { HTMLElement } from '../HTMLElement.ts';
-import type { Document } from '../../nodes/Document.ts';
-import type { Element } from '../../nodes/Element.ts';
-import { HTMLCollection } from '../../collections/HTMLCollection.ts';
-import { T } from '../../nodes/tags.ts';
-import { bool, str } from '../reflect.ts';
-import { isListed } from './form-associated.ts';
-import { installConstraintValidation, type ConstraintValidation, type ValidityState } from './validation.ts';
-import { $customValidity, $elements, $impl, $validity } from '../../keys.ts';
+import { HTMLElement } from "../HTMLElement.ts";
+import type { Document } from "../../nodes/Document.ts";
+import type { Element } from "../../nodes/Element.ts";
+import { HTMLCollection } from "../../collections/HTMLCollection.ts";
+import { T } from "../../nodes/tags.ts";
+import { bool, str } from "../reflect.ts";
+import { isListed } from "./form-associated.ts";
+import { installConstraintValidation, type ConstraintValidation, type ValidityState } from "./validation.ts";
+import { $customValidity, $elements, $impl, $validity } from "../../keys.ts";
 
 export class HTMLFieldSetElement extends HTMLElement {
   /** The custom validity error message; absent while it is the empty string. */
@@ -24,7 +24,7 @@ export class HTMLFieldSetElement extends HTMLElement {
   }
 
   get type(): string {
-    return 'fieldset';
+    return "fieldset";
   }
 
   /** https://html.spec.whatwg.org/#dom-fieldset-elements — listed descendants. */
@@ -41,8 +41,8 @@ export class HTMLFieldSetElement extends HTMLElement {
 export interface HTMLFieldSetElement extends ConstraintValidation {}
 installConstraintValidation(HTMLFieldSetElement);
 
-bool(HTMLFieldSetElement, 'disabled');
-str(HTMLFieldSetElement, 'name');
+bool(HTMLFieldSetElement, "disabled");
+str(HTMLFieldSetElement, "name");
 
 export class HTMLLegendElement extends HTMLElement {
   /** https://html.spec.whatwg.org/#dom-legend-form */
@@ -54,4 +54,4 @@ export class HTMLLegendElement extends HTMLElement {
   declare align: string;
 }
 
-str(HTMLLegendElement, 'align');
+str(HTMLLegendElement, "align");

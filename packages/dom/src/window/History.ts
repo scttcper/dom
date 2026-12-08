@@ -5,10 +5,10 @@
 // synchronous; traversal (back/forward/go) is queued as a task like in browsers and fires
 // `popstate` (then, in a separate task, `hashchange` when only the fragment changed).
 
-import { eventInterface } from './interfaces.ts';
-import { NAVIGATION, reportNotImplemented } from './not-implemented.ts';
-import type { Window } from './Window.ts';
-import { $closed, $entries, $index, $scrollRestoration, $url, $window } from '../keys.ts';
+import { eventInterface } from "./interfaces.ts";
+import { NAVIGATION, reportNotImplemented } from "./not-implemented.ts";
+import type { Window } from "./Window.ts";
+import { $closed, $entries, $index, $scrollRestoration, $url, $window } from "../keys.ts";
 
 interface SessionHistoryEntry {
   url: string;
@@ -26,13 +26,13 @@ function checkFullyActive(history: History, member: string): void {
   if (history[$window][$closed]) {
     throw new DOMException(
       `Failed to ${member} 'History': May not use a History object associated with a Document that is not fully active`,
-      'SecurityError',
+      "SecurityError",
     );
   }
 }
 
 function withoutFragment(href: string): string {
-  const i = href.indexOf('#');
+  const i = href.indexOf("#");
   return i === -1 ? href : href.slice(0, i);
 }
 
@@ -40,13 +40,13 @@ export class History {
   [$window]: Window;
   [$entries]: SessionHistoryEntry[];
   [$index]: number;
-  [$scrollRestoration]: 'auto' | 'manual';
+  [$scrollRestoration]: "auto" | "manual";
 
   constructor(window: Window) {
     this[$window] = window;
     this[$entries] = [{ url: window[$url].href, state: null }];
     this[$index] = 0;
-    this[$scrollRestoration] = 'auto';
+    this[$scrollRestoration] = "auto";
   }
 
   /** https://html.spec.whatwg.org/#dom-history-length */
@@ -61,14 +61,14 @@ export class History {
     return this[$entries][this[$index]].state;
   }
 
-  get scrollRestoration(): 'auto' | 'manual' {
+  get scrollRestoration(): "auto" | "manual" {
     checkFullyActive(this, "read the 'scrollRestoration' property from");
     return this[$scrollRestoration];
   }
 
   set scrollRestoration(value: string) {
     checkFullyActive(this, "set the 'scrollRestoration' property on");
-    if (value === 'auto' || value === 'manual') this[$scrollRestoration] = value;
+    if (value === "auto" || value === "manual") this[$scrollRestoration] = value;
   }
 
   /** https://html.spec.whatwg.org/#dom-history-go */
@@ -100,12 +100,12 @@ export class History {
 
   /** https://html.spec.whatwg.org/#dom-history-pushstate */
   pushState(data: unknown, unused: string, url?: string | URL | null): void {
-    this._sharedPushReplaceState(data, url, false, 'pushState');
+    this._sharedPushReplaceState(data, url, false, "pushState");
   }
 
   /** https://html.spec.whatwg.org/#dom-history-replacestate */
   replaceState(data: unknown, unused: string, url?: string | URL | null): void {
-    this._sharedPushReplaceState(data, url, true, 'replaceState');
+    this._sharedPushReplaceState(data, url, true, "replaceState");
   }
 
   /** https://html.spec.whatwg.org/#shared-history-push/replace-state-steps */
@@ -118,20 +118,20 @@ export class History {
     let newURL = window[$url];
     // Step 6: "If url is not null or the empty string" — `pushState(s, "", "")` keeps the
     // current URL, fragment included (https://github.com/whatwg/html/issues/9343).
-    if (url !== undefined && url !== null && url !== '') {
+    if (url !== undefined && url !== null && url !== "") {
       // Step 6.1-6.2: parse relative to the document's URL.
       const parsed = URL.parse(String(url), window[$url].href);
       if (parsed === null) {
         throw new DOMException(
           `Failed to execute '${method}' on 'History': A history state object with URL '${String(url)}' cannot be created.`,
-          'SecurityError',
+          "SecurityError",
         );
       }
       // Step 6.3: https://html.spec.whatwg.org/#can-have-its-url-rewritten
       if (!canHaveURLRewritten(window[$url], parsed)) {
         throw new DOMException(
           `Failed to execute '${method}' on 'History': A history state object with URL '${parsed.href}' cannot be created in a document with origin '${window[$url].origin}' and URL '${window[$url].href}'.`,
-          'SecurityError',
+          "SecurityError",
         );
       }
       newURL = parsed;
@@ -158,7 +158,7 @@ export class History {
     const newURL = url.href;
     // jsdom (living/window/navigation.js, navigate): a URL that differs beyond its fragment,
     // other than javascript:, is a navigation to another document, which it reports.
-    if (url.protocol !== 'javascript:' && withoutFragment(oldURL) !== withoutFragment(newURL))
+    if (url.protocol !== "javascript:" && withoutFragment(oldURL) !== withoutFragment(newURL))
       reportNotImplemented(window, NAVIGATION);
     // https://html.spec.whatwg.org/#navigate step 12: navigating to the current URL replaces.
     if (newURL === oldURL) replace = true;
@@ -173,12 +173,12 @@ export class History {
     window._setURL(url);
     // https://html.spec.whatwg.org/#navigate step 15: a URL with a fragment that equals the
     // document's URL apart from it is a fragment navigation (https://html.spec.whatwg.org/#navigate-fragid).
-    if ((url.hash !== '' || newURL.endsWith('#')) && withoutFragment(oldURL) === withoutFragment(newURL)) {
+    if ((url.hash !== "" || newURL.endsWith("#")) && withoutFragment(oldURL) === withoutFragment(newURL)) {
       // Navigate to a fragment → https://html.spec.whatwg.org/#update-document-for-history-step-application
       // step 6.3: the document's entry changed, so popstate fires synchronously with the new
       // entry's (null) state, then step 6.3.5 queues hashchange when the fragment differs.
-      const PopStateEvent = eventInterface('PopStateEvent');
-      window.dispatchEvent(new PopStateEvent('popstate', { state: null }) as never);
+      const PopStateEvent = eventInterface("PopStateEvent");
+      window.dispatchEvent(new PopStateEvent("popstate", { state: null }) as never);
       if (oldURL !== newURL) this._queueHashChange(oldURL, newURL);
     }
   }
@@ -190,8 +190,8 @@ export class History {
     this[$index] = target;
     const entry = this[$entries][target];
     if (entry.url !== oldURL) window._setURL(new URL(entry.url));
-    const PopStateEvent = eventInterface('PopStateEvent');
-    window.dispatchEvent(new PopStateEvent('popstate', { state: entry.state }) as never);
+    const PopStateEvent = eventInterface("PopStateEvent");
+    window.dispatchEvent(new PopStateEvent("popstate", { state: entry.state }) as never);
     if (oldURL !== entry.url && withoutFragment(oldURL) === withoutFragment(entry.url))
       this._queueHashChange(oldURL, entry.url);
   }
@@ -199,13 +199,13 @@ export class History {
   _queueHashChange(oldURL: string, newURL: string): void {
     const window = this[$window];
     window._task(() => {
-      const HashChangeEvent = eventInterface('HashChangeEvent');
-      window.dispatchEvent(new HashChangeEvent('hashchange', { oldURL, newURL }) as never);
+      const HashChangeEvent = eventInterface("HashChangeEvent");
+      window.dispatchEvent(new HashChangeEvent("hashchange", { oldURL, newURL }) as never);
     }, 0);
   }
 
   get [Symbol.toStringTag](): string {
-    return 'History';
+    return "History";
   }
 }
 
@@ -219,7 +219,7 @@ function canHaveURLRewritten(documentURL: URL, targetURL: URL): boolean {
   ) {
     return false;
   }
-  if (targetURL.protocol === 'http:' || targetURL.protocol === 'https:') return true;
-  if (targetURL.protocol === 'file:') return documentURL.pathname === targetURL.pathname;
-  return withoutFragment(documentURL.href).split('?')[0] === withoutFragment(targetURL.href).split('?')[0];
+  if (targetURL.protocol === "http:" || targetURL.protocol === "https:") return true;
+  if (targetURL.protocol === "file:") return documentURL.pathname === targetURL.pathname;
+  return withoutFragment(documentURL.href).split("?")[0] === withoutFragment(targetURL.href).split("?")[0];
 }

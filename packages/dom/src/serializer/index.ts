@@ -21,11 +21,11 @@ import {
   XLINK_NS,
   XMLNS_NS,
   XML_NS,
-} from '../nodes/constants.ts';
-import type { NodeImpl } from '../nodes/NodeImpl.ts';
-import { isXMLName } from '../nodes/names.ts';
-import { syncStyleAttribute } from '../nodes/attributes.ts';
-import { T } from '../nodes/tags.ts';
+} from "../nodes/constants.ts";
+import type { NodeImpl } from "../nodes/NodeImpl.ts";
+import { isXMLName } from "../nodes/names.ts";
+import { syncStyleAttribute } from "../nodes/attributes.ts";
+import { T } from "../nodes/tags.ts";
 import {
   $clonable,
   $delegatesFocus,
@@ -35,7 +35,7 @@ import {
   $serializable,
   $shadowRoot,
   $slotAssignment,
-} from '../keys.ts';
+} from "../keys.ts";
 
 // --- HTML ------------------------------------------------------------------------------------
 
@@ -94,11 +94,11 @@ export function escapeText(s: string): string {
   let last = i;
   for (; i < len; i++) {
     const c = s.charCodeAt(i);
-    let rep = '';
-    if (c === 38) rep = '&amp;';
-    else if (c === 60) rep = '&lt;';
-    else if (c === 62) rep = '&gt;';
-    else if (c === 0xa0) rep = '&nbsp;';
+    let rep = "";
+    if (c === 38) rep = "&amp;";
+    else if (c === 60) rep = "&lt;";
+    else if (c === 62) rep = "&gt;";
+    else if (c === 0xa0) rep = "&nbsp;";
     else continue;
     out += s.slice(last, i) + rep;
     last = i + 1;
@@ -119,12 +119,12 @@ export function escapeAttribute(s: string): string {
   let last = i;
   for (; i < len; i++) {
     const c = s.charCodeAt(i);
-    let rep = '';
-    if (c === 38) rep = '&amp;';
-    else if (c === 34) rep = '&quot;';
-    else if (c === 60) rep = '&lt;';
-    else if (c === 62) rep = '&gt;';
-    else if (c === 0xa0) rep = '&nbsp;';
+    let rep = "";
+    if (c === 38) rep = "&amp;";
+    else if (c === 34) rep = "&quot;";
+    else if (c === 60) rep = "&lt;";
+    else if (c === 62) rep = "&gt;";
+    else if (c === 0xa0) rep = "&nbsp;";
     else continue;
     out += s.slice(last, i) + rep;
     last = i + 1;
@@ -135,9 +135,9 @@ export function escapeAttribute(s: string): string {
 /** https://html.spec.whatwg.org/#attribute's-serialised-name */
 function serializedAttrName(ns: string | null, name: string, localName: string): string {
   if (ns === null) return localName;
-  if (ns === XML_NS) return 'xml:' + localName;
-  if (ns === XMLNS_NS) return localName === 'xmlns' ? 'xmlns' : 'xmlns:' + localName;
-  if (ns === XLINK_NS) return 'xlink:' + localName;
+  if (ns === XML_NS) return "xml:" + localName;
+  if (ns === XMLNS_NS) return localName === "xmlns" ? "xmlns" : "xmlns:" + localName;
+  if (ns === XLINK_NS) return "xlink:" + localName;
   return name;
 }
 
@@ -155,7 +155,7 @@ function templateContentsOf(el: NodeImpl): NodeImpl {
   return content === undefined || content === null ? el : content[$impl];
 }
 
-let htmlOut = '';
+let htmlOut = "";
 let optSerializable = false;
 let optRoots: readonly unknown[] | null = null;
 
@@ -179,13 +179,13 @@ function htmlChildren(node: NodeImpl): void {
         break;
       }
       case COMMENT_NODE:
-        htmlOut += '<!--' + c.data + '-->';
+        htmlOut += "<!--" + c.data + "-->";
         break;
       case PROCESSING_INSTRUCTION_NODE:
-        htmlOut += '<?' + c.name + ' ' + c.data + '?>';
+        htmlOut += "<?" + c.name + " " + c.data + "?>";
         break;
       case DOCUMENT_TYPE_NODE:
-        htmlOut += '<!DOCTYPE ' + c.name + '>';
+        htmlOut += "<!DOCTYPE " + c.name + ">";
         break;
     }
   }
@@ -194,8 +194,8 @@ function htmlChildren(node: NodeImpl): void {
 function htmlElement(el: NodeImpl): void {
   const ns = el.ns;
   const tagName =
-    ns === HTML_NS || ns === SVG_NS || ns === MATHML_NS || el.prefix === null ? el.name : el.prefix + ':' + el.name;
-  let s = '<' + tagName;
+    ns === HTML_NS || ns === SVG_NS || ns === MATHML_NS || el.prefix === null ? el.name : el.prefix + ":" + el.name;
+  let s = "<" + tagName;
   // TODO(html): customized built-in "is" value without an is attribute (custom-elements.ts isValueOf).
   const attrs = el.attrs;
   if (attrs !== null) {
@@ -203,17 +203,17 @@ function htmlElement(el: NodeImpl): void {
     for (let i = 0; i < attrs.length; i++) {
       const a = attrs[i];
       s +=
-        ' ' +
+        " " +
         (a.ns === null ? a.localName : serializedAttrName(a.ns, a.name, a.localName)) +
         '="' +
         escapeAttribute(a.value) +
         '"';
     }
   }
-  htmlOut += s + '>';
+  htmlOut += s + ">";
   if (ns === HTML_NS && isVoidTag(el.tag)) return;
   htmlChildren(el);
-  htmlOut += '</' + tagName + '>';
+  htmlOut += "</" + tagName + ">";
 }
 
 function htmlShadowRoot(host: NodeImpl): void {
@@ -221,22 +221,22 @@ function htmlShadowRoot(host: NodeImpl): void {
   if (shadow === undefined || shadow === null) return;
   const include = (optSerializable && shadow[$serializable]) || (optRoots !== null && optRoots.includes(shadow));
   if (!include) return;
-  let s = '<template shadowrootmode="' + (shadow[$mode] === 'open' ? 'open' : 'closed') + '"';
+  let s = '<template shadowrootmode="' + (shadow[$mode] === "open" ? "open" : "closed") + '"';
   if (shadow[$delegatesFocus]) s += ' shadowrootdelegatesfocus=""';
   if (shadow[$serializable]) s += ' shadowrootserializable=""';
-  if (shadow[$slotAssignment] === 'manual') s += ' shadowrootslotassignment="manual"';
+  if (shadow[$slotAssignment] === "manual") s += ' shadowrootslotassignment="manual"';
   if (shadow[$clonable]) s += ' shadowrootclonable=""';
   // TODO(html): shadowrootcustomelementregistry when scoped custom element registries land.
-  htmlOut += s + '>';
+  htmlOut += s + ">";
   htmlChildren(shadow[$impl]);
-  htmlOut += '</template>';
+  htmlOut += "</template>";
 }
 
 function runHtml(node: NodeImpl, serializable: boolean, roots: readonly unknown[] | null, outer: boolean): string {
   const prevOut = htmlOut;
   const prevSer = optSerializable;
   const prevRoots = optRoots;
-  htmlOut = '';
+  htmlOut = "";
   optSerializable = serializable;
   optRoots = roots;
   try {
@@ -262,7 +262,7 @@ function inHTMLDocument(node: NodeImpl): boolean {
  */
 export function serializeChildren(node: NodeImpl): string {
   if (inHTMLDocument(node)) return runHtml(node, false, null, false);
-  let s = '';
+  let s = "";
   let target = node;
   if (node.type === ELEMENT_NODE && node.tag === T.template && node.ns === HTML_NS) target = templateContentsOf(node);
   for (let c = target.first; c !== null; c = c.next) s += serializeXML(c, true);
@@ -335,7 +335,7 @@ class PrefixIndex {
 
 /** https://w3c.github.io/DOM-Parsing/#dfn-generating-a-prefix */
 function generatePrefix(map: PrefixMap, ns: string | null, index: PrefixIndex): string {
-  const prefix = 'ns' + String(index.value++);
+  const prefix = "ns" + String(index.value++);
   addPrefix(map, prefix, ns);
   return prefix;
 }
@@ -357,21 +357,21 @@ function hasInvalidXmlChars(s: string): boolean {
 
 /** XML escaping of `&`, `<` and `>`, and in an attribute value (`attr`) also `"`, tab, LF and CR. */
 function escapeXml(s: string, attr: boolean): string {
-  let out = '';
+  let out = "";
   let last = 0;
   for (let i = 0; i < s.length; i++) {
     const c = s.charCodeAt(i);
-    let rep = '';
-    if (c === 38) rep = '&amp;';
-    else if (c === 60) rep = '&lt;';
-    else if (c === 62) rep = '&gt;';
+    let rep = "";
+    if (c === 38) rep = "&amp;";
+    else if (c === 60) rep = "&lt;";
+    else if (c === 62) rep = "&gt;";
     else if (!attr) continue;
-    else if (c === 34) rep = '&quot;';
+    else if (c === 34) rep = "&quot;";
     // Not in DOM-Parsing (https://github.com/w3c/DOM-Parsing/issues/59), but what browsers and
     // w3c-xmlserializer (jsdom) do so that attribute values round-trip through an XML parser.
-    else if (c === 9) rep = '&#x9;';
-    else if (c === 10) rep = '&#xA;';
-    else if (c === 13) rep = '&#xD;';
+    else if (c === 9) rep = "&#x9;";
+    else if (c === 10) rep = "&#xA;";
+    else if (c === 13) rep = "&#xD;";
     else continue;
     out += s.slice(last, i) + rep;
     last = i + 1;
@@ -381,8 +381,8 @@ function escapeXml(s: string, attr: boolean): string {
 
 /** https://w3c.github.io/DOM-Parsing/#dfn-serializing-an-attribute-value */
 function serializeAttrValue(value: string | null, rwf: boolean): string {
-  if (value === null) return '';
-  if (rwf && hasInvalidXmlChars(value)) invalid('attribute value contains invalid characters');
+  if (value === null) return "";
+  if (rwf && hasInvalidXmlChars(value)) invalid("attribute value contains invalid characters");
   return escapeXml(value, true);
 }
 
@@ -407,10 +407,10 @@ function recordNamespaceInformation(el: NodeImpl, map: PrefixMap, localPrefixes:
     const prefixDefinition = a.localName;
     let nsDefinition: string | null = a.value;
     if (nsDefinition === XML_NS) continue;
-    if (nsDefinition === '') nsDefinition = null;
+    if (nsDefinition === "") nsDefinition = null;
     if (prefixFound(map, prefixDefinition, nsDefinition)) continue;
     addPrefix(map, prefixDefinition, nsDefinition);
-    localPrefixes.set(prefixDefinition, nsDefinition ?? '');
+    localPrefixes.set(prefixDefinition, nsDefinition ?? "");
   }
   return defaultNs;
 }
@@ -424,7 +424,7 @@ function serializeAttributes(
   ignoreNsDefinition: boolean,
   rwf: boolean,
 ): string {
-  let result = '';
+  let result = "";
   const attrs = el.attrs;
   if (attrs === null) return result;
   if ((el.flags & F_STYLE_DIRTY) !== 0) syncStyleAttribute(el);
@@ -432,8 +432,8 @@ function serializeAttributes(
   for (let i = 0; i < attrs.length; i++) {
     const a = attrs[i];
     if (seen !== null) {
-      const key = (a.ns ?? '') + '\u0000' + a.localName;
-      if (seen.has(key)) invalid('duplicate attribute');
+      const key = (a.ns ?? "") + "\u0000" + a.localName;
+      if (seen.has(key)) invalid("duplicate attribute");
       seen.add(key);
     }
     const attrNs = a.ns;
@@ -441,8 +441,8 @@ function serializeAttributes(
     // declaration, and would contradict (or duplicate) the declaration the element's own
     // namespace produces: browsers drop it (WPT "Drop inconsistent xmlns=... by matching on
     // local name"; https://github.com/w3c/DOM-Parsing/issues/47).
-    if (attrNs === null && a.localName === 'xmlns') {
-      if (rwf) invalid('invalid attribute name');
+    if (attrNs === null && a.localName === "xmlns") {
+      if (rwf) invalid("invalid attribute name");
       continue;
     }
     let candidate: string | null = null;
@@ -456,9 +456,9 @@ function serializeAttributes(
         ) {
           continue;
         }
-        if (rwf && a.value === XMLNS_NS) invalid('xmlns namespace declared as a value');
-        if (rwf && a.value === '') invalid('empty namespace declaration');
-        if (a.prefix === 'xmlns') candidate = 'xmlns';
+        if (rwf && a.value === XMLNS_NS) invalid("xmlns namespace declared as a value");
+        if (rwf && a.value === "") invalid("empty namespace declaration");
+        if (a.prefix === "xmlns") candidate = "xmlns";
       } else if (candidate === null) {
         // Deviation from "generate a prefix", matching browsers (WPT "Check if no special handling
         // for XLink namespace unlike HTML serializer"): an XLink attribute keeps its own prefix
@@ -470,13 +470,13 @@ function serializeAttributes(
         } else {
           candidate = generatePrefix(map, attrNs, index);
         }
-        result += ' xmlns:' + candidate + '="' + serializeAttrValue(attrNs, rwf) + '"';
+        result += " xmlns:" + candidate + '="' + serializeAttrValue(attrNs, rwf) + '"';
       }
     }
-    result += ' ';
-    if (candidate !== null) result += candidate + ':';
-    if (rwf && (a.localName.includes(':') || !isXMLName(a.localName))) {
-      invalid('invalid attribute name');
+    result += " ";
+    if (candidate !== null) result += candidate + ":";
+    if (rwf && (a.localName.includes(":") || !isXMLName(a.localName))) {
+      invalid("invalid attribute name");
     }
     result += a.localName + '="' + serializeAttrValue(a.value, rwf) + '"';
   }
@@ -491,9 +491,9 @@ function serializeElementXML(
   rwf: boolean,
 ): string {
   const localName = el.name;
-  if (rwf && (localName.includes(':') || !isXMLName(localName))) invalid('invalid element name');
-  let markup = '<';
-  let qualifiedName = '';
+  if (rwf && (localName.includes(":") || !isXMLName(localName))) invalid("invalid element name");
+  let markup = "<";
+  let qualifiedName = "";
   let skipEndTag = false;
   let ignoreNsDefinition = false;
   map = copyMap(map);
@@ -503,26 +503,26 @@ function serializeElementXML(
   const ns = el.ns;
   if (inheritedNs === ns) {
     if (localDefaultNs !== null) ignoreNsDefinition = true;
-    qualifiedName = ns === XML_NS ? 'xml:' + localName : localName;
+    qualifiedName = ns === XML_NS ? "xml:" + localName : localName;
     markup += qualifiedName;
   } else {
     let prefix = el.prefix;
     let candidate = preferredPrefix(map, prefix, ns);
-    if (prefix === 'xmlns') {
-      if (rwf) invalid('element prefix xmlns');
+    if (prefix === "xmlns") {
+      if (rwf) invalid("element prefix xmlns");
       candidate = prefix;
     }
     if (candidate !== null) {
-      qualifiedName = candidate + ':' + localName;
+      qualifiedName = candidate + ":" + localName;
       if (localDefaultNs !== null && localDefaultNs !== XML_NS)
-        inheritedNs = localDefaultNs === '' ? null : localDefaultNs;
+        inheritedNs = localDefaultNs === "" ? null : localDefaultNs;
       markup += qualifiedName;
     } else if (prefix !== null) {
       if (localPrefixes.has(prefix)) prefix = generatePrefix(map, ns, index);
       else addPrefix(map, prefix, ns);
-      qualifiedName = prefix + ':' + localName;
-      markup += qualifiedName + ' xmlns:' + prefix + '="' + serializeAttrValue(ns, rwf) + '"';
-      if (localDefaultNs !== null) inheritedNs = localDefaultNs === '' ? null : localDefaultNs;
+      qualifiedName = prefix + ":" + localName;
+      markup += qualifiedName + " xmlns:" + prefix + '="' + serializeAttrValue(ns, rwf) + '"';
+      if (localDefaultNs !== null) inheritedNs = localDefaultNs === "" ? null : localDefaultNs;
     } else if (localDefaultNs === null || localDefaultNs !== ns) {
       ignoreNsDefinition = true;
       qualifiedName = localName;
@@ -535,19 +535,19 @@ function serializeElementXML(
     }
   }
   markup += serializeAttributes(el, map, index, localPrefixes, ignoreNsDefinition, rwf);
-  const isTemplate = ns === HTML_NS && localName === 'template';
+  const isTemplate = ns === HTML_NS && localName === "template";
   const children = isTemplate ? templateContentsOf(el) : el;
   if (ns === HTML_NS && children.first === null && (isVoidTag(el.tag) || el.tag === T.menuitem)) {
-    markup += ' /';
+    markup += " /";
     skipEndTag = true;
   } else if (ns !== HTML_NS && children.first === null) {
-    markup += '/';
+    markup += "/";
     skipEndTag = true;
   }
-  markup += '>';
+  markup += ">";
   if (skipEndTag) return markup;
   for (let c = children.first; c !== null; c = c.next) markup += xmlNode(c, inheritedNs, map, index, rwf);
-  return markup + '</' + qualifiedName + '>';
+  return markup + "</" + qualifiedName + ">";
 }
 
 /** https://w3c.github.io/DOM-Parsing/#dfn-xml-serialization-algorithm */
@@ -559,54 +559,54 @@ function xmlNode(node: NodeImpl, namespace: string | null, map: PrefixMap, index
       if (rwf) {
         let hasElement = false;
         for (let c = node.first; c !== null; c = c.next) if (c.type === ELEMENT_NODE) hasElement = true;
-        if (!hasElement) invalid('document without a document element');
+        if (!hasElement) invalid("document without a document element");
       }
     // falls through
     case DOCUMENT_FRAGMENT_NODE: {
-      let s = '';
+      let s = "";
       for (let c = node.first; c !== null; c = c.next) s += xmlNode(c, namespace, map, index, rwf);
       return s;
     }
     case COMMENT_NODE: {
       const d = node.data;
-      if (rwf && (hasInvalidXmlChars(d) || d.includes('--') || d.endsWith('-'))) invalid('invalid comment');
-      return '<!--' + d + '-->';
+      if (rwf && (hasInvalidXmlChars(d) || d.includes("--") || d.endsWith("-"))) invalid("invalid comment");
+      return "<!--" + d + "-->";
     }
     case TEXT_NODE: {
       const d = node.data;
-      if (rwf && hasInvalidXmlChars(d)) invalid('invalid text');
+      if (rwf && hasInvalidXmlChars(d)) invalid("invalid text");
       return escapeXml(d, false);
     }
     case CDATA_SECTION_NODE:
-      return '<![CDATA[' + node.data + ']]>';
+      return "<![CDATA[" + node.data + "]]>";
     case DOCUMENT_TYPE_NODE: {
       const dt = node.node as unknown as { publicId: string; systemId: string };
       if (rwf) {
-        if (hasInvalidXmlChars(dt.publicId)) invalid('invalid doctype public id');
+        if (hasInvalidXmlChars(dt.publicId)) invalid("invalid doctype public id");
         if (hasInvalidXmlChars(dt.systemId) || (dt.systemId.includes('"') && dt.systemId.includes("'"))) {
-          invalid('invalid doctype system id');
+          invalid("invalid doctype system id");
         }
       }
-      let s = '<!DOCTYPE ' + node.name;
-      if (dt.publicId !== '') s += ' PUBLIC "' + dt.publicId + '"';
-      if (dt.systemId !== '' && dt.publicId === '') s += ' SYSTEM';
-      if (dt.systemId !== '') s += ' "' + dt.systemId + '"';
-      return s + '>';
+      let s = "<!DOCTYPE " + node.name;
+      if (dt.publicId !== "") s += ' PUBLIC "' + dt.publicId + '"';
+      if (dt.systemId !== "" && dt.publicId === "") s += " SYSTEM";
+      if (dt.systemId !== "") s += ' "' + dt.systemId + '"';
+      return s + ">";
     }
     case PROCESSING_INSTRUCTION_NODE: {
       if (
         rwf &&
-        (node.name.includes(':') ||
-          node.name.toLowerCase() === 'xml' ||
+        (node.name.includes(":") ||
+          node.name.toLowerCase() === "xml" ||
           hasInvalidXmlChars(node.data) ||
-          node.data.includes('?>'))
+          node.data.includes("?>"))
       ) {
-        invalid('invalid processing instruction');
+        invalid("invalid processing instruction");
       }
-      return '<?' + node.name + ' ' + node.data + '?>';
+      return "<?" + node.name + " " + node.data + "?>";
     }
   }
-  return '';
+  return "";
 }
 
 /**
@@ -616,12 +616,12 @@ function xmlNode(node: NodeImpl, namespace: string | null, map: PrefixMap, index
  */
 export function serializeXML(node: NodeImpl, requireWellFormed: boolean): string {
   const map: PrefixMap = new Map();
-  map.set(XML_NS, ['xml']);
+  map.set(XML_NS, ["xml"]);
   try {
     return xmlNode(node, null, map, new PrefixIndex(), requireWellFormed);
   } catch (e) {
     if (e instanceof XmlError)
-      throw new DOMException(`The node could not be serialized as XML: ${e.message}.`, 'InvalidStateError');
+      throw new DOMException(`The node could not be serialized as XML: ${e.message}.`, "InvalidStateError");
     throw e;
   }
 }

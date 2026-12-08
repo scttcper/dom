@@ -11,17 +11,17 @@
 // `templateContents(templateImpl)` instead of the element itself. The serializer serializes
 // `templateContents()` for template elements.
 
-import { HTMLElement } from './HTMLElement.ts';
-import { Document } from '../nodes/Document.ts';
-import { DocumentFragment } from '../nodes/DocumentFragment.ts';
-import type { NodeImpl } from '../nodes/NodeImpl.ts';
-import type { Element } from '../nodes/Element.ts';
-import { cloneNode } from '../nodes/clone.ts';
-import { F_ADOPT_HOOK } from '../nodes/constants.ts';
-import { appendDetached } from '../nodes/tree.ts';
-import { bool, enumerated } from './reflect.ts';
-import { defineHidden } from '../webidl-runtime.ts';
-import { $contentType, $host, $impl, $isHTML, $templateContentsOwner } from '../keys.ts';
+import { HTMLElement } from "./HTMLElement.ts";
+import { Document } from "../nodes/Document.ts";
+import { DocumentFragment } from "../nodes/DocumentFragment.ts";
+import type { NodeImpl } from "../nodes/NodeImpl.ts";
+import type { Element } from "../nodes/Element.ts";
+import { cloneNode } from "../nodes/clone.ts";
+import { F_ADOPT_HOOK } from "../nodes/constants.ts";
+import { appendDetached } from "../nodes/tree.ts";
+import { bool, enumerated } from "./reflect.ts";
+import { defineHidden } from "../webidl-runtime.ts";
+import { $contentType, $host, $impl, $isHTML, $templateContentsOwner } from "../keys.ts";
 
 /** https://html.spec.whatwg.org/#appropriate-template-contents-owner-document */
 export function templateContentsOwner(doc: Document): Document {
@@ -35,7 +35,7 @@ export function templateContentsOwner(doc: Document): Document {
   return owner;
 }
 
-const CONTENT = Symbol('content');
+const CONTENT = Symbol("content");
 
 export class HTMLTemplateElement extends HTMLElement {
   constructor(doc?: Document, localName?: string, ns?: string | null, prefix?: string | null) {
@@ -79,14 +79,14 @@ export class HTMLTemplateElement extends HTMLElement {
     if (c !== undefined) templateContentsOwner(this[$impl].doc).adoptNode(c);
   }
 }
-enumerated(HTMLTemplateElement, 'shadowRootMode=shadowrootmode', { keywords: ['open', 'closed'] });
+enumerated(HTMLTemplateElement, "shadowRootMode=shadowrootmode", { keywords: ["open", "closed"] });
 // https://html.spec.whatwg.org/#dom-template-shadowrootslotassignment
-enumerated(HTMLTemplateElement, 'shadowRootSlotAssignment=shadowrootslotassignment', {
-  keywords: ['named', 'manual'],
-  missing: 'named',
-  invalid: 'named',
+enumerated(HTMLTemplateElement, "shadowRootSlotAssignment=shadowrootslotassignment", {
+  keywords: ["named", "manual"],
+  missing: "named",
+  invalid: "named",
 });
 bool(
   HTMLTemplateElement,
-  'shadowRootDelegatesFocus=shadowrootdelegatesfocus shadowRootClonable=shadowrootclonable shadowRootSerializable=shadowrootserializable',
+  "shadowRootDelegatesFocus=shadowrootdelegatesfocus shadowRootClonable=shadowrootclonable shadowRootSerializable=shadowrootserializable",
 );

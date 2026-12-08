@@ -11,16 +11,16 @@
 // `getScreenCTM` goes on to call `matrixTransform()` and `inverse()` on them (d3-selection's
 // pointer(), visx's localPoint).
 
-import { Element } from '../nodes/Element.ts';
-import type { NodeImpl } from '../nodes/NodeImpl.ts';
-import type { CSSStyleDeclaration } from '../css/CSSStyleDeclaration.ts';
-import { setAttribute } from '../nodes/attributes.ts';
-import { ELEMENT_NODE, SVG_NS, XLINK_NS } from '../nodes/constants.ts';
-import { contentAttr } from './reflect.ts';
-import { installHTMLOrSVGElement } from './HTMLElement.ts';
-import { $attr, $el, $impl } from '../keys.ts';
-import { DOMMatrix, DOMPoint, DOMRect } from '../window/geometry.ts';
-import { SVGNumber, installFitToViewBox } from './svg-types.ts';
+import { Element } from "../nodes/Element.ts";
+import type { NodeImpl } from "../nodes/NodeImpl.ts";
+import type { CSSStyleDeclaration } from "../css/CSSStyleDeclaration.ts";
+import { setAttribute } from "../nodes/attributes.ts";
+import { ELEMENT_NODE, SVG_NS, XLINK_NS } from "../nodes/constants.ts";
+import { contentAttr } from "./reflect.ts";
+import { installHTMLOrSVGElement } from "./HTMLElement.ts";
+import { $attr, $el, $impl } from "../keys.ts";
+import { DOMMatrix, DOMPoint, DOMRect } from "../window/geometry.ts";
+import { SVGNumber, installFitToViewBox } from "./svg-types.ts";
 
 /** https://svgwg.org/svg2-draft/types.html#InterfaceSVGAnimatedString */
 export class SVGAnimatedString {
@@ -32,8 +32,8 @@ export class SVGAnimatedString {
   }
   get baseVal(): string {
     const impl = this[$el][$impl];
-    if (this[$attr] === 'href') return contentAttr(impl, 'href') ?? xlinkHref(impl) ?? '';
-    return contentAttr(impl, this[$attr]) ?? '';
+    if (this[$attr] === "href") return contentAttr(impl, "href") ?? xlinkHref(impl) ?? "";
+    return contentAttr(impl, this[$attr]) ?? "";
   }
   set baseVal(v: string) {
     setAttribute(this[$el][$impl], this[$attr], String(v));
@@ -47,12 +47,12 @@ function xlinkHref(impl: NodeImpl): string | null {
   const attrs = impl.attrs;
   if (attrs === null) return null;
   for (let i = 0; i < attrs.length; i++)
-    if (attrs[i].localName === 'href' && attrs[i].ns === XLINK_NS) return attrs[i].value;
+    if (attrs[i].localName === "href" && attrs[i].ns === XLINK_NS) return attrs[i].value;
   return null;
 }
 
-const CLASS_NAME = Symbol('className');
-const HREF = Symbol('href');
+const CLASS_NAME = Symbol("className");
+const HREF = Symbol("href");
 
 export class SVGElement extends Element {
   declare style: CSSStyleDeclaration;
@@ -62,7 +62,7 @@ export class SVGElement extends Element {
     const rec = this as unknown as Record<symbol, SVGAnimatedString | undefined>;
     let v = rec[CLASS_NAME];
     if (v === undefined) {
-      v = new SVGAnimatedString(this, 'class');
+      v = new SVGAnimatedString(this, "class");
       Object.defineProperty(this, CLASS_NAME, { value: v });
     }
     return v as unknown as string;
@@ -75,7 +75,7 @@ export class SVGElement extends Element {
   /** https://svgwg.org/svg2-draft/types.html#__svg__SVGElement__ownerSVGElement */
   get ownerSVGElement(): SVGSVGElement | null {
     for (let p = this[$impl].parent; p !== null && p.type === ELEMENT_NODE; p = p.parent) {
-      if (p.ns === SVG_NS && p.name === 'svg') return p.node as SVGSVGElement;
+      if (p.ns === SVG_NS && p.name === "svg") return p.node as SVGSVGElement;
     }
     return null;
   }
@@ -88,12 +88,12 @@ installHTMLOrSVGElement(SVGElement);
 
 /** Elements with an `href` (SVGURIReference). */
 function installURIReference(C: { prototype: object }): void {
-  Object.defineProperty(C.prototype, 'href', {
+  Object.defineProperty(C.prototype, "href", {
     get(this: SVGElement) {
       const rec = this as unknown as Record<symbol, SVGAnimatedString | undefined>;
       let v = rec[HREF];
       if (v === undefined) {
-        v = new SVGAnimatedString(this, 'href');
+        v = new SVGAnimatedString(this, "href");
         Object.defineProperty(this, HREF, { value: v });
       }
       return v;
@@ -140,10 +140,10 @@ export class SVGSVGElement extends SVGGraphicsElement {
     return new SVGNumber();
   }
   createSVGLength(): object {
-    return { unitType: 0, value: 0, valueInSpecifiedUnits: 0, valueAsString: '0' };
+    return { unitType: 0, value: 0, valueInSpecifiedUnits: 0, valueAsString: "0" };
   }
   createSVGAngle(): object {
-    return { unitType: 0, value: 0, valueInSpecifiedUnits: 0, valueAsString: '0' };
+    return { unitType: 0, value: 0, valueInSpecifiedUnits: 0, valueAsString: "0" };
   }
   /** https://svgwg.org/svg2-draft/struct.html#__svg__SVGSVGElement__createSVGPoint */
   createSVGPoint(): DOMPoint {
@@ -229,7 +229,7 @@ export class SVGPolylineElement extends SVGGeometryElement {}
 export class SVGPolygonElement extends SVGGeometryElement {}
 export class SVGTextContentElement extends SVGGraphicsElement {
   getNumberOfChars(): number {
-    return (this.textContent ?? '').length;
+    return (this.textContent ?? "").length;
   }
   getComputedTextLength(): number {
     return 0;
@@ -267,37 +267,37 @@ export const svgElements: ReadonlyMap<string, new (...args: any[]) => Element> =
   string,
   new (...args: any[]) => Element
 >([
-  ['svg', SVGSVGElement],
-  ['g', SVGGElement],
-  ['defs', SVGDefsElement],
-  ['desc', SVGDescElement],
-  ['metadata', SVGMetadataElement],
-  ['title', SVGTitleElement],
-  ['symbol', SVGSymbolElement],
-  ['use', SVGUseElement],
-  ['switch', SVGSwitchElement],
-  ['image', SVGImageElement],
-  ['foreignObject', SVGForeignObjectElement],
-  ['a', SVGAElement],
-  ['path', SVGPathElement],
-  ['rect', SVGRectElement],
-  ['circle', SVGCircleElement],
-  ['ellipse', SVGEllipseElement],
-  ['line', SVGLineElement],
-  ['polyline', SVGPolylineElement],
-  ['polygon', SVGPolygonElement],
-  ['text', SVGTextElement],
-  ['tspan', SVGTSpanElement],
-  ['textPath', SVGTextPathElement],
-  ['marker', SVGMarkerElement],
-  ['clipPath', SVGClipPathElement],
-  ['mask', SVGMaskElement],
-  ['pattern', SVGPatternElement],
-  ['linearGradient', SVGLinearGradientElement],
-  ['radialGradient', SVGRadialGradientElement],
-  ['stop', SVGStopElement],
-  ['style', SVGStyleElement],
-  ['script', SVGScriptElement],
-  ['view', SVGViewElement],
-  ['filter', SVGFilterElement],
+  ["svg", SVGSVGElement],
+  ["g", SVGGElement],
+  ["defs", SVGDefsElement],
+  ["desc", SVGDescElement],
+  ["metadata", SVGMetadataElement],
+  ["title", SVGTitleElement],
+  ["symbol", SVGSymbolElement],
+  ["use", SVGUseElement],
+  ["switch", SVGSwitchElement],
+  ["image", SVGImageElement],
+  ["foreignObject", SVGForeignObjectElement],
+  ["a", SVGAElement],
+  ["path", SVGPathElement],
+  ["rect", SVGRectElement],
+  ["circle", SVGCircleElement],
+  ["ellipse", SVGEllipseElement],
+  ["line", SVGLineElement],
+  ["polyline", SVGPolylineElement],
+  ["polygon", SVGPolygonElement],
+  ["text", SVGTextElement],
+  ["tspan", SVGTSpanElement],
+  ["textPath", SVGTextPathElement],
+  ["marker", SVGMarkerElement],
+  ["clipPath", SVGClipPathElement],
+  ["mask", SVGMaskElement],
+  ["pattern", SVGPatternElement],
+  ["linearGradient", SVGLinearGradientElement],
+  ["radialGradient", SVGRadialGradientElement],
+  ["stop", SVGStopElement],
+  ["style", SVGStyleElement],
+  ["script", SVGScriptElement],
+  ["view", SVGViewElement],
+  ["filter", SVGFilterElement],
 ]);

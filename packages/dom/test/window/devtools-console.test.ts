@@ -4,11 +4,11 @@
  * (https://console.spec.whatwg.org/ defines neither). A window installed as a realm's global hides
  * them while no debugger is attached, as a test runner's own console does, and restores them.
  */
-import { execFileSync } from 'node:child_process';
-import { describe, test } from 'vitest';
+import { execFileSync } from "node:child_process";
+import { describe, test } from "vitest";
 
 function withoutInspector(body: string): void {
-  const domUrl = new URL('../../src/index.ts', import.meta.url).href;
+  const domUrl = new URL("../../src/index.ts", import.meta.url).href;
   const script = `
     import assert from "node:assert/strict";
     const { createWindow, installGlobals } = await import(${JSON.stringify(domUrl)});
@@ -20,14 +20,14 @@ function withoutInspector(body: string): void {
     }
   `;
   // A fresh process also excludes an inspector opened programmatically by the runner.
-  execFileSync(process.execPath, ['--input-type=module', '-e', script], {
+  execFileSync(process.execPath, ["--input-type=module", "-e", script], {
     env: { ...process.env, NODE_OPTIONS: undefined },
     timeout: 4_000,
   });
 }
 
 describe("installGlobals and the realm's console", () => {
-  test('createTask and timeStamp are hidden while installed and put back on uninstall', () => {
+  test("createTask and timeStamp are hidden while installed and put back on uninstall", () => {
     withoutInspector(`
       const console = { log() {}, createTask() {}, timeStamp() {} };
       const before = Object.getOwnPropertyDescriptors(console);

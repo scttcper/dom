@@ -5,7 +5,7 @@
 // first-child/next-sibling trie over typed arrays (~2231 names, built in well under a
 // millisecond), so documents without named references never pay for it.
 
-import { ENTITY_COUNT, ENTITY_NAMES, ENTITY_VALUES } from './entities-data.ts';
+import { ENTITY_COUNT, ENTITY_NAMES, ENTITY_VALUES } from "./entities-data.ts";
 
 let built = false;
 /** Per trie node: first child node index (-1 = none). */
@@ -171,7 +171,7 @@ const C1_REPLACEMENTS = new Int32Array([
 
 /** https://html.spec.whatwg.org/#numeric-character-reference-end-state (steps after parsing). */
 export function numericReferenceValue(code: number): string {
-  if (code === 0 || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff)) return '�';
+  if (code === 0 || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff)) return "�";
   if (code >= 0x80 && code <= 0x9f) return String.fromCharCode(C1_REPLACEMENTS[code - 0x80]);
   return String.fromCodePoint(code);
 }

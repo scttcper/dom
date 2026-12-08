@@ -9,9 +9,9 @@
  *   HTML Standard — Event loop processing model:
  *     https://html.spec.whatwg.org/multipage/webappapis.html#event-loop-processing-model
  */
-import { describe, expect, onTestFinished, test, vi } from 'vitest';
-import { VirtualClock, installClock } from '@ctrl/dom/internal';
-import { getConfig } from '@ctrl/dom/react/pure';
+import { describe, expect, onTestFinished, test, vi } from "vitest";
+import { VirtualClock, installClock } from "@ctrl/dom/internal";
+import { getConfig } from "@ctrl/dom/react/pure";
 
 /** A skipping (or real-time) clock on the global, with its setTimeout spied on. */
 function installSpiedClock(skip: boolean) {
@@ -22,14 +22,14 @@ function installSpiedClock(skip: boolean) {
   const timer = vi.fn(original);
   // Preserve the clock's timer marker, as user-event's timer observer does.
   Object.defineProperties(timer, Object.getOwnPropertyDescriptors(original));
-  Object.defineProperty(globalThis, 'setTimeout', { value: timer });
+  Object.defineProperty(globalThis, "setTimeout", { value: timer });
   return { clock, timer };
 }
 
 /** installSpiedClock, with the loop idle as far as the clock can tell whatever the runner has in flight. */
 function setupClock(skip: boolean) {
   const spied = installSpiedClock(skip);
-  const busy = vi.spyOn(spied.clock, 'busy').mockReturnValue(null);
+  const busy = vi.spyOn(spied.clock, "busy").mockReturnValue(null);
   onTestFinished(() => busy.mockRestore());
   return spied;
 }
@@ -41,7 +41,7 @@ const stall = (ms: number) => {
 };
 
 describe("asyncWrapper's drain — https://html.spec.whatwg.org/multipage/timers-and-user-prompts.html#timers, https://html.spec.whatwg.org/multipage/webappapis.html#event-loop-processing-model", () => {
-  test('an idle skipping clock advances one millisecond without scheduling a timer: skipped, less what passed in real time when the drain took a real turn', async () => {
+  test("an idle skipping clock advances one millisecond without scheduling a timer: skipped, less what passed in real time when the drain took a real turn", async () => {
     const { clock, timer } = setupClock(true);
     const before = clock.now();
     await getConfig().asyncWrapper(async () => {});
@@ -51,15 +51,15 @@ describe("asyncWrapper's drain — https://html.spec.whatwg.org/multipage/timers
   });
 
   test.each([
-    ['skipping', true],
-    ['non-skipping', false],
-  ])('a queued 0 ms timer on the %s clock runs before the drain resolves', async (_mode, skip) => {
+    ["skipping", true],
+    ["non-skipping", false],
+  ])("a queued 0 ms timer on the %s clock runs before the drain resolves", async (_mode, skip) => {
     const { timer } = setupClock(skip);
     const order: string[] = [];
-    setTimeout(() => order.push('timer'), 0);
+    setTimeout(() => order.push("timer"), 0);
     await getConfig().asyncWrapper(async () => {});
-    order.push('drained');
-    expect(order).toEqual(['timer', 'drained']);
+    order.push("drained");
+    expect(order).toEqual(["timer", "drained"]);
     // The app's timer and the drain's own 0 ms timer.
     expect(timer).toHaveBeenCalledTimes(2);
   });
@@ -68,12 +68,12 @@ describe("asyncWrapper's drain — https://html.spec.whatwg.org/multipage/timers
     const { timer } = installSpiedClock(true);
     const order: string[] = [];
     setImmediate(() => {
-      order.push('passive effects');
-      setImmediate(() => order.push('queued by them'));
+      order.push("passive effects");
+      setImmediate(() => order.push("queued by them"));
     });
     await getConfig().asyncWrapper(async () => {});
-    order.push('drained');
-    expect(order[0]).toBe('passive effects');
+    order.push("drained");
+    expect(order[0]).toBe("passive effects");
     expect(timer).not.toHaveBeenCalled();
   });
 
@@ -81,15 +81,15 @@ describe("asyncWrapper's drain — https://html.spec.whatwg.org/multipage/timers
     const { timer } = installSpiedClock(true);
     const order: string[] = [];
     setImmediate(() => {
-      order.push('immediate');
-      setTimeout(() => order.push('timer'), 0);
+      order.push("immediate");
+      setTimeout(() => order.push("timer"), 0);
       stall(3);
-      setImmediate(() => order.push('next immediate'));
+      setImmediate(() => order.push("next immediate"));
     });
     await getConfig().asyncWrapper(async () => {});
-    order.push('drained');
+    order.push("drained");
     await new Promise<void>((resolve) => setTimeout(resolve, 5));
-    expect(order).toEqual(['immediate', 'drained', 'timer', 'next immediate']);
+    expect(order).toEqual(["immediate", "drained", "timer", "next immediate"]);
     // The app's timer and the test's own: none for the drain.
     expect(timer).toHaveBeenCalledTimes(2);
   });

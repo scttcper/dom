@@ -17,12 +17,12 @@
  * "<element>.<attribute>" so failures read as e.g. `img.width: IDL set to 4294967295`.
  * Known failures are listed in KNOWN_FAILURES with the reason.
  */
-import { readFileSync } from 'node:fs';
-import { describe, expect, test } from 'vitest';
-import { createWindow } from '@ctrl/dom';
+import { readFileSync } from "node:fs";
+import { describe, expect, test } from "vitest";
+import { createWindow } from "@ctrl/dom";
 
-const DIR = new URL('./wpt/reflection/', import.meta.url);
-const read = (name: string) => readFileSync(new URL(name, DIR), 'utf8');
+const DIR = new URL("./wpt/reflection/", import.meta.url);
+const read = (name: string) => readFileSync(new URL(name, DIR), "utf8");
 
 /** Subtest-name prefixes (or exact names) that are expected to fail, with the reason. */
 const KNOWN_FAILURES: Record<string, string> = {};
@@ -34,13 +34,13 @@ function sameValue(a: unknown, b: unknown): boolean {
 }
 
 function repr(v: unknown): string {
-  if (typeof v === 'string') return JSON.stringify(v);
-  if (Object.is(v, -0)) return '-0';
+  if (typeof v === "string") return JSON.stringify(v);
+  if (Object.is(v, -0)) return "-0";
   return String(v);
 }
 
 function runSuite(elementsFile: string): Map<string, Subtest[]> {
-  const window = createWindow({ url: 'http://localhost/html/dom/reflection.html' });
+  const window = createWindow({ url: "http://localhost/html/dom/reflection.html" });
   const document = window.document as any;
   const groups = new Map<string, Subtest[]>();
   const testShim = (fn: () => void, name: string) => {
@@ -50,7 +50,7 @@ function runSuite(elementsFile: string): Map<string, Subtest[]> {
     } catch (e) {
       error = e instanceof Error ? e.message : String(e);
     }
-    const colon = name.indexOf(': ');
+    const colon = name.indexOf(": ");
     const key = colon === -1 ? name : name.slice(0, colon);
     let list = groups.get(key);
     if (list === undefined) groups.set(key, (list = []));
@@ -58,11 +58,11 @@ function runSuite(elementsFile: string): Map<string, Subtest[]> {
   };
   const assert_equals = (actual: unknown, expected: unknown, desc?: string) => {
     if (!sameValue(actual, expected))
-      throw new Error(`expected ${repr(expected)} but got ${repr(actual)}${desc ? ` (${desc})` : ''}`);
+      throw new Error(`expected ${repr(expected)} but got ${repr(actual)}${desc ? ` (${desc})` : ""}`);
   };
   const assert_in_array = (actual: unknown, expected: unknown[]) => {
     if (!expected.some((e) => sameValue(actual, e)))
-      throw new Error(`${repr(actual)} not in [${expected.map(repr).join(', ')}]`);
+      throw new Error(`${repr(actual)} not in [${expected.map(repr).join(", ")}]`);
   };
   const assert_throws_dom = (type: string, fn: () => void) => {
     try {
@@ -73,17 +73,17 @@ function runSuite(elementsFile: string): Map<string, Subtest[]> {
     }
     throw new Error(`expected ${type} to be thrown`);
   };
-  const body = [read('original-harness.js'), read('new-harness.js'), read(elementsFile), read('reflection.js')].join(
-    '\n;\n',
+  const body = [read("original-harness.js"), read("new-harness.js"), read(elementsFile), read("reflection.js")].join(
+    "\n;\n",
   );
   const run = new Function(
-    'window',
-    'document',
-    'test',
-    'assert_equals',
-    'assert_in_array',
-    'assert_throws_dom',
-    'DOMException',
+    "window",
+    "document",
+    "test",
+    "assert_equals",
+    "assert_in_array",
+    "assert_throws_dom",
+    "DOMException",
     body,
   );
   // The harness reads JS builtins off `window` (window.String, ...), as on a browser global.
@@ -93,14 +93,14 @@ function runSuite(elementsFile: string): Map<string, Subtest[]> {
 }
 
 for (const file of [
-  'elements-metadata.js',
-  'elements-sections.js',
-  'elements-grouping.js',
-  'elements-text.js',
-  'elements-embedded.js',
-  'elements-tabular.js',
-  'elements-misc.js',
-  'elements-obsolete.js',
+  "elements-metadata.js",
+  "elements-sections.js",
+  "elements-grouping.js",
+  "elements-text.js",
+  "elements-embedded.js",
+  "elements-tabular.js",
+  "elements-misc.js",
+  "elements-obsolete.js",
 ]) {
   describe(`reflection (${file}) — https://html.spec.whatwg.org/#reflecting-content-attributes-in-idl-attributes`, () => {
     const groups = runSuite(file);

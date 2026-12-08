@@ -8,13 +8,13 @@
 // list carry F_MO_REGISTERED so the ancestor walk in `queueMutationRecord` reads only a flag
 // per ancestor and touches the WeakMap only for observed nodes.
 
-import { F_MO_REGISTERED } from '../nodes/constants.ts';
-import type { NodeImpl } from '../nodes/NodeImpl.ts';
-import { reportException } from '../events/report.ts';
-import { Event } from '../events/Event.ts';
-import { MutationRecord, type MutationNodes } from './MutationRecord.ts';
-import type { MutationObserver, MutationObserverInit } from './MutationObserver.ts';
-import { $callback, $transients, $id, $nodes, $observed, $records } from '../keys.ts';
+import { F_MO_REGISTERED } from "../nodes/constants.ts";
+import type { NodeImpl } from "../nodes/NodeImpl.ts";
+import { reportException } from "../events/report.ts";
+import { Event } from "../events/Event.ts";
+import { MutationRecord, type MutationNodes } from "./MutationRecord.ts";
+import type { MutationObserver, MutationObserverInit } from "./MutationObserver.ts";
+import { $callback, $transients, $id, $nodes, $observed, $records } from "../keys.ts";
 
 /** Number of MutationObservers with registrations, including those awaiting transient cleanup. */
 export let activeObservers = 0;
@@ -206,7 +206,7 @@ function queueMutationRecord(
   if (first === null) return;
   // Step 4.
   const typeName =
-    type === TYPE_ATTRIBUTES ? 'attributes' : type === TYPE_CHARACTER_DATA ? 'characterData' : 'childList';
+    type === TYPE_ATTRIBUTES ? "attributes" : type === TYPE_CHARACTER_DATA ? "characterData" : "childList";
   const count = 1 + (observers?.length ?? 0);
   for (let i = 0; i < count; i++) {
     const observer = i === 0 ? first : observers![i - 1];
@@ -329,7 +329,7 @@ export function notifyMutationObservers(): void {
   }
   // Step 5.
   for (let i = 0; i < signalSet.length; i++) {
-    signalSet[i].node.dispatchEvent(new Event('slotchange', { bubbles: true }));
+    signalSet[i].node.dispatchEvent(new Event("slotchange", { bubbles: true }));
   }
 }
 

@@ -21,7 +21,7 @@ export {
   uaDisplay,
   currentStyleVersion,
   setComputedColorMode,
-} from './cascade.ts';
+} from "./cascade.ts";
 export {
   createOwnerSheet as styleElementSheet,
   removeOwnerSheet,
@@ -31,8 +31,8 @@ export {
   styleSheetsOf,
   adoptedStyleSheetsOf,
   setAdoptedStyleSheets,
-} from './stylesheets.ts';
-export { matchMediaText, parseMediaQueryList, evaluateMediaQueryList, type MediaEnvironment } from './media.ts';
-export { getComputedStyle } from './computed.ts';
-export { DeclBlock, parseDeclBlock } from './declarations.ts';
-export { canonicalColor } from './colors.ts';
+} from "./stylesheets.ts";
+export { matchMediaText, parseMediaQueryList, evaluateMediaQueryList, type MediaEnvironment } from "./media.ts";
+export { getComputedStyle } from "./computed.ts";
+export { DeclBlock, parseDeclBlock } from "./declarations.ts";
+export { canonicalColor } from "./colors.ts";

@@ -7,12 +7,12 @@
 // iframe's initial document is its parent document's origin. Without that, an iframe's
 // localStorage, sessionStorage and postMessage would see an opaque ("null") origin.
 
-import type { Window } from './Window.ts';
-import { $parentWindow, $url } from '../keys.ts';
+import type { Window } from "./Window.ts";
+import { $parentWindow, $url } from "../keys.ts";
 
 /** @internal The serialized origin of `window`'s document. */
 export function windowOrigin(window: Window): string {
   let w = window;
-  while (w[$url].protocol === 'about:' && w[$parentWindow] !== null) w = w[$parentWindow];
+  while (w[$url].protocol === "about:" && w[$parentWindow] !== null) w = w[$parentWindow];
   return w[$url].origin;
 }

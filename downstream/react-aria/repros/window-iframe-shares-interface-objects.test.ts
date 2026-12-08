@@ -11,13 +11,13 @@
  *
  * Owner: window (+ html-elements: iframe child browsing context).
  */
-import { describe, expect, test } from 'vitest';
-import { windows } from './engines.ts';
+import { describe, expect, test } from "vitest";
+import { windows } from "./engines.ts";
 
-describe.each(['jsdom', 'ctrl-dom'] as const)('%s', (engine) => {
+describe.each(["jsdom", "ctrl-dom"] as const)("%s", (engine) => {
   test("an iframe's contentWindow has its own HTMLElement interface object and prototype", () => {
     const window = windows[engine]();
-    const iframe = window.document.createElement('iframe');
+    const iframe = window.document.createElement("iframe");
     window.document.body.append(iframe);
     const child = iframe.contentWindow;
     expect(child).toBeTruthy();

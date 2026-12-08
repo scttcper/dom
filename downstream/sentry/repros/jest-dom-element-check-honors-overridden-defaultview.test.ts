@@ -19,14 +19,14 @@
  *           (checkHasWindow / checkHtmlElement)
  * Owner: jest-dom. Both cases run on @ctrl/dom; the comparison package is stock jest-dom.
  */
-import { afterEach, describe, expect, test } from 'vitest';
-import { createWindow, installGlobals } from '../../../packages/dom/src/index.ts';
-import * as ours from '../../../packages/jest-dom/src/matchers.ts';
-import { requireFromReact } from './engines.ts';
+import { afterEach, describe, expect, test } from "vitest";
+import { createWindow, installGlobals } from "../../../packages/dom/src/index.ts";
+import * as ours from "../../../packages/jest-dom/src/matchers.ts";
+import { requireFromReact } from "./engines.ts";
 
 const implementations = {
-  stock: () => requireFromReact('@testing-library/jest-dom/matchers') as typeof ours,
-  'ctrl-dom': () => ours,
+  stock: () => requireFromReact("@testing-library/jest-dom/matchers") as typeof ours,
+  "ctrl-dom": () => ours,
 };
 
 let uninstall: (() => void) | null = null;
@@ -36,19 +36,19 @@ afterEach(() => {
 });
 
 describe.each(Object.keys(implementations) as Array<keyof typeof implementations>)(
-  'jest-dom %s on @ctrl/dom',
+  "jest-dom %s on @ctrl/dom",
   (impl) => {
     test("toHaveClass accepts an element whose document's defaultView was overridden with a window", () => {
-      const window = createWindow({ url: 'http://localhost/' });
+      const window = createWindow({ url: "http://localhost/" });
       uninstall = installGlobals(window, globalThis as never);
       const matchers = implementations[impl]();
       expect.extend({ toHaveClassUnderTest: matchers.toHaveClass });
 
-      const pipDocument = document.implementation.createHTMLDocument('pip');
-      Object.defineProperty(pipDocument, 'defaultView', { value: window });
-      pipDocument.body.className = 'theme-light app-body';
+      const pipDocument = document.implementation.createHTMLDocument("pip");
+      Object.defineProperty(pipDocument, "defaultView", { value: window });
+      pipDocument.body.className = "theme-light app-body";
 
-      (expect(pipDocument.body) as any).toHaveClassUnderTest('theme-light', 'app-body');
+      (expect(pipDocument.body) as any).toHaveClassUnderTest("theme-light", "app-body");
     });
   },
 );

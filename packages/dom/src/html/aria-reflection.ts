@@ -9,43 +9,43 @@
 // Zero cost when unused: explicitly set references live in a module-level WeakMap that is only
 // touched when a script assigns an `aria*Element(s)` property.
 
-import { Element } from '../nodes/Element.ts';
-import type { NodeImpl } from '../nodes/NodeImpl.ts';
-import type { AttrRecord } from '../nodes/NodeImpl.ts';
-import { removeAttribute, setAttribute, splitOnAsciiWhitespace } from '../nodes/attributes.ts';
-import { $impl } from '../keys.ts';
-import { elementByIdInTree } from './forms/form-associated.ts';
-import { defineAccessor, nullableStr } from './reflect.ts';
-import { parentOrHost } from './shared.ts';
+import { Element } from "../nodes/Element.ts";
+import type { NodeImpl } from "../nodes/NodeImpl.ts";
+import type { AttrRecord } from "../nodes/NodeImpl.ts";
+import { removeAttribute, setAttribute, splitOnAsciiWhitespace } from "../nodes/attributes.ts";
+import { $impl } from "../keys.ts";
+import { elementByIdInTree } from "./forms/form-associated.ts";
+import { defineAccessor, nullableStr } from "./reflect.ts";
+import { parentOrHost } from "./shared.ts";
 
 /** ARIAMixin's `DOMString?` attributes (ARIA 1.3 plus the tentative *Text/description ones browsers ship). */
 export const ARIA_STRING_ATTRIBUTES =
-  'role ariaAtomic=aria-atomic ariaAutoComplete=aria-autocomplete ariaBrailleLabel=aria-braillelabel ' +
-  'ariaBrailleRoleDescription=aria-brailleroledescription ariaBusy=aria-busy ariaChecked=aria-checked ' +
-  'ariaColCount=aria-colcount ariaColIndex=aria-colindex ariaColIndexText=aria-colindextext ariaColSpan=aria-colspan ' +
-  'ariaCurrent=aria-current ariaDescription=aria-description ariaDisabled=aria-disabled ariaExpanded=aria-expanded ' +
-  'ariaHasPopup=aria-haspopup ariaHidden=aria-hidden ariaInvalid=aria-invalid ariaKeyShortcuts=aria-keyshortcuts ' +
-  'ariaLabel=aria-label ariaLevel=aria-level ariaLive=aria-live ariaModal=aria-modal ariaMultiLine=aria-multiline ' +
-  'ariaMultiSelectable=aria-multiselectable ariaOrientation=aria-orientation ariaPlaceholder=aria-placeholder ' +
-  'ariaPosInSet=aria-posinset ariaPressed=aria-pressed ariaReadOnly=aria-readonly ariaRelevant=aria-relevant ' +
-  'ariaRequired=aria-required ariaRoleDescription=aria-roledescription ariaRowCount=aria-rowcount ' +
-  'ariaRowIndex=aria-rowindex ariaRowIndexText=aria-rowindextext ariaRowSpan=aria-rowspan ariaSelected=aria-selected ' +
-  'ariaSetSize=aria-setsize ariaSort=aria-sort ariaValueMax=aria-valuemax ariaValueMin=aria-valuemin ' +
-  'ariaValueNow=aria-valuenow ariaValueText=aria-valuetext';
+  "role ariaAtomic=aria-atomic ariaAutoComplete=aria-autocomplete ariaBrailleLabel=aria-braillelabel " +
+  "ariaBrailleRoleDescription=aria-brailleroledescription ariaBusy=aria-busy ariaChecked=aria-checked " +
+  "ariaColCount=aria-colcount ariaColIndex=aria-colindex ariaColIndexText=aria-colindextext ariaColSpan=aria-colspan " +
+  "ariaCurrent=aria-current ariaDescription=aria-description ariaDisabled=aria-disabled ariaExpanded=aria-expanded " +
+  "ariaHasPopup=aria-haspopup ariaHidden=aria-hidden ariaInvalid=aria-invalid ariaKeyShortcuts=aria-keyshortcuts " +
+  "ariaLabel=aria-label ariaLevel=aria-level ariaLive=aria-live ariaModal=aria-modal ariaMultiLine=aria-multiline " +
+  "ariaMultiSelectable=aria-multiselectable ariaOrientation=aria-orientation ariaPlaceholder=aria-placeholder " +
+  "ariaPosInSet=aria-posinset ariaPressed=aria-pressed ariaReadOnly=aria-readonly ariaRelevant=aria-relevant " +
+  "ariaRequired=aria-required ariaRoleDescription=aria-roledescription ariaRowCount=aria-rowcount " +
+  "ariaRowIndex=aria-rowindex ariaRowIndexText=aria-rowindextext ariaRowSpan=aria-rowspan ariaSelected=aria-selected " +
+  "ariaSetSize=aria-setsize ariaSort=aria-sort ariaValueMax=aria-valuemax ariaValueMin=aria-valuemin " +
+  "ariaValueNow=aria-valuenow ariaValueText=aria-valuetext";
 
 /**
  * `Element?` (many = false) and `FrozenArray<Element>?` (many = true) attributes → content
  * attribute; ElementInternals has the same IDL attributes (HTMLElement.ts).
  */
 export const ARIA_ELEMENT_REFS: readonly (readonly [idl: string, content: string, many: boolean])[] = [
-  ['ariaActiveDescendantElement', 'aria-activedescendant', false],
-  ['ariaControlsElements', 'aria-controls', true],
-  ['ariaDescribedByElements', 'aria-describedby', true],
-  ['ariaDetailsElements', 'aria-details', true],
-  ['ariaErrorMessageElements', 'aria-errormessage', true],
-  ['ariaFlowToElements', 'aria-flowto', true],
-  ['ariaLabelledByElements', 'aria-labelledby', true],
-  ['ariaOwnsElements', 'aria-owns', true],
+  ["ariaActiveDescendantElement", "aria-activedescendant", false],
+  ["ariaControlsElements", "aria-controls", true],
+  ["ariaDescribedByElements", "aria-describedby", true],
+  ["ariaDetailsElements", "aria-details", true],
+  ["ariaErrorMessageElements", "aria-errormessage", true],
+  ["ariaFlowToElements", "aria-flowto", true],
+  ["ariaLabelledByElements", "aria-labelledby", true],
+  ["ariaOwnsElements", "aria-owns", true],
 ];
 
 /**
@@ -83,14 +83,14 @@ function liveExplicit(el: NodeImpl, localName: string): ExplicitRefs | null {
   if (map === undefined) return null;
   const refs = map.get(localName);
   if (refs === undefined) return null;
-  if (findRecord(el, localName) === refs.record && refs.record.value === '') return refs;
+  if (findRecord(el, localName) === refs.record && refs.record.value === "") return refs;
   map.delete(localName);
   return null;
 }
 
 function setExplicit(el: NodeImpl, localName: string, elements: WeakRef<NodeImpl>[]): void {
   // Setter step: "set an attribute value" to the empty string, then remember the references.
-  setAttribute(el, localName, '');
+  setAttribute(el, localName, "");
   let map = explicitRefs.get(el);
   if (map === undefined) explicitRefs.set(el, (map = new Map()));
   map.set(localName, { record: findRecord(el, localName)!, elements, cached: null });
@@ -169,7 +169,7 @@ function sameContents(a: readonly Element[], b: NodeImpl[]): boolean {
   return true;
 }
 
-function toElement(v: unknown, prop: string, iface = 'Element'): NodeImpl {
+function toElement(v: unknown, prop: string, iface = "Element"): NodeImpl {
   if (!(v instanceof Element))
     throw new TypeError(`Failed to set the '${prop}' property on '${iface}': Failed to convert value to 'Element'.`);
   return v[$impl];
@@ -180,7 +180,7 @@ function toElement(v: unknown, prop: string, iface = 'Element'): NodeImpl {
  * `Element?` case): shared by ARIAMixin and PopoverTargetAttributes / commandForElement.
  */
 export function reflectElement(C: { prototype: object; name?: string }, idl: string, content: string): void {
-  const iface = C.name || 'Element';
+  const iface = C.name || "Element";
   defineAccessor(
     C,
     idl,
@@ -232,7 +232,7 @@ for (const [idl, content, many] of ARIA_ELEMENT_REFS) {
         return;
       }
       // WebIDL sequence<Element> conversion.
-      if (typeof v !== 'object' || typeof v[Symbol.iterator] !== 'function') {
+      if (typeof v !== "object" || typeof v[Symbol.iterator] !== "function") {
         throw new TypeError(
           `Failed to set the '${idl}' property on 'Element': The provided value cannot be converted to a sequence.`,
         );

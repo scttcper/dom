@@ -1,7 +1,7 @@
 // Port of @testing-library/jest-dom@7.0.1 src/matchers.js — the raw matcher functions.
 // https://github.com/testing-library/jest-dom/blob/v7.0.1/src/matchers.js
 
-import { queryMatchers } from './matchers/query.ts';
+import { queryMatchers } from "./matchers/query.ts";
 
 export {
   toBeInTheDOM,
@@ -13,7 +13,7 @@ export {
   toHaveFocus,
   toAppearBefore,
   toAppearAfter,
-} from './matchers/document.ts';
+} from "./matchers/document.ts";
 export {
   toHaveTextContent,
   toHaveAttribute,
@@ -22,7 +22,7 @@ export {
   toHaveDisplayValue,
   toHaveFormValues,
   toHaveSelection,
-} from './matchers/content.ts';
+} from "./matchers/content.ts";
 export {
   toHaveAccessibleDescription,
   toHaveAccessibleErrorMessage,
@@ -30,8 +30,8 @@ export {
   toHaveAccessibleName,
   toHaveDescription,
   toHaveErrorMessage,
-} from './matchers/aria.ts';
-export { toHaveStyle, toBeVisible } from './matchers/style.ts';
+} from "./matchers/aria.ts";
+export { toHaveStyle, toBeVisible } from "./matchers/style.ts";
 export {
   toBeDisabled,
   toBeEnabled,
@@ -42,7 +42,7 @@ export {
   toBePartiallyChecked,
   toBePressed,
   toBePartiallyPressed,
-} from './matchers/state.ts';
+} from "./matchers/state.ts";
 
 export const {
   toContainAnyByAltText,
@@ -64,4 +64,4 @@ export const {
 } = queryMatchers;
 
 // @ctrl/dom addition (not in upstream jest-dom): Playwright-style aria snapshot assertions.
-export { toMatchAriaSnapshot } from './matchers/aria-snapshot.ts';
+export { toMatchAriaSnapshot } from "./matchers/aria-snapshot.ts";

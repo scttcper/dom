@@ -7,15 +7,15 @@
 // No navigation ever happens (docs/deviations.md): a submission that is not canceled ends
 // after the `submit` event.
 
-import type { NodeImpl } from '../../nodes/NodeImpl.ts';
-import type { Element } from '../../nodes/Element.ts';
-import { F_CONNECTED } from '../../nodes/constants.ts';
-import { T } from '../../nodes/tags.ts';
-import { nextElementInTree } from '../../nodes/traverse.ts';
-import { asciiLowercase, attr } from '../../nodes/attributes.ts';
-import { SubmitEvent } from '../../events/events.ts';
-import type { EnumSpec } from '../reflect.ts';
-import { dispatchTrusted, fireEvent } from './common.ts';
+import type { NodeImpl } from "../../nodes/NodeImpl.ts";
+import type { Element } from "../../nodes/Element.ts";
+import { F_CONNECTED } from "../../nodes/constants.ts";
+import { T } from "../../nodes/tags.ts";
+import { nextElementInTree } from "../../nodes/traverse.ts";
+import { asciiLowercase, attr } from "../../nodes/attributes.ts";
+import { SubmitEvent } from "../../events/events.ts";
+import type { EnumSpec } from "../reflect.ts";
+import { dispatchTrusted, fireEvent } from "./common.ts";
 import {
   formControls,
   formOwner,
@@ -24,7 +24,7 @@ import {
   isActuallyDisabled,
   isResettable,
   isSubmittable,
-} from './form-associated.ts';
+} from "./form-associated.ts";
 import {
   I_CHECKBOX,
   I_DATE,
@@ -47,29 +47,29 @@ import {
   I_WEEK,
   I_BUTTON,
   inputType,
-} from './input-type.ts';
-import { isInvalidCandidate } from './validation.ts';
-import { setUserValidity } from './user-validity.ts';
-import { faceEntries, faceReset, isFACE, validatableOf } from './face.ts';
-import { listOfOptions } from './collections.ts';
-import { reportNotImplemented, stubbedMethod } from '../../window/not-implemented.ts';
-import { $constructingEntryList, $firingSubmissionEvents, $lockedForReset, $window } from '../../keys.ts';
+} from "./input-type.ts";
+import { isInvalidCandidate } from "./validation.ts";
+import { setUserValidity } from "./user-validity.ts";
+import { faceEntries, faceReset, isFACE, validatableOf } from "./face.ts";
+import { listOfOptions } from "./collections.ts";
+import { reportNotImplemented, stubbedMethod } from "../../window/not-implemented.ts";
+import { $constructingEntryList, $firingSubmissionEvents, $lockedForReset, $window } from "../../keys.ts";
 
 /**
  * jsdom ends a submission that was not canceled (requestSubmit, a submit button, implicit
  * submission) with a "Not implemented" report (window/not-implemented.ts).
  */
-const REQUEST_SUBMIT_NOT_IMPLEMENTED = stubbedMethod('HTMLFormElement', 'requestSubmit');
+const REQUEST_SUBMIT_NOT_IMPLEMENTED = stubbedMethod("HTMLFormElement", "requestSubmit");
 
 /** https://html.spec.whatwg.org/#attr-fs-enctype (formEnctype: missing → ""). */
 export const FORM_ENCTYPE: EnumSpec = {
-  keywords: ['application/x-www-form-urlencoded', 'multipart/form-data', 'text/plain'],
-  missing: '',
-  invalid: 'application/x-www-form-urlencoded',
+  keywords: ["application/x-www-form-urlencoded", "multipart/form-data", "text/plain"],
+  missing: "",
+  invalid: "application/x-www-form-urlencoded",
 };
 
 /** https://html.spec.whatwg.org/#attr-fs-method (formMethod: missing → ""). */
-export const FORM_METHOD: EnumSpec = { keywords: ['get', 'post', 'dialog'], missing: '', invalid: 'get' };
+export const FORM_METHOD: EnumSpec = { keywords: ["get", "post", "dialog"], missing: "", invalid: "get" };
 
 /** Internal shape of HTMLFormElement used here (avoids a value import cycle). */
 interface FormLike extends Element {
@@ -85,7 +85,7 @@ interface Resettable {
 
 /** https://html.spec.whatwg.org/#concept-submit-button */
 export function isSubmitButton(el: NodeImpl): boolean {
-  if (el.tag === T.button) return buttonType(el) === 'submit';
+  if (el.tag === T.button) return buttonType(el) === "submit";
   if (el.tag === T.input) {
     const t = inputType(el);
     return t === I_SUBMIT || t === I_IMAGE;
@@ -94,16 +94,16 @@ export function isSubmitButton(el: NodeImpl): boolean {
 }
 
 /** The button element's type state: https://html.spec.whatwg.org/#attr-button-type */
-export function buttonType(el: NodeImpl): 'submit' | 'reset' | 'button' {
-  const v = attr(el, 'type');
+export function buttonType(el: NodeImpl): "submit" | "reset" | "button" {
+  const v = attr(el, "type");
   if (v !== null) {
     const lower = asciiLowercase(v);
-    if (lower === 'reset' || lower === 'button' || lower === 'submit') return lower;
+    if (lower === "reset" || lower === "button" || lower === "submit") return lower;
   }
   // The Auto state (missing / invalid value default): a button with a `command` or
   // `commandfor` attribute is a plain button, otherwise a submit button.
   // https://html.spec.whatwg.org/#attr-button-type-auto-state
-  return el.attrs !== null && (attr(el, 'commandfor') !== null || attr(el, 'command') !== null) ? 'button' : 'submit';
+  return el.attrs !== null && (attr(el, "commandfor") !== null || attr(el, "command") !== null) ? "button" : "submit";
 }
 
 /** https://html.spec.whatwg.org/#default-button — first submit button in tree order whose form owner is form. */
@@ -134,7 +134,7 @@ export function staticallyValidate(form: NodeImpl): NodeImpl[] | null {
   // Steps 4-6.
   const unhandled: NodeImpl[] = [];
   for (let i = 0; i < invalid.length; i++) {
-    if (fireEvent(invalid[i].node, 'invalid', false, true)) unhandled.push(invalid[i]);
+    if (fireEvent(invalid[i].node, "invalid", false, true)) unhandled.push(invalid[i]);
   }
   return unhandled;
 }
@@ -166,7 +166,7 @@ export function submitForm(form: NodeImpl, submitter: NodeImpl, fromSubmit: bool
       for (let i = 0; i < controls.length; i++) if (isSubmittable(controls[i])) setUserValidity(controls[i], true);
       // 5.4: interactively validate constraints unless the submitter's no-validate state is true.
       const noValidate =
-        submitter !== form && attr(submitter, 'formnovalidate') !== null ? true : attr(form, 'novalidate') !== null;
+        submitter !== form && attr(submitter, "formnovalidate") !== null ? true : attr(form, "novalidate") !== null;
       if (!noValidate) {
         // https://html.spec.whatwg.org/#interactively-validate-the-constraints — step 3 ("report
         // the problems", where browsers focus the first unhandled invalid control) does nothing,
@@ -174,7 +174,7 @@ export function submitForm(form: NodeImpl, submitter: NodeImpl, fromSubmit: bool
         if (staticallyValidate(form) !== null) return;
       }
       // 5.5–5.8: fire submit (SubmitEvent) with submitter (null when the form submits itself).
-      const event = new SubmitEvent('submit', {
+      const event = new SubmitEvent("submit", {
         bubbles: true,
         cancelable: true,
         submitter: submitter === form ? null : submitter.node,
@@ -207,7 +207,7 @@ export function resetForm(form: NodeImpl): void {
   if (f[$lockedForReset]) return;
   f[$lockedForReset] = true;
   try {
-    if (fireEvent(f, 'reset', true, true)) {
+    if (fireEvent(f, "reset", true, true)) {
       const controls = formControls(form, [], true);
       for (let i = 0; i < controls.length; i++) {
         const c = controls[i];
@@ -279,23 +279,23 @@ interface InputLike {
  * already normalized to LF in the API value.)
  */
 function textareaWrappingTransformation(textarea: NodeImpl, value: string): string {
-  const wrap = attr(textarea, 'wrap');
-  if (wrap === null || asciiLowercase(wrap) !== 'hard') return value;
+  const wrap = attr(textarea, "wrap");
+  if (wrap === null || asciiLowercase(wrap) !== "hard") return value;
   const cols = (textarea.node as unknown as { cols: number }).cols;
-  const lines = value.split('\n');
+  const lines = value.split("\n");
   for (let i = 0; i < lines.length; i++) {
     let line = lines[i];
     if (line.length <= cols) continue;
-    let out = '';
+    let out = "";
     while (line.length > cols) {
-      const space = line.lastIndexOf(' ', cols);
+      const space = line.lastIndexOf(" ", cols);
       const cut = space > 0 ? space + 1 : cols;
-      out += line.slice(0, cut) + '\n';
+      out += line.slice(0, cut) + "\n";
       line = line.slice(cut);
     }
     lines[i] = out + line;
   }
-  return lines.join('\n');
+  return lines.join("\n");
 }
 
 /**
@@ -335,12 +335,12 @@ export function constructEntryList(
       if ((type === I_CHECKBOX || type === I_RADIO) && !w.checked) continue;
       // Step 5.2: image buttons append name.x / name.y with the submitter's selected coordinate.
       if (type === I_IMAGE) {
-        const n = attr(field, 'name') ?? '';
-        const prefix = n === '' ? '' : n + '.';
+        const n = attr(field, "name") ?? "";
+        const prefix = n === "" ? "" : n + ".";
         const c = selectedCoordinates.get(field);
         entries.push(
-          [prefix + 'x', c === undefined ? '0' : String(c.x)],
-          [prefix + 'y', c === undefined ? '0' : String(c.y)],
+          [prefix + "x", c === undefined ? "0" : String(c.x)],
+          [prefix + "y", c === undefined ? "0" : String(c.y)],
         );
         continue;
       }
@@ -350,8 +350,8 @@ export function constructEntryList(
         continue;
       }
       // Step 5.5: skip fields without a name or with an empty name.
-      const name = attr(field, 'name');
-      if (name === null || name === '') continue;
+      const name = attr(field, "name");
+      if (name === null || name === "") continue;
       if (tag === T.select) {
         const options = listOfOptions(field, []);
         for (let j = 0; j < options.length; j++) {
@@ -360,16 +360,16 @@ export function constructEntryList(
           if (ow.selected && !isActuallyDisabled(o)) entries.push([name, ow.value]);
         }
       } else if (type === I_CHECKBOX || type === I_RADIO) {
-        entries.push([name, attr(field, 'value') ?? 'on']);
+        entries.push([name, attr(field, "value") ?? "on"]);
       } else if (type === I_FILE) {
         const files = w.files;
         if (files === null || files.length === 0) {
-          entries.push([name, new File([], '', { type: 'application/octet-stream' })]);
+          entries.push([name, new File([], "", { type: "application/octet-stream" })]);
         } else {
           for (let j = 0; j < files.length; j++) entries.push([name, files.item(j)!]);
         }
-      } else if (type === I_HIDDEN && name.toLowerCase() === '_charset_') {
-        entries.push([name, 'UTF-8']);
+      } else if (type === I_HIDDEN && name.toLowerCase() === "_charset_") {
+        entries.push([name, "UTF-8"]);
       } else if (tag === T.textarea) {
         entries.push([name, textareaWrappingTransformation(field, w.value)]);
       } else {
@@ -389,8 +389,8 @@ export function constructEntryList(
             type === I_EMAIL ||
             type === I_PASSWORD))
       ) {
-        const dirname = attr(field, 'dirname');
-        if (dirname !== null && dirname !== '') entries.push([dirname, 'ltr']);
+        const dirname = attr(field, "dirname");
+        if (dirname !== null && dirname !== "") entries.push([dirname, "ltr"]);
       }
     }
     // Steps 6–7 (the `formdata` event) run while the constructing flag is still set.

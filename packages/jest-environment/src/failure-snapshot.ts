@@ -12,14 +12,14 @@
 // environment's realm: it reads the same DOM instance (the environment loaded it), and the last
 // snapshot the test took is kept on the document, which both realms share.
 
-import type { Circus } from '@jest/types';
+import type { Circus } from "@jest/types";
 
-type Agent = typeof import('@ctrl/dom/testing-library/agent');
+type Agent = typeof import("@ctrl/dom/testing-library/agent");
 
 /** The values of CTRL_DOM_DEBUG that turn agent mode on (agent-debug.ts, envDebugFormat). */
 function debugEnabled(): boolean {
   const value = process.env.CTRL_DOM_DEBUG?.trim().toLowerCase();
-  return value === 'aria' || value === 'compact' || value === 'html';
+  return value === "aria" || value === "compact" || value === "html";
 }
 
 /** A `handleTestEvent` for the environment, or undefined when CTRL_DOM_DEBUG is off. */
@@ -29,19 +29,19 @@ export function failureSnapshotHandler(
   if (!debugEnabled()) return undefined;
   let agent: Agent | null = null;
   return async (event) => {
-    if (event.name !== 'test_start' && event.name !== 'test_fn_failure') return;
-    agent ??= await import('@ctrl/dom/testing-library/agent');
+    if (event.name !== "test_start" && event.name !== "test_fn_failure") return;
+    agent ??= await import("@ctrl/dom/testing-library/agent");
     const document = getDocument();
     if (document == null) return;
-    if (event.name === 'test_start') {
+    if (event.name === "test_start") {
       agent.resetFailureSnapshot(document);
       return;
     }
     const error: unknown = event.error;
     const message =
-      error !== null && typeof error === 'object' && typeof (error as Error).message === 'string'
+      error !== null && typeof error === "object" && typeof (error as Error).message === "string"
         ? (error as Error).message
-        : '';
+        : "";
     const snapshot = agent.captureFailureSnapshot(document);
     if (snapshot !== null) agent.appendToErrorMessage(error, agent.formatFailureSnapshot(snapshot, message));
   };

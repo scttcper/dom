@@ -11,23 +11,23 @@
 // Mozilla parsererror namespace whose text is the error message — what jsdom does (and the
 // shape Firefox uses), so `doc.getElementsByTagName("parsererror")` checks keep working.
 
-import { ELEMENT_NODE, HTML_NS, XMLNS_NS, XML_NS } from '../nodes/constants.ts';
-import type { Document } from '../nodes/Document.ts';
-import { normalizeNewlines } from './tokenizer.ts';
-import type { NodeImpl } from '../nodes/NodeImpl.ts';
-import { createElementImpl } from '../nodes/create.ts';
-import { append, appendDetached } from '../nodes/tree.ts';
-import { appendAttributeDetached } from '../nodes/attributes.ts';
-import { CDATASection, Comment, ProcessingInstruction, Text } from '../nodes/CharacterData.ts';
-import { DocumentFragment } from '../nodes/DocumentFragment.ts';
-import { DocumentType } from '../nodes/DocumentType.ts';
-import { $impl } from '../keys.ts';
+import { ELEMENT_NODE, HTML_NS, XMLNS_NS, XML_NS } from "../nodes/constants.ts";
+import type { Document } from "../nodes/Document.ts";
+import { normalizeNewlines } from "./tokenizer.ts";
+import type { NodeImpl } from "../nodes/NodeImpl.ts";
+import { createElementImpl } from "../nodes/create.ts";
+import { append, appendDetached } from "../nodes/tree.ts";
+import { appendAttributeDetached } from "../nodes/attributes.ts";
+import { CDATASection, Comment, ProcessingInstruction, Text } from "../nodes/CharacterData.ts";
+import { DocumentFragment } from "../nodes/DocumentFragment.ts";
+import { DocumentType } from "../nodes/DocumentType.ts";
+import { $impl } from "../keys.ts";
 
-export const PARSERERROR_NS = 'http://www.mozilla.org/newlayout/xml/parsererror.xml';
+export const PARSERERROR_NS = "http://www.mozilla.org/newlayout/xml/parsererror.xml";
 
 class XMLParseError extends Error {}
 
-const PREDEFINED: Record<string, string> = { lt: '<', gt: '>', amp: '&', quot: '"', apos: "'" };
+const PREDEFINED: Record<string, string> = { lt: "<", gt: ">", amp: "&", quot: '"', apos: "'" };
 
 function isNameStartCode(c: number): boolean {
   return (
@@ -71,8 +71,8 @@ function isWs(c: number): boolean {
 function checkChars(s: string, p: XMLParser): void {
   for (let i = 0; i < s.length; i++) {
     const c = s.charCodeAt(i);
-    if (c < 0x20 && c !== 0x9 && c !== 0xa && c !== 0xd) p.fail('invalid character');
-    if (c === 0xfffe || c === 0xffff) p.fail('invalid character');
+    if (c < 0x20 && c !== 0x9 && c !== 0xa && c !== 0xd) p.fail("invalid character");
+    if (c === 0xfffe || c === 0xffff) p.fail("invalid character");
   }
 }
 
@@ -97,8 +97,8 @@ class XMLParser {
 
   fail(message: string): never {
     const before = this.src.slice(0, this.pos);
-    const line = before.split('\n').length;
-    const column = this.pos - before.lastIndexOf('\n');
+    const line = before.split("\n").length;
+    const column = this.pos - before.lastIndexOf("\n");
     throw new XMLParseError(`${message} (line ${line}, column ${column})`);
   }
 
@@ -115,7 +115,7 @@ class XMLParser {
   private name(): string {
     const src = this.src;
     const start = this.pos;
-    if (start >= src.length || !isNameStartCode(src.charCodeAt(start))) this.fail('expected a name');
+    if (start >= src.length || !isNameStartCode(src.charCodeAt(start))) this.fail("expected a name");
     this.pos++;
     while (this.pos < src.length && isNameCode(src.charCodeAt(this.pos))) this.pos++;
     return src.slice(start, this.pos);
@@ -141,9 +141,9 @@ class XMLParser {
       const start = this.pos;
       while (this.pos < src.length && src.charCodeAt(this.pos) !== 59) this.pos++;
       const digits = src.slice(start, this.pos);
-      if (digits === '' || !(hex ? /^[0-9a-fA-F]+$/ : /^[0-9]+$/).test(digits))
-        this.fail('invalid character reference');
-      this.expect(';');
+      if (digits === "" || !(hex ? /^[0-9a-fA-F]+$/ : /^[0-9]+$/).test(digits))
+        this.fail("invalid character reference");
+      this.expect(";");
       const code = parseInt(digits, hex ? 16 : 10);
       if (!(
         code === 0x9 ||
@@ -153,12 +153,12 @@ class XMLParser {
         (code >= 0xe000 && code <= 0xfffd) ||
         (code >= 0x10000 && code <= 0x10ffff)
       )) {
-        this.fail('character reference to an invalid character');
+        this.fail("character reference to an invalid character");
       }
       return String.fromCodePoint(code);
     }
     const name = this.name();
-    this.expect(';');
+    this.expect(";");
     const predefined = PREDEFINED[name];
     if (predefined !== undefined) return predefined;
     const declared = this.entities.get(name);
@@ -168,8 +168,8 @@ class XMLParser {
 
   private comment(parent: NodeImpl): void {
     this.pos += 4; // "<!--"
-    const end = this.src.indexOf('--', this.pos);
-    if (end < 0) this.fail('unterminated comment');
+    const end = this.src.indexOf("--", this.pos);
+    if (end < 0) this.fail("unterminated comment");
     if (this.src.charCodeAt(end + 2) !== 62) {
       this.pos = end;
       this.fail('"--" is not allowed in comments');
@@ -183,20 +183,20 @@ class XMLParser {
   private pi(parent: NodeImpl | null): void {
     this.pos += 2; // "<?"
     const target = this.name();
-    if (target.includes(':')) this.fail('processing instruction target contains a colon');
-    let data = '';
-    if (this.startsWith('?>')) {
+    if (target.includes(":")) this.fail("processing instruction target contains a colon");
+    let data = "";
+    if (this.startsWith("?>")) {
       this.pos += 2;
     } else {
-      if (!this.skipWs()) this.fail('expected whitespace after the processing instruction target');
-      const end = this.src.indexOf('?>', this.pos);
-      if (end < 0) this.fail('unterminated processing instruction');
+      if (!this.skipWs()) this.fail("expected whitespace after the processing instruction target");
+      const end = this.src.indexOf("?>", this.pos);
+      if (end < 0) this.fail("unterminated processing instruction");
       data = this.src.slice(this.pos, end);
       this.pos = end + 2;
     }
-    if (target.toLowerCase() === 'xml') {
+    if (target.toLowerCase() === "xml") {
       if (parent === null) return; // XML declaration
-      this.fail('XML declaration not at the start of the document');
+      this.fail("XML declaration not at the start of the document");
     }
     checkChars(data, this);
     if (parent !== null) appendDetached(new ProcessingInstruction(target, data, this.doc)[$impl], parent);
@@ -204,9 +204,9 @@ class XMLParser {
 
   private quoted(): string {
     const q = this.src.charCodeAt(this.pos);
-    if (q !== 34 && q !== 39) this.fail('expected a quoted string');
+    if (q !== 34 && q !== 39) this.fail("expected a quoted string");
     const end = this.src.indexOf(q === 34 ? '"' : "'", this.pos + 1);
-    if (end < 0) this.fail('unterminated quoted string');
+    if (end < 0) this.fail("unterminated quoted string");
     const s = this.src.slice(this.pos + 1, end);
     this.pos = end + 1;
     return s;
@@ -214,20 +214,20 @@ class XMLParser {
 
   private doctype(parent: NodeImpl): void {
     this.pos += 9; // "<!DOCTYPE"
-    if (!this.skipWs()) this.fail('expected whitespace after DOCTYPE');
+    if (!this.skipWs()) this.fail("expected whitespace after DOCTYPE");
     const name = this.name();
-    let publicId = '';
-    let systemId = '';
+    let publicId = "";
+    let systemId = "";
     this.skipWs();
-    if (this.startsWith('PUBLIC')) {
+    if (this.startsWith("PUBLIC")) {
       this.pos += 6;
       this.skipWs();
       publicId = this.quoted();
       // https://www.w3.org/TR/xml/#NT-ExternalID: 'PUBLIC' S PubidLiteral S SystemLiteral — the
       // system literal is required in a doctype (only NOTATION declarations may omit it).
-      if (!this.skipWs()) this.fail('expected whitespace and a system literal after the public identifier');
+      if (!this.skipWs()) this.fail("expected whitespace and a system literal after the public identifier");
       systemId = this.quoted();
-    } else if (this.startsWith('SYSTEM')) {
+    } else if (this.startsWith("SYSTEM")) {
       this.pos += 6;
       this.skipWs();
       systemId = this.quoted();
@@ -237,7 +237,7 @@ class XMLParser {
       this.internalSubset();
       this.skipWs();
     }
-    this.expect('>');
+    this.expect(">");
     appendDetached(new DocumentType(this.doc, name, publicId, systemId)[$impl], parent);
   }
 
@@ -251,11 +251,11 @@ class XMLParser {
         this.pos++;
         return;
       }
-      if (this.startsWith('<!--')) {
-        const end = src.indexOf('-->', this.pos + 4);
-        if (end < 0) this.fail('unterminated comment');
+      if (this.startsWith("<!--")) {
+        const end = src.indexOf("-->", this.pos + 4);
+        if (end < 0) this.fail("unterminated comment");
         this.pos = end + 3;
-      } else if (this.startsWith('<!ENTITY')) {
+      } else if (this.startsWith("<!ENTITY")) {
         this.pos += 8;
         this.skipWs();
         let parameter = false;
@@ -268,22 +268,22 @@ class XMLParser {
         this.skipWs();
         if (src.charCodeAt(this.pos) === 34 || src.charCodeAt(this.pos) === 39) {
           const value = this.quoted();
-          if (!parameter && !this.entities.has(name) && !value.includes('<') && !value.includes('&'))
+          if (!parameter && !this.entities.has(name) && !value.includes("<") && !value.includes("&"))
             this.entities.set(name, value);
         }
         this.skipToDeclEnd();
-      } else if (this.startsWith('<?')) {
-        const end = src.indexOf('?>', this.pos);
-        if (end < 0) this.fail('unterminated processing instruction');
+      } else if (this.startsWith("<?")) {
+        const end = src.indexOf("?>", this.pos);
+        if (end < 0) this.fail("unterminated processing instruction");
         this.pos = end + 2;
-      } else if (this.startsWith('<!')) {
+      } else if (this.startsWith("<!")) {
         this.pos += 2;
         this.skipToDeclEnd();
       } else {
         this.pos++;
       }
     }
-    this.fail('unterminated DOCTYPE internal subset');
+    this.fail("unterminated DOCTYPE internal subset");
   }
 
   private skipToDeclEnd(): void {
@@ -296,12 +296,12 @@ class XMLParser {
         return;
       } else this.pos++;
     }
-    this.fail('unterminated markup declaration');
+    this.fail("unterminated markup declaration");
   }
 
   private lookup(scope: Scope, prefix: string): string | null {
     const ns = scope.bindings.get(prefix);
-    if (ns === undefined || ns === '') return null;
+    if (ns === undefined || ns === "") return null;
     return ns;
   }
 
@@ -315,21 +315,21 @@ class XMLParser {
     let selfClosing = false;
     for (;;) {
       const hadWs = this.skipWs();
-      if (this.pos >= src.length) this.fail('unexpected end of input in a start tag');
+      if (this.pos >= src.length) this.fail("unexpected end of input in a start tag");
       const c = src.charCodeAt(this.pos);
       if (c === 62) {
         this.pos++;
         break;
       }
       if (c === 47) {
-        this.expect('/>');
+        this.expect("/>");
         selfClosing = true;
         break;
       }
-      if (!hadWs) this.fail('expected whitespace between attributes');
+      if (!hadWs) this.fail("expected whitespace between attributes");
       const an = this.name();
       this.skipWs();
-      this.expect('=');
+      this.expect("=");
       this.skipWs();
       const av = this.attributeValue();
       if (names.includes(an)) this.fail(`duplicate attribute "${an}"`);
@@ -340,52 +340,52 @@ class XMLParser {
     let scope = outer;
     for (let i = 0; i < names.length; i++) {
       const an = names[i];
-      if (an === 'xmlns' || an.startsWith('xmlns:')) {
+      if (an === "xmlns" || an.startsWith("xmlns:")) {
         if (scope === outer) scope = { bindings: new Map(outer.bindings) };
-        const prefix = an === 'xmlns' ? '' : an.slice(6);
+        const prefix = an === "xmlns" ? "" : an.slice(6);
         const value = values[i];
-        if (prefix === 'xml' && value !== XML_NS) this.fail('the xml prefix cannot be rebound');
-        if (prefix === 'xmlns') this.fail('the xmlns prefix cannot be declared');
-        if (prefix !== '' && value === '') this.fail(`empty namespace for prefix "${prefix}"`);
-        if (value === XMLNS_NS || (value === XML_NS && prefix !== 'xml')) this.fail('reserved namespace');
+        if (prefix === "xml" && value !== XML_NS) this.fail("the xml prefix cannot be rebound");
+        if (prefix === "xmlns") this.fail("the xmlns prefix cannot be declared");
+        if (prefix !== "" && value === "") this.fail(`empty namespace for prefix "${prefix}"`);
+        if (value === XMLNS_NS || (value === XML_NS && prefix !== "xml")) this.fail("reserved namespace");
         scope.bindings.set(prefix, value);
       }
     }
-    const colon = qname.indexOf(':');
+    const colon = qname.indexOf(":");
     let prefix: string | null = null;
     let localName = qname;
     let ns: string | null;
     if (colon >= 0) {
       prefix = qname.slice(0, colon);
       localName = qname.slice(colon + 1);
-      if (prefix === '' || localName === '' || localName.includes(':')) this.fail(`invalid qualified name "${qname}"`);
+      if (prefix === "" || localName === "" || localName.includes(":")) this.fail(`invalid qualified name "${qname}"`);
       ns = this.lookup(scope, prefix);
       if (ns === null) this.fail(`unbound namespace prefix "${prefix}"`);
     } else {
-      ns = this.lookup(scope, '');
+      ns = this.lookup(scope, "");
     }
     const el = createElementImpl(this.doc, localName, ns, prefix);
     const seen = new Set<string>();
     for (let i = 0; i < names.length; i++) {
       const an = names[i];
-      const ac = an.indexOf(':');
+      const ac = an.indexOf(":");
       let aPrefix: string | null = null;
       let aLocal = an;
       let aNs: string | null = null;
-      if (an === 'xmlns') {
+      if (an === "xmlns") {
         aNs = XMLNS_NS;
       } else if (ac >= 0) {
         aPrefix = an.slice(0, ac);
         aLocal = an.slice(ac + 1);
-        if (aPrefix === '' || aLocal === '' || aLocal.includes(':')) this.fail(`invalid attribute name "${an}"`);
-        if (aPrefix === 'xmlns') aNs = XMLNS_NS;
-        else if (aPrefix === 'xml') aNs = XML_NS;
+        if (aPrefix === "" || aLocal === "" || aLocal.includes(":")) this.fail(`invalid attribute name "${an}"`);
+        if (aPrefix === "xmlns") aNs = XMLNS_NS;
+        else if (aPrefix === "xml") aNs = XML_NS;
         else {
           aNs = this.lookup(scope, aPrefix);
           if (aNs === null) this.fail(`unbound namespace prefix "${aPrefix}"`);
         }
       }
-      const key = (aNs ?? '') + ' ' + aLocal;
+      const key = (aNs ?? "") + " " + aLocal;
       if (seen.has(key)) this.fail(`duplicate attribute "${an}"`);
       seen.add(key);
       appendAttributeDetached(el, aLocal, values[i], aNs, aPrefix);
@@ -394,23 +394,23 @@ class XMLParser {
     if (selfClosing) return;
     this.content(el, scope);
     // End tag.
-    this.expect('</');
+    this.expect("</");
     const endName = this.name();
     if (endName !== qname) this.fail(`mismatched end tag: expected "</${qname}>"`);
     this.skipWs();
-    this.expect('>');
+    this.expect(">");
   }
 
   /** https://www.w3.org/TR/xml/#AVNormalize */
   private attributeValue(): string {
     const src = this.src;
     const q = src.charCodeAt(this.pos);
-    if (q !== 34 && q !== 39) this.fail('expected a quoted attribute value');
+    if (q !== 34 && q !== 39) this.fail("expected a quoted attribute value");
     this.pos++;
-    let out = '';
+    let out = "";
     let last = this.pos;
     for (;;) {
-      if (this.pos >= src.length) this.fail('unterminated attribute value');
+      if (this.pos >= src.length) this.fail("unterminated attribute value");
       const c = src.charCodeAt(this.pos);
       if (c === q) break;
       if (c === 60) this.fail('"<" is not allowed in attribute values');
@@ -421,7 +421,7 @@ class XMLParser {
         continue;
       }
       if (c === 0x9 || c === 0xa || c === 0xd) {
-        out += src.slice(last, this.pos) + ' ';
+        out += src.slice(last, this.pos) + " ";
         last = this.pos + 1;
       }
       this.pos++;
@@ -435,24 +435,24 @@ class XMLParser {
   /** Element content up to (not including) the end tag "</". */
   private content(parent: NodeImpl, scope: Scope): void {
     const src = this.src;
-    let text = '';
+    let text = "";
     for (;;) {
-      if (this.pos >= src.length) this.fail('unexpected end of input: unclosed element');
+      if (this.pos >= src.length) this.fail("unexpected end of input: unclosed element");
       const c = src.charCodeAt(this.pos);
       if (c === 60) {
         if (src.charCodeAt(this.pos + 1) === 47) break;
         this.flushText(parent, text);
-        text = '';
-        if (this.startsWith('<!--')) this.comment(parent);
-        else if (this.startsWith('<![CDATA[')) {
-          const end = src.indexOf(']]>', this.pos + 9);
-          if (end < 0) this.fail('unterminated CDATA section');
+        text = "";
+        if (this.startsWith("<!--")) this.comment(parent);
+        else if (this.startsWith("<![CDATA[")) {
+          const end = src.indexOf("]]>", this.pos + 9);
+          if (end < 0) this.fail("unterminated CDATA section");
           const data = src.slice(this.pos + 9, end);
           checkChars(data, this);
           appendDetached(new CDATASection(data, this.doc)[$impl], parent);
           this.pos = end + 3;
-        } else if (this.startsWith('<?')) this.pi(parent);
-        else if (this.startsWith('<!')) this.fail('unexpected markup declaration');
+        } else if (this.startsWith("<?")) this.pi(parent);
+        else if (this.startsWith("<!")) this.fail("unexpected markup declaration");
         else this.element(parent, scope);
         continue;
       }
@@ -467,8 +467,8 @@ class XMLParser {
         this.pos++;
       }
       const run = src.slice(start, this.pos);
-      if (run.includes(']]>')) {
-        this.pos = start + run.indexOf(']]>');
+      if (run.includes("]]>")) {
+        this.pos = start + run.indexOf("]]>");
         this.fail('"]]>" is not allowed in content');
       }
       text += run;
@@ -477,7 +477,7 @@ class XMLParser {
   }
 
   private flushText(parent: NodeImpl, text: string): void {
-    if (text === '') return;
+    if (text === "") return;
     checkChars(text, this);
     const last = parent.last;
     if (last !== null && last.type === 3) last.data += text;
@@ -488,17 +488,17 @@ class XMLParser {
   parseDocument(root: NodeImpl): void {
     const src = this.src;
     if (src.charCodeAt(0) === 0xfeff) this.pos = 1;
-    if (this.startsWith('<?xml') && isWs(src.charCodeAt(this.pos + 5))) this.pi(null);
-    const scope: Scope = { bindings: new Map([['xml', XML_NS]]) };
+    if (this.startsWith("<?xml") && isWs(src.charCodeAt(this.pos + 5))) this.pi(null);
+    const scope: Scope = { bindings: new Map([["xml", XML_NS]]) };
     let sawElement = false;
     let sawDoctype = false;
     for (;;) {
       this.skipWs();
       if (this.pos >= src.length) break;
-      if (this.startsWith('<!--')) this.comment(root);
-      else if (this.startsWith('<?')) this.pi(root);
-      else if (this.startsWith('<!DOCTYPE')) {
-        if (sawDoctype || sawElement) this.fail('unexpected DOCTYPE');
+      if (this.startsWith("<!--")) this.comment(root);
+      else if (this.startsWith("<?")) this.pi(root);
+      else if (this.startsWith("<!DOCTYPE")) {
+        if (sawDoctype || sawElement) this.fail("unexpected DOCTYPE");
         sawDoctype = true;
         this.doctype(root);
       } else if (
@@ -506,20 +506,20 @@ class XMLParser {
         this.pos + 1 < src.length &&
         isNameStartCode(src.charCodeAt(this.pos + 1))
       ) {
-        if (sawElement) this.fail('junk after document element');
+        if (sawElement) this.fail("junk after document element");
         sawElement = true;
         this.element(root, scope);
-      } else if (sawElement) this.fail('junk after document element');
-      else this.fail(src.charCodeAt(this.pos) === 60 ? 'not well-formed' : 'text outside of the document element');
+      } else if (sawElement) this.fail("junk after document element");
+      else this.fail(src.charCodeAt(this.pos) === 60 ? "not well-formed" : "text outside of the document element");
     }
-    if (!sawElement) this.fail('no root element found');
+    if (!sawElement) this.fail("no root element found");
   }
 
   /** content of an element whose in-scope namespaces are `scope` (XML fragment parsing). */
   parseFragment(root: NodeImpl, scope: Scope): void {
-    this.src += '</';
+    this.src += "</";
     this.content(root, scope);
-    if (this.pos !== this.src.length - 2) this.fail('not well-formed');
+    if (this.pos !== this.src.length - 2) this.fail("not well-formed");
   }
 }
 
@@ -536,7 +536,7 @@ export function parseXML(text: string, doc: Document, contentType: string): void
     new XMLParser(String(text).toWellFormed(), doc).parseDocument(fragment);
   } catch (e) {
     if (!(e instanceof XMLParseError)) throw e;
-    const error = createElementImpl(doc, 'parsererror', PARSERERROR_NS, null);
+    const error = createElementImpl(doc, "parsererror", PARSERERROR_NS, null);
     appendDetached(new Text(e.message, doc)[$impl], error);
     append(error, doc[$impl]);
     return;
@@ -554,7 +554,7 @@ export function parseXMLFragment(markup: string, context: NodeImpl): NodeImpl {
   const fragment = new DocumentFragment(doc)[$impl];
   // In-scope namespaces: walk up from the context element (nearest declaration wins); the
   // context element's own namespace is the default namespace.
-  const bindings = new Map<string, string>([['xml', XML_NS]]);
+  const bindings = new Map<string, string>([["xml", XML_NS]]);
   const chain: NodeImpl[] = [];
   for (let n: NodeImpl | null = context; n !== null; n = n.parent) if (n.type === ELEMENT_NODE) chain.push(n);
   for (let i = chain.length - 1; i >= 0; i--) {
@@ -564,16 +564,16 @@ export function parseXMLFragment(markup: string, context: NodeImpl): NodeImpl {
     if (attrs !== null) {
       for (const a of attrs) {
         if (a.ns !== XMLNS_NS) continue;
-        bindings.set(a.prefix === null ? '' : a.localName, a.value);
+        bindings.set(a.prefix === null ? "" : a.localName, a.value);
       }
     }
   }
-  bindings.set('', context.type === ELEMENT_NODE ? (context.ns ?? '') : HTML_NS);
+  bindings.set("", context.type === ELEMENT_NODE ? (context.ns ?? "") : HTML_NS);
   try {
     new XMLParser(String(markup), doc).parseFragment(fragment, { bindings });
   } catch (e) {
     if (e instanceof XMLParseError)
-      throw new DOMException(`The provided markup is not well-formed XML: ${e.message}.`, 'SyntaxError');
+      throw new DOMException(`The provided markup is not well-formed XML: ${e.message}.`, "SyntaxError");
     throw e;
   }
   return fragment;

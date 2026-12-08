@@ -8,7 +8,7 @@
 // CommonJS, so every element a test or component creates called `jsx` through that Proxy's `get`
 // trap: 3.5% of the CPU of Base UI's suite, and a hooks-heavy render is 8% faster without it.
 // A module with only named exports gets no Proxy.
-import * as runtime from 'react/jsx-runtime';
+import * as runtime from "react/jsx-runtime";
 
 // Node gives a CommonJS module's `module.exports` as `default`.
 const react = (runtime as unknown as { default?: typeof runtime }).default ?? runtime;

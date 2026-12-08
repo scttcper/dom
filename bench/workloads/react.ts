@@ -5,10 +5,10 @@
 // Form fixtures follow ~/gh/vibedom/bench/dom-bench/react-test-workloads.mjs; the keyed list
 // follows ~/gh/dom-bench/src/list-workloads.jsx.
 
-import type { Env } from '../lib/configs.ts';
-import { expectMatcher } from '../lib/configs.ts';
-import type { Workload } from './types.ts';
-import { check, eq } from './types.ts';
+import type { Env } from "../lib/configs.ts";
+import { expectMatcher } from "../lib/configs.ts";
+import type { Workload } from "./types.ts";
+import { check, eq } from "./types.ts";
 
 // oxfmt-ignore
 const fieldNames = [
@@ -22,10 +22,10 @@ function settingsForm(env: Env, state: { changes: number; submissions: number; s
   const { React, window } = env;
   const h = React.createElement;
   return function Form() {
-    const [values, setValues] = React.useState(() => fieldNames.map(() => ''));
+    const [values, setValues] = React.useState(() => fieldNames.map(() => ""));
     const [enabled, setEnabled] = React.useState(true);
     return h(
-      'form',
+      "form",
       {
         onSubmit(event: any) {
           event.preventDefault();
@@ -33,17 +33,17 @@ function settingsForm(env: Env, state: { changes: number; submissions: number; s
           state.submitted = new window.FormData(event.currentTarget);
         },
       },
-      h('h1', null, 'Project settings'),
+      h("h1", null, "Project settings"),
       h(
-        'fieldset',
+        "fieldset",
         null,
-        h('legend', null, 'Project details'),
+        h("legend", null, "Project details"),
         fieldNames.map((name, index) =>
           h(
-            'label',
+            "label",
             { key: name },
             name,
-            h('input', {
+            h("input", {
               name: `field-${index}`,
               value: values[index],
               onChange(event: any) {
@@ -56,34 +56,34 @@ function settingsForm(env: Env, state: { changes: number; submissions: number; s
         ),
       ),
       h(
-        'div',
+        "div",
         { hidden: true },
-        h('label', null, 'Name', h('input', { name: 'inactive-name' })),
-        h('button', { type: 'button' }, 'Save'),
+        h("label", null, "Name", h("input", { name: "inactive-name" })),
+        h("button", { type: "button" }, "Save"),
       ),
       h(
-        'label',
+        "label",
         null,
-        'Enable alerts',
-        h('input', {
-          type: 'checkbox',
-          name: 'alerts',
+        "Enable alerts",
+        h("input", {
+          type: "checkbox",
+          name: "alerts",
           checked: enabled,
           onChange: (event: any) => setEnabled(event.currentTarget.checked),
         }),
       ),
-      h('button', { type: 'submit' }, 'Save'),
+      h("button", { type: "submit" }, "Save"),
     );
   };
 }
 
 function formWorkload(typing: boolean): Workload {
   return {
-    id: typing ? 'react/fill-10-submit' : 'react/form-10-getByRole',
+    id: typing ? "react/fill-10-submit" : "react/form-10-getByRole",
     title: typing
-      ? 'Render form, fill 10 fields with user-event, submit'
-      : 'Render form + 10 getByRole({name}) queries',
-    kind: 'react',
+      ? "Render form, fill 10 fields with user-event, submit"
+      : "Render form + 10 getByRole({name}) queries",
+    kind: "react",
     iterations: typing ? 8 : 20,
     warmup: typing ? 2 : 5,
     setup(env) {
@@ -104,39 +104,39 @@ function formWorkload(typing: boolean): Workload {
           view = rtl.render(React.createElement(Form));
           if (typing) {
             for (const name of fieldNames.slice(0, 10)) {
-              const input = dom.getByRole(view.container, 'textbox', { name });
+              const input = dom.getByRole(view.container, "textbox", { name });
               found.push(input);
-              await user.type(input, '100');
+              await user.type(input, "100");
             }
-            await user.click(dom.getByRole(view.container, 'button', { name: 'Save' }));
+            await user.click(dom.getByRole(view.container, "button", { name: "Save" }));
           } else {
             for (const name of fieldNames.slice(0, 8)) {
-              found.push(dom.getByRole(view.container, 'textbox', { name }));
+              found.push(dom.getByRole(view.container, "textbox", { name }));
             }
-            found.push(dom.getByRole(view.container, 'checkbox', { name: 'Enable alerts' }));
-            found.push(dom.getByRole(view.container, 'button', { name: 'Save' }));
-            for (const el of found) expectMatcher(env, 'toBeInTheDocument', el);
+            found.push(dom.getByRole(view.container, "checkbox", { name: "Enable alerts" }));
+            found.push(dom.getByRole(view.container, "button", { name: "Save" }));
+            for (const el of found) expectMatcher(env, "toBeInTheDocument", el);
           }
         },
         verify() {
-          eq(found.length, 10, 'found');
+          eq(found.length, 10, "found");
           for (let i = 0; i < (typing ? 10 : 8); i++) {
-            eq(found[i].name, `field-${i}`, 'input name');
-            eq(found[i].value, typing ? '100' : '', 'input value');
+            eq(found[i].name, `field-${i}`, "input name");
+            eq(found[i].value, typing ? "100" : "", "input value");
           }
-          eq(view.container.querySelectorAll('input').length, 22, 'inputs');
-          eq(state.changes, typing ? 30 : 0, 'onChange calls');
-          eq(state.submissions, typing ? 1 : 0, 'submissions');
+          eq(view.container.querySelectorAll("input").length, 22, "inputs");
+          eq(state.changes, typing ? 30 : 0, "onChange calls");
+          eq(state.submissions, typing ? 1 : 0, "submissions");
           if (typing) {
             for (let i = 0; i < 20; i++) {
-              eq(state.submitted.get(`field-${i}`), i < 10 ? '100' : '', `FormData field-${i}`);
+              eq(state.submitted.get(`field-${i}`), i < 10 ? "100" : "", `FormData field-${i}`);
             }
-            eq(state.submitted.get('alerts'), 'on', 'FormData alerts');
-            eq(env.document.activeElement.textContent, 'Save', 'focus after click');
+            eq(state.submitted.get("alerts"), "on", "FormData alerts");
+            eq(env.document.activeElement.textContent, "Save", "focus after click");
           } else {
-            eq(found[8].checked, true, 'checkbox checked');
-            eq(found[9].type, 'submit', 'submit button');
-            eq(found[9].closest('[hidden]'), null, 'visible Save');
+            eq(found[8].checked, true, "checkbox checked");
+            eq(found[9].type, "submit", "submit button");
+            eq(found[9].closest("[hidden]"), null, "visible Save");
           }
         },
         afterEach() {
@@ -154,7 +154,7 @@ function bigFormWorkload(n: number): Workload {
   return {
     id: `react/form-${n}-rerender`,
     title: `${n}-field form: mount + 3 rerenders with queries`,
-    kind: 'react',
+    kind: "react",
     iterations: n >= 100 ? 6 : 15,
     warmup: n >= 100 ? 2 : 4,
     setup(env) {
@@ -166,20 +166,20 @@ function bigFormWorkload(n: number): Workload {
         for (let i = 0; i < n; i++) {
           fields.push(
             h(
-              'div',
-              { key: i, className: 'field' },
-              h('label', { htmlFor: `f-${i}` }, `Field ${i}`),
-              h('input', { id: `f-${i}`, name: `f-${i}`, readOnly: true, value: `v${revision}-${i}` }),
-              i % 5 === 0 ? h('span', { className: 'hint' }, `Hint for field ${i}`) : null,
+              "div",
+              { key: i, className: "field" },
+              h("label", { htmlFor: `f-${i}` }, `Field ${i}`),
+              h("input", { id: `f-${i}`, name: `f-${i}`, readOnly: true, value: `v${revision}-${i}` }),
+              i % 5 === 0 ? h("span", { className: "hint" }, `Hint for field ${i}`) : null,
             ),
           );
         }
         return h(
-          'form',
-          { 'aria-label': 'Big form' },
-          h('h2', null, `Revision ${revision}`),
+          "form",
+          { "aria-label": "Big form" },
+          h("h2", null, `Revision ${revision}`),
           fields,
-          h('button', { type: 'submit', disabled: revision % 2 === 1 }, 'Submit'),
+          h("button", { type: "submit", disabled: revision % 2 === 1 }, "Submit"),
         );
       }
       let view: any;
@@ -192,22 +192,22 @@ function bigFormWorkload(n: number): Workload {
           view = rtl.render(h(BigForm, { revision: 0 }));
           for (let revision = 0; revision < 4; revision++) {
             if (revision > 0) view.rerender(h(BigForm, { revision }));
-            dom.getByRole(view.container, 'heading', { name: `Revision ${revision}` });
+            dom.getByRole(view.container, "heading", { name: `Revision ${revision}` });
             for (const i of probe) {
-              values.push(dom.getByRole(view.container, 'textbox', { name: `Field ${i}` }).value);
+              values.push(dom.getByRole(view.container, "textbox", { name: `Field ${i}` }).value);
             }
-            dom.getByRole(view.container, 'button', { name: 'Submit' });
+            dom.getByRole(view.container, "button", { name: "Submit" });
           }
         },
         verify() {
-          eq(values.length, 12, 'queried values');
+          eq(values.length, 12, "queried values");
           for (let revision = 0; revision < 4; revision++) {
             for (let k = 0; k < probe.length; k++) {
-              eq(values[revision * 3 + k], `v${revision}-${probe[k]}`, 'rerendered value');
+              eq(values[revision * 3 + k], `v${revision}-${probe[k]}`, "rerendered value");
             }
           }
-          eq(view.container.querySelectorAll('input').length, n, 'inputs');
-          eq(view.container.querySelector('button').disabled, true, 'button disabled at rev 3');
+          eq(view.container.querySelectorAll("input").length, n, "inputs");
+          eq(view.container.querySelector("button").disabled, true, "button disabled at rev 3");
         },
         afterEach() {
           view?.unmount();
@@ -220,7 +220,7 @@ function bigFormWorkload(n: number): Workload {
 }
 
 function editTextWorkload(
-  field: 'input' | 'textarea',
+  field: "input" | "textarea",
   id: string,
   title: string,
   initialText: () => string,
@@ -229,7 +229,7 @@ function editTextWorkload(
   return {
     id,
     title,
-    kind: 'react',
+    kind: "react",
     iterations: 30,
     warmup: 5,
     setup({ React, rtl, userEvent, document }) {
@@ -239,7 +239,7 @@ function editTextWorkload(
       function Editor() {
         const [value, setValue] = React.useState(initial);
         return React.createElement(field, {
-          type: field === 'input' ? 'search' : undefined,
+          type: field === "input" ? "search" : undefined,
           value,
           onChange(event: { currentTarget: { value: string } }) {
             changes++;
@@ -255,7 +255,7 @@ function editTextWorkload(
           changes = 0;
           user = userEvent.setup({ document });
           view = rtl.render(React.createElement(Editor));
-          control = view.getByRole(field === 'input' ? 'searchbox' : 'textbox');
+          control = view.getByRole(field === "input" ? "searchbox" : "textbox");
           // Each DOM exposes its own initial textarea line endings.
           expected = control.value + suffix;
         },
@@ -263,9 +263,9 @@ function editTextWorkload(
           await user.type(control, suffix);
         },
         verify() {
-          eq(control.value, expected, 'edited value');
-          eq(control.selectionStart, expected.length, 'caret');
-          eq(changes, suffix.length, 'onChange calls');
+          eq(control.value, expected, "edited value");
+          eq(control.selectionStart, expected.length, "caret");
+          eq(changes, suffix.length, "onChange calls");
         },
         afterEach() {
           view.unmount();
@@ -279,9 +279,9 @@ function editTextWorkload(
 }
 
 const clickRemove: Workload = {
-  id: 'react/click-remove',
-  title: 'Click 10 remove buttons in a keyed React list',
-  kind: 'react',
+  id: "react/click-remove",
+  title: "Click 10 remove buttons in a keyed React list",
+  kind: "react",
   iterations: 30,
   warmup: 5,
   setup({ React, rtl, userEvent, document }) {
@@ -290,16 +290,16 @@ const clickRemove: Workload = {
     function List() {
       const [rows, setRows] = React.useState(initial);
       return h(
-        'ul',
+        "ul",
         null,
         rows.map((row) =>
           h(
-            'li',
+            "li",
             { key: row },
             h(
-              'button',
+              "button",
               { onClick: () => setRows((r) => r.filter((id) => id !== row)) },
-              h('span', null, `Remove row ${row}`),
+              h("span", null, `Remove row ${row}`),
             ),
           ),
         ),
@@ -311,13 +311,13 @@ const clickRemove: Workload = {
       beforeEach() {
         user = userEvent.setup({ document });
         view = rtl.render(h(List));
-        eq(view.container.querySelector('ul').childElementCount, initial.length, 'initial rows');
+        eq(view.container.querySelector("ul").childElementCount, initial.length, "initial rows");
       },
       async run() {
-        for (const label of view.container.querySelectorAll('button span')) await user.click(label);
+        for (const label of view.container.querySelectorAll("button span")) await user.click(label);
       },
       verify() {
-        eq(view.container.querySelector('ul').childElementCount, 0, 'remaining rows');
+        eq(view.container.querySelector("ul").childElementCount, 0, "remaining rows");
       },
       afterEach() {
         view.unmount();
@@ -330,16 +330,16 @@ const clickRemove: Workload = {
 
 // Base UI's toast swipe installs document listeners on pointerdown and aborts them on release.
 const pointerRelease: Workload = {
-  id: 'react/pointer-release',
-  title: 'Press and release a control with abortable document listeners',
-  kind: 'react',
+  id: "react/pointer-release",
+  title: "Press and release a control with abortable document listeners",
+  kind: "react",
   warmup: 10,
   iterations: 50,
   setup({ React, rtl, userEvent, document, window }) {
     let releases = 0;
     const view = rtl.render(
       React.createElement(
-        'button',
+        "button",
         {
           onPointerDown() {
             const controller = new window.AbortController();
@@ -347,11 +347,11 @@ const pointerRelease: Workload = {
               releases++;
               controller.abort();
             };
-            document.addEventListener('pointerup', finish, { signal: controller.signal });
-            document.addEventListener('pointercancel', finish, { signal: controller.signal });
+            document.addEventListener("pointerup", finish, { signal: controller.signal });
+            document.addEventListener("pointercancel", finish, { signal: controller.signal });
           },
         },
-        'Hold',
+        "Hold",
       ),
     );
     const button = view.container.firstChild;
@@ -364,8 +364,8 @@ const pointerRelease: Workload = {
         for (let i = 0; i < 5; i++) await user.click(button);
       },
       verify() {
-        document.dispatchEvent(new window.Event('pointercancel'));
-        eq(releases, 5, 'each press releases once');
+        document.dispatchEvent(new window.Event("pointercancel"));
+        eq(releases, 5, "each press releases once");
       },
       close() {
         view.unmount();
@@ -376,39 +376,39 @@ const pointerRelease: Workload = {
 };
 
 const dragTextSelection: Workload = {
-  id: 'react/drag-text-selection',
-  title: 'Drag to select a line of syntax-highlighted code',
-  kind: 'react',
+  id: "react/drag-text-selection",
+  title: "Drag to select a line of syntax-highlighted code",
+  kind: "react",
   warmup: 5,
   iterations: 30,
   setup({ React, rtl, userEvent, document }) {
     const h = React.createElement;
-    const tokens = ['const', ' name', ' =', ' user', '.', 'profile', '?.', 'name', ' ??', ' "Guest"', ';'];
+    const tokens = ["const", " name", " =", " user", ".", "profile", "?.", "name", " ??", ' "Guest"', ";"];
     const view = rtl.render(
       h(
-        'pre',
+        "pre",
         null,
         h(
-          'code',
+          "code",
           null,
-          tokens.map((token, i) => h('span', { key: i }, token)),
+          tokens.map((token, i) => h("span", { key: i }, token)),
         ),
       ),
     );
-    const spans = Array.from(view.container.querySelectorAll('span')) as HTMLElement[];
+    const spans = Array.from(view.container.querySelectorAll("span")) as HTMLElement[];
     const user = userEvent.setup({ document });
     const actions = [
-      { target: spans[0], offset: 0, keys: '[MouseLeft>]' },
+      { target: spans[0], offset: 0, keys: "[MouseLeft>]" },
       ...spans.slice(1).map((target) => ({ target })),
-      '[/MouseLeft]',
+      "[/MouseLeft]",
     ];
     return {
       run: () => user.pointer(actions),
       verify() {
         const selection = document.getSelection();
-        eq(selection.toString(), tokens.join(''), 'selected text');
-        eq(selection.anchorNode, spans[0].firstChild, 'selection start');
-        eq(selection.focusNode, spans.at(-1)!.firstChild, 'selection end');
+        eq(selection.toString(), tokens.join(""), "selected text");
+        eq(selection.anchorNode, spans[0].firstChild, "selection start");
+        eq(selection.focusNode, spans.at(-1)!.firstChild, "selection end");
       },
       close() {
         view.unmount();
@@ -419,27 +419,27 @@ const dragTextSelection: Workload = {
 };
 
 const validateNamedFields: Workload = {
-  id: 'react/validate-named-fields',
-  title: 'Read related fields by name on each edit in a 250-field form',
-  kind: 'react',
+  id: "react/validate-named-fields",
+  title: "Read related fields by name on each edit in a 250-field form",
+  kind: "react",
   warmup: 5,
   iterations: 30,
   setup({ React, rtl, userEvent, document }) {
     const h = React.createElement;
     const fields = Array.from({ length: 250 }, (_, i) =>
-      h('input', { key: i, name: `setting-${i}`, defaultValue: 'on' }),
+      h("input", { key: i, name: `setting-${i}`, defaultValue: "on" }),
     );
     let validated = 0;
     const view = rtl.render(
       h(
-        'form',
+        "form",
         {
           onChange(event: any) {
             const controls = event.currentTarget.elements;
             if (
-              controls.namedItem('setting-0').value === 'on' &&
-              controls.namedItem('setting-125').value === 'on' &&
-              controls.namedItem('setting-249').value === event.target.value
+              controls.namedItem("setting-0").value === "on" &&
+              controls.namedItem("setting-125").value === "on" &&
+              controls.namedItem("setting-249").value === event.target.value
             )
               validated++;
           },
@@ -449,18 +449,18 @@ const validateNamedFields: Workload = {
     );
     const input = view.container.querySelector('[name="setting-249"]');
     const user = userEvent.setup({ document });
-    const suffix = 'xxxxxxxxxx';
+    const suffix = "xxxxxxxxxx";
     return {
       beforeEach() {
         validated = 0;
-        input.value = 'on';
+        input.value = "on";
       },
       async run() {
         await user.type(input, suffix);
       },
       verify() {
-        eq(validated, suffix.length, 'validated edits');
-        eq(input.value, 'on' + suffix, 'edited setting');
+        eq(validated, suffix.length, "validated edits");
+        eq(input.value, "on" + suffix, "edited setting");
       },
       close() {
         view.unmount();
@@ -471,9 +471,9 @@ const validateNamedFields: Workload = {
 };
 
 const editLabelledFields: Workload = {
-  id: 'react/edit-labelled-fields',
-  title: 'Find and type into six fields by label in a 200-field form',
-  kind: 'react',
+  id: "react/edit-labelled-fields",
+  title: "Find and type into six fields by label in a 200-field form",
+  kind: "react",
   warmup: 5,
   iterations: 30,
   setup({ React, rtl, userEvent, document }) {
@@ -481,27 +481,27 @@ const editLabelledFields: Workload = {
     const rows = Array.from({ length: 200 }, (_, i) => {
       const id = `field-${i}`;
       const text = `Setting ${i}`;
-      if (i % 3 === 0) return h('label', { key: id }, text, h('input', { id }));
-      if (i % 3 === 1) return h('div', { key: id }, h('label', { htmlFor: id }, text), h('input', { id }));
+      if (i % 3 === 0) return h("label", { key: id }, text, h("input", { id }));
+      if (i % 3 === 1) return h("div", { key: id }, h("label", { htmlFor: id }, text), h("input", { id }));
       const title = `title-${i}`;
-      return h('div', { key: id }, h('span', { id: title }, text), h('input', { id, 'aria-labelledby': title }));
+      return h("div", { key: id }, h("span", { id: title }, text), h("input", { id, "aria-labelledby": title }));
     });
     let changes = 0;
-    const view = rtl.render(h('form', { onChange: () => changes++ }, rows));
+    const view = rtl.render(h("form", { onChange: () => changes++ }, rows));
     const user = userEvent.setup({ document });
     const picks = [0, 28, 65, 99, 142, 197];
     const inputs = picks.map((i) => view.container.querySelector(`#field-${i}`));
     return {
       beforeEach() {
         changes = 0;
-        for (const input of inputs) input.value = '';
+        for (const input of inputs) input.value = "";
       },
       async run() {
-        for (const i of picks) await user.type(view.getByLabelText(`Setting ${i}`), 'on');
+        for (const i of picks) await user.type(view.getByLabelText(`Setting ${i}`), "on");
       },
       verify() {
-        for (const input of inputs) eq(input.value, 'on', input.id);
-        eq(changes, 12, 'change events');
+        for (const input of inputs) eq(input.value, "on", input.id);
+        eq(changes, 12, "change events");
       },
       close() {
         view.unmount();
@@ -512,23 +512,23 @@ const editLabelledFields: Workload = {
 };
 
 const tabRadioGroups: Workload = {
-  id: 'react/tab-radio-groups',
-  title: 'Tab through 8 checked radios in a 50-group form',
-  kind: 'react',
+  id: "react/tab-radio-groups",
+  title: "Tab through 8 checked radios in a 50-group form",
+  kind: "react",
   iterations: 50,
   warmup: 10,
   setup({ React, rtl, userEvent, document }) {
     const h = React.createElement;
     const groups = Array.from({ length: 50 }, (_, i) =>
       h(
-        'fieldset',
+        "fieldset",
         { key: i },
-        h('legend', null, `Project ${i} notifications`),
-        ['None', 'Mentions', 'All'].map((value) =>
+        h("legend", null, `Project ${i} notifications`),
+        ["None", "Mentions", "All"].map((value) =>
           h(
-            'label',
+            "label",
             { key: value },
-            h('input', { type: 'radio', name: `project-${i}`, value, defaultChecked: value === 'Mentions' }),
+            h("input", { type: "radio", name: `project-${i}`, value, defaultChecked: value === "Mentions" }),
             value,
           ),
         ),
@@ -537,7 +537,7 @@ const tabRadioGroups: Workload = {
     const focused: string[] = [];
     const view = rtl.render(
       h(
-        'form',
+        "form",
         {
           onFocus(event) {
             const input = event.target as HTMLInputElement;
@@ -547,7 +547,7 @@ const tabRadioGroups: Workload = {
         groups,
       ),
     );
-    const first = view.container.querySelector('input:checked');
+    const first = view.container.querySelector("input:checked");
     const user = userEvent.setup({ document });
     return {
       beforeEach() {
@@ -558,8 +558,8 @@ const tabRadioGroups: Workload = {
         for (let i = 0; i < 8; i++) await user.tab();
       },
       verify() {
-        eq(focused.length, 8, 'focus events');
-        for (let i = 0; i < 8; i++) eq(focused[i], `project-${i + 1}/Mentions`, 'focused radio');
+        eq(focused.length, 8, "focus events");
+        for (let i = 0; i < 8; i++) eq(focused[i], `project-${i + 1}/Mentions`, "focused radio");
       },
       close() {
         view.unmount();
@@ -570,23 +570,23 @@ const tabRadioGroups: Workload = {
 };
 
 const chooseProject: Workload = {
-  id: 'react/select-project',
-  title: 'Render a 250-option project picker and change the selection',
-  kind: 'react',
+  id: "react/select-project",
+  title: "Render a 250-option project picker and change the selection",
+  kind: "react",
   iterations: 30,
   warmup: 5,
   setup({ React, rtl, userEvent, document }) {
     const h = React.createElement;
-    const projects = Array.from({ length: 250 }, (_, i) => h('option', { key: i, value: String(i) }, `Project ${i}`));
+    const projects = Array.from({ length: 250 }, (_, i) => h("option", { key: i, value: String(i) }, `Project ${i}`));
     let changes = 0;
     function Picker() {
-      const [value, setValue] = React.useState('0');
+      const [value, setValue] = React.useState("0");
       return h(
-        'label',
+        "label",
         null,
-        'Project',
+        "Project",
         h(
-          'select',
+          "select",
           {
             value,
             onChange(event: React.ChangeEvent<HTMLSelectElement>) {
@@ -607,12 +607,12 @@ const chooseProject: Workload = {
       },
       async run() {
         view = rtl.render(h(Picker));
-        select = view.getByRole('combobox', { name: 'Project' });
-        await user.selectOptions(select, '249');
+        select = view.getByRole("combobox", { name: "Project" });
+        await user.selectOptions(select, "249");
       },
       verify() {
-        eq(select.value, '249', 'selected project');
-        eq(changes, 1, 'onChange calls');
+        eq(select.value, "249", "selected project");
+        eq(changes, 1, "onChange calls");
       },
       afterEach() {
         view.unmount();
@@ -627,9 +627,9 @@ const chooseProject: Workload = {
 const listSize = 1000;
 
 const keyedList: Workload = {
-  id: 'react/keyed-list-1000',
-  title: '1,000-row keyed list: reorder 200 + replace 100',
-  kind: 'react',
+  id: "react/keyed-list-1000",
+  title: "1,000-row keyed list: reorder 200 + replace 100",
+  kind: "react",
   iterations: 20,
   warmup: 5,
   setup(env) {
@@ -637,12 +637,12 @@ const keyedList: Workload = {
     const h = React.createElement;
     function KeyedList({ ids }: { ids: number[] }) {
       return h(
-        'ul',
+        "ul",
         null,
-        ids.map((id) => h('li', { key: id, 'data-id': id }, `Row ${id}`, h('button', null, 'Open'))),
+        ids.map((id) => h("li", { key: id, "data-id": id }, `Row ${id}`, h("button", null, "Open"))),
       );
     }
-    const container = document.createElement('main');
+    const container = document.createElement("main");
     document.body.append(container);
     const root = createRoot(container);
     const original = Array.from({ length: listSize }, (_, i) => i);
@@ -667,7 +667,7 @@ const keyedList: Workload = {
       },
       verify() {
         const nodes = Array.from(container.firstChild.children as Iterable<any>);
-        eq(nodes.length, listSize, 'row count');
+        eq(nodes.length, listSize, "row count");
         for (let i = 0; i < nodes.length; i++) {
           const id = updated[i];
           eq(nodes[i].dataset.id, String(id), `row ${i} id`);
@@ -694,14 +694,14 @@ const keyedList: Workload = {
 // before every iteration, so version-stamped caches (roles, names, styles) carry nothing over:
 // each iteration is "a new test".
 const jestDomMatchers: Workload = {
-  id: 'react/jest-dom-matchers',
-  title: '10 jest-dom matchers on a login form, after a mutation',
-  kind: 'react',
+  id: "react/jest-dom-matchers",
+  title: "10 jest-dom matchers on a login form, after a mutation",
+  kind: "react",
   iterations: 300,
   warmup: 30,
   setup(env) {
     const { document, matchers } = env;
-    const host = document.createElement('main');
+    const host = document.createElement("main");
     host.innerHTML = `
       <form aria-label="login">
         <h1>Sign in</h1>
@@ -716,25 +716,25 @@ const jestDomMatchers: Workload = {
       </form>`;
     document.body.appendChild(host);
     const $ = (selector: string) => host.querySelector(selector);
-    const user = $('#user');
-    const pass = $('#pass');
+    const user = $("#user");
+    const pass = $("#pass");
     const cases: [name: string, pass: boolean, received: unknown, ...args: unknown[]][] = [
-      ['toBeVisible', true, user],
-      ['toBeVisible', false, $('#hidden-text')],
-      ['toHaveAccessibleName', true, user, 'Username'],
-      ['toHaveAccessibleDescription', true, pass, 'At least 12 characters'],
-      ['toHaveRole', true, $('a'), 'link'],
-      ['toBeDisabled', true, $('input[name="proxy"]')],
-      ['toBeDisabled', true, $('button')],
-      ['toBeChecked', true, $('input[type="checkbox"]')],
-      ['toBeRequired', true, user],
-      ['toHaveTextContent', true, $('h1'), 'Sign in'],
+      ["toBeVisible", true, user],
+      ["toBeVisible", false, $("#hidden-text")],
+      ["toHaveAccessibleName", true, user, "Username"],
+      ["toHaveAccessibleDescription", true, pass, "At least 12 characters"],
+      ["toHaveRole", true, $("a"), "link"],
+      ["toBeDisabled", true, $('input[name="proxy"]')],
+      ["toBeDisabled", true, $("button")],
+      ["toBeChecked", true, $('input[type="checkbox"]')],
+      ["toBeRequired", true, user],
+      ["toHaveTextContent", true, $("h1"), "Sign in"],
     ];
     const context = { isNot: false, equals: (a: unknown, b: unknown) => Object.is(a, b), utils: {} };
     let tick = 0;
     return {
       beforeEach() {
-        host.setAttribute('data-tick', String(tick++));
+        host.setAttribute("data-tick", String(tick++));
       },
       run() {
         const out: boolean[] = [];
@@ -742,7 +742,7 @@ const jestDomMatchers: Workload = {
         return out;
       },
       verify(out: any) {
-        eq(out.length, cases.length, 'results');
+        eq(out.length, cases.length, "results");
         for (let i = 0; i < cases.length; i++) eq(out[i], cases[i][1], `${cases[i][0]} #${i}`);
       },
       close() {
@@ -753,9 +753,9 @@ const jestDomMatchers: Workload = {
 };
 
 const textQueries: Workload = {
-  id: 'react/text-queries',
-  title: 'getByText / getByLabelText / getByTestId scans (200 rows, 30 queries)',
-  kind: 'react',
+  id: "react/text-queries",
+  title: "getByText / getByLabelText / getByTestId scans (200 rows, 30 queries)",
+  kind: "react",
   iterations: 30,
   warmup: 5,
   setup(env) {
@@ -764,17 +764,17 @@ const textQueries: Workload = {
     const rows = 200;
     function Table() {
       return h(
-        'section',
+        "section",
         null,
-        h('h2', null, 'Members'),
+        h("h2", null, "Members"),
         Array.from({ length: rows }, (_, i) =>
           h(
-            'div',
-            { key: i, className: 'member', 'data-testid': `member-${i}` },
-            h('p', null, `Member ${i} joined in ${2000 + (i % 25)}`),
-            h('label', { htmlFor: `role-${i}` }, `Role for member ${i}`),
-            h('input', { id: `role-${i}`, defaultValue: i % 3 ? 'viewer' : 'admin' }),
-            h('button', { type: 'button' }, `Remove member ${i}`),
+            "div",
+            { key: i, className: "member", "data-testid": `member-${i}` },
+            h("p", null, `Member ${i} joined in ${2000 + (i % 25)}`),
+            h("label", { htmlFor: `role-${i}` }, `Role for member ${i}`),
+            h("input", { id: `role-${i}`, defaultValue: i % 3 ? "viewer" : "admin" }),
+            h("button", { type: "button" }, `Remove member ${i}`),
           ),
         ),
       );
@@ -791,13 +791,13 @@ const textQueries: Workload = {
         return out;
       },
       verify(out: any) {
-        eq(out.length, 30, 'results');
+        eq(out.length, 30, "results");
         for (let k = 0; k < 10; k++) {
           const i = picks[k];
-          eq(out[k].tagName, 'P', 'getByText element');
-          eq(out[10 + k].id, `role-${i}`, 'getByLabelText element');
-          eq(out[20 + k].getAttribute('data-testid'), `member-${i}`, 'getByTestId element');
-          check(out[20 + k].contains(out[k]) && out[20 + k].contains(out[10 + k]), 'same row');
+          eq(out[k].tagName, "P", "getByText element");
+          eq(out[10 + k].id, `role-${i}`, "getByLabelText element");
+          eq(out[20 + k].getAttribute("data-testid"), `member-${i}`, "getByTestId element");
+          check(out[20 + k].contains(out[k]) && out[20 + k].contains(out[10 + k]), "same row");
         }
       },
       close() {
@@ -809,35 +809,35 @@ const textQueries: Workload = {
 };
 
 const iconButtonQueries: Workload = {
-  id: 'react/icon-button-queries',
-  title: 'Find and relabel ten icon buttons in a 200-row list',
-  kind: 'react',
+  id: "react/icon-button-queries",
+  title: "Find and relabel ten icon buttons in a 200-row list",
+  kind: "react",
   warmup: 5,
   iterations: 30,
   setup({ React, rtl }) {
     const h = React.createElement;
     const rows = Array.from({ length: 200 }, (_, i) =>
-      h('li', { key: i }, h('button', { 'aria-label': `Star item ${i}` }, h('svg', null, h('path')))),
+      h("li", { key: i }, h("button", { "aria-label": `Star item ${i}` }, h("svg", null, h("path")))),
     );
-    const view = rtl.render(h('ul', null, rows));
-    const buttons = view.container.querySelectorAll('button');
+    const view = rtl.render(h("ul", null, rows));
+    const buttons = view.container.querySelectorAll("button");
     const picks = Array.from({ length: 10 }, (_, k) => (k * 37 + 11) % rows.length);
     let starred = false;
     return {
       run() {
-        const before = starred ? 'Unstar' : 'Star';
-        const after = starred ? 'Star' : 'Unstar';
+        const before = starred ? "Unstar" : "Star";
+        const after = starred ? "Star" : "Unstar";
         const found = [];
         for (const i of picks) {
-          const button = view.getByRole('button', { name: `${before} item ${i}` });
-          button.setAttribute('aria-label', `${after} item ${i}`);
+          const button = view.getByRole("button", { name: `${before} item ${i}` });
+          button.setAttribute("aria-label", `${after} item ${i}`);
           found.push(button);
         }
         starred = !starred;
         return found;
       },
       verify(found: any) {
-        for (let k = 0; k < picks.length; k++) eq(found[k], buttons[picks[k]], 'relabeled button');
+        for (let k = 0; k < picks.length; k++) eq(found[k], buttons[picks[k]], "relabeled button");
       },
       close() {
         view.unmount();
@@ -848,9 +848,9 @@ const iconButtonQueries: Workload = {
 };
 
 const iconTextButtonQueries: Workload = {
-  id: 'react/icon-text-button-queries',
-  title: 'Find and rename ten text buttons with icons in a 200-row list',
-  kind: 'react',
+  id: "react/icon-text-button-queries",
+  title: "Find and rename ten text buttons with icons in a 200-row list",
+  kind: "react",
   warmup: 5,
   iterations: 30,
   setup({ React, rtl }) {
@@ -858,44 +858,44 @@ const iconTextButtonQueries: Workload = {
     // Shaped like an icon library's output (lucide-react): presentation attributes and several shapes.
     const icon = () =>
       h(
-        'svg',
+        "svg",
         {
-          xmlns: 'http://www.w3.org/2000/svg',
+          xmlns: "http://www.w3.org/2000/svg",
           width: 16,
           height: 16,
-          viewBox: '0 0 24 24',
-          fill: 'none',
-          stroke: 'currentColor',
+          viewBox: "0 0 24 24",
+          fill: "none",
+          stroke: "currentColor",
           strokeWidth: 2,
-          strokeLinecap: 'round',
-          strokeLinejoin: 'round',
+          strokeLinecap: "round",
+          strokeLinejoin: "round",
         },
-        h('path', { d: 'M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z' }),
-        h('path', { d: 'm15 5 4 4' }),
-        h('circle', { cx: 12, cy: 12, r: 3 }),
+        h("path", { d: "M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" }),
+        h("path", { d: "m15 5 4 4" }),
+        h("circle", { cx: 12, cy: 12, r: 3 }),
       );
     const rows = Array.from({ length: 200 }, (_, i) =>
-      h('li', { key: i }, h('button', null, icon(), h('span', null, `Edit item ${i}`))),
+      h("li", { key: i }, h("button", null, icon(), h("span", null, `Edit item ${i}`))),
     );
-    const view = rtl.render(h('ul', null, rows));
-    const buttons = view.container.querySelectorAll('button');
+    const view = rtl.render(h("ul", null, rows));
+    const buttons = view.container.querySelectorAll("button");
     const picks = Array.from({ length: 10 }, (_, k) => (k * 37 + 11) % rows.length);
     let renamed = false;
     return {
       run() {
-        const before = renamed ? 'Rename' : 'Edit';
-        const after = renamed ? 'Edit' : 'Rename';
+        const before = renamed ? "Rename" : "Edit";
+        const after = renamed ? "Edit" : "Rename";
         const found = [];
         for (const i of picks) {
-          const button = view.getByRole('button', { name: `${before} item ${i}` });
-          button.querySelector('span').textContent = `${after} item ${i}`;
+          const button = view.getByRole("button", { name: `${before} item ${i}` });
+          button.querySelector("span").textContent = `${after} item ${i}`;
           found.push(button);
         }
         renamed = !renamed;
         return found;
       },
       verify(found: any) {
-        for (let k = 0; k < picks.length; k++) eq(found[k], buttons[picks[k]], 'renamed button');
+        for (let k = 0; k < picks.length; k++) eq(found[k], buttons[picks[k]], "renamed button");
       },
       close() {
         view.unmount();
@@ -906,9 +906,9 @@ const iconTextButtonQueries: Workload = {
 };
 
 const asyncFlows: Workload = {
-  id: 'react/findby-waitfor',
-  title: 'findBy* + waitFor flows (async load, 5 async saves)',
-  kind: 'react',
+  id: "react/findby-waitfor",
+  title: "findBy* + waitFor flows (async load, 5 async saves)",
+  kind: "react",
   iterations: 15,
   warmup: 3,
   setup(env) {
@@ -924,27 +924,27 @@ const asyncFlows: Workload = {
           live = false;
         };
       }, []);
-      if (items === null) return h('p', null, 'Loading…');
+      if (items === null) return h("p", null, "Loading…");
       return h(
-        'div',
+        "div",
         null,
-        h('h2', null, `Loaded ${items.length} items`),
+        h("h2", null, `Loaded ${items.length} items`),
         h(
-          'ul',
+          "ul",
           null,
-          items.map((i) => h('li', { key: i }, `Item ${i}`)),
+          items.map((i) => h("li", { key: i }, `Item ${i}`)),
         ),
         h(
-          'button',
+          "button",
           {
-            type: 'button',
+            type: "button",
             onClick: () => {
               Promise.resolve().then(() => setSaved((s) => s + 1));
             },
           },
-          'Save',
+          "Save",
         ),
-        h('p', { role: 'status' }, saved ? `Saved ${saved}` : 'Not saved'),
+        h("p", { role: "status" }, saved ? `Saved ${saved}` : "Not saved"),
       );
     }
     let view: any;
@@ -955,20 +955,20 @@ const asyncFlows: Workload = {
       },
       async run() {
         view = rtl.render(h(Saver));
-        await rtl.screen.findByRole('heading', { name: 'Loaded 10 items' });
-        const button = rtl.screen.getByRole('button', { name: 'Save' });
+        await rtl.screen.findByRole("heading", { name: "Loaded 10 items" });
+        const button = rtl.screen.getByRole("button", { name: "Save" });
         for (let i = 1; i <= 5; i++) {
           dom.fireEvent.click(button);
           await rtl.waitFor(() => {
-            const status = rtl.screen.getByRole('status');
-            if (status.textContent !== `Saved ${i}`) throw new Error('not yet');
+            const status = rtl.screen.getByRole("status");
+            if (status.textContent !== `Saved ${i}`) throw new Error("not yet");
             statusText.push(status.textContent);
           });
         }
-        await rtl.screen.findByText('Item 9');
+        await rtl.screen.findByText("Item 9");
       },
       verify() {
-        eq(statusText.join(','), 'Saved 1,Saved 2,Saved 3,Saved 4,Saved 5', 'async saves');
+        eq(statusText.join(","), "Saved 1,Saved 2,Saved 3,Saved 4,Saved 5", "async saves");
       },
       afterEach() {
         view?.unmount();
@@ -980,9 +980,9 @@ const asyncFlows: Workload = {
 };
 
 const churn: Workload = {
-  id: 'react/mount-unmount-churn',
-  title: 'Mount/unmount churn of the 20-field form (memory slope)',
-  kind: 'react',
+  id: "react/mount-unmount-churn",
+  title: "Mount/unmount churn of the 20-field form (memory slope)",
+  kind: "react",
   iterations: 200,
   warmup: 20,
   setup(env) {
@@ -996,10 +996,10 @@ const churn: Workload = {
     return {
       run() {
         view = rtl.render(React.createElement(Form));
-        return dom.getByRole(view.container, 'button', { name: 'Save' });
+        return dom.getByRole(view.container, "button", { name: "Save" });
       },
       verify(button: any) {
-        eq(button.type, 'submit', 'Save button');
+        eq(button.type, "submit", "Save button");
       },
       afterEach() {
         // What auto-cleanup does after each test: render() keeps every container (and its React
@@ -1039,13 +1039,13 @@ const churn: Workload = {
  */
 function cssInJsSheet(n: number): string {
   const rules = [
-    '*, *::before, *::after { box-sizing: border-box; }',
-    'html { font-size: 16px; } body { margin: 0; font-family: sans-serif; }',
-    '[hidden] { display: none !important; }',
-    'button { cursor: pointer; } input, textarea { font: inherit; }',
-    'form > fieldset { border: 0; } fieldset legend { font-weight: 600; }',
-    '.app .toolbar button.primary { color: white; }',
-    'ul li + li { margin-top: 4px; }',
+    "*, *::before, *::after { box-sizing: border-box; }",
+    "html { font-size: 16px; } body { margin: 0; font-family: sans-serif; }",
+    "[hidden] { display: none !important; }",
+    "button { cursor: pointer; } input, textarea { font: inherit; }",
+    "form > fieldset { border: 0; } fieldset legend { font-weight: 600; }",
+    ".app .toolbar button.primary { color: white; }",
+    "ul li + li { margin-top: 4px; }",
   ];
   for (let i = 0; i < n; i++) {
     rules.push(
@@ -1057,22 +1057,22 @@ function cssInJsSheet(n: number): string {
       `.panel .css-${i} input[type="text"] { border-color: gray; }`,
     );
   }
-  return rules.join('\n');
+  return rules.join("\n");
 }
 
 /** 40-field styled form under a CSS-in-JS sheet: mount + 3 rerenders with role queries. */
 function styledFormWorkload(): Workload {
   const n = 40;
   return {
-    id: 'react/styled-form-rerender',
-    title: '40-field form under a 1,200-rule CSS-in-JS sheet: mount + 3 rerenders with queries',
-    kind: 'react',
+    id: "react/styled-form-rerender",
+    title: "40-field form under a 1,200-rule CSS-in-JS sheet: mount + 3 rerenders with queries",
+    kind: "react",
     iterations: 10,
     warmup: 3,
     setup(env) {
       const { React, rtl, dom, document } = env;
       const h = React.createElement;
-      const style = document.createElement('style');
+      const style = document.createElement("style");
       style.textContent = cssInJsSheet(200);
       document.head.append(style);
       const probe = [0, Math.floor(n / 2), n - 1];
@@ -1081,38 +1081,38 @@ function styledFormWorkload(): Workload {
         for (let i = 0; i < n; i++) {
           fields.push(
             h(
-              'div',
+              "div",
               { key: i, className: `css-${i} field` },
-              h('label', { htmlFor: `s-${i}`, className: `css-${100 + (i % 50)}` }, `Field ${i}`),
-              h('input', {
+              h("label", { htmlFor: `s-${i}`, className: `css-${100 + (i % 50)}` }, `Field ${i}`),
+              h("input", {
                 id: `s-${i}`,
                 className: `css-${150 + (i % 50)}`,
                 readOnly: true,
                 value: `v${revision}-${i}`,
               }),
-              i % 5 === 0 ? h('span', { className: 'hint' }, `Hint for field ${i}`) : null,
+              i % 5 === 0 ? h("span", { className: "hint" }, `Hint for field ${i}`) : null,
             ),
           );
         }
         return h(
-          'div',
-          { className: 'app css-199' },
+          "div",
+          { className: "app css-199" },
           h(
-            'div',
-            { className: 'toolbar css-198' },
-            h('button', { type: 'button', className: 'primary css-197' }, 'New'),
+            "div",
+            { className: "toolbar css-198" },
+            h("button", { type: "button", className: "primary css-197" }, "New"),
           ),
           h(
-            'div',
-            { className: 'panel css-196', hidden: revision % 2 === 1 },
-            h('button', { type: 'button' }, 'Hidden action'),
+            "div",
+            { className: "panel css-196", hidden: revision % 2 === 1 },
+            h("button", { type: "button" }, "Hidden action"),
           ),
           h(
-            'form',
-            { 'aria-label': 'Styled form', className: 'css-195' },
-            h('h2', { className: 'css-194' }, `Revision ${revision}`),
-            h('fieldset', { className: 'css-193' }, h('legend', null, 'Fields'), fields),
-            h('button', { type: 'submit', className: 'css-192' }, 'Submit'),
+            "form",
+            { "aria-label": "Styled form", className: "css-195" },
+            h("h2", { className: "css-194" }, `Revision ${revision}`),
+            h("fieldset", { className: "css-193" }, h("legend", null, "Fields"), fields),
+            h("button", { type: "submit", className: "css-192" }, "Submit"),
           ),
         );
       }
@@ -1126,25 +1126,25 @@ function styledFormWorkload(): Workload {
           view = rtl.render(h(StyledForm, { revision: 0 }));
           for (let revision = 0; revision < 4; revision++) {
             if (revision > 0) view.rerender(h(StyledForm, { revision }));
-            dom.getByRole(view.container, 'heading', { name: `Revision ${revision}` });
+            dom.getByRole(view.container, "heading", { name: `Revision ${revision}` });
             for (const i of probe) {
-              values.push(dom.getByRole(view.container, 'textbox', { name: `Field ${i}` }).value);
+              values.push(dom.getByRole(view.container, "textbox", { name: `Field ${i}` }).value);
             }
-            dom.getByRole(view.container, 'button', { name: 'Submit' });
-            values.push(String(dom.queryAllByRole(view.container, 'button').length));
+            dom.getByRole(view.container, "button", { name: "Submit" });
+            values.push(String(dom.queryAllByRole(view.container, "button").length));
           }
         },
         verify() {
-          eq(values.length, 16, 'queried values');
+          eq(values.length, 16, "queried values");
           for (let revision = 0; revision < 4; revision++) {
             for (let k = 0; k < probe.length; k++) {
-              eq(values[revision * 4 + k], `v${revision}-${probe[k]}`, 'rerendered value');
+              eq(values[revision * 4 + k], `v${revision}-${probe[k]}`, "rerendered value");
             }
             // The hidden panel's button is excluded on odd revisions.
-            eq(values[revision * 4 + 3], revision % 2 === 1 ? '2' : '3', 'visible buttons');
+            eq(values[revision * 4 + 3], revision % 2 === 1 ? "2" : "3", "visible buttons");
           }
-          eq(env.window.getComputedStyle(view.container.querySelector('.css-0')).display, 'flex', 'class rule');
-          eq(env.window.getComputedStyle(view.container.querySelector('label')).fontWeight, '500', 'child rule');
+          eq(env.window.getComputedStyle(view.container.querySelector(".css-0")).display, "flex", "class rule");
+          eq(env.window.getComputedStyle(view.container.querySelector("label")).fontWeight, "500", "child rule");
         },
         afterEach() {
           view?.unmount();
@@ -1163,18 +1163,18 @@ export const reactWorkloads: Workload[] = [
   formWorkload(false),
   formWorkload(true),
   editTextWorkload(
-    'input',
-    'react/type-search-filter',
-    'Append a clause to a long controlled search field',
-    () => Array.from({ length: 200 }, (_, i) => `project:service-${i}`).join(' OR '),
-    ' AND status:open',
+    "input",
+    "react/type-search-filter",
+    "Append a clause to a long controlled search field",
+    () => Array.from({ length: 200 }, (_, i) => `project:service-${i}`).join(" OR "),
+    " AND status:open",
   ),
   editTextWorkload(
-    'textarea',
-    'react/type-multiline-notes',
-    'Append to a controlled textarea with 1,000 lines of CRLF text',
-    () => Array.from({ length: 1_000 }, (_, i) => `Release note ${i} lists the changes for the editor.`).join('\r\n'),
-    ' published',
+    "textarea",
+    "react/type-multiline-notes",
+    "Append to a controlled textarea with 1,000 lines of CRLF text",
+    () => Array.from({ length: 1_000 }, (_, i) => `Release note ${i} lists the changes for the editor.`).join("\r\n"),
+    " published",
   ),
   bigFormWorkload(20),
   bigFormWorkload(100),

@@ -13,7 +13,7 @@
 // element the same accessor pair and React's closures are kept in `tracker`
 // (window/shared-accessors.ts). The above is what a caller that bypasses it still gets.
 
-import type { FileList } from '../../window/FileList.ts';
+import type { FileList } from "../../window/FileList.ts";
 
 export class ControlState {
   /** A dirty input's value in value mode, or a dirty textarea's newline-normalized API value. */
@@ -29,7 +29,7 @@ export class ControlState {
   declare files: FileList | null;
   declare selStart: number;
   declare selEnd: number;
-  declare selDir: 'forward' | 'backward' | 'none';
+  declare selDir: "forward" | "backward" | "none";
   /** The value was last changed by a user edit (tooLong/tooShort only apply then). */
   declare userEdited: boolean;
   /** The user typed something the type cannot represent (e.g. "1e" in a number field). */
@@ -45,7 +45,7 @@ export class ControlState {
   declare apiText: string;
 
   constructor() {
-    this.value = '';
+    this.value = "";
     this.dirtyValue = false;
     this.checked = false;
     this.checkedSet = false;
@@ -54,13 +54,13 @@ export class ControlState {
     this.files = null;
     this.selStart = 0;
     this.selEnd = 0;
-    this.selDir = 'none';
+    this.selDir = "none";
     this.userEdited = false;
     this.badInput = false;
     this.uiValue = null;
     this.tracker = null;
     this.type = -1;
     this.rawText = null;
-    this.apiText = '';
+    this.apiText = "";
   }
 }

@@ -11,19 +11,19 @@
  *       https://html.spec.whatwg.org/#dom-cva-setcustomvalidity
  * Owner: html-forms (validationMessage precedence: customError first).
  */
-import { expect, test } from 'vitest';
-import { differential } from './engines.ts';
+import { expect, test } from "vitest";
+import { differential } from "./engines.ts";
 
-differential('validationMessage prefers the custom validity message', (make) => {
-  test('type=email with a typeMismatch value and setCustomValidity()', () => {
+differential("validationMessage prefers the custom validity message", (make) => {
+  test("type=email with a typeMismatch value and setCustomValidity()", () => {
     const { document } = make();
-    const input = document.createElement('input');
-    input.type = 'email';
+    const input = document.createElement("input");
+    input.type = "email";
     document.body.append(input);
-    input.value = 'bad';
-    input.setCustomValidity('custom error');
+    input.value = "bad";
+    input.setCustomValidity("custom error");
     expect(input.validity.typeMismatch).toBe(true);
     expect(input.validity.customError).toBe(true);
-    expect(input.validationMessage).toBe('custom error');
+    expect(input.validationMessage).toBe("custom error");
   });
 });

@@ -37,12 +37,12 @@
 // two WPT length-tampering tests break. Keeping own properties and iterating the cached array
 // instead gains nothing (9.4 µs): the per-step next() result dominates, not where items live.
 
-import { F_CHILD_LIST } from '../nodes/constants.ts';
-import type { Node } from '../nodes/Node.ts';
-import type { NodeImpl } from '../nodes/NodeImpl.ts';
-import { ensureIndexGetters, indexGetterTable, type IndexGetterTable } from './indexed.ts';
-import { CollectionIterator, defineCollectionIterator, iterableTarget } from './iterator.ts';
-import { $items, $version } from '../keys.ts';
+import { F_CHILD_LIST } from "../nodes/constants.ts";
+import type { Node } from "../nodes/Node.ts";
+import type { NodeImpl } from "../nodes/NodeImpl.ts";
+import { ensureIndexGetters, indexGetterTable, type IndexGetterTable } from "./indexed.ts";
+import { CollectionIterator, defineCollectionIterator, iterableTarget } from "./iterator.ts";
+import { $items, $version } from "../keys.ts";
 
 /** Index getter tables of lazy NodeList subclasses, by prototype. */
 const lazyTables = new WeakMap<object, IndexGetterTable>();

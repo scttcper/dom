@@ -20,9 +20,9 @@
 // edit is committed by blur or Enter). Script calling `dispatchEvent(new Event("change"))` on a
 // control therefore also sets it, which a browser would not (docs/deviations.md).
 
-import type { NodeImpl } from '../../nodes/NodeImpl.ts';
-import { T } from '../../nodes/tags.ts';
-import { $userValidity } from '../../keys.ts';
+import type { NodeImpl } from "../../nodes/NodeImpl.ts";
+import { T } from "../../nodes/tags.ts";
+import { $userValidity } from "../../keys.ts";
 
 /** A control with a user validity flag (input, textarea, select): an own property once it is true. */
 export interface UserValidityHolder {

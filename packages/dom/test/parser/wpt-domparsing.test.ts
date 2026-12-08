@@ -17,19 +17,19 @@
  * methods (new HTML API needing the Sanitizer, not in jsdom either), script-execution tests,
  * iframe-based DOMParser URL tests, document.domain origin tests and tentative/.
  */
-import { describe } from 'vitest';
-import { defineWPTDirectory } from '../wpt/harness.ts';
+import { describe } from "vitest";
+import { defineWPTDirectory } from "../wpt/harness.ts";
 
-describe('DOM parsing and serialization — https://html.spec.whatwg.org/#dom-parsing-and-serialization', () => {
+describe("DOM parsing and serialization — https://html.spec.whatwg.org/#dom-parsing-and-serialization", () => {
   defineWPTDirectory(
-    'domparsing',
+    "domparsing",
     {
-      'DOMParser-parseFromString-xml-scripting-support-disabled.html':
-        'the svg-script subtests read Document.rootElement (SVG Document extension, not implemented)',
-      'XMLSerializer-serializeToString.html':
+      "DOMParser-parseFromString-xml-scripting-support-disabled.html":
+        "the svg-script subtests read Document.rootElement (SVG Document extension, not implemented)",
+      "XMLSerializer-serializeToString.html":
         'browsers keep a redundant xmlns="" when a prefix is bound to the empty namespace; no spec rule to follow',
-      'createContextualFragment.html': 'no script execution',
-      'outerhtml-03.html': 'the <body> case loads a document into an iframe (no navigation)',
+      "createContextualFragment.html": "no script execution",
+      "outerhtml-03.html": "the <body> case loads a document into an iframe (no navigation)",
     },
     {},
   );

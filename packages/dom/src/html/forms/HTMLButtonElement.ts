@@ -1,17 +1,17 @@
 // https://html.spec.whatwg.org/#the-button-element
 
-import { buttonInvokerActivation } from '../invokers.ts';
-import { HTMLElement } from '../HTMLElement.ts';
-import type { NodeImpl } from '../../nodes/NodeImpl.ts';
-import type { Event } from '../../events/Event.ts';
-import { F_CONNECTED } from '../../nodes/constants.ts';
-import { bool, enumerated, str } from '../reflect.ts';
-import { installDefaults, reflectActionURL } from './common.ts';
-import { formOwner, hasDatalistAncestor, isActuallyDisabled } from './form-associated.ts';
-import { labelsMember, type LabelsNodeList } from './collections.ts';
-import { buttonType, FORM_ENCTYPE, FORM_METHOD, resetForm, submitForm } from './form-submission.ts';
-import { installConstraintValidation, type ConstraintValidation, type ValidityState } from './validation.ts';
-import { $customValidity, $impl, $labels, $validity } from '../../keys.ts';
+import { buttonInvokerActivation } from "../invokers.ts";
+import { HTMLElement } from "../HTMLElement.ts";
+import type { NodeImpl } from "../../nodes/NodeImpl.ts";
+import type { Event } from "../../events/Event.ts";
+import { F_CONNECTED } from "../../nodes/constants.ts";
+import { bool, enumerated, str } from "../reflect.ts";
+import { installDefaults, reflectActionURL } from "./common.ts";
+import { formOwner, hasDatalistAncestor, isActuallyDisabled } from "./form-associated.ts";
+import { labelsMember, type LabelsNodeList } from "./collections.ts";
+import { buttonType, FORM_ENCTYPE, FORM_METHOD, resetForm, submitForm } from "./form-submission.ts";
+import { installConstraintValidation, type ConstraintValidation, type ValidityState } from "./validation.ts";
+import { $customValidity, $impl, $labels, $validity } from "../../keys.ts";
 
 export class HTMLButtonElement extends HTMLElement {
   /** The custom validity error message; absent while it is the empty string. */
@@ -25,18 +25,18 @@ export class HTMLButtonElement extends HTMLElement {
   }
 
   set type(value: string) {
-    this.setAttribute('type', String(value));
+    this.setAttribute("type", String(value));
   }
 
   declare readonly labels: LabelsNodeList;
 
   /** https://html.spec.whatwg.org/#dom-fs-formaction */
   get formAction(): string {
-    return reflectActionURL(this[$impl], 'formaction');
+    return reflectActionURL(this[$impl], "formaction");
   }
 
   set formAction(v: string) {
-    this.setAttribute('formaction', String(v));
+    this.setAttribute("formaction", String(v));
   }
 
   declare disabled: boolean;
@@ -51,7 +51,7 @@ export class HTMLButtonElement extends HTMLElement {
 
   _barredFromValidation(): boolean {
     const impl = this[$impl];
-    return buttonType(impl) !== 'submit' || isActuallyDisabled(impl) || hasDatalistAncestor(impl);
+    return buttonType(impl) !== "submit" || isActuallyDisabled(impl) || hasDatalistAncestor(impl);
   }
 
   // --- activation behavior: https://html.spec.whatwg.org/#the-button-element:activation-behaviour
@@ -66,10 +66,10 @@ export class HTMLButtonElement extends HTMLElement {
     const form = formOwner(impl);
     if (form !== null && (impl.flags & F_CONNECTED) !== 0) {
       switch (buttonType(impl)) {
-        case 'submit':
+        case "submit":
           submitForm(form, impl, false);
           return;
-        case 'reset':
+        case "reset":
           resetForm(form);
           return;
       }
@@ -83,7 +83,7 @@ export interface HTMLButtonElement extends ConstraintValidation {}
 installConstraintValidation(HTMLButtonElement);
 installDefaults(HTMLButtonElement, labelsMember);
 
-str(HTMLButtonElement, 'formTarget=formtarget name value');
-bool(HTMLButtonElement, 'disabled formNoValidate=formnovalidate');
-enumerated(HTMLButtonElement, 'formEnctype=formenctype', FORM_ENCTYPE);
-enumerated(HTMLButtonElement, 'formMethod=formmethod', FORM_METHOD);
+str(HTMLButtonElement, "formTarget=formtarget name value");
+bool(HTMLButtonElement, "disabled formNoValidate=formnovalidate");
+enumerated(HTMLButtonElement, "formEnctype=formenctype", FORM_ENCTYPE);
+enumerated(HTMLButtonElement, "formMethod=formmethod", FORM_METHOD);

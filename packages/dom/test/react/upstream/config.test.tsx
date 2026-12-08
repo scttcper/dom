@@ -1,9 +1,9 @@
 // Ported from @testing-library/react@16.3.3
 // https://github.com/testing-library/react-testing-library/blob/v16.3.3/src/__tests__/config.js
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, test, vi } from 'vitest';
-import { configure, getConfig, type Config } from '@ctrl/dom/react';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, test, vi } from "vitest";
+import { configure, getConfig, type Config } from "@ctrl/dom/react";
 
-describe('configuration API', () => {
+describe("configuration API", () => {
   let originalConfig: Config;
   beforeEach(() => {
     // Grab the existing configuration so we can restore
@@ -19,20 +19,20 @@ describe('configuration API', () => {
     configure(originalConfig);
   });
 
-  describe('DTL options', () => {
-    test('configure can set by a plain JS object', () => {
-      const testIdAttribute = 'not-data-testid';
+  describe("DTL options", () => {
+    test("configure can set by a plain JS object", () => {
+      const testIdAttribute = "not-data-testid";
       configure({ testIdAttribute });
 
       expect(getConfig().testIdAttribute).toBe(testIdAttribute);
     });
 
-    test('configure can set by a function', () => {
+    test("configure can set by a function", () => {
       // setup base option
-      const baseTestIdAttribute = 'data-testid';
+      const baseTestIdAttribute = "data-testid";
       configure({ testIdAttribute: baseTestIdAttribute });
 
-      const modifiedPrefix = 'modified-';
+      const modifiedPrefix = "modified-";
       configure((existingConfig) => ({
         testIdAttribute: `${modifiedPrefix}${existingConfig.testIdAttribute}`,
       }));
@@ -41,14 +41,14 @@ describe('configuration API', () => {
     });
   });
 
-  describe('RTL options', () => {
-    test('configure can set by a plain JS object', () => {
+  describe("RTL options", () => {
+    test("configure can set by a plain JS object", () => {
       configure({ reactStrictMode: true });
 
       expect(getConfig().reactStrictMode).toBe(true);
     });
 
-    test('configure can set by a function', () => {
+    test("configure can set by a function", () => {
       configure((existingConfig) => ({
         reactStrictMode: !existingConfig.reactStrictMode,
       }));
@@ -57,8 +57,8 @@ describe('configuration API', () => {
     });
   });
 
-  test('configure can set DTL and RTL options at once', () => {
-    const testIdAttribute = 'not-data-testid';
+  test("configure can set DTL and RTL options at once", () => {
+    const testIdAttribute = "not-data-testid";
     configure({ testIdAttribute, reactStrictMode: true });
 
     expect(getConfig().testIdAttribute).toBe(testIdAttribute);

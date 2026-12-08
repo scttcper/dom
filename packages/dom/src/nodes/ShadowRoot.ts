@@ -4,15 +4,15 @@
 // in nodes/slots.ts; event path handling (ShadowRoot "get the parent", retargeting) in
 // events/dispatch.ts.
 
-import { F_CONNECTED, F_SHADOW_ROOT } from './constants.ts';
-import type { Document } from './Document.ts';
-import type { Element } from './Element.ts';
-import type { NodeImpl } from './NodeImpl.ts';
-import { DocumentFragment } from './DocumentFragment.ts';
-import { treeRoot } from './traverse.ts';
-import { setToStringTag } from '../webidl-runtime.ts';
-import { parseFragment, setHTMLUnsafe } from '../parser/index.ts';
-import { getHTML, serializeChildren, type GetHTMLOptions } from '../serializer/index.ts';
+import { F_CONNECTED, F_SHADOW_ROOT } from "./constants.ts";
+import type { Document } from "./Document.ts";
+import type { Element } from "./Element.ts";
+import type { NodeImpl } from "./NodeImpl.ts";
+import { DocumentFragment } from "./DocumentFragment.ts";
+import { treeRoot } from "./traverse.ts";
+import { setToStringTag } from "../webidl-runtime.ts";
+import { parseFragment, setHTMLUnsafe } from "../parser/index.ts";
+import { getHTML, serializeChildren, type GetHTMLOptions } from "../serializer/index.ts";
 import {
   $availableToElementInternals,
   $clonable,
@@ -24,10 +24,10 @@ import {
   $mode,
   $serializable,
   $slotAssignment,
-} from '../keys.ts';
+} from "../keys.ts";
 
-export type ShadowRootMode = 'open' | 'closed';
-export type SlotAssignmentMode = 'manual' | 'named';
+export type ShadowRootMode = "open" | "closed";
+export type SlotAssignmentMode = "manual" | "named";
 
 /**
  * https://dom.spec.whatwg.org/#concept-attach-a-shadow-root step 11: "available to element
@@ -62,7 +62,7 @@ export class ShadowRoot extends DocumentFragment {
     clonable: boolean,
     serializable: boolean,
   ) {
-    if (arguments.length < 3) throw new TypeError('Illegal constructor');
+    if (arguments.length < 3) throw new TypeError("Illegal constructor");
     super(doc);
     const impl = this[$impl];
     impl.flags |= F_SHADOW_ROOT;
@@ -108,7 +108,7 @@ export class ShadowRoot extends DocumentFragment {
   }
 
   set innerHTML(value: string) {
-    const fragment = parseFragment(value === null ? '' : String(value), this[$host]![$impl]);
+    const fragment = parseFragment(value === null ? "" : String(value), this[$host]![$impl]);
     this._replaceAll(fragment.node);
   }
 

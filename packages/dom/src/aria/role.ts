@@ -35,8 +35,8 @@ import {
   nodeCache,
   tagId,
   type NodeImpl,
-} from '@ctrl/dom/internal';
-import { inputType, selectSize } from './forms.ts';
+} from "@ctrl/dom/internal";
+import { inputType, selectSize } from "./forms.ts";
 
 /** Tag id by local name for any namespace (type selectors / `localName` checks are namespace-agnostic). */
 export function anyTag(impl: NodeImpl): number {
@@ -46,7 +46,7 @@ export function anyTag(impl: NodeImpl): number {
 /** Present and not the empty string (aria-query constraint "set"). */
 function isSet(impl: NodeImpl, name: string): boolean {
   const v = attr(impl, name);
-  return v !== null && v !== '';
+  return v !== null && v !== "";
 }
 
 /** `[name="value"]` for HTML attributes whose values match ASCII case-insensitively in selectors (`type`, `scope`). */
@@ -61,8 +61,8 @@ function eqCI(v: string | null, lower: string): boolean {
 // only list of them: read in O(1) without allocating a per-node NodeCache. Conditional tags
 // (`input`, `select`, `th`, `form`, `img`, `a`, `area`, `section`) stay `undefined` and are the
 // cases of implicitRoleImpl's switch.
-const STATIC_IMPLICIT_ROLE: (string | undefined)[] = new Array<string | undefined>(Object.keys(T).length + 1).fill('');
-for (const name of ['input', 'select', 'th', 'form', 'img', 'a', 'area', 'section']) {
+const STATIC_IMPLICIT_ROLE: (string | undefined)[] = new Array<string | undefined>(Object.keys(T).length + 1).fill("");
+for (const name of ["input", "select", "th", "form", "img", "a", "area", "section"]) {
   STATIC_IMPLICIT_ROLE[tagId(name)] = undefined;
 }
 // oxfmt-ignore
@@ -80,7 +80,7 @@ setRoles(STATIC_IMPLICIT_ROLE, {
 
 /** Sets `table[tag id] = role` for each role's " "-separated tag names. */
 function setRoles(table: (string | undefined)[], tagsByRole: Record<string, string>): void {
-  for (const role in tagsByRole) for (const name of tagsByRole[role].split(' ')) table[tagId(name)] = role;
+  for (const role in tagsByRole) for (const name of tagsByRole[role].split(" ")) table[tagId(name)] = role;
 }
 
 /**
@@ -89,7 +89,7 @@ function setRoles(table: (string | undefined)[], tagsByRole: Record<string, stri
  * exactly one role, so the list form always has at most one element.
  */
 export function implicitRole(impl: NodeImpl): string {
-  if (impl.type !== ELEMENT_NODE) return '';
+  if (impl.type !== ELEMENT_NODE) return "";
   const fixed = STATIC_IMPLICIT_ROLE[anyTag(impl)];
   if (fixed !== undefined) return fixed;
   const version = impl.doc[$version];
@@ -102,7 +102,7 @@ export function implicitRole(impl: NodeImpl): string {
 }
 
 export function roleAttribute(impl: NodeImpl): string | null {
-  return (impl.flags & F_ROLE_ATTR) === 0 ? null : attr(impl, 'role');
+  return (impl.flags & F_ROLE_ATTR) === 0 ? null : attr(impl, "role");
 }
 
 /** jest-dom@7's `getImplicitAriaRoles` variant (see module comment). */
@@ -111,44 +111,44 @@ export function implicitRoleJestDom(impl: NodeImpl): string {
 }
 
 function implicitRoleImpl(impl: NodeImpl, jd: boolean): string {
-  if (impl.type !== ELEMENT_NODE) return '';
+  if (impl.type !== ELEMENT_NODE) return "";
   const tag = anyTag(impl);
   switch (tag) {
     case T.input:
       return inputRole(impl, jd);
     case T.select:
       // select:not([multiple]):not([size]) → combobox; select[size] / select[multiple] → listbox
-      return attr(impl, 'multiple') === null && attr(impl, 'size') === null ? 'combobox' : 'listbox';
+      return attr(impl, "multiple") === null && attr(impl, "size") === null ? "combobox" : "listbox";
     case T.th: {
-      const scope = attr(impl, 'scope');
-      if (eqCI(scope, 'col') || eqCI(scope, 'colgroup')) return 'columnheader';
-      if (eqCI(scope, 'row') || eqCI(scope, 'rowgroup')) return 'rowheader';
-      return 'columnheader';
+      const scope = attr(impl, "scope");
+      if (eqCI(scope, "col") || eqCI(scope, "colgroup")) return "columnheader";
+      if (eqCI(scope, "row") || eqCI(scope, "rowgroup")) return "rowheader";
+      return "columnheader";
     }
     case T.form:
       if (jd) {
-        return ariaAttr(impl, 'aria-label') !== null ||
-          ariaAttr(impl, 'aria-labelledby') !== null ||
-          attr(impl, 'name') !== null
-          ? 'form'
-          : '';
+        return ariaAttr(impl, "aria-label") !== null ||
+          ariaAttr(impl, "aria-labelledby") !== null ||
+          attr(impl, "name") !== null
+          ? "form"
+          : "";
       }
-      return isSet(impl, 'aria-label') || isSet(impl, 'aria-labelledby') || isSet(impl, 'name') ? 'form' : '';
+      return isSet(impl, "aria-label") || isSet(impl, "aria-labelledby") || isSet(impl, "name") ? "form" : "";
     case T.img: {
-      if (jd) return 'img'; // img[alt] (from both "set" and `alt=""`) or img:not([alt])
-      const alt = attr(impl, 'alt');
-      return alt === '' ? 'presentation' : 'img';
+      if (jd) return "img"; // img[alt] (from both "set" and `alt=""`) or img:not([alt])
+      const alt = attr(impl, "alt");
+      return alt === "" ? "presentation" : "img";
     }
     case T.a:
     case T.area:
-      if (jd) return attr(impl, 'href') !== null ? 'link' : 'generic';
-      return isSet(impl, 'href') ? 'link' : 'generic';
+      if (jd) return attr(impl, "href") !== null ? "link" : "generic";
+      return isSet(impl, "href") ? "link" : "generic";
     case T.section:
       if (jd)
-        return ariaAttr(impl, 'aria-label') !== null || ariaAttr(impl, 'aria-labelledby') !== null
-          ? 'region'
-          : 'generic';
-      return isSet(impl, 'aria-label') || isSet(impl, 'aria-labelledby') ? 'region' : 'generic';
+        return ariaAttr(impl, "aria-label") !== null || ariaAttr(impl, "aria-labelledby") !== null
+          ? "region"
+          : "generic";
+      return isSet(impl, "aria-label") || isSet(impl, "aria-labelledby") ? "region" : "generic";
     default:
       // Tags whose role never depends on attributes.
       return STATIC_IMPLICIT_ROLE[tag]!;
@@ -156,51 +156,51 @@ function implicitRoleImpl(impl: NodeImpl, jd: boolean): string {
 }
 
 function inputRole(impl: NodeImpl, jd: boolean): string {
-  const list = attr(impl, 'list');
-  const typeAttr = attr(impl, 'type');
+  const list = attr(impl, "list");
+  const typeAttr = attr(impl, "type");
   // `node.type === "text"` (only HTML input elements have a `type` IDL attribute)
-  const typeIsText = impl.ns === HTML_NS && inputType(impl) === 'text';
-  const listSet = jd ? list !== null : list !== null && list !== '';
+  const typeIsText = impl.ns === HTML_NS && inputType(impl) === "text";
+  const listSet = jd ? list !== null : list !== null && list !== "";
   // input[list][type=email|search|tel|text|url] → combobox
   if (
     listSet &&
     (typeIsText ||
-      eqCI(typeAttr, 'email') ||
-      eqCI(typeAttr, 'search') ||
-      eqCI(typeAttr, 'tel') ||
-      eqCI(typeAttr, 'url'))
+      eqCI(typeAttr, "email") ||
+      eqCI(typeAttr, "search") ||
+      eqCI(typeAttr, "tel") ||
+      eqCI(typeAttr, "url"))
   ) {
-    return 'combobox';
+    return "combobox";
   }
   if (list === null) {
-    if (eqCI(typeAttr, 'search')) return 'searchbox';
-    if (typeAttr === null) return 'textbox'; // input:not([type]):not([list])
-    if (typeIsText || eqCI(typeAttr, 'email') || eqCI(typeAttr, 'tel') || eqCI(typeAttr, 'url')) return 'textbox';
+    if (eqCI(typeAttr, "search")) return "searchbox";
+    if (typeAttr === null) return "textbox"; // input:not([type]):not([list])
+    if (typeIsText || eqCI(typeAttr, "email") || eqCI(typeAttr, "tel") || eqCI(typeAttr, "url")) return "textbox";
   }
-  if (typeAttr === null) return '';
+  if (typeAttr === null) return "";
   switch (typeAttr.toLowerCase()) {
-    case 'button':
-    case 'image':
-    case 'reset':
-    case 'submit':
-      return 'button';
-    case 'checkbox':
-      return 'checkbox';
-    case 'radio':
-      return 'radio';
-    case 'range':
-      return 'slider';
-    case 'number':
-      return 'spinbutton';
+    case "button":
+    case "image":
+    case "reset":
+    case "submit":
+      return "button";
+    case "checkbox":
+      return "checkbox";
+    case "radio":
+      return "radio";
+    case "range":
+      return "slider";
+    case "number":
+      return "spinbutton";
     default:
-      return '';
+      return "";
   }
 }
 
 /** Testing Library's `getImplicitAriaRoles(el)`: a fresh array of zero or one role. */
 export function getImplicitRoles(impl: NodeImpl): string[] {
   const r = implicitRole(impl);
-  return r === '' ? [] : [r];
+  return r === "" ? [] : [r];
 }
 
 /**
@@ -209,10 +209,10 @@ export function getImplicitRoles(impl: NodeImpl): string[] {
  * role ("" for none).
  */
 export function tlRole(impl: NodeImpl): string {
-  if (impl.type !== ELEMENT_NODE) return '';
+  if (impl.type !== ELEMENT_NODE) return "";
   const role = roleAttribute(impl);
   if (role !== null) {
-    const sp = role.indexOf(' ');
+    const sp = role.indexOf(" ");
     return sp === -1 ? role : role.slice(0, sp);
   }
   return implicitRole(impl);
@@ -243,25 +243,25 @@ const GLOBAL_ARIA_05 = [
   "aria-dropeffect", "aria-flowto", "aria-grabbed", "aria-hidden", "aria-keyshortcuts", "aria-label",
   "aria-labelledby", "aria-live", "aria-owns", "aria-relevant", "aria-roledescription",
 ];
-const GLOBAL_ARIA_06 = GLOBAL_ARIA_05.toSpliced(4, 0, 'aria-description');
+const GLOBAL_ARIA_06 = GLOBAL_ARIA_05.toSpliced(4, 0, "aria-description");
 
 function isProhibited(role: string, name: string, flavor: Flavor): boolean {
   switch (role) {
-    case 'caption':
-    case 'code':
-    case 'deletion':
-    case 'emphasis':
-    case 'insertion':
-    case 'paragraph':
-    case 'presentation':
-    case 'strong':
-    case 'subscript':
-    case 'superscript':
-      return name === 'aria-label' || name === 'aria-labelledby';
-    case 'none':
-      return flavor === 6 && (name === 'aria-label' || name === 'aria-labelledby');
-    case 'generic':
-      return name === 'aria-label' || name === 'aria-labelledby' || name === 'aria-roledescription';
+    case "caption":
+    case "code":
+    case "deletion":
+    case "emphasis":
+    case "insertion":
+    case "paragraph":
+    case "presentation":
+    case "strong":
+    case "subscript":
+    case "superscript":
+      return name === "aria-label" || name === "aria-labelledby";
+    case "none":
+      return flavor === 6 && (name === "aria-label" || name === "aria-labelledby");
+    case "generic":
+      return name === "aria-label" || name === "aria-labelledby" || name === "aria-roledescription";
     default:
       return false;
   }
@@ -283,7 +283,7 @@ export function daaExplicitRole(impl: NodeImpl): string | null {
   const role = roleAttribute(impl);
   if (role === null) return null;
   const trimmed = role.trim();
-  const sp = trimmed.indexOf(' ');
+  const sp = trimmed.indexOf(" ");
   const first = sp === -1 ? trimmed : trimmed.slice(0, sp);
   return first.length > 0 ? first : null;
 }
@@ -297,45 +297,45 @@ export function daaImplicitRole(impl: NodeImpl, flavor: Flavor): string | null {
     case T.a:
     case T.area:
     case T.link:
-      return attr(impl, 'href') !== null ? 'link' : null;
+      return attr(impl, "href") !== null ? "link" : null;
     case T.img:
-      return attr(impl, 'alt') === '' && !hasGlobalAriaAttributes(impl, 'img', flavor) ? 'presentation' : 'img';
+      return attr(impl, "alt") === "" && !hasGlobalAriaAttributes(impl, "img", flavor) ? "presentation" : "img";
     case T.input: {
       if (impl.ns !== HTML_NS) return null; // `element.type` is undefined
       const type = inputType(impl);
       switch (type) {
-        case 'button':
-        case 'image':
-        case 'reset':
-        case 'submit':
-          return 'button';
-        case 'checkbox':
-        case 'radio':
+        case "button":
+        case "image":
+        case "reset":
+        case "submit":
+          return "button";
+        case "checkbox":
+        case "radio":
           return type;
-        case 'range':
-          return 'slider';
-        case 'email':
-        case 'tel':
-        case 'text':
-        case 'url':
-          return attr(impl, 'list') !== null ? 'combobox' : 'textbox';
-        case 'search':
-          return attr(impl, 'list') !== null ? 'combobox' : 'searchbox';
-        case 'number':
-          return 'spinbutton';
+        case "range":
+          return "slider";
+        case "email":
+        case "tel":
+        case "text":
+        case "url":
+          return attr(impl, "list") !== null ? "combobox" : "textbox";
+        case "search":
+          return attr(impl, "list") !== null ? "combobox" : "searchbox";
+        case "number":
+          return "spinbutton";
         default:
           return null;
       }
     }
     case T.select:
-      if (attr(impl, 'multiple') !== null || (impl.ns === HTML_NS && selectSize(impl) > 1)) return 'listbox';
-      return 'combobox';
+      if (attr(impl, "multiple") !== null || (impl.ns === HTML_NS && selectSize(impl) > 1)) return "listbox";
+      return "combobox";
   }
   return null;
 }
 
 function isPresentationRole(role: string | null, flavor: Flavor): boolean {
-  return role === 'presentation' || (flavor === 6 && role === 'none');
+  return role === "presentation" || (flavor === 6 && role === "none");
 }
 
 /** dom-accessibility-api `getRole(element)`. */
@@ -343,7 +343,7 @@ export function daaGetRole(impl: NodeImpl, flavor: Flavor): string | null {
   const explicitRole = daaExplicitRole(impl);
   if (explicitRole === null || isPresentationRole(explicitRole, flavor)) {
     const implicit = daaImplicitRole(impl, flavor);
-    if (!isPresentationRole(explicitRole, flavor) || hasGlobalAriaAttributes(impl, implicit ?? '', flavor)) {
+    if (!isPresentationRole(explicitRole, flavor) || hasGlobalAriaAttributes(impl, implicit ?? "", flavor)) {
       return implicit;
     }
   }

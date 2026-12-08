@@ -11,11 +11,11 @@
  *
  * @vitest-environment ctrl-dom
  */
-import { describe, expect, test } from 'vitest';
-import * as stock from '@testing-library/jest-dom/matchers';
-import * as ours from '../../src/jest-dom/matchers.ts';
+import { describe, expect, test } from "vitest";
+import * as stock from "@testing-library/jest-dom/matchers";
+import * as ours from "../../src/jest-dom/matchers.ts";
 
-const describeCtrlDom = process.env.JEST_DOM_IMPL === 'stock' ? describe.skip : describe;
+const describeCtrlDom = process.env.JEST_DOM_IMPL === "stock" ? describe.skip : describe;
 
 declare const document: any;
 
@@ -31,46 +31,46 @@ function mulberry32(seed: number): (n: number) => number {
   };
 }
 
-const ctx = { isNot: false, utils: { matcherHint: () => '', printReceived: String } } as any;
+const ctx = { isNot: false, utils: { matcherHint: () => "", printReceived: String } } as any;
 const TAGS = [
-  'fieldset',
-  'legend',
-  'legend',
-  'input',
-  'button',
-  'select',
-  'option',
-  'optgroup',
-  'textarea',
-  'div',
-  'x-el',
-  'span',
+  "fieldset",
+  "legend",
+  "legend",
+  "input",
+  "button",
+  "select",
+  "option",
+  "optgroup",
+  "textarea",
+  "div",
+  "x-el",
+  "span",
 ];
 
-describeCtrlDom('toBeDisabled — https://html.spec.whatwg.org/#concept-element-disabled', () => {
-  test('agrees with stock jest-dom on every element of 200 random trees', () => {
+describeCtrlDom("toBeDisabled — https://html.spec.whatwg.org/#concept-element-disabled", () => {
+  test("agrees with stock jest-dom on every element of 200 random trees", () => {
     const rnd = mulberry32(11);
     const build = (parent: any, depth: number): void => {
       for (let i = rnd(4); i >= 0; i--) {
         const kind = rnd(20);
         const el =
           kind === 0
-            ? document.createElementNS('http://www.w3.org/2000/svg', 'input')
+            ? document.createElementNS("http://www.w3.org/2000/svg", "input")
             : kind === 1
-              ? document.createElementNS('http://www.w3.org/1999/xhtml', 'x:fieldset')
+              ? document.createElementNS("http://www.w3.org/1999/xhtml", "x:fieldset")
               : kind === 2
-                ? document.createElementNS('http://www.w3.org/1999/xhtml', 'BUTTON')
+                ? document.createElementNS("http://www.w3.org/1999/xhtml", "BUTTON")
                 : document.createElement(TAGS[rnd(TAGS.length)]!);
-        if (rnd(3) === 0) el.setAttribute('disabled', '');
+        if (rnd(3) === 0) el.setAttribute("disabled", "");
         parent.append(el);
         if (depth < 4) build(el, depth + 1);
       }
     };
     let compared = 0;
     for (let round = 0; round < 200; round++) {
-      document.body.innerHTML = '';
+      document.body.innerHTML = "";
       build(document.body, 0);
-      for (const el of document.body.querySelectorAll('*')) {
+      for (const el of document.body.querySelectorAll("*")) {
         if (!(el instanceof (globalThis as any).HTMLElement) && !(el instanceof (globalThis as any).SVGElement))
           continue;
         expect([(ours.toBeDisabled as any).call(ctx, el).pass, (ours.toBeEnabled as any).call(ctx, el).pass]).toEqual([

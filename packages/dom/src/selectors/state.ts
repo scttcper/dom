@@ -21,14 +21,14 @@ import {
   TEXT_NODE,
   XLINK_NS,
   XML_NS,
-} from '../nodes/constants.ts';
-import type { NodeImpl } from '../nodes/NodeImpl.ts';
-import { T } from '../nodes/tags.ts';
-import { attr, asciiLowercase, findAttributeByNamespace } from '../nodes/attributes.ts';
-import { nextInTree, nextSkippingChildren, shadowHostImpl } from '../nodes/traverse.ts';
+} from "../nodes/constants.ts";
+import type { NodeImpl } from "../nodes/NodeImpl.ts";
+import { T } from "../nodes/tags.ts";
+import { attr, asciiLowercase, findAttributeByNamespace } from "../nodes/attributes.ts";
+import { nextInTree, nextSkippingChildren, shadowHostImpl } from "../nodes/traverse.ts";
 // The <input type> table only (it imports no element classes, see above).
-import { INPUT_TYPE_NAMES, inputType } from '../html/forms/input-type.ts';
-import { $impl, $url } from '../keys.ts';
+import { INPUT_TYPE_NAMES, inputType } from "../html/forms/input-type.ts";
+import { $impl, $url } from "../keys.ts";
 
 export type Predicate = (el: NodeImpl) => boolean;
 
@@ -92,12 +92,12 @@ function active(el: NodeImpl): boolean {
  * hyperlink too (https://drafts.csswg.org/selectors-4/#the-any-link-pseudo).
  */
 function anyLink(el: NodeImpl): boolean {
-  if (el.tag === T.a || el.tag === T.area) return attr(el, 'href') !== null;
+  if (el.tag === T.a || el.tag === T.area) return attr(el, "href") !== null;
   return (
     el.ns === SVG_NS &&
-    el.name === 'a' &&
+    el.name === "a" &&
     el.attrs !== null &&
-    (attr(el, 'href') !== null || findAttributeByNamespace(el, XLINK_NS, 'href') !== null)
+    (attr(el, "href") !== null || findAttributeByNamespace(el, XLINK_NS, "href") !== null)
   );
 }
 
@@ -108,7 +108,7 @@ function never(_el: NodeImpl): boolean {
 /** https://html.spec.whatwg.org/#the-indicated-part-of-the-document (id, then a[name]). */
 function targetElement(el: NodeImpl): NodeImpl | null {
   const url = el.doc[$url];
-  const hash = url.indexOf('#');
+  const hash = url.indexOf("#");
   if (hash === -1 || hash === url.length - 1) return null;
   let fragment = url.slice(hash + 1);
   try {
@@ -119,18 +119,18 @@ function targetElement(el: NodeImpl): NodeImpl | null {
   if (byId !== null) return byId;
   const root = doc[$impl];
   for (let n = root.first; n !== null; n = nextInTree(n, root)) {
-    if (n.type === ELEMENT_NODE && n.tag === T.a && attr(n, 'name') === fragment) return n;
+    if (n.type === ELEMENT_NODE && n.tag === T.a && attr(n, "name") === fragment) return n;
   }
   return null;
 }
 
 function target(el: NodeImpl): boolean {
-  if (el.doc[$url].indexOf('#') === -1) return false;
+  if (el.doc[$url].indexOf("#") === -1) return false;
   return targetElement(el) === el;
 }
 
 function targetWithin(el: NodeImpl): boolean {
-  if (el.doc[$url].indexOf('#') === -1) return false;
+  if (el.doc[$url].indexOf("#") === -1) return false;
   const t = targetElement(el);
   return t !== null && isShadowIncludingInclusiveAncestor(el, t);
 }
@@ -148,21 +148,21 @@ function isHTML(el: NodeImpl): boolean {
 
 /** Current value of a text control: the wrapper's value (dirty value) if exposed, else its default. */
 function controlValue(el: NodeImpl): string {
-  const v = wrapperProp(el, 'value');
-  if (typeof v === 'string') return v;
+  const v = wrapperProp(el, "value");
+  if (typeof v === "string") return v;
   if (el.tag === T.textarea) {
-    let s = '';
+    let s = "";
     for (let c = el.first; c !== null; c = c.next) if (c.type === TEXT_NODE) s += c.data;
     return s;
   }
-  return attr(el, 'value') ?? '';
+  return attr(el, "value") ?? "";
 }
 
 // --- misc element state -------------------------------------------------------------------
 
 /** https://html.spec.whatwg.org/#selector-open — details/dialog with open; select/input pickers are never open here. */
 function open(el: NodeImpl): boolean {
-  return (el.tag === T.details || el.tag === T.dialog) && attr(el, 'open') !== null;
+  return (el.tag === T.details || el.tag === T.dialog) && attr(el, "open") !== null;
 }
 
 function isMedia(el: NodeImpl): boolean {
@@ -171,19 +171,19 @@ function isMedia(el: NodeImpl): boolean {
 
 /** https://html.spec.whatwg.org/#selector-paused */
 function paused(el: NodeImpl): boolean {
-  return isMedia(el) && wrapperProp(el, 'paused') !== false;
+  return isMedia(el) && wrapperProp(el, "paused") !== false;
 }
 
 /** https://html.spec.whatwg.org/#selector-playing */
 function playing(el: NodeImpl): boolean {
-  return isMedia(el) && wrapperProp(el, 'paused') === false;
+  return isMedia(el) && wrapperProp(el, "paused") === false;
 }
 
 /** https://html.spec.whatwg.org/#selector-muted */
 function muted(el: NodeImpl): boolean {
   if (!isMedia(el)) return false;
-  const m = wrapperProp(el, 'muted');
-  return typeof m === 'boolean' ? m : attr(el, 'muted') !== null;
+  const m = wrapperProp(el, "muted");
+  return typeof m === "boolean" ? m : attr(el, "muted") !== null;
 }
 
 /** :state(x) — https://html.spec.whatwg.org/#selector-custom (ElementInternals.states). */
@@ -208,8 +208,8 @@ export function elementLanguage(el: NodeImpl): string | null {
     let lang: string | null = null;
     for (let i = 0; i < attrs.length; i++) {
       const a = attrs[i];
-      if (a.ns === XML_NS && a.localName === 'lang') return a.value;
-      if (a.ns === null && a.localName === 'lang' && n.ns === HTML_NS) lang = a.value;
+      if (a.ns === XML_NS && a.localName === "lang") return a.value;
+      if (a.ns === null && a.localName === "lang" && n.ns === HTML_NS) lang = a.value;
     }
     if (lang !== null) return lang;
   }
@@ -219,17 +219,17 @@ export function elementLanguage(el: NodeImpl): string | null {
 
 /** RFC 4647 §3.3.2 extended filtering, as used by https://drafts.csswg.org/selectors-4/#the-lang-pseudo */
 export function extendedFilter(range: string, tag: string): boolean {
-  if (range === '') return tag === '';
-  if (tag === '') return false;
-  const r = asciiLowercase(range).split('-');
-  const t = asciiLowercase(tag).split('-');
+  if (range === "") return tag === "";
+  if (tag === "") return false;
+  const r = asciiLowercase(range).split("-");
+  const t = asciiLowercase(tag).split("-");
   // A language tag with a subtag longer than 8 characters is not well-formed (BCP 47 §2.1) and matches nothing.
   for (let k = 0; k < t.length; k++) if (t[k].length > 8 || t[k].length === 0) return false;
-  if (r[0] !== '*' && r[0] !== t[0]) return false;
+  if (r[0] !== "*" && r[0] !== t[0]) return false;
   let i = 1;
   let j = 1;
   while (i < r.length) {
-    if (r[i] === '*') {
+    if (r[i] === "*") {
       i++;
       continue;
     }
@@ -283,10 +283,10 @@ function textDirection(s: string): number {
 
 /** dir attribute in the ltr, rtl or auto state (invalid values are the undefined state). */
 function hasValidDir(n: NodeImpl): boolean {
-  const d = attr(n, 'dir');
+  const d = attr(n, "dir");
   if (d === null) return false;
   const v = asciiLowercase(d);
-  return v === 'ltr' || v === 'rtl' || v === 'auto';
+  return v === "ltr" || v === "rtl" || v === "auto";
 }
 
 /** https://html.spec.whatwg.org/#contained-text-auto-directionality */
@@ -317,15 +317,15 @@ function autoDirectionality(el: NodeImpl): number {
 export function directionality(el: NodeImpl): number {
   for (let n: NodeImpl | null = el; n !== null;) {
     if (n.type !== ELEMENT_NODE) break;
-    const raw = isHTML(n) ? attr(n, 'dir') : null;
+    const raw = isHTML(n) ? attr(n, "dir") : null;
     // Invalid dir values are ignored (https://html.spec.whatwg.org/#the-dir-attribute), except on bdi (auto).
     let dir = raw === null ? null : asciiLowercase(raw);
-    if (dir !== null && dir !== 'ltr' && dir !== 'rtl' && dir !== 'auto') dir = n.tag === T.bdi ? 'auto' : null;
+    if (dir !== null && dir !== "ltr" && dir !== "rtl" && dir !== "auto") dir = n.tag === T.bdi ? "auto" : null;
     if (dir !== null) {
       const v = dir;
-      if (v === 'ltr') return 1;
-      if (v === 'rtl') return 2;
-      if (v === 'auto') {
+      if (v === "ltr") return 1;
+      if (v === "rtl") return 2;
+      if (v === "auto") {
         const d = autoDirectionality(n);
         if (d !== 0) return d;
         if (n.tag === T.input || n.tag === T.textarea) return 1;
@@ -334,7 +334,7 @@ export function directionality(el: NodeImpl): number {
     } else if (n.tag === T.bdi) {
       const d = autoDirectionality(n);
       return d === 0 ? 1 : d;
-    } else if (n.tag === T.input && inputTypeName(n) === 'tel') {
+    } else if (n.tag === T.input && inputTypeName(n) === "tel") {
       return 1;
     }
     const p = parentOrHost(n);
@@ -346,16 +346,16 @@ export function directionality(el: NodeImpl): number {
 
 function usesValueForDirectionality(type: string): boolean {
   switch (type) {
-    case 'hidden':
-    case 'text':
-    case 'search':
-    case 'tel':
-    case 'url':
-    case 'email':
-    case 'password':
-    case 'submit':
-    case 'reset':
-    case 'button':
+    case "hidden":
+    case "text":
+    case "search":
+    case "tel":
+    case "url":
+    case "email":
+    case "password":
+    case "submit":
+    case "reset":
+    case "button":
       return true;
   }
   return false;
@@ -372,13 +372,13 @@ export const predicates: Record<string, Predicate> = {
   hover,
   active,
   focus: never,
-  'focus-within': never,
-  'focus-visible': never,
+  "focus-within": never,
+  "focus-visible": never,
   link: anyLink,
-  'any-link': anyLink,
+  "any-link": anyLink,
   visited: never,
   target,
-  'target-within': targetWithin,
+  "target-within": targetWithin,
   defined: never,
   checked: never,
   indeterminate: never,
@@ -387,32 +387,32 @@ export const predicates: Record<string, Predicate> = {
   enabled: never,
   required: never,
   optional: never,
-  'read-only': never,
-  'read-write': never,
-  'placeholder-shown': never,
+  "read-only": never,
+  "read-write": never,
+  "placeholder-shown": never,
   valid: never,
   invalid: never,
-  'in-range': never,
-  'out-of-range': never,
-  'user-valid': never,
-  'user-invalid': never,
+  "in-range": never,
+  "out-of-range": never,
+  "user-valid": never,
+  "user-invalid": never,
   autofill: never,
-  '-webkit-autofill': never,
+  "-webkit-autofill": never,
   open,
-  'popover-open': never,
+  "popover-open": never,
   modal: never,
   fullscreen: never,
-  'picture-in-picture': never,
+  "picture-in-picture": never,
   playing,
   paused,
   muted,
   seeking: never,
   buffering: never,
   stalled: never,
-  'volume-locked': never,
+  "volume-locked": never,
   current: never,
   past: never,
   future: never,
-  'has-slotted': never,
-  'target-current': never,
+  "has-slotted": never,
+  "target-current": never,
 };

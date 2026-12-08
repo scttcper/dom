@@ -3,7 +3,7 @@
 //
 //   node --expose-gc bench/worker.ts <workload-id> <config> [iterations] [warmup]
 
-import { GCProfiler, getHeapStatistics } from 'node:v8';
+import { GCProfiler, getHeapStatistics } from "node:v8";
 import {
   isConfig,
   prepare,
@@ -13,9 +13,9 @@ import {
   dynamicImport,
   hostNow,
   type ConfigName,
-} from './lib/configs.ts';
-import { findWorkload } from './workloads/index.ts';
-import type { Workload, StartupWorkload } from './workloads/types.ts';
+} from "./lib/configs.ts";
+import { findWorkload } from "./workloads/index.ts";
+import type { Workload, StartupWorkload } from "./workloads/types.ts";
 
 export interface SampleResult {
   ok: boolean;
@@ -64,30 +64,30 @@ async function runStartup(
   config: ConfigName,
 ): Promise<Omit<SampleResult, keyof ReturnType<typeof memory>>> {
   await prepare(config);
-  if (w.id === 'startup/import') {
+  if (w.id === "startup/import") {
     const t = hostNow();
     const mod = await dynamicImport(domSpecifier(config));
     const ms = hostNow() - t;
-    if (Object.keys(mod).length === 0) throw new Error('verify: DOM module has no exports');
+    if (Object.keys(mod).length === 0) throw new Error("verify: DOM module has no exports");
     return { ok: true, workload: w.id, config, times: [ms], medianMs: ms, meanMs: ms, extra: {} };
   }
   const t0 = hostNow();
   const phases = await installDom(config);
   const extra: Record<string, number> = { importMs: phases.importMs, setupMs: phases.setupMs };
-  if (w.id === 'startup/first-render') {
+  if (w.id === "startup/first-render") {
     const t1 = hostNow();
     (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
-    const full = config === 'ctrl-dom-full' || config === 'ctrl-dom-full-dist';
-    const React = await import('react');
-    const rtl: any = await import(full ? '@ctrl/dom/react' : '@testing-library/react');
-    await import(full ? '@ctrl/dom/user-event' : '@testing-library/user-event');
-    await import(full ? '@ctrl/dom/jest-dom/matchers' : '@testing-library/jest-dom/matchers');
+    const full = config === "ctrl-dom-full" || config === "ctrl-dom-full-dist";
+    const React = await import("react");
+    const rtl: any = await import(full ? "@ctrl/dom/react" : "@testing-library/react");
+    await import(full ? "@ctrl/dom/user-event" : "@testing-library/user-event");
+    await import(full ? "@ctrl/dom/jest-dom/matchers" : "@testing-library/jest-dom/matchers");
     const t2 = hostNow();
-    const view = rtl.render(React.createElement('button', { type: 'button' }, 'Hello'));
-    const button = rtl.screen.getByRole('button', { name: 'Hello' });
+    const view = rtl.render(React.createElement("button", { type: "button" }, "Hello"));
+    const button = rtl.screen.getByRole("button", { name: "Hello" });
     const t3 = hostNow();
-    if (button.textContent !== 'Hello' || !view.container.contains(button)) {
-      throw new Error('verify: first render did not produce the button');
+    if (button.textContent !== "Hello" || !view.container.contains(button)) {
+      throw new Error("verify: first render did not produce the button");
     }
     extra.stackImportMs = t2 - t1;
     extra.renderQueryMs = t3 - t2;
@@ -128,8 +128,8 @@ function gcCosts(stats: GCStat[], usedStart: number, usedEnd: number) {
     alloc += Math.max(0, s.beforeGC.heapStatistics.usedHeapSize - prev);
     prev = s.afterGC.heapStatistics.usedHeapSize;
     gcUs += s.cost;
-    if (s.gcType === 'Scavenge' || s.gcType === 'MinorMarkSweep') scavenges++;
-    else if (s.gcType === 'MarkSweepCompact') majors++;
+    if (s.gcType === "Scavenge" || s.gcType === "MinorMarkSweep") scavenges++;
+    else if (s.gcType === "MarkSweepCompact") majors++;
   }
   alloc += Math.max(0, usedEnd - prev);
   return { allocMB: alloc / MB, gcMs: gcUs / 1000, scavenges, majorGCs: majors };
@@ -190,7 +190,7 @@ async function main(): Promise<SampleResult> {
   const w = findWorkload(id);
   if (!w) throw new Error(`unknown workload ${id}`);
   if (!isConfig(config)) throw new Error(`unknown config ${config}`);
-  if (w.kind === 'startup') {
+  if (w.kind === "startup") {
     const r = await runStartup(w, config);
     return { ...r, ...memory() };
   }
@@ -210,7 +210,7 @@ try {
     ok: false,
     workload: process.argv[2],
     config: process.argv[3],
-    error: (e?.stack ?? String(e)).split('\n').slice(0, 8).join('\n'),
+    error: (e?.stack ?? String(e)).split("\n").slice(0, 8).join("\n"),
   };
   process.stdout.write(`\n@@RESULT ${JSON.stringify(result)}\n`);
   process.exit(1);

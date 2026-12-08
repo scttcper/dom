@@ -4,12 +4,12 @@
 // Upstream loads @babel/code-frame and picocolors at import time; here @babel/code-frame loads
 // on the first call (only `logDOM`/`screen.debug` use this) and picocolors' `dim` is inlined.
 
-import { readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 
 // Upstream skips its own frames because they live under node_modules/. In this monorepo the
 // package is not under node_modules, so frames from this package's directory are skipped too.
-const OWN_DIR = new URL('./', import.meta.url).pathname;
+const OWN_DIR = new URL("./", import.meta.url).pathname;
 
 let codeFrameColumns: any = null;
 
@@ -18,11 +18,11 @@ let codeFrameColumns: any = null;
 const env = process.env;
 const argv = process.argv;
 const isColorSupported =
-  !(!!env.NO_COLOR || argv.includes('--no-color')) &&
+  !(!!env.NO_COLOR || argv.includes("--no-color")) &&
   (!!env.FORCE_COLOR ||
-    argv.includes('--color') ||
-    process.platform === 'win32' ||
-    (process.stdout?.isTTY && env.TERM !== 'dumb') ||
+    argv.includes("--color") ||
+    process.platform === "win32" ||
+    (process.stdout?.isTTY && env.TERM !== "dumb") ||
     !!env.CI);
 
 function dim(input: string): string {
@@ -31,23 +31,23 @@ function dim(input: string): string {
 
 // frame has the form "at myMethod (location/to/my/file.js:10:2)"
 function getCodeFrame(frame: string): string {
-  codeFrameColumns ??= createRequire(import.meta.url)('@babel/code-frame').codeFrameColumns;
-  const locationStart = frame.indexOf('(') + 1;
-  const locationEnd = frame.indexOf(')');
+  codeFrameColumns ??= createRequire(import.meta.url)("@babel/code-frame").codeFrameColumns;
+  const locationStart = frame.indexOf("(") + 1;
+  const locationEnd = frame.indexOf(")");
   const frameLocation = frame.slice(locationStart, locationEnd);
 
-  const frameLocationElements = frameLocation.split(':');
+  const frameLocationElements = frameLocation.split(":");
   const [filename, line, column] = [
     frameLocationElements[0],
     parseInt(frameLocationElements[1], 10),
     parseInt(frameLocationElements[2], 10),
   ];
 
-  let rawFileContents = '';
+  let rawFileContents = "";
   try {
-    rawFileContents = readFileSync(filename, 'utf-8');
+    rawFileContents = readFileSync(filename, "utf-8");
   } catch {
-    return '';
+    return "";
   }
 
   // Stack columns count from 1, @babel/code-frame 8's from 0 (upstream's 7 took them as is).
@@ -62,9 +62,9 @@ function getCodeFrame(frame: string): string {
 export function getUserCodeFrame(): string {
   const err = new Error();
   const firstClientCodeFrame = err
-    .stack!.split('\n')
+    .stack!.split("\n")
     .slice(1) // Remove first line which has the form "Error: TypeError"
-    .find((frame) => !frame.includes('node_modules/') && !frame.includes(OWN_DIR)); // Ignore frames from 3rd party libraries
+    .find((frame) => !frame.includes("node_modules/") && !frame.includes(OWN_DIR)); // Ignore frames from 3rd party libraries
 
   return getCodeFrame(firstClientCodeFrame!);
 }

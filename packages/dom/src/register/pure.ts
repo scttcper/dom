@@ -14,12 +14,12 @@
 // node:test attributes to the running test), jsdom's "Not implemented" diagnostics on
 // console.error, and the DOM modules published on the global for @ctrl/dom's bridges.
 
-import { createRequire } from 'node:module';
-import * as dom from '@ctrl/dom';
-import * as internal from '@ctrl/dom/internal';
-import type { CompatProfile, Window, WindowOptions } from '@ctrl/dom';
+import { createRequire } from "node:module";
+import * as dom from "@ctrl/dom";
+import * as internal from "@ctrl/dom/internal";
+import type { CompatProfile, Window, WindowOptions } from "@ctrl/dom";
 
-export interface RegisterOptions extends Omit<WindowOptions, 'shareStorageWith'> {
+export interface RegisterOptions extends Omit<WindowOptions, "shareStorageWith"> {
   /**
    * APIs beyond jsdom's (@ctrl/dom window/compat.ts): "jsdom-30" (default, as under the Vitest
    * environment), "jsdom-26" or "modern" (everything, including matchMedia and ResizeObserver).
@@ -51,7 +51,7 @@ export interface Registration {
 }
 
 /** Same default URL as Vitest's jsdom, happy-dom and ctrl-dom environments. */
-const DEFAULT_URL = 'http://localhost:3000/';
+const DEFAULT_URL = "http://localhost:3000/";
 
 const host = globalThis as unknown as Record<PropertyKey, unknown>;
 
@@ -77,7 +77,7 @@ function reportToHost(error: unknown): void {
 export function register(options: RegisterOptions = {}): Registration {
   unregister();
   const { timeSkip: skip, testHooks, ...rest } = options;
-  const window = dom.createWindow({ ...rest, compat: rest.compat ?? 'jsdom-30', url: rest.url ?? DEFAULT_URL });
+  const window = dom.createWindow({ ...rest, compat: rest.compat ?? "jsdom-30", url: rest.url ?? DEFAULT_URL });
   const uninstall = dom.installGlobals(window, host);
   internal.publishDomModules(host, { dom, internal });
   const clock = internal.installClock(new internal.VirtualClock({ skip: internal.resolveTimeSkip(skip) }), host);
@@ -147,7 +147,7 @@ function endOfRun(): void {
 function underNodeTest(): boolean {
   return (
     process.env.NODE_TEST_CONTEXT !== undefined ||
-    process.execArgv.some((arg) => arg === '--test' || arg.startsWith('--test-'))
+    process.execArgv.some((arg) => arg === "--test" || arg.startsWith("--test-"))
   );
 }
 
@@ -158,14 +158,14 @@ function installTestHooks(): (() => void) | null {
       try {
         // A preload's afterAll runs once, after every file (https://bun.com/docs/test/lifecycle).
         // Outside `bun test` it throws: nothing to hook.
-        (require('bun:test') as typeof import('node:test') & { afterAll(fn: () => void): void }).afterAll(endOfRun);
+        (require("bun:test") as typeof import("node:test") & { afterAll(fn: () => void): void }).afterAll(endOfRun);
         teardownHooked = true;
       } catch {}
     }
     return null;
   }
   if (!underNodeTest()) return null;
-  const nodeTest = require('node:test') as typeof import('node:test');
+  const nodeTest = require("node:test") as typeof import("node:test");
   // Hooks created outside any suite belong to the root test: they apply to every test of the
   // process (one file by default; all of them with --test-isolation=none).
   // https://nodejs.org/api/test.html#afterfn-options

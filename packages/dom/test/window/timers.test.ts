@@ -21,9 +21,9 @@
  * `setTimeout` (looked up at call time), so Vitest/Jest fake timers control it, and
  * `window.close()` cancels whatever is pending.
  */
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { createWindow, installGlobals, type Window } from '@ctrl/dom';
-import { VirtualClock, installClock, trackGlobalTimers } from '@ctrl/dom/internal';
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { createWindow, installGlobals, type Window } from "@ctrl/dom";
+import { VirtualClock, installClock, trackGlobalTimers } from "@ctrl/dom/internal";
 
 let window: Window;
 
@@ -36,59 +36,59 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe('requestAnimationFrame — https://html.spec.whatwg.org/#dom-animationframeprovider-requestanimationframe', () => {
-  test('returns increasing non-zero handles', () => {
+describe("requestAnimationFrame — https://html.spec.whatwg.org/#dom-animationframeprovider-requestanimationframe", () => {
+  test("returns increasing non-zero handles", () => {
     const a = window.requestAnimationFrame(() => {});
     const b = window.requestAnimationFrame(() => {});
     expect(a).toBeGreaterThan(0);
     expect(b).toBeGreaterThan(a);
   });
 
-  test('throws TypeError for a non-callable callback', () => {
+  test("throws TypeError for a non-callable callback", () => {
     expect(() => window.requestAnimationFrame(null as never)).toThrow(TypeError);
   });
 
-  test('callbacks run in one frame, in order, with the same timestamp (fake timers advance frames)', () => {
+  test("callbacks run in one frame, in order, with the same timestamp (fake timers advance frames)", () => {
     vi.useFakeTimers();
     const calls: [string, number][] = [];
-    window.requestAnimationFrame((t) => calls.push(['a', t]));
-    window.requestAnimationFrame((t) => calls.push(['b', t]));
+    window.requestAnimationFrame((t) => calls.push(["a", t]));
+    window.requestAnimationFrame((t) => calls.push(["b", t]));
     expect(calls).toEqual([]);
     vi.advanceTimersByTime(16);
-    expect(calls.map((c) => c[0])).toEqual(['a', 'b']);
+    expect(calls.map((c) => c[0])).toEqual(["a", "b"]);
     expect(calls[0][1]).toBe(calls[1][1]);
-    expect(typeof calls[0][1]).toBe('number');
+    expect(typeof calls[0][1]).toBe("number");
   });
 
-  test('callbacks requested during a frame run in the next frame', () => {
+  test("callbacks requested during a frame run in the next frame", () => {
     vi.useFakeTimers();
     const calls: string[] = [];
     window.requestAnimationFrame(() => {
-      calls.push('first');
-      window.requestAnimationFrame(() => calls.push('second'));
+      calls.push("first");
+      window.requestAnimationFrame(() => calls.push("second"));
     });
     vi.advanceTimersByTime(16);
-    expect(calls).toEqual(['first']);
+    expect(calls).toEqual(["first"]);
     vi.advanceTimersByTime(16);
-    expect(calls).toEqual(['first', 'second']);
+    expect(calls).toEqual(["first", "second"]);
   });
 
-  test('cancelAnimationFrame removes a pending callback, also from within the same frame', () => {
+  test("cancelAnimationFrame removes a pending callback, also from within the same frame", () => {
     vi.useFakeTimers();
     const calls: string[] = [];
     let second = 0;
-    const first = window.requestAnimationFrame(() => calls.push('cancelled'));
+    const first = window.requestAnimationFrame(() => calls.push("cancelled"));
     window.requestAnimationFrame(() => {
-      calls.push('canceller');
+      calls.push("canceller");
       window.cancelAnimationFrame(second);
     });
-    second = window.requestAnimationFrame(() => calls.push('never'));
+    second = window.requestAnimationFrame(() => calls.push("never"));
     window.cancelAnimationFrame(first);
     vi.runAllTimers();
-    expect(calls).toEqual(['canceller']);
+    expect(calls).toEqual(["canceller"]);
   });
 
-  test('a frame timer lost with an uninstalled fake clock does not wedge later frames', async () => {
+  test("a frame timer lost with an uninstalled fake clock does not wedge later frames", async () => {
     vi.useFakeTimers();
     const lost = vi.fn();
     window.requestAnimationFrame(lost); // scheduled on the fake clock...
@@ -104,12 +104,12 @@ describe('requestAnimationFrame — https://html.spec.whatwg.org/#dom-animationf
     expect(spy).toHaveBeenCalledTimes(1);
   });
 
-  test('works with real timers', async () => {
+  test("works with real timers", async () => {
     const t = await new Promise<number>((resolve) => window.requestAnimationFrame(resolve));
     expect(t).toBeGreaterThan(0);
   });
 
-  test('close() cancels pending frames', () => {
+  test("close() cancels pending frames", () => {
     vi.useFakeTimers();
     const spy = vi.fn();
     window.requestAnimationFrame(spy);
@@ -120,14 +120,14 @@ describe('requestAnimationFrame — https://html.spec.whatwg.org/#dom-animationf
     expect(spy).not.toHaveBeenCalled();
   });
 
-  test('a throwing callback is reported and does not stop the frame', () => {
+  test("a throwing callback is reported and does not stop the frame", () => {
     vi.useFakeTimers();
     const errors: unknown[] = [];
-    window.addEventListener('error', (e) => {
+    window.addEventListener("error", (e) => {
       errors.push((e as unknown as { error: unknown }).error);
       e.preventDefault();
     });
-    const boom = new Error('boom');
+    const boom = new Error("boom");
     const after = vi.fn();
     window.requestAnimationFrame(() => {
       throw boom;
@@ -139,7 +139,7 @@ describe('requestAnimationFrame — https://html.spec.whatwg.org/#dom-animationf
   });
 });
 
-describe('requestAnimationFrame on the idle-skipping clock — https://html.spec.whatwg.org/#rendering-opportunity', () => {
+describe("requestAnimationFrame on the idle-skipping clock — https://html.spec.whatwg.org/#rendering-opportunity", () => {
   type Host = { setTimeout: (cb: () => void, ms?: number) => unknown };
   let restore: (() => void) | null = null;
   afterEach(() => {
@@ -161,24 +161,24 @@ describe('requestAnimationFrame on the idle-skipping clock — https://html.spec
 
   const sleep = (g: Host, ms: number) => new Promise<void>((resolve) => g.setTimeout(resolve, ms));
 
-  test('a frame requested more than 1 ms after the last frame runs at the next timer turn, before a 0 ms timer set after it', async () => {
+  test("a frame requested more than 1 ms after the last frame runs at the next timer turn, before a 0 ms timer set after it", async () => {
     const g = onSkippingClock();
     await new Promise((resolve) => window.requestAnimationFrame(resolve));
     await sleep(g, 50);
     const order: string[] = [];
     await new Promise<void>((resolve) => {
-      window.requestAnimationFrame(() => order.push('frame'));
+      window.requestAnimationFrame(() => order.push("frame"));
       g.setTimeout(() => {
-        order.push('timer');
+        order.push("timer");
         resolve();
       }, 0);
     });
-    expect(order).toEqual(['frame', 'timer']);
+    expect(order).toEqual(["frame", "timer"]);
   });
 
-  test('a frame requested by a frame callback (an animation loop) runs one 16 ms frame later', async () => {
+  test("a frame requested by a frame callback (an animation loop) runs one 16 ms frame later", async () => {
     const clock = new VirtualClock({ skip: true });
-    using schedule = vi.spyOn(clock, 'schedule');
+    using schedule = vi.spyOn(clock, "schedule");
     onSkippingClock(clock);
     const times: number[] = [];
     await new Promise<void>((resolve) => {
@@ -194,8 +194,8 @@ describe('requestAnimationFrame on the idle-skipping clock — https://html.spec
   });
 });
 
-describe('requestIdleCallback — https://w3c.github.io/requestidlecallback/#the-requestidlecallback-method', () => {
-  test('runs the callback with an IdleDeadline', () => {
+describe("requestIdleCallback — https://w3c.github.io/requestidlecallback/#the-requestidlecallback-method", () => {
+  test("runs the callback with an IdleDeadline", () => {
     vi.useFakeTimers();
     const spy = vi.fn();
     window.requestIdleCallback(spy);
@@ -206,7 +206,7 @@ describe('requestIdleCallback — https://w3c.github.io/requestidlecallback/#the
     expect(deadline.timeRemaining()).toBeGreaterThanOrEqual(0);
   });
 
-  test('cancelIdleCallback cancels', () => {
+  test("cancelIdleCallback cancels", () => {
     vi.useFakeTimers();
     const spy = vi.fn();
     const id = window.requestIdleCallback(spy);
@@ -216,50 +216,50 @@ describe('requestIdleCallback — https://w3c.github.io/requestidlecallback/#the
   });
 });
 
-describe('postMessage — https://html.spec.whatwg.org/#dom-window-postmessage', () => {
-  test('dispatches a MessageEvent asynchronously with a structured clone', () => {
+describe("postMessage — https://html.spec.whatwg.org/#dom-window-postmessage", () => {
+  test("dispatches a MessageEvent asynchronously with a structured clone", () => {
     vi.useFakeTimers();
     const events: Record<string, unknown>[] = [];
-    window.addEventListener('message', (e) => events.push(e as never));
+    window.addEventListener("message", (e) => events.push(e as never));
     const data = { a: [1] };
-    window.postMessage(data, '*');
+    window.postMessage(data, "*");
     expect(events).toEqual([]);
     vi.runAllTimers();
     expect(events).toHaveLength(1);
     expect(events[0].data).toEqual(data);
     expect(events[0].data).not.toBe(data);
-    expect(events[0].origin).toBe('http://localhost');
+    expect(events[0].origin).toBe("http://localhost");
     expect(events[0].source).toBe(window);
   });
 
-  test('a mismatched targetOrigin drops the message', () => {
+  test("a mismatched targetOrigin drops the message", () => {
     vi.useFakeTimers();
     const spy = vi.fn();
-    window.addEventListener('message', spy);
-    window.postMessage('x', 'https://other.example');
+    window.addEventListener("message", spy);
+    window.postMessage("x", "https://other.example");
     vi.runAllTimers();
     expect(spy).not.toHaveBeenCalled();
   });
 
-  test('an invalid targetOrigin throws SyntaxError', () => {
-    expect(() => window.postMessage('x', 'not a url')).toThrow(expect.objectContaining({ name: 'SyntaxError' }));
+  test("an invalid targetOrigin throws SyntaxError", () => {
+    expect(() => window.postMessage("x", "not a url")).toThrow(expect.objectContaining({ name: "SyntaxError" }));
   });
 
-  test('unserializable messages throw DataCloneError synchronously', () => {
-    expect(() => window.postMessage(() => {}, '*')).toThrow(expect.objectContaining({ name: 'DataCloneError' }));
+  test("unserializable messages throw DataCloneError synchronously", () => {
+    expect(() => window.postMessage(() => {}, "*")).toThrow(expect.objectContaining({ name: "DataCloneError" }));
   });
 });
 
-describe('setTimeout / setInterval — https://html.spec.whatwg.org/#timers', () => {
-  test('delegate to the current host timers, so fake timers installed later control them', () => {
+describe("setTimeout / setInterval — https://html.spec.whatwg.org/#timers", () => {
+  test("delegate to the current host timers, so fake timers installed later control them", () => {
     const w = window as unknown as Record<string, (...a: unknown[]) => unknown>;
     vi.useFakeTimers();
     const spy = vi.fn();
-    w.setTimeout(spy, 100, 'a', 'b');
+    w.setTimeout(spy, 100, "a", "b");
     const tick = vi.fn();
     const id = w.setInterval(tick, 10);
     vi.advanceTimersByTime(100);
-    expect(spy).toHaveBeenCalledWith('a', 'b');
+    expect(spy).toHaveBeenCalledWith("a", "b");
     expect(tick).toHaveBeenCalledTimes(10);
     w.clearInterval(id);
     vi.advanceTimersByTime(100);
@@ -284,7 +284,7 @@ describe('setTimeout / setInterval — https://html.spec.whatwg.org/#timers', ()
   // https://html.spec.whatwg.org/#close-a-browsing-context — jsdom's window.close() clears the
   // map of active timers, and timer initialization on a closed window returns 0
   // (lib/jsdom/browser/Window.js timerInitializationSteps).
-  test('close() clears pending timeouts and intervals (real timers)', async () => {
+  test("close() clears pending timeouts and intervals (real timers)", async () => {
     const w = window as unknown as Record<string, (...a: unknown[]) => unknown>;
     let fired = 0;
     w.setTimeout(() => fired++, 5);
@@ -294,7 +294,7 @@ describe('setTimeout / setInterval — https://html.spec.whatwg.org/#timers', ()
     expect(fired).toBe(0);
   });
 
-  test('close() clears timers scheduled on a fake clock', () => {
+  test("close() clears timers scheduled on a fake clock", () => {
     vi.useFakeTimers();
     const w = window as unknown as Record<string, (...a: unknown[]) => unknown>;
     const spy = vi.fn();
@@ -315,7 +315,7 @@ describe('setTimeout / setInterval — https://html.spec.whatwg.org/#timers', ()
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  test('a window timer on a tracked global is cleared once', () => {
+  test("a window timer on a tracked global is cleared once", () => {
     const host = { setTimeout, clearTimeout: vi.fn(clearTimeout) };
     const uninstall = installGlobals(window, host);
     const restoreTimers = trackGlobalTimers(window, host);
@@ -329,7 +329,7 @@ describe('setTimeout / setInterval — https://html.spec.whatwg.org/#timers', ()
     }
   });
 
-  test('a fired handle can refresh until close, which cancels its pending callback', async () => {
+  test("a fired handle can refresh until close, which cancels its pending callback", async () => {
     const { promise, resolve } = Promise.withResolvers<void>();
     let calls = 0;
     const timer = window.setTimeout(
@@ -350,7 +350,7 @@ describe('setTimeout / setInterval — https://html.spec.whatwg.org/#timers', ()
 
   // https://webidl.spec.whatwg.org/#dfn-create-operation-function step 2.1: an undefined `this`
   // is the realm's global — here the current window.
-  test('called without a receiver (const { setTimeout } = window), it acts on the current window', () => {
+  test("called without a receiver (const { setTimeout } = window), it acts on the current window", () => {
     vi.useFakeTimers();
     const { setTimeout: st } = window as unknown as { setTimeout: (cb: () => void, ms: number) => unknown };
     const spy = vi.fn();

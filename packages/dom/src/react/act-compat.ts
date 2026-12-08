@@ -4,8 +4,8 @@
 // React 19 always has `React.act`, so the `react-dom/test-utils` fallback upstream keeps for
 // React 18.0 is dropped (this package peers on react@^19).
 
-import * as React from 'react';
-import { releaseSuspendedWorkEnabled } from './config.ts';
+import * as React from "react";
+import { releaseSuspendedWorkEnabled } from "./config.ts";
 
 type ActCallback = () => unknown;
 
@@ -98,7 +98,7 @@ function flushReleasingSuspendedWork(queue: ActTask[]): unknown[] | undefined {
 }
 
 function isThenable(value: unknown): value is PromiseLike<unknown> {
-  return value !== null && typeof value === 'object' && typeof (value as PromiseLike<unknown>).then === 'function';
+  return value !== null && typeof value === "object" && typeof (value as PromiseLike<unknown>).then === "function";
 }
 
 function withGlobalActEnvironment(actImplementation: typeof reactAct) {

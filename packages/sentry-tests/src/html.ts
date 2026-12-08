@@ -4,21 +4,21 @@
 // fills them with kilobytes of rules), and so are comments.
 
 const VOID = new Set([
-  'area',
-  'base',
-  'br',
-  'col',
-  'embed',
-  'hr',
-  'img',
-  'input',
-  'link',
-  'meta',
-  'source',
-  'track',
-  'wbr',
+  "area",
+  "base",
+  "br",
+  "col",
+  "embed",
+  "hr",
+  "img",
+  "input",
+  "link",
+  "meta",
+  "source",
+  "track",
+  "wbr",
 ]);
-const SKIP_CONTENT = new Set(['style', 'script', 'template']);
+const SKIP_CONTENT = new Set(["style", "script", "template"]);
 
 interface DomNode {
   nodeType: number;
@@ -41,10 +41,10 @@ export function pageHtml(document: unknown, max = 200_000): string | undefined {
   };
 
   const write = (node: DomNode, depth: number): boolean => {
-    const indent = '  '.repeat(depth);
+    const indent = "  ".repeat(depth);
     if (node.nodeType === 3) {
-      const text = (node.data ?? '').replace(/\s+/g, ' ').trim();
-      return text === '' || push(indent + escapeText(text));
+      const text = (node.data ?? "").replace(/\s+/g, " ").trim();
+      return text === "" || push(indent + escapeText(text));
     }
     if (node.nodeType !== 1 || node.localName === undefined) return true;
     const open = `<${node.localName}${attributes(node)}`;
@@ -53,7 +53,7 @@ export function pageHtml(document: unknown, max = 200_000): string | undefined {
     // An element holding only a short text stays on one line: <button>Save</button>.
     if (children.length === 0) return push(`${indent}${open}></${node.localName}>`);
     if (children.length === 1 && children[0].nodeType === 3) {
-      const text = (children[0].data ?? '').replace(/\s+/g, ' ').trim();
+      const text = (children[0].data ?? "").replace(/\s+/g, " ").trim();
       if (text.length <= 80) return push(`${indent}${open}>${escapeText(text)}</${node.localName}>`);
     }
     if (!push(`${indent}${open}>`)) return false;
@@ -62,11 +62,11 @@ export function pageHtml(document: unknown, max = 200_000): string | undefined {
   };
 
   try {
-    if (!write(body, 0)) lines.push('<!-- truncated -->');
+    if (!write(body, 0)) lines.push("<!-- truncated -->");
   } catch {
     return undefined;
   }
-  return lines.join('\n');
+  return lines.join("\n");
 }
 
 function childList(node: DomNode): DomNode[] {
@@ -79,13 +79,13 @@ function childList(node: DomNode): DomNode[] {
 
 function attributes(node: DomNode): string {
   const list = node.attributes;
-  if (list === undefined) return '';
-  let out = '';
+  if (list === undefined) return "";
+  let out = "";
   for (let i = 0; i < list.length; i++)
-    out += ` ${list[i].name}="${list[i].value.replaceAll('&', '&amp;').replaceAll('"', '&quot;')}"`;
+    out += ` ${list[i].name}="${list[i].value.replaceAll("&", "&amp;").replaceAll('"', "&quot;")}"`;
   return out;
 }
 
 function escapeText(text: string): string {
-  return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+  return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 }

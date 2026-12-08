@@ -1,5 +1,5 @@
 // Components for the React benchmarks: shapes that component suites are made of.
-import { useEffect, useState } from 'react';
+import { useEffect, useState } from "react";
 
 /** A labelled form: queries by role and name walk every control. */
 export function SignupForm({ fields = 20 }: { fields?: number }) {
@@ -8,7 +8,7 @@ export function SignupForm({ fields = 20 }: { fields?: number }) {
       {Array.from({ length: fields }, (_, i) => (
         <div key={i}>
           <label htmlFor={`field-${i}`}>Field {i}</label>
-          <input id={`field-${i}`} name={`field-${i}`} type={i % 5 === 4 ? 'email' : 'text'} />
+          <input id={`field-${i}`} name={`field-${i}`} type={i % 5 === 4 ? "email" : "text"} />
         </div>
       ))}
       <label>
@@ -20,7 +20,7 @@ export function SignupForm({ fields = 20 }: { fields?: number }) {
 }
 
 export function NameInput() {
-  const [value, setValue] = useState('');
+  const [value, setValue] = useState("");
   return (
     <label>
       Name
@@ -57,7 +57,7 @@ export function OrdersTable({ rows }: { rows: number }) {
         {Array.from({ length: rows }, (_, i) => (
           <tr key={i}>
             <td>Order {i}</td>
-            <td>{i % 3 === 0 ? 'Shipped' : 'Pending'}</td>
+            <td>{i % 3 === 0 ? "Shipped" : "Pending"}</td>
             <td>${(i * 4.25).toFixed(2)}</td>
           </tr>
         ))}
@@ -70,7 +70,7 @@ export function OrdersTable({ rows }: { rows: number }) {
 export function DelayedGreeting({ delay }: { delay: number }) {
   const [name, setName] = useState<string | null>(null);
   useEffect(() => {
-    const id = setTimeout(() => setName('Ada'), delay);
+    const id = setTimeout(() => setName("Ada"), delay);
     return () => clearTimeout(id);
   }, [delay]);
   return name === null ? <p>Loading…</p> : <p role="status">Hello, {name}</p>;

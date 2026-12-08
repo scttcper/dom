@@ -8,13 +8,13 @@
 //     Document returns its Window (except for "load"), Window returns null.
 // Listener storage is in listeners.ts, the dispatch algorithm in dispatch.ts.
 
-import { argumentsRequired, exposeMembers, setToStringTag } from '../webidl-runtime.ts';
-import { EF_DISPATCH, EF_INITIALIZED, EF_TRUSTED, type Event, NONE, eventStateOf, setTrusted } from './Event.ts';
-import type { AddEventListenerOptions, EventListenerOptions, EventListenerOrEventListenerObject } from '../webidl.ts';
-import { addEventListener, removeEventListener, type ListenerSlots } from './listeners.ts';
-import { dispatchWithState } from './dispatch.ts';
-import { toDOMString } from '../webidl-convert.ts';
-import { $listeners, $listenerTypesChanged } from '../keys.ts';
+import { argumentsRequired, exposeMembers, setToStringTag } from "../webidl-runtime.ts";
+import { EF_DISPATCH, EF_INITIALIZED, EF_TRUSTED, type Event, NONE, eventStateOf, setTrusted } from "./Event.ts";
+import type { AddEventListenerOptions, EventListenerOptions, EventListenerOrEventListenerObject } from "../webidl.ts";
+import { addEventListener, removeEventListener, type ListenerSlots } from "./listeners.ts";
+import { dispatchWithState } from "./dispatch.ts";
+import { toDOMString } from "../webidl-convert.ts";
+import { $listeners, $listenerTypesChanged } from "../keys.ts";
 
 export class EventTarget {
   /**
@@ -34,8 +34,8 @@ export class EventTarget {
     callback: EventListenerOrEventListenerObject | null,
     options?: boolean | AddEventListenerOptions,
   ): void {
-    if (arguments.length < 2) argumentsRequired('addEventListener', 'EventTarget', 2, arguments.length);
-    addEventListener(this, typeof type === 'string' ? type : toDOMString(type), callback, options);
+    if (arguments.length < 2) argumentsRequired("addEventListener", "EventTarget", 2, arguments.length);
+    addEventListener(this, typeof type === "string" ? type : toDOMString(type), callback, options);
   }
 
   /** https://dom.spec.whatwg.org/#dom-eventtarget-removeeventlistener */
@@ -44,8 +44,8 @@ export class EventTarget {
     callback: EventListenerOrEventListenerObject | null,
     options?: boolean | EventListenerOptions,
   ): void {
-    if (arguments.length < 2) argumentsRequired('removeEventListener', 'EventTarget', 2, arguments.length);
-    removeEventListener(this, typeof type === 'string' ? type : toDOMString(type), callback, options);
+    if (arguments.length < 2) argumentsRequired("removeEventListener", "EventTarget", 2, arguments.length);
+    removeEventListener(this, typeof type === "string" ? type : toDOMString(type), callback, options);
   }
 
   /** https://dom.spec.whatwg.org/#dom-eventtarget-dispatchevent */
@@ -61,13 +61,13 @@ export class EventTarget {
       if ((flags & EF_INITIALIZED) === 0) {
         throw new DOMException(
           "Failed to execute 'dispatchEvent' on 'EventTarget': The event provided is uninitialized.",
-          'InvalidStateError',
+          "InvalidStateError",
         );
       }
       if ((flags & EF_DISPATCH) !== 0 || s.eventPhase !== NONE) {
         throw new DOMException(
           "Failed to execute 'dispatchEvent' on 'EventTarget': The event is already being dispatched.",
-          'InvalidStateError',
+          "InvalidStateError",
         );
       }
       if ((flags & EF_TRUSTED) !== 0) setTrusted(event, false);

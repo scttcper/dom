@@ -11,21 +11,21 @@
 // It is deliberately not inferred from agent environment variables (CLAUDECODE & co.): suites
 // run by agents, including this repository's, assert upstream's messages.
 
-import { ariaSnapshot, describeElement, envMaxLines } from './aria-snapshot.ts';
-import { $impl, type NodeImpl } from '@ctrl/dom/internal';
+import { ariaSnapshot, describeElement, envMaxLines } from "./aria-snapshot.ts";
+import { $impl, type NodeImpl } from "@ctrl/dom/internal";
 
 declare const process: any;
 
 /** prettyDOM's `format` option: upstream's pretty-printed HTML, the aria snapshot, or compact HTML. */
-export type DebugFormat = 'pretty' | 'aria' | 'compact';
+export type DebugFormat = "pretty" | "aria" | "compact";
 
 /** `CTRL_DOM_DEBUG` when it names an agent format, else null (upstream behavior). */
-export function envDebugFormat(): 'aria' | 'compact' | null {
-  const raw = typeof process !== 'undefined' ? process.env?.CTRL_DOM_DEBUG : undefined;
-  if (raw === undefined || raw === '') return null;
+export function envDebugFormat(): "aria" | "compact" | null {
+  const raw = typeof process !== "undefined" ? process.env?.CTRL_DOM_DEBUG : undefined;
+  if (raw === undefined || raw === "") return null;
   const value = String(raw).trim().toLowerCase();
-  if (value === 'aria') return 'aria';
-  if (value === 'compact' || value === 'html') return 'compact';
+  if (value === "aria") return "aria";
+  if (value === "compact" || value === "html") return "compact";
   return null;
 }
 
@@ -34,8 +34,8 @@ export const ERROR_MAX_LINES = 100;
 
 function containerLabel(container: any): string {
   const impl: NodeImpl | undefined = container?.[$impl];
-  if (impl === undefined) return 'the container';
-  if (impl.type === 9) return 'the document';
+  if (impl === undefined) return "the container";
+  if (impl.type === 9) return "the document";
   return describeElement(impl);
 }
 
@@ -45,13 +45,13 @@ function containerLabel(container: any): string {
  */
 export function agentErrorContext(
   container: any,
-  format: 'aria' | 'compact',
+  format: "aria" | "compact",
   prettyDOM: (dom: any, maxLength?: number, options?: any) => string | false,
 ): string {
-  if (format === 'aria') {
+  if (format === "aria") {
     return `Accessibility snapshot of ${containerLabel(container)} (CTRL_DOM_DEBUG=aria):\n${ariaSnapshot(container, { maxLines: envMaxLines() ?? ERROR_MAX_LINES })}`;
   }
-  return `DOM of ${containerLabel(container)} without class/style/SVG internals (CTRL_DOM_DEBUG=compact):\n${prettyDOM(container, undefined, { format: 'compact' })}`;
+  return `DOM of ${containerLabel(container)} without class/style/SVG internals (CTRL_DOM_DEBUG=compact):\n${prettyDOM(container, undefined, { format: "compact" })}`;
 }
 
 /** One element of a "Found multiple elements" error, under agent mode. */

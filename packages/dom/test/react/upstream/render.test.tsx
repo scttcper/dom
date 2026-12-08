@@ -2,18 +2,18 @@
 // https://github.com/testing-library/react-testing-library/blob/v16.3.3/src/__tests__/render.js
 // Snapshots are inline here (vitest's serializer prints quoted attribute values; upstream's
 // jest config prints them unquoted, same structure). React 18-gated tests are dropped.
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, test, vi } from 'vitest';
-import * as React from 'react';
-import ReactDOM from 'react-dom';
-import ReactDOMServer from 'react-dom/server';
-import { fireEvent, render, screen, configure, type Config } from '@ctrl/dom/react';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, test, vi } from "vitest";
+import * as React from "react";
+import ReactDOM from "react-dom";
+import ReactDOMServer from "react-dom/server";
+import { fireEvent, render, screen, configure, type Config } from "@ctrl/dom/react";
 
 // No lib.dom in this repo: environment globals are untyped here.
 declare const document: any;
 declare const window: any;
 declare const Event: any;
 
-describe('render API', () => {
+describe("render API", () => {
   let originalConfig: Config;
   beforeEach(() => {
     // Grab the existing configuration so we can restore
@@ -29,19 +29,19 @@ describe('render API', () => {
     configure(originalConfig);
   });
 
-  test('renders div into document', () => {
+  test("renders div into document", () => {
     const ref = React.createRef<any>();
     const { container } = render(<div ref={ref} />);
     expect(container.firstChild).toBe(ref.current);
   });
 
-  test('works great with react portals', () => {
+  test("works great with react portals", () => {
     class MyPortal extends React.Component {
       portalNode: any;
       constructor(props: {}) {
         super(props);
-        this.portalNode = document.createElement('div');
-        this.portalNode.dataset.testid = 'my-portal';
+        this.portalNode = document.createElement("div");
+        this.portalNode.dataset.testid = "my-portal";
       }
       componentDidMount() {
         document.body.appendChild(this.portalNode);
@@ -65,19 +65,19 @@ describe('render API', () => {
     }
 
     const { unmount } = render(<MyPortal />);
-    expect(screen.getByText('Hello World')).toBeInTheDocument();
-    const portalNode = screen.getByTestId('my-portal');
+    expect(screen.getByText("Hello World")).toBeInTheDocument();
+    const portalNode = screen.getByTestId("my-portal");
     expect(portalNode).toBeInTheDocument();
     unmount();
     expect(portalNode).not.toBeInTheDocument();
   });
 
-  test('returns baseElement which defaults to document.body', () => {
+  test("returns baseElement which defaults to document.body", () => {
     const { baseElement } = render(<div />);
     expect(baseElement).toBe(document.body);
   });
 
-  test('supports fragments', () => {
+  test("supports fragments", () => {
     class Test extends React.Component {
       render() {
         return (
@@ -101,7 +101,7 @@ describe('render API', () => {
     `);
   });
 
-  test('renders options.wrapper around node', () => {
+  test("renders options.wrapper around node", () => {
     const WrapperComponent = ({ children }: { children: React.ReactNode }) => (
       <div data-testid="wrapper">{children}</div>
     );
@@ -110,7 +110,7 @@ describe('render API', () => {
       wrapper: WrapperComponent,
     });
 
-    expect(screen.getByTestId('wrapper')).toBeInTheDocument();
+    expect(screen.getByTestId("wrapper")).toBeInTheDocument();
     expect(container.firstChild).toMatchInlineSnapshot(`
       <div
         data-testid="wrapper"
@@ -122,7 +122,7 @@ describe('render API', () => {
     `);
   });
 
-  test('renders options.wrapper around node when reactStrictMode is true', () => {
+  test("renders options.wrapper around node when reactStrictMode is true", () => {
     configure({ reactStrictMode: true });
 
     const WrapperComponent = ({ children }: { children: React.ReactNode }) => (
@@ -132,7 +132,7 @@ describe('render API', () => {
       wrapper: WrapperComponent,
     });
 
-    expect(screen.getByTestId('wrapper')).toBeInTheDocument();
+    expect(screen.getByTestId("wrapper")).toBeInTheDocument();
     expect(container.firstChild).toMatchInlineSnapshot(`
       <div
         data-testid="wrapper"
@@ -144,7 +144,7 @@ describe('render API', () => {
     `);
   });
 
-  test('renders twice when reactStrictMode is true', () => {
+  test("renders twice when reactStrictMode is true", () => {
     configure({ reactStrictMode: true });
 
     const spy = vi.fn();
@@ -157,7 +157,7 @@ describe('render API', () => {
     expect(spy).toHaveBeenCalledTimes(2);
   });
 
-  test('flushes useEffect cleanup functions sync on unmount()', () => {
+  test("flushes useEffect cleanup functions sync on unmount()", () => {
     const spy = vi.fn();
     function Component() {
       React.useEffect(() => spy, []);
@@ -171,23 +171,23 @@ describe('render API', () => {
     expect(spy).toHaveBeenCalledTimes(1);
   });
 
-  test('can be called multiple times on the same container', () => {
-    const container = document.createElement('div');
+  test("can be called multiple times on the same container", () => {
+    const container = document.createElement("div");
 
     const { unmount } = render(<strong />, { container });
 
-    expect(container).toContainHTML('<strong></strong>');
+    expect(container).toContainHTML("<strong></strong>");
 
     render(<em />, { container });
 
-    expect(container).toContainHTML('<em></em>');
+    expect(container).toContainHTML("<em></em>");
 
     unmount();
 
     expect(container).toBeEmptyDOMElement();
   });
 
-  test('hydrate will make the UI interactive', () => {
+  test("hydrate will make the UI interactive", () => {
     function App() {
       const [clicked, handleClick] = React.useReducer((n: number) => n + 1, 0);
 
@@ -198,20 +198,20 @@ describe('render API', () => {
       );
     }
     const ui = <App />;
-    const container = document.createElement('div');
+    const container = document.createElement("div");
     document.body.appendChild(container);
     container.innerHTML = ReactDOMServer.renderToString(ui);
 
-    expect(container).toHaveTextContent('clicked:0');
+    expect(container).toHaveTextContent("clicked:0");
 
     render(ui, { container, hydrate: true });
 
-    fireEvent.click(container.querySelector('button'));
+    fireEvent.click(container.querySelector("button"));
 
-    expect(container).toHaveTextContent('clicked:1');
+    expect(container).toHaveTextContent("clicked:1");
   });
 
-  test('hydrate can have a wrapper', () => {
+  test("hydrate can have a wrapper", () => {
     const wrapperComponentMountEffect = vi.fn();
     function WrapperComponent({ children }: { children: React.ReactNode }) {
       React.useEffect(() => {
@@ -221,7 +221,7 @@ describe('render API', () => {
       return children;
     }
     const ui = <div />;
-    const container = document.createElement('div');
+    const container = document.createElement("div");
     document.body.appendChild(container);
     container.innerHTML = ReactDOMServer.renderToString(ui);
 
@@ -230,7 +230,7 @@ describe('render API', () => {
     expect(wrapperComponentMountEffect).toHaveBeenCalledTimes(1);
   });
 
-  test('legacyRoot throws', () => {
+  test("legacyRoot throws", () => {
     expect(() => {
       render(<div />, { legacyRoot: true });
     }).toThrowErrorMatchingInlineSnapshot(
@@ -238,9 +238,9 @@ describe('render API', () => {
     );
   });
 
-  test('legacyRoot throws even with hydrate', () => {
+  test("legacyRoot throws even with hydrate", () => {
     const ui = <div />;
-    const container = document.createElement('div');
+    const container = document.createElement("div");
     container.innerHTML = ReactDOMServer.renderToString(ui);
     expect(() => {
       render(ui, { container, hydrate: true, legacyRoot: true });
@@ -249,7 +249,7 @@ describe('render API', () => {
     );
   });
 
-  test('reactStrictMode in renderOptions has precedence over config when rendering', () => {
+  test("reactStrictMode in renderOptions has precedence over config when rendering", () => {
     const wrapperComponentMountEffect = vi.fn();
     function WrapperComponent({ children }: { children: React.ReactNode }) {
       React.useEffect(() => {
@@ -266,7 +266,7 @@ describe('render API', () => {
     expect(wrapperComponentMountEffect).toHaveBeenCalledTimes(2);
   });
 
-  test('reactStrictMode in config is used when renderOptions does not specify reactStrictMode', () => {
+  test("reactStrictMode in config is used when renderOptions does not specify reactStrictMode", () => {
     const wrapperComponentMountEffect = vi.fn();
     function WrapperComponent({ children }: { children: React.ReactNode }) {
       React.useEffect(() => {

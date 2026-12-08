@@ -8,23 +8,23 @@
 // what tests usually mock by hand on jsdom (whose play()/pause() throw "not implemented"); see
 // docs/deviations.md.
 
-import { HTMLElement } from './HTMLElement.ts';
-import { bool, CROSS_ORIGIN, enumerated, LOADING, ulong, url, contentAttr } from './reflect.ts';
-import { fireEvent, queueElementTask } from './events.ts';
-import { currentDocument } from '../window/current.ts';
-import type { Document } from '../nodes/Document.ts';
-import { setAttribute } from '../nodes/attributes.ts';
-import { HTML_NS } from '../nodes/constants.ts';
-import { reportNotImplemented, stubbedMethod } from '../window/not-implemented.ts';
-import { $impl, $window } from '../keys.ts';
-import { defineConstants } from '../webidl-runtime.ts';
+import { HTMLElement } from "./HTMLElement.ts";
+import { bool, CROSS_ORIGIN, enumerated, LOADING, ulong, url, contentAttr } from "./reflect.ts";
+import { fireEvent, queueElementTask } from "./events.ts";
+import { currentDocument } from "../window/current.ts";
+import type { Document } from "../nodes/Document.ts";
+import { setAttribute } from "../nodes/attributes.ts";
+import { HTML_NS } from "../nodes/constants.ts";
+import { reportNotImplemented, stubbedMethod } from "../window/not-implemented.ts";
+import { $impl, $window } from "../keys.ts";
+import { defineConstants } from "../webidl-runtime.ts";
 
 /** What jsdom stubs (and reports, window/not-implemented.ts) on HTMLMediaElement; we implement them. */
 const NOT_IMPLEMENTED = {
-  load: stubbedMethod('HTMLMediaElement', 'load'),
-  play: stubbedMethod('HTMLMediaElement', 'play'),
-  pause: stubbedMethod('HTMLMediaElement', 'pause'),
-  addTextTrack: stubbedMethod('HTMLMediaElement', 'addTextTrack'),
+  load: stubbedMethod("HTMLMediaElement", "load"),
+  play: stubbedMethod("HTMLMediaElement", "play"),
+  pause: stubbedMethod("HTMLMediaElement", "pause"),
+  addTextTrack: stubbedMethod("HTMLMediaElement", "addTextTrack"),
 };
 
 const windowOf = (el: HTMLElement): object | null => el[$impl].doc[$window] as object | null;
@@ -43,7 +43,7 @@ class MediaState {
   srcObject: unknown = null;
 }
 
-const STATE = Symbol('media');
+const STATE = Symbol("media");
 
 function state(el: HTMLMediaElement): MediaState {
   const rec = el as unknown as Record<symbol, MediaState>;
@@ -63,13 +63,13 @@ export class TimeRanges {
   start(index: number): number {
     throw new DOMException(
       `The index provided (${index}) is greater than or equal to the maximum bound (0).`,
-      'IndexSizeError',
+      "IndexSizeError",
     );
   }
   end(index: number): number {
     throw new DOMException(
       `The index provided (${index}) is greater than or equal to the maximum bound (0).`,
-      'IndexSizeError',
+      "IndexSizeError",
     );
   }
 }
@@ -142,7 +142,7 @@ export class HTMLMediaElement extends HTMLElement {
   }
   set currentTime(v: number) {
     const n = Number(v);
-    if (!Number.isFinite(n)) throw new TypeError('The provided double value is non-finite.');
+    if (!Number.isFinite(n)) throw new TypeError("The provided double value is non-finite.");
     state(this).currentTime = n;
   }
   fastSeek(time: number): void {
@@ -162,14 +162,14 @@ export class HTMLMediaElement extends HTMLElement {
   }
   set defaultPlaybackRate(v: number) {
     state(this).defaultPlaybackRate = Number(v);
-    fireEvent(this, 'ratechange');
+    fireEvent(this, "ratechange");
   }
   get playbackRate(): number {
     return state(this).playbackRate;
   }
   set playbackRate(v: number) {
     state(this).playbackRate = Number(v);
-    fireEvent(this, 'ratechange');
+    fireEvent(this, "ratechange");
   }
   get preservesPitch(): boolean {
     return state(this).preservesPitch;
@@ -191,18 +191,18 @@ export class HTMLMediaElement extends HTMLElement {
   }
   set volume(v: number) {
     const n = Number(v);
-    if (!Number.isFinite(n)) throw new TypeError('The provided double value is non-finite.');
+    if (!Number.isFinite(n)) throw new TypeError("The provided double value is non-finite.");
     if (n < 0 || n > 1)
-      throw new DOMException(`The volume provided (${n}) is outside the range [0, 1].`, 'IndexSizeError');
+      throw new DOMException(`The volume provided (${n}) is outside the range [0, 1].`, "IndexSizeError");
     const s = state(this);
     if (s.volume === n) return;
     s.volume = n;
-    fireEvent(this, 'volumechange');
+    fireEvent(this, "volumechange");
   }
   /** https://html.spec.whatwg.org/#dom-media-muted — initially the `muted` attribute's presence. */
   get muted(): boolean {
     const s = state(this);
-    return s.muted ?? contentAttr(this[$impl], 'muted') !== null;
+    return s.muted ?? contentAttr(this[$impl], "muted") !== null;
   }
   set muted(v: boolean) {
     const s = state(this);
@@ -212,11 +212,11 @@ export class HTMLMediaElement extends HTMLElement {
       return;
     }
     s.muted = m;
-    fireEvent(this, 'volumechange');
+    fireEvent(this, "volumechange");
   }
   /** https://html.spec.whatwg.org/#dom-navigator-canplaytype */
   canPlayType(_type: string): string {
-    return '';
+    return "";
   }
   /** https://html.spec.whatwg.org/#dom-media-load */
   load(): void {
@@ -227,9 +227,9 @@ export class HTMLMediaElement extends HTMLElement {
     s.ended = false;
     if (wasPlaying) {
       s.paused = true;
-      queueElementTask(this, () => fireEvent(this, 'pause'));
+      queueElementTask(this, () => fireEvent(this, "pause"));
     }
-    queueElementTask(this, () => fireEvent(this, 'emptied'));
+    queueElementTask(this, () => fireEvent(this, "emptied"));
   }
   /** https://html.spec.whatwg.org/#dom-media-play */
   play(): Promise<void> {
@@ -239,8 +239,8 @@ export class HTMLMediaElement extends HTMLElement {
       s.paused = false;
       s.ended = false;
       queueElementTask(this, () => {
-        fireEvent(this, 'play');
-        fireEvent(this, 'playing');
+        fireEvent(this, "play");
+        fireEvent(this, "playing");
       });
     }
     return Promise.resolve();
@@ -252,8 +252,8 @@ export class HTMLMediaElement extends HTMLElement {
     if (!s.paused) {
       s.paused = true;
       queueElementTask(this, () => {
-        fireEvent(this, 'timeupdate');
-        fireEvent(this, 'pause');
+        fireEvent(this, "timeupdate");
+        fireEvent(this, "pause");
       });
     }
   }
@@ -268,7 +268,7 @@ export class HTMLMediaElement extends HTMLElement {
   }
   addTextTrack(): never {
     reportNotImplemented(windowOf(this), NOT_IMPLEMENTED.addTextTrack);
-    throw new DOMException('Text tracks are not supported.', 'NotSupportedError');
+    throw new DOMException("Text tracks are not supported.", "NotSupportedError");
   }
   setMediaKeys(): Promise<void> {
     return Promise.resolve();
@@ -280,7 +280,7 @@ export class HTMLMediaElement extends HTMLElement {
     return Promise.resolve();
   }
   get sinkId(): string {
-    return '';
+    return "";
   }
 }
 defineConstants(HTMLMediaElement, {
@@ -294,16 +294,16 @@ defineConstants(HTMLMediaElement, {
   HAVE_FUTURE_DATA: 3,
   HAVE_ENOUGH_DATA: 4,
 });
-url(HTMLMediaElement, 'src');
-enumerated(HTMLMediaElement, 'crossOrigin=crossorigin', CROSS_ORIGIN);
-enumerated(HTMLMediaElement, 'preload', {
-  keywords: ['none', 'metadata', 'auto'],
-  missing: 'metadata',
-  invalid: 'metadata',
-  empty: 'auto',
+url(HTMLMediaElement, "src");
+enumerated(HTMLMediaElement, "crossOrigin=crossorigin", CROSS_ORIGIN);
+enumerated(HTMLMediaElement, "preload", {
+  keywords: ["none", "metadata", "auto"],
+  missing: "metadata",
+  invalid: "metadata",
+  empty: "auto",
 });
-enumerated(HTMLMediaElement, 'loading', LOADING);
-bool(HTMLMediaElement, 'autoplay loop controls defaultMuted=muted disableRemotePlayback=disableremoteplayback');
+enumerated(HTMLMediaElement, "loading", LOADING);
+bool(HTMLMediaElement, "autoplay loop controls defaultMuted=muted disableRemotePlayback=disableremoteplayback");
 
 export class HTMLAudioElement extends HTMLMediaElement {}
 
@@ -318,15 +318,15 @@ export class HTMLVideoElement extends HTMLMediaElement {
     return { creationTime: performance.now(), droppedVideoFrames: 0, totalVideoFrames: 0 };
   }
   requestPictureInPicture(): Promise<never> {
-    return Promise.reject(new DOMException('Picture-in-Picture is not supported.', 'NotSupportedError'));
+    return Promise.reject(new DOMException("Picture-in-Picture is not supported.", "NotSupportedError"));
   }
   // No requestVideoFrameCallback(): without playback frames it could never call back, and
   // players that find it wait on it instead of falling back to requestAnimationFrame (as they do
   // under jsdom, which lacks it).
 }
-ulong(HTMLVideoElement, 'width height');
-url(HTMLVideoElement, 'poster');
-bool(HTMLVideoElement, 'playsInline=playsinline disablePictureInPicture=disablepictureinpicture');
+ulong(HTMLVideoElement, "width height");
+url(HTMLVideoElement, "poster");
+bool(HTMLVideoElement, "playsInline=playsinline disablePictureInPicture=disablepictureinpicture");
 
 // --- legacy factory functions -----------------------------------------------------------------
 
@@ -337,9 +337,9 @@ bool(HTMLVideoElement, 'playsInline=playsinline disablePictureInPicture=disablep
 export const Audio = function Audio(this: unknown, src?: string): HTMLAudioElement {
   if (new.target === undefined) throw new TypeError("Failed to construct 'Audio': Please use the 'new' operator.");
   const doc: Document = currentDocument();
-  const el = doc.createElementNS(HTML_NS, 'audio') as HTMLAudioElement;
-  setAttribute(el[$impl], 'preload', 'auto');
-  if (src !== undefined) setAttribute(el[$impl], 'src', String(src));
+  const el = doc.createElementNS(HTML_NS, "audio") as HTMLAudioElement;
+  setAttribute(el[$impl], "preload", "auto");
+  if (src !== undefined) setAttribute(el[$impl], "src", String(src));
   return el;
 } as unknown as { new (src?: string): HTMLAudioElement; prototype: HTMLAudioElement };
 Audio.prototype = HTMLAudioElement.prototype;

@@ -5,8 +5,8 @@
 // Exports exactly upstream's names (explicit lists: internal helpers in the same modules
 // stay private). Public typings: ../types (ported from the published types).
 
-import { getQueriesForElement } from './get-queries-for-element.ts';
-import { queries } from './queries/ordered.ts';
+import { getQueriesForElement } from "./get-queries-for-element.ts";
+import { queries } from "./queries/ordered.ts";
 import {
   buildQueries,
   getElementError,
@@ -18,16 +18,16 @@ import {
   queryByAttribute,
   wrapAllByQueryWithSuggestion,
   wrapSingleQueryWithSuggestion,
-} from './query-helpers.ts';
+} from "./query-helpers.ts";
 
-export * from './queries/index.ts';
-export { waitFor } from './wait-for.ts';
-export { waitForElementToBeRemoved } from './wait-for-element-to-be-removed.ts';
-export { getDefaultNormalizer } from './matches.ts';
-export { getNodeText } from './get-node-text.ts';
-export { fireEvent, createEvent } from './events.ts';
-export { getQueriesForElement } from './get-queries-for-element.ts';
-export { screen } from './screen.ts';
+export * from "./queries/index.ts";
+export { waitFor } from "./wait-for.ts";
+export { waitForElementToBeRemoved } from "./wait-for-element-to-be-removed.ts";
+export { getDefaultNormalizer } from "./matches.ts";
+export { getNodeText } from "./get-node-text.ts";
+export { fireEvent, createEvent } from "./events.ts";
+export { getQueriesForElement } from "./get-queries-for-element.ts";
+export { screen } from "./screen.ts";
 export {
   buildQueries,
   getElementError,
@@ -40,13 +40,13 @@ export {
   wrapAllByQueryWithSuggestion,
   wrapSingleQueryWithSuggestion,
 };
-export { getRoles, logRoles, isInaccessible } from './role-helpers.ts';
-export { prettyDOM, logDOM, prettyFormat } from './pretty-dom.ts';
-export { configure, getConfig } from './config.ts';
-export { getSuggestedQuery } from './suggestions.ts';
+export { getRoles, logRoles, isInaccessible } from "./role-helpers.ts";
+export { prettyDOM, logDOM, prettyFormat } from "./pretty-dom.ts";
+export { configure, getConfig } from "./config.ts";
+export { getSuggestedQuery } from "./suggestions.ts";
 // Ours (not in upstream): agent-oriented debugging, see docs/agent-debugging.md.
-export { ariaSnapshot } from './aria-snapshot.ts';
-export { diffAriaSnapshots } from './aria-snapshot-diff.ts';
+export { ariaSnapshot } from "./aria-snapshot.ts";
+export { diffAriaSnapshots } from "./aria-snapshot-diff.ts";
 
 // upstream: `import * as queryHelpers from './query-helpers'`
 const queryHelpers = {

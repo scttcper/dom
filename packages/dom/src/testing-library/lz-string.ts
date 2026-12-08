@@ -3,7 +3,7 @@
 // https://github.com/pieroxy/lz-string/blob/master/libs/lz-string.js
 // Used by `screen.logTestingPlaygroundURL`.
 
-const keyStrUriSafe = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+-$';
+const keyStrUriSafe = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+-$";
 const BITS_PER_CHAR = 6;
 
 class BitWriter {
@@ -35,16 +35,16 @@ class BitWriter {
       }
       this.pos++;
     }
-    return this.out.join('');
+    return this.out.join("");
   }
 }
 
 export function compressToEncodedURIComponent(uncompressed: string | null | undefined): string {
-  if (uncompressed == null) return '';
+  if (uncompressed == null) return "";
   const dictionary = new Map<string, number>();
   const toCreate = new Set<string>();
   const w8 = new BitWriter();
-  let w = '';
+  let w = "";
   let enlargeIn = 2; // Compensate for the first entry which should not count
   let dictSize = 3;
   let numBits = 2;
@@ -93,7 +93,7 @@ export function compressToEncodedURIComponent(uncompressed: string | null | unde
   }
 
   // Output the code for w.
-  if (w !== '') emit(w);
+  if (w !== "") emit(w);
 
   // Mark the end of the stream
   w8.write(2, numBits);

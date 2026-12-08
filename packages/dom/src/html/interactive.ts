@@ -1,17 +1,17 @@
 // Interactive elements: <details>, <summary>, <dialog>.
 // https://html.spec.whatwg.org/#interactive-elements
 
-import { selectedCoordinates, setDialogSubmission } from './forms/form-submission.ts';
-import { HTMLElement } from './HTMLElement.ts';
-import { bool, contentAttr, str } from './reflect.ts';
-import { ELEMENT_NODE, F_ATTR_HOOK, F_CONNECT_HOOK, F_CONNECTED, HTML_NS, SVG_NS } from '../nodes/constants.ts';
-import type { Document } from '../nodes/Document.ts';
-import type { NodeImpl } from '../nodes/NodeImpl.ts';
-import type { Event } from '../events/Event.ts';
-import { removeAttribute, setAttribute } from '../nodes/attributes.ts';
-import { T } from '../nodes/tags.ts';
-import { nextInTree, treeRoot } from '../nodes/traverse.ts';
-import { fireEvent, fireToggleEvent, queueElementTask, queueToggleTask, type ToggleTask } from './events.ts';
+import { selectedCoordinates, setDialogSubmission } from "./forms/form-submission.ts";
+import { HTMLElement } from "./HTMLElement.ts";
+import { bool, contentAttr, str } from "./reflect.ts";
+import { ELEMENT_NODE, F_ATTR_HOOK, F_CONNECT_HOOK, F_CONNECTED, HTML_NS, SVG_NS } from "../nodes/constants.ts";
+import type { Document } from "../nodes/Document.ts";
+import type { NodeImpl } from "../nodes/NodeImpl.ts";
+import type { Event } from "../events/Event.ts";
+import { removeAttribute, setAttribute } from "../nodes/attributes.ts";
+import { T } from "../nodes/tags.ts";
+import { nextInTree, treeRoot } from "../nodes/traverse.ts";
+import { fireEvent, fireToggleEvent, queueElementTask, queueToggleTask, type ToggleTask } from "./events.ts";
 import {
   addToTopLayer,
   type CloseWatcher,
@@ -33,12 +33,12 @@ import {
   setTopLayerDialogHooks,
   type TopLayerState,
   topmostPopoverAncestor,
-} from './top-layer.ts';
-import { setDialogCommandSteps } from './invokers.ts';
-import { outsideCEReactions } from './custom-elements.ts';
-import { blurElement, focusDelegate, focusElement, isInert, isSummaryForParentDetails } from './focus.ts';
-import { isShadowIncludingInclusiveAncestor } from './shared.ts';
-import { $focused, $impl } from '../keys.ts';
+} from "./top-layer.ts";
+import { setDialogCommandSteps } from "./invokers.ts";
+import { outsideCEReactions } from "./custom-elements.ts";
+import { blurElement, focusDelegate, focusElement, isInert, isSummaryForParentDetails } from "./focus.ts";
+import { isShadowIncludingInclusiveAncestor } from "./shared.ts";
+import { $focused, $impl } from "../keys.ts";
 
 // --- <details> ------------------------------------------------------------------------------
 
@@ -48,7 +48,7 @@ const detailsTrackers = new WeakMap<NodeImpl, ToggleTask>();
 function queueDetailsToggle(el: NodeImpl, oldState: string, newState: string): void {
   const tracker = queueToggleTask(el, detailsTrackers.get(el), oldState, (initial) => {
     detailsTrackers.delete(el);
-    fireToggleEvent(el.node as HTMLElement, 'toggle', initial, newState, false);
+    fireToggleEvent(el.node as HTMLElement, "toggle", initial, newState, false);
   });
   detailsTrackers.set(el, tracker);
 }
@@ -62,7 +62,7 @@ function nameGroupOthers(el: NodeImpl, name: string, out: NodeImpl[]): NodeImpl[
       n.type === ELEMENT_NODE &&
       n.tag === T.details &&
       n.ns === HTML_NS &&
-      contentAttr(n, 'name') === name
+      contentAttr(n, "name") === name
     )
       out.push(n);
   }
@@ -86,23 +86,23 @@ export class HTMLDetailsElement extends HTMLElement {
     if (namespace !== null) return;
     const impl = this[$impl];
     // https://html.spec.whatwg.org/#the-details-element:concept-element-attributes-change-ext step 1.
-    if (localName === 'name') {
+    if (localName === "name") {
       ensureClosingGiven(impl);
       return;
     }
-    if (localName !== 'open') return;
+    if (localName !== "open") return;
     // https://html.spec.whatwg.org/#the-details-element:concept-element-attributes-change-ext
     if (oldValue === null && value !== null) {
-      queueDetailsToggle(impl, 'closed', 'open');
+      queueDetailsToggle(impl, "closed", "open");
       // Ensure details exclusivity by closing other elements if needed.
-      const name = contentAttr(impl, 'name');
-      if (name !== null && name !== '') {
+      const name = contentAttr(impl, "name");
+      if (name !== null && name !== "") {
         for (const other of nameGroupOthers(impl, name, [])) {
-          if (contentAttr(other, 'open') !== null) removeAttribute(other, 'open');
+          if (contentAttr(other, "open") !== null) removeAttribute(other, "open");
         }
       }
     } else if (oldValue !== null && value === null) {
-      queueDetailsToggle(impl, 'open', 'closed');
+      queueDetailsToggle(impl, "open", "closed");
     }
   }
 
@@ -115,18 +115,18 @@ export class HTMLDetailsElement extends HTMLElement {
 
 /** https://html.spec.whatwg.org/#ensure-details-exclusivity-by-closing-the-given-element-if-needed */
 function ensureClosingGiven(impl: NodeImpl): void {
-  if (contentAttr(impl, 'open') === null) return;
-  const name = contentAttr(impl, 'name');
-  if (name === null || name === '') return;
+  if (contentAttr(impl, "open") === null) return;
+  const name = contentAttr(impl, "name");
+  if (name === null || name === "") return;
   for (const other of nameGroupOthers(impl, name, [])) {
-    if (contentAttr(other, 'open') !== null) {
-      removeAttribute(impl, 'open');
+    if (contentAttr(other, "open") !== null) {
+      removeAttribute(impl, "open");
       return;
     }
   }
 }
-bool(HTMLDetailsElement, 'open');
-str(HTMLDetailsElement, 'name');
+bool(HTMLDetailsElement, "open");
+str(HTMLDetailsElement, "name");
 
 const SummaryBase = HTMLElement;
 
@@ -151,8 +151,8 @@ export const HTMLSummaryElement: typeof SummaryBase = class HTMLElement extends 
     // Activation runs from click()/dispatchEvent(), not a [CEReactions] call: a customized
     // details' attributeChangedCallback runs from the backup element queue (a microtask).
     outsideCEReactions(() => {
-      if (contentAttr(details, 'open') !== null) removeAttribute(details, 'open');
-      else setAttribute(details, 'open', '');
+      if (contentAttr(details, "open") !== null) removeAttribute(details, "open");
+      else setAttribute(details, "open", "");
     });
   }
 };
@@ -162,24 +162,24 @@ function inInteractiveContent(node: NodeImpl, summary: NodeImpl): boolean {
   for (let n: NodeImpl | null = node; n !== null && n !== summary; n = n.parent) {
     if (n.type !== ELEMENT_NODE) continue;
     if (n.ns === SVG_NS) {
-      if (n.name === 'a' && (contentAttr(n, 'href') !== null || n.attrs?.some((a) => a.localName === 'href')))
+      if (n.name === "a" && (contentAttr(n, "href") !== null || n.attrs?.some((a) => a.localName === "href")))
         return true;
       continue;
     }
     if (n.ns !== HTML_NS) continue;
     switch (n.tag) {
       case T.a:
-        if (contentAttr(n, 'href') !== null) return true;
+        if (contentAttr(n, "href") !== null) return true;
         break;
       case T.audio:
       case T.video:
-        if (contentAttr(n, 'controls') !== null) return true;
+        if (contentAttr(n, "controls") !== null) return true;
         break;
       case T.img:
-        if (contentAttr(n, 'usemap') !== null) return true;
+        if (contentAttr(n, "usemap") !== null) return true;
         break;
       case T.input:
-        if (contentAttr(n, 'type')?.toLowerCase() !== 'hidden') return true;
+        if (contentAttr(n, "type")?.toLowerCase() !== "hidden") return true;
         break;
       case T.button:
       case T.details:
@@ -218,7 +218,7 @@ function dialogRecord(el: NodeImpl): DialogRecord {
   let r = dialogs.get(el);
   if (r === undefined) {
     r = {
-      returnValue: '',
+      returnValue: "",
       toggleTracker: null,
       closeWatcher: null,
       requestCloseReturnValue: null,
@@ -238,7 +238,7 @@ function nodeOf(impl: NodeImpl | null): HTMLElement | null {
 function queueDialogToggle(el: NodeImpl, oldState: string, newState: string, source: NodeImpl | null): void {
   const r = dialogRecord(el);
   const tracker = queueToggleTask(el, r.toggleTracker, oldState, (initial) => {
-    fireToggleEvent(el.node as HTMLElement, 'toggle', initial, newState, false, nodeOf(source));
+    fireToggleEvent(el.node as HTMLElement, "toggle", initial, newState, false, nodeOf(source));
     if (r.toggleTracker === tracker) r.toggleTracker = null;
   });
   r.toggleTracker = tracker;
@@ -246,10 +246,10 @@ function queueDialogToggle(el: NodeImpl, oldState: string, newState: string, sou
 
 /** https://html.spec.whatwg.org/#computed-closed-by-state — "any", "closerequest" or "none". */
 function computedClosedBy(dialog: NodeImpl): string {
-  const v = contentAttr(dialog, 'closedby')?.toLowerCase();
-  if (v === 'any' || v === 'closerequest' || v === 'none') return v;
+  const v = contentAttr(dialog, "closedby")?.toLowerCase();
+  if (v === "any" || v === "closerequest" || v === "none") return v;
   // The Auto state (missing / invalid value default).
-  return matchesModal(dialog) ? 'closerequest' : 'none';
+  return matchesModal(dialog) ? "closerequest" : "none";
 }
 
 /** https://html.spec.whatwg.org/#the-dialog-element */
@@ -261,7 +261,7 @@ export class HTMLDialogElement extends HTMLElement {
 
   /** https://html.spec.whatwg.org/#dom-dialog-returnvalue */
   get returnValue(): string {
-    return dialogs.get(this[$impl])?.returnValue ?? '';
+    return dialogs.get(this[$impl])?.returnValue ?? "";
   }
 
   set returnValue(v: string) {
@@ -274,23 +274,23 @@ export class HTMLDialogElement extends HTMLElement {
   }
 
   set closedBy(v: string) {
-    setAttribute(this[$impl], 'closedby', String(v));
+    setAttribute(this[$impl], "closedby", String(v));
   }
 
   /** https://html.spec.whatwg.org/#dom-dialog-show */
   show(): void {
     const impl = this[$impl];
     // 1-2.
-    if (contentAttr(impl, 'open') !== null) {
+    if (contentAttr(impl, "open") !== null) {
       if (!matchesModal(impl)) return;
-      throw new DOMException('The dialog is already open as a modal dialog.', 'InvalidStateError');
+      throw new DOMException("The dialog is already open as a modal dialog.", "InvalidStateError");
     }
     // 3-4.
-    if (!fireToggleEvent(this, 'beforetoggle', 'closed', 'open', true)) return;
-    if (contentAttr(impl, 'open') !== null) return;
+    if (!fireToggleEvent(this, "beforetoggle", "closed", "open", true)) return;
+    if (contentAttr(impl, "open") !== null) return;
     // 5-7.
-    queueDialogToggle(impl, 'closed', 'open', null);
-    setAttribute(impl, 'open', '');
+    queueDialogToggle(impl, "closed", "open", null);
+    setAttribute(impl, "open", "");
     setPreviouslyFocused(impl, impl.doc[$focused]);
     // 8-10.
     const doc = impl.doc;
@@ -324,7 +324,7 @@ export class HTMLDialogElement extends HTMLElement {
   ): void {
     super._attributeChangedSteps(localName, oldValue, value, namespace);
     // 1-2.
-    if (namespace !== null || localName !== 'open') return;
+    if (namespace !== null || localName !== "open") return;
     const impl = this[$impl];
     // 3.
     if (value === null && oldValue !== null) dialogCleanupSteps(impl);
@@ -339,40 +339,40 @@ export class HTMLDialogElement extends HTMLElement {
     super._connectedSteps();
     const impl = this[$impl];
     if (!isFullyActive(impl.doc)) return;
-    if (contentAttr(impl, 'open') !== null && (impl.flags & F_CONNECTED) !== 0) dialogSetupSteps(impl);
+    if (contentAttr(impl, "open") !== null && (impl.flags & F_CONNECTED) !== 0) dialogSetupSteps(impl);
   }
 
   // https://html.spec.whatwg.org/#the-dialog-element:html-element-removing-steps
   override _disconnectedSteps(): void {
     super._disconnectedSteps();
     const impl = this[$impl];
-    if (contentAttr(impl, 'open') !== null) dialogCleanupSteps(impl);
+    if (contentAttr(impl, "open") !== null) dialogCleanupSteps(impl);
     removeFromTopLayer(impl);
     setModal(impl, false);
   }
 }
-bool(HTMLDialogElement, 'open');
+bool(HTMLDialogElement, "open");
 
 /** https://html.spec.whatwg.org/#show-a-modal-dialog */
 function showModalDialog(subject: NodeImpl, source: NodeImpl | null): void {
   const el = subject.node as HTMLElement;
   // 1-5.
-  if (contentAttr(subject, 'open') !== null) {
+  if (contentAttr(subject, "open") !== null) {
     if (matchesModal(subject)) return;
-    throw new DOMException('The dialog is already open as a non-modal dialog.', 'InvalidStateError');
+    throw new DOMException("The dialog is already open as a non-modal dialog.", "InvalidStateError");
   }
   if (!isFullyActive(subject.doc))
-    throw new DOMException("The dialog's document is not fully active.", 'InvalidStateError');
-  if ((subject.flags & F_CONNECTED) === 0) throw new DOMException('The dialog is not connected.', 'InvalidStateError');
+    throw new DOMException("The dialog's document is not fully active.", "InvalidStateError");
+  if ((subject.flags & F_CONNECTED) === 0) throw new DOMException("The dialog is not connected.", "InvalidStateError");
   if (isPopoverShowing(subject))
-    throw new DOMException('The dialog is already open as a popover.', 'InvalidStateError');
+    throw new DOMException("The dialog is already open as a popover.", "InvalidStateError");
   // 6.
-  if (!fireToggleEvent(el, 'beforetoggle', 'closed', 'open', true, nodeOf(source))) return;
+  if (!fireToggleEvent(el, "beforetoggle", "closed", "open", true, nodeOf(source))) return;
   // 7-9.
-  if (contentAttr(subject, 'open') !== null || (subject.flags & F_CONNECTED) === 0 || isPopoverShowing(subject)) return;
+  if (contentAttr(subject, "open") !== null || (subject.flags & F_CONNECTED) === 0 || isPopoverShowing(subject)) return;
   // 10-11. (Adding `open` runs the dialog setup steps, establishing the close watcher.)
-  queueDialogToggle(subject, 'closed', 'open', source);
-  setAttribute(subject, 'open', '');
+  queueDialogToggle(subject, "closed", "open", source);
+  setAttribute(subject, "open", "");
   // 13-14. Is modal; the document is blocked by the dialog.
   setModal(subject, true);
   const doc = subject.doc;
@@ -394,12 +394,12 @@ function showModalDialog(subject: NodeImpl, source: NodeImpl | null): void {
 function closeDialog(subject: NodeImpl, result: string | null, source: NodeImpl | null): void {
   const el = subject.node as HTMLElement;
   // 1-3.
-  if (contentAttr(subject, 'open') === null) return;
-  fireToggleEvent(el, 'beforetoggle', 'open', 'closed', false, nodeOf(source));
-  if (contentAttr(subject, 'open') === null) return;
+  if (contentAttr(subject, "open") === null) return;
+  fireToggleEvent(el, "beforetoggle", "open", "closed", false, nodeOf(source));
+  if (contentAttr(subject, "open") === null) return;
   // 4-5. (Removing `open` runs the dialog cleanup steps.)
-  queueDialogToggle(subject, 'open', 'closed', source);
-  removeAttribute(subject, 'open');
+  queueDialogToggle(subject, "open", "closed", source);
+  removeAttribute(subject, "open");
   // 6-8.
   const wasModal = matchesModal(subject);
   if (wasModal) removeFromTopLayer(subject);
@@ -418,13 +418,13 @@ function closeDialog(subject: NodeImpl, result: string | null, source: NodeImpl 
       focusElement(element, { preventScroll: true });
   }
   // 13.
-  queueElementTask(el, () => fireEvent(el, 'close'));
+  queueElementTask(el, () => fireEvent(el, "close"));
 }
 
 /** https://html.spec.whatwg.org/#dialog-request-close */
 function requestCloseDialog(subject: NodeImpl, returnValue: string | null, source: NodeImpl | null): void {
   // 1-2.
-  if (contentAttr(subject, 'open') === null) return;
+  if (contentAttr(subject, "open") === null) return;
   if ((subject.flags & F_CONNECTED) === 0 || !isFullyActive(subject.doc)) return;
   const r = dialogRecord(subject);
   // 3. (A dialog opened while disconnected and then inserted has a watcher from the insertion steps.)
@@ -450,9 +450,9 @@ function dialogSetupSteps(subject: NodeImpl): void {
   if (r.closeWatcher !== null) return;
   r.closeWatcher = establishCloseWatcher(
     subject.doc,
-    (canPreventClose) => fireEvent(subject.node as HTMLElement, 'cancel', false, canPreventClose),
+    (canPreventClose) => fireEvent(subject.node as HTMLElement, "cancel", false, canPreventClose),
     () => closeDialog(subject, r.requestCloseReturnValue, r.requestCloseSource),
-    () => r.enableCloseWatcherForRequestClose || computedClosedBy(subject) !== 'none',
+    () => r.enableCloseWatcherForRequestClose || computedClosedBy(subject) !== "none",
   );
 }
 
@@ -472,7 +472,7 @@ function dialogCleanupSteps(subject: NodeImpl): void {
 function dialogFocusingSteps(subject: NodeImpl): void {
   // 2-5.
   let control: NodeImpl | null = null;
-  if (contentAttr(subject, 'autofocus') !== null) control = subject;
+  if (contentAttr(subject, "autofocus") !== null) control = subject;
   if (control === null) control = focusDelegate(subject);
   if (control === null) control = subject;
   // 6. A dialog that is not a focusable area still gets focus (see focusElement step 1).
@@ -486,9 +486,9 @@ function dialogFocusingSteps(subject: NodeImpl): void {
  */
 export function submitFormToDialog(form: NodeImpl, submitter: NodeImpl): boolean {
   // https://html.spec.whatwg.org/#concept-fs-method (the submitter's formmethod overrides).
-  let method = submitter !== form ? contentAttr(submitter, 'formmethod') : null;
-  if (method === null) method = contentAttr(form, 'method');
-  if (method?.toLowerCase() !== 'dialog') return false;
+  let method = submitter !== form ? contentAttr(submitter, "formmethod") : null;
+  if (method === null) method = contentAttr(form, "method");
+  if (method?.toLowerCase() !== "dialog") return false;
   // 9.1-9.2.
   let subject: NodeImpl | null = form.parent;
   while (subject !== null && !(subject.type === ELEMENT_NODE && subject.tag === T.dialog && subject.ns === HTML_NS))
@@ -497,11 +497,11 @@ export function submitFormToDialog(form: NodeImpl, submitter: NodeImpl): boolean
   // 9.3-9.5. Image buttons return their selected coordinate ("x,y"; (0,0) without one); a form
   // submitting itself returns "" (as browsers and WPT do), other submitters their optional value.
   let result: string | null;
-  if (submitter === form) result = '';
-  else if (submitter.tag === T.input && contentAttr(submitter, 'type')?.toLowerCase() === 'image') {
+  if (submitter === form) result = "";
+  else if (submitter.tag === T.input && contentAttr(submitter, "type")?.toLowerCase() === "image") {
     const c = selectedCoordinates.get(submitter);
-    result = c === undefined ? '0,0' : `${c.x},${c.y}`;
-  } else result = contentAttr(submitter, 'value');
+    result = c === undefined ? "0,0" : `${c.x},${c.y}`;
+  } else result = contentAttr(submitter, "value");
   // 9.6.
   closeDialog(subject, result, null);
   return true;
@@ -511,12 +511,12 @@ export function submitFormToDialog(form: NodeImpl, submitter: NodeImpl): boolean
 function dialogCommandSteps(element: NodeImpl, source: NodeImpl, command: string): void {
   // 1.
   if (isPopoverShowing(element)) return;
-  const open = contentAttr(element, 'open') !== null;
+  const open = contentAttr(element, "open") !== null;
   // The button's optional value.
-  const value = contentAttr(source, 'value');
-  if (command === 'close' && open) closeDialog(element, value, source);
-  else if (command === 'request-close' && open) requestCloseDialog(element, value, source);
-  else if (command === 'show-modal' && !open) {
+  const value = contentAttr(source, "value");
+  if (command === "close" && open) closeDialog(element, value, source);
+  else if (command === "request-close" && open) requestCloseDialog(element, value, source);
+  else if (command === "show-modal" && !open) {
     try {
       showModalDialog(element, source);
     } catch {
@@ -528,7 +528,7 @@ function dialogCommandSteps(element: NodeImpl, source: NodeImpl, command: string
 /** https://html.spec.whatwg.org/#nearest-clicked-dialog (no layout: a click on a modal dialog counts as inside it). */
 function nearestClickedDialog(target: NodeImpl): NodeImpl | null {
   for (let n: NodeImpl | null = target; n !== null; n = flatParent(n)) {
-    if (n.tag === T.dialog && n.ns === HTML_NS && contentAttr(n, 'open') !== null) return n;
+    if (n.tag === T.dialog && n.ns === HTML_NS && contentAttr(n, "open") !== null) return n;
   }
   return null;
 }
@@ -540,10 +540,10 @@ function lightDismissOpenDialogs(s: TopLayerState, target: NodeImpl, type: strin
   if (list.length === 0) return;
   // 4-6.
   const ancestor = nearestClickedDialog(target);
-  if (!matchesLightDismissTarget(s, 'dialogPointerdownTarget', type, ancestor)) return;
+  if (!matchesLightDismissTarget(s, "dialogPointerdownTarget", type, ancestor)) return;
   const topmostDialog = list[list.length - 1];
   if (ancestor === topmostDialog) return;
-  if (computedClosedBy(topmostDialog) !== 'any') return;
+  if (computedClosedBy(topmostDialog) !== "any") return;
   const r = dialogs.get(topmostDialog);
   if (r?.closeWatcher) requestCloseWatcher(r.closeWatcher, false);
 }

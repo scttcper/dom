@@ -1,3 +1,3 @@
-import { scenario } from './scenario.tsx';
+import { scenario } from "./scenario.tsx";
 
-scenario('c');
+scenario("c");

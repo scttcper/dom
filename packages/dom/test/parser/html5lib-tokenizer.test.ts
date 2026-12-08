@@ -14,8 +14,8 @@
  * tokens are merged as the format requires. The suite runs with the (opt-in) processing
  * instruction states enabled, since the vendored tests track the current standard.
  */
-import { readFileSync, readdirSync } from 'node:fs';
-import { describe, expect, test } from 'vitest';
+import { readFileSync, readdirSync } from "node:fs";
+import { describe, expect, test } from "vitest";
 import {
   S_CDATA_SECTION,
   S_DATA,
@@ -31,9 +31,9 @@ import {
   TK_PI,
   TK_START,
   Tokenizer,
-} from '../../src/parser/tokenizer.ts';
+} from "../../src/parser/tokenizer.ts";
 
-const dir = new URL('./fixtures/html5lib/tokenizer/', import.meta.url);
+const dir = new URL("./fixtures/html5lib/tokenizer/", import.meta.url);
 
 interface TokenizerTest {
   description: string;
@@ -45,12 +45,12 @@ interface TokenizerTest {
 }
 
 const STATES: Record<string, number> = {
-  'Data state': S_DATA,
-  'PLAINTEXT state': S_PLAINTEXT,
-  'RCDATA state': S_RCDATA,
-  'RAWTEXT state': S_RAWTEXT,
-  'Script data state': S_SCRIPT_DATA,
-  'CDATA section state': S_CDATA_SECTION,
+  "Data state": S_DATA,
+  "PLAINTEXT state": S_PLAINTEXT,
+  "RCDATA state": S_RCDATA,
+  "RAWTEXT state": S_RAWTEXT,
+  "Script data state": S_SCRIPT_DATA,
+  "CDATA section state": S_CDATA_SECTION,
 };
 
 /** Known failures: "file :: description :: state" → reason. */
@@ -61,9 +61,9 @@ function unescape(s: string): string {
 }
 
 function deepUnescape(v: unknown): unknown {
-  if (typeof v === 'string') return unescape(v);
+  if (typeof v === "string") return unescape(v);
   if (Array.isArray(v)) return v.map(deepUnescape);
-  if (v !== null && typeof v === 'object') {
+  if (v !== null && typeof v === "object") {
     const out: Record<string, unknown> = {};
     for (const [k, val] of Object.entries(v)) out[unescape(k)] = deepUnescape(val);
     return out;
@@ -86,28 +86,28 @@ function tokenize(input: string, state: number, lastStartTag: string | undefined
     switch (t) {
       case TK_CHARS: {
         const last = out[out.length - 1];
-        if (last !== undefined && last[0] === 'Character') last[1] += tok.text;
-        else out.push(['Character', tok.text]);
+        if (last !== undefined && last[0] === "Character") last[1] += tok.text;
+        else out.push(["Character", tok.text]);
         break;
       }
       case TK_START: {
         const attrs: Record<string, string> = {};
         for (let i = 0; i < tok.attrCount; i++) attrs[tok.attrNames[i]] = tok.attrValues[i];
-        out.push(tok.selfClosing ? ['StartTag', tok.name, attrs, true] : ['StartTag', tok.name, attrs]);
+        out.push(tok.selfClosing ? ["StartTag", tok.name, attrs, true] : ["StartTag", tok.name, attrs]);
         break;
       }
       case TK_END:
-        out.push(['EndTag', tok.name]);
+        out.push(["EndTag", tok.name]);
         break;
       case TK_COMMENT:
-        out.push(['Comment', tok.data]);
+        out.push(["Comment", tok.data]);
         break;
       case TK_PI:
-        out.push(['ProcessingInstruction', tok.name, tok.data]);
+        out.push(["ProcessingInstruction", tok.name, tok.data]);
         break;
       case TK_DOCTYPE:
         out.push([
-          'DOCTYPE',
+          "DOCTYPE",
           tok.hasName ? tok.name : null,
           tok.hasPublicId ? tok.publicId : null,
           tok.hasSystemId ? tok.systemId : null,
@@ -124,7 +124,7 @@ function mergeCharacters(tokens: unknown[][]): unknown[][] {
   const out: unknown[][] = [];
   for (const t of tokens) {
     const last = out[out.length - 1];
-    if (t[0] === 'Character' && last !== undefined && last[0] === 'Character') last[1] = String(last[1]) + String(t[1]);
+    if (t[0] === "Character" && last !== undefined && last[0] === "Character") last[1] = String(last[1]) + String(t[1]);
     else out.push([...t]);
   }
   return out;
@@ -134,11 +134,11 @@ let total = 0;
 let skipped = 0;
 
 for (const file of readdirSync(dir)
-  .filter((f) => f.endsWith('.test'))
+  .filter((f) => f.endsWith(".test"))
   .sort()) {
   // xmlViolation.test describes an XML-infoset coercion mode we do not implement.
-  if (file === 'xmlViolation.test') continue;
-  const json = JSON.parse(readFileSync(new URL(file, dir), 'utf8')) as {
+  if (file === "xmlViolation.test") continue;
+  const json = JSON.parse(readFileSync(new URL(file, dir), "utf8")) as {
     tests?: TokenizerTest[];
     xmlViolationTests?: TokenizerTest[];
   };
@@ -148,7 +148,7 @@ for (const file of readdirSync(dir)
       const t = raw.doubleEscaped ? (deepUnescape(raw) as TokenizerTest) : raw;
       // The vendored suite tracks the 2026 spec, where "<?" starts a processing instruction.
       const pis = true;
-      for (const stateName of t.initialStates ?? ['Data state']) {
+      for (const stateName of t.initialStates ?? ["Data state"]) {
         const key = `${file} :: ${raw.description} :: ${stateName}`;
         total++;
         const reason = SKIP.get(key);
@@ -162,7 +162,7 @@ for (const file of readdirSync(dir)
   });
 }
 
-test('html5lib tokenizer suite size', () => {
+test("html5lib tokenizer suite size", () => {
   expect(total).toBeGreaterThan(6000);
   void skipped;
 });

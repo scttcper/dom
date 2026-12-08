@@ -5,13 +5,13 @@
 // list (it would break `pnpm test`). Run it with:
 //
 //   pnpm vitest run --config downstream/vitest.config.ts
-import { defineConfig } from 'vitest/config';
+import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   test: {
-    name: 'downstream-repros',
+    name: "downstream-repros",
     root: import.meta.dirname,
-    include: ['*/repros/**/*.test.ts'], // base-ui/repros, radix/repros, …
-    environment: 'node',
+    include: ["*/repros/**/*.test.ts"], // base-ui/repros, radix/repros, …
+    environment: "node",
   },
 });

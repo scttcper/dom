@@ -13,8 +13,8 @@
 // - The legacy root path is gone: React 19 has no ReactDOM.render, so `legacyRoot: true`
 //   throws the same error upstream throws on React 19.
 
-import * as React from 'react';
-import * as ReactDOMClient from 'react-dom/client';
+import * as React from "react";
+import * as ReactDOMClient from "react-dom/client";
 import {
   configure as configureDTL,
   getQueriesForElement,
@@ -24,13 +24,13 @@ import {
   type Queries,
   type prettyFormat,
   type queries,
-} from '@ctrl/dom/testing-library';
+} from "@ctrl/dom/testing-library";
 import act, {
   actReleasingSuspendedWork,
   actRoots,
   getIsReactActEnvironment,
   setReactActEnvironment,
-} from './act-compat.ts';
+} from "./act-compat.ts";
 import {
   advanceFakeTimers,
   areFakeTimersEnabled,
@@ -41,14 +41,14 @@ import {
   traceSync,
   tracing,
   yieldZeroDelay,
-} from '@ctrl/dom/internal';
-import { fireEvent } from './fire-event.ts';
-import { getConfig, configure, reactStrictModeEnabled, type Config, type ConfigFn } from './config.ts';
+} from "@ctrl/dom/internal";
+import { fireEvent } from "./fire-event.ts";
+import { getConfig, configure, reactStrictModeEnabled, type Config, type ConfigFn } from "./config.ts";
 
 // Containers React can render into / hydrate. Typed loosely on purpose: these are whatever
 // DOM the test environment provides (@ctrl/dom, or jsdom/happy-dom for the stock comparison).
 type RendererableContainer = ReactDOMClient.Container;
-type HydrateableContainer = Parameters<(typeof ReactDOMClient)['hydrateRoot']>[0];
+type HydrateableContainer = Parameters<(typeof ReactDOMClient)["hydrateRoot"]>[0];
 type DOMElement = any;
 
 export type RenderResult<
@@ -116,7 +116,7 @@ export interface RenderOptions<
    *
    * @see {@link https://react.dev/reference/react-dom/client/createRoot#parameters createRoot#options}
    */
-  onRecoverableError?: ReactDOMClient.RootOptions['onRecoverableError'];
+  onRecoverableError?: ReactDOMClient.RootOptions["onRecoverableError"];
   /**
    * Not supported at the moment
    */
@@ -219,7 +219,7 @@ declare const jest: any;
 declare const document: any;
 
 function advanceFakeTimersIfEnabled(): void {
-  const j = typeof jest !== 'undefined' ? jest : undefined;
+  const j = typeof jest !== "undefined" ? jest : undefined;
   if (areFakeTimersEnabled(j, globalThis)) advanceFakeTimers(j, globalThis, 0);
 }
 
@@ -247,7 +247,7 @@ async function finishAsyncWrapper(pending: Promise<unknown>, previousActEnvironm
         | undefined;
       if (
         isClockTimer(globalThis.setTimeout) &&
-        typeof immediate === 'function' &&
+        typeof immediate === "function" &&
         immediate.clock === undefined &&
         immediate._isMockFunction !== true
       ) {
@@ -327,16 +327,16 @@ function strictModeIfNeeded(innerElement: React.ReactNode, reactStrictMode: bool
     : innerElement;
 }
 
-function wrapUiIfNeeded(innerElement: React.ReactNode, wrapperComponent: RenderOptions['wrapper']): React.ReactNode {
+function wrapUiIfNeeded(innerElement: React.ReactNode, wrapperComponent: RenderOptions["wrapper"]): React.ReactNode {
   return wrapperComponent ? React.createElement(wrapperComponent, null, innerElement) : innerElement;
 }
 
 interface CreateRootOptions {
   hydrate: boolean;
-  onCaughtError: RenderOptions['onCaughtError'];
-  onRecoverableError: RenderOptions['onRecoverableError'];
+  onCaughtError: RenderOptions["onCaughtError"];
+  onRecoverableError: RenderOptions["onRecoverableError"];
   ui: React.ReactNode;
-  wrapper: RenderOptions['wrapper'];
+  wrapper: RenderOptions["wrapper"];
   reactStrictMode: boolean | undefined;
 }
 
@@ -381,7 +381,7 @@ function wrapRoot(root: ReactDOMClient.Root, hydrate: boolean): RootHandle {
   return {
     hydrate() {
       if (!hydrate) {
-        throw new Error('Attempted to hydrate a non-hydrateable root. This is a bug in `@testing-library/react`.');
+        throw new Error("Attempted to hydrate a non-hydrateable root. This is a bug in `@testing-library/react`.");
       }
       // Nothing to do since hydration happens when creating the root object.
     },
@@ -430,7 +430,7 @@ interface RenderRootOptions {
   hydrate?: boolean;
   queries?: Queries | undefined;
   root: RootHandle;
-  wrapper: RenderOptions['wrapper'];
+  wrapper: RenderOptions["wrapper"];
   reactStrictMode: boolean | undefined;
 }
 
@@ -438,7 +438,7 @@ function actRender(
   ui: React.ReactNode,
   root: RootHandle,
   hydrate: boolean | undefined,
-  WrapperComponent: RenderOptions['wrapper'],
+  WrapperComponent: RenderOptions["wrapper"],
   reactStrictMode: boolean | undefined,
 ): void {
   actReleasingSuspendedWork(() => {
@@ -471,17 +471,17 @@ function renderRoot(
     // Upstream calls renderRoot here and drops the result; building it copies every bound query.
     const rerender = () => actRender(rerenderUi, root, false, WrapperComponent, reactStrictMode);
     // Ours: a span when something subscribes to @ctrl/dom's tracing channel.
-    if (tracing()) traceSync('react.rerender', `rerender(${describeElement(rerenderUi)})`, rerender);
+    if (tracing()) traceSync("react.rerender", `rerender(${describeElement(rerenderUi)})`, rerender);
     else rerender();
     // Intentionally do not return anything to avoid unnecessarily complicating the API.
     // folks can use all the same utilities we return in the first place that are bound to
     // the container
   };
   const asFragment = () => {
-    if (typeof document.createRange === 'function') {
+    if (typeof document.createRange === "function") {
       return document.createRange().createContextualFragment(container.innerHTML);
     }
-    const template = document.createElement('template');
+    const template = document.createElement("template");
     template.innerHTML = container.innerHTML;
     return template.content;
   };
@@ -508,9 +508,9 @@ function renderRoot(
 
 function legacyRootError(callee: Function): Error {
   const error = new Error(
-    '`legacyRoot: true` is not supported in this version of React. ' +
-      'If your app runs React 19 or later, you should remove this flag. ' +
-      'If your app runs React 18 or earlier, visit https://react.dev/blog/2022/03/08/react-18-upgrade-guide for upgrade instructions.',
+    "`legacyRoot: true` is not supported in this version of React. " +
+      "If your app runs React 19 or later, you should remove this flag. " +
+      "If your app runs React 18 or earlier, visit https://react.dev/blog/2022/03/08/react-18-upgrade-guide for upgrade instructions.",
   );
   Error.captureStackTrace(error, callee);
   return error;
@@ -524,11 +524,11 @@ export function render<
   Container extends RendererableContainer | HydrateableContainer = DOMElement,
   BaseElement extends RendererableContainer | HydrateableContainer = Container,
 >(ui: React.ReactNode, options: RenderOptions<Q, Container, BaseElement>): RenderResult<Q, Container, BaseElement>;
-export function render(ui: React.ReactNode, options?: Omit<RenderOptions, 'queries'> | undefined): RenderResult;
+export function render(ui: React.ReactNode, options?: Omit<RenderOptions, "queries"> | undefined): RenderResult;
 export function render(ui: React.ReactNode, options?: RenderOptions<any, any, any>): any {
   // Ours: a span per render when something subscribes to @ctrl/dom's tracing channel.
   if (!tracing()) return renderUntraced(ui, options);
-  return traceSync('react.render', `render(${describeElement(ui)})`, () => renderUntraced(ui, options));
+  return traceSync("react.render", `render(${describeElement(ui)})`, () => renderUntraced(ui, options));
 }
 
 /**
@@ -537,7 +537,7 @@ export function render(ui: React.ReactNode, options?: RenderOptions<any, any, an
  * `render(<RouterProvider router={createMemoryRouter([{ element: <Providers>{ui}</Providers> }])} />)` helper).
  */
 function describeElement(ui: React.ReactNode): string {
-  if (!React.isValidElement(ui)) return typeof ui === 'string' ? JSON.stringify(ui) : String(ui);
+  if (!React.isValidElement(ui)) return typeof ui === "string" ? JSON.stringify(ui) : String(ui);
   let element: React.ReactElement = ui;
   for (let depth = 0; depth < 10; depth++) {
     const inner = isWrapper(element) ? wrappedElement(element) : null;
@@ -549,8 +549,8 @@ function describeElement(ui: React.ReactNode): string {
 
 /** `<Signup />`; a host element shows what it holds: `<div><Checkbox /></div>`, `<div>…</div>`. */
 function describeTree(element: React.ReactElement, depth: number): string {
-  const name = componentName(element.type) || 'Component';
-  if (typeof element.type !== 'string') return `<${name} />`;
+  const name = componentName(element.type) || "Component";
+  if (typeof element.type !== "string") return `<${name} />`;
   const children = (element.props as { children?: React.ReactNode }).children;
   if (children === undefined || children === null || children === false) return `<${name} />`;
   const only = onlyElement(children);
@@ -559,16 +559,16 @@ function describeTree(element: React.ReactElement, depth: number): string {
 
 /** A component's display name, without the `$1` suffix bundlers add when names collide. */
 function componentName(type: unknown): string {
-  if (typeof type === 'string') return type;
-  if (typeof type === 'symbol') return type.description?.replace(/^react\./, '') ?? '';
+  if (typeof type === "string") return type;
+  if (typeof type === "symbol") return type.description?.replace(/^react\./, "") ?? "";
   const t = type as {
     displayName?: string;
     name?: string;
     render?: { name?: string };
     type?: { name?: string };
   } | null;
-  const name = t?.displayName ?? t?.name ?? t?.render?.name ?? t?.type?.name ?? '';
-  return name.replace(/\$\d+$/, '');
+  const name = t?.displayName ?? t?.name ?? t?.render?.name ?? t?.type?.name ?? "";
+  return name.replace(/\$\d+$/, "");
 }
 
 const WRAPPER = /(?:Providers?|Context|Router|Wrapper|Fragment|StrictMode|Suspense|Profiler)$/;
@@ -578,11 +578,11 @@ const WRAPPER = /(?:Providers?|Context|Router|Wrapper|Fragment|StrictMode|Suspen
  * helpers build their wrappers in factories (`makeAllTheProviders()` returning a function).
  */
 function isWrapper(element: React.ReactElement): boolean {
-  if (typeof element.type === 'symbol') return true;
+  if (typeof element.type === "symbol") return true;
   const name = componentName(element.type);
   return (
     WRAPPER.test(name) ||
-    (name === '' && onlyElement((element.props as { children?: React.ReactNode }).children) !== null)
+    (name === "" && onlyElement((element.props as { children?: React.ReactNode }).children) !== null)
   );
 }
 
@@ -601,7 +601,7 @@ function wrappedElement(element: React.ReactElement): React.ReactElement | null 
 function firstRouteElement(routes: Route[] | undefined): React.ReactElement | null {
   for (const route of routes ?? []) {
     const element = onlyElement(route.element);
-    if (element !== null && componentName(element.type) !== 'Outlet') return element;
+    if (element !== null && componentName(element.type) !== "Outlet") return element;
     const nested = firstRouteElement(route.children);
     if (nested !== null) return nested;
   }
@@ -631,7 +631,7 @@ function renderUntraced(
   }: RenderOptions<any, any, any> = {},
 ): any {
   if (onUncaughtError !== undefined) {
-    throw new Error('onUncaughtError is not supported. The `render` call will already throw on uncaught errors.');
+    throw new Error("onUncaughtError is not supported. The `render` call will already throw on uncaught errors.");
   }
   // React 19 has no ReactDOM.render, so legacy roots are never supported.
   if (legacyRoot) throw legacyRootError(render);
@@ -646,7 +646,7 @@ function renderUntraced(
     const pool = reusableContainers.get(document);
     while (pool?.length && !container) container = pool.pop()!.deref();
     created = !container;
-    container = baseElement.appendChild(container ?? document.createElement('div'));
+    container = baseElement.appendChild(container ?? document.createElement("div"));
   }
 
   let root = mountedRoots.get(container);
@@ -701,7 +701,7 @@ export function cleanup(): void {
     mountedRoots.delete(container);
   }
   mountedContainers.length = 0;
-  if (errors !== undefined) throw errors.length === 1 ? errors[0] : new AggregateError(errors, 'React cleanup failed');
+  if (errors !== undefined) throw errors.length === 1 ? errors[0] : new AggregateError(errors, "React cleanup failed");
 }
 
 function removeContainer(container: any, ref: WeakRef<object>): void {
@@ -721,7 +721,7 @@ function removeContainer(container: any, ref: WeakRef<object>): void {
 // Ours: where test files share a window and this module (Vitest with `isolate: false`, the
 // ctrlDom() plugin's `sharedWorkers`), the trees a file left mounted are unmounted before the next
 // one starts (@ctrl/dom window/file-reset.ts).
-registerTestHooks('react', {
+registerTestHooks("react", {
   fileEnd() {
     try {
       cleanup();
@@ -741,14 +741,14 @@ registerTestHooks('react', {
  */
 function dropHoistedResources(): void {
   for (const key of Object.keys(document)) {
-    if (!key.startsWith('__reactResources$')) continue;
+    if (!key.startsWith("__reactResources$")) continue;
     const resources = document[key] as { hoistableStyles?: unknown; hoistableScripts?: unknown } | null;
     for (const map of [resources?.hoistableStyles, resources?.hoistableScripts]) {
       if (!(map instanceof Map)) continue;
       for (const resource of map.values()) {
         // A resource record holding its element, or the element itself.
         const element = resource?.instance ?? resource;
-        if (typeof element?.remove === 'function') element.remove();
+        if (typeof element?.remove === "function") element.remove();
       }
     }
     delete document[key];
@@ -798,5 +798,5 @@ export function renderHook<
 }
 
 // just re-export everything from dom-testing-library
-export * from '@ctrl/dom/testing-library';
+export * from "@ctrl/dom/testing-library";
 export { act, fireEvent, getConfig, configure, type Config, type ConfigFn };

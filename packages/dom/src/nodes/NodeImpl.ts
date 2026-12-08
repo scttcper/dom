@@ -1,6 +1,6 @@
-import type { Attr } from './Attr.ts';
-import type { Document } from './Document.ts';
-import type { Node } from './Node.ts';
+import type { Attr } from "./Attr.ts";
+import type { Document } from "./Document.ts";
+import type { Node } from "./Node.ts";
 
 /** The rarely present parts of an attribute: a namespace/prefix, or a materialized `Attr` node. */
 export class AttrRare {
@@ -44,7 +44,7 @@ export class AttrRecord {
     this.rare =
       ns === null && prefix === null
         ? null
-        : new AttrRare(prefix === null ? localName : prefix + ':' + localName, ns, prefix);
+        : new AttrRare(prefix === null ? localName : prefix + ":" + localName, ns, prefix);
   }
 
   /** Qualified name (`prefix:localName` or `localName`). */
@@ -144,12 +144,12 @@ export class NodeImpl {
     this.childCount = 0;
     this.flags = 0;
     this.tag = 0;
-    this.name = '';
+    this.name = "";
     this.ns = null;
     this.prefix = null;
     this.attrs = null;
-    this.data = '';
-    this.id = '';
+    this.data = "";
+    this.id = "";
     this.classes = null;
     this.cache = null;
   }

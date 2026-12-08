@@ -14,12 +14,12 @@
  * Owner: html-elements (decision: keep the spec attribute and record it as a known difference
  * from jsdom in docs/deviations.md, or hide it for jsdom parity).
  */
-import { expect, test } from 'vitest';
-import { differential } from './engines.ts';
+import { expect, test } from "vitest";
+import { differential } from "./engines.ts";
 
-differential('HTMLElement inert parity with jsdom', (make) => {
-  test('HTMLElement.prototype has no own `inert` (jsdom), so Radix falls back to aria-hidden', () => {
+differential("HTMLElement inert parity with jsdom", (make) => {
+  test("HTMLElement.prototype has no own `inert` (jsdom), so Radix falls back to aria-hidden", () => {
     const window = make();
-    expect(Object.prototype.hasOwnProperty.call(window.HTMLElement.prototype, 'inert')).toBe(false);
+    expect(Object.prototype.hasOwnProperty.call(window.HTMLElement.prototype, "inert")).toBe(false);
   });
 });

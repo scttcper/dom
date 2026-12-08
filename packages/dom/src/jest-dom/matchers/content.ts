@@ -7,7 +7,7 @@
 // https://github.com/testing-library/jest-dom/blob/v7.0.1/src/to-have-form-values.js
 // https://github.com/testing-library/jest-dom/blob/v7.0.1/src/to-have-selection.js
 
-import { $impl, classTokens, getAttribute, type NodeImpl } from '@ctrl/dom/internal';
+import { $impl, classTokens, getAttribute, type NodeImpl } from "@ctrl/dom/internal";
 import {
   checkHtmlElement,
   checkNode,
@@ -19,7 +19,7 @@ import {
   type DOMNode,
   type MatcherContext,
   type MatcherResult,
-} from '../utils.ts';
+} from "../utils.ts";
 
 // --- toHaveTextContent ------------------------------------------------------------------
 
@@ -37,24 +37,24 @@ export function toHaveTextContent(
   const textContent: string =
     options === undefined || options.normalizeWhitespace
       ? normalize(raw)
-      : raw.indexOf('\u00a0') === -1
+      : raw.indexOf("\u00a0") === -1
         ? raw
-        : raw.replace(/\u00a0/g, ' '); // Replace &nbsp; with normal spaces
+        : raw.replace(/\u00a0/g, " "); // Replace &nbsp; with normal spaces
 
-  const checkingWithEmptyString = textContent !== '' && checkWith === '';
+  const checkingWithEmptyString = textContent !== "" && checkWith === "";
 
   return {
     pass: !checkingWithEmptyString && matches(textContent, checkWith),
     message: () => {
-      const to = this.isNot ? 'not to' : 'to';
+      const to = this.isNot ? "not to" : "to";
       return getMessage(
         this,
-        this.utils.matcherHint(`${this.isNot ? '.not' : ''}.toHaveTextContent`, 'element', ''),
+        this.utils.matcherHint(`${this.isNot ? ".not" : ""}.toHaveTextContent`, "element", ""),
         checkingWithEmptyString
           ? `Checking with empty string will always match, use .toBeEmptyDOMElement() instead`
           : `Expected element ${to} have text content`,
         checkWith,
-        'Received',
+        "Received",
         textContent,
       );
     },
@@ -85,7 +85,7 @@ export function toHaveAttribute(
   let receivedValue: string | null;
   let hasAttribute: boolean;
   // A name that is not a string is converted by the DOM methods (`null` reads the "null" attribute).
-  if (impl !== undefined && typeof name === 'string') {
+  if (impl !== undefined && typeof name === "string") {
     receivedValue = getAttribute(impl, name);
     hasAttribute = receivedValue !== null;
   } else {
@@ -95,11 +95,11 @@ export function toHaveAttribute(
   return {
     pass: isExpectedValuePresent ? hasAttribute && this.equals(receivedValue, expectedValue) : hasAttribute,
     message: () => {
-      const to = this.isNot ? 'not to' : 'to';
+      const to = this.isNot ? "not to" : "to";
       const receivedAttribute = hasAttribute ? printAttribute(this.utils.stringify, name, receivedValue) : null;
       const matcher = this.utils.matcherHint(
-        `${this.isNot ? '.not' : ''}.toHaveAttribute`,
-        'element',
+        `${this.isNot ? ".not" : ""}.toHaveAttribute`,
+        "element",
         this.utils.printExpected(name),
         {
           secondArgument: isExpectedValuePresent ? this.utils.printExpected(expectedValue) : undefined,
@@ -111,7 +111,7 @@ export function toHaveAttribute(
         matcher,
         `Expected the element ${to} have attribute`,
         printAttribute(this.utils.stringify, name, expectedValue),
-        'Received',
+        "Received",
         receivedAttribute,
       );
     },
@@ -144,7 +144,7 @@ function splitClassNames(str: string | null | undefined | false): string[] {
 function isSubset(subset: Array<string | RegExp>, superset: string[]): boolean {
   for (let i = 0; i < subset.length; i++) {
     const item = subset[i];
-    if (typeof item === 'string') {
+    if (typeof item === "string") {
       if (!superset.includes(item)) return false;
     } else {
       let matched = false;
@@ -167,7 +167,7 @@ export function toHaveClass(this: MatcherContext, htmlElement: DOMNode, ...param
   if (argCount > 0) {
     const lastParam = params[argCount - 1];
     // As upstream, a trailing null is taken for the options and throws when `exact` is read.
-    if (typeof lastParam === 'object' && !(lastParam instanceof RegExp)) {
+    if (typeof lastParam === "object" && !(lastParam instanceof RegExp)) {
       exact = Boolean((lastParam as { exact?: boolean }).exact);
       argCount--;
     }
@@ -176,11 +176,11 @@ export function toHaveClass(this: MatcherContext, htmlElement: DOMNode, ...param
   const impl = (htmlElement as { [$impl]?: NodeImpl })[$impl];
   let received: string[];
   if (impl !== undefined) {
-    const raw = getAttribute(impl, 'class');
+    const raw = getAttribute(impl, "class");
     received =
-      raw === null || raw === '' ? [] : NON_ASCII_WHITESPACE.test(raw) ? splitClassNames(raw) : classTokens(impl);
+      raw === null || raw === "" ? [] : NON_ASCII_WHITESPACE.test(raw) ? splitClassNames(raw) : classTokens(impl);
   } else {
-    received = splitClassNames(htmlElement.getAttribute('class'));
+    received = splitClassNames(htmlElement.getAttribute("class"));
   }
 
   // Fast path: non-exact string args (e.g. `toHaveClass("btn", "inline-flex")` or `toHaveClass("opt flex")`)
@@ -192,7 +192,7 @@ export function toHaveClass(this: MatcherContext, htmlElement: DOMNode, ...param
     for (let i = 0; i < argCount; i++) {
       const arg = params[i];
       if (!arg) continue;
-      if (typeof arg === 'string') {
+      if (typeof arg === "string") {
         if (!hasWhitespaceChar(arg)) {
           anyExpected = true;
           if (pass && !received.includes(arg)) pass = false;
@@ -215,20 +215,20 @@ export function toHaveClass(this: MatcherContext, htmlElement: DOMNode, ...param
           const expected: string[] = [];
           for (let i = 0; i < argCount; i++) {
             const arg = params[i];
-            if (typeof arg === 'string' && arg) expected.push(...splitClassNames(arg));
+            if (typeof arg === "string" && arg) expected.push(...splitClassNames(arg));
           }
-          const to = this.isNot ? 'not to' : 'to';
+          const to = this.isNot ? "not to" : "to";
           return getMessage(
             this,
             this.utils.matcherHint(
-              `${this.isNot ? '.not' : ''}.toHaveClass`,
-              'element',
-              this.utils.printExpected(expected.join(' ')),
+              `${this.isNot ? ".not" : ""}.toHaveClass`,
+              "element",
+              this.utils.printExpected(expected.join(" ")),
             ),
             `Expected the element ${to} have class`,
-            expected.join(' '),
-            'Received',
-            received.join(' '),
+            expected.join(" "),
+            "Received",
+            received.join(" "),
           );
         },
       };
@@ -238,31 +238,31 @@ export function toHaveClass(this: MatcherContext, htmlElement: DOMNode, ...param
   // Upstream's own expression: `concat` also flattens an array argument (`toHaveClass(["a"], "b")`).
   const expected = (params.slice(0, argCount) as ClassArg[]).reduce<Array<string | RegExp>>(
     (acc, className) =>
-      acc.concat(typeof className === 'string' || !className ? splitClassNames(className as string) : className),
+      acc.concat(typeof className === "string" || !className ? splitClassNames(className as string) : className),
     [],
   );
 
   const hasRegExp = expected.some((className) => className instanceof RegExp);
   if (exact && hasRegExp) {
-    throw new Error('Exact option does not support RegExp expected class names');
+    throw new Error("Exact option does not support RegExp expected class names");
   }
 
   if (exact) {
     return {
       pass: isSubset(expected, received) && expected.length === received.length,
       message: () => {
-        const to = this.isNot ? 'not to' : 'to';
+        const to = this.isNot ? "not to" : "to";
         return getMessage(
           this,
           this.utils.matcherHint(
-            `${this.isNot ? '.not' : ''}.toHaveClass`,
-            'element',
-            this.utils.printExpected(expected.join(' ')),
+            `${this.isNot ? ".not" : ""}.toHaveClass`,
+            "element",
+            this.utils.printExpected(expected.join(" ")),
           ),
           `Expected the element ${to} have EXACTLY defined classes`,
-          expected.join(' '),
-          'Received',
-          received.join(' '),
+          expected.join(" "),
+          "Received",
+          received.join(" "),
         );
       },
     };
@@ -272,18 +272,18 @@ export function toHaveClass(this: MatcherContext, htmlElement: DOMNode, ...param
     ? {
         pass: isSubset(expected, received),
         message: () => {
-          const to = this.isNot ? 'not to' : 'to';
+          const to = this.isNot ? "not to" : "to";
           return getMessage(
             this,
             this.utils.matcherHint(
-              `${this.isNot ? '.not' : ''}.toHaveClass`,
-              'element',
-              this.utils.printExpected(expected.join(' ')),
+              `${this.isNot ? ".not" : ""}.toHaveClass`,
+              "element",
+              this.utils.printExpected(expected.join(" ")),
             ),
             `Expected the element ${to} have class`,
-            expected.join(' '),
-            'Received',
-            received.join(' '),
+            expected.join(" "),
+            "Received",
+            received.join(" "),
           );
         },
       }
@@ -293,14 +293,14 @@ export function toHaveClass(this: MatcherContext, htmlElement: DOMNode, ...param
           this.isNot
             ? getMessage(
                 this,
-                this.utils.matcherHint('.not.toHaveClass', 'element', ''),
-                'Expected the element to have classes',
-                '(none)',
-                'Received',
-                received.join(' '),
+                this.utils.matcherHint(".not.toHaveClass", "element", ""),
+                "Expected the element to have classes",
+                "(none)",
+                "Received",
+                received.join(" "),
               )
-            : [this.utils.matcherHint(`.toHaveClass`, 'element'), 'At least one expected class must be provided.'].join(
-                '\n',
+            : [this.utils.matcherHint(`.toHaveClass`, "element"), "At least one expected class must be provided."].join(
+                "\n",
               ),
       };
 }
@@ -310,9 +310,9 @@ export function toHaveClass(this: MatcherContext, htmlElement: DOMNode, ...param
 export function toHaveValue(this: MatcherContext, htmlElement: DOMNode, expectedValue?: unknown): MatcherResult {
   checkHtmlElement(htmlElement, toHaveValue, this);
 
-  if (htmlElement.tagName.toLowerCase() === 'input' && ['checkbox', 'radio'].includes(htmlElement.type)) {
+  if (htmlElement.tagName.toLowerCase() === "input" && ["checkbox", "radio"].includes(htmlElement.type)) {
     throw new Error(
-      'input with type=checkbox or type=radio cannot be used with .toHaveValue(). Use .toBeChecked() for type=checkbox or .toHaveFormValues() instead',
+      "input with type=checkbox or type=radio cannot be used with .toHaveValue(). Use .toBeChecked() for type=checkbox or .toHaveFormValues() instead",
     );
   }
 
@@ -330,18 +330,18 @@ export function toHaveValue(this: MatcherContext, htmlElement: DOMNode, expected
   return {
     pass: expectsValue ? compareAsSet(receivedValue, expectedValue) : Boolean(receivedValue),
     message: () => {
-      const to = this.isNot ? 'not to' : 'to';
+      const to = this.isNot ? "not to" : "to";
       const matcher = this.utils.matcherHint(
-        `${this.isNot ? '.not' : ''}.toHaveValue`,
-        'element',
+        `${this.isNot ? ".not" : ""}.toHaveValue`,
+        "element",
         expectedValue as string,
       );
       return getMessage(
         this,
         matcher,
         `Expected the element ${to} have value`,
-        expectsValue ? expectedTypedValue : '(any)',
-        'Received',
+        expectsValue ? expectedTypedValue : "(any)",
+        "Received",
         receivedTypedValue,
       );
     },
@@ -351,7 +351,7 @@ export function toHaveValue(this: MatcherContext, htmlElement: DOMNode, expected
 // --- toHaveDisplayValue -----------------------------------------------------------------
 
 function getValues(tagName: string, htmlElement: DOMNode): string[] {
-  if (tagName !== 'select') return [htmlElement.value];
+  if (tagName !== "select") return [htmlElement.value];
   const values: string[] = [];
   // Upstream iterates `Array.from(select)`, i.e. the select's indexed options; `options` is
   // the same list (https://html.spec.whatwg.org/#dom-select-item) without the indexed-getter
@@ -368,13 +368,13 @@ export function toHaveDisplayValue(this: MatcherContext, htmlElement: DOMNode, e
   checkHtmlElement(htmlElement, toHaveDisplayValue, this);
   const tagName = htmlElement.tagName.toLowerCase();
 
-  if (!['select', 'input', 'textarea'].includes(tagName)) {
+  if (!["select", "input", "textarea"].includes(tagName)) {
     throw new Error(
-      '.toHaveDisplayValue() currently supports only input, textarea or select elements, try with another matcher instead.',
+      ".toHaveDisplayValue() currently supports only input, textarea or select elements, try with another matcher instead.",
     );
   }
 
-  if (tagName === 'input' && ['radio', 'checkbox'].includes(htmlElement.type)) {
+  if (tagName === "input" && ["radio", "checkbox"].includes(htmlElement.type)) {
     throw new Error(
       `.toHaveDisplayValue() currently does not support input[type="${htmlElement.type}"], try with another matcher instead.`,
     );
@@ -394,10 +394,10 @@ export function toHaveDisplayValue(this: MatcherContext, htmlElement: DOMNode, e
     message: () =>
       getMessage(
         this,
-        this.utils.matcherHint(`${this.isNot ? '.not' : ''}.toHaveDisplayValue`, 'element', ''),
-        `Expected element ${this.isNot ? 'not ' : ''}to have display value`,
+        this.utils.matcherHint(`${this.isNot ? ".not" : ""}.toHaveDisplayValue`, "element", ""),
+        `Expected element ${this.isNot ? "not " : ""}to have display value`,
         expectedValue,
-        'Received',
+        "Received",
         values,
       ),
   };
@@ -410,14 +410,14 @@ export function toHaveDisplayValue(this: MatcherContext, htmlElement: DOMNode, e
 function getMultiElementValue(elements: DOMNode[]): unknown {
   const types = [...new Set(elements.map((element) => element.type))];
   if (types.length !== 1) {
-    throw new Error('Multiple form elements with the same name must be of the same type');
+    throw new Error("Multiple form elements with the same name must be of the same type");
   }
   switch (types[0]) {
-    case 'radio': {
+    case "radio": {
       const theChosenOne = elements.find((radio) => radio.checked);
       return theChosenOne ? theChosenOne.value : undefined;
     }
-    case 'checkbox':
+    case "checkbox":
       return elements.filter((checkbox) => checkbox.checked).map((checkbox) => checkbox.value);
     default:
       // NOTE: Not even sure this is a valid use case, but just in case...
@@ -439,7 +439,7 @@ function getFormValue(elements: DOMNode[] | undefined): unknown {
 
 // Strips the `[]` suffix off a form value name
 function getPureName(name: string): string {
-  return name.endsWith('[]') ? name.slice(0, -2) : name;
+  return name.endsWith("[]") ? name.slice(0, -2) : name;
 }
 
 // Upstream runs `container.querySelectorAll('[name="…"]')` once per element of
@@ -448,8 +448,8 @@ function getPureName(name: string): string {
 // the same order (the `name` attribute matches case-sensitively).
 function getAllFormValues(container: DOMNode): Record<string, unknown> {
   const named = new Map<string, DOMNode[]>();
-  for (const element of container.querySelectorAll('[name]') as Iterable<DOMNode>) {
-    const name = element.getAttribute('name');
+  for (const element of container.querySelectorAll("[name]") as Iterable<DOMNode>) {
+    const name = element.getAttribute("name");
     const group = named.get(name);
     if (group === undefined) named.set(name, [element]);
     else group.push(element);
@@ -470,7 +470,7 @@ export function toHaveFormValues(
   checkHtmlElement(formElement, toHaveFormValues, this);
   if (!formElement.elements) {
     // TODO: Change condition to use instanceof against the appropriate element classes instead
-    throw new Error('toHaveFormValues must be called on a form or a fieldset');
+    throw new Error("toHaveFormValues must be called on a form or a fieldset");
   }
   const formValues = getAllFormValues(formElement);
   return {
@@ -478,17 +478,17 @@ export function toHaveFormValues(
       compareAsSet(formValues[name], expectedValue),
     ),
     message: () => {
-      const to = this.isNot ? 'not to' : 'to';
-      const matcher = `${this.isNot ? '.not' : ''}.toHaveFormValues`;
+      const to = this.isNot ? "not to" : "to";
+      const matcher = `${this.isNot ? ".not" : ""}.toHaveFormValues`;
       const commonKeyValues: Record<string, unknown> = {};
       for (const key of Object.keys(formValues)) {
         if (Object.prototype.hasOwnProperty.call(expectedValues, key)) commonKeyValues[key] = formValues[key];
       }
       return [
-        this.utils.matcherHint(matcher, 'element', ''),
+        this.utils.matcherHint(matcher, "element", ""),
         `Expected the element ${to} have form values`,
         this.utils.diff(expectedValues, commonKeyValues),
-      ].join('\n\n');
+      ].join("\n\n");
     },
   };
 }
@@ -499,14 +499,14 @@ export function toHaveFormValues(
 function getSelection(element: DOMNode): string {
   const selection = element.ownerDocument.getSelection();
 
-  if (['input', 'textarea'].includes(element.tagName.toLowerCase())) {
-    if (['radio', 'checkbox'].includes(element.type)) return '';
+  if (["input", "textarea"].includes(element.tagName.toLowerCase())) {
+    if (["radio", "checkbox"].includes(element.type)) return "";
     return element.value.toString().substring(element.selectionStart, element.selectionEnd);
   }
 
   if (selection.anchorNode === null || selection.focusNode === null) {
     // No selection
-    return '';
+    return "";
   }
 
   const originalRange = selection.getRangeAt(0);
@@ -554,7 +554,7 @@ export function toHaveSelection(this: MatcherContext, htmlElement: DOMNode, expe
 
   const expectsSelection = expectedSelection !== undefined;
 
-  if (expectsSelection && typeof expectedSelection !== 'string') {
+  if (expectsSelection && typeof expectedSelection !== "string") {
     throw new Error(`expected selection must be a string or undefined`);
   }
 
@@ -563,18 +563,18 @@ export function toHaveSelection(this: MatcherContext, htmlElement: DOMNode, expe
   return {
     pass: expectsSelection ? compareAsSet(receivedSelection, expectedSelection) : Boolean(receivedSelection),
     message: () => {
-      const to = this.isNot ? 'not to' : 'to';
+      const to = this.isNot ? "not to" : "to";
       const matcher = this.utils.matcherHint(
-        `${this.isNot ? '.not' : ''}.toHaveSelection`,
-        'element',
+        `${this.isNot ? ".not" : ""}.toHaveSelection`,
+        "element",
         expectedSelection,
       );
       return getMessage(
         this,
         matcher,
         `Expected the element ${to} have selection`,
-        expectsSelection ? expectedSelection : '(any)',
-        'Received',
+        expectsSelection ? expectedSelection : "(any)",
+        "Received",
         receivedSelection,
       );
     },

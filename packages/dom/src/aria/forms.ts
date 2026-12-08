@@ -25,8 +25,8 @@ import {
   optionSelected,
   treeRoot,
   type NodeImpl,
-} from '@ctrl/dom/internal';
-import { $labelsVersion, $treeVersion, derivedCache } from '@ctrl/dom/internal';
+} from "@ctrl/dom/internal";
+import { $labelsVersion, $treeVersion, derivedCache } from "@ctrl/dom/internal";
 
 export { checkedness, controlValue, indeterminate, isLabelable, optionSelected };
 
@@ -37,7 +37,7 @@ export function inputType(impl: NodeImpl): string {
 
 /** Display size: https://html.spec.whatwg.org/multipage/form-elements.html#concept-select-size */
 export function selectSize(impl: NodeImpl): number {
-  const s = attr(impl, 'size');
+  const s = attr(impl, "size");
   if (s === null) return 0;
   const m = /^[\t\n\f\r ]*\+?(\d+)/.exec(s);
   if (m === null) return 0;
@@ -96,7 +96,7 @@ function buildLabelMap(root: NodeImpl): Map<NodeImpl, NodeImpl[]> {
   for (let n: NodeImpl | null = root; n !== null; n = nextInTree(n, root)) {
     if (n.type !== ELEMENT_NODE || n.tag !== T.label) continue;
     labels.push(n);
-    if (attr(n, 'for') !== null) anyFor = true;
+    if (attr(n, "for") !== null) anyFor = true;
   }
   if (labels.length === 0) return map;
   // A `for` target is the first element with that ID in the tree: the document's id index, or one
@@ -105,7 +105,7 @@ function buildLabelMap(root: NodeImpl): Map<NodeImpl, NodeImpl[]> {
   if (anyFor && root.type !== DOCUMENT_NODE) {
     ids = new Map();
     for (let n: NodeImpl | null = root; n !== null; n = nextInTree(n, root))
-      if (n.type === ELEMENT_NODE && n.id !== '' && !ids.has(n.id)) ids.set(n.id, n);
+      if (n.type === ELEMENT_NODE && n.id !== "" && !ids.has(n.id)) ids.set(n.id, n);
   }
   for (const label of labels) {
     const control = ids === null ? labeledControl(label) : forControl(label, ids);
@@ -119,8 +119,8 @@ function buildLabelMap(root: NodeImpl): Map<NodeImpl, NodeImpl[]> {
 
 /** https://html.spec.whatwg.org/multipage/forms.html#labeled-control with `for` targets from `ids`. */
 function forControl(label: NodeImpl, ids: Map<string, NodeImpl>): NodeImpl | null {
-  const forValue = attr(label, 'for');
+  const forValue = attr(label, "for");
   if (forValue === null) return labeledControl(label);
-  const target = forValue === '' ? undefined : ids.get(forValue);
+  const target = forValue === "" ? undefined : ids.get(forValue);
   return target !== undefined && isLabelable(target) ? target : null;
 }

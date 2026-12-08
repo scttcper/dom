@@ -13,26 +13,26 @@
  * `defineWPT(file)` registers one vitest test per WPT subtest, keeping the WPT subtest names and
  * the original assertions. Known failures are listed per file with a reason.
  */
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { setFlagsFromString } from 'node:v8';
-import { Script, createContext, runInNewContext } from 'node:vm';
-import { describe, test as vitestTest } from 'vitest';
-import * as dom from '../../src/index.ts';
-import { $mode } from '../../src/keys.ts';
-import { fireAnEvent } from '../../src/events/fire.ts';
-import { setUncaughtExceptionHandler } from '../../src/events/report.ts';
-import { setNotImplementedHandler } from '../../src/window/not-implemented.ts';
-import { VirtualClock, installClock } from '../../src/window/clock.ts';
-import { domExceptionMismatch } from './dom-exception.ts';
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { createRequire } from "node:module";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { setFlagsFromString } from "node:v8";
+import { Script, createContext, runInNewContext } from "node:vm";
+import { describe, test as vitestTest } from "vitest";
+import * as dom from "../../src/index.ts";
+import { $mode } from "../../src/keys.ts";
+import { fireAnEvent } from "../../src/events/fire.ts";
+import { setUncaughtExceptionHandler } from "../../src/events/report.ts";
+import { setNotImplementedHandler } from "../../src/window/not-implemented.ts";
+import { VirtualClock, installClock } from "../../src/window/clock.ts";
+import { domExceptionMismatch } from "./dom-exception.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 /** Vendored fixtures; `WPT_ROOT=<wpt checkout>` points surveys at a full upstream checkout instead. */
-export const FIXTURES = process.env.WPT_ROOT ?? join(here, 'fixtures');
+export const FIXTURES = process.env.WPT_ROOT ?? join(here, "fixtures");
 
-const requireFromJsdom = createRequire(createRequire(import.meta.url).resolve('jsdom'));
+const requireFromJsdom = createRequire(createRequire(import.meta.url).resolve("jsdom"));
 
 // Pages throw from listeners on purpose (dom/events/Event-dispatch-throwing.html) and call what
 // jsdom profiles report as not implemented (window.focus()). testharness sees the exceptions
@@ -48,13 +48,13 @@ setNotImplementedHandler(null);
  */
 const collectGarbage: () => void = (() => {
   const own = (globalThis as { gc?: () => void }).gc;
-  if (typeof own === 'function') return own;
-  setFlagsFromString('--expose-gc');
-  const gc = runInNewContext('gc') as () => void;
-  setFlagsFromString('--no-expose-gc');
+  if (typeof own === "function") return own;
+  setFlagsFromString("--expose-gc");
+  const gc = runInNewContext("gc") as () => void;
+  setFlagsFromString("--no-expose-gc");
   return gc;
 })();
-const parse5 = requireFromJsdom('parse5') as {
+const parse5 = requireFromJsdom("parse5") as {
   parse(html: string, opts?: object): P5Node;
 };
 
@@ -74,31 +74,31 @@ interface P5Node {
 
 export interface SubtestResult {
   name: string;
-  status: 'PASS' | 'FAIL' | 'TIMEOUT' | 'NOTRUN';
+  status: "PASS" | "FAIL" | "TIMEOUT" | "NOTRUN";
   message: string;
 }
 
 class AssertionError extends Error {
   constructor(message: string) {
     super(message);
-    this.name = 'AssertionError';
+    this.name = "AssertionError";
   }
 }
 
 function formatValue(v: unknown): string {
-  if (typeof v === 'string') return JSON.stringify(v);
-  if (v === null || v === undefined || typeof v !== 'object') {
-    if (Object.is(v, -0)) return '-0';
+  if (typeof v === "string") return JSON.stringify(v);
+  if (v === null || v === undefined || typeof v !== "object") {
+    if (Object.is(v, -0)) return "-0";
     return String(v);
   }
-  if (Array.isArray(v)) return '[' + v.map(formatValue).join(', ') + ']';
+  if (Array.isArray(v)) return "[" + v.map(formatValue).join(", ") + "]";
   const n = v as { nodeType?: number; nodeName?: string; constructor?: { name?: string } };
   try {
     // Interface prototypes (Node.prototype, ...) throw on nodeType like testharness.js's is_node() expects.
-    if (typeof n.nodeType === 'number') return `${n.constructor?.name ?? 'Node'} node ${n.nodeName}`;
+    if (typeof n.nodeType === "number") return `${n.constructor?.name ?? "Node"} node ${n.nodeName}`;
     return String(v);
   } catch {
-    return '[object]';
+    return "[object]";
   }
 }
 
@@ -106,11 +106,11 @@ function formatValue(v: unknown): string {
 const windowOfProxy = new WeakMap<object, object>();
 
 function sameValue(a: unknown, b: unknown): boolean {
-  if (typeof a === 'number' && typeof b === 'number') {
+  if (typeof a === "number" && typeof b === "number") {
     if (a !== a && b !== b) return true;
     if (a === 0 && b === 0) return Object.is(a, b);
   }
-  if (a !== b && typeof a === 'object' && typeof b === 'object' && a !== null && b !== null) {
+  if (a !== b && typeof a === "object" && typeof b === "object" && a !== null && b !== null) {
     return (windowOfProxy.get(a) ?? a) === (windowOfProxy.get(b) ?? b);
   }
   return a === b;
@@ -118,7 +118,7 @@ function sameValue(a: unknown, b: unknown): boolean {
 
 interface Test {
   name: string;
-  status: SubtestResult['status'];
+  status: SubtestResult["status"];
   message: string;
   done: boolean;
   cleanups: (() => void)[];
@@ -136,15 +136,15 @@ function createHarness(results: Test[], pending: Promise<void>[], promiseTestTim
   function newTest(name: string): Test {
     let resolveFn!: () => void;
     const promise = new Promise<void>((r) => (resolveFn = r));
-    const t: Test = { name, status: 'NOTRUN', message: '', done: false, cleanups: [], resolve: resolveFn, promise };
+    const t: Test = { name, status: "NOTRUN", message: "", done: false, cleanups: [], resolve: resolveFn, promise };
     results.push(t);
     return t;
   }
 
-  function finish(t: Test, status: SubtestResult['status'], message = ''): void {
+  function finish(t: Test, status: SubtestResult["status"], message = ""): void {
     if (t.done) return;
     t.done = true;
-    if (t.status === 'NOTRUN' || t.status === 'PASS') {
+    if (t.status === "NOTRUN" || t.status === "PASS") {
       t.status = status;
       t.message = message;
     }
@@ -160,9 +160,9 @@ function createHarness(results: Test[], pending: Promise<void>[], promiseTestTim
 
   function fail(t: Test, e: unknown): void {
     const msg = e instanceof Error ? `${e.name}: ${e.message}` : String(e);
-    t.status = 'FAIL';
+    t.status = "FAIL";
     t.message = msg;
-    finish(t, 'FAIL', msg);
+    finish(t, "FAIL", msg);
   }
 
   function makeTestObject(t: Test) {
@@ -195,7 +195,7 @@ function createHarness(results: Test[], pending: Promise<void>[], promiseTestTim
       },
       unreached_func(desc?: string) {
         return obj.step_func(() => {
-          throw new AssertionError('assert_unreached: ' + (desc ?? 'reached unreachable code'));
+          throw new AssertionError("assert_unreached: " + (desc ?? "reached unreachable code"));
         });
       },
       step_timeout(fn: () => void, ms: number) {
@@ -209,7 +209,7 @@ function createHarness(results: Test[], pending: Promise<void>[], promiseTestTim
             if (cond()) resolve();
             else if (Date.now() - start > timeout)
               reject(
-                new AssertionError(`step_wait: Timed out waiting on condition${description ? ': ' + description : ''}`),
+                new AssertionError(`step_wait: Timed out waiting on condition${description ? ": " + description : ""}`),
               );
             else setTimeout(poll, interval);
           };
@@ -226,10 +226,10 @@ function createHarness(results: Test[], pending: Promise<void>[], promiseTestTim
         return controller.signal;
       },
       done() {
-        finish(t, 'PASS');
+        finish(t, "PASS");
       },
       force_timeout() {
-        finish(t, 'TIMEOUT', 'forced timeout');
+        finish(t, "TIMEOUT", "forced timeout");
       },
       set_status(_s: number, _m: string) {},
     };
@@ -237,21 +237,21 @@ function createHarness(results: Test[], pending: Promise<void>[], promiseTestTim
   }
 
   function test(fn: (t: unknown) => void, name?: string) {
-    const t = newTest(name ?? '(unnamed test)');
+    const t = newTest(name ?? "(unnamed test)");
     const obj = makeTestObject(t);
     obj.step(fn as (...a: unknown[]) => unknown, obj, obj);
-    if (!t.done) finish(t, 'PASS');
+    if (!t.done) finish(t, "PASS");
   }
 
   function async_test(fn?: ((t: unknown) => void) | string, name?: string) {
-    if (typeof fn === 'string') {
+    if (typeof fn === "string") {
       name = fn;
       fn = undefined;
     }
-    const t = newTest(name ?? '(unnamed async test)');
+    const t = newTest(name ?? "(unnamed async test)");
     const obj = makeTestObject(t);
     pending.push(t.promise);
-    if (typeof fn === 'function') obj.step(fn as (...a: unknown[]) => unknown, obj, obj);
+    if (typeof fn === "function") obj.step(fn as (...a: unknown[]) => unknown, obj, obj);
     return obj;
   }
 
@@ -264,12 +264,12 @@ function createHarness(results: Test[], pending: Promise<void>[], promiseTestTim
       try {
         await fn();
       } catch (e) {
-        promiseSetupError = e ?? new Error('promise_setup rejected');
+        promiseSetupError = e ?? new Error("promise_setup rejected");
       }
     });
   }
   function promise_test(fn: (t: unknown) => Promise<unknown>, name?: string) {
-    const t = newTest(name ?? '(unnamed promise test)');
+    const t = newTest(name ?? "(unnamed promise test)");
     const obj = makeTestObject(t);
     pending.push(t.promise);
     promiseChain = promiseChain.then(async () => {
@@ -282,13 +282,13 @@ function createHarness(results: Test[], pending: Promise<void>[], promiseTestTim
         } else {
           const timeout = new Promise<void>((resolve) => {
             timer = setTimeout(() => {
-              finish(t, 'TIMEOUT', 'promise_test timed out');
+              finish(t, "TIMEOUT", "promise_test timed out");
               resolve();
             }, promiseTestTimeout);
           });
           await Promise.race([result, timeout]);
         }
-        finish(t, 'PASS');
+        finish(t, "PASS");
       } catch (e) {
         fail(t, e);
       } finally {
@@ -298,57 +298,57 @@ function createHarness(results: Test[], pending: Promise<void>[], promiseTestTim
   }
 
   function assert(cond: boolean, fn: string, desc: string | undefined, msg: string): void {
-    if (!cond) throw new AssertionError(`${fn}: ${desc ? desc + ' ' : ''}${msg}`);
+    if (!cond) throw new AssertionError(`${fn}: ${desc ? desc + " " : ""}${msg}`);
   }
 
   function checkDOMException(e: unknown, type: string | number, desc?: string): void {
     const mismatch = domExceptionMismatch(e, type);
-    if (mismatch !== null) assert(false, 'assert_throws_dom', desc, mismatch);
+    if (mismatch !== null) assert(false, "assert_throws_dom", desc, mismatch);
   }
 
   const asserts = {
     assert_true(actual: unknown, desc?: string) {
-      assert(actual === true, 'assert_true', desc, `expected true got ${formatValue(actual)}`);
+      assert(actual === true, "assert_true", desc, `expected true got ${formatValue(actual)}`);
     },
     assert_false(actual: unknown, desc?: string) {
-      assert(actual === false, 'assert_false', desc, `expected false got ${formatValue(actual)}`);
+      assert(actual === false, "assert_false", desc, `expected false got ${formatValue(actual)}`);
     },
     assert_equals(actual: unknown, expected: unknown, desc?: string) {
       assert(
         sameValue(actual, expected),
-        'assert_equals',
+        "assert_equals",
         desc,
         `expected ${formatValue(expected)} but got ${formatValue(actual)}`,
       );
     },
     assert_not_equals(actual: unknown, expected: unknown, desc?: string) {
-      assert(!sameValue(actual, expected), 'assert_not_equals', desc, `got disallowed value ${formatValue(actual)}`);
+      assert(!sameValue(actual, expected), "assert_not_equals", desc, `got disallowed value ${formatValue(actual)}`);
     },
     assert_in_array(actual: unknown, expected: unknown[], desc?: string) {
       assert(
         expected.includes(actual),
-        'assert_in_array',
+        "assert_in_array",
         desc,
         `value ${formatValue(actual)} not in array ${formatValue(expected)}`,
       );
     },
     assert_array_equals(actual: ArrayLike<unknown>, expected: ArrayLike<unknown>, desc?: string) {
       assert(
-        typeof actual === 'object' && actual !== null && 'length' in actual,
-        'assert_array_equals',
+        typeof actual === "object" && actual !== null && "length" in actual,
+        "assert_array_equals",
         desc,
         `value is ${formatValue(actual)}, expected array`,
       );
       assert(
         actual.length === expected.length,
-        'assert_array_equals',
+        "assert_array_equals",
         desc,
         `lengths differ, expected ${expected.length} got ${actual.length}`,
       );
       for (let i = 0; i < actual.length; i++) {
         assert(
           sameValue(actual[i], expected[i]),
-          'assert_array_equals',
+          "assert_array_equals",
           desc,
           `expected ${formatValue(expected[i])} but got ${formatValue(actual[i])} at index ${i}`,
         );
@@ -361,12 +361,12 @@ function createHarness(results: Test[], pending: Promise<void>[], promiseTestTim
       const check = (a: Record<string, unknown>, e: Record<string, unknown>, path: string): void => {
         stack.push(a);
         for (const p in a) {
-          assert(Object.hasOwn(e, p), 'assert_object_equals', desc, `unexpected property ${path}.${p}`);
+          assert(Object.hasOwn(e, p), "assert_object_equals", desc, `unexpected property ${path}.${p}`);
           const av = a[p];
-          if (typeof av === 'object' && av !== null && !stack.includes(av)) {
+          if (typeof av === "object" && av !== null && !stack.includes(av)) {
             assert(
-              typeof e[p] === 'object' && e[p] !== null,
-              'assert_object_equals',
+              typeof e[p] === "object" && e[p] !== null,
+              "assert_object_equals",
               desc,
               `${path}.${p} expected ${formatValue(e[p])} got ${formatValue(av)}`,
             );
@@ -374,17 +374,17 @@ function createHarness(results: Test[], pending: Promise<void>[], promiseTestTim
           } else {
             assert(
               sameValue(av, e[p]),
-              'assert_object_equals',
+              "assert_object_equals",
               desc,
               `property ${path}.${p} expected ${formatValue(e[p])} got ${formatValue(av)}`,
             );
           }
         }
         for (const p in e)
-          assert(Object.hasOwn(a, p), 'assert_object_equals', desc, `expected property ${path}.${p} missing`);
+          assert(Object.hasOwn(a, p), "assert_object_equals", desc, `expected property ${path}.${p} missing`);
         stack.pop();
       };
-      check(actual, expected, '');
+      check(actual, expected, "");
     },
     assert_approx_equals(actual: number, expected: number, epsilon: number, desc?: string) {
       // As testharness.js: the epsilon math does not work for NaN and Infinity, which compare
@@ -395,7 +395,7 @@ function createHarness(results: Test[], pending: Promise<void>[], promiseTestTim
       }
       assert(
         Math.abs(actual - expected) <= epsilon,
-        'assert_approx_equals',
+        "assert_approx_equals",
         desc,
         `expected ${expected} +/- ${epsilon} but got ${actual}`,
       );
@@ -404,44 +404,44 @@ function createHarness(results: Test[], pending: Promise<void>[], promiseTestTim
     assert_array_approx_equals(actual: ArrayLike<number>, expected: ArrayLike<number>, epsilon: number, desc?: string) {
       assert(
         actual.length === expected.length,
-        'assert_array_approx_equals',
+        "assert_array_approx_equals",
         desc,
         `lengths differ, expected array ${String(expected)} length ${expected.length}, got ${String(actual)} length ${actual.length}`,
       );
       for (let i = 0; i < actual.length; i++) {
         assert(
           typeof actual[i] === typeof expected[i] && Math.abs(actual[i]! - expected[i]!) <= epsilon,
-          'assert_array_approx_equals',
+          "assert_array_approx_equals",
           desc,
           `expected ${expected[i]} +/- ${epsilon} but got ${actual[i]} at index ${i}`,
         );
       }
     },
     assert_less_than(actual: number, expected: number, desc?: string) {
-      assert(actual < expected, 'assert_less_than', desc, `expected a number less than ${expected} but got ${actual}`);
+      assert(actual < expected, "assert_less_than", desc, `expected a number less than ${expected} but got ${actual}`);
     },
     assert_greater_than(actual: number, expected: number, desc?: string) {
       assert(
         actual > expected,
-        'assert_greater_than',
+        "assert_greater_than",
         desc,
         `expected a number greater than ${expected} but got ${actual}`,
       );
     },
     assert_less_than_equal(actual: number, expected: number, desc?: string) {
-      assert(actual <= expected, 'assert_less_than_equal', desc, `expected <= ${expected} but got ${actual}`);
+      assert(actual <= expected, "assert_less_than_equal", desc, `expected <= ${expected} but got ${actual}`);
     },
     assert_greater_than_equal(actual: number, expected: number, desc?: string) {
-      assert(actual >= expected, 'assert_greater_than_equal', desc, `expected >= ${expected} but got ${actual}`);
+      assert(actual >= expected, "assert_greater_than_equal", desc, `expected >= ${expected} but got ${actual}`);
     },
     assert_regexp_match(actual: string, expected: RegExp, desc?: string) {
-      assert(expected.test(actual), 'assert_regexp_match', desc, `expected ${expected} but got ${formatValue(actual)}`);
+      assert(expected.test(actual), "assert_regexp_match", desc, `expected ${expected} but got ${formatValue(actual)}`);
     },
     assert_class_string(object: unknown, className: string, desc?: string) {
       const actual = Object.prototype.toString.call(object);
       assert(
         actual === `[object ${className}]`,
-        'assert_class_string',
+        "assert_class_string",
         desc,
         `expected [object ${className}] but got ${actual}`,
       );
@@ -449,7 +449,7 @@ function createHarness(results: Test[], pending: Promise<void>[], promiseTestTim
     assert_own_property(object: object, name: PropertyKey, desc?: string) {
       assert(
         Object.prototype.hasOwnProperty.call(object, name),
-        'assert_own_property',
+        "assert_own_property",
         desc,
         `expected property ${String(name)} missing`,
       );
@@ -457,7 +457,7 @@ function createHarness(results: Test[], pending: Promise<void>[], promiseTestTim
     assert_not_own_property(object: object, name: PropertyKey, desc?: string) {
       assert(
         !Object.prototype.hasOwnProperty.call(object, name),
-        'assert_not_own_property',
+        "assert_not_own_property",
         desc,
         `unexpected property ${String(name)} is found on object`,
       );
@@ -465,7 +465,7 @@ function createHarness(results: Test[], pending: Promise<void>[], promiseTestTim
     assert_inherits(object: object, name: PropertyKey, desc?: string) {
       assert(
         !Object.prototype.hasOwnProperty.call(object, name) && name in object,
-        'assert_inherits',
+        "assert_inherits",
         desc,
         `property ${String(name)} not inherited`,
       );
@@ -473,7 +473,7 @@ function createHarness(results: Test[], pending: Promise<void>[], promiseTestTim
     assert_idl_attribute(object: object, name: PropertyKey, desc?: string) {
       assert(
         !Object.prototype.hasOwnProperty.call(object, name) && name in object,
-        'assert_idl_attribute',
+        "assert_idl_attribute",
         desc,
         `property ${String(name)} not found on prototype chain`,
       );
@@ -481,49 +481,49 @@ function createHarness(results: Test[], pending: Promise<void>[], promiseTestTim
     assert_readonly(object: Record<PropertyKey, unknown>, name: PropertyKey, desc?: string) {
       const initial = object[name];
       try {
-        object[name] = initial + 'a';
+        object[name] = initial + "a";
       } catch {
         /* strict-mode TypeError is fine */
       }
-      assert(sameValue(object[name], initial), 'assert_readonly', desc, `changing property ${String(name)} succeeded`);
+      assert(sameValue(object[name], initial), "assert_readonly", desc, `changing property ${String(name)} succeeded`);
     },
     // https://web-platform-tests.org/writing-tests/testharness-api.html#optional-features
     assert_implements(condition: unknown, desc?: string) {
-      assert(!!condition, 'assert_implements', desc, '');
+      assert(!!condition, "assert_implements", desc, "");
     },
     assert_implements_optional(condition: unknown, desc?: string) {
-      assert(!!condition, 'assert_implements_optional', desc, '');
+      assert(!!condition, "assert_implements_optional", desc, "");
     },
     assert_unreached(desc?: string) {
-      throw new AssertionError('assert_unreached: ' + (desc ?? 'reached unreachable code'));
+      throw new AssertionError("assert_unreached: " + (desc ?? "reached unreachable code"));
     },
     assert_throws_dom(type: string | number, funcOrCtor: unknown, funcOrDesc?: unknown, maybeDesc?: string) {
       const func = (
-        typeof funcOrCtor === 'function' && typeof funcOrDesc === 'function' ? funcOrDesc : funcOrCtor
+        typeof funcOrCtor === "function" && typeof funcOrDesc === "function" ? funcOrDesc : funcOrCtor
       ) as () => void;
-      const desc = (typeof funcOrDesc === 'string' ? funcOrDesc : maybeDesc) as string | undefined;
+      const desc = (typeof funcOrDesc === "string" ? funcOrDesc : maybeDesc) as string | undefined;
       try {
         func.call(null);
       } catch (e) {
         checkDOMException(e, type, desc);
         return;
       }
-      assert(false, 'assert_throws_dom', desc, `${func} did not throw`);
+      assert(false, "assert_throws_dom", desc, `${func} did not throw`);
     },
     assert_throws_js(ctor: new (...a: unknown[]) => Error, func: () => void, desc?: string) {
       try {
         func.call(null);
       } catch (e) {
-        assert(typeof e === 'object' && e !== null, 'assert_throws_js', desc, `${formatValue(e)} is not an object`);
+        assert(typeof e === "object" && e !== null, "assert_throws_js", desc, `${formatValue(e)} is not an object`);
         assert(
           (e as Error).name === ctor.name,
-          'assert_throws_js',
+          "assert_throws_js",
           desc,
           `expected ${ctor.name} but got ${(e as Error).name}: ${(e as Error).message}`,
         );
         return;
       }
-      assert(false, 'assert_throws_js', desc, `${func} did not throw`);
+      assert(false, "assert_throws_js", desc, `${func} did not throw`);
     },
     // https://github.com/web-platform-tests/wpt/blob/master/resources/testharness.js (no-constructor form)
     assert_throws_quotaexceedederror(
@@ -538,26 +538,26 @@ function createHarness(results: Test[], pending: Promise<void>[], promiseTestTim
         if (e instanceof AssertionError) throw e;
         const err = e as { name?: string; code?: number; requested?: unknown; quota?: unknown; constructor?: unknown };
         assert(
-          typeof e === 'object' && e !== null,
-          'assert_throws_quotaexceedederror',
+          typeof e === "object" && e !== null,
+          "assert_throws_quotaexceedederror",
           desc,
           `${formatValue(e)} is not an object`,
         );
         assert(
-          err.name === 'QuotaExceededError' && err.code === 22,
-          'assert_throws_quotaexceedederror',
+          err.name === "QuotaExceededError" && err.code === 22,
+          "assert_throws_quotaexceedederror",
           desc,
           `expected QuotaExceededError but got ${err.name}`,
         );
         for (const [prop, expected] of [
-          ['requested', requested],
-          ['quota', quota],
+          ["requested", requested],
+          ["quota", quota],
         ] as const) {
           const actual = err[prop];
-          if (typeof expected === 'function')
+          if (typeof expected === "function")
             assert(
               expected(actual),
-              'assert_throws_quotaexceedederror',
+              "assert_throws_quotaexceedederror",
               desc,
               `${prop} ${formatValue(actual)} did not pass the predicate`,
             );
@@ -566,7 +566,7 @@ function createHarness(results: Test[], pending: Promise<void>[], promiseTestTim
               // Loose like upstream testharness.js (`e[prop] == expected`).
               // eslint-disable-next-line eqeqeq
               prop in err && actual == expected,
-              'assert_throws_quotaexceedederror',
+              "assert_throws_quotaexceedederror",
               desc,
               `${prop} is ${formatValue(actual)}, expected ${formatValue(expected)}`,
             );
@@ -574,13 +574,13 @@ function createHarness(results: Test[], pending: Promise<void>[], promiseTestTim
         const QuotaExceededError = (globalThis as Record<string, unknown>).QuotaExceededError;
         assert(
           QuotaExceededError === undefined || err.constructor === QuotaExceededError,
-          'assert_throws_quotaexceedederror',
+          "assert_throws_quotaexceedederror",
           desc,
-          'threw an exception from the wrong global',
+          "threw an exception from the wrong global",
         );
         return;
       }
-      assert(false, 'assert_throws_quotaexceedederror', desc, `${func} did not throw`);
+      assert(false, "assert_throws_quotaexceedederror", desc, `${func} did not throw`);
     },
     assert_throws_exactly(value: unknown, func: () => void, desc?: string) {
       try {
@@ -588,13 +588,13 @@ function createHarness(results: Test[], pending: Promise<void>[], promiseTestTim
       } catch (e) {
         assert(
           sameValue(e, value),
-          'assert_throws_exactly',
+          "assert_throws_exactly",
           desc,
           `expected ${formatValue(value)} but got ${formatValue(e)}`,
         );
         return;
       }
-      assert(false, 'assert_throws_exactly', desc, `${func} did not throw`);
+      assert(false, "assert_throws_exactly", desc, `${func} did not throw`);
     },
     async promise_rejects_dom(_t: unknown, type: string, promise: Promise<unknown>, desc?: string) {
       try {
@@ -603,16 +603,16 @@ function createHarness(results: Test[], pending: Promise<void>[], promiseTestTim
         checkDOMException(e, type, desc);
         return;
       }
-      assert(false, 'promise_rejects_dom', desc, 'promise did not reject');
+      assert(false, "promise_rejects_dom", desc, "promise did not reject");
     },
     async promise_rejects_js(_t: unknown, ctor: { name: string }, promise: Promise<unknown>, desc?: string) {
       try {
         await promise;
       } catch (e) {
-        assert((e as Error).name === ctor.name, 'promise_rejects_js', desc, `expected ${ctor.name}`);
+        assert((e as Error).name === ctor.name, "promise_rejects_js", desc, `expected ${ctor.name}`);
         return;
       }
-      assert(false, 'promise_rejects_js', desc, 'promise did not reject');
+      assert(false, "promise_rejects_js", desc, "promise did not reject");
     },
     async promise_rejects_exactly(_t: unknown, exception: unknown, promise: Promise<unknown>, desc?: string) {
       try {
@@ -620,13 +620,13 @@ function createHarness(results: Test[], pending: Promise<void>[], promiseTestTim
       } catch (e) {
         assert(
           sameValue(e, exception),
-          'promise_rejects_exactly',
+          "promise_rejects_exactly",
           desc,
           `${formatValue(e)} is not ${formatValue(exception)}`,
         );
         return;
       }
-      assert(false, 'promise_rejects_exactly', desc, 'promise did not reject');
+      assert(false, "promise_rejects_exactly", desc, "promise did not reject");
     },
   };
 
@@ -646,7 +646,7 @@ function createHarness(results: Test[], pending: Promise<void>[], promiseTestTim
     eventTypes: string | string[],
     timeoutPromise?: () => Promise<unknown>,
   ) {
-    const types = typeof eventTypes === 'string' ? [eventTypes] : eventTypes;
+    const types = typeof eventTypes === "string" ? [eventTypes] : eventTypes;
     let waitingFor: { types: string[]; resolve: (v: unknown) => void; reject: (e: unknown) => void } | null = null;
     let recorded: dom.Event[] | null = null;
     const handler = t.step_func((evt: dom.Event) => {
@@ -669,14 +669,14 @@ function createHarness(results: Test[], pending: Promise<void>[], promiseTestTim
     }) as unknown as (e: dom.Event) => void;
     for (const type of types) node.addEventListener(type, handler);
     this.wait_for = (want: string | string[], options?: { record?: string }) => {
-      if (waitingFor !== null) return Promise.reject(new Error('Already waiting for an event or events'));
-      const list = typeof want === 'string' ? [want] : [...want];
-      recorded = options?.record === 'all' ? [] : null;
+      if (waitingFor !== null) return Promise.reject(new Error("Already waiting for an event or events"));
+      const list = typeof want === "string" ? [want] : [...want];
+      recorded = options?.record === "all" ? [] : null;
       return new Promise((resolve, reject) => {
         timeoutPromise?.().then(() => {
           if (waitingFor?.resolve === resolve) {
             waitingFor = null;
-            reject(new Error(`Timed out waiting for ${list.join(', ')}`));
+            reject(new Error(`Timed out waiting for ${list.join(", ")}`));
           }
         });
         waitingFor = { types: list, resolve, reject };
@@ -699,22 +699,22 @@ function createHarness(results: Test[], pending: Promise<void>[], promiseTestTim
     promise_test,
     promise_setup,
     setup(fnOrOptions?: unknown, maybeOptions?: { explicit_done?: boolean }) {
-      const options = (typeof fnOrOptions === 'object' ? fnOrOptions : maybeOptions) as
+      const options = (typeof fnOrOptions === "object" ? fnOrOptions : maybeOptions) as
         | { explicit_done?: boolean; single_test?: boolean }
         | undefined;
       if (options?.explicit_done) explicitDone = true;
       // https://web-platform-tests.org/writing-tests/testharness-api.html#single-page-tests —
       // one implicit test (named after the document title by runWPT), passed by done().
       if (options?.single_test && singleTest === null) {
-        singleTest = newTest('(single test)');
-        singleTest.status = 'PASS';
+        singleTest = newTest("(single test)");
+        singleTest.status = "PASS";
         pending.push(singleTest.promise);
       }
-      if (typeof fnOrOptions === 'function') fnOrOptions();
+      if (typeof fnOrOptions === "function") fnOrOptions();
     },
     done() {
       explicitDone = false;
-      if (singleTest !== null) finish(singleTest, 'PASS');
+      if (singleTest !== null) finish(singleTest, "PASS");
     },
     generate_tests(fn: (...args: unknown[]) => void, cases: unknown[][], _props?: unknown) {
       for (const c of cases) {
@@ -740,7 +740,7 @@ function createHarness(results: Test[], pending: Promise<void>[], promiseTestTim
     },
     /** Fail the single-page test (an uncaught error in its script). */
     _failSingleTest(message: string): void {
-      if (singleTest !== null) finish(singleTest, 'FAIL', message);
+      if (singleTest !== null) finish(singleTest, "FAIL", message);
     },
     _runCompletion() {
       const cbs = completionCallbacks;
@@ -753,13 +753,13 @@ function createHarness(results: Test[], pending: Promise<void>[], promiseTestTim
 /** Materialize parse5 nodes into our DOM, as children of `parent`. */
 function build(doc: dom.Document, parent: dom.Node, nodes: P5Node[], skipScripts: boolean): void {
   for (const n of nodes) {
-    if (n.nodeName === '#text') parent.appendChild(doc.createTextNode(n.value ?? ''));
-    else if (n.nodeName === '#comment') parent.appendChild(doc.createComment(n.data ?? ''));
-    else if (n.nodeName === '#documentType')
-      parent.appendChild(doc.implementation.createDocumentType(n.name ?? 'html', n.publicId ?? '', n.systemId ?? ''));
+    if (n.nodeName === "#text") parent.appendChild(doc.createTextNode(n.value ?? ""));
+    else if (n.nodeName === "#comment") parent.appendChild(doc.createComment(n.data ?? ""));
+    else if (n.nodeName === "#documentType")
+      parent.appendChild(doc.implementation.createDocumentType(n.name ?? "html", n.publicId ?? "", n.systemId ?? ""));
     else if (n.tagName !== undefined) {
-      if (skipScripts && n.tagName === 'script') continue;
-      const el = doc.createElementNS(n.namespaceURI ?? 'http://www.w3.org/1999/xhtml', n.tagName);
+      if (skipScripts && n.tagName === "script") continue;
+      const el = doc.createElementNS(n.namespaceURI ?? "http://www.w3.org/1999/xhtml", n.tagName);
       for (const a of n.attrs ?? []) {
         if (a.namespace) el.setAttributeNS(a.namespace, a.prefix ? `${a.prefix}:${a.name}` : a.name, a.value);
         else el.setAttribute(a.name, a.value);
@@ -783,7 +783,7 @@ function findAll(n: P5Node, tag: string, out: P5Node[] = []): P5Node[] {
 }
 
 function textOf(n: P5Node): string {
-  return (n.childNodes ?? []).map((c) => c.value ?? '').join('');
+  return (n.childNodes ?? []).map((c) => c.value ?? "").join("");
 }
 
 export interface RunOptions {
@@ -836,18 +836,18 @@ function loadDocument(
   parent?: FrameOwner,
   observers?: Set<dom.MutationObserver>,
 ): LoadedDocument {
-  const file = fileWithQuery.replace(/[?#].*$/, '');
+  const file = fileWithQuery.replace(/[?#].*$/, "");
   const path = options.fixturePath ?? join(FIXTURES, file);
-  const html = JS_TEST.test(file) ? jsTestPage(path) : readFileSync(path, 'utf8');
+  const html = JS_TEST.test(file) ? jsTestPage(path) : readFileSync(path, "utf8");
   const tree = parse5.parse(html);
   // WPT asserts spec serialization of computed colors (`rgb(255, 0, 0)`), not the
   // jsdom-compatible default that keeps the author's spelling (docs/deviations.md).
-  const url = 'http://web-platform.test:8000/' + fileWithQuery;
+  const url = "http://web-platform.test:8000/" + fileWithQuery;
   // An iframe's document gets a nested window of the parent (same storage shed, sessionStorage
   // of the same top-level window, `parent`), like @ctrl/dom's own iframes.
   const window =
     parent === undefined
-      ? dom.createWindow({ ...options.windowOptions, url, cssComputedColors: 'rgb' })
+      ? dom.createWindow({ ...options.windowOptions, url, cssComputedColors: "rgb" })
       : new (dom.Window as unknown as new (o: object, n: object) => dom.Window)(
           { url },
           { parent: parent.window, frameElement: parent.frame, srcdoc: null },
@@ -856,22 +856,22 @@ function loadDocument(
   // Replace the default document content with the test's markup.
   for (let c = doc.firstChild; c !== null; c = doc.firstChild) doc.removeChild(c);
   const mode = (tree as unknown as { mode?: string }).mode;
-  if (mode === 'quirks' || mode === 'limited-quirks') (doc as unknown as { [$mode]: string })[$mode] = mode;
+  if (mode === "quirks" || mode === "limited-quirks") (doc as unknown as { [$mode]: string })[$mode] = mode;
   build(doc, doc, tree.childNodes ?? [], false);
 
   const sources: string[] = [];
   if (options.prelude) sources.push(options.prelude);
-  for (const s of findAll(tree, 'script')) {
-    const src = s.attrs?.find((a) => a.name === 'src')?.value;
+  for (const s of findAll(tree, "script")) {
+    const src = s.attrs?.find((a) => a.name === "src")?.value;
     if (src === undefined) {
       sources.push(textOf(s));
     } else if (
-      !src.startsWith('/resources/testharness') &&
-      !src.startsWith('/resources/testdriver') &&
+      !src.startsWith("/resources/testharness") &&
+      !src.startsWith("/resources/testdriver") &&
       !/\.py(\?|$)/.test(src)
     ) {
-      const resolved = src.startsWith('/') ? join(FIXTURES, src) : resolve(dirname(path), src);
-      sources.push(readFileSync(resolved, 'utf8'));
+      const resolved = src.startsWith("/") ? join(FIXTURES, src) : resolve(dirname(path), src);
+      sources.push(readFileSync(resolved, "utf8"));
     }
   }
 
@@ -887,19 +887,19 @@ function loadDocument(
   const windowProxy = new Proxy(window as object, {
     get(t, k) {
       // `window.window`/`window.self` are the WindowProxy itself (UIEvent `view` checks rely on it).
-      if (k === 'window' || k === 'self') return windowProxy;
-      if (k === 'MutationObserver' && observers !== undefined) return sandbox.MutationObserver;
-      if (k === 'parent' && parent !== undefined) return parent.proxy;
+      if (k === "window" || k === "self") return windowProxy;
+      if (k === "MutationObserver" && observers !== undefined) return sandbox.MutationObserver;
+      if (k === "parent" && parent !== undefined) return parent.proxy;
       // Indexed access to child browsing contexts (https://html.spec.whatwg.org/#windowproxy-getownproperty),
       // which @ctrl/dom's Window (not a Proxy) lacks: `frames[0]`, `self[0]`.
-      if (typeof k === 'string' && /^\d+$/.test(k))
+      if (typeof k === "string" && /^\d+$/.test(k))
         return (
-          (doc.querySelectorAll('iframe')[Number(k)] as unknown as { contentWindow?: unknown } | undefined)
+          (doc.querySelectorAll("iframe")[Number(k)] as unknown as { contentWindow?: unknown } | undefined)
             ?.contentWindow ?? undefined
         );
       if (k in t) {
         const v = Reflect.get(t, k, t);
-        return typeof v === 'function' && typeof k === 'string' && !/^[A-Z]/.test(k) ? (v as () => unknown).bind(t) : v;
+        return typeof v === "function" && typeof k === "string" && !/^[A-Z]/.test(k) ? (v as () => unknown).bind(t) : v;
       }
       return k in sandbox ? sandbox[k as string] : contextGlobal?.[k as string];
     },
@@ -915,10 +915,10 @@ function loadDocument(
   for (const [k, v] of Object.entries(dom)) sandbox[k] = v;
   for (let o: object | null = window; o !== null && o !== Object.prototype; o = Object.getPrototypeOf(o)) {
     for (const k of Object.getOwnPropertyNames(o)) {
-      if (k === 'constructor' || k in sandbox) continue;
+      if (k === "constructor" || k in sandbox) continue;
       try {
         const v = (window as unknown as Record<string, unknown>)[k];
-        sandbox[k] = typeof v === 'function' && !/^[A-Z]/.test(k) ? (v as () => unknown).bind(window) : v;
+        sandbox[k] = typeof v === "function" && !/^[A-Z]/.test(k) ? (v as () => unknown).bind(window) : v;
       } catch {
         /* ignore throwing getters */
       }
@@ -926,7 +926,7 @@ function loadDocument(
   }
   if (harness !== null) Object.assign(sandbox, harness);
   const windowTimers = window as unknown as Record<
-    'setTimeout' | 'clearTimeout' | 'setInterval' | 'clearInterval',
+    "setTimeout" | "clearTimeout" | "setInterval" | "clearInterval",
     (...args: unknown[]) => unknown
   >;
   if (observers !== undefined) {
@@ -958,7 +958,7 @@ function loadDocument(
   windowOfProxy.set(windowProxy, window);
   // `event` (https://dom.spec.whatwg.org/#ref-for-dom-window-event) is live, not a snapshot.
   delete sandbox.event;
-  Object.defineProperty(sandbox, 'event', {
+  Object.defineProperty(sandbox, "event", {
     get: () => (window as unknown as { event: unknown }).event,
     configurable: true,
   });
@@ -967,11 +967,11 @@ function loadDocument(
   sandbox.frames = windowProxy;
   instrumentIframes(doc, file, { window, proxy: windowProxy });
   const context = createContext(sandbox);
-  contextGlobal = new Script('this').runInContext(context) as Record<string, unknown>;
+  contextGlobal = new Script("this").runInContext(context) as Record<string, unknown>;
   const errors: string[] = [];
   // Uncaught exceptions (e.g. an assert in an event listener) fail a single-page test.
   if (harness !== null) {
-    (window as unknown as dom.EventTarget).addEventListener('error', (e) => {
+    (window as unknown as dom.EventTarget).addEventListener("error", (e) => {
       const err = (e as unknown as { error?: { name?: string; message?: string } }).error;
       (harness._failSingleTest as (m: string) => void)(`${err?.name}: ${err?.message}`);
     });
@@ -984,22 +984,22 @@ function loadDocument(
     } catch (e) {
       const err = e as Error;
       errors.push(
-        err && typeof err === 'object' && 'message' in err ? `${err.name}: ${err.message}\n${err.stack}` : String(e),
+        err && typeof err === "object" && "message" in err ? `${err.name}: ${err.message}\n${err.stack}` : String(e),
       );
     }
   }
   // The load event: <body onload> (inline handlers are not compiled by @ctrl/dom), a global
   // `onload = fn` assigned by the scripts, and listeners on the window.
   const body = doc.body;
-  const inline = body?.getAttribute('onload');
+  const inline = body?.getAttribute("onload");
   setTimeout(() => {
     dom.setCurrentWindow(window);
     try {
       // https://html.spec.whatwg.org/#the-end steps 6 and 9: trusted DOMContentLoaded, then load.
-      fireAnEvent('DOMContentLoaded', doc as unknown as dom.EventTarget, undefined, { bubbles: true });
+      fireAnEvent("DOMContentLoaded", doc as unknown as dom.EventTarget, undefined, { bubbles: true });
       if (inline) new Script(inline).runInContext(context);
-      if (typeof sandbox.onload === 'function') (sandbox.onload as () => void).call(windowProxy);
-      fireAnEvent('load', window as unknown as dom.EventTarget);
+      if (typeof sandbox.onload === "function") (sandbox.onload as () => void).call(windowProxy);
+      fireAnEvent("load", window as unknown as dom.EventTarget);
     } catch (e) {
       errors.push(String((e as Error)?.stack ?? e));
     }
@@ -1015,9 +1015,9 @@ function loadDocument(
  */
 function defineNamedProperties(sandbox: Record<string, unknown>, windowProxy: object, doc: dom.Document): void {
   const names = new Set<string>();
-  for (const el of doc.querySelectorAll('[id], embed[name], form[name], img[name], object[name], iframe[name]')) {
+  for (const el of doc.querySelectorAll("[id], embed[name], form[name], img[name], object[name], iframe[name]")) {
     if (el.id) names.add(el.id);
-    const name = el.getAttribute('name');
+    const name = el.getAttribute("name");
     if (name && /^(embed|form|img|object|iframe)$/.test(el.localName)) names.add(name);
   }
   for (const name of names) {
@@ -1028,11 +1028,11 @@ function defineNamedProperties(sandbox: Record<string, unknown>, windowProxy: ob
       get() {
         const byId = doc.getElementById(name);
         if (byId !== null)
-          return byId.localName === 'iframe'
+          return byId.localName === "iframe"
             ? ((byId as unknown as { contentWindow: unknown }).contentWindow ?? byId)
             : byId;
         return (
-          doc.querySelector(`:is(embed, form, img, object, iframe)[name="${name.replace(/["\\]/g, '\\$&')}"]`) ??
+          doc.querySelector(`:is(embed, form, img, object, iframe)[name="${name.replace(/["\\]/g, "\\$&")}"]`) ??
           undefined
         );
       },
@@ -1054,13 +1054,13 @@ export function jsTestRunsInWindow(source: string): boolean {
 
 /** The page wptserve generates for a `.any.js`/`.window.js` test: testharness, META scripts, the test. */
 function jsTestPage(path: string): string {
-  const source = readFileSync(path, 'utf8');
-  const title = /^\/\/ META: title=(.*)$/m.exec(source)?.[1] ?? '';
+  const source = readFileSync(path, "utf8");
+  const title = /^\/\/ META: title=(.*)$/m.exec(source)?.[1] ?? "";
   const scripts = [...source.matchAll(/^\/\/ META: script=(.*)$/gm)].map(
     (m) => `<script src="${m[1].trim()}"></script>`,
   );
-  const self = path.slice(path.lastIndexOf('/') + 1);
-  return `<!doctype html><meta charset=utf-8><title>${title}</title><script src="/resources/testharness.js"></script><script src="/resources/testharnessreport.js"></script>${scripts.join('')}<div id=log></div><script src="${self}"></script>`;
+  const self = path.slice(path.lastIndexOf("/") + 1);
+  return `<!doctype html><meta charset=utf-8><title>${title}</title><script src="/resources/testharness.js"></script><script src="/resources/testharnessreport.js"></script>${scripts.join("")}<div id=log></div><script src="${self}"></script>`;
 }
 
 /** `test_driver` when the caller supplied none: every action rejects, so those subtests fail instead of hanging. */
@@ -1069,7 +1069,7 @@ function unsupportedTestDriver(): Record<string, unknown> {
     {},
     {
       get: (_t, k) =>
-        k === 'then' ? undefined : () => Promise.reject(new Error(`test_driver.${String(k)} is not supported here`)),
+        k === "then" ? undefined : () => Promise.reject(new Error(`test_driver.${String(k)} is not supported here`)),
     },
   );
 }
@@ -1095,34 +1095,34 @@ function instrumentIframes(doc: dom.Document, file: string, owner?: FrameOwner):
   const create = doc.createElement;
   doc.createElement = function (this: dom.Document, name: string, options?: unknown) {
     const el = create.call(this, name, options as never) as dom.Element & Record<string, unknown>;
-    if (String(name).toLowerCase() !== 'iframe') return el;
+    if (String(name).toLowerCase() !== "iframe") return el;
     let loaded: LoadedDocument | null = null;
-    let src = '';
+    let src = "";
     let ours = false;
     // @ctrl/dom's own iframe support fires `load` for its about:blank document; only the
     // emulated load of the fixture may reach the test's handlers.
     el.addEventListener(
-      'load',
+      "load",
       (e) => {
         // With nativeFrames (default), frames whose `src` was never set (srcdoc / about:blank) use @ctrl/dom's nested window.
-        if (!ours && !(native && src === '')) e.stopImmediatePropagation();
+        if (!ours && !(native && src === "")) e.stopImmediatePropagation();
       },
       true,
     );
     const tryLoad = () => {
-      if (src === '' || !el.isConnected || loaded !== null) return;
-      const target = join(dirname(file), src.split('#')[0]);
+      if (src === "" || !el.isConnected || loaded !== null) return;
+      const target = join(dirname(file), src.split("#")[0]);
       // Server-side fixtures (redirect.py, ...) don't exist on disk: the frame stays about:blank
       // and no emulated load fires (those subtests are expected failures), instead of throwing
       // an uncaught ENOENT from this timer after the test has finished.
-      if (!existsSync(join(FIXTURES, target.replace(/[?#].*$/, '')))) return;
+      if (!existsSync(join(FIXTURES, target.replace(/[?#].*$/, "")))) return;
       loaded = loadDocument(target, null, {}, owner && { ...owner, frame: el });
       setTimeout(() => {
         ours = true;
-        el.dispatchEvent(new dom.Event('load'));
+        el.dispatchEvent(new dom.Event("load"));
         ours = false;
         const handler = el.onload;
-        if (typeof handler === 'function' && !('onload' in Object.getPrototypeOf(el))) (handler as () => void).call(el);
+        if (typeof handler === "function" && !("onload" in Object.getPrototypeOf(el))) (handler as () => void).call(el);
       }, 5);
     };
     Object.defineProperties(el, {
@@ -1138,8 +1138,8 @@ function instrumentIframes(doc: dom.Document, file: string, owner?: FrameOwner):
         get: () =>
           loaded !== null
             ? loaded.windowProxy
-            : native && src === ''
-              ? Reflect.get(Object.getPrototypeOf(el), 'contentWindow', el)
+            : native && src === ""
+              ? Reflect.get(Object.getPrototypeOf(el), "contentWindow", el)
               : null,
         configurable: true,
       },
@@ -1147,8 +1147,8 @@ function instrumentIframes(doc: dom.Document, file: string, owner?: FrameOwner):
         get: () =>
           loaded !== null
             ? loaded.doc
-            : native && src === ''
-              ? Reflect.get(Object.getPrototypeOf(el), 'contentDocument', el)
+            : native && src === ""
+              ? Reflect.get(Object.getPrototypeOf(el), "contentDocument", el)
               : null,
         configurable: true,
       },
@@ -1156,7 +1156,7 @@ function instrumentIframes(doc: dom.Document, file: string, owner?: FrameOwner):
       setAttribute: {
         value(this: dom.Element, name: string, value: string) {
           Object.getPrototypeOf(el).setAttribute.call(el, name, value);
-          if (String(name).toLowerCase() === 'src') (el as Record<string, unknown>).src = value;
+          if (String(name).toLowerCase() === "src") (el as Record<string, unknown>).src = value;
         },
         configurable: true,
         writable: true,
@@ -1208,12 +1208,12 @@ async function runOnClock(
   const results: Test[] = [];
   const pending: Promise<void>[] = [];
   const harness = createHarness(results, pending, options.promiseTestTimeout);
-  nativeFrames = options.nativeFrames ?? process.env.WPT_NATIVE_FRAMES !== '0';
+  nativeFrames = options.nativeFrames ?? process.env.WPT_NATIVE_FRAMES !== "0";
   const loaded = loadDocument(file, harness as unknown as Record<string, unknown>, options, undefined, observers);
   const fail = (message: string) =>
     results.push({
-      name: '(harness error)',
-      status: 'FAIL',
+      name: "(harness error)",
+      status: "FAIL",
       message,
       done: true,
       cleanups: [],
@@ -1224,7 +1224,7 @@ async function runOnClock(
   const errorCount = loaded.errors.length;
   const single = harness._singleTest();
   if (single !== null) {
-    single.name = (loaded.doc as unknown as { title: string }).title || 'Untitled';
+    single.name = (loaded.doc as unknown as { title: string }).title || "Untitled";
     if (errorCount !== 0) harness._failSingleTest(loaded.errors[0]);
   }
   // Let async tests settle.
@@ -1239,7 +1239,7 @@ async function runOnClock(
   for (const e of loaded.errors.slice(errorCount)) fail(e);
   for (const t of results) {
     if (!t.done) {
-      t.status = 'TIMEOUT';
+      t.status = "TIMEOUT";
       t.done = true;
     }
   }
@@ -1256,12 +1256,12 @@ const AGGREGATE_ABOVE = 150;
  * the same file): WPT path → known-failing subtest names.
  */
 const EXPECTATIONS: Record<string, string[]> = Object.assign(
-  JSON.parse(readFileSync(join(here, 'expectations.json'), 'utf8')),
-  ...(existsSync(join(here, 'expectations'))
-    ? readdirSync(join(here, 'expectations'))
-        .filter((f) => f.endsWith('.json'))
+  JSON.parse(readFileSync(join(here, "expectations.json"), "utf8")),
+  ...(existsSync(join(here, "expectations"))
+    ? readdirSync(join(here, "expectations"))
+        .filter((f) => f.endsWith(".json"))
         .sort()
-        .map((f) => JSON.parse(readFileSync(join(here, 'expectations', f), 'utf8')))
+        .map((f) => JSON.parse(readFileSync(join(here, "expectations", f), "utf8")))
     : []),
 );
 
@@ -1270,12 +1270,12 @@ const EXPECTATIONS: Record<string, string[]> = Object.assign(
  * WPT subtest. Subtests listed for the file in expectations.json are registered with
  * `test.fails` and `reason` in the name, so they turn red when they start passing.
  */
-export function defineWPT(file: string, reason = '', options: RunOptions = {}): void {
-  const known = new Set(EXPECTATIONS[file.replace(/[?#].*$/, '')] ?? []);
-  if (known.size !== 0 && reason === '') throw new Error(`defineWPT(${file}): expected failures need a reason`);
-  describe(`WPT ${file} (https://github.com/web-platform-tests/wpt/blob/master/${file.replace(/[?#].*$/, '')})`, async () => {
+export function defineWPT(file: string, reason = "", options: RunOptions = {}): void {
+  const known = new Set(EXPECTATIONS[file.replace(/[?#].*$/, "")] ?? []);
+  if (known.size !== 0 && reason === "") throw new Error(`defineWPT(${file}): expected failures need a reason`);
+  describe(`WPT ${file} (https://github.com/web-platform-tests/wpt/blob/master/${file.replace(/[?#].*$/, "")})`, async () => {
     const results = await runWPT(file, options);
-    if (results.length === 0) vitestTest('(file defines no subtests here)', () => {});
+    if (results.length === 0) vitestTest("(file defines no subtests here)", () => {});
     const named: { name: string; r: SubtestResult }[] = [];
     const seen = new Map<string, number>();
     for (const r of results) {
@@ -1287,17 +1287,17 @@ export function defineWPT(file: string, reason = '', options: RunOptions = {}): 
     // individual vitest tests than to run: aggregate them into one test per file.
     if (named.length > AGGREGATE_ABOVE) {
       vitestTest(
-        `all ${named.length} subtests match expectations (${known.size} known failures${known.size ? ': ' + reason : ''})`,
+        `all ${named.length} subtests match expectations (${known.size} known failures${known.size ? ": " + reason : ""})`,
         () => {
-          const unexpected = named.filter(({ name, r }) => (r.status === 'PASS') === known.has(name));
+          const unexpected = named.filter(({ name, r }) => (r.status === "PASS") === known.has(name));
           if (unexpected.length !== 0) {
             throw new Error(
               unexpected
                 .slice(0, 20)
                 .map(({ name, r }) =>
-                  r.status === 'PASS' ? `unexpected PASS: ${name}` : `${r.status}: ${name}: ${r.message}`,
+                  r.status === "PASS" ? `unexpected PASS: ${name}` : `${r.status}: ${name}: ${r.message}`,
                 )
-                .join('\n'),
+                .join("\n"),
             );
           }
         },
@@ -1307,11 +1307,11 @@ export function defineWPT(file: string, reason = '', options: RunOptions = {}): 
     for (const { name, r } of named) {
       if (known.has(name)) {
         vitestTest.fails(`${name} [known failure: ${reason}]`, () => {
-          if (r.status !== 'PASS') throw new Error(r.message);
+          if (r.status !== "PASS") throw new Error(r.message);
         });
       } else {
         vitestTest(name, () => {
-          if (r.status !== 'PASS') throw new Error(`${r.status}: ${r.message}`);
+          if (r.status !== "PASS") throw new Error(`${r.status}: ${r.message}`);
         });
       }
     }
@@ -1339,6 +1339,6 @@ export function defineWPTDirectory(
   for (const file of wptFiles(dir)) {
     const base = file.slice(dir.length + 1);
     if (base in skip || !filter(file)) continue;
-    defineWPT(file, reasons[base] ?? '');
+    defineWPT(file, reasons[base] ?? "");
   }
 }

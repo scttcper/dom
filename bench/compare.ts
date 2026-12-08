@@ -22,39 +22,39 @@
 // does, having just built both checkouts. Without it rows load the sources, so a local checkout
 // that was edited and not rebuilt is not measured stale.
 
-import { spawn } from 'node:child_process';
-import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
-import { parseArgs } from 'node:util';
-import type { SampleResult } from './worker.ts';
-import { median } from './lib/stats.ts';
+import { spawn } from "node:child_process";
+import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { parseArgs } from "node:util";
+import type { SampleResult } from "./worker.ts";
+import { median } from "./lib/stats.ts";
 
 const { values: flags } = parseArgs({
   options: {
-    base: { type: 'string' },
-    head: { type: 'string', default: '.' },
-    samples: { type: 'string', default: '7' },
-    bundles: { type: 'boolean', default: false },
-    workloads: { type: 'string' },
-    threshold: { type: 'string', default: '0.10' },
-    'min-ms': { type: 'string', default: '0.5' },
-    'min-alloc-mb': { type: 'string', default: '0.25' },
-    markdown: { type: 'string' },
-    json: { type: 'string' },
-    timeout: { type: 'string', default: '300' },
+    base: { type: "string" },
+    head: { type: "string", default: "." },
+    samples: { type: "string", default: "7" },
+    bundles: { type: "boolean", default: false },
+    workloads: { type: "string" },
+    threshold: { type: "string", default: "0.10" },
+    "min-ms": { type: "string", default: "0.5" },
+    "min-alloc-mb": { type: "string", default: "0.25" },
+    markdown: { type: "string" },
+    json: { type: "string" },
+    timeout: { type: "string", default: "300" },
   },
 });
 
 if (flags.base === undefined) {
-  console.error('usage: node bench/compare.ts --base <checkout> [--head <checkout>] [--samples N] [--workloads ids]');
+  console.error("usage: node bench/compare.ts --base <checkout> [--head <checkout>] [--samples N] [--workloads ids]");
   process.exit(2);
 }
 
 const sides = { base: resolve(flags.base), head: resolve(flags.head) } as const;
 type Side = keyof typeof sides;
 for (const [side, dir] of Object.entries(sides)) {
-  if (!existsSync(join(dir, 'bench/worker.ts')))
+  if (!existsSync(join(dir, "bench/worker.ts")))
     throw new Error(`--${side} ${dir} is not a checkout of this repository`);
 }
 
@@ -65,7 +65,7 @@ for (const [side, dir] of Object.entries(sides)) {
  */
 const configNames: Record<Side, string[]> = { base: configsOf(sides.base), head: configsOf(sides.head) };
 function configsOf(dir: string): string[] {
-  const list = /export const CONFIGS = \[([^\]]*)\]/.exec(readFileSync(join(dir, 'bench/lib/configs.ts'), 'utf8'))?.[1];
+  const list = /export const CONFIGS = \[([^\]]*)\]/.exec(readFileSync(join(dir, "bench/lib/configs.ts"), "utf8"))?.[1];
   if (list === undefined) throw new Error(`${dir}: no CONFIGS in bench/lib/configs.ts`);
   return [...list.matchAll(/["']([^"']+)["']/g)].map((m) => m[1]);
 }
@@ -95,47 +95,47 @@ const configOf = (side: Side, config: string): string => configNames[side][confi
  * without that).
  */
 const PLAN: Array<[workload: string, config: string]> = [
-  ['startup/env', 'ctrl-dom-dist'],
-  ['startup/first-render', 'ctrl-dom-full-dist'],
+  ["startup/env", "ctrl-dom-dist"],
+  ["startup/first-render", "ctrl-dom-full-dist"],
   ...[
-    'react/form-10-getByRole',
-    'react/fill-10-submit',
-    'react/form-100-rerender',
-    'react/keyed-list-1000',
-    'react/text-queries',
-    'react/findby-waitfor',
-    'react/styled-form-rerender',
+    "react/form-10-getByRole",
+    "react/fill-10-submit",
+    "react/form-100-rerender",
+    "react/keyed-list-1000",
+    "react/text-queries",
+    "react/findby-waitfor",
+    "react/styled-form-rerender",
     // A click that removes its target: selection ranges and listeners on a node leaving the tree,
     // which typing into fields that stay (fill-10-submit) never reaches.
-    'react/click-remove',
-  ].map((w): [string, string] => [w, 'ctrl-dom-full']),
+    "react/click-remove",
+  ].map((w): [string, string] => [w, "ctrl-dom-full"]),
   // The stock Testing Library path (getComputedStyle per element and ancestor) under author styles.
-  ['react/styled-form-rerender', 'ctrl-dom'],
+  ["react/styled-form-rerender", "ctrl-dom"],
   ...[
-    'dom/build-1000-rows',
-    'dom/innerhtml-250',
-    'dom/role-selector-query',
+    "dom/build-1000-rows",
+    "dom/innerhtml-250",
+    "dom/role-selector-query",
     // Inline style writes as React makes them (the style attribute is serialized on demand:
     // CSSStyleDeclaration._changed): longhands, shorthand expansion, values changed in place. The
     // allocation gate catches a write path that serializes again (1.28 → 1.85 MB on the mount row).
-    'dom/inline-style-mount',
-    'dom/inline-style-shorthand-mount',
-    'dom/inline-style-churn',
-    'dom/computed-style-mutation',
-    'dom/window-churn',
-  ].map((w): [string, string] => [w, 'ctrl-dom']),
+    "dom/inline-style-mount",
+    "dom/inline-style-shorthand-mount",
+    "dom/inline-style-churn",
+    "dom/computed-style-mutation",
+    "dom/window-churn",
+  ].map((w): [string, string] => [w, "ctrl-dom"]),
 ];
 
-const patterns = flags.workloads?.split(',').filter(Boolean);
+const patterns = flags.workloads?.split(",").filter(Boolean);
 const plan = PLAN.filter(([w]) => !patterns || patterns.some((p) => w === p || w.startsWith(p))).map(
-  ([w, c]): [string, string] => [w, flags.bundles && !c.endsWith('-dist') ? `${c}-dist` : c],
+  ([w, c]): [string, string] => [w, flags.bundles && !c.endsWith("-dist") ? `${c}-dist` : c],
 );
 const samples = Number(flags.samples);
 if (!Number.isInteger(samples) || samples < 1) throw new Error(`--samples ${flags.samples}: not a positive integer`);
 if (plan.length === 0) throw new Error(`--workloads ${flags.workloads}: no row of the plan matches`);
 const threshold = Number(flags.threshold);
-const minMs = Number(flags['min-ms']);
-const minAllocMB = Number(flags['min-alloc-mb']);
+const minMs = Number(flags["min-ms"]);
+const minAllocMB = Number(flags["min-alloc-mb"]);
 const timeoutMs = Number(flags.timeout) * 1000;
 
 /**
@@ -146,39 +146,39 @@ const timeoutMs = Number(flags.timeout) * 1000;
  * row fills the cache on both sides. Startup rows time those imports, so they run with the cache
  * disabled.
  */
-const compileCache = mkdtempSync(join(tmpdir(), 'ctrl-dom-bench-'));
-process.on('exit', () => rmSync(compileCache, { recursive: true, force: true }));
+const compileCache = mkdtempSync(join(tmpdir(), "ctrl-dom-bench-"));
+process.on("exit", () => rmSync(compileCache, { recursive: true, force: true }));
 const { NODE_COMPILE_CACHE: _inherited, ...inheritedEnv } = process.env;
-const coldEnv = { ...inheritedEnv, NODE_DISABLE_COMPILE_CACHE: '1' };
+const coldEnv = { ...inheritedEnv, NODE_DISABLE_COMPILE_CACHE: "1" };
 
 function runSample(side: Side, workload: string, config: string): Promise<SampleResult> {
   const dir = sides[side];
   return new Promise((done) => {
     const child = spawn(
       process.execPath,
-      ['--expose-gc', '--no-warnings', join(dir, 'bench/worker.ts'), workload, configOf(side, config)],
+      ["--expose-gc", "--no-warnings", join(dir, "bench/worker.ts"), workload, configOf(side, config)],
       {
-        cwd: join(dir, 'bench'),
-        env: workload.startsWith('startup/')
+        cwd: join(dir, "bench"),
+        env: workload.startsWith("startup/")
           ? coldEnv
           : { ...inheritedEnv, NODE_COMPILE_CACHE: join(compileCache, side) },
-        stdio: ['ignore', 'pipe', 'pipe'],
+        stdio: ["ignore", "pipe", "pipe"],
       },
     );
-    let out = '';
-    let err = '';
-    child.stdout.on('data', (d) => (out += d));
-    child.stderr.on('data', (d) => (err += d));
-    const timer = setTimeout(() => child.kill('SIGKILL'), timeoutMs);
-    child.on('close', (code, signal) => {
+    let out = "";
+    let err = "";
+    child.stdout.on("data", (d) => (out += d));
+    child.stderr.on("data", (d) => (err += d));
+    const timer = setTimeout(() => child.kill("SIGKILL"), timeoutMs);
+    child.on("close", (code, signal) => {
       clearTimeout(timer);
-      const line = out.split('\n').findLast((l) => l.startsWith('@@RESULT '));
-      if (line) return done(JSON.parse(line.slice('@@RESULT '.length)));
+      const line = out.split("\n").findLast((l) => l.startsWith("@@RESULT "));
+      if (line) return done(JSON.parse(line.slice("@@RESULT ".length)));
       done({
         ok: false,
         workload,
         config,
-        error: `${side}: worker exited ${code ?? signal}\n${err.trim().split('\n').slice(-4).join('\n')}`,
+        error: `${side}: worker exited ${code ?? signal}\n${err.trim().split("\n").slice(-4).join("\n")}`,
       } as SampleResult);
     });
   });
@@ -279,7 +279,7 @@ for (let s = 0; s < samples; s++) {
   );
   if (sampling.length === 0) break;
   for (const row of sampling) {
-    const order: Side[] = s % 2 === 0 ? ['base', 'head'] : ['head', 'base'];
+    const order: Side[] = s % 2 === 0 ? ["base", "head"] : ["head", "base"];
     for (const side of order) row[side].push(await runSample(side, row.workload, row.config));
   }
   const elapsed = (performance.now() - started) / 1000;
@@ -287,17 +287,17 @@ for (let s = 0; s < samples; s++) {
 }
 
 const fmt = (x: number, digits = 2) => (Math.abs(x) >= 100 ? x.toFixed(0) : x.toFixed(digits));
-const pct = (m: Metric) => `${m.ratio >= 1 ? '+' : ''}${((m.ratio - 1) * 100).toFixed(1)}%`;
+const pct = (m: Metric) => `${m.ratio >= 1 ? "+" : ""}${((m.ratio - 1) * 100).toFixed(1)}%`;
 const cell = (m: Metric | null, unit: string) =>
-  m === null ? '–' : `${fmt(m.base)} → ${fmt(m.head)} ${unit} (${pct(m)})${m.regressed ? ' **regressed**' : ''}`;
+  m === null ? "–" : `${fmt(m.base)} → ${fmt(m.head)} ${unit} (${pct(m)})${m.regressed ? " **regressed**" : ""}`;
 
 const lines = [
   `## Benchmark: head vs base`,
-  '',
+  "",
   `Up to ${samples} interleaved samples per side, fresh process each; a row stops after ${SCREEN} when it is well clear of the gate, or once its ${samples}-sample verdict can only be a pass. Regression: median per-sample ratio > ${(1 + threshold).toFixed(2)} and a change above ${minMs} ms / ${minAllocMB} MB.`,
-  '',
-  '| workload | config | median time | allocated / iteration | heap after GC | peak RSS | samples |',
-  '| --- | --- | --- | --- | --- | --- | --- |',
+  "",
+  "| workload | config | median time | allocated / iteration | heap after GC | peak RSS | samples |",
+  "| --- | --- | --- | --- | --- | --- | --- |",
 ];
 const failures: string[] = [];
 const report: unknown[] = [];
@@ -305,7 +305,7 @@ for (const row of rows) {
   const failed = [...row.base, ...row.head].find((r) => !r.ok);
   if (failed) {
     // A workload the base checkout does not have yet is not a failure.
-    if (row.base.some((r) => !r.ok && /unknown workload/.test(r.error ?? ''))) {
+    if (row.base.some((r) => !r.ok && /unknown workload/.test(r.error ?? ""))) {
       lines.push(`| ${row.workload} | ${row.config} | new in head | | | | |`);
       continue;
     }
@@ -318,25 +318,25 @@ for (const row of rows) {
   const heap = metric(row, (r) => r.heapMB, null);
   const rss = metric(row, (r) => r.maxRssMB, null);
   for (const [name, m] of [
-    ['time', time],
-    ['allocation', alloc],
+    ["time", time],
+    ["allocation", alloc],
   ] as const) {
     if (m?.regressed) failures.push(`${row.workload} (${row.config}): ${name} ${pct(m)}`);
   }
   lines.push(
-    `| ${row.workload} | ${row.config} | ${cell(time, 'ms')} | ${cell(alloc, 'MB')} | ${cell(heap, 'MB')} | ${cell(rss, 'MB')} | ${row.head.length} |`,
+    `| ${row.workload} | ${row.config} | ${cell(time, "ms")} | ${cell(alloc, "MB")} | ${cell(heap, "MB")} | ${cell(rss, "MB")} | ${row.head.length} |`,
   );
   report.push({ workload: row.workload, config: row.config, time, alloc, heap, rss, base: row.base, head: row.head });
 }
 lines.push(
-  '',
+  "",
   failures.length
-    ? `**${failures.length} regression(s)**:\n\n${failures.map((f) => `- ${f}`).join('\n')}`
-    : 'No regressions.',
-  '',
+    ? `**${failures.length} regression(s)**:\n\n${failures.map((f) => `- ${f}`).join("\n")}`
+    : "No regressions.",
+  "",
 );
 
-const markdown = lines.join('\n');
+const markdown = lines.join("\n");
 console.log(markdown);
 if (flags.markdown) writeFileSync(flags.markdown, markdown);
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, markdown);

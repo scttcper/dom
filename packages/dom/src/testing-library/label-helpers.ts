@@ -15,12 +15,12 @@ import {
   T,
   TEXT_NODE,
   type NodeImpl,
-} from '@ctrl/dom/internal';
-import { labelMapForTree, labelsOf as ariaLabelsOf } from '@ctrl/dom/aria/internal';
-import { matchesSelector } from './selectors.ts';
-import { implOf } from './helpers.ts';
+} from "@ctrl/dom/internal";
+import { labelMapForTree, labelsOf as ariaLabelsOf } from "@ctrl/dom/aria/internal";
+import { matchesSelector } from "./selectors.ts";
+import { implOf } from "./helpers.ts";
 
-const FORM_CONTROL_TAGS = new Set(['button', 'input', 'meter', 'output', 'progress', 'select', 'textarea']);
+const FORM_CONTROL_TAGS = new Set(["button", "input", "meter", "output", "progress", "select", "textarea"]);
 
 /** Upstream excludes these node names and their descendants from a label's text. */
 function isLabelledNodeName(impl: NodeImpl): boolean {
@@ -31,7 +31,7 @@ function isLabelledNodeName(impl: NodeImpl): boolean {
 function buildIdMap(root: NodeImpl): Map<string, NodeImpl> {
   const ids = new Map<string, NodeImpl>();
   for (let n = root.first; n !== null; n = nextInTree(n, root)) {
-    if (n.type === ELEMENT_NODE && n.id !== '' && !ids.has(n.id)) ids.set(n.id, n);
+    if (n.type === ELEMENT_NODE && n.id !== "" && !ids.has(n.id)) ids.set(n.id, n);
   }
   return ids;
 }
@@ -64,7 +64,7 @@ export class LabelContext {
 
   /** `container.querySelector('[id="…"]')` */
   byIdInContainer(id: string): NodeImpl | null {
-    if (id === '') return null;
+    if (id === "") return null;
     if (this.containerIds === null) {
       const found = indexedDescendantById(this.container, id);
       if (found !== undefined) return found;
@@ -78,9 +78,9 @@ const EMPTY: NodeImpl[] = [];
 
 function getTextContent(node: NodeImpl): string {
   const first = node.first;
-  if (first === null) return '';
+  if (first === null) return "";
   if (first === node.last && first.type === TEXT_NODE) return first.data;
-  let text = '';
+  let text = "";
   for (let c: NodeImpl | null = first; c !== null; c = c.next) {
     if (c.type === TEXT_NODE) text += c.data;
     else if (c.first !== null && (c.type !== ELEMENT_NODE || !isLabelledNodeName(c))) text += getTextContent(c);
@@ -108,19 +108,19 @@ export function labelledFormControl(label: NodeImpl, selector: string): NodeImpl
     if (n.type !== ELEMENT_NODE) continue;
     // Type selectors compare the local name (HTML names are already lowercase).
     if (!FORM_CONTROL_TAGS.has(n.name)) continue;
-    if (selector === '*' || matchesSelector(n, selector)) return n;
+    if (selector === "*" || matchesSelector(n, selector)) return n;
   }
   return undefined;
 }
 
-export function getLabelsImpl(ctx: LabelContext, element: NodeImpl, selector = '*'): LabelEntry[] {
-  const ariaLabelledBy = ariaAttr(element, 'aria-labelledby');
+export function getLabelsImpl(ctx: LabelContext, element: NodeImpl, selector = "*"): LabelEntry[] {
+  const ariaLabelledBy = ariaAttr(element, "aria-labelledby");
   if (ariaLabelledBy) {
-    return ariaLabelledBy.split(' ').map((labelId) => {
+    return ariaLabelledBy.split(" ").map((labelId) => {
       const labellingElement = ctx.byIdInContainer(labelId);
       return labellingElement
         ? { content: getLabelContentImpl(labellingElement), formControl: null }
-        : { content: '', formControl: null };
+        : { content: "", formControl: null };
     });
   }
   return ctx.labelsOf(element).map((label) => ({

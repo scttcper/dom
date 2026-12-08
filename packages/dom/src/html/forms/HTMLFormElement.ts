@@ -6,30 +6,30 @@
 // elements pay for it (the wrapper returned by the constructor IS the proxy, and
 // `NodeImpl.node` points at it so every internal path hands out the same object).
 
-import { arrayIndex } from '../../collections/indexed.ts';
-import { cachedSnapshot, storeSnapshot } from '../../nodes/derived.ts';
-import { HTMLElement } from '../HTMLElement.ts';
-import { flushFaceReactions } from './face.ts';
-import type { Document } from '../../nodes/Document.ts';
-import type { Element } from '../../nodes/Element.ts';
-import type { NodeImpl } from '../../nodes/NodeImpl.ts';
-import { bool, enumerated, str, tokenList, type EnumSpec } from '../reflect.ts';
-import { reportNotImplemented, stubbedMethod } from '../../window/not-implemented.ts';
+import { arrayIndex } from "../../collections/indexed.ts";
+import { cachedSnapshot, storeSnapshot } from "../../nodes/derived.ts";
+import { HTMLElement } from "../HTMLElement.ts";
+import { flushFaceReactions } from "./face.ts";
+import type { Document } from "../../nodes/Document.ts";
+import type { Element } from "../../nodes/Element.ts";
+import type { NodeImpl } from "../../nodes/NodeImpl.ts";
+import { bool, enumerated, str, tokenList, type EnumSpec } from "../reflect.ts";
+import { reportNotImplemented, stubbedMethod } from "../../window/not-implemented.ts";
 
 /** jsdom reports form.submit() as not implemented (window/not-implemented.ts). */
-const SUBMIT_NOT_IMPLEMENTED = stubbedMethod('HTMLFormElement', 'submit');
-import { rememberName, type PastName } from './past-names.ts';
-import { reflectActionURL } from './common.ts';
-import { formControls, formOwner, type FormControlsSnapshot } from './form-associated.ts';
+const SUBMIT_NOT_IMPLEMENTED = stubbedMethod("HTMLFormElement", "submit");
+import { rememberName, type PastName } from "./past-names.ts";
+import { reflectActionURL } from "./common.ts";
+import { formControls, formOwner, type FormControlsSnapshot } from "./form-associated.ts";
 import {
   createFormControlsCollection,
   namedControl,
   namedImage,
   RadioNodeList,
   type HTMLFormControlsCollection,
-} from './collections.ts';
-import { contentAttr } from '../reflect.ts';
-import { formCheckValidity, isSubmitButton, resetForm, submitForm } from './form-submission.ts';
+} from "./collections.ts";
+import { contentAttr } from "../reflect.ts";
+import { formCheckValidity, isSubmitButton, resetForm, submitForm } from "./form-submission.ts";
 import {
   $constructingEntryList,
   $elements,
@@ -40,15 +40,15 @@ import {
   $formControlsVersion,
   $treeVersion,
   $window,
-} from '../../keys.ts';
+} from "../../keys.ts";
 
 const ENCTYPE: EnumSpec = {
-  keywords: ['application/x-www-form-urlencoded', 'multipart/form-data', 'text/plain'],
-  missing: 'application/x-www-form-urlencoded',
-  invalid: 'application/x-www-form-urlencoded',
+  keywords: ["application/x-www-form-urlencoded", "multipart/form-data", "text/plain"],
+  missing: "application/x-www-form-urlencoded",
+  invalid: "application/x-www-form-urlencoded",
 };
-const METHOD: EnumSpec = { keywords: ['get', 'post', 'dialog'], missing: 'get', invalid: 'get' };
-const AUTOCOMPLETE: EnumSpec = { keywords: ['on', 'off'], missing: 'on', invalid: 'on' };
+const METHOD: EnumSpec = { keywords: ["get", "post", "dialog"], missing: "get", invalid: "get" };
+const AUTOCOMPLETE: EnumSpec = { keywords: ["on", "off"], missing: "on", invalid: "on" };
 
 export class HTMLFormElement extends HTMLElement {
   declare [$elements]: HTMLFormControlsCollection | null;
@@ -77,7 +77,7 @@ export class HTMLFormElement extends HTMLElement {
 
   /** https://html.spec.whatwg.org/#dom-form-nameditem — element, RadioNodeList, or undefined. */
   _namedProperty(name: string): unknown {
-    if (name === '') return undefined;
+    if (name === "") return undefined;
     const form = this[$impl];
     const controls = this._controls();
     const match = namedControl(form, controls, name) ?? (controls.hasImage ? namedImage(form, name) : null);
@@ -111,11 +111,11 @@ export class HTMLFormElement extends HTMLElement {
 
   /** https://html.spec.whatwg.org/#dom-fs-action */
   get action(): string {
-    return reflectActionURL(this[$impl], 'action');
+    return reflectActionURL(this[$impl], "action");
   }
 
   set action(v: string) {
-    this.setAttribute('action', String(v));
+    this.setAttribute("action", String(v));
   }
 
   get encoding(): string {
@@ -155,7 +155,7 @@ export class HTMLFormElement extends HTMLElement {
       if (formOwner(impl) !== this[$impl]) {
         throw new DOMException(
           "Failed to execute 'requestSubmit' on 'HTMLFormElement': The specified element is not owned by this form element.",
-          'NotFoundError',
+          "NotFoundError",
         );
       }
       s = impl;
@@ -181,12 +181,12 @@ export class HTMLFormElement extends HTMLElement {
   }
 }
 
-str(HTMLFormElement, 'acceptCharset=accept-charset name rel target');
-bool(HTMLFormElement, 'noValidate=novalidate');
-enumerated(HTMLFormElement, 'enctype', ENCTYPE);
-enumerated(HTMLFormElement, 'method', METHOD);
-enumerated(HTMLFormElement, 'autocomplete', AUTOCOMPLETE);
-tokenList(HTMLFormElement, 'relList', 'rel', ['noopener', 'noreferrer', 'opener']);
+str(HTMLFormElement, "acceptCharset=accept-charset name rel target");
+bool(HTMLFormElement, "noValidate=novalidate");
+enumerated(HTMLFormElement, "enctype", ENCTYPE);
+enumerated(HTMLFormElement, "method", METHOD);
+enumerated(HTMLFormElement, "autocomplete", AUTOCOMPLETE);
+tokenList(HTMLFormElement, "relList", "rel", ["noopener", "noreferrer", "opener"]);
 
 /**
  * The indexed or named property value for `key` (https://webidl.spec.whatwg.org/#legacy-platform-object-getownproperty
@@ -211,7 +211,7 @@ const formHandler: ProxyHandler<HTMLFormElement> = {
     // through a form and by every prototype getter (`this[$impl]` with `this` the proxy), so skip
     // Reflect.get's receiver plumbing; `$impl` itself gets a monomorphic named load.
     if (key === $impl) return target[$impl];
-    if (typeof key === 'symbol') return (target as unknown as Record<symbol, unknown>)[key];
+    if (typeof key === "symbol") return (target as unknown as Record<symbol, unknown>)[key];
     // Step 1: a supported index is not subject to visibility, so it needs no chain walk at all.
     const i = arrayIndex(key);
     if (i !== -1) {
@@ -228,10 +228,10 @@ const formHandler: ProxyHandler<HTMLFormElement> = {
   },
   has(target, key) {
     if (key in target) return true;
-    return typeof key === 'string' && indexedOrNamedValue(target, key) !== undefined;
+    return typeof key === "string" && indexedOrNamedValue(target, key) !== undefined;
   },
   getOwnPropertyDescriptor(target, key) {
-    if (typeof key === 'string' && !(key in target)) {
+    if (typeof key === "string" && !(key in target)) {
       const value = indexedOrNamedValue(target, key);
       if (value !== undefined) {
         return { value, writable: false, enumerable: arrayIndex(key) !== -1, configurable: true };
@@ -243,7 +243,7 @@ const formHandler: ProxyHandler<HTMLFormElement> = {
   // ordinary [[Set]] with LegacyPlatformObjectGetOwnProperty as the own descriptor: a supported
   // index or visible name cannot be shadowed by an expando (TypeError in strict mode).
   set(target, key, value, receiver) {
-    if (typeof key === 'symbol') return Reflect.set(target, key, value, receiver);
+    if (typeof key === "symbol") return Reflect.set(target, key, value, receiver);
     if (receiver !== target[$impl].node) {
       // The form is on the receiver's prototype chain: a supported index or visible name is a
       // non-writable own descriptor, anything else is ordinary.
@@ -271,7 +271,7 @@ const formHandler: ProxyHandler<HTMLFormElement> = {
   // https://webidl.spec.whatwg.org/#legacy-platform-object-defineownproperty — step 1: no
   // indexed setter, so any array index refuses; step 2: a visible name without a named setter too.
   defineProperty(target, key, desc) {
-    if (typeof key === 'string') {
+    if (typeof key === "string") {
       if (arrayIndex(key) !== -1) return false;
       if (!(key in target) && target._namedProperty(key) !== undefined) return false;
     }
@@ -280,7 +280,7 @@ const formHandler: ProxyHandler<HTMLFormElement> = {
   // https://webidl.spec.whatwg.org/#legacy-platform-object-delete — no deleters: a supported
   // index (step 1) or visible name (step 2) cannot be deleted.
   deleteProperty(target, key) {
-    if (typeof key === 'string' && !(key in target) && indexedOrNamedValue(target, key) !== undefined) return false;
+    if (typeof key === "string" && !(key in target) && indexedOrNamedValue(target, key) !== undefined) return false;
     return Reflect.deleteProperty(target, key);
   },
   // https://webidl.spec.whatwg.org/#legacy-platform-object-ownpropertykeys — indices, visible
@@ -297,9 +297,9 @@ const formHandler: ProxyHandler<HTMLFormElement> = {
     for (let i = 0; i < controls.length; i++) {
       keys.push(String(i));
       const control = controls[i];
-      if (control.id !== '') names.add(control.id);
-      const name = contentAttr(control, 'name');
-      if (name !== null && name !== '') names.add(name);
+      if (control.id !== "") names.add(control.id);
+      const name = contentAttr(control, "name");
+      if (name !== null && name !== "") names.add(name);
     }
     if (past !== null) {
       for (const [name, binding] of past) {

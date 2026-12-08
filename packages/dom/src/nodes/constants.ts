@@ -21,12 +21,12 @@ export const DOCUMENT_POSITION_CONTAINED_BY = 0x10;
 export const DOCUMENT_POSITION_IMPLEMENTATION_SPECIFIC = 0x20;
 
 // Namespaces — https://infra.spec.whatwg.org/#namespaces
-export const HTML_NS = 'http://www.w3.org/1999/xhtml';
-export const SVG_NS = 'http://www.w3.org/2000/svg';
-export const MATHML_NS = 'http://www.w3.org/1998/Math/MathML';
-export const XLINK_NS = 'http://www.w3.org/1999/xlink';
-export const XML_NS = 'http://www.w3.org/XML/1998/namespace';
-export const XMLNS_NS = 'http://www.w3.org/2000/xmlns/';
+export const HTML_NS = "http://www.w3.org/1999/xhtml";
+export const SVG_NS = "http://www.w3.org/2000/svg";
+export const MATHML_NS = "http://www.w3.org/1998/Math/MathML";
+export const XLINK_NS = "http://www.w3.org/1999/xlink";
+export const XML_NS = "http://www.w3.org/XML/1998/namespace";
+export const XMLNS_NS = "http://www.w3.org/2000/xmlns/";
 
 // NodeImpl.flags bits. Subsystems may claim new bits here (keep this the single registry).
 /** Node is connected (its shadow-including root is a document). Maintained by insert/remove. */

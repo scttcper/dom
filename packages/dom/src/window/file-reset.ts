@@ -20,11 +20,11 @@
 // theirs once per module instance), properties tests or libraries put on these objects, and
 // patches to interface prototypes.
 
-import type { Element } from '../nodes/Element.ts';
-import { clearActiveClockTimers } from './clock.ts';
-import { currentWindowOrNull } from './current.ts';
-import type { Window } from './Window.ts';
-import { $cookieJar, $entries, $index } from '../keys.ts';
+import type { Element } from "../nodes/Element.ts";
+import { clearActiveClockTimers } from "./clock.ts";
+import { currentWindowOrNull } from "./current.ts";
+import type { Window } from "./Window.ts";
+import { $cookieJar, $entries, $index } from "../keys.ts";
 
 /**
  * What a testing library does around tests, for a runner hook to call. A library registers these

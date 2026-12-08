@@ -5,8 +5,8 @@
 // keep this package's import graph flat). CSS strings (toHaveStyle('...')) are parsed by
 // css-parse.ts, a port of the @adobe/css-tools grammar upstream parses them with.
 
-import { CSSParseError, parseDeclarations } from './css-parse.ts';
-import { $impl, $window, DOCUMENT_NODE, ELEMENT_NODE, HTML_NS, SVG_NS, type NodeImpl } from '@ctrl/dom/internal';
+import { CSSParseError, parseDeclarations } from "./css-parse.ts";
+import { $impl, $window, DOCUMENT_NODE, ELEMENT_NODE, HTML_NS, SVG_NS, type NodeImpl } from "@ctrl/dom/internal";
 
 /** The `this` of an expect matcher (jest's MatcherContext / vitest's MatcherState). */
 export interface MatcherContext {
@@ -42,31 +42,31 @@ class GenericTypeError extends Error {
     if (Error.captureStackTrace) {
       Error.captureStackTrace(this, matcherFn);
     }
-    let withType = '';
+    let withType = "";
     try {
-      withType = context.utils.printWithType('Received', received, context.utils.printReceived);
+      withType = context.utils.printWithType("Received", received, context.utils.printReceived);
     } catch {
       // Can throw for Document:
       // https://github.com/jsdom/jsdom/issues/2304
     }
     this.message = [
-      context.utils.matcherHint(`${context.isNot ? '.not' : ''}.${matcherFn.name}`, 'received', ''),
-      '',
-      `${context.utils.RECEIVED_COLOR('received')} value must ${expectedString}.`,
+      context.utils.matcherHint(`${context.isNot ? ".not" : ""}.${matcherFn.name}`, "received", ""),
+      "",
+      `${context.utils.RECEIVED_COLOR("received")} value must ${expectedString}.`,
       withType,
-    ].join('\n');
+    ].join("\n");
   }
 }
 
 export class HtmlElementTypeError extends GenericTypeError {
   constructor(received: unknown, matcherFn: MatcherFn, context: MatcherContext) {
-    super('be an HTMLElement or an SVGElement', received, matcherFn, context);
+    super("be an HTMLElement or an SVGElement", received, matcherFn, context);
   }
 }
 
 export class NodeTypeError extends GenericTypeError {
   constructor(received: unknown, matcherFn: MatcherFn, context: MatcherContext) {
-    super('be a Node', received, matcherFn, context);
+    super("be a Node", received, matcherFn, context);
   }
 }
 
@@ -128,10 +128,10 @@ class InvalidCSSError extends Error {
     }
     this.message = [
       received.message,
-      '',
+      "",
       context.utils.RECEIVED_COLOR(`Failing css:`),
       context.utils.RECEIVED_COLOR(`${received.css}`),
-    ].join('\n');
+    ].join("\n");
   }
 }
 
@@ -152,7 +152,7 @@ export function parseCSS(css: unknown, matcherFn: MatcherFn, context: MatcherCon
 }
 
 function display(context: MatcherContext, value: unknown): string {
-  return typeof value === 'string' ? value : context.utils.stringify(value);
+  return typeof value === "string" ? value : context.utils.stringify(value);
 }
 
 export function getMessage(
@@ -167,7 +167,7 @@ export function getMessage(
     `${matcher}\n`,
     `${expectedLabel}:\n${context.utils.EXPECTED_COLOR(redent(display(context, expectedValue), 2))}`,
     `${receivedLabel}:\n${context.utils.RECEIVED_COLOR(redent(display(context, receivedValue), 2))}`,
-  ].join('\n');
+  ].join("\n");
 }
 
 export function matches(textToMatch: string, matcher: unknown): boolean {
@@ -200,11 +200,11 @@ function isWsCode(c: number): boolean {
 
 export function normalize(text: string): string {
   const len = text.length;
-  if (len === 0) return '';
+  if (len === 0) return "";
   const c0 = text.charCodeAt(0);
-  if ((c0 <= 0x20 || c0 >= 0xa0) && isWsCode(c0)) return text.replace(/\s+/g, ' ').trim();
+  if ((c0 <= 0x20 || c0 >= 0xa0) && isWsCode(c0)) return text.replace(/\s+/g, " ").trim();
   const cl = text.charCodeAt(len - 1);
-  if ((cl <= 0x20 || cl >= 0xa0) && isWsCode(cl)) return text.replace(/\s+/g, ' ').trim();
+  if ((cl <= 0x20 || cl >= 0xa0) && isWsCode(cl)) return text.replace(/\s+/g, " ").trim();
   let prevSpace = false;
   for (let i = 1; i < len - 1; i++) {
     const c = text.charCodeAt(i);
@@ -213,10 +213,10 @@ export function normalize(text: string): string {
       continue;
     }
     if (c === 0x20) {
-      if (prevSpace) return text.replace(/\s+/g, ' ').trim();
+      if (prevSpace) return text.replace(/\s+/g, " ").trim();
       prevSpace = true;
     } else if (isWsCode(c)) {
-      return text.replace(/\s+/g, ' ').trim();
+      return text.replace(/\s+/g, " ").trim();
     } else {
       prevSpace = false;
     }
@@ -243,21 +243,21 @@ function getSelectValue({ multiple, options }: { multiple: boolean; options: Arr
 
 function getInputValue(inputElement: DOMNode): unknown {
   switch (inputElement.type) {
-    case 'number':
-      return inputElement.value === '' ? null : Number(inputElement.value);
-    case 'checkbox':
+    case "number":
+      return inputElement.value === "" ? null : Number(inputElement.value);
+    case "checkbox":
       return inputElement.checked;
     default:
       return inputElement.value;
   }
 }
 
-const rolesSupportingValues = ['meter', 'progressbar', 'slider', 'spinbutton'];
+const rolesSupportingValues = ["meter", "progressbar", "slider", "spinbutton"];
 function getAccessibleValue(element: DOMNode): number | undefined {
-  if (!rolesSupportingValues.includes(element.getAttribute('role'))) {
+  if (!rolesSupportingValues.includes(element.getAttribute("role"))) {
     return undefined;
   }
-  return Number(element.getAttribute('aria-valuenow'));
+  return Number(element.getAttribute("aria-valuenow"));
 }
 
 export function getSingleElementValue(element: DOMNode): unknown {
@@ -266,9 +266,9 @@ export function getSingleElementValue(element: DOMNode): unknown {
   }
 
   switch (element.tagName.toLowerCase()) {
-    case 'input':
+    case "input":
       return getInputValue(element);
-    case 'select':
+    case "select":
       return getSelectValue(element);
     default: {
       return element.value ?? getAccessibleValue(element);
@@ -276,9 +276,9 @@ export function getSingleElementValue(element: DOMNode): unknown {
   }
 }
 
-export function toSentence(array: string[], { wordConnector = ', ', lastWordConnector = ' and ' } = {}): string {
+export function toSentence(array: string[], { wordConnector = ", ", lastWordConnector = " and " } = {}): string {
   return [array.slice(0, -1).join(wordConnector), array[array.length - 1]].join(
-    array.length > 1 ? lastWordConnector : '',
+    array.length > 1 ? lastWordConnector : "",
   );
 }
 
@@ -303,9 +303,9 @@ export function redent(string: string, count: number): string {
   if (match) {
     indent = match.reduce((r, a) => Math.min(r, a.length), Infinity);
   }
-  const stripped = indent > 0 ? string.replace(new RegExp(`^[ \\t]{${indent}}`, 'gm'), '') : string;
+  const stripped = indent > 0 ? string.replace(new RegExp(`^[ \\t]{${indent}}`, "gm"), "") : string;
   if (count === 0) return stripped;
-  return stripped.replace(/^(?!\s*$)/gm, ' '.repeat(count));
+  return stripped.replace(/^(?!\s*$)/gm, " ".repeat(count));
 }
 
 // picocolors@1.1.1 `red` (ISC, Oleksii Raspopov, Kostiantyn Denysov, Anton Verinov; NOTICE): same
@@ -313,21 +313,21 @@ export function redent(string: string, count: number): string {
 const env = process.env;
 const argv = process.argv;
 const isColorSupported =
-  !(!!env.NO_COLOR || argv.includes('--no-color')) &&
+  !(!!env.NO_COLOR || argv.includes("--no-color")) &&
   (!!env.FORCE_COLOR ||
-    argv.includes('--color') ||
-    process.platform === 'win32' ||
-    (process.stdout?.isTTY && env.TERM !== 'dumb') ||
+    argv.includes("--color") ||
+    process.platform === "win32" ||
+    (process.stdout?.isTTY && env.TERM !== "dumb") ||
     !!env.CI);
 
 export function picoRed(input: string): string {
   if (!isColorSupported) return String(input);
-  const open = '\x1b[31m';
-  const close = '\x1b[39m';
-  const string = '' + input;
+  const open = "\x1b[31m";
+  const close = "\x1b[39m";
+  const string = "" + input;
   let index = string.indexOf(close, open.length);
   if (index === -1) return open + string + close;
-  let result = '';
+  let result = "";
   let cursor = 0;
   do {
     result += string.substring(cursor, index) + open;

@@ -15,9 +15,9 @@
  * window's compat profile (src/window/compat.ts) decides which APIs beyond jsdom's are installed;
  * tests/compat/test/surface/ checks each profile against the real jsdom.
  */
-import { execFileSync } from 'node:child_process';
-import { constants as vmConstants, createContext, runInContext } from 'node:vm';
-import { afterEach, describe, expect, test, vi } from 'vitest';
+import { execFileSync } from "node:child_process";
+import { constants as vmConstants, createContext, runInContext } from "node:vm";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import {
   createWindow,
   currentWindowOrNull,
@@ -27,7 +27,7 @@ import {
   Node as CtrlDomNode,
   FormData as CtrlDomFormData,
   type Window,
-} from '@ctrl/dom';
+} from "@ctrl/dom";
 
 type G = Record<string, unknown>;
 
@@ -51,10 +51,10 @@ function installOn(
   return { target, window, uninstall };
 }
 
-describe('WindowProxy self references — https://html.spec.whatwg.org/#dom-window', () => {
-  test('window, self, frames, parent and top are the host global', () => {
+describe("WindowProxy self references — https://html.spec.whatwg.org/#dom-window", () => {
+  test("window, self, frames, parent and top are the host global", () => {
     const { target } = installOn();
-    for (const key of ['window', 'self', 'frames', 'parent', 'top']) expect(target[key]).toBe(target);
+    for (const key of ["window", "self", "frames", "parent", "top"]) expect(target[key]).toBe(target);
   });
 
   test("document is the window's document and defaultView is the host global", () => {
@@ -64,94 +64,94 @@ describe('WindowProxy self references — https://html.spec.whatwg.org/#dom-wind
   });
 });
 
-describe('events at the window expose the WindowProxy — https://dom.spec.whatwg.org/#concept-event-dispatch', () => {
+describe("events at the window expose the WindowProxy — https://dom.spec.whatwg.org/#concept-event-dispatch", () => {
   type Listen = (type: string, fn: (this: unknown, e: Event) => void, capture?: boolean) => void;
 
-  test('an event dispatched at the window has the host global as target, currentTarget, this and composedPath()', () => {
+  test("an event dispatched at the window has the host global as target, currentTarget, this and composedPath()", () => {
     const { target } = installOn();
     const seen: unknown[][] = [];
-    (target.addEventListener as Listen)('focus', function (this: unknown, e: Event) {
+    (target.addEventListener as Listen)("focus", function (this: unknown, e: Event) {
       seen.push([e.target, e.currentTarget, this, e.composedPath()]);
     });
-    (target.dispatchEvent as (e: Event) => boolean)(new (target.Event as typeof Event)('focus'));
+    (target.dispatchEvent as (e: Event) => boolean)(new (target.Event as typeof Event)("focus"));
     expect(seen).toEqual([[target, target, target, [target]]]);
   });
 
-  test('an event bubbling from the document reaches the window with currentTarget/this as the host global', () => {
+  test("an event bubbling from the document reaches the window with currentTarget/this as the host global", () => {
     const { target, window } = installOn();
     const seen: unknown[][] = [];
-    (target.addEventListener as Listen)('click', function (this: unknown, e: Event) {
+    (target.addEventListener as Listen)("click", function (this: unknown, e: Event) {
       seen.push([e.target, e.currentTarget, this, e.composedPath().at(-1), e.eventPhase]);
     });
-    window.document.body!.dispatchEvent(new CtrlDomEvent('click', { bubbles: true }));
+    window.document.body!.dispatchEvent(new CtrlDomEvent("click", { bubbles: true }));
     expect(seen).toEqual([[window.document.body, target, target, target, CtrlDomEvent.BUBBLING_PHASE]]);
   });
 
-  test('once listeners and on* handlers still work on the window', () => {
+  test("once listeners and on* handlers still work on the window", () => {
     const { target } = installOn();
     const calls: unknown[] = [];
-    (target.addEventListener as (type: string, fn: () => void, o: object) => void)('resize', () => calls.push('once'), {
+    (target.addEventListener as (type: string, fn: () => void, o: object) => void)("resize", () => calls.push("once"), {
       once: true,
     });
     target.onresize = function (this: unknown) {
-      calls.push(this === target ? 'handler' : 'handler (wrong this)');
+      calls.push(this === target ? "handler" : "handler (wrong this)");
     };
-    const fire = () => (target.dispatchEvent as (e: Event) => boolean)(new (target.Event as typeof Event)('resize'));
+    const fire = () => (target.dispatchEvent as (e: Event) => boolean)(new (target.Event as typeof Event)("resize"));
     fire();
     fire();
-    expect(calls).toEqual(['once', 'handler', 'handler']);
+    expect(calls).toEqual(["once", "handler", "handler"]);
   });
 
-  test('without installGlobals the Window itself is the target', () => {
+  test("without installGlobals the Window itself is the target", () => {
     const window = createWindow();
     let got: unknown = null;
-    window.addEventListener('focus', (e) => (got = e.target));
-    window.dispatchEvent(new CtrlDomEvent('focus'));
+    window.addEventListener("focus", (e) => (got = e.target));
+    window.dispatchEvent(new CtrlDomEvent("focus"));
     expect(got).toBe(window);
     window.close();
   });
 });
 
-describe('interface objects — https://webidl.spec.whatwg.org/#es-interfaces', () => {
-  test('DOM interfaces are installed as non-enumerable data properties', () => {
+describe("interface objects — https://webidl.spec.whatwg.org/#es-interfaces", () => {
+  test("DOM interfaces are installed as non-enumerable data properties", () => {
     const { target } = installOn();
     expect(target.Node).toBe(CtrlDomNode);
     expect(target.EventTarget).toBe(CtrlDomEventTarget);
     for (const name of [
-      'Element',
-      'HTMLElement',
-      'Document',
-      'Text',
-      'Event',
-      'CustomEvent',
-      'Storage',
-      'Location',
-      'History',
-      'DOMRect',
-      'IntersectionObserver',
-      'FileReader',
-      'FileList',
-      'DOMParser',
-      'XMLSerializer',
-      'MessageEvent',
+      "Element",
+      "HTMLElement",
+      "Document",
+      "Text",
+      "Event",
+      "CustomEvent",
+      "Storage",
+      "Location",
+      "History",
+      "DOMRect",
+      "IntersectionObserver",
+      "FileReader",
+      "FileList",
+      "DOMParser",
+      "XMLSerializer",
+      "MessageEvent",
     ]) {
-      expect(typeof target[name], name).toBe('function');
+      expect(typeof target[name], name).toBe("function");
     }
-    const d = Object.getOwnPropertyDescriptor(target, 'Node')!;
+    const d = Object.getOwnPropertyDescriptor(target, "Node")!;
     expect(d.enumerable).toBe(false);
     expect(d.writable).toBe(true);
   });
 
-  test('namespace and legacy callback interface objects are exposed (https://webidl.spec.whatwg.org/#legacy-callback-interface-object)', () => {
+  test("namespace and legacy callback interface objects are exposed (https://webidl.spec.whatwg.org/#legacy-callback-interface-object)", () => {
     const { target } = installOn();
     const NodeFilter = target.NodeFilter as Record<string, number>;
     expect(NodeFilter.SHOW_TEXT).toBe(4);
     expect(NodeFilter.FILTER_ACCEPT).toBe(1);
-    expect(typeof (target.CSS as { escape: unknown }).escape).toBe('function');
+    expect(typeof (target.CSS as { escape: unknown }).escape).toBe("function");
     expect((createWindow() as unknown as G).NodeFilter).toBe(NodeFilter);
   });
 
-  test('interface objects are shared module-level classes on every window', () => {
+  test("interface objects are shared module-level classes on every window", () => {
     const a = createWindow() as unknown as G;
     const b = createWindow() as unknown as G;
     expect(a.HTMLElement).toBe(b.HTMLElement);
@@ -159,14 +159,14 @@ describe('interface objects — https://webidl.spec.whatwg.org/#es-interfaces', 
   });
 });
 
-describe('installing on globalThis', () => {
+describe("installing on globalThis", () => {
   test("replaces Node's DOM-ish globals and restores them, keeping Node's platform APIs", () => {
     const g = globalThis as unknown as G;
     const before = {
-      Event: Object.getOwnPropertyDescriptor(g, 'Event'),
-      EventTarget: Object.getOwnPropertyDescriptor(g, 'EventTarget'),
-      navigator: Object.getOwnPropertyDescriptor(g, 'navigator'),
-      localStorage: Object.getOwnPropertyDescriptor(g, 'localStorage'),
+      Event: Object.getOwnPropertyDescriptor(g, "Event"),
+      EventTarget: Object.getOwnPropertyDescriptor(g, "EventTarget"),
+      navigator: Object.getOwnPropertyDescriptor(g, "navigator"),
+      localStorage: Object.getOwnPropertyDescriptor(g, "localStorage"),
       DOMException: g.DOMException,
       setTimeout: g.setTimeout,
       URL: g.URL,
@@ -197,14 +197,14 @@ describe('installing on globalThis', () => {
     }
     expect(g.window).toBeUndefined();
     expect(g.document).toBeUndefined();
-    expect(Object.getOwnPropertyDescriptor(g, 'Event')).toEqual(before.Event);
-    expect(Object.getOwnPropertyDescriptor(g, 'EventTarget')).toEqual(before.EventTarget);
-    expect(Object.getOwnPropertyDescriptor(g, 'navigator')).toEqual(before.navigator);
-    expect(Object.getOwnPropertyDescriptor(g, 'localStorage')).toEqual(before.localStorage);
+    expect(Object.getOwnPropertyDescriptor(g, "Event")).toEqual(before.Event);
+    expect(Object.getOwnPropertyDescriptor(g, "EventTarget")).toEqual(before.EventTarget);
+    expect(Object.getOwnPropertyDescriptor(g, "navigator")).toEqual(before.navigator);
+    expect(Object.getOwnPropertyDescriptor(g, "localStorage")).toEqual(before.localStorage);
     expect(g.FormData).toBe(before.FormData);
   });
 
-  test('uninstall is idempotent and restores the previously current window', () => {
+  test("uninstall is idempotent and restores the previously current window", () => {
     const first = createWindow();
     const second = createWindow();
     expect(currentWindowOrNull()).toBe(second);
@@ -216,14 +216,14 @@ describe('installing on globalThis', () => {
   });
 });
 
-describe('methods — https://html.spec.whatwg.org/#the-window-object', () => {
-  test('methods are bound to the window', () => {
-    const { target, window } = installOn({}, createWindow({ compat: 'modern' }));
+describe("methods — https://html.spec.whatwg.org/#the-window-object", () => {
+  test("methods are bound to the window", () => {
+    const { target, window } = installOn({}, createWindow({ compat: "modern" }));
     const spy = vi.fn();
-    (target.addEventListener as (t: string, l: () => void) => void)('custom', spy);
-    window.dispatchEvent(new (target.Event as new (t: string) => never)('custom'));
+    (target.addEventListener as (t: string, l: () => void) => void)("custom", spy);
+    window.dispatchEvent(new (target.Event as new (t: string) => never)("custom"));
     expect(spy).toHaveBeenCalledTimes(1);
-    const mql = (target.matchMedia as (q: string) => { matches: boolean })('(min-width: 1px)');
+    const mql = (target.matchMedia as (q: string) => { matches: boolean })("(min-width: 1px)");
     expect(mql.matches).toBe(true);
   });
 
@@ -233,7 +233,7 @@ describe('methods — https://html.spec.whatwg.org/#the-window-object', () => {
     const uninstall = installGlobals(window, g);
     try {
       const installed = g.requestAnimationFrame;
-      const d = Object.getOwnPropertyDescriptor(g, 'requestAnimationFrame')!;
+      const d = Object.getOwnPropertyDescriptor(g, "requestAnimationFrame")!;
       expect(d.writable).toBe(true);
       expect(d.configurable).toBe(true);
       // What @sinonjs/fake-timers does: assign a replacement, later assign the original back.
@@ -241,7 +241,7 @@ describe('methods — https://html.spec.whatwg.org/#the-window-object', () => {
       g.requestAnimationFrame = fake;
       expect(g.requestAnimationFrame).toBe(fake);
       g.requestAnimationFrame = installed;
-      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
       const spy = vi.fn();
       (g.requestAnimationFrame as (cb: () => void) => number)(spy);
       vi.advanceTimersByTime(15);
@@ -256,28 +256,28 @@ describe('methods — https://html.spec.whatwg.org/#the-window-object', () => {
   });
 });
 
-describe('attributes — https://drafts.csswg.org/cssom-view/#extensions-to-the-window-interface', () => {
-  test('innerWidth assignments reach the window (and matchMedia)', () => {
-    const { target, window } = installOn({}, createWindow({ compat: 'modern' }));
+describe("attributes — https://drafts.csswg.org/cssom-view/#extensions-to-the-window-interface", () => {
+  test("innerWidth assignments reach the window (and matchMedia)", () => {
+    const { target, window } = installOn({}, createWindow({ compat: "modern" }));
     target.innerWidth = 500;
     expect(window.innerWidth).toBe(500);
-    expect((target.matchMedia as (q: string) => { matches: boolean })('(max-width: 600px)').matches).toBe(true);
+    expect((target.matchMedia as (q: string) => { matches: boolean })("(max-width: 600px)").matches).toBe(true);
   });
 
-  test('read-only attributes are replaceable on the global', () => {
+  test("read-only attributes are replaceable on the global", () => {
     const { target, window } = installOn();
     target.outerWidth = 1;
     expect(target.outerWidth).toBe(1);
     expect(window.outerWidth).toBe(1024);
   });
 
-  test('location assignment navigates', () => {
+  test("location assignment navigates", () => {
     const { target, window } = installOn();
-    target.location = '/next';
-    expect(window.location.pathname).toBe('/next');
+    target.location = "/next";
+    expect(window.location.pathname).toBe("/next");
   });
 
-  test('event handler attributes forward', () => {
+  test("event handler attributes forward", () => {
     const { target, window } = installOn();
     const handler = vi.fn();
     target.onresize = handler;
@@ -286,9 +286,9 @@ describe('attributes — https://drafts.csswg.org/cssom-view/#extensions-to-the-
     expect(handler).toHaveBeenCalledTimes(1);
   });
 
-  test('window.event is undefined outside dispatch', () => {
+  test("window.event is undefined outside dispatch", () => {
     const { target } = installOn();
-    expect('event' in target).toBe(true);
+    expect("event" in target).toBe(true);
     expect(target.event).toBeUndefined();
   });
 });
@@ -299,9 +299,9 @@ type Target = Record<PropertyKey, unknown>;
 // here), the inner global of a contextified vm context (its accessors run with the sandbox object
 // as `this`), and the global of a DONT_CONTEXTIFY context (@ctrl/dom-jest-environment, Vitest VM pools).
 const TARGET_KINDS: Array<[string, () => Target]> = [
-  ['plain objects', () => ({})],
-  ['the inner globalThis of contextified vm contexts', () => runInContext('globalThis', createContext({})) as Target],
-  ['DONT_CONTEXTIFY vm contexts', () => createContext(vmConstants.DONT_CONTEXTIFY) as unknown as Target],
+  ["plain objects", () => ({})],
+  ["the inner globalThis of contextified vm contexts", () => runInContext("globalThis", createContext({})) as Target],
+  ["DONT_CONTEXTIFY vm contexts", () => createContext(vmConstants.DONT_CONTEXTIFY) as unknown as Target],
 ];
 
 /** Window A on one target, then window B on another, both installed at once. */
@@ -311,8 +311,8 @@ function installTwo(
 ): { a: Window; b: Window; targetA: Target; targetB: Target; uninstallA: () => void; uninstallB: () => void } {
   const a = createWindow();
   const b = createWindow();
-  Object.assign(a, { innerWidth: 320, name: 'a' });
-  Object.assign(b, { innerWidth: 1440, name: 'b' });
+  Object.assign(a, { innerWidth: 320, name: "a" });
+  Object.assign(b, { innerWidth: 1440, name: "b" });
   const targetA = makeTarget();
   const targetB = makeTarget();
   const uninstallA = installGlobals(a, targetA);
@@ -335,14 +335,14 @@ describe("window attributes on the global belong to their installation's window 
     ([, makeTarget], { onTestFinished }) => {
       const { targetA, targetB } = installTwo(makeTarget, onTestFinished);
       expect(receivers(targetA).map((r) => [r.innerWidth, r.name])).toEqual([
-        [320, 'a'],
-        [320, 'a'],
-        [320, 'a'],
+        [320, "a"],
+        [320, "a"],
+        [320, "a"],
       ]);
       expect(receivers(targetB).map((r) => [r.innerWidth, r.name])).toEqual([
-        [1440, 'b'],
-        [1440, 'b'],
-        [1440, 'b'],
+        [1440, "b"],
+        [1440, "b"],
+        [1440, "b"],
       ]);
     },
   );
@@ -352,7 +352,7 @@ describe("window attributes on the global belong to their installation's window 
   // without @ctrl/dom: Node's vm, so only the global itself is assigned through there.
   test.for<[string, () => Target, (global: Target) => Target[], Array<[number, number]>]>([
     [
-      'plain objects',
+      "plain objects",
       TARGET_KINDS[0][1],
       receivers,
       [
@@ -361,9 +361,9 @@ describe("window attributes on the global belong to their installation's window 
         [502, 1440],
       ],
     ],
-    ['the inner globalThis of contextified vm contexts', TARGET_KINDS[1][1], (global) => [global], [[500, 1440]]],
+    ["the inner globalThis of contextified vm contexts", TARGET_KINDS[1][1], (global) => [global], [[500, 1440]]],
     [
-      'DONT_CONTEXTIFY vm contexts',
+      "DONT_CONTEXTIFY vm contexts",
       TARGET_KINDS[2][1],
       receivers,
       [
@@ -385,10 +385,10 @@ describe("window attributes on the global belong to their installation's window 
   );
 
   test.for(TARGET_KINDS)(
-    'on %s, a getter captured from an installation still reads its own window after both are uninstalled',
+    "on %s, a getter captured from an installation still reads its own window after both are uninstalled",
     ([, makeTarget], { onTestFinished }) => {
       const { targetA, uninstallA, uninstallB } = installTwo(makeTarget, onTestFinished);
-      const get = Object.getOwnPropertyDescriptor(targetA, 'innerWidth')!.get!;
+      const get = Object.getOwnPropertyDescriptor(targetA, "innerWidth")!.get!;
       uninstallB();
       uninstallA();
       expect([get.call(targetA), get.call(undefined)]).toEqual([320, 320]);
@@ -399,8 +399,8 @@ describe("window attributes on the global belong to their installation's window 
     onTestFinished,
   }) => {
     const { targetA, targetB } = installTwo(() => ({}), onTestFinished);
-    const getA = Object.getOwnPropertyDescriptor(targetA, 'onresize')!.get! as { saved?: unknown };
-    const getB = Object.getOwnPropertyDescriptor(targetB, 'onresize')!.get! as { saved?: unknown };
+    const getA = Object.getOwnPropertyDescriptor(targetA, "onresize")!.get! as { saved?: unknown };
+    const getB = Object.getOwnPropertyDescriptor(targetB, "onresize")!.get! as { saved?: unknown };
     getA.saved = targetA;
     expect(getB).not.toBe(getA);
     expect(getB.saved).toBeUndefined();
@@ -410,20 +410,20 @@ describe("window attributes on the global belong to their installation's window 
   // https://webidl.spec.whatwg.org/#Replaceable) follows the window being installed, own properties included.
   test.each<[string, string, PropertyDescriptor, unknown, [unknown, unknown]]>([
     [
-      'an own writable screen on the window receives the assignment',
-      'screen',
-      { value: 'own', writable: true, enumerable: true, configurable: true },
+      "an own writable screen on the window receives the assignment",
+      "screen",
+      { value: "own", writable: true, enumerable: true, configurable: true },
       42,
       [42, 42],
     ],
     [
       "an own getter-only innerWidth on the window makes the assignment replace the global's property",
-      'innerWidth',
+      "innerWidth",
       { get: () => 1, enumerable: true, configurable: true },
       5,
       [1, 5],
     ],
-  ])('%s ([window value, global value] after assigning through the global)', (_label, key, own, value, expected) => {
+  ])("%s ([window value, global value] after assigning through the global)", (_label, key, own, value, expected) => {
     const window = createWindow();
     Object.defineProperty(window, key, own);
     const { target } = installOn({}, window);
@@ -432,10 +432,10 @@ describe("window attributes on the global belong to their installation's window 
   });
 });
 
-describe('uninstall() restores the target as it was before installGlobals', () => {
-  test('a key defined twice in one installation (a `name` getter on Window.prototype) is put back to its state before the first definition', () => {
+describe("uninstall() restores the target as it was before installGlobals", () => {
+  test("a key defined twice in one installation (a `name` getter on Window.prototype) is put back to its state before the first definition", () => {
     // Window.prototype's attributes are collected once per process, at the first installGlobals.
-    const domUrl = new URL('../../src/index.ts', import.meta.url).href;
+    const domUrl = new URL("../../src/index.ts", import.meta.url).href;
     const script = `
       import assert from "node:assert/strict";
       const { createWindow, installGlobals, Window } = await import(${JSON.stringify(domUrl)});
@@ -445,93 +445,93 @@ describe('uninstall() restores the target as it was before installGlobals', () =
       installGlobals(window, target)();
       assert.deepEqual(Reflect.ownKeys(target), []);
     `;
-    execFileSync(process.execPath, ['--input-type=module', '-e', script], { timeout: 10_000 });
+    execFileSync(process.execPath, ["--input-type=module", "-e", script], { timeout: 10_000 });
   });
 
   test("an installed key made non-configurable by the test leaves every other key and the profile's prototype members restored", () => {
     const hostEvent = function Event() {};
-    const window = createWindow({ compat: 'modern' });
+    const window = createWindow({ compat: "modern" });
     const target: G = { Event: hostEvent };
     const uninstall = installGlobals(window, target);
     const prototype = (target.HTMLElement as { prototype: object }).prototype;
-    expect('inert' in prototype).toBe(true);
-    Object.defineProperty(target, 'name', { configurable: false });
+    expect("inert" in prototype).toBe(true);
+    Object.defineProperty(target, "name", { configurable: false });
     uninstall();
     window.close();
     expect(target.Event).toBe(hostEvent);
-    expect(Reflect.ownKeys(target)).toEqual(['Event', 'name']);
-    expect('inert' in prototype).toBe(false);
+    expect(Reflect.ownKeys(target)).toEqual(["Event", "name"]);
+    expect("inert" in prototype).toBe(false);
   });
 });
 
-describe('window creation cost', () => {
-  test('creating a window allocates no per-window interface objects', () => {
+describe("window creation cost", () => {
+  test("creating a window allocates no per-window interface objects", () => {
     const a = createWindow() as unknown as G;
-    expect(Object.hasOwn(a, 'HTMLElement')).toBe(false);
-    expect(Object.hasOwn(a, 'location')).toBe(false);
+    expect(Object.hasOwn(a, "HTMLElement")).toBe(false);
+    expect(Object.hasOwn(a, "location")).toBe(false);
   });
 });
 
-describe('compat profiles — src/window/compat.ts (jsdom parity, docs/deviations.md)', () => {
-  test('jsdom-30 (the default) leaves out matchMedia, MediaQueryList, ResizeObserver and the inert IDL attribute', () => {
+describe("compat profiles — src/window/compat.ts (jsdom parity, docs/deviations.md)", () => {
+  test("jsdom-30 (the default) leaves out matchMedia, MediaQueryList, ResizeObserver and the inert IDL attribute", () => {
     const { target } = installOn();
-    for (const name of ['matchMedia', 'MediaQueryList', 'MediaQueryListEvent', 'ResizeObserver', 'visualViewport'])
+    for (const name of ["matchMedia", "MediaQueryList", "MediaQueryListEvent", "ResizeObserver", "visualViewport"])
       expect(name in target, name).toBe(false);
-    expect(typeof target.PointerEvent).toBe('function');
-    expect('onpointerdown' in target).toBe(true);
-    expect('inert' in (target.HTMLElement as { prototype: object }).prototype).toBe(false);
+    expect(typeof target.PointerEvent).toBe("function");
+    expect("onpointerdown" in target).toBe(true);
+    expect("inert" in (target.HTMLElement as { prototype: object }).prototype).toBe(false);
   });
 
-  test('modern installs everything, and uninstall() takes the modern-only members off the shared prototypes again', () => {
-    const { target, window, uninstall } = installOn({}, createWindow({ compat: 'modern' }));
-    for (const name of ['matchMedia', 'MediaQueryList', 'ResizeObserver', 'visualViewport', 'PointerEvent'])
+  test("modern installs everything, and uninstall() takes the modern-only members off the shared prototypes again", () => {
+    const { target, window, uninstall } = installOn({}, createWindow({ compat: "modern" }));
+    for (const name of ["matchMedia", "MediaQueryList", "ResizeObserver", "visualViewport", "PointerEvent"])
       expect(name in target, name).toBe(true);
-    const el = window.document.createElement('div');
+    const el = window.document.createElement("div");
     expect((el as unknown as { inert: boolean }).inert).toBe(false);
     (el as unknown as { inert: boolean }).inert = true;
     // https://html.spec.whatwg.org/#dom-inert reflects the content attribute.
-    expect(el.getAttribute('inert')).toBe('');
+    expect(el.getAttribute("inert")).toBe("");
     uninstall();
-    expect('inert' in el).toBe(false);
-    expect(el.hasAttribute('inert')).toBe(true);
+    expect("inert" in el).toBe(false);
+    expect(el.hasAttribute("inert")).toBe(true);
   });
 
   test("the Document hit-test methods are modern only: axe-core's isModalOpen must find none under the jsdom profiles (downstream/radix)", () => {
     // jest-axe's aria-hidden-focus on Radix's Dialog: with `document.elementsFromPoint` missing
     // the check throws and is incomplete, as on jsdom; an empty result made it a violation.
-    for (const compat of ['jsdom-30', 'jsdom-26'] as const) {
+    for (const compat of ["jsdom-30", "jsdom-26"] as const) {
       const window = createWindow({ compat });
       const uninstall = installGlobals(window, {});
       try {
-        expect('elementsFromPoint' in window.document || 'elementFromPoint' in window.document, compat).toBe(false);
+        expect("elementsFromPoint" in window.document || "elementFromPoint" in window.document, compat).toBe(false);
         // The DocumentOrShadowRoot pair on a shadow root was there before and stays.
-        const root = window.document.createElement('div').attachShadow({ mode: 'open' });
+        const root = window.document.createElement("div").attachShadow({ mode: "open" });
         expect(root.elementsFromPoint(0, 0)).toEqual([]);
       } finally {
         uninstall();
         window.close();
       }
     }
-    const { window } = installOn({}, createWindow({ compat: 'modern' }));
+    const { window } = installOn({}, createWindow({ compat: "modern" }));
     expect(window.document.elementsFromPoint(0, 0)).toEqual([]);
     expect(window.document.elementFromPoint(0, 0)).toBeNull();
   });
 
-  test('jsdom-26 leaves out PointerEvent and every onpointer* handler (global and prototypes); uninstall() restores them', () => {
-    const { target, window, uninstall } = installOn({}, createWindow({ compat: 'jsdom-26' }));
-    expect('PointerEvent' in target).toBe(false);
-    expect('onpointerdown' in target).toBe(false);
-    expect('ongotpointercapture' in target).toBe(false);
-    for (const iface of ['HTMLElement', 'SVGElement', 'Document']) {
-      expect('onpointerup' in (target[iface] as { prototype: object }).prototype, iface).toBe(false);
+  test("jsdom-26 leaves out PointerEvent and every onpointer* handler (global and prototypes); uninstall() restores them", () => {
+    const { target, window, uninstall } = installOn({}, createWindow({ compat: "jsdom-26" }));
+    expect("PointerEvent" in target).toBe(false);
+    expect("onpointerdown" in target).toBe(false);
+    expect("ongotpointercapture" in target).toBe(false);
+    for (const iface of ["HTMLElement", "SVGElement", "Document"]) {
+      expect("onpointerup" in (target[iface] as { prototype: object }).prototype, iface).toBe(false);
     }
-    expect('onclick' in window.document.body!).toBe(true);
+    expect("onclick" in window.document.body!).toBe(true);
     uninstall();
-    expect('onpointerup' in window.document.body!).toBe(true);
+    expect("onpointerup" in window.document.body!).toBe(true);
   });
 
-  test('an unknown profile is a TypeError naming the valid ones', () => {
-    expect(() => createWindow({ compat: 'jsdom-99' as never })).toThrow(
+  test("an unknown profile is a TypeError naming the valid ones", () => {
+    expect(() => createWindow({ compat: "jsdom-99" as never })).toThrow(
       new TypeError('Unknown compat profile "jsdom-99": expected "jsdom-26", "jsdom-30", "modern".'),
     );
   });

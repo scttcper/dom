@@ -18,17 +18,17 @@ import {
   F_ROLE_ATTR,
   F_STYLE_DIRTY,
   F_TABINDEX_ATTR,
-} from './constants.ts';
-import type { Document } from './Document.ts';
-import type { Element } from './Element.ts';
-import { AttrRecord, type NodeImpl } from './NodeImpl.ts';
-import { noteInlineStyle } from '../css/inline-count.ts';
-import { styleBlindAttribute, styleRecordsCached } from '../css/style-deps.ts';
-import { activeObservers, queueAttributeMutationRecord } from '../observers/queue.ts';
-import { slotsAttributeChanged } from './slots.ts';
-import { ceReactionsPending, flushCEReactions } from './create.ts';
-import { clearParserAssociation, isListed } from '../html/forms/form-associated.ts';
-import { checkNamedOwner } from '../html/forms/past-names.ts';
+} from "./constants.ts";
+import type { Document } from "./Document.ts";
+import type { Element } from "./Element.ts";
+import { AttrRecord, type NodeImpl } from "./NodeImpl.ts";
+import { noteInlineStyle } from "../css/inline-count.ts";
+import { styleBlindAttribute, styleRecordsCached } from "../css/style-deps.ts";
+import { activeObservers, queueAttributeMutationRecord } from "../observers/queue.ts";
+import { slotsAttributeChanged } from "./slots.ts";
+import { ceReactionsPending, flushCEReactions } from "./create.ts";
+import { clearParserAssociation, isListed } from "../html/forms/form-associated.ts";
+import { checkNamedOwner } from "../html/forms/past-names.ts";
 import {
   $externalFormNames,
   $benign,
@@ -44,8 +44,8 @@ import {
   $shadowSeen,
   $style,
   $version,
-} from '../keys.ts';
-import { T } from './tags.ts';
+} from "../keys.ts";
+import { T } from "./tags.ts";
 
 /** Connected elements keyed by an attribute value. Allocate a list only when a key is shared. */
 export type ElementIndex = Map<string, NodeImpl | NodeImpl[]>;
@@ -137,9 +137,9 @@ export function syncStyleAttribute(el: NodeImpl): void {
  * that already has the attribute only sets F_STYLE_DIRTY and bumps the version.
  */
 export function markStyleDirty(el: NodeImpl, nonEmpty: boolean): void {
-  const existing = findAttributeByLocalNameRaw(el, 'style');
-  if (existing === null) addRecord(el, new AttrRecord('style', '', null, null), 0);
-  else if (!nonEmpty) existing.value = '';
+  const existing = findAttributeByLocalNameRaw(el, "style");
+  if (existing === null) addRecord(el, new AttrRecord("style", "", null, null), 0);
+  else if (!nonEmpty) existing.value = "";
   const doc = el.doc;
   if (nonEmpty) {
     if ((el.flags & F_HAS_STYLE_ATTR) === 0) noteInlineStyle(doc, 1);
@@ -169,7 +169,7 @@ export function findAttributeByLocalNameRaw(el: NodeImpl, localName: string): At
 export function findAttributeByName(el: NodeImpl, qualifiedName: string): AttrRecord | null {
   const attrs = el.attrs;
   if (attrs === null) return null;
-  if ((el.flags & F_STYLE_DIRTY) !== 0 && qualifiedName === 'style') syncStyleAttribute(el);
+  if ((el.flags & F_STYLE_DIRTY) !== 0 && qualifiedName === "style") syncStyleAttribute(el);
   for (let i = 0; i < attrs.length; i++) {
     const a = attrs[i];
     // Hot loops read the record's fields directly: `rare === null` means no namespace/prefix,
@@ -184,7 +184,7 @@ export function findAttributeByName(el: NodeImpl, qualifiedName: string): AttrRe
 export function findAttributeByNamespace(el: NodeImpl, ns: string | null, localName: string): AttrRecord | null {
   const attrs = el.attrs;
   if (attrs === null) return null;
-  if ((el.flags & F_STYLE_DIRTY) !== 0 && ns === null && localName === 'style') syncStyleAttribute(el);
+  if ((el.flags & F_STYLE_DIRTY) !== 0 && ns === null && localName === "style") syncStyleAttribute(el);
   for (let i = 0; i < attrs.length; i++) {
     const a = attrs[i];
     const r = a.rare;
@@ -197,7 +197,7 @@ export function findAttributeByNamespace(el: NodeImpl, ns: string | null, localN
 export function findAttributeNS(el: NodeImpl, namespace: string | null, localName: string): AttrRecord | null {
   return findAttributeByNamespace(
     el,
-    namespace === '' || namespace === undefined ? null : namespace,
+    namespace === "" || namespace === undefined ? null : namespace,
     String(localName),
   );
 }
@@ -216,7 +216,7 @@ function readPrefixFlag(name: string): number {
   const flag = prefixFlag(name);
   // `aria-*` and `data-*` prefix flags track `a.localName`, not `a.prefix`, so a prefixed
   // qualified name like `aria-foo:bar` has `localName === "bar"` without setting `F_ARIA_ATTRS`.
-  return flag !== 0 && (flag === F_ARIA_ATTRS || flag === F_DATA_ATTRS) && name.includes(':') ? 0 : flag;
+  return flag !== 0 && (flag === F_ARIA_ATTRS || flag === F_DATA_ATTRS) && name.includes(":") ? 0 : flag;
 }
 
 function getAttrReadMeta(qualifiedName: string): AttrReadMeta {
@@ -244,7 +244,7 @@ export function getAttribute(el: NodeImpl, qualifiedName: string): string | null
   const flag = html ? meta.lowerFlag : meta.exactFlag;
   if (flag !== 0 && (el.flags & flag) === 0) return null;
   const name = html ? meta.lower : qualifiedName;
-  if ((el.flags & F_STYLE_DIRTY) !== 0 && name === 'style') syncStyleAttribute(el);
+  if ((el.flags & F_STYLE_DIRTY) !== 0 && name === "style") syncStyleAttribute(el);
   for (let i = 0; i < attrs.length; i++) {
     const a = attrs[i];
     const r = a.rare;
@@ -278,24 +278,24 @@ export function hasAttribute(el: NodeImpl, qualifiedName: string): boolean {
 export function prefixFlag(localName: string): number {
   switch (localName.length) {
     case 4:
-      if (localName === 'form') return F_FORM_ATTR;
-      if (localName === 'role') return F_ROLE_ATTR;
+      if (localName === "form") return F_FORM_ATTR;
+      if (localName === "role") return F_ROLE_ATTR;
       break;
     case 5:
-      if (localName === 'class') return F_CLASS_ATTR;
-      if (localName === 'inert') return F_INERT_ATTR;
+      if (localName === "class") return F_CLASS_ATTR;
+      if (localName === "inert") return F_INERT_ATTR;
       break;
     case 6:
-      if (localName === 'hidden') return F_HIDDEN_OR_POPOVER;
+      if (localName === "hidden") return F_HIDDEN_OR_POPOVER;
       break;
     case 7:
-      if (localName === 'popover') return F_HIDDEN_OR_POPOVER;
+      if (localName === "popover") return F_HIDDEN_OR_POPOVER;
       break;
     case 8:
-      if (localName === 'tabindex') return F_TABINDEX_ATTR;
+      if (localName === "tabindex") return F_TABINDEX_ATTR;
       break;
     case 15:
-      if (localName === 'contenteditable') return F_CONTENTEDITABLE_ATTR;
+      if (localName === "contenteditable") return F_CONTENTEDITABLE_ATTR;
       break;
   }
   if (localName.length < 5 || localName.charCodeAt(4) !== 0x2d) return 0;
@@ -318,7 +318,7 @@ export function prefixFlag(localName: string): number {
 export function attr(el: NodeImpl, lowerName: string): string | null {
   const attrs = el.attrs;
   if (attrs === null) return null;
-  if ((el.flags & F_STYLE_DIRTY) !== 0 && lowerName === 'style') syncStyleAttribute(el);
+  if ((el.flags & F_STYLE_DIRTY) !== 0 && lowerName === "style") syncStyleAttribute(el);
   for (let i = 0; i < attrs.length; i++) {
     const a = attrs[i];
     // Namespace-null match (an unprefixed namespaced attribute has the same qualified name).
@@ -345,15 +345,15 @@ const SP_FORM = 16;
 
 function specialAttr(name: string): number {
   switch (name) {
-    case 'id':
+    case "id":
       return SP_ID;
-    case 'class':
+    case "class":
       return SP_CLASS;
-    case 'style':
+    case "style":
       return SP_STYLE;
-    case 'name':
+    case "name":
       return SP_NAME;
-    case 'form':
+    case "form":
       return SP_FORM;
     default:
       return 0;
@@ -376,7 +376,7 @@ export function setAttribute(el: NodeImpl, qualifiedName: string, value: string)
   let meta = attributeNames.get(qualifiedName);
   if (meta === undefined) {
     if (!isValidAttributeLocalName(qualifiedName)) {
-      throw new DOMException(`"${qualifiedName}" is not a valid attribute name.`, 'InvalidCharacterError');
+      throw new DOMException(`"${qualifiedName}" is not a valid attribute name.`, "InvalidCharacterError");
     }
     const lower = asciiLowercase(qualifiedName);
     const lowerFlag = prefixFlag(lower);
@@ -459,7 +459,7 @@ export function setAttribute(el: NodeImpl, qualifiedName: string, value: string)
 export function changeAttribute(el: NodeImpl, a: AttrRecord, value: string): void {
   // `a` may have been reached without a lookup (an Attr node's value setter): its old value is
   // read here. Not `a.rare === null`: the style record has a `rare` once it has an Attr node.
-  if ((el.flags & F_STYLE_DIRTY) !== 0 && a.localName === 'style') syncStyleAttribute(el);
+  if ((el.flags & F_STYLE_DIRTY) !== 0 && a.localName === "style") syncStyleAttribute(el);
   const oldValue = a.value;
   a.value = value;
   handleAttributeChanges(el, a, oldValue, value);
@@ -478,7 +478,7 @@ function addRecord(el: NodeImpl, a: AttrRecord, flag = prefixFlag(a.localName)):
     el.flags |= flag;
     if (flag === F_FORM_ATTR) el.doc[$formAttrSeen] = true;
   }
-  if (el.tag === T.fieldset && a.localName === 'disabled' && (a.rare === null || a.rare.ns === null)) {
+  if (el.tag === T.fieldset && a.localName === "disabled" && (a.rare === null || a.rare.ns === null)) {
     el.doc[$disabledFieldsetSeen] = true;
   }
   const attrs = el.attrs;
@@ -521,7 +521,7 @@ export function appendAttribute(el: NodeImpl, a: AttrRecord): void {
 export function removeAttributeRecord(el: NodeImpl, a: AttrRecord): void {
   // As in changeAttribute: removeAttributeNode(attr) gets here without a lookup, and the detached
   // Attr keeps the record's value.
-  if ((el.flags & F_STYLE_DIRTY) !== 0 && a.localName === 'style') syncStyleAttribute(el);
+  if ((el.flags & F_STYLE_DIRTY) !== 0 && a.localName === "style") syncStyleAttribute(el);
   const attrs = el.attrs!;
   const n = attrs.length;
   const flag = prefixFlag(a.localName);
@@ -566,7 +566,7 @@ export function removeAttribute(el: NodeImpl, qualifiedName: string): AttrRecord
 export function findAttributeByLocalName(el: NodeImpl, localName: string): AttrRecord | null {
   const attrs = el.attrs;
   if (attrs === null) return null;
-  if ((el.flags & F_STYLE_DIRTY) !== 0 && localName === 'style') syncStyleAttribute(el);
+  if ((el.flags & F_STYLE_DIRTY) !== 0 && localName === "style") syncStyleAttribute(el);
   for (let i = 0; i < attrs.length; i++) {
     const a = attrs[i];
     if (a.localName === localName) {
@@ -662,8 +662,8 @@ function noteNameChange(el: NodeImpl, localName: string, oldValue: string | null
   const blanked = doc[$nameBlanked];
   if (blanked !== null) {
     doc[$nameBlanked] = null;
-    if (blanked === el && localName === 'name' && oldValue === '' && newValue === doc[$nameBlankedValue]) return;
-  } else if (localName === 'name' && newValue === '' && oldValue !== null) {
+    if (blanked === el && localName === "name" && oldValue === "" && newValue === doc[$nameBlankedValue]) return;
+  } else if (localName === "name" && newValue === "" && oldValue !== null) {
     doc[$nameBlanked] = el;
     doc[$nameBlankedValue] = oldValue;
     return;
@@ -681,14 +681,14 @@ export function flushBlankedName(doc: Document): void {
 
 function coreAttributeSteps(el: NodeImpl, localName: string, oldValue: string | null, value: string | null): void {
   switch (localName) {
-    case 'id': {
+    case "id": {
       const doc = el.doc;
       if ((el.flags & F_CONNECTED) !== 0 && doc[$ids] !== null) {
-        if (el.id !== '') doc._idRemove(el);
-        el.id = value ?? '';
-        if (el.id !== '') doc._idAdd(el);
+        if (el.id !== "") doc._idRemove(el);
+        el.id = value ?? "";
+        if (el.id !== "") doc._idAdd(el);
       } else {
-        el.id = value ?? '';
+        el.id = value ?? "";
       }
       if (oldValue !== value) {
         doc[$labelsVersion]++;
@@ -704,12 +704,12 @@ function coreAttributeSteps(el: NodeImpl, localName: string, oldValue: string | 
       }
       break;
     }
-    case 'class':
+    case "class":
       el.classes = null;
       break;
-    case 'style':
+    case "style":
       el.flags &= ~F_STYLE_DIRTY;
-      if (value === null || value === '') {
+      if (value === null || value === "") {
         if ((el.flags & F_HAS_STYLE_ATTR) !== 0) noteInlineStyle(el.doc, -1);
         el.flags &= ~F_HAS_STYLE_ATTR;
       } else {
@@ -718,10 +718,10 @@ function coreAttributeSteps(el: NodeImpl, localName: string, oldValue: string | 
       }
       (el.node as Element)[$style]?._attributeChanged(value);
       break;
-    case 'name':
+    case "name":
       if (oldValue !== value) noteNameChange(el, localName, oldValue, value);
       break;
-    case 'form':
+    case "form":
       if (oldValue !== value) {
         el.doc[$formControlsVersion]++;
         if ((el.flags & F_PARSER_FORM) !== 0 && isListed(el)) clearParserAssociation(el);
@@ -745,8 +745,8 @@ export function appendAttributeDetached(
 ): void {
   addRecord(el, new AttrRecord(localName, value, ns, prefix));
   if (ns === null) {
-    if (localName === 'id') el.id = value;
-    else if (localName === 'style' && value !== '' && (el.flags & F_HAS_STYLE_ATTR) === 0) {
+    if (localName === "id") el.id = value;
+    else if (localName === "style" && value !== "" && (el.flags & F_HAS_STYLE_ATTR) === 0) {
       el.flags |= F_HAS_STYLE_ATTR;
       noteInlineStyle(el.doc, 1);
     }
@@ -784,7 +784,7 @@ export function setParsedAttributesDetached(
     if (aid === idAttrId) {
       el.id = value;
     } else if (aid === styleAttrId) {
-      if (value !== '' && (flags & F_HAS_STYLE_ATTR) === 0) {
+      if (value !== "" && (flags & F_HAS_STYLE_ATTR) === 0) {
         flags |= F_HAS_STYLE_ATTR;
         noteInlineStyle(el.doc, 1);
       }
@@ -814,11 +814,11 @@ export function setAttributesDetached(el: NodeImpl, names: string[], values: str
       flags |= flag;
       if (flag === F_FORM_ATTR) formAttr = true;
     }
-    if (localName === 'id') el.id = value;
-    else if (localName === 'style' && value !== '' && (flags & F_HAS_STYLE_ATTR) === 0) {
+    if (localName === "id") el.id = value;
+    else if (localName === "style" && value !== "" && (flags & F_HAS_STYLE_ATTR) === 0) {
       flags |= F_HAS_STYLE_ATTR;
       noteInlineStyle(el.doc, 1);
-    } else if (el.tag === T.fieldset && localName === 'disabled') {
+    } else if (el.tag === T.fieldset && localName === "disabled") {
       el.doc[$disabledFieldsetSeen] = true;
     }
   }
@@ -836,8 +836,8 @@ export function classTokens(el: NodeImpl): readonly string[] {
   if ((el.flags & F_CLASS_ATTR) === 0) return EMPTY;
   let c = el.classes;
   if (c !== null) return c;
-  const value = attr(el, 'class');
-  if (value === null || value === '') {
+  const value = attr(el, "class");
+  if (value === null || value === "") {
     c = EMPTY;
   } else {
     c = classTokensFromValue(value);

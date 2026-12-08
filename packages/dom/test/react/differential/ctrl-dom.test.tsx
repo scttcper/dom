@@ -1,10 +1,10 @@
 // Differential subject: @ctrl/dom/react + @ctrl/dom/jest-dom on the project's DOM (@ctrl/dom when
 // CTRL_DOM_STACK=ctrl-dom, jsdom otherwise). Must produce exactly the stock transcripts in __oracle__/.
 // See scenarios.tsx.
-import { describe, test, expect } from 'vitest';
-import * as rtl from '@ctrl/dom/react';
-import * as matchers from '@ctrl/dom/jest-dom/matchers';
-import { scenarios, Transcript, captureMatcherContext, type Lib } from './scenarios.tsx';
+import { describe, test, expect } from "vitest";
+import * as rtl from "@ctrl/dom/react";
+import * as matchers from "@ctrl/dom/jest-dom/matchers";
+import { scenarios, Transcript, captureMatcherContext, type Lib } from "./scenarios.tsx";
 
 const lib: Lib = { ...(rtl as any), matchers: matchers as any };
 const ctx = captureMatcherContext();

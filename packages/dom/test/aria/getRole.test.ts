@@ -12,37 +12,37 @@
  * `getRole` matches 0.5.16 (Testing Library 10.4) and `daa06.getRole` matches 0.6.3 — the
  * role="none" cases are asserted against both below.
  */
-import { describe, expect, it } from 'vitest';
-import { getRole, daa06 } from '@ctrl/dom/aria';
-import { makeDocument } from './helpers.ts';
+import { describe, expect, it } from "vitest";
+import { getRole, daa06 } from "@ctrl/dom/aria";
+import { makeDocument } from "./helpers.ts";
 
 const { document } = makeDocument();
 
-describe('explicit role — https://w3c.github.io/aria/#document-handling_author-errors_roles', () => {
-	it('prioritizes explicit roles', () => {
-		const element = document.createElement('div');
-		element.setAttribute('role', 'textbox');
+describe("explicit role — https://w3c.github.io/aria/#document-handling_author-errors_roles", () => {
+	it("prioritizes explicit roles", () => {
+		const element = document.createElement("div");
+		element.setAttribute("role", "textbox");
 
-		expect(getRole(element)).toBe('textbox');
+		expect(getRole(element)).toBe("textbox");
 	});
 
-	it('ignores whitespace', () => {
-		const element = document.createElement('div');
-		element.setAttribute('role', '  textbox  ');
+	it("ignores whitespace", () => {
+		const element = document.createElement("div");
+		element.setAttribute("role", "  textbox  ");
 
-		expect(getRole(element)).toBe('textbox');
+		expect(getRole(element)).toBe("textbox");
 	});
 
-	it('uses the first role', () => {
-		const element = document.createElement('div');
-		element.setAttribute('role', 'textbox input');
+	it("uses the first role", () => {
+		const element = document.createElement("div");
+		element.setAttribute("role", "textbox input");
 
-		expect(getRole(element)).toBe('textbox');
+		expect(getRole(element)).toBe("textbox");
 	});
 
-	it('ignores empty roles', () => {
-		const element = document.createElement('div');
-		element.setAttribute('role', '  ');
+	it("ignores empty roles", () => {
+		const element = document.createElement("div");
+		element.setAttribute("role", "  ");
 
 		expect(getRole(element)).toBeNull();
 	});
@@ -207,8 +207,8 @@ const cases: Array<
 	["presentational <div /> with prohibited aria attributes", null, createElementFactory("div", {'aria-label': "hello", role: "none"}), "none"],
 ];
 
-describe('implicit roles — https://www.w3.org/TR/html-aam-1.0/#html-element-role-mappings', () => {
-	it.each(cases)('%s has the role %s (0.6.3)', (name, role, elementFactory) => {
+describe("implicit roles — https://www.w3.org/TR/html-aam-1.0/#html-element-role-mappings", () => {
+	it.each(cases)("%s has the role %s (0.6.3)", (name, role, elementFactory) => {
 		const element = elementFactory();
 
 		expect(daa06.getRole(element)).toEqual(role);
@@ -220,7 +220,7 @@ describe('implicit roles — https://www.w3.org/TR/html-aam-1.0/#html-element-ro
 			([name, role06, elementFactory, role05]) =>
 				[name, role05 ?? role06, elementFactory] as const,
 		),
-	)('%s has the role %s (0.5.16)', (name, role, elementFactory) => {
+	)("%s has the role %s (0.5.16)", (name, role, elementFactory) => {
 		const element = elementFactory();
 		expect(getRole(element)).toEqual(role);
 	});

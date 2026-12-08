@@ -15,13 +15,13 @@
 // Chains are in seq order (appends go to the tail and nothing is reinserted), so that walk sees
 // exactly the clone: listeners present when it started, minus those removed since.
 
-import { GLOBAL_EVENT_HANDLER_EVENTS, WINDOW_EVENT_HANDLER_EVENTS } from './handler-names.ts';
-import { addAbortListener } from 'node:events';
-import type { AddEventListenerOptions, EventListenerOptions, EventListenerOrEventListenerObject } from '../webidl.ts';
-import type { EventTarget } from './EventTarget.ts';
-import { DOCUMENT_NODE, F_MO_REGISTERED } from '../nodes/constants.ts';
-import type { NodeImpl } from '../nodes/NodeImpl.ts';
-import { $impl, $listeners, $listenerTypesChanged, $shadowRoot, $window } from '../keys.ts';
+import { GLOBAL_EVENT_HANDLER_EVENTS, WINDOW_EVENT_HANDLER_EVENTS } from "./handler-names.ts";
+import { addAbortListener } from "node:events";
+import type { AddEventListenerOptions, EventListenerOptions, EventListenerOrEventListenerObject } from "../webidl.ts";
+import type { EventTarget } from "./EventTarget.ts";
+import { DOCUMENT_NODE, F_MO_REGISTERED } from "../nodes/constants.ts";
+import type { NodeImpl } from "../nodes/NodeImpl.ts";
+import { $impl, $listeners, $listenerTypesChanged, $shadowRoot, $window } from "../keys.ts";
 
 // Listener.flags bits: the spec's capture, once, passive and removed.
 export const LISTENER_CAPTURE = 1;
@@ -251,7 +251,7 @@ function untrackSignalListener(listener: SignalListener): void {
   const state = abortTargets.get(signal)!;
   if (--state.live === 0) {
     abortTargets.delete(signal);
-    signal.removeEventListener('abort', runAbortSteps);
+    signal.removeEventListener("abort", runAbortSteps);
   }
 }
 
@@ -314,22 +314,22 @@ const typeIds = new Map<string, number>();
 for (const name of [
   ...GLOBAL_EVENT_HANDLER_EVENTS,
   ...WINDOW_EVENT_HANDLER_EVENTS,
-  'compositionend',
-  'compositionstart',
-  'compositionupdate',
-  'dragexit',
-  'encrypted',
-  'focusin',
-  'focusout',
-  'fullscreenchange',
-  'fullscreenerror',
-  'readystatechange',
-  'textInput',
-  'visibilitychange',
-  'webkitAnimationEnd',
-  'webkitAnimationIteration',
-  'webkitAnimationStart',
-  'webkitTransitionEnd',
+  "compositionend",
+  "compositionstart",
+  "compositionupdate",
+  "dragexit",
+  "encrypted",
+  "focusin",
+  "focusout",
+  "fullscreenchange",
+  "fullscreenerror",
+  "readystatechange",
+  "textInput",
+  "visibilitychange",
+  "webkitAnimationEnd",
+  "webkitAnimationIteration",
+  "webkitAnimationStart",
+  "webkitTransitionEnd",
 ])
   typeIds.set(name, -1);
 let nextTypeId = 0;
@@ -354,13 +354,13 @@ export function firstListener(slots: ListenerSlots, id: ListenerType): Listener 
     for (let i = 0; i < length; i++) if (slots[i]!.id === id) return slots[i];
     return undefined;
   }
-  if (typeof id === 'string') return slots.custom?.get(id);
+  if (typeof id === "string") return slots.custom?.get(id);
   // `>>> 0` sends -1 out of range instead of reading the property "-1".
   return id >>> 0 < length ? slots[id] : undefined;
 }
 
 function setIndexedHead(slots: SlotArray, id: ListenerType, head: Listener | undefined): void {
-  if (typeof id === 'number') slots[id] = head;
+  if (typeof id === "number") slots[id] = head;
   else if (head !== undefined) (slots.custom ??= new Map()).set(id, head);
   else if (slots.custom?.delete(id) && slots.custom.size === 0) slots.custom = undefined;
 }
@@ -417,15 +417,15 @@ function eachHead(slots: ListenerSlots, visit: (head: Listener) => void): void {
 
 /** https://dom.spec.whatwg.org/#concept-flatten-options */
 export function flattenCapture(options: boolean | EventListenerOptions | undefined | null): boolean {
-  if (typeof options === 'boolean') return options;
+  if (typeof options === "boolean") return options;
   if (options === undefined || options === null) return false;
-  if (typeof options !== 'object' && typeof options !== 'function') return !!options;
+  if (typeof options !== "object" && typeof options !== "function") return !!options;
   return !!options.capture;
 }
 
 /** https://dom.spec.whatwg.org/#default-passive-value */
 function defaultPassiveValue(type: string, target: EventTarget): boolean {
-  if (type !== 'touchstart' && type !== 'touchmove' && type !== 'wheel' && type !== 'mousewheel') return false;
+  if (type !== "touchstart" && type !== "touchmove" && type !== "wheel" && type !== "mousewheel") return false;
   const t = target as unknown as {
     [$impl]?: { type: number; doc: { [$impl]: unknown; documentElement: unknown; body: unknown; [$window]: unknown } };
     document?: { [$window]?: unknown };
@@ -442,7 +442,7 @@ function defaultPassiveValue(type: string, target: EventTarget): boolean {
 }
 
 function checkCallback(callback: unknown, method: string): void {
-  if (typeof callback !== 'function' && (typeof callback !== 'object' || callback === null)) {
+  if (typeof callback !== "function" && (typeof callback !== "object" || callback === null)) {
     throw new TypeError(`Failed to execute '${method}' on 'EventTarget': parameter 2 is not of type 'Object'.`);
   }
 }
@@ -461,9 +461,9 @@ export function addEventListener(
   callback: EventListenerOrEventListenerObject | null | undefined,
   options: boolean | AddEventListenerOptions | undefined | null,
 ): void {
-  if (options === null || (typeof options !== 'object' && typeof options !== 'function')) {
+  if (options === null || (typeof options !== "object" && typeof options !== "function")) {
     if (callback == null) return;
-    checkCallback(callback, 'addEventListener');
+    checkCallback(callback, "addEventListener");
     addFlattened(target, type, callback, !!options, false, null, null);
     return;
   }
@@ -476,9 +476,9 @@ export function addEventListener(
   if (signal !== undefined) {
     if (
       signal === null ||
-      typeof signal !== 'object' ||
-      typeof signal.aborted !== 'boolean' ||
-      typeof signal.addEventListener !== 'function'
+      typeof signal !== "object" ||
+      typeof signal.aborted !== "boolean" ||
+      typeof signal.addEventListener !== "function"
     ) {
       throw new TypeError(
         "Failed to execute 'addEventListener' on 'EventTarget': member signal is not of type 'AbortSignal'.",
@@ -487,7 +487,7 @@ export function addEventListener(
     if (signal.aborted) return;
   }
   if (callback == null) return;
-  checkCallback(callback, 'addEventListener');
+  checkCallback(callback, "addEventListener");
   addFlattened(target, type, callback, capture, once, passive === undefined ? null : !!passive, signal ?? null);
 }
 
@@ -572,7 +572,7 @@ export function removeEventListener(
   const capture = flattenCapture(options);
   const captureBit = capture ? LISTENER_CAPTURE : 0;
   if (callback === null || callback === undefined) return;
-  checkCallback(callback, 'removeEventListener');
+  checkCallback(callback, "removeEventListener");
   const slots = target[$listeners];
   if (slots == null) return;
   const id = typeIdOf(type);

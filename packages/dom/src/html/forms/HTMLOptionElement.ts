@@ -4,19 +4,19 @@
 // The parser attaches the `selected` attribute without running hooks. It supplies the
 // initial selectedness until the option's state is resolved.
 
-import { HTMLElement } from '../HTMLElement.ts';
-import type { Document } from '../../nodes/Document.ts';
-import type { Element } from '../../nodes/Element.ts';
-import type { NodeImpl } from '../../nodes/NodeImpl.ts';
-import { F_ATTR_HOOK, F_CHILDREN_HOOK, TEXT_NODE, CDATA_SECTION_NODE, SVG_NS, HTML_NS } from '../../nodes/constants.ts';
-import { scanOptions } from './collections.ts';
-import { T } from '../../nodes/tags.ts';
-import { nextInTree, nextSkippingChildren } from '../../nodes/traverse.ts';
-import { bool, contentAttr, str } from '../reflect.ts';
-import { stripAndCollapseWS } from './common.ts';
-import { currentDocument } from '../../window/current.ts';
-import type { HTMLSelectElement } from './HTMLSelectElement.ts';
-import { $dirtiness, $impl, $selectedness, $settled, $version } from '../../keys.ts';
+import { HTMLElement } from "../HTMLElement.ts";
+import type { Document } from "../../nodes/Document.ts";
+import type { Element } from "../../nodes/Element.ts";
+import type { NodeImpl } from "../../nodes/NodeImpl.ts";
+import { F_ATTR_HOOK, F_CHILDREN_HOOK, TEXT_NODE, CDATA_SECTION_NODE, SVG_NS, HTML_NS } from "../../nodes/constants.ts";
+import { scanOptions } from "./collections.ts";
+import { T } from "../../nodes/tags.ts";
+import { nextInTree, nextSkippingChildren } from "../../nodes/traverse.ts";
+import { bool, contentAttr, str } from "../reflect.ts";
+import { stripAndCollapseWS } from "./common.ts";
+import { currentDocument } from "../../window/current.ts";
+import type { HTMLSelectElement } from "./HTMLSelectElement.ts";
+import { $dirtiness, $impl, $selectedness, $settled, $version } from "../../keys.ts";
 
 /**
  * The select element an option belongs to, its "nearest ancestor select":
@@ -63,9 +63,9 @@ export class HTMLOptionElement extends HTMLElement {
     if (select !== null) {
       (select.node as HTMLSelectElement)._ensureSettled();
       // Subsequent attribute changes go through _attributeChangedSteps.
-      return (this[$selectedness] ??= contentAttr(this[$impl], 'selected') !== null);
+      return (this[$selectedness] ??= contentAttr(this[$impl], "selected") !== null);
     }
-    return contentAttr(this[$impl], 'selected') !== null;
+    return contentAttr(this[$impl], "selected") !== null;
   }
 
   /** Set selectedness without dirtiness or a reset (used by the select's algorithms). */
@@ -97,9 +97,9 @@ export class HTMLOptionElement extends HTMLElement {
   /** https://html.spec.whatwg.org/#dom-option-text — descendant text, stripped and collapsed, excluding script descendants. */
   get text(): string {
     const root = this[$impl];
-    let s = '';
+    let s = "";
     for (let n = root.first; n !== null;) {
-      if (n.tag === T.script || (n.ns === SVG_NS && n.name === 'script')) {
+      if (n.tag === T.script || (n.ns === SVG_NS && n.name === "script")) {
         n = nextSkippingChildren(n, root);
         continue;
       }
@@ -115,21 +115,21 @@ export class HTMLOptionElement extends HTMLElement {
 
   /** https://html.spec.whatwg.org/#dom-option-value */
   get value(): string {
-    return contentAttr(this[$impl], 'value') ?? this.text;
+    return contentAttr(this[$impl], "value") ?? this.text;
   }
 
   set value(value: string) {
-    this.setAttribute('value', String(value));
+    this.setAttribute("value", String(value));
   }
 
   /** https://html.spec.whatwg.org/#dom-option-label */
   get label(): string {
-    const label = contentAttr(this[$impl], 'label');
+    const label = contentAttr(this[$impl], "label");
     return label !== null ? label : this.text;
   }
 
   set label(value: string) {
-    this.setAttribute('label', String(value));
+    this.setAttribute("label", String(value));
   }
 
   /** https://html.spec.whatwg.org/#dom-option-index */
@@ -154,13 +154,13 @@ export class HTMLOptionElement extends HTMLElement {
   ): void {
     super._attributeChangedSteps(localName, oldValue, value, namespace);
     if (namespace !== null) return;
-    if (localName === 'disabled') {
+    if (localName === "disabled") {
       // Enabling the only candidate option of a display-size-1 select must select it
       // (selectedness setting algorithm; WPT select-attribute-change-reset.html).
       if ((oldValue === null) !== (value === null)) resetOwnerSelect(this[$impl]);
       return;
     }
-    if (localName !== 'selected') return;
+    if (localName !== "selected") return;
     if (this[$dirtiness]) return;
     this._setSelectedness(value !== null);
     const select = optionSelect(this[$impl]);
@@ -178,7 +178,7 @@ export class HTMLOptionElement extends HTMLElement {
   }
 }
 
-bool(HTMLOptionElement, 'defaultSelected=selected disabled');
+bool(HTMLOptionElement, "defaultSelected=selected disabled");
 
 /**
  * The legacy factory function `Option(text, value, defaultSelected, selected)`:
@@ -197,10 +197,10 @@ export const Option = function Option(
       "Failed to construct 'Option': Please use the 'new' operator, this DOM object constructor cannot be called as a function.",
     );
   const doc = currentDocument();
-  const option = doc.createElement('option') as unknown as HTMLOptionElement;
-  if (text !== undefined && text !== '') option.appendChild(doc.createTextNode(String(text)));
-  if (value !== undefined) option.setAttribute('value', String(value));
-  if (defaultSelected) option.setAttribute('selected', '');
+  const option = doc.createElement("option") as unknown as HTMLOptionElement;
+  if (text !== undefined && text !== "") option.appendChild(doc.createTextNode(String(text)));
+  if (value !== undefined) option.setAttribute("value", String(value));
+  if (defaultSelected) option.setAttribute("selected", "");
   option._setSelectedness(!!selected);
   return option;
 } as unknown as new (text?: string, value?: string, defaultSelected?: boolean, selected?: boolean) => HTMLOptionElement;
@@ -229,7 +229,7 @@ export class HTMLOptGroupElement extends HTMLElement {
     namespace: string | null,
   ): void {
     super._attributeChangedSteps(localName, oldValue, value, namespace);
-    if (namespace === null && localName === 'disabled' && (oldValue === null) !== (value === null))
+    if (namespace === null && localName === "disabled" && (oldValue === null) !== (value === null))
       resetOwnerSelect(this[$impl]);
   }
 
@@ -243,5 +243,5 @@ export class HTMLOptGroupElement extends HTMLElement {
   }
 }
 
-bool(HTMLOptGroupElement, 'disabled');
-str(HTMLOptGroupElement, 'label');
+bool(HTMLOptGroupElement, "disabled");
+str(HTMLOptGroupElement, "label");

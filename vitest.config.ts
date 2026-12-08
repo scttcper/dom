@@ -1,4 +1,4 @@
-import { defineConfig } from 'vitest/config';
+import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   test: {
@@ -8,9 +8,9 @@ export default defineConfig({
     // (vitest-pool-fastforks): the same isolation per file as `forks`, ~15% faster here.
     // VITEST_POOL_FASTFORKS=0 runs them on `forks`.
     projects: [
-      'packages/*/vitest.config.ts',
-      'packages/dom/test/*/vitest.config.ts',
-      'tests/compat/vitest.*.config.ts',
+      "packages/*/vitest.config.ts",
+      "packages/dom/test/*/vitest.config.ts",
+      "tests/compat/vitest.*.config.ts",
     ],
     // Vitest's end-of-run hints suggest `isolate: false` and VM pools; a fresh module graph and
     // environment per test file is what these tests check, so the hints are noise here.

@@ -16,7 +16,7 @@
 // auto-cleanup, with `globals: true`) are wrapped to take it first, the plain afterEach below covers
 // cleanup registered by earlier setup files, and `onTestFailed` falls back to the DOM as it is.
 
-import { afterEach, beforeEach } from 'vitest';
+import { afterEach, beforeEach } from "vitest";
 import {
   appendToErrorMessage,
   captureFailureSnapshot,
@@ -24,14 +24,14 @@ import {
   formatFailureSnapshot,
   resetFailureSnapshot,
   type FailureSnapshot,
-} from '@ctrl/dom/testing-library/agent';
+} from "@ctrl/dom/testing-library/agent";
 
 declare const document: unknown;
 
 if (envDebugFormat() !== null) installFailureSnapshots();
 
 function currentDocument(): unknown {
-  return typeof document === 'undefined' ? undefined : document;
+  return typeof document === "undefined" ? undefined : document;
 }
 
 function installFailureSnapshots(): void {
@@ -39,7 +39,7 @@ function installFailureSnapshots(): void {
   let captured: FailureSnapshot | null = null;
 
   const capture = (): void => {
-    if (captured === null && state?.result?.state === 'fail') captured = captureFailureSnapshot(currentDocument());
+    if (captured === null && state?.result?.state === "fail") captured = captureFailureSnapshot(currentDocument());
   };
 
   beforeEach((context) => {
@@ -55,7 +55,7 @@ function installFailureSnapshots(): void {
       if (snapshot === null || error === undefined) return;
       appendToErrorMessage(
         error,
-        formatFailureSnapshot(snapshot, typeof error.message === 'string' ? error.message : ''),
+        formatFailureSnapshot(snapshot, typeof error.message === "string" ? error.message : ""),
       );
     });
   });
@@ -67,9 +67,9 @@ function installFailureSnapshots(): void {
   // parameter to set up fixtures, which a wrapper would hide.
   const global = globalThis as { afterEach?: (fn: unknown, timeout?: number) => unknown };
   const original = global.afterEach;
-  if (typeof original === 'function') {
+  if (typeof original === "function") {
     global.afterEach = function afterEach(this: unknown, fn: unknown, timeout?: number): unknown {
-      if (typeof fn !== 'function' || fn.length !== 0) return original.call(this, fn, timeout);
+      if (typeof fn !== "function" || fn.length !== 0) return original.call(this, fn, timeout);
       const hook = fn as (this: unknown, ...args: unknown[]) => unknown;
       // No declared parameters (not even `...args`, which Vitest rejects in fixture-aware hooks).
       return original.call(

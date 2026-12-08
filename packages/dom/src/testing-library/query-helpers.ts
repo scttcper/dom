@@ -16,13 +16,13 @@ import {
   traceSync,
   tracing,
   type SpanContext,
-} from '@ctrl/dom/internal';
-import { getSuggestedQuery, type Variant } from './suggestions.ts';
-import { resolveNormalizer, textMatcher, type Matcher, type MatcherOptions } from './matches.ts';
-import { waitForInSpan } from './wait-for.ts';
-import { getConfig } from './config.ts';
-import { implOf, NO_OPTIONS } from './helpers.ts';
-import { agentElementSummary, envDebugFormat } from './agent-debug.ts';
+} from "@ctrl/dom/internal";
+import { getSuggestedQuery, type Variant } from "./suggestions.ts";
+import { resolveNormalizer, textMatcher, type Matcher, type MatcherOptions } from "./matches.ts";
+import { waitForInSpan } from "./wait-for.ts";
+import { getConfig } from "./config.ts";
+import { implOf, NO_OPTIONS } from "./helpers.ts";
+import { agentElementSummary, envDebugFormat } from "./agent-debug.ts";
 
 export type GetErrorFunction<Arguments extends any[] = [string]> = (c: any, ...args: Arguments) => string;
 type AnyQuery = (container: any, ...args: any[]) => any;
@@ -92,8 +92,8 @@ export function makeSingleQuery(allQuery: AnyQuery, getMultipleError: GetErrorFu
       // Ours: under CTRL_DOM_DEBUG each element prints as its snapshot line(s).
       const elementStrings =
         envDebugFormat() !== null
-          ? els.map((element: any) => agentElementSummary(element)).join('\n')
-          : els.map((element: any) => getElementError(null, element).message).join('\n\n');
+          ? els.map((element: any) => agentElementSummary(element)).join("\n")
+          : els.map((element: any) => getElementError(null, element).message).join("\n\n");
 
       throw getMultipleElementsFoundError(
         `${getMultipleError(container, ...args)}
@@ -133,7 +133,7 @@ export function makeGetAllQuery(allQuery: AnyQuery, getMissingError: GetErrorFun
 // waitFor and passing a function which invokes the getter.
 // Ours: `name` labels the span recorded when something subscribes to @ctrl/dom's tracing channel
 // (one span per find, with how many times the getter ran).
-export function makeFindQuery(getter: AnyQuery, name = 'find'): AnyQuery {
+export function makeFindQuery(getter: AnyQuery, name = "find"): AnyQuery {
   return (container: any, text: any, options: any, waitForOptions: any) => {
     const find = (span: SpanContext | null) =>
       waitForInSpan(
@@ -152,7 +152,7 @@ export function makeFindQuery(getter: AnyQuery, name = 'find'): AnyQuery {
   };
 }
 
-const QUERY_OP = 'testing-library.query';
+const QUERY_OP = "testing-library.query";
 
 const matchCount = (result: unknown): number => (Array.isArray(result) ? result.length : result ? 1 : 0);
 
@@ -212,22 +212,22 @@ export function buildQueries(
   const queryBy = wrapSingleQueryWithSuggestion(
     makeSingleQuery(queryAllBy, getMultipleError),
     queryAllBy.name,
-    'query',
+    "query",
   );
   const getAllBy = makeGetAllQuery(queryAllBy, getMissingError);
 
   const getBy = makeSingleQuery(getAllBy, getMultipleError);
-  const getByWithSuggestions = wrapSingleQueryWithSuggestion(getBy, queryAllBy.name, 'get');
+  const getByWithSuggestions = wrapSingleQueryWithSuggestion(getBy, queryAllBy.name, "get");
   const getAllWithSuggestions = wrapAllByQueryWithSuggestion(
     getAllBy,
-    queryAllBy.name.replace('query', 'get'),
-    'getAll',
+    queryAllBy.name.replace("query", "get"),
+    "getAll",
   );
 
   // Ours: span names ("getByRole") from the queryAllBy* function's name.
-  const by = queryAllBy.name.startsWith('queryAll') ? queryAllBy.name.slice('queryAll'.length) : '';
-  const findAllBy = makeFindQuery(wrapAllByQueryWithSuggestion(getAllBy, queryAllBy.name, 'findAll'), `findAll${by}`);
-  const findBy = makeFindQuery(wrapSingleQueryWithSuggestion(getBy, queryAllBy.name, 'find'), `find${by}`);
+  const by = queryAllBy.name.startsWith("queryAll") ? queryAllBy.name.slice("queryAll".length) : "";
+  const findAllBy = makeFindQuery(wrapAllByQueryWithSuggestion(getAllBy, queryAllBy.name, "findAll"), `findAll${by}`);
+  const findBy = makeFindQuery(wrapSingleQueryWithSuggestion(getBy, queryAllBy.name, "find"), `find${by}`);
 
   return [
     traceQuery(`query${by}`, queryBy),

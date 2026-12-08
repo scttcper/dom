@@ -3,13 +3,13 @@
 // https://dom.spec.whatwg.org/#concept-cd-replace
 // https://dom.spec.whatwg.org/#concept-text-split
 
-import { F_CHILDREN_HOOK, F_RANGE } from './constants.ts';
-import type { Element } from './Element.ts';
-import type { NodeImpl } from './NodeImpl.ts';
-import { insert } from './tree.ts';
-import { activeObservers, queueCharacterDataMutationRecord } from '../observers/queue.ts';
-import { liveRangeCount, rangesReplaceData, rangesSplitText } from '../traversal/live.ts';
-import { $benign, $impl, $observed, $version } from '../keys.ts';
+import { F_CHILDREN_HOOK, F_RANGE } from "./constants.ts";
+import type { Element } from "./Element.ts";
+import type { NodeImpl } from "./NodeImpl.ts";
+import { insert } from "./tree.ts";
+import { activeObservers, queueCharacterDataMutationRecord } from "../observers/queue.ts";
+import { liveRangeCount, rangesReplaceData, rangesSplitText } from "../traversal/live.ts";
+import { $benign, $impl, $observed, $version } from "../keys.ts";
 
 /** https://dom.spec.whatwg.org/#concept-cd-replace */
 export function replaceData(node: NodeImpl, offset: number, count: number, data: string): void {
@@ -17,7 +17,7 @@ export function replaceData(node: NodeImpl, offset: number, count: number, data:
   const length = old.length;
   // Steps 2-3.
   if (offset > length)
-    throw new DOMException(`The offset ${offset} is greater than the node's length (${length}).`, 'IndexSizeError');
+    throw new DOMException(`The offset ${offset} is greater than the node's length (${length}).`, "IndexSizeError");
   if (offset + count > length) count = length - offset;
   // Step 4.
   if (activeObservers !== 0 && node.doc[$observed]) queueCharacterDataMutationRecord(node, old);
@@ -43,7 +43,7 @@ export function splitText(node: NodeImpl, offset: number): NodeImpl {
   const length = node.data.length;
   // Step 2.
   if (offset > length)
-    throw new DOMException(`The offset ${offset} is larger than the Text node's length.`, 'IndexSizeError');
+    throw new DOMException(`The offset ${offset} is larger than the Text node's length.`, "IndexSizeError");
   // Steps 3-6.
   const count = length - offset;
   const newData = node.data.slice(offset);
@@ -56,6 +56,6 @@ export function splitText(node: NodeImpl, offset: number): NodeImpl {
       rangesSplitText(node, newNode, offset, parent);
   }
   // Step 8.
-  replaceData(node, offset, count, '');
+  replaceData(node, offset, count, "");
   return newNode;
 }

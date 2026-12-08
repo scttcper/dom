@@ -1,8 +1,8 @@
 // Port of @testing-library/dom src/config.ts (MIT).
 // https://github.com/testing-library/dom-testing-library/blob/main/src/config.ts
 
-import { prettyDOM } from './pretty-dom.ts';
-import { agentErrorContext, envDebugFormat } from './agent-debug.ts';
+import { prettyDOM } from "./pretty-dom.ts";
+import { agentErrorContext, envDebugFormat } from "./agent-debug.ts";
 
 export interface Config {
   testIdAttribute: string;
@@ -27,7 +27,7 @@ interface InternalConfig extends Config {
 // It would be cleaner for this to live inside './queries', but other parts of the code
 // assume that all exports from './queries' are query functions.
 let config: InternalConfig = {
-  testIdAttribute: 'data-testid',
+  testIdAttribute: "data-testid",
   asyncUtilTimeout: 1000,
   // asyncWrapper and advanceTimersWrapper exist to support React's async `act` function.
   asyncWrapper: (cb) => cb(),
@@ -36,7 +36,7 @@ let config: InternalConfig = {
   // default value for the `hidden` option in `ByRole` queries
   defaultHidden: false,
   // default value for the `ignore` option in `ByText` queries
-  defaultIgnore: 'script, style',
+  defaultIgnore: "script, style",
   // showOriginalStackTrace flag to show the full error stack traces for async errors
   showOriginalStackTrace: false,
   // throw errors w/ suggestions for better queries. Opt in so off by default.
@@ -47,17 +47,17 @@ let config: InternalConfig = {
     const agentFormat = envDebugFormat();
     if (agentFormat !== null) {
       const error = new Error(
-        [message, agentErrorContext(container, agentFormat, prettyDOM)].filter(Boolean).join('\n\n'),
+        [message, agentErrorContext(container, agentFormat, prettyDOM)].filter(Boolean).join("\n\n"),
       );
-      error.name = 'TestingLibraryElementError';
+      error.name = "TestingLibraryElementError";
       return error;
     }
     if (lazyElementErrors) return lazyElementError(message, container, config.defaultIgnore);
     const prettifiedDOM = prettyDOM(container);
     const error = new Error(
-      [message, `Ignored nodes: comments, ${config.defaultIgnore}\n${prettifiedDOM}`].filter(Boolean).join('\n\n'),
+      [message, `Ignored nodes: comments, ${config.defaultIgnore}\n${prettifiedDOM}`].filter(Boolean).join("\n\n"),
     );
-    error.name = 'TestingLibraryElementError';
+    error.name = "TestingLibraryElementError";
     return error;
   },
   _disableExpensiveErrorDiagnostics: false,
@@ -79,15 +79,15 @@ let lazyElementErrors = false;
 /** A TestingLibraryElementError whose message (and so its stack header) is built on first read. */
 function lazyElementError(message: string | null, container: any, ignore: string): Error {
   const error = new Error();
-  error.name = 'TestingLibraryElementError';
+  error.name = "TestingLibraryElementError";
   const settle = (value: string): string => {
     // The data property `new Error(message)` would have created.
-    Object.defineProperty(error, 'message', { value, writable: true, enumerable: false, configurable: true });
+    Object.defineProperty(error, "message", { value, writable: true, enumerable: false, configurable: true });
     return value;
   };
-  Object.defineProperty(error, 'message', {
+  Object.defineProperty(error, "message", {
     get: () =>
-      settle([message, `Ignored nodes: comments, ${ignore}\n${prettyDOM(container)}`].filter(Boolean).join('\n\n')),
+      settle([message, `Ignored nodes: comments, ${ignore}\n${prettyDOM(container)}`].filter(Boolean).join("\n\n")),
     set: settle,
     enumerable: false,
     configurable: true,
@@ -108,7 +108,7 @@ export function runWithExpensiveErrorDiagnosticsDisabled<T>(callback: () => T, l
 }
 
 export function configure(newConfig: ConfigFn | Partial<Config>): void {
-  if (typeof newConfig === 'function') {
+  if (typeof newConfig === "function") {
     // Pass the existing config out to the provided function and accept a delta in return
     newConfig = newConfig(config);
   }

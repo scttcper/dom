@@ -12,11 +12,11 @@
  * value without a box: the deviation needed is jsdom's "store the clamped-at-0 value").
  * Owner: css (CSSOM View scrolling; record the choice in docs/deviations.md).
  */
-import { expect, test } from 'vitest';
-import { differential } from './engines.ts';
+import { expect, test } from "vitest";
+import { differential } from "./engines.ts";
 
-differential('assigned scroll offsets are retained without layout', (make) => {
-  test('scrollTop / scrollLeft read back what was assigned', () => {
+differential("assigned scroll offsets are retained without layout", (make) => {
+  test("scrollTop / scrollLeft read back what was assigned", () => {
     const { document } = make();
     document.body.innerHTML = '<div style="overflow:auto;height:40px"><div style="height:160px"></div></div>';
     const el = document.body.firstElementChild;

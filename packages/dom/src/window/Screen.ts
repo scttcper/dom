@@ -7,9 +7,9 @@
 // hides rotation from code that reads `window.orientation`, e.g. React Aria's keyboard tracking,
 // whose test polyfill installs a `screen.orientation` only when there is none. docs/deviations.md.
 
-import { EventTarget } from '../events/EventTarget.ts';
-import type { Window } from './Window.ts';
-import { $options, $window } from '../keys.ts';
+import { EventTarget } from "../events/EventTarget.ts";
+import type { Window } from "./Window.ts";
+import { $options, $window } from "../keys.ts";
 
 export class Screen extends EventTarget {
   [$window]: Window;

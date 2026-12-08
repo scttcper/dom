@@ -44,23 +44,23 @@ import {
   F_FACE,
   F_SHADOW_ROOT,
   HTML_NS,
-} from '../nodes/constants.ts';
-import type { NodeImpl } from '../nodes/NodeImpl.ts';
-import type { Document } from '../nodes/Document.ts';
-import type { Element } from '../nodes/Element.ts';
+} from "../nodes/constants.ts";
+import type { NodeImpl } from "../nodes/NodeImpl.ts";
+import type { Document } from "../nodes/Document.ts";
+import type { Element } from "../nodes/Element.ts";
 import {
   createElementImpl,
   setCEReactionsFlush,
   setCEReactionsPending,
   setCustomElementCloneHooks,
   setCustomElementCreate,
-} from '../nodes/create.ts';
-import { attr, syncStyleAttribute } from '../nodes/attributes.ts';
-import { setShadowHostCustomStateCheck } from '../nodes/ShadowRoot.ts';
-import { nextInTree } from '../nodes/traverse.ts';
-import { currentWindow } from '../window/current.ts';
-import { reportException as reportError } from '../events/report.ts';
-import { elementClassFor, isBuiltinInterface, localNamesForInterface } from './registry.ts';
+} from "../nodes/create.ts";
+import { attr, syncStyleAttribute } from "../nodes/attributes.ts";
+import { setShadowHostCustomStateCheck } from "../nodes/ShadowRoot.ts";
+import { nextInTree } from "../nodes/traverse.ts";
+import { currentWindow } from "../window/current.ts";
+import { reportException as reportError } from "../events/report.ts";
+import { elementClassFor, isBuiltinInterface, localNamesForInterface } from "./registry.ts";
 import {
   $formControlsVersion,
   $labelsVersion,
@@ -73,7 +73,7 @@ import {
   $shadowRoot,
   $whenDefined,
   $window,
-} from '../keys.ts';
+} from "../keys.ts";
 
 type Callback = (...args: unknown[]) => unknown;
 
@@ -100,7 +100,7 @@ export interface CustomElementDefinition {
   registry: CustomElementRegistry;
 }
 
-const ALREADY_CONSTRUCTED = Symbol('already constructed');
+const ALREADY_CONSTRUCTED = Symbol("already constructed");
 
 /** Element → its custom element definition (set at upgrade / creation). */
 const definitions = new WeakMap<Element, CustomElementDefinition>();
@@ -123,26 +123,26 @@ let definedCount = 0;
 // --- names --------------------------------------------------------------------------------
 
 const RESERVED = new Set([
-  'annotation-xml',
-  'color-profile',
-  'font-face',
-  'font-face-src',
-  'font-face-uri',
-  'font-face-format',
-  'font-face-name',
-  'missing-glyph',
+  "annotation-xml",
+  "color-profile",
+  "font-face",
+  "font-face-src",
+  "font-face-uri",
+  "font-face-format",
+  "font-face-name",
+  "missing-glyph",
 ]);
 // https://html.spec.whatwg.org/#prod-potentialcustomelementname
 // Built from a string: TypeScript's regex checker rejects some astral ranges in literals.
 const PCEN = new RegExp(
   // oxlint-disable-next-line no-misleading-character-class -- PCENChar allows U+200C and U+200D on their own
-  '^[a-z][\\-.0-9_a-z\\u00B7\\u00C0-\\u00D6\\u00D8-\\u00F6\\u00F8-\\u037D\\u037F-\\u1FFF\\u200C\\u200D\\u203F\\u2040\\u2070-\\u218F\\u2C00-\\u2FEF\\u3001-\\uD7FF\\uF900-\\uFDCF\\uFDF0-\\uFFFD\\u{10000}-\\u{EFFFF}]*$',
-  'u',
+  "^[a-z][\\-.0-9_a-z\\u00B7\\u00C0-\\u00D6\\u00D8-\\u00F6\\u00F8-\\u037D\\u037F-\\u1FFF\\u200C\\u200D\\u203F\\u2040\\u2070-\\u218F\\u2C00-\\u2FEF\\u3001-\\uD7FF\\uF900-\\uFDCF\\uFDF0-\\uFFFD\\u{10000}-\\u{EFFFF}]*$",
+  "u",
 );
 
 /** https://html.spec.whatwg.org/#valid-custom-element-name */
 export function isValidCustomElementName(name: string): boolean {
-  return name.includes('-') && PCEN.test(name) && !RESERVED.has(name);
+  return name.includes("-") && PCEN.test(name) && !RESERVED.has(name);
 }
 
 // --- registry -----------------------------------------------------------------------------
@@ -179,7 +179,7 @@ export class CustomElementRegistry {
   /** https://html.spec.whatwg.org/#dom-customelementregistry-define */
   define(name: string, constructor: Function, options?: ElementDefinitionOptions): void {
     // WebIDL: CustomElementConstructor is a callback function type.
-    if (typeof constructor !== 'function') {
+    if (typeof constructor !== "function") {
       throw new TypeError(`${DEFINE}parameter 2 is not of type 'Function'.`);
     }
     name = String(name);
@@ -189,17 +189,17 @@ export class CustomElementRegistry {
     }
     // 2.
     if (!isValidCustomElementName(name)) {
-      throw new DOMException(`${DEFINE}"${name}" is not a valid custom element name`, 'SyntaxError');
+      throw new DOMException(`${DEFINE}"${name}" is not a valid custom element name`, "SyntaxError");
     }
     // 3–4.
     if (this[$byName].has(name)) {
       throw new DOMException(
         `${DEFINE}the name "${name}" has already been used with this registry`,
-        'NotSupportedError',
+        "NotSupportedError",
       );
     }
     if (this[$byCtor].has(constructor)) {
-      throw new DOMException(`${DEFINE}this constructor has already been used with this registry`, 'NotSupportedError');
+      throw new DOMException(`${DEFINE}this constructor has already been used with this registry`, "NotSupportedError");
     }
     // 5–7.
     let localName = name;
@@ -207,15 +207,15 @@ export class CustomElementRegistry {
     if (ext !== undefined && ext !== null) {
       const e = String(ext);
       if (isValidCustomElementName(e))
-        throw new DOMException(`"${e}" is a valid custom element name and cannot be extended.`, 'NotSupportedError');
-      if (elementClassFor(e, HTML_NS).name === 'HTMLUnknownElement') {
-        throw new DOMException(`"${e}" is not a known HTML element and cannot be extended.`, 'NotSupportedError');
+        throw new DOMException(`"${e}" is a valid custom element name and cannot be extended.`, "NotSupportedError");
+      if (elementClassFor(e, HTML_NS).name === "HTMLUnknownElement") {
+        throw new DOMException(`"${e}" is not a known HTML element and cannot be extended.`, "NotSupportedError");
       }
       localName = e;
     }
     // 8–9.
     if (this[$running])
-      throw new DOMException(`${DEFINE}an element definition is already running.`, 'NotSupportedError');
+      throw new DOMException(`${DEFINE}an element definition is already running.`, "NotSupportedError");
     this[$running] = true;
     // 10.
     let formAssociated = false;
@@ -235,21 +235,21 @@ export class CustomElementRegistry {
     try {
       // 11.1–11.2.
       const prototype = (constructor as { prototype: unknown }).prototype;
-      if (typeof prototype !== 'object' || prototype === null)
+      if (typeof prototype !== "object" || prototype === null)
         throw new TypeError(`${DEFINE}The prototype of the constructor is not an object.`);
       const proto = prototype as Record<string, unknown>;
       const cb = (n: string): Callback | null => {
         const v = proto[n];
         if (v === undefined) return null;
-        if (typeof v !== 'function') throw new TypeError(`${DEFINE}The '${n}' callback is not a function.`);
+        if (typeof v !== "function") throw new TypeError(`${DEFINE}The '${n}' callback is not a function.`);
         return v as Callback;
       };
       // 11.3–11.4.
-      connectedCallback = cb('connectedCallback');
-      disconnectedCallback = cb('disconnectedCallback');
-      connectedMoveCallback = cb('connectedMoveCallback');
-      adoptedCallback = cb('adoptedCallback');
-      attributeChangedCallback = cb('attributeChangedCallback');
+      connectedCallback = cb("connectedCallback");
+      disconnectedCallback = cb("disconnectedCallback");
+      connectedMoveCallback = cb("connectedMoveCallback");
+      adoptedCallback = cb("adoptedCallback");
+      attributeChangedCallback = cb("attributeChangedCallback");
       // 11.5.
       if (attributeChangedCallback !== null) {
         const oa = (constructor as { observedAttributes?: unknown }).observedAttributes;
@@ -260,17 +260,17 @@ export class CustomElementRegistry {
       if (df !== undefined) {
         for (const f of toSequence(df)) {
           const feature = String(f);
-          if (feature === 'internals') disableInternals = true;
-          else if (feature === 'shadow') disableShadow = true;
+          if (feature === "internals") disableInternals = true;
+          else if (feature === "shadow") disableShadow = true;
         }
       }
       // 11.9–11.11.
       formAssociated = !!(constructor as { formAssociated?: unknown }).formAssociated;
       if (formAssociated) {
-        formAssociatedCallback = cb('formAssociatedCallback');
-        formResetCallback = cb('formResetCallback');
-        formDisabledCallback = cb('formDisabledCallback');
-        formStateRestoreCallback = cb('formStateRestoreCallback');
+        formAssociatedCallback = cb("formAssociatedCallback");
+        formResetCallback = cb("formResetCallback");
+        formDisabledCallback = cb("formDisabledCallback");
+        formStateRestoreCallback = cb("formStateRestoreCallback");
       }
     } finally {
       // 11 (then): unset the element definition is running flag; exceptions propagate.
@@ -326,7 +326,7 @@ export class CustomElementRegistry {
 
   /** https://html.spec.whatwg.org/#dom-customelementregistry-getname */
   getName(constructor: Function): string | null {
-    if (typeof constructor !== 'function') {
+    if (typeof constructor !== "function") {
       throw new TypeError(
         "Failed to execute 'getName' on 'CustomElementRegistry': parameter 1 is not of type 'Function'.",
       );
@@ -338,7 +338,7 @@ export class CustomElementRegistry {
   whenDefined(name: string): Promise<Function> {
     name = String(name);
     if (!isValidCustomElementName(name)) {
-      return Promise.reject(new DOMException(`"${name}" is not a valid custom element name`, 'SyntaxError'));
+      return Promise.reject(new DOMException(`"${name}" is not a valid custom element name`, "SyntaxError"));
     }
     const def = this[$byName].get(name);
     if (def !== undefined) return Promise.resolve(def.constructor);
@@ -389,10 +389,10 @@ function isConstructor(fn: Function): boolean {
 function toSequence(v: unknown): Iterable<unknown> {
   if (
     v === null ||
-    (typeof v !== 'object' && typeof v !== 'function') ||
-    typeof (v as Iterable<unknown>)[Symbol.iterator] !== 'function'
+    (typeof v !== "object" && typeof v !== "function") ||
+    typeof (v as Iterable<unknown>)[Symbol.iterator] !== "function"
   ) {
-    throw new TypeError('The value provided is not iterable.');
+    throw new TypeError("The value provided is not iterable.");
   }
   return Array.from(v as Iterable<unknown>);
 }
@@ -504,7 +504,7 @@ let activeConstructor: Function | null = null;
 let activeDefinition: CustomElementDefinition | null = null;
 
 export type ConstructResult =
-  | { upgrade: Element; doc: null; localName: ''; def: null; active: null }
+  | { upgrade: Element; doc: null; localName: ""; def: null; active: null }
   | { upgrade: null; doc: Document; localName: string; def: CustomElementDefinition; active: Function | null };
 
 /**
@@ -526,9 +526,9 @@ export function htmlElementConstructorSteps(newTarget: Function): ConstructResul
     }
     def = registry?.[$byCtor].get(newTarget) ?? anyRegistryDefinition.get(newTarget);
   }
-  if (def === undefined) throw new TypeError('Illegal constructor');
+  if (def === undefined) throw new TypeError("Illegal constructor");
   // 2. NewTarget is the active function object itself (`new HTMLElement()` after defining HTMLElement).
-  if (isBuiltinInterface(newTarget)) throw new TypeError('Illegal constructor');
+  if (isBuiltinInterface(newTarget)) throw new TypeError("Illegal constructor");
   // 4–5. The "active function object": the first built-in interface on NewTarget's chain
   // (HTMLElement when NewTarget does not inherit from one, e.g. Reflect.construct(HTMLElement, [], F)).
   let active: Function | null = null;
@@ -539,12 +539,12 @@ export function htmlElementConstructorSteps(newTarget: Function): ConstructResul
     }
   }
   if (def.localName === def.name) {
-    if (active !== null && active.name !== 'HTMLElement')
-      throw new TypeError('Illegal constructor: autonomous custom elements must extend HTMLElement');
+    if (active !== null && active.name !== "HTMLElement")
+      throw new TypeError("Illegal constructor: autonomous custom elements must extend HTMLElement");
   } else if (active !== null && !usesInterface(active, def.localName)) {
     // (NewTarget not inheriting from any interface, e.g. Reflect.construct(HTMLParagraphElement,
     // [], F): the invoked interface cannot be told apart here, so it is accepted.)
-    throw new TypeError('Illegal constructor: the custom element does not extend the interface of its local name');
+    throw new TypeError("Illegal constructor: the custom element does not extend the interface of its local name");
   }
   // 8. Not an upgrade: create a new element in the registry's (current global's) document.
   const stack = def.constructionStack;
@@ -558,20 +558,20 @@ export function htmlElementConstructorSteps(newTarget: Function): ConstructResul
   // 9–13. Upgrade: hand back the element being upgraded.
   const el = stack[stack.length - 1];
   if (el === ALREADY_CONSTRUCTED) {
-    throw new TypeError('Failed to construct custom element: this element was already constructed');
+    throw new TypeError("Failed to construct custom element: this element was already constructed");
   }
   // 6–7. NewTarget's "prototype" (the interface prototype when it is not an object).
   let proto = (newTarget as { prototype: unknown }).prototype;
-  if (typeof proto !== 'object' || proto === null) proto = (active ?? elementClassFor('x-x', HTML_NS)).prototype;
+  if (typeof proto !== "object" || proto === null) proto = (active ?? elementClassFor("x-x", HTML_NS)).prototype;
   Object.setPrototypeOf(el, proto as object);
   stack[stack.length - 1] = ALREADY_CONSTRUCTED;
-  return { upgrade: el, doc: null, localName: '', def: null, active: null };
+  return { upgrade: el, doc: null, localName: "", def: null, active: null };
 }
 
 /** Whether the element interface of HTML `localName` is `active` (some elements, e.g. <summary>, use an internal subclass named HTMLElement). */
 function usesInterface(active: Function, localName: string): boolean {
   if (localNamesForInterface(active).includes(localName)) return true;
-  return active.name === 'HTMLElement' && elementClassFor(localName, HTML_NS).name === 'HTMLElement';
+  return active.name === "HTMLElement" && elementClassFor(localName, HTML_NS).name === "HTMLElement";
 }
 
 /** Step 8 after the HTMLElement constructor created a brand-new custom element. */
@@ -584,10 +584,10 @@ export function initNewCustomElement(el: Element, def: CustomElementDefinition, 
   if (
     p !== null &&
     Object.getPrototypeOf(p) === null &&
-    Object.hasOwn(p, 'isPrototypeOf') &&
+    Object.hasOwn(p, "isPrototypeOf") &&
     p.constructor?.prototype === p
   ) {
-    Object.setPrototypeOf(el, (active ?? elementClassFor('x-x', HTML_NS)).prototype as object);
+    Object.setPrototypeOf(el, (active ?? elementClassFor("x-x", HTML_NS)).prototype as object);
   }
   markCustom(el, def);
   if (def.localName !== def.name) setIsValue(el, def.name);
@@ -654,18 +654,18 @@ function createElementSync(
       // 6.1.3–6.1.10.
       if (
         result === null ||
-        typeof result !== 'object' ||
-        !(result instanceof (elementClassFor('x-x', HTML_NS) as Function))
+        typeof result !== "object" ||
+        !(result instanceof (elementClassFor("x-x", HTML_NS) as Function))
       ) {
-        throw new TypeError('The custom element constructor did not produce an HTMLElement.');
+        throw new TypeError("The custom element constructor did not produce an HTMLElement.");
       }
       const r = result[$impl];
       if (r.attrs !== null && r.attrs.length !== 0)
-        throw new DOMException('The result must not have attributes', 'NotSupportedError');
-      if (r.first !== null) throw new DOMException('The result must not have children', 'NotSupportedError');
-      if (r.parent !== null) throw new DOMException('The result must not have a parent', 'NotSupportedError');
-      if (r.doc !== doc) throw new DOMException('The result must be in the same document', 'NotSupportedError');
-      if (r.name !== localName) throw new DOMException('The result must have the same localName', 'NotSupportedError');
+        throw new DOMException("The result must not have attributes", "NotSupportedError");
+      if (r.first !== null) throw new DOMException("The result must not have children", "NotSupportedError");
+      if (r.parent !== null) throw new DOMException("The result must not have a parent", "NotSupportedError");
+      if (r.doc !== doc) throw new DOMException("The result must be in the same document", "NotSupportedError");
+      if (r.name !== localName) throw new DOMException("The result must have the same localName", "NotSupportedError");
       // 6.1.11–6.1.12.
       r.prefix = prefix;
       return r;
@@ -689,7 +689,7 @@ function createElementSync(
 }
 
 function failedElement(doc: Document, localName: string, ns: string | null, prefix: string | null): NodeImpl {
-  const Unknown = elementClassFor('applet', HTML_NS);
+  const Unknown = elementClassFor("applet", HTML_NS);
   const el = new Unknown(doc, localName, ns, prefix);
   const impl = el[$impl];
   impl.flags &= ~F_CONNECT_HOOK;
@@ -749,7 +749,7 @@ function cloneElement(doc: Document, source: NodeImpl): NodeImpl {
 function parserCreated(impl: NodeImpl): void {
   parsing = true;
   try {
-    initUnsync(impl, impl.attrs === null ? null : attr(impl, 'is'));
+    initUnsync(impl, impl.attrs === null ? null : attr(impl, "is"));
   } finally {
     parsing = false;
   }
@@ -830,8 +830,8 @@ function upgrade(el: Element, def: CustomElementDefinition): void {
     // 9.1.
     if (def.disableShadow && (el as unknown as { [$shadowRoot]: unknown })[$shadowRoot] != null) {
       throw new DOMException(
-        'Failed to upgrade the custom element: its definition disables shadow roots, but it already has one.',
-        'NotSupportedError',
+        "Failed to upgrade the custom element: its definition disables shadow roots, but it already has one.",
+        "NotSupportedError",
       );
     }
     // 9.2. State "precustomized".
@@ -846,9 +846,9 @@ function upgrade(el: Element, def: CustomElementDefinition): void {
     // named-property Proxy) re-wrap the upgraded element: same impl means same element, and the
     // element keeps its original wrapper.
     if (result !== el) {
-      if (result === null || typeof result !== 'object' || result[$impl] !== impl) {
+      if (result === null || typeof result !== "object" || result[$impl] !== impl) {
         throw new TypeError(
-          'Custom element constructors must call super() first and must not return a different object.',
+          "Custom element constructors must call super() first and must not return a different object.",
         );
       }
       impl.node = el;
@@ -960,21 +960,21 @@ function enqueueUpgrade(el: Element, def: CustomElementDefinition): void {
 /** https://html.spec.whatwg.org/#enqueue-a-custom-element-callback-reaction */
 function enqueueCallback(
   el: Element,
-  name: 'connectedCallback' | 'disconnectedCallback' | 'adoptedCallback' | 'attributeChangedCallback',
+  name: "connectedCallback" | "disconnectedCallback" | "adoptedCallback" | "attributeChangedCallback",
   args: unknown[],
 ): void {
   const def = definitions.get(el);
   if (def === undefined) return;
   const fn = def[name];
   if (fn === null) return;
-  if (name === 'attributeChangedCallback' && !def.observedAttributes.has(args[0] as string)) return;
+  if (name === "attributeChangedCallback" && !def.observedAttributes.has(args[0] as string)) return;
   pushReaction(el, { kind: CALLBACK, def, fn, args });
 }
 
 /** Enqueue a form-associated custom element callback (formAssociatedCallback & co.; html/forms/face.ts). */
 export function enqueueFormCallback(
   el: Element,
-  name: 'formAssociatedCallback' | 'formResetCallback' | 'formDisabledCallback' | 'formStateRestoreCallback',
+  name: "formAssociatedCallback" | "formResetCallback" | "formDisabledCallback" | "formStateRestoreCallback",
   args: unknown[],
 ): void {
   const def = definitions.get(el);
@@ -1028,12 +1028,12 @@ export function reportException(e: unknown, target: Element | null = null): void
 
 export function ceConnected(el: Element): void {
   if (definedCount === 0) return;
-  if ((el[$impl].flags & F_CE_CUSTOM) !== 0) enqueueCallback(el, 'connectedCallback', []);
+  if ((el[$impl].flags & F_CE_CUSTOM) !== 0) enqueueCallback(el, "connectedCallback", []);
   else tryToUpgrade(el);
 }
 
 export function ceDisconnected(el: Element): void {
-  if ((el[$impl].flags & F_CE_CUSTOM) !== 0) enqueueCallback(el, 'disconnectedCallback', []);
+  if ((el[$impl].flags & F_CE_CUSTOM) !== 0) enqueueCallback(el, "disconnectedCallback", []);
 }
 
 export function ceAttributeChanged(
@@ -1044,7 +1044,7 @@ export function ceAttributeChanged(
   ns: string | null,
 ): void {
   if ((el[$impl].flags & F_CE_CUSTOM) !== 0)
-    enqueueCallback(el, 'attributeChangedCallback', [localName, oldValue, value, ns]);
+    enqueueCallback(el, "attributeChangedCallback", [localName, oldValue, value, ns]);
 }
 
 /**
@@ -1077,7 +1077,7 @@ export function ceMoved(el: Element): void {
 
 /** https://dom.spec.whatwg.org/#concept-node-adopt step 3.2.1 */
 export function ceAdopted(el: Element, oldDoc: Document, newDoc: Document): void {
-  if ((el[$impl].flags & F_CE_CUSTOM) !== 0) enqueueCallback(el, 'adoptedCallback', [oldDoc, newDoc]);
+  if ((el[$impl].flags & F_CE_CUSTOM) !== 0) enqueueCallback(el, "adoptedCallback", [oldDoc, newDoc]);
 }
 
 /**

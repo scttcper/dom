@@ -14,9 +14,9 @@
  * Specs: https://www.w3.org/TR/wai-aria-1.2/#tree_exclusion, https://w3c.github.io/accname/#step2A,
  *        https://drafts.csswg.org/cssom/#dom-window-getcomputedstyle
  */
-import { describe, expect, test } from 'vitest';
-import * as ctrlDom from '@ctrl/dom/aria';
-import { loadOracle, withCtrlDom, withJsdom } from './helpers.ts';
+import { describe, expect, test } from "vitest";
+import * as ctrlDom from "@ctrl/dom/aria";
+import { loadOracle, withCtrlDom, withJsdom } from "./helpers.ts";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const O = loadOracle();
@@ -38,7 +38,7 @@ const HTML = `
 const replaced = (el: any) => el.style;
 
 function evaluate(doc: any, aria: { daa05: any; daa06: any; getRoles: (c: any) => Record<string, any[]> }) {
-  const all = [...doc.body.querySelectorAll('*')] as any[];
+  const all = [...doc.body.querySelectorAll("*")] as any[];
   return {
     perElement: all.map((el) => ({
       tag: el.localName,
@@ -58,13 +58,13 @@ function oracle(): unknown {
   return withJsdom(HTML, (window) => {
     window.getComputedStyle = replaced;
     const g = globalThis as any;
-    const before = Object.getOwnPropertyDescriptor(g, 'window');
+    const before = Object.getOwnPropertyDescriptor(g, "window");
     g.window = window; // dom-accessibility-api's accname default reads the global window
     try {
       return evaluate(window.document, { daa05: O.daa05, daa06: O.daa06, getRoles: O.roleHelpers.getRoles });
     } finally {
       if (before === undefined) delete g.window;
-      else Object.defineProperty(g, 'window', before);
+      else Object.defineProperty(g, "window", before);
     }
   });
 }
@@ -76,31 +76,31 @@ function ours(): unknown {
   });
 }
 
-describe('user-replaced getComputedStyle — https://drafts.csswg.org/cssom/#dom-window-getcomputedstyle', () => {
-  test('isInaccessible, isSubtreeInaccessible, names, descriptions and getRoles read styles through the replacement', () => {
+describe("user-replaced getComputedStyle — https://drafts.csswg.org/cssom/#dom-window-getcomputedstyle", () => {
+  test("isInaccessible, isSubtreeInaccessible, names, descriptions and getRoles read styles through the replacement", () => {
     const expected = oracle() as any;
     // Non-vacuous: the stylesheet-hidden tab is accessible under the replacement.
     expect(expected.roles.tab.length).toBe(3);
     expect(ours()).toEqual(expected);
   });
 
-  test('without a replacement the cascade applies (stylesheet rules hide)', () => {
+  test("without a replacement the cascade applies (stylesheet rules hide)", () => {
     withCtrlDom(HTML, ({ document }) => {
       const tabs = ctrlDom.getRoles(document.body!).tab ?? [];
-      expect(tabs.map((tab) => tab.textContent)).toEqual(['Details']);
-      const save = document.querySelector('button:not([aria-describedby])')!;
-      expect(ctrlDom.computeAccessibleName(save)).toBe('Save');
+      expect(tabs.map((tab) => tab.textContent)).toEqual(["Details"]);
+      const save = document.querySelector("button:not([aria-describedby])")!;
+      expect(ctrlDom.computeAccessibleName(save)).toBe("Save");
     });
   });
 
   test("an explicit getComputedStyle option still wins over the window's", () => {
     withCtrlDom(HTML, (window) => {
       (window as any).getComputedStyle = () => ({
-        display: 'none',
-        visibility: 'visible',
-        getPropertyValue: (p: string) => (p === 'display' ? 'none' : ''),
+        display: "none",
+        visibility: "visible",
+        getPropertyValue: (p: string) => (p === "display" ? "none" : ""),
       });
-      const tab = window.document.querySelector('.gone')!;
+      const tab = window.document.querySelector(".gone")!;
       expect(ctrlDom.isInaccessible(tab, { getComputedStyle: replaced })).toBe(false);
       expect(ctrlDom.isInaccessible(tab)).toBe(true);
     });

@@ -4,10 +4,10 @@
  * message ends with. Stock @testing-library/react cleans up in its global afterEach, which runs
  * before onTestFailed: the snapshot must still show the rendered tree.
  */
-import { expect, test } from 'vitest';
-import { useState } from 'react';
-import { render, screen, fireEvent } from '@testing-library/react';
-import { ariaSnapshot, getByRole } from '@ctrl/dom/testing-library';
+import { expect, test } from "vitest";
+import { useState } from "react";
+import { render, screen, fireEvent } from "@testing-library/react";
+import { ariaSnapshot, getByRole } from "@ctrl/dom/testing-library";
 
 function Checkout() {
   const [open, setOpen] = useState(false);
@@ -25,29 +25,29 @@ function Checkout() {
   );
 }
 
-test('a failed expect', () => {
+test("a failed expect", () => {
   render(<Checkout />);
-  expect(screen.getByRole('heading').textContent).toBe('Cart');
+  expect(screen.getByRole("heading").textContent).toBe("Cart");
 });
 
-test('a thrown error', () => {
+test("a thrown error", () => {
   render(<Checkout />);
-  throw new Error('boom');
+  throw new Error("boom");
 });
 
-test('what changed since the previous snapshot', () => {
+test("what changed since the previous snapshot", () => {
   render(<Checkout />);
   ariaSnapshot();
-  fireEvent.click(screen.getByRole('button', { name: 'Options' }));
-  expect(screen.queryByRole('button', { name: 'Gift wrap' })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Options" }));
+  expect(screen.queryByRole("button", { name: "Gift wrap" })).toBeNull();
 });
 
-test('a failed query that printed the snapshot already', () => {
+test("a failed query that printed the snapshot already", () => {
   render(<Checkout />);
-  getByRole(document.body, 'button', { name: 'Submit' });
+  getByRole(document.body, "button", { name: "Submit" });
 });
 
-test('passes', () => {
+test("passes", () => {
   render(<Checkout />);
-  console.log('rendered the checkout');
+  console.log("rendered the checkout");
 });

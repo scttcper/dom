@@ -12,11 +12,11 @@
  * Owner: window (decide: omit visualViewport by default / make it opt-in, or accept as a known
  * difference).
  */
-import { expect, test } from 'vitest';
-import { differential } from './engines.ts';
+import { expect, test } from "vitest";
+import { differential } from "./engines.ts";
 
-differential('window.visualViewport parity with jsdom', (make) => {
-  test('visualViewport is undefined (jsdom) so libraries fall back to documentElement', () => {
+differential("window.visualViewport parity with jsdom", (make) => {
+  test("visualViewport is undefined (jsdom) so libraries fall back to documentElement", () => {
     expect(make().visualViewport).toBe(undefined);
   });
 });

@@ -10,11 +10,11 @@
 // back changed, added and removed properties. Environments call capture at setup (before any
 // test code) and restore at teardown.
 
-import { constants as vmConstants, createContext, runInContext } from 'node:vm';
-import { isArrayIndex } from '../collections/indexed.ts';
-import { sharedAccessor, unsharedDefineProperty } from './shared-accessors.ts';
-import { windowInterfaces, Window } from './Window.ts';
-import { defineHidden } from '../webidl-runtime.ts';
+import { constants as vmConstants, createContext, runInContext } from "node:vm";
+import { isArrayIndex } from "../collections/indexed.ts";
+import { sharedAccessor, unsharedDefineProperty } from "./shared-accessors.ts";
+import { windowInterfaces, Window } from "./Window.ts";
+import { defineHidden } from "../webidl-runtime.ts";
 
 type InterfaceSnapshot = {
   target: object;
@@ -31,10 +31,10 @@ function targets(): object[] {
   const interfaces = windowInterfaces();
   for (const name in interfaces) {
     const value = interfaces[name];
-    if (value === null || (typeof value !== 'object' && typeof value !== 'function')) continue;
+    if (value === null || (typeof value !== "object" && typeof value !== "function")) continue;
     out.add(value as object);
     const proto = (value as { prototype?: unknown }).prototype;
-    if (typeof value === 'function' && proto !== null && typeof proto === 'object') out.add(proto);
+    if (typeof value === "function" && proto !== null && typeof proto === "object") out.add(proto);
   }
   out.add(Window.prototype);
   return [...out];
@@ -82,13 +82,13 @@ let mapOwner: MapOwner | null = null;
 function ownObjectCreateMaps(): void {
   if (baseline === null) return;
   const owner = (mapOwner ??= runInContext(
-    '(prototypes) => prototypes.map((p) => Object.create(p))',
+    "(prototypes) => prototypes.map((p) => Object.create(p))",
     createContext(vmConstants.DONT_CONTEXTIFY),
   ) as MapOwner);
   const prototypes: object[] = [Object.prototype];
   for (let i = 0; i < baseline.length; i++) {
     const target = baseline[i].target;
-    if (typeof target !== 'function') prototypes.push(target);
+    if (typeof target !== "function") prototypes.push(target);
   }
   // Hang the retained objects off `owner` (which stays live in `mapOwner`) so minifiers cannot
   // dead-code-eliminate the write — V8 holds the Object.create map cache weakly.
@@ -100,7 +100,7 @@ type RealmGlobal = { Object: ObjectConstructor; Reflect: typeof Reflect };
 
 /** `desc` with `configurable: true` when it would define a non-configurable property. */
 function configurableDescriptor(desc: PropertyDescriptor): PropertyDescriptor {
-  return desc !== null && typeof desc === 'object' && desc.configurable !== true
+  return desc !== null && typeof desc === "object" && desc.configurable !== true
     ? { ...desc, configurable: true }
     : desc;
 }
@@ -132,7 +132,7 @@ export function guardInterfaceDefinitions(realm: RealmGlobal): void {
       return defineProperty(o, key, set.has(o as object) ? configurableDescriptor(desc) : sharedAccessor(o, key, desc));
     },
     defineProperties<T>(o: T, props: Descriptors & ThisType<unknown>): T {
-      if (!set.has(o as object) || props === null || typeof props !== 'object') return defineProperties(o, props);
+      if (!set.has(o as object) || props === null || typeof props !== "object") return defineProperties(o, props);
       const coerced: Descriptors = {};
       for (const key of Reflect.ownKeys(props)) {
         if (Object.getOwnPropertyDescriptor(props, key)?.enumerable)
@@ -146,10 +146,10 @@ export function guardInterfaceDefinitions(realm: RealmGlobal): void {
   };
   // Same names and lengths as the originals; data properties like the intrinsics' (writable,
   // configurable, not enumerable: what defineHidden defines).
-  Object.defineProperty(wrappers.reflectDefineProperty, 'name', { value: 'defineProperty' });
-  defineHidden(O, 'defineProperty', wrappers.defineProperty);
-  defineHidden(O, 'defineProperties', wrappers.defineProperties);
-  defineHidden(R, 'defineProperty', wrappers.reflectDefineProperty);
+  Object.defineProperty(wrappers.reflectDefineProperty, "name", { value: "defineProperty" });
+  defineHidden(O, "defineProperty", wrappers.defineProperty);
+  defineHidden(O, "defineProperties", wrappers.defineProperties);
+  defineHidden(R, "defineProperty", wrappers.reflectDefineProperty);
 }
 
 function sameDescriptor(a: PropertyDescriptor, b: PropertyDescriptor): boolean {

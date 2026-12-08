@@ -12,8 +12,8 @@
 // pass/fail result is the contract. They only read attributes and walk parents, which is
 // already cheap on @ctrl/dom.
 
-import { $impl, ELEMENT_NODE, F_HTML, T, getAttribute, type NodeImpl } from '@ctrl/dom/internal';
-import { roleSupportsProp, roles } from '@ctrl/dom/aria';
+import { $impl, ELEMENT_NODE, F_HTML, T, getAttribute, type NodeImpl } from "@ctrl/dom/internal";
+import { roleSupportsProp, roles } from "@ctrl/dom/aria";
 import {
   checkHtmlElement,
   getMessage,
@@ -22,7 +22,7 @@ import {
   type DOMNode,
   type MatcherContext,
   type MatcherResult,
-} from '../utils.ts';
+} from "../utils.ts";
 
 // Roles whose aria-query definition has an `aria-checked` prop, in `roles.keys()` order —
 // upstream's `roles.keys().filter(roleSupportsChecked)`, over @ctrl/dom/aria's aria-query data:
@@ -36,11 +36,11 @@ let rolesSupportingChecked: string[] | null = null;
 function checkedRoles(): string[] {
   return (rolesSupportingChecked ??= ariaRoles
     .keys()
-    .filter((role) => ariaRoles.get(role)?.props['aria-checked'] !== undefined));
+    .filter((role) => ariaRoles.get(role)?.props["aria-checked"] !== undefined));
 }
 
 function roleSupportsChecked(role: string | null): boolean {
-  return role !== null && roleSupportsProp(role, 'aria-checked');
+  return role !== null && roleSupportsProp(role, "aria-checked");
 }
 
 function receivedStateResult(
@@ -54,13 +54,13 @@ function receivedStateResult(
   return {
     pass,
     message: () => {
-      const is = currentState() ? 'is' : 'is not';
+      const is = currentState() ? "is" : "is not";
       return [
-        context.utils.matcherHint(`${context.isNot ? '.not' : ''}.${matcherName}`, 'element', ''),
-        '',
+        context.utils.matcherHint(`${context.isNot ? ".not" : ""}.${matcherName}`, "element", ""),
+        "",
         `Received element ${is} ${stateLabel}:`,
         `  ${context.utils.printReceived(element.cloneNode(false))}`,
-      ].join('\n');
+      ].join("\n");
     },
   };
 }
@@ -68,7 +68,7 @@ function receivedStateResult(
 function supportedRolesSentence(): string {
   return toSentence(
     checkedRoles().map((role) => `role="${role}"`),
-    { lastWordConnector: ' or ' },
+    { lastWordConnector: " or " },
   );
 }
 
@@ -81,14 +81,14 @@ export function toBeChecked(this: MatcherContext, element: DOMNode): MatcherResu
   const isInput =
     impl !== undefined && (impl.flags & F_HTML) !== 0 && impl.prefix === null && impl.tag !== 0
       ? impl.tag === T.input
-      : element.tagName.toLowerCase() === 'input';
-  const validInput = isInput && (element.type === 'checkbox' || element.type === 'radio');
+      : element.tagName.toLowerCase() === "input";
+  const validInput = isInput && (element.type === "checkbox" || element.type === "radio");
 
   let ariaChecked: string | null = null;
   if (!validInput) {
-    const role = impl !== undefined ? getAttribute(impl, 'role') : element.getAttribute('role');
-    ariaChecked = impl !== undefined ? getAttribute(impl, 'aria-checked') : element.getAttribute('aria-checked');
-    if (!roleSupportsChecked(role) || (ariaChecked !== 'true' && ariaChecked !== 'false')) {
+    const role = impl !== undefined ? getAttribute(impl, "role") : element.getAttribute("role");
+    ariaChecked = impl !== undefined ? getAttribute(impl, "aria-checked") : element.getAttribute("aria-checked");
+    if (!roleSupportsChecked(role) || (ariaChecked !== "true" && ariaChecked !== "false")) {
       return {
         pass: false,
         message: () =>
@@ -101,14 +101,14 @@ export function toBeChecked(this: MatcherContext, element: DOMNode): MatcherResu
   const isChecked = (): boolean =>
     validInput
       ? element.checked
-      : (impl !== undefined ? getAttribute(impl, 'aria-checked') : element.getAttribute('aria-checked')) === 'true';
+      : (impl !== undefined ? getAttribute(impl, "aria-checked") : element.getAttribute("aria-checked")) === "true";
 
   return receivedStateResult(
     this,
-    'toBeChecked',
+    "toBeChecked",
     element,
-    validInput ? element.checked : ariaChecked === 'true',
-    'checked',
+    validInput ? element.checked : ariaChecked === "true",
+    "checked",
     isChecked,
   );
 }
@@ -117,11 +117,11 @@ export function toBePartiallyChecked(this: MatcherContext, element: DOMNode): Ma
   checkHtmlElement(element, toBePartiallyChecked, this);
 
   const isValidInput = () => {
-    return element.tagName.toLowerCase() === 'input' && element.type === 'checkbox';
+    return element.tagName.toLowerCase() === "input" && element.type === "checkbox";
   };
 
   const isValidAriaElement = () => {
-    return element.getAttribute('role') === 'checkbox';
+    return element.getAttribute("role") === "checkbox";
   };
 
   if (!isValidInput() && !isValidAriaElement()) {
@@ -133,7 +133,7 @@ export function toBePartiallyChecked(this: MatcherContext, element: DOMNode): Ma
   }
 
   const isPartiallyChecked = () => {
-    const isAriaMixed = element.getAttribute('aria-checked') === 'mixed';
+    const isAriaMixed = element.getAttribute("aria-checked") === "mixed";
 
     if (isValidInput()) {
       return element.indeterminate || isAriaMixed;
@@ -144,20 +144,20 @@ export function toBePartiallyChecked(this: MatcherContext, element: DOMNode): Ma
 
   return receivedStateResult(
     this,
-    'toBePartiallyChecked',
+    "toBePartiallyChecked",
     element,
     isPartiallyChecked(),
-    'partially checked',
+    "partially checked",
     isPartiallyChecked,
   );
 }
 
 function isButtonLike(element: DOMNode): boolean {
-  const roles = (element.getAttribute('role') || '').split(' ').map((role: string) => role.trim());
+  const roles = (element.getAttribute("role") || "").split(" ").map((role: string) => role.trim());
   return (
-    element.tagName.toLowerCase() === 'button' ||
-    (element.tagName.toLowerCase() === 'input' && element.type === 'button') ||
-    roles.includes('button')
+    element.tagName.toLowerCase() === "button" ||
+    (element.tagName.toLowerCase() === "input" && element.type === "button") ||
+    roles.includes("button")
   );
 }
 
@@ -165,8 +165,8 @@ export function toBePressed(this: MatcherContext, element: DOMNode): MatcherResu
   checkHtmlElement(element, toBePressed, this);
 
   const isButton = isButtonLike(element);
-  const pressedAttribute = element.getAttribute('aria-pressed');
-  const isValidAriaElement = pressedAttribute === 'true' || pressedAttribute === 'false';
+  const pressedAttribute = element.getAttribute("aria-pressed");
+  const isValidAriaElement = pressedAttribute === "true" || pressedAttribute === "false";
 
   if (!isButton || !isValidAriaElement) {
     return {
@@ -176,19 +176,19 @@ export function toBePressed(this: MatcherContext, element: DOMNode): MatcherResu
     };
   }
 
-  const isPressed = pressedAttribute === 'true';
+  const isPressed = pressedAttribute === "true";
 
   return {
     pass: isButton && isPressed,
 
     message: () => {
-      const matcher = this.utils.matcherHint(`${this.isNot ? '.not' : ''}.toBePressed`, 'element', '');
+      const matcher = this.utils.matcherHint(`${this.isNot ? ".not" : ""}.toBePressed`, "element", "");
 
       return getMessage(
         this,
         matcher,
         `Expected element to have`,
-        `aria-pressed="${this.isNot ? 'false' : 'true'}"`,
+        `aria-pressed="${this.isNot ? "false" : "true"}"`,
         `Received`,
         `aria-pressed="${pressedAttribute}"`,
       );
@@ -200,9 +200,9 @@ export function toBePartiallyPressed(this: MatcherContext, element: DOMNode): Ma
   checkHtmlElement(element, toBePartiallyPressed, this);
 
   const isButton = isButtonLike(element);
-  const pressedAttribute = element.getAttribute('aria-pressed');
+  const pressedAttribute = element.getAttribute("aria-pressed");
   const isValidAriaElement =
-    pressedAttribute === 'true' || pressedAttribute === 'false' || pressedAttribute === 'mixed';
+    pressedAttribute === "true" || pressedAttribute === "false" || pressedAttribute === "mixed";
 
   if (!isButton || !isValidAriaElement) {
     return {
@@ -212,15 +212,15 @@ export function toBePartiallyPressed(this: MatcherContext, element: DOMNode): Ma
     };
   }
 
-  const isPartiallyPressed = pressedAttribute === 'mixed';
+  const isPartiallyPressed = pressedAttribute === "mixed";
 
   return {
     pass: isButton && isPartiallyPressed,
 
     message: () => {
-      const to = this.isNot ? 'not to' : 'to';
+      const to = this.isNot ? "not to" : "to";
 
-      const matcher = this.utils.matcherHint(`${this.isNot ? '.not' : ''}.toBePartiallyPressed`, 'element', '');
+      const matcher = this.utils.matcherHint(`${this.isNot ? ".not" : ""}.toBePartiallyPressed`, "element", "");
 
       return getMessage(
         this,
@@ -237,7 +237,7 @@ export function toBePartiallyPressed(this: MatcherContext, element: DOMNode): Ma
 // --- toBeDisabled / toBeEnabled ---------------------------------------------------------
 
 // form elements that support 'disabled'
-const DISABLEABLE_FORM_TAGS = ['fieldset', 'input', 'select', 'optgroup', 'option', 'button', 'textarea'];
+const DISABLEABLE_FORM_TAGS = ["fieldset", "input", "select", "optgroup", "option", "button", "textarea"];
 
 /*
  * If <fieldset> is disabled, the form controls that are its descendants, except descendants
@@ -246,9 +246,9 @@ const DISABLEABLE_FORM_TAGS = ['fieldset', 'input', 'select', 'optgroup', 'optio
  * This tests whether element is the first legend child of a fieldset parent.
  */
 function isFirstLegendChildOfFieldset(element: DOMNode, parent: DOMNode): boolean {
-  if (getTag(element) !== 'legend' || getTag(parent) !== 'fieldset') return false;
+  if (getTag(element) !== "legend" || getTag(parent) !== "fieldset") return false;
   for (let child = parent.firstElementChild; child !== null; child = child.nextElementSibling) {
-    if (getTag(child) === 'legend') return element.isSameNode(child);
+    if (getTag(child) === "legend") return element.isSameNode(child);
   }
   return false; // unreachable: `element` itself is a legend child of `parent`
 }
@@ -258,7 +258,7 @@ function isElementDisabledByParent(element: DOMNode, parent: DOMNode): boolean {
 }
 
 function isCustomElement(tag: string): boolean {
-  return tag.includes('-');
+  return tag.includes("-");
 }
 
 /*
@@ -271,7 +271,7 @@ function canElementBeDisabled(element: DOMNode): boolean {
 }
 
 function isElementDisabled(element: DOMNode): boolean {
-  return canElementBeDisabled(element) && element.hasAttribute('disabled');
+  return canElementBeDisabled(element) && element.hasAttribute("disabled");
 }
 
 function isAncestorDisabled(element: DOMNode): boolean {
@@ -311,19 +311,19 @@ function canImplBeDisabled(el: NodeImpl): boolean {
     }
   }
   const tag = tagOf(el);
-  return DISABLEABLE_FORM_TAGS.includes(tag) || tag.includes('-');
+  return DISABLEABLE_FORM_TAGS.includes(tag) || tag.includes("-");
 }
 
 function isElementOrAncestorDisabledImpl(element: NodeImpl): boolean {
   if (!canImplBeDisabled(element)) return false;
-  if (element.attrs !== null && getAttribute(element, 'disabled') !== null) return true;
+  if (element.attrs !== null && getAttribute(element, "disabled") !== null) return true;
   // isAncestorDisabled: `parentElement` up to the first non-element parent.
   let child = element;
   for (let parent = element.parent; parent !== null && parent.type === ELEMENT_NODE; parent = parent.parent) {
     if (
       canImplBeDisabled(parent) &&
       parent.attrs !== null &&
-      getAttribute(parent, 'disabled') !== null &&
+      getAttribute(parent, "disabled") !== null &&
       !isFirstLegendChildImpl(child, parent)
     ) {
       return true;
@@ -337,17 +337,17 @@ function isFirstLegendChildImpl(element: NodeImpl, parent: NodeImpl): boolean {
   const isLegend =
     element.prefix === null && (element.flags & F_HTML) !== 0 && element.tag !== 0
       ? element.tag === T.legend
-      : tagOf(element) === 'legend';
+      : tagOf(element) === "legend";
   if (!isLegend) return false;
   const isFieldset =
     parent.prefix === null && (parent.flags & F_HTML) !== 0 && parent.tag !== 0
       ? parent.tag === T.fieldset
-      : tagOf(parent) === 'fieldset';
+      : tagOf(parent) === "fieldset";
   if (!isFieldset) return false;
   for (let c = parent.first; c !== null; c = c.next) {
     if (
       c.type === ELEMENT_NODE &&
-      (c.prefix === null && (c.flags & F_HTML) !== 0 && c.tag !== 0 ? c.tag === T.legend : tagOf(c) === 'legend')
+      (c.prefix === null && (c.flags & F_HTML) !== 0 && c.tag !== 0 ? c.tag === T.legend : tagOf(c) === "legend")
     )
       return c === element;
   }
@@ -359,7 +359,7 @@ export function toBeDisabled(this: MatcherContext, element: DOMNode): MatcherRes
 
   const isDisabled = isElementOrAncestorDisabled(element);
 
-  return receivedStateResult(this, 'toBeDisabled', element, isDisabled, 'disabled');
+  return receivedStateResult(this, "toBeDisabled", element, isDisabled, "disabled");
 }
 
 export function toBeEnabled(this: MatcherContext, element: DOMNode): MatcherResult {
@@ -367,45 +367,45 @@ export function toBeEnabled(this: MatcherContext, element: DOMNode): MatcherResu
 
   const isEnabled = !isElementOrAncestorDisabled(element);
 
-  return receivedStateResult(this, 'toBeEnabled', element, isEnabled, 'enabled');
+  return receivedStateResult(this, "toBeEnabled", element, isEnabled, "enabled");
 }
 
 // --- toBeRequired -----------------------------------------------------------------------
 
 // form elements that support 'required'
-const REQUIRED_FORM_TAGS = ['select', 'textarea'];
-const ARIA_FORM_TAGS = ['input', 'select', 'textarea'];
-const UNSUPPORTED_INPUT_TYPES = ['color', 'hidden', 'range', 'submit', 'image', 'reset'];
+const REQUIRED_FORM_TAGS = ["select", "textarea"];
+const ARIA_FORM_TAGS = ["input", "select", "textarea"];
+const UNSUPPORTED_INPUT_TYPES = ["color", "hidden", "range", "submit", "image", "reset"];
 const SUPPORTED_ARIA_ROLES = [
-  'checkbox',
-  'combobox',
-  'gridcell',
-  'listbox',
-  'radiogroup',
-  'spinbutton',
-  'textbox',
-  'tree',
+  "checkbox",
+  "combobox",
+  "gridcell",
+  "listbox",
+  "radiogroup",
+  "spinbutton",
+  "textbox",
+  "tree",
 ];
 
 function isRequiredOnFormTagsExceptInput(element: DOMNode): boolean {
-  return REQUIRED_FORM_TAGS.includes(getTag(element)) && element.hasAttribute('required');
+  return REQUIRED_FORM_TAGS.includes(getTag(element)) && element.hasAttribute("required");
 }
 
 function isRequiredOnSupportedInput(element: DOMNode): boolean {
   return (
-    getTag(element) === 'input' &&
-    element.hasAttribute('required') &&
-    ((element.hasAttribute('type') && !UNSUPPORTED_INPUT_TYPES.includes(element.getAttribute('type'))) ||
-      !element.hasAttribute('type'))
+    getTag(element) === "input" &&
+    element.hasAttribute("required") &&
+    ((element.hasAttribute("type") && !UNSUPPORTED_INPUT_TYPES.includes(element.getAttribute("type"))) ||
+      !element.hasAttribute("type"))
   );
 }
 
 function isElementRequiredByARIA(element: DOMNode): boolean {
   return (
-    element.hasAttribute('aria-required') &&
-    element.getAttribute('aria-required') === 'true' &&
+    element.hasAttribute("aria-required") &&
+    element.getAttribute("aria-required") === "true" &&
     (ARIA_FORM_TAGS.includes(getTag(element)) ||
-      (element.hasAttribute('role') && SUPPORTED_ARIA_ROLES.includes(element.getAttribute('role'))))
+      (element.hasAttribute("role") && SUPPORTED_ARIA_ROLES.includes(element.getAttribute("role"))))
   );
 }
 
@@ -415,15 +415,15 @@ export function toBeRequired(this: MatcherContext, element: DOMNode): MatcherRes
   const isRequired =
     isRequiredOnFormTagsExceptInput(element) || isRequiredOnSupportedInput(element) || isElementRequiredByARIA(element);
 
-  return receivedStateResult(this, 'toBeRequired', element, isRequired, 'required');
+  return receivedStateResult(this, "toBeRequired", element, isRequired, "required");
 }
 
 // --- toBeInvalid / toBeValid ------------------------------------------------------------
 
-const VALIDATABLE_TAGS = ['form', 'input', 'select', 'textarea'];
+const VALIDATABLE_TAGS = ["form", "input", "select", "textarea"];
 
 function isElementHavingAriaInvalid(element: DOMNode): boolean {
-  return element.hasAttribute('aria-invalid') && element.getAttribute('aria-invalid') !== 'false';
+  return element.hasAttribute("aria-invalid") && element.getAttribute("aria-invalid") !== "false";
 }
 
 function isElementInvalid(element: DOMNode): boolean {
@@ -439,7 +439,7 @@ export function toBeInvalid(this: MatcherContext, element: DOMNode): MatcherResu
 
   const isInvalid = isElementInvalid(element);
 
-  return receivedStateResult(this, 'toBeInvalid', element, isInvalid, 'currently invalid');
+  return receivedStateResult(this, "toBeInvalid", element, isInvalid, "currently invalid");
 }
 
 export function toBeValid(this: MatcherContext, element: DOMNode): MatcherResult {
@@ -447,5 +447,5 @@ export function toBeValid(this: MatcherContext, element: DOMNode): MatcherResult
 
   const isValid = !isElementInvalid(element);
 
-  return receivedStateResult(this, 'toBeValid', element, isValid, 'currently valid');
+  return receivedStateResult(this, "toBeValid", element, isValid, "currently valid");
 }

@@ -16,38 +16,38 @@
  * that matches the WPT expectation is reported separately: upstream itself fails some cases
  * (see tests/wpt-jsdom/to-run.yaml upstream), so it is informational only.
  */
-import { readFileSync } from 'node:fs';
-import { afterAll, describe, expect, test } from 'vitest';
-import { computeAccessibleDescription, computeAccessibleName } from '@ctrl/dom/aria';
-import { loadOracle, withCtrlDom, withJsdom } from './helpers.ts';
+import { readFileSync } from "node:fs";
+import { afterAll, describe, expect, test } from "vitest";
+import { computeAccessibleDescription, computeAccessibleName } from "@ctrl/dom/aria";
+import { loadOracle, withCtrlDom, withJsdom } from "./helpers.ts";
 
 interface Case {
   file: string;
-  kind: 'name' | 'description';
+  kind: "name" | "description";
   html: string;
   element: string;
   expected: string;
 }
 
-const cases: Case[] = JSON.parse(readFileSync(new URL('./wpt/accname.json', import.meta.url), 'utf8'));
+const cases: Case[] = JSON.parse(readFileSync(new URL("./wpt/accname.json", import.meta.url), "utf8"));
 const O = loadOracle();
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 function upstream(c: Case): string {
   return withJsdom(c.html, ({ document }) => {
     const el = document.getElementById(c.element);
-    return c.kind === 'name' ? O.daa05.computeAccessibleName(el) : O.daa05.computeAccessibleDescription(el);
+    return c.kind === "name" ? O.daa05.computeAccessibleName(el) : O.daa05.computeAccessibleDescription(el);
   });
 }
 
 function ours(c: Case): string {
   return withCtrlDom(c.html, ({ document }) => {
     const el = document.getElementById(c.element)!;
-    return c.kind === 'name' ? computeAccessibleName(el) : computeAccessibleDescription(el);
+    return c.kind === "name" ? computeAccessibleName(el) : computeAccessibleDescription(el);
   });
 }
 
-describe('WPT accname — https://w3c.github.io/accname/#computation-steps', () => {
+describe("WPT accname — https://w3c.github.io/accname/#computation-steps", () => {
   const specResults = new Map<string, boolean>();
 
   for (const c of cases) {
@@ -59,7 +59,7 @@ describe('WPT accname — https://w3c.github.io/accname/#computation-steps', () 
     });
   }
 
-  test('spec conformance report has WPT fixtures', () => {
+  test("spec conformance report has WPT fixtures", () => {
     expect(cases.length).toBeGreaterThan(0);
   });
 

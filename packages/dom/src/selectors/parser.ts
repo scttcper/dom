@@ -34,8 +34,8 @@ import {
   TK_STRING,
   TK_WHITESPACE,
   isWhitespace,
-} from '../css/tokenizer.ts';
-import { asciiLowercase } from '../nodes/attributes.ts';
+} from "../css/tokenizer.ts";
+import { asciiLowercase } from "../nodes/attributes.ts";
 
 // --- tokens ------------------------------------------------------------------------------
 // https://drafts.csswg.org/css-syntax-3/#tokenizer-definitions
@@ -75,7 +75,7 @@ export function tokenize(src: string): Token[] {
     if (type === TK_NUMBER || type === TK_PERCENTAGE || type === TK_DIMENSION) {
       tok.num = t.num;
       tok.isInt = t.isInteger;
-      tok.flag = t.sign !== '';
+      tok.flag = t.sign !== "";
     } else if (type === TK_HASH) {
       tok.flag = t.hashId;
     }
@@ -243,9 +243,9 @@ export class Simple {
     this.kind = kind;
     this.name = name;
     this.nsKind = NS_UNSPECIFIED;
-    this.nsPrefix = '';
+    this.nsPrefix = "";
     this.op = OP_EXISTS;
-    this.value = '';
+    this.value = "";
     this.caseFlag = CASE_DEFAULT;
     this.pseudo = 0;
     this.a = 0;
@@ -287,7 +287,7 @@ export class Complex {
     this.compounds = [];
     this.combinators = [];
     this.leading = C_NONE;
-    this.text = '';
+    this.text = "";
     this.invalid = false;
   }
 }
@@ -329,63 +329,63 @@ function allowedAfterPseudoElement(pe: number, p: number): boolean {
 
 /** Non-functional pseudo-class name (lowercased) → id. */
 const PSEUDO_CLASSES = new Map<string, number>([
-  ['first-child', P_FIRST_CHILD],
-  ['last-child', P_LAST_CHILD],
-  ['only-child', P_ONLY_CHILD],
-  ['first-of-type', P_FIRST_OF_TYPE],
-  ['last-of-type', P_LAST_OF_TYPE],
-  ['only-of-type', P_ONLY_OF_TYPE],
-  ['empty', P_EMPTY],
-  ['root', P_ROOT],
-  ['scope', P_SCOPE],
-  ['host', P_HOST],
-  ['link', P_LINK],
-  ['any-link', P_ANY_LINK],
-  ['visited', P_VISITED],
-  ['target', P_TARGET],
-  ['target-within', P_TARGET_WITHIN],
-  ['defined', P_DEFINED],
-  ['hover', P_HOVER],
-  ['active', P_ACTIVE],
-  ['focus', P_FOCUS],
-  ['focus-within', P_FOCUS_WITHIN],
-  ['focus-visible', P_FOCUS_VISIBLE],
-  ['checked', P_CHECKED],
-  ['indeterminate', P_INDETERMINATE],
-  ['default', P_DEFAULT],
-  ['disabled', P_DISABLED],
-  ['enabled', P_ENABLED],
-  ['required', P_REQUIRED],
-  ['optional', P_OPTIONAL],
-  ['read-only', P_READ_ONLY],
-  ['read-write', P_READ_WRITE],
-  ['placeholder-shown', P_PLACEHOLDER_SHOWN],
-  ['valid', P_VALID],
-  ['invalid', P_INVALID],
-  ['in-range', P_IN_RANGE],
-  ['out-of-range', P_OUT_OF_RANGE],
-  ['user-valid', P_USER_VALID],
-  ['user-invalid', P_USER_INVALID],
-  ['autofill', P_AUTOFILL],
-  ['-webkit-autofill', P_AUTOFILL],
-  ['open', P_OPEN],
-  ['popover-open', P_POPOVER_OPEN],
-  ['modal', P_MODAL],
-  ['fullscreen', P_FULLSCREEN],
-  ['picture-in-picture', P_PICTURE_IN_PICTURE],
-  ['playing', P_PLAYING],
-  ['paused', P_PAUSED],
-  ['muted', P_MUTED],
-  ['seeking', P_SEEKING],
-  ['buffering', P_BUFFERING],
-  ['stalled', P_STALLED],
-  ['volume-locked', P_VOLUME_LOCKED],
-  ['current', P_CURRENT],
-  ['past', P_PAST],
-  ['future', P_FUTURE],
-  ['has-slotted', P_HAS_SLOTTED],
-  ['target-current', P_TARGET_CURRENT],
-  ['heading', P_HEADING],
+  ["first-child", P_FIRST_CHILD],
+  ["last-child", P_LAST_CHILD],
+  ["only-child", P_ONLY_CHILD],
+  ["first-of-type", P_FIRST_OF_TYPE],
+  ["last-of-type", P_LAST_OF_TYPE],
+  ["only-of-type", P_ONLY_OF_TYPE],
+  ["empty", P_EMPTY],
+  ["root", P_ROOT],
+  ["scope", P_SCOPE],
+  ["host", P_HOST],
+  ["link", P_LINK],
+  ["any-link", P_ANY_LINK],
+  ["visited", P_VISITED],
+  ["target", P_TARGET],
+  ["target-within", P_TARGET_WITHIN],
+  ["defined", P_DEFINED],
+  ["hover", P_HOVER],
+  ["active", P_ACTIVE],
+  ["focus", P_FOCUS],
+  ["focus-within", P_FOCUS_WITHIN],
+  ["focus-visible", P_FOCUS_VISIBLE],
+  ["checked", P_CHECKED],
+  ["indeterminate", P_INDETERMINATE],
+  ["default", P_DEFAULT],
+  ["disabled", P_DISABLED],
+  ["enabled", P_ENABLED],
+  ["required", P_REQUIRED],
+  ["optional", P_OPTIONAL],
+  ["read-only", P_READ_ONLY],
+  ["read-write", P_READ_WRITE],
+  ["placeholder-shown", P_PLACEHOLDER_SHOWN],
+  ["valid", P_VALID],
+  ["invalid", P_INVALID],
+  ["in-range", P_IN_RANGE],
+  ["out-of-range", P_OUT_OF_RANGE],
+  ["user-valid", P_USER_VALID],
+  ["user-invalid", P_USER_INVALID],
+  ["autofill", P_AUTOFILL],
+  ["-webkit-autofill", P_AUTOFILL],
+  ["open", P_OPEN],
+  ["popover-open", P_POPOVER_OPEN],
+  ["modal", P_MODAL],
+  ["fullscreen", P_FULLSCREEN],
+  ["picture-in-picture", P_PICTURE_IN_PICTURE],
+  ["playing", P_PLAYING],
+  ["paused", P_PAUSED],
+  ["muted", P_MUTED],
+  ["seeking", P_SEEKING],
+  ["buffering", P_BUFFERING],
+  ["stalled", P_STALLED],
+  ["volume-locked", P_VOLUME_LOCKED],
+  ["current", P_CURRENT],
+  ["past", P_PAST],
+  ["future", P_FUTURE],
+  ["has-slotted", P_HAS_SLOTTED],
+  ["target-current", P_TARGET_CURRENT],
+  ["heading", P_HEADING],
 ]);
 
 /** Non-functional pseudo-class name (lowercased) → id, or P_UNKNOWN. */
@@ -395,23 +395,23 @@ export function pseudoClassId(name: string): number {
 
 /** Functional pseudo-class name (lowercased) → id. */
 const FUNCTIONAL_PSEUDO_CLASSES = new Map<string, number>([
-  ['is', P_IS],
-  ['matches', P_IS],
-  ['-webkit-any', P_IS],
-  ['where', P_WHERE],
-  ['not', P_NOT],
-  ['has', P_HAS],
-  ['nth-child', P_NTH_CHILD],
-  ['nth-last-child', P_NTH_LAST_CHILD],
-  ['nth-of-type', P_NTH_OF_TYPE],
-  ['nth-last-of-type', P_NTH_LAST_OF_TYPE],
-  ['host', P_HOST_FN],
-  ['host-context', P_HOST_CONTEXT],
-  ['lang', P_LANG],
-  ['dir', P_DIR],
-  ['state', P_STATE],
-  ['current', P_CURRENT],
-  ['heading', P_HEADING],
+  ["is", P_IS],
+  ["matches", P_IS],
+  ["-webkit-any", P_IS],
+  ["where", P_WHERE],
+  ["not", P_NOT],
+  ["has", P_HAS],
+  ["nth-child", P_NTH_CHILD],
+  ["nth-last-child", P_NTH_LAST_CHILD],
+  ["nth-of-type", P_NTH_OF_TYPE],
+  ["nth-last-of-type", P_NTH_LAST_OF_TYPE],
+  ["host", P_HOST_FN],
+  ["host-context", P_HOST_CONTEXT],
+  ["lang", P_LANG],
+  ["dir", P_DIR],
+  ["state", P_STATE],
+  ["current", P_CURRENT],
+  ["heading", P_HEADING],
 ]);
 
 /** Functional pseudo-class name (lowercased) → id, or P_UNKNOWN. */
@@ -440,7 +440,7 @@ const PSEUDO_ELEMENTS = new Set([
 /** Argument-less pseudo-element name (lowercased) → known? */
 function isKnownPseudoElement(name: string): boolean {
   // Vendor pseudo-elements engines expose (::-webkit-scrollbar, ::-moz-selection, ...).
-  return PSEUDO_ELEMENTS.has(name) || name.startsWith('-webkit-') || name.startsWith('-moz-');
+  return PSEUDO_ELEMENTS.has(name) || name.startsWith("-webkit-") || name.startsWith("-moz-");
 }
 
 // oxfmt-ignore
@@ -457,7 +457,7 @@ function isKnownFunctionalPseudoElement(name: string): number {
 }
 
 function isLegacyPseudoElement(name: string): boolean {
-  return name === 'before' || name === 'after' || name === 'first-line' || name === 'first-letter';
+  return name === "before" || name === "after" || name === "first-line" || name === "first-letter";
 }
 
 /**
@@ -475,11 +475,11 @@ export class SelectorParser {
     this.src = src;
     this.toks = tokenize(src);
     this.i = 0;
-    this.error = '';
+    this.error = "";
   }
 
   fail(reason: string): void {
-    if (this.error === '') this.error = reason;
+    if (this.error === "") this.error = reason;
   }
 
   peek(): Token {
@@ -512,7 +512,7 @@ export class SelectorParser {
       return true;
     }
     if (t === TK_EOF) return true;
-    this.fail('expected closing bracket');
+    this.fail("expected closing bracket");
     return false;
   }
 
@@ -521,7 +521,7 @@ export class SelectorParser {
     const list = this.parseComplexList(0, false);
     if (list === null) return null;
     if (this.peekType() !== TK_EOF) {
-      this.fail('unexpected token');
+      this.fail("unexpected token");
       return null;
     }
     return list;
@@ -575,7 +575,7 @@ export class SelectorParser {
         this.i = start;
         if (!this.skipToTopLevelCommaOrClose()) {
           // A dropped item whose blocks are still open at EOF invalidates the whole selector (as engines do).
-          this.fail('unterminated block in forgiving selector list');
+          this.fail("unterminated block in forgiving selector list");
           return list;
         }
         const bad = new Complex();
@@ -617,17 +617,17 @@ export class SelectorParser {
     }
     const t = this.peek();
     if (t.type === TK_DELIM) {
-      if (t.value === '>') {
+      if (t.value === ">") {
         this.i++;
         this.skipWs();
         return C_CHILD;
       }
-      if (t.value === '+') {
+      if (t.value === "+") {
         this.i++;
         this.skipWs();
         return C_NEXT_SIBLING;
       }
-      if (t.value === '~') {
+      if (t.value === "~") {
         this.i++;
         this.skipWs();
         return C_SUBSEQUENT_SIBLING;
@@ -653,7 +653,7 @@ export class SelectorParser {
       const t = this.peekType();
       if (comb === C_NONE || t === TK_COMMA || t === TK_RPAREN || t === TK_EOF) {
         if (comb !== C_NONE && comb !== C_DESCENDANT) {
-          this.fail('dangling combinator');
+          this.fail("dangling combinator");
           return null;
         }
         this.i = save;
@@ -661,11 +661,11 @@ export class SelectorParser {
       }
       if (compound.pseudoElementIndex !== -1) {
         // Nothing may follow a pseudo-element across a combinator.
-        this.fail('combinator after pseudo-element');
+        this.fail("combinator after pseudo-element");
         return null;
       }
       if ((ctx & (COMPOUND_ONLY | AFTER_PSEUDO_ELEMENT)) !== 0) {
-        this.fail('expected a compound selector');
+        this.fail("expected a compound selector");
         return null;
       }
       cx.combinators.push(comb);
@@ -679,19 +679,19 @@ export class SelectorParser {
   parseTypeSelector(compound: Compound): boolean {
     const t = this.peek();
     let nsKind = NS_UNSPECIFIED;
-    let prefix = '';
-    if (t.type === TK_DELIM && t.value === '|') {
+    let prefix = "";
+    if (t.type === TK_DELIM && t.value === "|") {
       // `|E` / `|*`
       const n = this.toks[this.i + 1];
-      if (n.type === TK_IDENT || (n.type === TK_DELIM && n.value === '*')) {
+      if (n.type === TK_IDENT || (n.type === TK_DELIM && n.value === "*")) {
         nsKind = NS_NONE;
         this.i++;
       } else {
         return false;
       }
-    } else if ((t.type === TK_IDENT || (t.type === TK_DELIM && t.value === '*')) && this.isDelimAt(this.i + 1, '|')) {
+    } else if ((t.type === TK_IDENT || (t.type === TK_DELIM && t.value === "*")) && this.isDelimAt(this.i + 1, "|")) {
       const n = this.toks[this.i + 2];
-      if (n.type === TK_IDENT || (n.type === TK_DELIM && n.value === '*')) {
+      if (n.type === TK_IDENT || (n.type === TK_DELIM && n.value === "*")) {
         if (t.type === TK_IDENT) {
           nsKind = NS_PREFIX;
           prefix = t.value;
@@ -710,15 +710,15 @@ export class SelectorParser {
       this.i++;
       return true;
     }
-    if (nt.type === TK_DELIM && nt.value === '*') {
-      const s = new Simple(S_UNIVERSAL, '*');
+    if (nt.type === TK_DELIM && nt.value === "*") {
+      const s = new Simple(S_UNIVERSAL, "*");
       s.nsKind = nsKind;
       s.nsPrefix = prefix;
       compound.simples.push(s);
       this.i++;
       return true;
     }
-    if (nsKind !== NS_UNSPECIFIED) this.fail('expected a type selector after namespace prefix');
+    if (nsKind !== NS_UNSPECIFIED) this.fail("expected a type selector after namespace prefix");
     return false;
   }
 
@@ -727,7 +727,7 @@ export class SelectorParser {
     const compound = new Compound();
     const onlyPseudo = (ctx & AFTER_PSEUDO_ELEMENT) !== 0;
     if (!onlyPseudo) this.parseTypeSelector(compound);
-    if (this.error !== '') return null;
+    if (this.error !== "") return null;
     while (true) {
       const t = this.peek();
       const afterPe = compound.pseudoElementIndex !== -1;
@@ -735,16 +735,16 @@ export class SelectorParser {
       if (t.type === TK_HASH) {
         if (afterPe) break;
         if (!t.flag) {
-          this.fail('invalid id selector');
+          this.fail("invalid id selector");
           return null;
         }
         compound.simples.push(new Simple(S_ID, t.value));
         this.i++;
-      } else if (t.type === TK_DELIM && t.value === '.') {
+      } else if (t.type === TK_DELIM && t.value === ".") {
         if (afterPe) break;
         const n = this.toks[this.i + 1];
         if (n.type !== TK_IDENT) {
-          this.fail('invalid class selector');
+          this.fail("invalid class selector");
           return null;
         }
         compound.simples.push(new Simple(S_CLASS, n.value));
@@ -760,14 +760,14 @@ export class SelectorParser {
         if (n.type === TK_COLON) {
           this.i += 2;
           if ((ctx & NO_PSEUDO_ELEMENTS) !== 0) {
-            this.fail('pseudo-element not allowed here');
+            this.fail("pseudo-element not allowed here");
             return null;
           }
           const pe = this.parsePseudoElement(ctx);
           if (pe === null) return null;
           if (compound.pseudoElementIndex === -1) compound.pseudoElementIndex = compound.simples.length;
           else if (!this.chainablePseudoElement(compound, pe)) {
-            this.fail('invalid pseudo-element chain');
+            this.fail("invalid pseudo-element chain");
             return null;
           }
           compound.simples.push(pe);
@@ -778,12 +778,12 @@ export class SelectorParser {
           if (s.kind === S_PSEUDO_ELEMENT) {
             // legacy single-colon pseudo-element
             if ((ctx & NO_PSEUDO_ELEMENTS) !== 0 || afterPe) {
-              this.fail('pseudo-element not allowed here');
+              this.fail("pseudo-element not allowed here");
               return null;
             }
             compound.pseudoElementIndex = compound.simples.length;
           } else if (afterPe && !allowedAfterPseudoElement(this.lastPseudoElement(compound), s.pseudo)) {
-            this.fail('pseudo-class not allowed after pseudo-element');
+            this.fail("pseudo-class not allowed after pseudo-element");
             return null;
           }
           compound.simples.push(s);
@@ -793,7 +793,7 @@ export class SelectorParser {
       }
     }
     if (compound.simples.length === 0) {
-      this.fail('expected a selector');
+      this.fail("expected a selector");
       return null;
     }
     return compound;
@@ -826,28 +826,28 @@ export class SelectorParser {
   /** https://drafts.csswg.org/selectors-4/#attribute-selectors (after `[`). */
   parseAttribute(): Simple | null {
     this.skipWs();
-    const s = new Simple(S_ATTR, '');
+    const s = new Simple(S_ATTR, "");
     const t = this.peek();
     // [ns|attr], [*|attr], [|attr], [attr]
-    if (t.type === TK_DELIM && t.value === '|' && this.toks[this.i + 1].type === TK_IDENT) {
+    if (t.type === TK_DELIM && t.value === "|" && this.toks[this.i + 1].type === TK_IDENT) {
       s.nsKind = NS_NONE;
       this.i++;
     } else if (
       t.type === TK_DELIM &&
-      t.value === '*' &&
-      this.isDelimAt(this.i + 1, '|') &&
+      t.value === "*" &&
+      this.isDelimAt(this.i + 1, "|") &&
       this.toks[this.i + 2].type === TK_IDENT
     ) {
       s.nsKind = NS_ANY;
       this.i += 2;
-    } else if (t.type === TK_IDENT && this.isDelimAt(this.i + 1, '|') && this.toks[this.i + 2].type === TK_IDENT) {
+    } else if (t.type === TK_IDENT && this.isDelimAt(this.i + 1, "|") && this.toks[this.i + 2].type === TK_IDENT) {
       s.nsKind = NS_PREFIX;
       s.nsPrefix = t.value;
       this.i += 2;
     }
     const nameTok = this.peek();
     if (nameTok.type !== TK_IDENT) {
-      this.fail('expected attribute name');
+      this.fail("expected attribute name");
       return null;
     }
     s.name = nameTok.value;
@@ -859,42 +859,42 @@ export class SelectorParser {
       return s;
     }
     if (m.type !== TK_DELIM) {
-      this.fail('expected attribute matcher');
+      this.fail("expected attribute matcher");
       return null;
     }
     let op = -1;
-    if (m.value === '=') {
+    if (m.value === "=") {
       op = OP_EQUALS;
       this.i++;
-    } else if (this.isDelimAt(this.i + 1, '=')) {
+    } else if (this.isDelimAt(this.i + 1, "=")) {
       switch (m.value) {
-        case '~':
+        case "~":
           op = OP_INCLUDES;
           break;
-        case '|':
+        case "|":
           op = OP_DASH;
           break;
-        case '^':
+        case "^":
           op = OP_PREFIX;
           break;
-        case '$':
+        case "$":
           op = OP_SUFFIX;
           break;
-        case '*':
+        case "*":
           op = OP_SUBSTRING;
           break;
       }
       if (op !== -1) this.i += 2;
     }
     if (op === -1) {
-      this.fail('invalid attribute matcher');
+      this.fail("invalid attribute matcher");
       return null;
     }
     s.op = op;
     this.skipWs();
     const v = this.peek();
     if (v.type !== TK_IDENT && v.type !== TK_STRING) {
-      this.fail('expected attribute value');
+      this.fail("expected attribute value");
       return null;
     }
     s.value = v.value;
@@ -903,10 +903,10 @@ export class SelectorParser {
     const f = this.peek();
     if (f.type === TK_IDENT) {
       const flag = asciiLower(f.value);
-      if (flag === 'i') s.caseFlag = CASE_INSENSITIVE;
-      else if (flag === 's') s.caseFlag = CASE_SENSITIVE;
+      if (flag === "i") s.caseFlag = CASE_INSENSITIVE;
+      else if (flag === "s") s.caseFlag = CASE_SENSITIVE;
       else {
-        this.fail('invalid attribute modifier');
+        this.fail("invalid attribute modifier");
         return null;
       }
       this.i++;
@@ -933,7 +933,7 @@ export class SelectorParser {
         s.pseudo = PE_OTHER;
         return s;
       }
-      this.fail('unknown pseudo-class :' + name);
+      this.fail("unknown pseudo-class :" + name);
       return null;
     }
     if (t.type === TK_FUNCTION) {
@@ -941,7 +941,7 @@ export class SelectorParser {
       this.i++;
       const id = functionalPseudoClassId(name);
       if (id === P_UNKNOWN) {
-        this.fail('unknown pseudo-class :' + name + '()');
+        this.fail("unknown pseudo-class :" + name + "()");
         return null;
       }
       const s = new Simple(S_PSEUDO_CLASS, name);
@@ -949,7 +949,7 @@ export class SelectorParser {
       if (!this.parsePseudoClassArgs(s, ctx)) return null;
       return s;
     }
-    this.fail('expected pseudo-class name');
+    this.fail("expected pseudo-class name");
     return null;
   }
 
@@ -957,13 +957,13 @@ export class SelectorParser {
     const p = s.pseudo;
     if (p === P_IS || p === P_WHERE) {
       s.list = this.parseForgivingList(ctx | NO_PSEUDO_ELEMENTS);
-      if (this.error !== '') return false;
+      if (this.error !== "") return false;
       return this.expectClose(TK_RPAREN);
     }
     if (p === P_NOT) {
       this.skipWs();
       if (this.peekType() === TK_RPAREN) {
-        this.fail(':not() requires an argument');
+        this.fail(":not() requires an argument");
         return false;
       }
       const list = this.parseComplexList(ctx | NO_PSEUDO_ELEMENTS, false);
@@ -974,12 +974,12 @@ export class SelectorParser {
     }
     if (p === P_HAS) {
       if ((ctx & IN_HAS) !== 0) {
-        this.fail(':has() cannot be nested');
+        this.fail(":has() cannot be nested");
         return false;
       }
       this.skipWs();
       if (this.peekType() === TK_RPAREN) {
-        this.fail(':has() requires an argument');
+        this.fail(":has() requires an argument");
         return false;
       }
       const list = this.parseComplexList(ctx | IN_HAS | NO_PSEUDO_ELEMENTS, true);
@@ -994,7 +994,7 @@ export class SelectorParser {
       this.clampAnb(s);
       this.skipWs();
       const t = this.peek();
-      if ((p === P_NTH_CHILD || p === P_NTH_LAST_CHILD) && t.type === TK_IDENT && asciiLower(t.value) === 'of') {
+      if ((p === P_NTH_CHILD || p === P_NTH_LAST_CHILD) && t.type === TK_IDENT && asciiLower(t.value) === "of") {
         this.i++;
         if (this.peekType() !== TK_WHITESPACE) {
           this.fail("expected whitespace after 'of'");
@@ -1013,7 +1013,7 @@ export class SelectorParser {
       const list = this.parseComplexList(ctx | NO_PSEUDO_ELEMENTS | COMPOUND_ONLY, false);
       if (list === null) return false;
       if (list.items.length !== 1) {
-        this.fail('expected a single compound selector');
+        this.fail("expected a single compound selector");
         return false;
       }
       s.list = list;
@@ -1029,7 +1029,7 @@ export class SelectorParser {
           s.args.push(t.value);
           this.i++;
         } else {
-          this.fail('expected language range');
+          this.fail("expected language range");
           return false;
         }
         this.skipWs();
@@ -1045,7 +1045,7 @@ export class SelectorParser {
       this.skipWs();
       const t = this.peek();
       if (t.type !== TK_IDENT) {
-        this.fail('expected identifier');
+        this.fail("expected identifier");
         return false;
       }
       // :dir() accepts any identifier; values other than ltr/rtl never match.
@@ -1060,7 +1060,7 @@ export class SelectorParser {
         this.skipWs();
         const t = this.peek();
         if (t.type !== TK_NUMBER || !t.isInt) {
-          this.fail('expected heading level');
+          this.fail("expected heading level");
           return false;
         }
         s.args.push(String(t.num));
@@ -1078,7 +1078,7 @@ export class SelectorParser {
       s.list = this.parseForgivingList(ctx | NO_PSEUDO_ELEMENTS);
       return this.expectClose(TK_RPAREN);
     }
-    this.fail('unsupported functional pseudo-class');
+    this.fail("unsupported functional pseudo-class");
     return false;
   }
 
@@ -1089,7 +1089,7 @@ export class SelectorParser {
       const name = asciiLower(t.value);
       this.i++;
       if (!isKnownPseudoElement(name)) {
-        this.fail('unknown pseudo-element ::' + name);
+        this.fail("unknown pseudo-element ::" + name);
         return null;
       }
       const s = new Simple(S_PSEUDO_ELEMENT, name);
@@ -1101,7 +1101,7 @@ export class SelectorParser {
       this.i++;
       const kind = isKnownFunctionalPseudoElement(name);
       if (kind === 0) {
-        this.fail('unknown pseudo-element ::' + name + '()');
+        this.fail("unknown pseudo-element ::" + name + "()");
         return null;
       }
       const s = new Simple(S_PSEUDO_ELEMENT, name);
@@ -1111,7 +1111,7 @@ export class SelectorParser {
         const list = this.parseComplexList(ctx | NO_PSEUDO_ELEMENTS | COMPOUND_ONLY, false);
         if (list === null) return null;
         if (list.items.length !== 1) {
-          this.fail('expected a single compound selector');
+          this.fail("expected a single compound selector");
           return null;
         }
         s.list = list;
@@ -1123,12 +1123,12 @@ export class SelectorParser {
           this.skipWs();
         }
         if (kind === PE_PART && s.args.length === 0) {
-          this.fail('::part() requires an identifier');
+          this.fail("::part() requires an identifier");
           return null;
         }
         if (this.peekType() !== TK_RPAREN && this.peekType() !== TK_EOF) {
           if (kind === PE_PART) {
-            this.fail('invalid ::part() argument');
+            this.fail("invalid ::part() argument");
             return null;
           }
           this.skipToTopLevelCommaOrClose();
@@ -1138,7 +1138,7 @@ export class SelectorParser {
       if (!this.expectClose(TK_RPAREN)) return null;
       return s;
     }
-    this.fail('expected pseudo-element name');
+    this.fail("expected pseudo-element name");
     return null;
   }
 
@@ -1151,13 +1151,13 @@ export class SelectorParser {
     // odd / even / integer
     if (t.type === TK_IDENT) {
       const v = asciiLower(t.value);
-      if (v === 'odd') {
+      if (v === "odd") {
         s.a = 2;
         s.b = 1;
         this.i++;
         return true;
       }
-      if (v === 'even') {
+      if (v === "even") {
         s.a = 2;
         s.b = 0;
         this.i++;
@@ -1173,7 +1173,7 @@ export class SelectorParser {
     }
     // Determine the "n" part: A and the remaining unit text after 'n'.
     let a = 0;
-    let rest = '';
+    let rest = "";
     if (t.type === TK_DIMENSION) {
       if (!t.isInt) return this.anbFail();
       const unit = asciiLower(t.value);
@@ -1193,7 +1193,7 @@ export class SelectorParser {
         return this.anbFail();
       }
       this.i++;
-    } else if (t.type === TK_DELIM && t.value === '+') {
+    } else if (t.type === TK_DELIM && t.value === "+") {
       // '+'? n  — the '+' must be immediately followed by the ident (no whitespace).
       const n = this.toks[this.i + 1];
       if (n.type !== TK_IDENT) return this.anbFail();
@@ -1206,7 +1206,7 @@ export class SelectorParser {
       return this.anbFail();
     }
     s.a = a;
-    if (rest === '') {
+    if (rest === "") {
       // An, optionally followed by [+-] B or a signed integer.
       const save = this.i;
       this.skipWs();
@@ -1216,12 +1216,12 @@ export class SelectorParser {
         this.i++;
         return true;
       }
-      if (n.type === TK_DELIM && (n.value === '+' || n.value === '-')) {
+      if (n.type === TK_DELIM && (n.value === "+" || n.value === "-")) {
         this.i++;
         this.skipWs();
         const m = this.peek();
         if (m.type === TK_NUMBER && m.isInt && !m.flag) {
-          s.b = n.value === '-' ? -m.num : m.num;
+          s.b = n.value === "-" ? -m.num : m.num;
           this.i++;
           return true;
         }
@@ -1231,7 +1231,7 @@ export class SelectorParser {
       s.b = 0;
       return true;
     }
-    if (rest === '-') {
+    if (rest === "-") {
       // n- B
       this.skipWs();
       const m = this.peek();
@@ -1265,7 +1265,7 @@ export class SelectorParser {
   }
 
   anbFail(): boolean {
-    this.fail('invalid An+B');
+    this.fail("invalid An+B");
     return false;
   }
 }

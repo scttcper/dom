@@ -1,15 +1,15 @@
-import { defineProject } from 'vitest/config';
-import { fastForks } from 'vitest-pool-fastforks';
+import { defineProject } from "vitest/config";
+import { fastForks } from "vitest-pool-fastforks";
 
 // register() installs on the worker's real global, so these tests run in Vitest's node
 // environment; the node:test and bun test runs are spawned as child processes.
 export default defineProject({
   test: {
     pool: fastForks(),
-    name: '@ctrl/dom/register',
-    include: ['**/*.test.ts'],
-    exclude: ['fixtures/**'],
-    environment: 'node',
+    name: "@ctrl/dom/register",
+    include: ["**/*.test.ts"],
+    exclude: ["fixtures/**"],
+    environment: "node",
     server: {
       deps: {
         external: [

@@ -2,12 +2,12 @@
 // matchers and aria states. All take a NodeImpl and are allocation-free for the common cases.
 // https://html.spec.whatwg.org/#pseudo-classes
 
-import type { NodeImpl } from '../../nodes/NodeImpl.ts';
-import { T } from '../../nodes/tags.ts';
-import { nextElementInTree } from '../../nodes/traverse.ts';
-import { contentAttr } from '../reflect.ts';
-import { isEditable } from '../shared.ts';
-import { formControls, formOwner, isActuallyDisabled } from './form-associated.ts';
+import type { NodeImpl } from "../../nodes/NodeImpl.ts";
+import { T } from "../../nodes/tags.ts";
+import { nextElementInTree } from "../../nodes/traverse.ts";
+import { contentAttr } from "../reflect.ts";
+import { isEditable } from "../shared.ts";
+import { formControls, formOwner, isActuallyDisabled } from "./form-associated.ts";
 import {
   I_CHECKBOX,
   I_HIDDEN,
@@ -19,15 +19,15 @@ import {
   placeholderApplies,
   readonlyApplies,
   requiredApplies,
-} from './input-type.ts';
-import { V_RANGE_OVERFLOW, V_RANGE_UNDERFLOW, type Validatable } from './validation.ts';
-import { defaultButton, isSubmitButton } from './form-submission.ts';
-import { hasUserValidity } from './user-validity.ts';
-import { isFACE, validatableOf } from './face.ts';
-import type { HTMLInputElement } from './HTMLInputElement.ts';
-import { radioGroupHasNoChecked } from './HTMLInputElement.ts';
-import type { HTMLOptionElement } from './HTMLOptionElement.ts';
-import { $control } from '../../keys.ts';
+} from "./input-type.ts";
+import { V_RANGE_OVERFLOW, V_RANGE_UNDERFLOW, type Validatable } from "./validation.ts";
+import { defaultButton, isSubmitButton } from "./form-submission.ts";
+import { hasUserValidity } from "./user-validity.ts";
+import { isFACE, validatableOf } from "./face.ts";
+import type { HTMLInputElement } from "./HTMLInputElement.ts";
+import { radioGroupHasNoChecked } from "./HTMLInputElement.ts";
+import type { HTMLOptionElement } from "./HTMLOptionElement.ts";
+import { $control } from "../../keys.ts";
 
 /** `:disabled` — https://html.spec.whatwg.org/#selector-disabled */
 export function isDisabled(el: NodeImpl): boolean {
@@ -53,9 +53,9 @@ export function isEnabled(el: NodeImpl): boolean {
 export function isMutable(el: NodeImpl): boolean {
   switch (el.tag) {
     case T.input:
-      return !isActuallyDisabled(el) && !(readonlyApplies(inputType(el)) && contentAttr(el, 'readonly') !== null);
+      return !isActuallyDisabled(el) && !(readonlyApplies(inputType(el)) && contentAttr(el, "readonly") !== null);
     case T.textarea:
-      return !isActuallyDisabled(el) && contentAttr(el, 'readonly') === null;
+      return !isActuallyDisabled(el) && contentAttr(el, "readonly") === null;
     case T.select:
     case T.button:
       return !isActuallyDisabled(el);
@@ -77,8 +77,8 @@ export function isReadOnly(el: NodeImpl): boolean {
 
 /** The control has a `readonly` attribute that applies (aria-readonly semantics / jest-dom). */
 export function hasReadonlyAttribute(el: NodeImpl): boolean {
-  if (el.tag === T.input) return readonlyApplies(inputType(el)) && contentAttr(el, 'readonly') !== null;
-  if (el.tag === T.textarea) return contentAttr(el, 'readonly') !== null;
+  if (el.tag === T.input) return readonlyApplies(inputType(el)) && contentAttr(el, "readonly") !== null;
+  if (el.tag === T.textarea) return contentAttr(el, "readonly") !== null;
   return false;
 }
 
@@ -86,10 +86,10 @@ export function hasReadonlyAttribute(el: NodeImpl): boolean {
 export function isRequired(el: NodeImpl): boolean {
   switch (el.tag) {
     case T.input:
-      return requiredApplies(inputType(el)) && contentAttr(el, 'required') !== null;
+      return requiredApplies(inputType(el)) && contentAttr(el, "required") !== null;
     case T.select:
     case T.textarea:
-      return contentAttr(el, 'required') !== null;
+      return contentAttr(el, "required") !== null;
   }
   return false;
 }
@@ -163,7 +163,7 @@ function hasRangeLimitations(el: NodeImpl): boolean {
   if (el.tag !== T.input) return false;
   const type = inputType(el);
   if (!isNumericType(type)) return false;
-  return type === I_RANGE || contentAttr(el, 'min') !== null || contentAttr(el, 'max') !== null;
+  return type === I_RANGE || contentAttr(el, "min") !== null || contentAttr(el, "max") !== null;
 }
 
 /** `:in-range` — https://html.spec.whatwg.org/#selector-in-range */
@@ -200,7 +200,7 @@ export function isIndeterminate(el: NodeImpl): boolean {
     if (type === I_RADIO) return radioGroupHasNoChecked(el);
     return false;
   }
-  if (el.tag === T.progress) return contentAttr(el, 'value') === null;
+  if (el.tag === T.progress) return contentAttr(el, "value") === null;
   return false;
 }
 
@@ -209,13 +209,13 @@ export function isDefault(el: NodeImpl): boolean {
   switch (el.tag) {
     case T.input: {
       const type = inputType(el);
-      if (type === I_CHECKBOX || type === I_RADIO) return contentAttr(el, 'checked') !== null;
+      if (type === I_CHECKBOX || type === I_RADIO) return contentAttr(el, "checked") !== null;
       return isDefaultButton(el);
     }
     case T.button:
       return isDefaultButton(el);
     case T.option:
-      return contentAttr(el, 'selected') !== null;
+      return contentAttr(el, "selected") !== null;
   }
   return false;
 }
@@ -229,12 +229,12 @@ function isDefaultButton(el: NodeImpl): boolean {
 /** `:placeholder-shown` — https://html.spec.whatwg.org/#selector-placeholder-shown */
 export function isPlaceholderShown(el: NodeImpl): boolean {
   if (el.tag === T.input) {
-    if (!placeholderApplies(inputType(el)) || contentAttr(el, 'placeholder') === null) return false;
-    return (el.node as HTMLInputElement).value === '';
+    if (!placeholderApplies(inputType(el)) || contentAttr(el, "placeholder") === null) return false;
+    return (el.node as HTMLInputElement).value === "";
   }
   if (el.tag === T.textarea) {
-    if (contentAttr(el, 'placeholder') === null) return false;
-    return (el.node as unknown as { value: string }).value === '';
+    if (contentAttr(el, "placeholder") === null) return false;
+    return (el.node as unknown as { value: string }).value === "";
   }
   return false;
 }
@@ -265,7 +265,7 @@ export function controlValue(el: NodeImpl): string {
     case T.output:
       return (el.node as unknown as { value: string }).value;
   }
-  return '';
+  return "";
 }
 
 /** Checkedness of an input (any type), false for other elements. */

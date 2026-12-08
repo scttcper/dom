@@ -1,5 +1,5 @@
-import { createWindow, currentWindowOrNull, setCurrentWindow, type WindowOptions } from '@ctrl/dom';
-import { onTestFinished } from 'vitest';
+import { createWindow, currentWindowOrNull, setCurrentWindow, type WindowOptions } from "@ctrl/dom";
+import { onTestFinished } from "vitest";
 
 export function createTestWindow(options?: WindowOptions) {
   const previous = currentWindowOrNull();

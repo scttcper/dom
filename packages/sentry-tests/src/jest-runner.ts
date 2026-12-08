@@ -7,12 +7,12 @@
 // reporter (jest.ts) is on: the reporter sets SENTRY_TESTS_DIR before Jest starts its workers, and
 // the runner writes each file's data there.
 
-import { createRequire } from 'node:module';
-import { createJestCollector, type JestCollector } from './jest-collector.ts';
+import { createRequire } from "node:module";
+import { createJestCollector, type JestCollector } from "./jest-collector.ts";
 
 interface Environment {
   global?: { document?: unknown };
-  handleTestEvent?: (event: Parameters<JestCollector['handleTestEvent']>[0], state: unknown) => void | Promise<void>;
+  handleTestEvent?: (event: Parameters<JestCollector["handleTestEvent"]>[0], state: unknown) => void | Promise<void>;
 }
 
 /** jest-circus/runner's signature (Jest's TestFramework); the package ships no types for it. */
@@ -25,7 +25,7 @@ type TestFramework = (
   sendMessageToJest?: unknown,
 ) => Promise<unknown>;
 
-const circus = (createRequire(import.meta.url)('jest-circus/runner') as { default: TestFramework }).default;
+const circus = (createRequire(import.meta.url)("jest-circus/runner") as { default: TestFramework }).default;
 
 export default async function sentryTestsRunner(...args: Parameters<TestFramework>): Promise<unknown> {
   const dir = process.env.SENTRY_TESTS_DIR;

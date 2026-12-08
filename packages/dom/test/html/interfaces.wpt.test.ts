@@ -12,30 +12,30 @@
  * vendored interfaces.js (./wpt/semantics/interfaces.js, BSD-3-Clause).
  *   https://github.com/web-platform-tests/wpt/blob/master/html/semantics/interfaces.html
  */
-import { readFileSync } from 'node:fs';
-import { describe, expect, test } from 'vitest';
-import { createWindow } from '@ctrl/dom';
+import { readFileSync } from "node:fs";
+import { describe, expect, test } from "vitest";
+import { createWindow } from "@ctrl/dom";
 
 const table: [string, string][] = new Function(
-  readFileSync(new URL('./wpt/semantics/interfaces.js', import.meta.url), 'utf8') + '\nreturn elements;',
+  readFileSync(new URL("./wpt/semantics/interfaces.js", import.meta.url), "utf8") + "\nreturn elements;",
 )();
 
 // Elements with special parser insertion modes are skipped by the original test's parser variant.
 const SKIP_PARSER = [
-  'foo-BAR',
-  'tbody',
-  'td',
-  'tfoot',
-  'th',
-  'thead',
-  'tr',
-  'å-bar',
-  'caption',
-  'col',
-  'colgroup',
-  'frame',
-  'image',
-  'frameset',
+  "foo-BAR",
+  "tbody",
+  "td",
+  "tfoot",
+  "th",
+  "thead",
+  "tr",
+  "å-bar",
+  "caption",
+  "col",
+  "colgroup",
+  "frame",
+  "image",
+  "frameset",
 ];
 
 const window = createWindow() as any;
@@ -50,14 +50,14 @@ function check(e: any, iface: string): void {
   expect(e).toBeInstanceOf(window.Node);
 }
 
-describe('element interfaces — https://html.spec.whatwg.org/#element-interfaces', () => {
+describe("element interfaces — https://html.spec.whatwg.org/#element-interfaces", () => {
   for (const [localName, iface] of table) {
     test(`Interfaces for ${localName}: useNS`, () => {
-      check(document.createElementNS('http://www.w3.org/1999/xhtml', localName), iface);
+      check(document.createElementNS("http://www.w3.org/1999/xhtml", localName), iface);
     });
     if (!SKIP_PARSER.includes(localName)) {
       test(`Interfaces for ${localName}: useParser`, () => {
-        const doc = new window.DOMParser().parseFromString(`<${localName}>`, 'text/html');
+        const doc = new window.DOMParser().parseFromString(`<${localName}>`, "text/html");
         check(doc.querySelector(localName), iface);
       });
     }
@@ -69,27 +69,27 @@ describe('element interfaces — https://html.spec.whatwg.org/#element-interface
   }
 });
 
-describe('non-HTML namespaces — https://dom.spec.whatwg.org/#concept-create-element', () => {
-  test('SVG elements get their SVG interface, unknown SVG names SVGElement', () => {
-    const svg = 'http://www.w3.org/2000/svg';
-    expect(document.createElementNS(svg, 'svg')).toBeInstanceOf(window.SVGSVGElement);
-    const rect = document.createElementNS(svg, 'rect');
+describe("non-HTML namespaces — https://dom.spec.whatwg.org/#concept-create-element", () => {
+  test("SVG elements get their SVG interface, unknown SVG names SVGElement", () => {
+    const svg = "http://www.w3.org/2000/svg";
+    expect(document.createElementNS(svg, "svg")).toBeInstanceOf(window.SVGSVGElement);
+    const rect = document.createElementNS(svg, "rect");
     expect(rect).toBeInstanceOf(window.SVGRectElement);
     expect(rect).toBeInstanceOf(window.SVGGeometryElement);
-    const group = document.createElementNS(svg, 'g');
+    const group = document.createElementNS(svg, "g");
     expect(group).toBeInstanceOf(window.SVGGElement);
     expect(group).toBeInstanceOf(window.SVGGraphicsElement);
-    expect(Object.prototype.toString.call(document.createElementNS(svg, 'nope'))).toBe('[object SVGElement]');
+    expect(Object.prototype.toString.call(document.createElementNS(svg, "nope"))).toBe("[object SVGElement]");
   });
 
-  test('MathML elements are MathMLElement; other namespaces plain Element', () => {
-    expect(document.createElementNS('http://www.w3.org/1998/Math/MathML', 'mi')).toBeInstanceOf(window.MathMLElement);
-    const other = document.createElementNS('urn:x', 'foo');
+  test("MathML elements are MathMLElement; other namespaces plain Element", () => {
+    expect(document.createElementNS("http://www.w3.org/1998/Math/MathML", "mi")).toBeInstanceOf(window.MathMLElement);
+    const other = document.createElementNS("urn:x", "foo");
     expect(Object.getPrototypeOf(other)).toBe(window.Element.prototype);
   });
 
-  test('the parser creates SVG elements with SVG interfaces', () => {
-    document.body.innerHTML = '<svg><circle></circle><foreignObject><div></div></foreignObject></svg>';
+  test("the parser creates SVG elements with SVG interfaces", () => {
+    document.body.innerHTML = "<svg><circle></circle><foreignObject><div></div></foreignObject></svg>";
     const svg = document.body.firstChild;
     expect(svg).toBeInstanceOf(window.SVGSVGElement);
     expect(svg.firstChild).toBeInstanceOf(window.SVGCircleElement);

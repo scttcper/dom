@@ -36,7 +36,7 @@ export function summarize(xs: number[]): Summary {
 
 /** Compact number formatting: 3 significant-ish digits. */
 export function fmt(x: number): string {
-  if (!Number.isFinite(x)) return '–';
+  if (!Number.isFinite(x)) return "–";
   const a = Math.abs(x);
   if (a >= 100) return x.toFixed(0);
   if (a >= 10) return x.toFixed(1);

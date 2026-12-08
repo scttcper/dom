@@ -7,7 +7,7 @@
 const gcFn = (globalThis as { gc?: () => void }).gc;
 
 export function gc(): void {
-  if (gcFn === undefined) throw new Error('leak suite needs --expose-gc (run it through vitest.leaks.config.ts)');
+  if (gcFn === undefined) throw new Error("leak suite needs --expose-gc (run it through vitest.leaks.config.ts)");
   gcFn();
 }
 
@@ -46,7 +46,7 @@ export class Tracker {
     // Debugging: LEAK_SNAPSHOT=/path/prefix writes a heap snapshot when something is retained.
     if (Object.keys(result).length !== 0 && process.env.LEAK_SNAPSHOT) {
       await macrotask(); // let deref()'s KeepDuringJob set clear first
-      const { writeHeapSnapshot } = await import('node:v8');
+      const { writeHeapSnapshot } = await import("node:v8");
       writeHeapSnapshot(`${process.env.LEAK_SNAPSHOT}-${Date.now()}.heapsnapshot`);
     }
     return result;

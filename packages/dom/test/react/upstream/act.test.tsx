@@ -1,13 +1,13 @@
 // Ported from @testing-library/react@16.3.3
 // https://github.com/testing-library/react-testing-library/blob/v16.3.3/src/__tests__/act.js
 // `jest.fn` -> `vi.fn`; otherwise unchanged.
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, test, vi } from 'vitest';
-import * as React from 'react';
-import { act, render, fireEvent, screen } from '@ctrl/dom/react';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, test, vi } from "vitest";
+import * as React from "react";
+import { act, render, fireEvent, screen } from "@ctrl/dom/react";
 
 declare const global: any;
 
-test('render calls useEffect immediately', () => {
+test("render calls useEffect immediately", () => {
   const effectCb = vi.fn();
   function MyUselessComponent() {
     React.useEffect(effectCb);
@@ -17,13 +17,13 @@ test('render calls useEffect immediately', () => {
   expect(effectCb).toHaveBeenCalledTimes(1);
 });
 
-test('findByTestId returns the element', async () => {
+test("findByTestId returns the element", async () => {
   const ref = React.createRef<any>();
   render(<div ref={ref} data-testid="foo" />);
-  expect(await screen.findByTestId('foo')).toBe(ref.current);
+  expect(await screen.findByTestId("foo")).toBe(ref.current);
 });
 
-test('fireEvent triggers useEffect calls', () => {
+test("fireEvent triggers useEffect calls", () => {
   const effectCb = vi.fn();
   function Counter() {
     React.useEffect(effectCb);
@@ -36,11 +36,11 @@ test('fireEvent triggers useEffect calls', () => {
 
   effectCb.mockClear();
   fireEvent.click(buttonNode);
-  expect(buttonNode).toHaveTextContent('1');
+  expect(buttonNode).toHaveTextContent("1");
   expect(effectCb).toHaveBeenCalledTimes(1);
 });
 
-test('calls to hydrate will run useEffects', () => {
+test("calls to hydrate will run useEffects", () => {
   const effectCb = vi.fn();
   function MyUselessComponent() {
     React.useEffect(effectCb);
@@ -50,26 +50,26 @@ test('calls to hydrate will run useEffects', () => {
   expect(effectCb).toHaveBeenCalledTimes(1);
 });
 
-test('cleans up IS_REACT_ACT_ENVIRONMENT if its callback throws', () => {
+test("cleans up IS_REACT_ACT_ENVIRONMENT if its callback throws", () => {
   global.IS_REACT_ACT_ENVIRONMENT = false;
 
   expect(() =>
     act(() => {
-      throw new Error('threw');
+      throw new Error("threw");
     }),
-  ).toThrow('threw');
+  ).toThrow("threw");
 
   expect(global.IS_REACT_ACT_ENVIRONMENT).toEqual(false);
 });
 
-test('cleans up IS_REACT_ACT_ENVIRONMENT if its async callback throws', async () => {
+test("cleans up IS_REACT_ACT_ENVIRONMENT if its async callback throws", async () => {
   global.IS_REACT_ACT_ENVIRONMENT = false;
 
   await expect(() =>
     act(async () => {
-      throw new Error('thenable threw');
+      throw new Error("thenable threw");
     }),
-  ).rejects.toThrow('thenable threw');
+  ).rejects.toThrow("thenable threw");
 
   expect(global.IS_REACT_ACT_ENVIRONMENT).toEqual(false);
 });

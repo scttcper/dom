@@ -12,7 +12,7 @@ export interface Fixture {
 
 export const fixtures: Fixture[] = [
   {
-    name: 'form controls with labels',
+    name: "form controls with labels",
     html: `
 <form aria-label="Sign up">
   <label for="first">First <b>name</b></label><input id="first" type="text" value="Ada">
@@ -50,7 +50,7 @@ export const fixtures: Fixture[] = [
 </form>`,
   },
   {
-    name: 'inputs with list attribute (combobox) and empty attributes',
+    name: "inputs with list attribute (combobox) and empty attributes",
     html: `
 <input list="l"><input list=""><input type="text" list="l"><input type="email" list=""><input type="search" list="l">
 <input type="tel" list="l"><input type="url" list=""><input type="number" list="l"><input type="checkbox" list="l">
@@ -64,7 +64,7 @@ export const fixtures: Fixture[] = [
 <img alt="" aria-describedby="h">`,
   },
   {
-    name: 'landmarks',
+    name: "landmarks",
     html: `
 <header>Site header</header>
 <nav aria-label="Primary"><ul><li><a href="/">Home</a></li><li><a href="/about" aria-current="page">About</a></li></ul></nav>
@@ -80,7 +80,7 @@ export const fixtures: Fixture[] = [
 <div role="region" aria-label="Explicit region">x</div>`,
   },
   {
-    name: 'tables and grids',
+    name: "tables and grids",
     html: `
 <table>
   <caption>Quarterly <b>results</b></caption>
@@ -97,7 +97,7 @@ export const fixtures: Fixture[] = [
 <table><tbody><tr hidden><td>hidden row</td></tr><tr><td style="display:none">hidden cell</td><td>shown</td></tr></tbody></table>`,
   },
   {
-    name: 'menus, tabs, dialogs and other widgets',
+    name: "menus, tabs, dialogs and other widgets",
     html: `
 <button aria-haspopup="menu" aria-expanded="true" aria-controls="m" id="mb">Actions</button>
 <ul role="menu" id="m" aria-labelledby="mb">
@@ -143,7 +143,7 @@ export const fixtures: Fixture[] = [
 <div role="BUTTON">Uppercase role</div><div role="doc-chapter">Chapter</div><div role="unknownrole">Unknown</div>`,
   },
   {
-    name: 'hidden subtrees',
+    name: "hidden subtrees",
     html: `
 <div hidden><button>Hidden by attribute</button></div>
 <div aria-hidden="true"><button>Hidden by aria</button><span id="ah">aria hidden text</span></div>
@@ -167,7 +167,7 @@ export const fixtures: Fixture[] = [
 <noscript><button>noscript</button></noscript>`,
   },
   {
-    name: 'name from content and child separators',
+    name: "name from content and child separators",
     html: `
 <button><div>block</div><div>children</div></button>
 <button><span>inline</span><span>children</span></button>
@@ -202,7 +202,7 @@ export const fixtures: Fixture[] = [
 <math><mi>x</mi></math>`,
   },
   {
-    name: 'dynamic form state',
+    name: "dynamic form state",
     html: `
 <input id="cb1" type="checkbox"><input id="cb2" type="checkbox" checked><input id="cb3" type="checkbox">
 <input id="r1" type="radio" name="g"><input id="txt" type="text" value="initial">
@@ -212,16 +212,16 @@ export const fixtures: Fixture[] = [
 <label>Typed <input id="typed" value="before"></label>
 <button aria-labelledby="sel">pick</button>`,
     setup(doc) {
-      doc.getElementById('cb1').checked = true;
-      doc.getElementById('cb2').checked = false;
-      doc.getElementById('cb3').indeterminate = true;
-      doc.getElementById('txt').value = 'changed';
-      doc.getElementById('o2').selected = true;
-      doc.getElementById('typed').value = 'after';
+      doc.getElementById("cb1").checked = true;
+      doc.getElementById("cb2").checked = false;
+      doc.getElementById("cb3").indeterminate = true;
+      doc.getElementById("txt").value = "changed";
+      doc.getElementById("o2").selected = true;
+      doc.getElementById("typed").value = "after";
     },
   },
   {
-    name: 'disabled and misc states',
+    name: "disabled and misc states",
     html: `
 <button disabled>Disabled</button><button aria-disabled="true">Aria disabled</button>
 <fieldset disabled><input aria-label="in disabled fieldset"></fieldset>
@@ -235,7 +235,7 @@ export const fixtures: Fixture[] = [
 <div role="slider" aria-valuemin="1" aria-valuemax="9" aria-valuenow=" 5 " aria-valuetext=""></div>`,
   },
   {
-    name: 'lists, definition lists and misc semantics',
+    name: "lists, definition lists and misc semantics",
     html: `
 <ul><li>One</li><li>Two</li></ul><ol><li>First</li></ol><menu><li>Cmd</li></menu>
 <li>orphan li</li>
@@ -255,14 +255,14 @@ export const fixtures: Fixture[] = [
 
 fixtures.push(
   {
-    name: 'inline-block form controls as name-from-content children (separators)',
+    name: "inline-block form controls as name-from-content children (separators)",
     html: `
 <label for="s1">a<select><option selected>b</option></select>c<textarea>d</textarea>e<meter value="1">m</meter>f<progress>p</progress>g</label><input type="checkbox" id="s1">
 <button>x<span style="display:inline-block">y</span>z<span style="display:block">w</span></button>
 <div id="lbx" role="listbox"><div role="option" aria-selected="true">o<optgroup label="g"></optgroup>p</div></div><button aria-labelledby="lbx">l</button>`,
   },
   {
-    name: 'author style sheets',
+    name: "author style sheets",
     html: `
 <style>
   .gone { display: none } .ghost { visibility: hidden } .shown { display: block }
@@ -295,9 +295,9 @@ const TAGS = [
   "strong", "sub", "summary", "sup", "table", "tbody", "td", "textarea", "tfoot", "th", "thead", "time",
   "tr", "u", "ul", "var", "video", "custom-el",
 ];
-const VOID = new Set(['area', 'embed', 'hr', 'img', 'input']);
+const VOID = new Set(["area", "embed", "hr", "img", "input"]);
 const ATTR_SETS = [
-  '',
+  "",
   'role="presentation"',
   'role="none" aria-describedby="lbl"',
   'role="presentation" aria-label="x"',
@@ -314,18 +314,18 @@ const ATTR_SETS = [
   'type="text" list="lbl"',
   'type="search"',
   'type="number" value="3"',
-  'multiple',
+  "multiple",
   'size="4"',
   'size="1"',
-  'hidden',
+  "hidden",
   'aria-hidden="true"',
   'style="display:none"',
-  'disabled',
+  "disabled",
   'title="Title only"',
 ];
 export const comboFixtures: Fixture[] = ATTR_SETS.map((attrs) => ({
-  name: `all elements with [${attrs || 'no attributes'}]`,
+  name: `all elements with [${attrs || "no attributes"}]`,
   html:
     '<span id="lbl">Label from id</span>' +
-    TAGS.map((t) => (VOID.has(t) ? `<${t} ${attrs}>` : `<div><${t} ${attrs}>Text ${t}</${t}></div>`)).join(''),
+    TAGS.map((t) => (VOID.has(t) ? `<${t} ${attrs}>` : `<div><${t} ${attrs}>Text ${t}</${t}></div>`)).join(""),
 }));

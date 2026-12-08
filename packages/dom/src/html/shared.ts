@@ -1,11 +1,11 @@
 // Small predicates shared by src/html modules (focus, innerText, HTMLElement).
 
-import { DOCUMENT_NODE, ELEMENT_NODE, F_CONTENTEDITABLE_ATTR, HTML_NS } from '../nodes/constants.ts';
-import type { NodeImpl } from '../nodes/NodeImpl.ts';
-import { isShadowIncludingInclusiveAncestor, parentOrHost } from '../nodes/traverse.ts';
-import { contentAttr } from './reflect.ts';
-import { asciiLowercase } from '../nodes/attributes.ts';
-import { isDisplayNoneInclusive } from '../css/internal.ts';
+import { DOCUMENT_NODE, ELEMENT_NODE, F_CONTENTEDITABLE_ATTR, HTML_NS } from "../nodes/constants.ts";
+import type { NodeImpl } from "../nodes/NodeImpl.ts";
+import { isShadowIncludingInclusiveAncestor, parentOrHost } from "../nodes/traverse.ts";
+import { contentAttr } from "./reflect.ts";
+import { asciiLowercase } from "../nodes/attributes.ts";
+import { isDisplayNoneInclusive } from "../css/internal.ts";
 
 // --- shadow-including tree ----------------------------------------------------------------
 
@@ -32,15 +32,15 @@ const CE_PLAINTEXT = 2;
 /** https://html.spec.whatwg.org/#attr-contenteditable state of an element's own attribute. */
 export function contentEditableState(impl: NodeImpl): number {
   if ((impl.flags & F_CONTENTEDITABLE_ATTR) === 0) return CE_INHERIT;
-  const v = contentAttr(impl, 'contenteditable');
+  const v = contentAttr(impl, "contenteditable");
   if (v === null) return CE_INHERIT;
   switch (asciiLowercase(v)) {
-    case '':
-    case 'true':
+    case "":
+    case "true":
       return CE_TRUE;
-    case 'false':
+    case "false":
       return CE_FALSE;
-    case 'plaintext-only':
+    case "plaintext-only":
       return CE_PLAINTEXT;
   }
   return CE_INHERIT;

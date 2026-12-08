@@ -1,9 +1,9 @@
-import type { ExternalNames } from '../html/forms/past-names.ts';
+import type { ExternalNames } from "../html/forms/past-names.ts";
 // https://dom.spec.whatwg.org/#interface-document
 // https://html.spec.whatwg.org/#the-document-object
 
-import { argumentsRequired, defineHidden, hideProperty } from '../webidl-runtime.ts';
-import { installEventHandlers } from '../events/handlers.ts';
+import { argumentsRequired, defineHidden, hideProperty } from "../webidl-runtime.ts";
+import { installEventHandlers } from "../events/handlers.ts";
 import {
   DOCUMENT_NODE,
   ELEMENT_NODE,
@@ -12,15 +12,15 @@ import {
   DOCUMENT_TYPE_NODE,
   F_CONNECTED,
   F_HAS_SHADOW,
-} from './constants.ts';
-import { Node } from './Node.ts';
-import type { NodeImpl } from './NodeImpl.ts';
-import type { Element } from './Element.ts';
-import { Text, Comment, CDATASection, ProcessingInstruction } from './CharacterData.ts';
-import { DocumentFragment } from './DocumentFragment.ts';
-import { DocumentType } from './DocumentType.ts';
-import { Attr } from './Attr.ts';
-import { ceReactionsPending, createElementImplSync, createHtmlWrapperByTag, flushCEReactions } from './create.ts';
+} from "./constants.ts";
+import { Node } from "./Node.ts";
+import type { NodeImpl } from "./NodeImpl.ts";
+import type { Element } from "./Element.ts";
+import { Text, Comment, CDATASection, ProcessingInstruction } from "./CharacterData.ts";
+import { DocumentFragment } from "./DocumentFragment.ts";
+import { DocumentType } from "./DocumentType.ts";
+import { Attr } from "./Attr.ts";
+import { ceReactionsPending, createElementImplSync, createHtmlWrapperByTag, flushCEReactions } from "./create.ts";
 import {
   addToElementIndex,
   removeFromElementIndex,
@@ -28,32 +28,32 @@ import {
   attr,
   isValidAttributeLocalName,
   type ElementIndex,
-} from './attributes.ts';
-import { firstElementChild, nextElementInTree, treeRoot } from './traverse.ts';
-import { cloneNode } from './clone.ts';
-import { adopt } from './tree.ts';
+} from "./attributes.ts";
+import { firstElementChild, nextElementInTree, treeRoot } from "./traverse.ts";
+import { cloneNode } from "./clone.ts";
+import { adopt } from "./tree.ts";
 import {
   installNonElementParentNode,
   installParentNode,
   type NonElementParentNode,
   type ParentNode,
-} from './mixins.ts';
-import { cachedCollection, getElementsByClassName, getElementsByTagName, getElementsByTagNameNS } from './Element.ts';
-import { isValidDoctypeName, isValidElementLocalName, isXMLName, validateAndExtract } from './names.ts';
-import { Range } from '../traversal/Range.ts';
-import { TreeWalker, NodeIterator, type NodeFilterArg } from '../traversal/TreeWalker.ts';
-import { Selection } from '../traversal/Selection.ts';
-import { withNamedProperties, type HTMLCollection } from '../collections/HTMLCollection.ts';
-import type { Window } from '../window/Window.ts';
-import type { Location } from '../window/Location.ts';
-import { T, tagId } from './tags.ts';
-import type { NodeList } from '../collections/NodeList.ts';
-import { NameNodeList } from '../html/forms/collections.ts';
-import type { ElementCreationOptions } from '../webidl.ts';
-import { setToStringTag } from '../webidl-runtime.ts';
-import type { Event } from '../events/Event.ts';
-import { createEvent } from '../events/createEvent.ts';
-import { parseDocument } from '../parser/index.ts';
+} from "./mixins.ts";
+import { cachedCollection, getElementsByClassName, getElementsByTagName, getElementsByTagNameNS } from "./Element.ts";
+import { isValidDoctypeName, isValidElementLocalName, isXMLName, validateAndExtract } from "./names.ts";
+import { Range } from "../traversal/Range.ts";
+import { TreeWalker, NodeIterator, type NodeFilterArg } from "../traversal/TreeWalker.ts";
+import { Selection } from "../traversal/Selection.ts";
+import { withNamedProperties, type HTMLCollection } from "../collections/HTMLCollection.ts";
+import type { Window } from "../window/Window.ts";
+import type { Location } from "../window/Location.ts";
+import { T, tagId } from "./tags.ts";
+import type { NodeList } from "../collections/NodeList.ts";
+import { NameNodeList } from "../html/forms/collections.ts";
+import type { ElementCreationOptions } from "../webidl.ts";
+import { setToStringTag } from "../webidl-runtime.ts";
+import type { Event } from "../events/Event.ts";
+import { createEvent } from "../events/createEvent.ts";
+import { parseDocument } from "../parser/index.ts";
 import {
   $aboutBase,
   $baseFor,
@@ -100,7 +100,7 @@ import {
   $version,
   $window,
   $writeBuffer,
-} from '../keys.ts';
+} from "../keys.ts";
 
 export class Document extends Node {
   /** Browsing context's window, or null for documents created via DOMImplementation / new Document(). */
@@ -127,7 +127,7 @@ export class Document extends Node {
   declare [$isHTML]: boolean;
   declare [$contentType]: string;
   declare [$url]: string;
-  declare [$mode]: 'no-quirks' | 'quirks' | 'limited-quirks';
+  declare [$mode]: "no-quirks" | "quirks" | "limited-quirks";
   declare [$implementation]: DOMImplementation | null;
   /** Opaque per-document state owned by src/css (style sheet list, rule index). */
   declare [$css]: object | null;
@@ -219,9 +219,9 @@ export class Document extends Node {
     defineHidden(this, $idScanSize, 0);
     defineHidden(this, $focused, null);
     defineHidden(this, $isHTML, false);
-    defineHidden(this, $contentType, 'application/xml');
-    defineHidden(this, $url, 'about:blank');
-    defineHidden(this, $mode, 'no-quirks');
+    defineHidden(this, $contentType, "application/xml");
+    defineHidden(this, $url, "about:blank");
+    defineHidden(this, $mode, "no-quirks");
     defineHidden(this, $implementation, null);
     defineHidden(this, $css, null);
     defineHidden(this, $writeBuffer, null);
@@ -241,22 +241,22 @@ export class Document extends Node {
     defineHidden(this, $controlNamesVersion, 0);
     defineHidden(this, $labelsVersion, 0);
     defineHidden(this, $nameBlanked, null);
-    defineHidden(this, $nameBlankedValue, '');
+    defineHidden(this, $nameBlankedValue, "");
     defineHidden(this, $radios, null);
     defineHidden(this, $forms, null);
     defineHidden(this, $aboutBase, null);
     defineHidden(this, $baseOverride, null);
-    defineHidden(this, $baseURL, '');
+    defineHidden(this, $baseURL, "");
     defineHidden(this, $baseVersion, -1);
-    defineHidden(this, $baseFor, '');
+    defineHidden(this, $baseFor, "");
   }
 
   /** @internal Create an HTML document (what a Window and DOMImplementation.createHTMLDocument use). */
-  static _createHTML(window: Window | null, url = 'about:blank'): Document {
+  static _createHTML(window: Window | null, url = "about:blank"): Document {
     const doc = new Document();
     doc[$window] = window;
     doc[$isHTML] = true;
-    doc[$contentType] = 'text/html';
+    doc[$contentType] = "text/html";
     doc[$url] = url;
     return doc;
   }
@@ -344,19 +344,19 @@ export class Document extends Node {
   }
 
   get compatMode(): string {
-    return this[$mode] === 'quirks' ? 'BackCompat' : 'CSS1Compat';
+    return this[$mode] === "quirks" ? "BackCompat" : "CSS1Compat";
   }
 
   get characterSet(): string {
-    return 'UTF-8';
+    return "UTF-8";
   }
 
   get charset(): string {
-    return 'UTF-8';
+    return "UTF-8";
   }
 
   get inputEncoding(): string {
-    return 'UTF-8';
+    return "UTF-8";
   }
 
   get contentType(): string {
@@ -406,7 +406,7 @@ export class Document extends Node {
     const impl = value === null || value === undefined ? null : value[$impl];
     // Step 1.
     if (impl === null || impl.ns !== HTML_NS || (impl.tag !== T.body && impl.tag !== T.frameset)) {
-      throw new DOMException("The new body element must be a 'body' or 'frameset' element.", 'HierarchyRequestError');
+      throw new DOMException("The new body element must be a 'body' or 'frameset' element.", "HierarchyRequestError");
     }
     // Step 2.
     const current = this.body;
@@ -418,7 +418,7 @@ export class Document extends Node {
     }
     // Steps 4-5.
     const root = this.documentElement;
-    if (root === null) throw new DOMException('The document has no document element.', 'HierarchyRequestError');
+    if (root === null) throw new DOMException("The document has no document element.", "HierarchyRequestError");
     root.appendChild(value!);
   }
 
@@ -426,19 +426,19 @@ export class Document extends Node {
 
   /** https://dom.spec.whatwg.org/#dom-document-createelement */
   createElement(localName: string, _options?: string | ElementCreationOptions): Element {
-    if (this[$isHTML] && _options === undefined && typeof localName === 'string') {
+    if (this[$isHTML] && _options === undefined && typeof localName === "string") {
       const tag = tagId(localName);
       if (tag !== 0) return createHtmlWrapperByTag(this, localName, tag);
     }
     let name = String(localName);
     if (!isValidElementLocalName(name)) {
-      throw new DOMException(`"${name}" is not a valid element name.`, 'InvalidCharacterError');
+      throw new DOMException(`"${name}" is not a valid element name.`, "InvalidCharacterError");
     }
     if (this[$isHTML]) name = asciiLowercase(name);
-    const ns = this[$isHTML] || this[$contentType] === 'application/xhtml+xml' ? HTML_NS : null;
+    const ns = this[$isHTML] || this[$contentType] === "application/xhtml+xml" ? HTML_NS : null;
     // Synchronous custom element construction + customized built-ins (`is`): html/custom-elements.ts.
     const is =
-      typeof _options === 'object' && _options !== null && _options.is !== undefined ? String(_options.is) : null;
+      typeof _options === "object" && _options !== null && _options.is !== undefined ? String(_options.is) : null;
     return createElementImplSync(this, name, ns, null, is).node as Element;
   }
 
@@ -452,9 +452,9 @@ export class Document extends Node {
       namespace: ns,
       prefix,
       localName,
-    } = validateAndExtract(namespace === undefined ? null : namespace, String(qualifiedName), 'element');
+    } = validateAndExtract(namespace === undefined ? null : namespace, String(qualifiedName), "element");
     const is =
-      typeof _options === 'object' && _options !== null && _options.is !== undefined ? String(_options.is) : null;
+      typeof _options === "object" && _options !== null && _options.is !== undefined ? String(_options.is) : null;
     return createElementImplSync(this, localName, ns, prefix, is).node as Element;
   }
 
@@ -468,8 +468,8 @@ export class Document extends Node {
 
   createCDATASection(data: string): CDATASection {
     if (this[$isHTML])
-      throw new DOMException('CDATA sections are not supported in HTML documents.', 'NotSupportedError');
-    if (String(data).includes(']]>')) throw new DOMException('Data contains "]]>".', 'InvalidCharacterError');
+      throw new DOMException("CDATA sections are not supported in HTML documents.", "NotSupportedError");
+    if (String(data).includes("]]>")) throw new DOMException('Data contains "]]>".', "InvalidCharacterError");
     return new CDATASection(String(data), this);
   }
 
@@ -480,17 +480,17 @@ export class Document extends Node {
   /** https://dom.spec.whatwg.org/#dom-document-createprocessinginstruction */
   createProcessingInstruction(target: string, data: string): ProcessingInstruction {
     if (!isXMLName(String(target)))
-      throw new DOMException(`"${target}" is not a valid processing instruction target.`, 'InvalidCharacterError');
-    if (String(data).includes('?>')) throw new DOMException('Data contains "?>".', 'InvalidCharacterError');
+      throw new DOMException(`"${target}" is not a valid processing instruction target.`, "InvalidCharacterError");
+    if (String(data).includes("?>")) throw new DOMException('Data contains "?>".', "InvalidCharacterError");
     return new ProcessingInstruction(String(target), String(data), this);
   }
 
   createAttribute(localName: string): Attr {
     let name = String(localName);
     if (!isValidAttributeLocalName(name))
-      throw new DOMException(`"${name}" is not a valid attribute name.`, 'InvalidCharacterError');
+      throw new DOMException(`"${name}" is not a valid attribute name.`, "InvalidCharacterError");
     if (this[$isHTML]) name = asciiLowercase(name);
-    return new Attr(this, name, '', null, null, null);
+    return new Attr(this, name, "", null, null, null);
   }
 
   createAttributeNS(namespace: string | null, qualifiedName: string): Attr {
@@ -498,23 +498,23 @@ export class Document extends Node {
       namespace: ns,
       prefix,
       localName,
-    } = validateAndExtract(namespace === undefined ? null : namespace, String(qualifiedName), 'attribute');
-    return new Attr(this, localName, '', ns, prefix, null);
+    } = validateAndExtract(namespace === undefined ? null : namespace, String(qualifiedName), "attribute");
+    return new Attr(this, localName, "", ns, prefix, null);
   }
 
   /** https://dom.spec.whatwg.org/#dom-document-importnode */
   importNode<T extends Node>(node: T, deep = false): T {
     if (node[$impl].type === DOCUMENT_NODE || (node[$impl].flags & 0x20) !== 0) {
-      throw new DOMException('Documents and shadow roots cannot be imported.', 'NotSupportedError');
+      throw new DOMException("Documents and shadow roots cannot be imported.", "NotSupportedError");
     }
     return cloneNode(node[$impl], this, deep).node as T;
   }
 
   /** https://dom.spec.whatwg.org/#dom-document-adoptnode */
   adoptNode<T extends Node>(node: T): T {
-    if (node[$impl].type === DOCUMENT_NODE) throw new DOMException('Documents cannot be adopted.', 'NotSupportedError');
+    if (node[$impl].type === DOCUMENT_NODE) throw new DOMException("Documents cannot be adopted.", "NotSupportedError");
     if ((node[$impl].flags & 0x20) !== 0)
-      throw new DOMException('Shadow roots cannot be adopted.', 'HierarchyRequestError');
+      throw new DOMException("Shadow roots cannot be adopted.", "HierarchyRequestError");
     adopt(node[$impl], this);
     // [CEReactions]: adoptedCallback reactions (html/custom-elements.ts).
     if (ceReactionsPending) flushCEReactions();
@@ -543,16 +543,16 @@ export class Document extends Node {
   /** document.forms supports named access (`document.forms.login`), so it is the Proxy-wrapped variant. */
   get forms(): HTMLCollection {
     return (this[$forms] ??= withNamedProperties(
-      cachedCollection(this[$impl], '\u0001forms', true, (el) => el.tag === T.form && el.ns === HTML_NS),
+      cachedCollection(this[$impl], "\u0001forms", true, (el) => el.tag === T.form && el.ns === HTML_NS),
     ));
   }
 
   get images(): HTMLCollection {
-    return cachedCollection(this[$impl], '\u0001images', true, (el) => el.tag === T.img && el.ns === HTML_NS);
+    return cachedCollection(this[$impl], "\u0001images", true, (el) => el.tag === T.img && el.ns === HTML_NS);
   }
 
   get embeds(): HTMLCollection {
-    return cachedCollection(this[$impl], '\u0001embeds', true, (el) => el.tag === T.embed && el.ns === HTML_NS);
+    return cachedCollection(this[$impl], "\u0001embeds", true, (el) => el.tag === T.embed && el.ns === HTML_NS);
   }
 
   get plugins(): HTMLCollection {
@@ -560,16 +560,16 @@ export class Document extends Node {
   }
 
   get scripts(): HTMLCollection {
-    return cachedCollection(this[$impl], '\u0001scripts', true, (el) => el.tag === T.script && el.ns === HTML_NS);
+    return cachedCollection(this[$impl], "\u0001scripts", true, (el) => el.tag === T.script && el.ns === HTML_NS);
   }
 
   /** a and area elements with an href attribute. */
   get links(): HTMLCollection {
     return cachedCollection(
       this[$impl],
-      '\u0001links',
+      "\u0001links",
       false,
-      (el) => (el.tag === T.a || el.tag === T.area) && el.ns === HTML_NS && attr(el, 'href') !== null,
+      (el) => (el.tag === T.a || el.tag === T.area) && el.ns === HTML_NS && attr(el, "href") !== null,
     );
   }
 
@@ -577,14 +577,14 @@ export class Document extends Node {
   get anchors(): HTMLCollection {
     return cachedCollection(
       this[$impl],
-      '\u0001anchors',
+      "\u0001anchors",
       false,
-      (el) => el.tag === T.a && el.ns === HTML_NS && attr(el, 'name') !== null,
+      (el) => el.tag === T.a && el.ns === HTML_NS && attr(el, "name") !== null,
     );
   }
 
   get applets(): HTMLCollection {
-    return cachedCollection(this[$impl], '\u0001applets', true, () => false);
+    return cachedCollection(this[$impl], "\u0001applets", true, () => false);
   }
 
   // --- ranges, traversal, selection --------------------------------------------------------
@@ -635,30 +635,30 @@ export class Document extends Node {
   open(...args: unknown[]): Document | Window | null {
     if (args.length >= 3)
       return (this[$window] as unknown as { open?: (...a: unknown[]) => Window | null })?.open?.(...args) ?? null;
-    if (!this[$isHTML]) throw new DOMException('Only HTML documents can be opened.', 'InvalidStateError');
+    if (!this[$isHTML]) throw new DOMException("Only HTML documents can be opened.", "InvalidStateError");
     this._replaceAll(null);
-    this[$writeBuffer] = '';
+    this[$writeBuffer] = "";
     return this;
   }
 
   /** https://html.spec.whatwg.org/#dom-document-write */
   write(...text: string[]): void {
-    if (!this[$isHTML]) throw new DOMException('Only HTML documents can be written to.', 'InvalidStateError');
+    if (!this[$isHTML]) throw new DOMException("Only HTML documents can be written to.", "InvalidStateError");
     // No open insertion point: write() implicitly runs the document open steps.
     if (this[$writeBuffer] === null) this.open();
-    this[$writeBuffer] += text.map(String).join('');
+    this[$writeBuffer] += text.map(String).join("");
     this._replaceAll(null);
     parseDocument(this[$writeBuffer]!, this);
   }
 
   /** https://html.spec.whatwg.org/#dom-document-writeln */
   writeln(...text: string[]): void {
-    this.write(...text, '\n');
+    this.write(...text, "\n");
   }
 
   /** https://html.spec.whatwg.org/#dom-document-close */
   close(): void {
-    if (!this[$isHTML]) throw new DOMException('Only HTML documents can be closed.', 'InvalidStateError');
+    if (!this[$isHTML]) throw new DOMException("Only HTML documents can be closed.", "InvalidStateError");
     this[$writeBuffer] = null;
   }
 
@@ -677,19 +677,19 @@ export class Document extends Node {
 
   /** https://dom.spec.whatwg.org/#dom-document-createevent (table and algorithm in events/createEvent.ts) */
   createEvent(interfaceName: string): Event {
-    if (arguments.length === 0) argumentsRequired('createEvent', 'Document', 1, 0);
+    if (arguments.length === 0) argumentsRequired("createEvent", "Document", 1, 0);
     return createEvent(interfaceName);
   }
 
   /** https://dom.spec.whatwg.org/#get-the-parent — a document's parent is its window for non-load events. */
-  override _getTheParent(event: Event): import('../events/EventTarget.ts').EventTarget | null {
-    if (event.type === 'load' || this[$window] === null) return null;
-    return this[$window] as unknown as import('../events/EventTarget.ts').EventTarget;
+  override _getTheParent(event: Event): import("../events/EventTarget.ts").EventTarget | null {
+    if (event.type === "load" || this[$window] === null) return null;
+    return this[$window] as unknown as import("../events/EventTarget.ts").EventTarget;
   }
 }
 
-type DocumentReadyState = 'loading' | 'interactive' | 'complete';
-type DocumentVisibilityState = 'visible' | 'hidden';
+type DocumentReadyState = "loading" | "interactive" | "complete";
+type DocumentVisibilityState = "visible" | "hidden";
 
 export interface Document extends ParentNode, NonElementParentNode {
   cookie: string;
@@ -706,7 +706,7 @@ export interface Document extends ParentNode, NonElementParentNode {
 }
 installParentNode(Document);
 installNonElementParentNode(Document);
-installEventHandlers(Document.prototype, 'document'); // GlobalEventHandlers + onreadystatechange/onvisibilitychange
+installEventHandlers(Document.prototype, "document"); // GlobalEventHandlers + onreadystatechange/onvisibilitychange
 
 /** Populate `map` with every connected element in `root`'s shadow-including tree; returns connected element count. */
 function indexIdsIn(root: NodeImpl, map: ElementIndex): number {
@@ -716,7 +716,7 @@ function indexIdsIn(root: NodeImpl, map: ElementIndex): number {
     // earlier connected step) adds itself when connectNodes reaches it.
     if ((n.flags & F_CONNECTED) !== 0) {
       count++;
-      if (n.id !== '') addToElementIndex(map, n.id, n);
+      if (n.id !== "") addToElementIndex(map, n.id, n);
     }
     if ((n.flags & F_HAS_SHADOW) !== 0) count += indexIdsIn((n.node as Element)[$shadowRoot]![$impl], map);
   }
@@ -728,16 +728,16 @@ function documentBaseURL(doc: Document): string {
   // https://html.spec.whatwg.org/#fallback-base-url
   const url = doc[$url];
   const fallback =
-    doc[$aboutBase] !== null && (url === 'about:blank' || url === 'about:srcdoc') ? doc[$aboutBase] : url;
+    doc[$aboutBase] !== null && (url === "about:blank" || url === "about:srcdoc") ? doc[$aboutBase] : url;
   const root = doc[$impl];
   // Step 1: the frozen base URL of the first base element with an href attribute, in tree order.
   for (let n = nextElementInTree(root, root); n !== null; n = nextElementInTree(n, root)) {
     if (n.tag !== T.base || n.ns !== HTML_NS) continue;
-    const href = attr(n, 'href');
+    const href = attr(n, "href");
     if (href === null) continue;
     // https://html.spec.whatwg.org/#set-the-frozen-base-url steps 2-4.
     const parsed = URL.parse(href, fallback);
-    if (parsed === null || parsed.protocol === 'data:' || parsed.protocol === 'javascript:') return fallback;
+    if (parsed === null || parsed.protocol === "data:" || parsed.protocol === "javascript:") return fallback;
     return parsed.href;
   }
   // Step 2-3.
@@ -758,30 +758,30 @@ export class DOMImplementation {
 
   /** @internal Use document.implementation. */
   constructor(doc: Document) {
-    if (!(doc instanceof Document)) throw new TypeError('Illegal constructor');
+    if (!(doc instanceof Document)) throw new TypeError("Illegal constructor");
     this[$doc] = doc;
   }
 
   /** https://dom.spec.whatwg.org/#dom-domimplementation-createdocumenttype */
   createDocumentType(qualifiedName: string, publicId: string, systemId: string): DocumentType {
     if (!isValidDoctypeName(String(qualifiedName)))
-      throw new DOMException(`"${qualifiedName}" is not a valid doctype name.`, 'InvalidCharacterError');
+      throw new DOMException(`"${qualifiedName}" is not a valid doctype name.`, "InvalidCharacterError");
     return new DocumentType(this[$doc], String(qualifiedName), String(publicId), String(systemId));
   }
 
   createHTMLDocument(title?: string): Document {
     const doc = Document._createHTML(null);
-    doc.appendChild(new DocumentType(doc, 'html', '', ''));
-    const html = doc.createElement('html');
+    doc.appendChild(new DocumentType(doc, "html", "", ""));
+    const html = doc.createElement("html");
     doc.appendChild(html);
-    const head = doc.createElement('head');
+    const head = doc.createElement("head");
     html.appendChild(head);
     if (title !== undefined) {
-      const t = doc.createElement('title');
+      const t = doc.createElement("title");
       t.appendChild(doc.createTextNode(String(title)));
       head.appendChild(t);
     }
-    html.appendChild(doc.createElement('body'));
+    html.appendChild(doc.createElement("body"));
     return doc;
   }
 
@@ -791,13 +791,13 @@ export class DOMImplementation {
     qualifiedName: string | null,
     doctype: DocumentType | null = null,
   ): XMLDocument {
-    if (arguments.length < 2) argumentsRequired('createDocument', 'DOMImplementation', 2, arguments.length);
+    if (arguments.length < 2) argumentsRequired("createDocument", "DOMImplementation", 2, arguments.length);
     // Step 1: a new XMLDocument.
     const doc = new XMLDocument();
-    if (namespace === HTML_NS) doc[$contentType] = 'application/xhtml+xml';
-    else if (namespace === SVG_NS) doc[$contentType] = 'image/svg+xml';
+    if (namespace === HTML_NS) doc[$contentType] = "application/xhtml+xml";
+    else if (namespace === SVG_NS) doc[$contentType] = "image/svg+xml";
     if (doctype !== null) doc.appendChild(doctype);
-    if (qualifiedName !== null && qualifiedName !== '') doc.appendChild(doc.createElementNS(namespace, qualifiedName));
+    if (qualifiedName !== null && qualifiedName !== "") doc.appendChild(doc.createElementNS(namespace, qualifiedName));
     return doc;
   }
 

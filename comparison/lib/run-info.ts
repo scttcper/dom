@@ -2,8 +2,8 @@
 // results/raw/<contender>/_run.json), so report.ts labels each table with the run that measured
 // it, not with the day and commit the report happens to be generated at.
 
-import { arch, cpus, platform, totalmem } from 'node:os';
-import type { Contender } from '../contenders/index.ts';
+import { arch, cpus, platform, totalmem } from "node:os";
+import type { Contender } from "../contenders/index.ts";
 
 export interface RunInfo {
   /** Local calendar date of the run (an evening run is not "tomorrow" in UTC). */
@@ -23,7 +23,7 @@ export function runInfo(contenders: readonly Contender[]): RunInfo {
 }
 
 function machine(): string {
-  const cpu = cpus()[0]?.model.replace(/\s+/g, ' ').trim() ?? 'unknown CPU';
+  const cpu = cpus()[0]?.model.replace(/\s+/g, " ").trim() ?? "unknown CPU";
   return `${cpu}, ${cpus().length} cores, ${(totalmem() / 2 ** 30).toFixed(0)} GB, ${platform()} ${arch()}, Node ${process.versions.node}`;
 }
 
@@ -41,6 +41,6 @@ export function dateRange(runs: readonly RunInfo[]): string {
 }
 
 /** The distinct values in first-seen order: one when every run agrees. */
-export function distinct(values: Iterable<string | undefined>, separator = ' / '): string {
+export function distinct(values: Iterable<string | undefined>, separator = " / "): string {
   return [...new Set([...values].filter((v): v is string => v !== undefined))].join(separator);
 }

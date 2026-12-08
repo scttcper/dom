@@ -8,8 +8,8 @@
  * Libraries copy these objects with `for...in` (Radix copies `control.validity` key by key), so
  * the loop must yield the attribute names and nothing from our internals.
  */
-import { afterEach, beforeEach, describe, expect, test } from 'vitest';
-import { createWindow, type Document } from '@ctrl/dom';
+import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { createWindow, type Document } from "@ctrl/dom";
 
 let window: ReturnType<typeof createWindow>;
 let document: Document;
@@ -26,35 +26,35 @@ const keysOf = (o: object) => {
   return keys;
 };
 
-describe('ValidityState — https://html.spec.whatwg.org/#validitystate', () => {
-  test('for...in yields exactly the eleven validity attributes', () => {
-    document.body!.innerHTML = '<input required>';
-    const validity = (document.querySelector('input') as unknown as { validity: object }).validity;
+describe("ValidityState — https://html.spec.whatwg.org/#validitystate", () => {
+  test("for...in yields exactly the eleven validity attributes", () => {
+    document.body!.innerHTML = "<input required>";
+    const validity = (document.querySelector("input") as unknown as { validity: object }).validity;
     expect(keysOf(validity)).toEqual([
-      'valueMissing',
-      'typeMismatch',
-      'patternMismatch',
-      'tooLong',
-      'tooShort',
-      'rangeUnderflow',
-      'rangeOverflow',
-      'stepMismatch',
-      'badInput',
-      'customError',
-      'valid',
+      "valueMissing",
+      "typeMismatch",
+      "patternMismatch",
+      "tooLong",
+      "tooShort",
+      "rangeUnderflow",
+      "rangeOverflow",
+      "stepMismatch",
+      "badInput",
+      "customError",
+      "valid",
     ]);
     expect(Object.keys(validity)).toEqual([]);
   });
 });
 
-describe('DOMRect / DOMPoint / DOMMatrix — https://drafts.fxtf.org/geometry/', () => {
-  test('for...in over a DOMRect yields its attributes and toJSON; spread copies nothing', () => {
+describe("DOMRect / DOMPoint / DOMMatrix — https://drafts.fxtf.org/geometry/", () => {
+  test("for...in over a DOMRect yields its attributes and toJSON; spread copies nothing", () => {
     const rect = document.body!.getBoundingClientRect();
-    expect(keysOf(rect)).toEqual(['x', 'y', 'width', 'height', 'top', 'right', 'bottom', 'left', 'toJSON']);
+    expect(keysOf(rect)).toEqual(["x", "y", "width", "height", "top", "right", "bottom", "left", "toJSON"]);
     expect({ ...rect }).toEqual({});
   });
 
-  test('DOMPoint and DOMMatrix have no enumerable own string or symbol keys', () => {
+  test("DOMPoint and DOMMatrix have no enumerable own string or symbol keys", () => {
     const W = window as unknown as { DOMPoint: new (x?: number, y?: number) => object; DOMMatrix: new () => object };
     const enumerableOwnKeys = (instance: object) =>
       Reflect.ownKeys(instance).filter((key) => Object.prototype.propertyIsEnumerable.call(instance, key));
@@ -62,7 +62,7 @@ describe('DOMRect / DOMPoint / DOMMatrix — https://drafts.fxtf.org/geometry/',
     expect(enumerableOwnKeys(new W.DOMMatrix())).toEqual([]);
   });
 
-  test('writable variants still update through their setters', () => {
+  test("writable variants still update through their setters", () => {
     const W = window as unknown as {
       DOMRect: new (x?: number, y?: number, w?: number, h?: number) => { x: number; right: number };
     };

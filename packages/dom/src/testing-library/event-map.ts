@@ -81,7 +81,7 @@ const RUNS: [EventType: string, flags: number, names: string][] = [
 
 export const eventMap: Record<string, EventMapEntry> = {};
 for (const [EventType, flags, names] of RUNS) {
-  for (const name of names.split(' ')) {
+  for (const name of names.split(" ")) {
     const defaultInit: Record<string, unknown> = { bubbles: (flags & 1) !== 0, cancelable: (flags & 2) !== 0 };
     if (flags & 8) defaultInit.charCode = 0;
     if (flags & 16) defaultInit.button = 0;
@@ -91,5 +91,5 @@ for (const [EventType, flags, names] of RUNS) {
 }
 
 export const eventAliasMap: Record<string, string> = {
-  doubleClick: 'dblClick',
+  doubleClick: "dblClick",
 };

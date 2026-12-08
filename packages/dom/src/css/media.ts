@@ -24,8 +24,8 @@ import {
   TK_WHITESPACE,
   TK_LBRACE,
   TK_RBRACE,
-} from './tokenizer.ts';
-import { absoluteLength, formatNumber } from './values.ts';
+} from "./tokenizer.ts";
+import { absoluteLength, formatNumber } from "./values.ts";
 
 export interface MediaEnvironment {
   width: number;
@@ -41,7 +41,7 @@ export const DEFAULT_MEDIA_ENV: MediaEnvironment = {
   width: 1024,
   height: 768,
   devicePixelRatio: 1,
-  mediaType: 'screen',
+  mediaType: "screen",
 };
 
 class Tok {
@@ -65,9 +65,9 @@ function tokenize(text: string): Tok[] {
   while (true) {
     const type = t.next();
     if (type === TK_EOF) break;
-    const lower = type === TK_IDENT || type === TK_FUNCTION ? t.value.toLowerCase() : type === TK_DELIM ? t.value : '';
+    const lower = type === TK_IDENT || type === TK_FUNCTION ? t.value.toLowerCase() : type === TK_DELIM ? t.value : "";
     out.push(
-      new Tok(type, text.slice(t.start, t.end), lower, t.num, type === TK_DIMENSION ? t.unit.toLowerCase() : ''),
+      new Tok(type, text.slice(t.start, t.end), lower, t.num, type === TK_DIMENSION ? t.unit.toLowerCase() : ""),
     );
   }
   return out;
@@ -95,10 +95,10 @@ class MQNode {
   constructor(kind: number) {
     this.kind = kind;
     this.children = [];
-    this.name = '';
-    this.op = '';
+    this.name = "";
+    this.op = "";
     this.value = null;
-    this.op2 = '';
+    this.op2 = "";
     this.value2 = null;
   }
 }
@@ -149,7 +149,7 @@ class MQParser {
 
   // <media-condition> (allowOr = false for <media-condition-without-or>)
   condition(allowOr: boolean): MQNode | null {
-    if (this.ident('not')) {
+    if (this.ident("not")) {
       const inner = this.inParens();
       if (inner === null) return null;
       const n = new MQNode(N_NOT);
@@ -159,10 +159,10 @@ class MQParser {
     const first = this.inParens();
     if (first === null) return null;
     const t = this.peek();
-    if (t === null || t.type !== TK_IDENT || (t.lower !== 'and' && t.lower !== 'or')) return first;
+    if (t === null || t.type !== TK_IDENT || (t.lower !== "and" && t.lower !== "or")) return first;
     const word = t.lower;
-    if (word === 'or' && !allowOr) return null;
-    const n = new MQNode(word === 'and' ? N_AND : N_OR);
+    if (word === "or" && !allowOr) return null;
+    const n = new MQNode(word === "and" ? N_AND : N_OR);
     n.children.push(first);
     while (this.ident(word)) {
       const next = this.inParens();
@@ -170,7 +170,7 @@ class MQParser {
       n.children.push(next);
     }
     const after = this.peek();
-    if (after !== null && after.type === TK_IDENT && (after.lower === 'and' || after.lower === 'or')) return null;
+    if (after !== null && after.type === TK_IDENT && (after.lower === "and" || after.lower === "or")) return null;
     return n;
   }
 
@@ -189,7 +189,7 @@ class MQParser {
     const save = this.i;
     // ( <media-condition> )
     const p = this.peek();
-    if (p !== null && (p.type === TK_LPAREN || (p.type === TK_IDENT && p.lower === 'not') || p.type === TK_FUNCTION)) {
+    if (p !== null && (p.type === TK_LPAREN || (p.type === TK_IDENT && p.lower === "not") || p.type === TK_FUNCTION)) {
       const cond = this.condition(true);
       if (cond !== null) {
         const close = this.peek();
@@ -235,7 +235,7 @@ class MQParser {
       this.i++;
       const save = this.i;
       const slash = this.peek();
-      if (slash !== null && slash.type === TK_DELIM && slash.lower === '/') {
+      if (slash !== null && slash.type === TK_DELIM && slash.lower === "/") {
         this.i++;
         const b = this.peek();
         if (b !== null && b.type === TK_NUMBER) {
@@ -256,18 +256,18 @@ class MQParser {
 
   op(): string {
     const t = this.peek();
-    if (t === null || t.type !== TK_DELIM) return '';
+    if (t === null || t.type !== TK_DELIM) return "";
     const c = t.lower;
-    if (c !== '<' && c !== '>' && c !== '=') return '';
+    if (c !== "<" && c !== ">" && c !== "=") return "";
     this.i++;
     if (
-      c !== '=' &&
+      c !== "=" &&
       this.i < this.toks.length &&
       this.toks[this.i].type === TK_DELIM &&
-      this.toks[this.i].lower === '='
+      this.toks[this.i].lower === "="
     ) {
       this.i++;
-      return c + '=';
+      return c + "=";
     }
     return c;
   }
@@ -287,12 +287,12 @@ class MQParser {
         this.i++;
         const v = this.value();
         if (v === null) return null;
-        n.op = ':';
+        n.op = ":";
         n.value = v;
         return n;
       }
       const op = this.op();
-      if (op !== '') {
+      if (op !== "") {
         const v = this.value();
         if (v === null) return null;
         n.op = op;
@@ -305,7 +305,7 @@ class MQParser {
     const left = this.value();
     if (left === null) return null;
     const op1 = this.op();
-    if (op1 === '') return null;
+    if (op1 === "") return null;
     const name = this.peek();
     if (name === null || name.type !== TK_IDENT) return null;
     this.i++;
@@ -314,8 +314,8 @@ class MQParser {
     n.op = flip(op1);
     n.value = left;
     const op2 = this.op();
-    if (op2 !== '') {
-      if (op1[0] !== op2[0] || op1 === '=' || op2 === '=') return null;
+    if (op2 !== "") {
+      if (op1[0] !== op2[0] || op1 === "=" || op2 === "=") return null;
       const right = this.value();
       if (right === null) return null;
       n.op2 = op2;
@@ -327,50 +327,50 @@ class MQParser {
 
 function flip(op: string): string {
   switch (op) {
-    case '<':
-      return '>';
-    case '<=':
-      return '>=';
-    case '>':
-      return '<';
-    case '>=':
-      return '<=';
+    case "<":
+      return ">";
+    case "<=":
+      return ">=";
+    case ">":
+      return "<";
+    case ">=":
+      return "<=";
   }
   return op;
 }
 
 const MEDIA_TYPES = new Set([
-  'all',
-  'screen',
-  'print',
-  'speech',
-  'tty',
-  'tv',
-  'projection',
-  'handheld',
-  'braille',
-  'embossed',
-  'aural',
+  "all",
+  "screen",
+  "print",
+  "speech",
+  "tty",
+  "tv",
+  "projection",
+  "handheld",
+  "braille",
+  "embossed",
+  "aural",
 ]);
 
 /** Serializes tokens of a query: collapsed whitespace, lowercase idents, `: ` after colons. */
 function serializeTokens(toks: Tok[]): string {
-  let out = '';
+  let out = "";
   for (let i = 0; i < toks.length; i++) {
     const t = toks[i];
     switch (t.type) {
       case TK_WHITESPACE:
-        if (out !== '' && !out.endsWith(' ') && !out.endsWith('(')) out += ' ';
+        if (out !== "" && !out.endsWith(" ") && !out.endsWith("(")) out += " ";
         break;
       case TK_IDENT:
         out += t.lower;
         break;
       case TK_COLON:
-        out = out.trimEnd() + ': ';
+        out = out.trimEnd() + ": ";
         while (i + 1 < toks.length && toks[i + 1].type === TK_WHITESPACE) i++;
         break;
       case TK_RPAREN:
-        out = out.trimEnd() + ')';
+        out = out.trimEnd() + ")";
         break;
       case TK_NUMBER:
         out += formatNumber(t.num);
@@ -379,8 +379,8 @@ function serializeTokens(toks: Tok[]): string {
         out += formatNumber(t.num) + t.unit;
         break;
       case TK_DELIM:
-        if (t.lower === '/') {
-          out = out.trimEnd() + ' / ';
+        if (t.lower === "/") {
+          out = out.trimEnd() + " / ";
           while (i + 1 < toks.length && toks[i + 1].type === TK_WHITESPACE) i++;
         } else out += t.text;
         break;
@@ -395,29 +395,29 @@ function serializeTokens(toks: Tok[]): string {
 function parseQuery(toks: Tok[]): MediaQuery {
   const p = new MQParser(toks);
   const text = serializeTokens(toks);
-  const invalid = new MediaQuery('not all', false, 'all', null, true);
+  const invalid = new MediaQuery("not all", false, "all", null, true);
   if (p.atEnd()) return invalid;
   const first = p.peek()!;
   if (
     first.type === TK_IDENT &&
-    first.lower !== 'not' &&
-    first.lower !== 'only' &&
-    first.lower !== 'and' &&
-    first.lower !== 'or'
+    first.lower !== "not" &&
+    first.lower !== "only" &&
+    first.lower !== "and" &&
+    first.lower !== "or"
   ) {
     // [ not | only ]? <media-type> [ and <media-condition-without-or> ]?
     const type = first.lower;
     p.i++;
     let cond: MQNode | null = null;
-    if (p.ident('and')) {
+    if (p.ident("and")) {
       cond = p.condition(false);
       if (cond === null) return invalid;
     }
     if (!p.atEnd()) return invalid;
-    if (type === 'layer') return invalid;
+    if (type === "layer") return invalid;
     return new MediaQuery(text, false, type, cond, false);
   }
-  if (first.type === TK_IDENT && (first.lower === 'not' || first.lower === 'only')) {
+  if (first.type === TK_IDENT && (first.lower === "not" || first.lower === "only")) {
     const save = p.i;
     const word = first.lower;
     p.i++;
@@ -425,25 +425,25 @@ function parseQuery(toks: Tok[]): MediaQuery {
     if (
       t !== null &&
       t.type === TK_IDENT &&
-      t.lower !== 'and' &&
-      t.lower !== 'or' &&
-      t.lower !== 'not' &&
-      t.lower !== 'only'
+      t.lower !== "and" &&
+      t.lower !== "or" &&
+      t.lower !== "not" &&
+      t.lower !== "only"
     ) {
       p.i++;
       let cond: MQNode | null = null;
-      if (p.ident('and')) {
+      if (p.ident("and")) {
         cond = p.condition(false);
         if (cond === null) return invalid;
       }
       if (!p.atEnd()) return invalid;
-      return new MediaQuery(text, word === 'not', t.lower, cond, false);
+      return new MediaQuery(text, word === "not", t.lower, cond, false);
     }
     p.i = save;
   }
   const cond = p.condition(true);
   if (cond === null || !p.atEnd()) return invalid;
-  return new MediaQuery(text, false, 'all', cond, false);
+  return new MediaQuery(text, false, "all", cond, false);
 }
 
 const listCache = new Map<string, MediaQuery[]>();
@@ -479,8 +479,8 @@ export function parseMediaQueryList(text: string): MediaQuery[] {
 
 /** https://drafts.csswg.org/cssom/#serialize-a-media-query-list */
 export function serializeMediaQueryList(list: MediaQuery[]): string {
-  let out = '';
-  for (let i = 0; i < list.length; i++) out += (i === 0 ? '' : ', ') + list[i].text;
+  let out = "";
+  for (let i = 0; i < list.length; i++) out += (i === 0 ? "" : ", ") + list[i].text;
   return out;
 }
 
@@ -490,19 +490,19 @@ function lengthPx(t: Tok): number | null {
   if (t.type === TK_NUMBER) return t.num === 0 ? 0 : null;
   if (t.type !== TK_DIMENSION) return null;
   // em/rem: relative to the initial font size (16px), as relative units are in media queries.
-  const n = t.unit === 'em' || t.unit === 'rem' ? t.num * 16 : absoluteLength(t.num, t.unit);
+  const n = t.unit === "em" || t.unit === "rem" ? t.num * 16 : absoluteLength(t.num, t.unit);
   return Number.isNaN(n) ? null : n;
 }
 
 function resolutionDppx(t: Tok): number | null {
   if (t.type !== TK_DIMENSION) return null;
   switch (t.unit) {
-    case 'dppx':
-    case 'x':
+    case "dppx":
+    case "x":
       return t.num;
-    case 'dpi':
+    case "dpi":
       return t.num / 96;
-    case 'dpcm':
+    case "dpcm":
       return (t.num * 2.54) / 96;
   }
   return null;
@@ -511,42 +511,42 @@ function resolutionDppx(t: Tok): number | null {
 function compare(a: number, op: string, b: number): boolean {
   const eps = 1e-9;
   switch (op) {
-    case ':':
-    case '=':
+    case ":":
+    case "=":
       return Math.abs(a - b) < eps;
-    case '<':
+    case "<":
       return a < b - eps;
-    case '<=':
+    case "<=":
       return a <= b + eps;
-    case '>':
+    case ">":
       return a > b + eps;
-    case '>=':
+    case ">=":
       return a >= b - eps;
   }
   return false;
 }
 
 const DISCRETE_DEFAULTS: Record<string, string> = {
-  orientation: '',
-  'prefers-color-scheme': 'light',
-  'prefers-reduced-motion': 'no-preference',
-  'prefers-reduced-transparency': 'no-preference',
-  'prefers-reduced-data': 'no-preference',
-  'prefers-contrast': 'no-preference',
-  'forced-colors': 'none',
-  'inverted-colors': 'none',
-  hover: 'hover',
-  'any-hover': 'hover',
-  pointer: 'fine',
-  'any-pointer': 'fine',
-  'display-mode': 'browser',
-  scripting: 'enabled',
-  update: 'fast',
-  'overflow-block': 'scroll',
-  'overflow-inline': 'scroll',
-  'color-gamut': 'srgb',
-  'dynamic-range': 'standard',
-  'video-dynamic-range': 'standard',
+  orientation: "",
+  "prefers-color-scheme": "light",
+  "prefers-reduced-motion": "no-preference",
+  "prefers-reduced-transparency": "no-preference",
+  "prefers-reduced-data": "no-preference",
+  "prefers-contrast": "no-preference",
+  "forced-colors": "none",
+  "inverted-colors": "none",
+  hover: "hover",
+  "any-hover": "hover",
+  pointer: "fine",
+  "any-pointer": "fine",
+  "display-mode": "browser",
+  scripting: "enabled",
+  update: "fast",
+  "overflow-block": "scroll",
+  "overflow-inline": "scroll",
+  "color-gamut": "srgb",
+  "dynamic-range": "standard",
+  "video-dynamic-range": "standard",
 };
 
 /** Kleene logic: 1 true, 0 false, -1 unknown. */
@@ -589,73 +589,73 @@ function evalFeature(n: MQNode, env: MediaEnvironment): number {
   let op = n.op;
   // The vendor prefix comes before min-/max- (`-webkit-min-device-pixel-ratio`), so strip it
   // first (https://compat.spec.whatwg.org/#css-media-queries-webkit-device-pixel-ratio).
-  if (name.startsWith('-webkit-')) name = name.slice(8);
-  if (op === ':' && (name.startsWith('min-') || name.startsWith('max-'))) {
-    op = name.startsWith('min-') ? '>=' : '<=';
+  if (name.startsWith("-webkit-")) name = name.slice(8);
+  if (op === ":" && (name.startsWith("min-") || name.startsWith("max-"))) {
+    op = name.startsWith("min-") ? ">=" : "<=";
     name = name.slice(4);
-  } else if (name.startsWith('min-') || name.startsWith('max-')) {
+  } else if (name.startsWith("min-") || name.startsWith("max-")) {
     return -1;
   }
   const overrides = env.features;
   const rawOverride = overrides != null ? overrides[name] : undefined;
   const override = rawOverride === undefined ? undefined : String(rawOverride);
   let actual: number | null = null;
-  let kind = 'range';
+  let kind = "range";
   switch (name) {
-    case 'width':
-    case 'device-width':
+    case "width":
+    case "device-width":
       actual = env.width;
       break;
-    case 'height':
-    case 'device-height':
+    case "height":
+    case "device-height":
       actual = env.height;
       break;
-    case 'aspect-ratio':
-    case 'device-aspect-ratio':
+    case "aspect-ratio":
+    case "device-aspect-ratio":
       actual = env.height === 0 ? 0 : env.width / env.height;
-      kind = 'ratio';
+      kind = "ratio";
       break;
-    case 'resolution':
-    case 'device-pixel-ratio':
+    case "resolution":
+    case "device-pixel-ratio":
       actual = env.devicePixelRatio;
-      kind = name === 'resolution' ? 'resolution' : 'number';
+      kind = name === "resolution" ? "resolution" : "number";
       break;
-    case 'color':
+    case "color":
       actual = 8;
-      kind = 'integer';
+      kind = "integer";
       break;
-    case 'color-index':
-    case 'monochrome':
-    case 'grid':
+    case "color-index":
+    case "monochrome":
+    case "grid":
       actual = 0;
-      kind = 'integer';
+      kind = "integer";
       break;
     default:
-      kind = 'discrete';
+      kind = "discrete";
   }
-  if (override !== undefined && kind !== 'discrete') {
+  if (override !== undefined && kind !== "discrete") {
     const num = Number(override);
     if (!Number.isNaN(num)) actual = num;
   }
-  if (kind === 'discrete') {
-    if (op !== '' && op !== ':') return -1;
+  if (kind === "discrete") {
+    if (op !== "" && op !== ":") return -1;
     let current = override ?? DISCRETE_DEFAULTS[name];
-    if (name === 'orientation') current = override ?? (env.height >= env.width ? 'portrait' : 'landscape');
+    if (name === "orientation") current = override ?? (env.height >= env.width ? "portrait" : "landscape");
     if (current === undefined) return -1;
-    if (op === '') return current !== 'none' && current !== 'no-preference' ? 1 : 0;
+    if (op === "") return current !== "none" && current !== "no-preference" ? 1 : 0;
     const v = n.value!;
     if (v.length !== 1 || v[0].type !== TK_IDENT) return 0;
     return v[0].lower === current ? 1 : 0;
   }
   if (actual === null) return -1;
-  if (op === '') return actual !== 0 ? 1 : 0;
+  if (op === "") return actual !== 0 ? 1 : 0;
   const check = (value: Tok[], cmp: string): number => {
     let expected: number | null = null;
-    if (kind === 'range') expected = value.length === 1 ? lengthPx(value[0]) : null;
-    else if (kind === 'ratio') {
+    if (kind === "range") expected = value.length === 1 ? lengthPx(value[0]) : null;
+    else if (kind === "ratio") {
       if (value.length === 2) expected = value[1].num === 0 ? Infinity : value[0].num / value[1].num;
       else if (value.length === 1 && value[0].type === TK_NUMBER) expected = value[0].num;
-    } else if (kind === 'resolution') expected = value.length === 1 ? resolutionDppx(value[0]) : null;
+    } else if (kind === "resolution") expected = value.length === 1 ? resolutionDppx(value[0]) : null;
     else if (value.length === 1 && value[0].type === TK_NUMBER) expected = value[0].num;
     if (expected === null) return -1;
     return compare(actual!, cmp, expected) ? 1 : 0;
@@ -668,8 +668,8 @@ function evalFeature(n: MQNode, env: MediaEnvironment): number {
 /** https://drafts.csswg.org/mediaqueries-5/#evaluating — one query. */
 export function evaluateMediaQuery(q: MediaQuery, env: MediaEnvironment): boolean {
   if (q.invalid) return false;
-  const mediaType = env.mediaType ?? 'screen';
-  let typeMatches = q.type === 'all' || q.type === mediaType;
+  const mediaType = env.mediaType ?? "screen";
+  let typeMatches = q.type === "all" || q.type === mediaType;
   if (!MEDIA_TYPES.has(q.type)) typeMatches = false;
   let result = typeMatches;
   if (result && q.condition !== null) result = evalNode(q.condition, env) === 1;

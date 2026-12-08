@@ -1,15 +1,15 @@
 // Port of @testing-library/dom src/events.js (MIT).
 // https://github.com/testing-library/dom-testing-library/blob/main/src/events.js
 
-import { getConfig } from './config.ts';
-import { getWindowFromNode } from './helpers.ts';
-import { eventMap, eventAliasMap } from './event-map.ts';
-import { describeNode, traceSync, tracing } from '@ctrl/dom/internal';
+import { getConfig } from "./config.ts";
+import { getWindowFromNode } from "./helpers.ts";
+import { eventMap, eventAliasMap } from "./event-map.ts";
+import { describeNode, traceSync, tracing } from "@ctrl/dom/internal";
 
 function fireEvent_(element: any, event: any): boolean {
   // Ours: a span per event when something subscribes to @ctrl/dom's tracing channel.
   if (tracing() && event && element) {
-    return traceSync('testing-library.fire_event', `fireEvent.${event.type}(${describeNode(element)})`, () =>
+    return traceSync("testing-library.fire_event", `fireEvent.${event.type}(${describeNode(element)})`, () =>
       fireEventUntraced(element, event),
     );
   }
@@ -32,7 +32,7 @@ function createEvent_(
   eventName: string,
   node: any,
   init?: any,
-  { EventType = 'Event', defaultInit = {} }: { EventType?: string; defaultInit?: any } = {},
+  { EventType = "Event", defaultInit = {} }: { EventType?: string; defaultInit?: any } = {},
 ): any {
   if (!node) {
     throw new Error(`Unable to fire a "${eventName}" event - please provide a DOM element.`);
@@ -46,7 +46,7 @@ function createEvent_(
     // input.files is a read-only property so this is not allowed:
     // input.files = [file]
     // so we have to use this workaround to set the property
-    Object.defineProperty(node, 'files', {
+    Object.defineProperty(node, "files", {
       configurable: true,
       enumerable: true,
       writable: true,
@@ -57,7 +57,7 @@ function createEvent_(
   const window = getWindowFromNode(node);
   const EventConstructor = window[EventType] || window.Event;
   let event: any;
-  if (typeof EventConstructor === 'function') {
+  if (typeof EventConstructor === "function") {
     event = new EventConstructor(eventName, eventInit);
   } else {
     // IE11 polyfill from https://developer.mozilla.org/en-US/docs/Web/API/CustomEvent/CustomEvent#Polyfill
@@ -70,11 +70,11 @@ function createEvent_(
   }
 
   // DataTransfer is not supported in jsdom: https://github.com/jsdom/jsdom/issues/1568
-  const dataTransferProperties = ['dataTransfer', 'clipboardData'];
+  const dataTransferProperties = ["dataTransfer", "clipboardData"];
   dataTransferProperties.forEach((dataTransferKey) => {
     const dataTransferValue = eventInit[dataTransferKey];
-    if (typeof dataTransferValue === 'object') {
-      if (typeof window.DataTransfer === 'function') {
+    if (typeof dataTransferValue === "object") {
+      if (typeof window.DataTransfer === "function") {
         Object.defineProperty(event, dataTransferKey, {
           value: Object.getOwnPropertyNames(dataTransferValue).reduce((acc, propName) => {
             Object.defineProperty(acc, propName, { value: dataTransferValue[propName] });
@@ -95,16 +95,16 @@ function createEvent_(
 // function written after some investigation here:
 // https://github.com/facebook/react/issues/10135#issuecomment-401496776
 function setNativeValue(element: any, value: unknown): void {
-  const { set: valueSetter } = Object.getOwnPropertyDescriptor(element, 'value') || {};
+  const { set: valueSetter } = Object.getOwnPropertyDescriptor(element, "value") || {};
   const prototype = Object.getPrototypeOf(element);
-  const { set: prototypeValueSetter } = Object.getOwnPropertyDescriptor(prototype, 'value') || {};
+  const { set: prototypeValueSetter } = Object.getOwnPropertyDescriptor(prototype, "value") || {};
   if (prototypeValueSetter && valueSetter !== prototypeValueSetter) {
     prototypeValueSetter.call(element, value);
   } else {
     if (valueSetter) {
       valueSetter.call(element, value);
     } else {
-      throw new Error('The given element does not have a value setter');
+      throw new Error("The given element does not have a value setter");
     }
   }
 }
@@ -120,8 +120,8 @@ type CreateFunction = (
 type CreateObject = Record<string, (element: any, options?: {}) => any>;
 
 // Keep upstream's function names (`fireEvent.name === "fireEvent"`).
-Object.defineProperty(fireEvent_, 'name', { value: 'fireEvent' });
-Object.defineProperty(createEvent_, 'name', { value: 'createEvent' });
+Object.defineProperty(fireEvent_, "name", { value: "fireEvent" });
+Object.defineProperty(createEvent_, "name", { value: "createEvent" });
 export const fireEvent = fireEvent_ as FireFunction & FireObject;
 export const createEvent = createEvent_ as CreateFunction & CreateObject;
 

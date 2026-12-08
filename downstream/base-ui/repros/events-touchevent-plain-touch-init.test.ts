@@ -10,13 +10,13 @@
  * Spec: https://w3c.github.io/touch-events/#touchevent-interface (sequence<Touch> touches)
  * Owner: events (decide: accept touch-like objects as a documented compat deviation).
  */
-import { expect, test } from 'vitest';
-import { differential } from './engines.ts';
+import { expect, test } from "vitest";
+import { differential } from "./engines.ts";
 
-differential('TouchEvent accepts touch-like init objects', (make) => {
+differential("TouchEvent accepts touch-like init objects", (make) => {
   test("new TouchEvent('touchstart', { touches: [{ clientX, clientY }] })", () => {
     const window = make();
-    const create = () => new window.TouchEvent('touchstart', { touches: [{ identifier: 0, clientX: 1, clientY: 2 }] });
+    const create = () => new window.TouchEvent("touchstart", { touches: [{ identifier: 0, clientX: 1, clientY: 2 }] });
     expect(create).not.toThrow();
     expect(create().touches[0].clientX).toBe(1);
   });

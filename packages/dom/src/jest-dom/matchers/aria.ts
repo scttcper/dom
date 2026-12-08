@@ -6,9 +6,9 @@
 // https://github.com/testing-library/jest-dom/blob/v7.0.1/src/to-have-description.js
 // https://github.com/testing-library/jest-dom/blob/v7.0.1/src/to-have-errormessage.js
 
-import { implicitRoleJestDom, roleAttribute } from '@ctrl/dom/aria/internal';
-import { computeAccessibleDescription, computeAccessibleName } from '../aria.ts';
-import { ELEMENT_ROLE_RUNS } from '../element-roles.generated.ts';
+import { implicitRoleJestDom, roleAttribute } from "@ctrl/dom/aria/internal";
+import { computeAccessibleDescription, computeAccessibleName } from "../aria.ts";
+import { ELEMENT_ROLE_RUNS } from "../element-roles.generated.ts";
 import {
   checkHtmlElement,
   deprecate,
@@ -18,8 +18,8 @@ import {
   type MatcherContext,
   type MatcherFn,
   type MatcherResult,
-} from '../utils.ts';
-import { $impl, type NodeImpl } from '@ctrl/dom/internal';
+} from "../utils.ts";
+import { $impl, type NodeImpl } from "@ctrl/dom/internal";
 
 // --- toHaveRole -------------------------------------------------------------------------
 //
@@ -29,12 +29,12 @@ import { $impl, type NodeImpl } from '@ctrl/dom/internal';
 // oracle runs) use elementRoles(): that same list precompiled from aria-query@5.3.2
 // (scripts/gen-element-roles.ts) and evaluated with attribute reads.
 
-const HTML_NS = 'http://www.w3.org/1999/xhtml';
+const HTML_NS = "http://www.w3.org/1999/xhtml";
 
 /** Attribute values HTML says selectors compare ASCII case-insensitively (https://html.spec.whatwg.org/#case-sensitivity-of-selectors). */
 function valueEquals(element: DOMNode, attribute: string, actual: string, expected: string): boolean {
   if (actual === expected) return true;
-  if ((attribute === 'type' || attribute === 'scope') && element.namespaceURI === HTML_NS) {
+  if ((attribute === "type" || attribute === "scope") && element.namespaceURI === HTML_NS) {
     return actual.toLowerCase() === expected;
   }
   return false;
@@ -50,14 +50,14 @@ function elementRoles(): ElementRoleEntry[] {
   if (elementRoleList !== null) return elementRoleList;
   elementRoleList = [];
   for (const run of ELEMENT_ROLE_RUNS) {
-    const [role, ...entries] = run.split(' ');
+    const [role, ...entries] = run.split(" ");
     for (const entry of entries) {
-      const typeText = entry.endsWith('{text}');
-      const [name, ...attrs] = (typeText ? entry.slice(0, -6) : entry).split('[');
+      const typeText = entry.endsWith("{text}");
+      const [name, ...attrs] = (typeText ? entry.slice(0, -6) : entry).split("[");
       const parsed = attrs.map((a): [string, string] => {
-        const eq = a.indexOf('=');
-        if (a[0] === '!') return [a.slice(1, -1), '-'];
-        return eq === -1 ? [a.slice(0, -1), '+'] : [a.slice(0, eq), a.slice(eq, -1)];
+        const eq = a.indexOf("=");
+        if (a[0] === "!") return [a.slice(1, -1), "-"];
+        return eq === -1 ? [a.slice(0, -1), "+"] : [a.slice(0, eq), a.slice(eq, -1)];
       });
       elementRoleList.push([name, parsed, typeText, [role]]);
     }
@@ -71,13 +71,13 @@ function getImplicitAriaRoles(element: DOMNode): string[] {
   for (let i = 0; i < list.length; i++) {
     const [name, attrs, typeText, roles] = list[i];
     if (name !== localName) continue;
-    if (typeText && element.type !== 'text') continue;
+    if (typeText && element.type !== "text") continue;
     let ok = true;
     for (let j = 0; j < attrs.length && ok; j++) {
       const [attribute, kind] = attrs[j];
       const value: string | null = element.getAttribute(attribute);
-      if (kind === '-') ok = value === null;
-      else if (kind === '+') ok = value !== null;
+      if (kind === "-") ok = value === null;
+      else if (kind === "+") ok = value !== null;
       else ok = value !== null && valueEquals(element, attribute, value, kind.slice(1));
     }
     if (ok) return [...roles];
@@ -88,13 +88,13 @@ function getImplicitAriaRoles(element: DOMNode): string[] {
 /** `value.split(" ").filter(Boolean).some((token) => token === target)` without the arrays. */
 function hasSpaceToken(value: string, target: unknown): boolean {
   // Upstream compares with ===: only a string equals a token, and a token is never empty.
-  if (typeof target !== 'string' || target === '') return false;
+  if (typeof target !== "string" || target === "") return false;
   // No whole-value shortcut: role="switch button" has the tokens "switch" and "button", not itself.
   const tLen = target.length;
   let start = 0;
   const len = value.length;
   while (start < len) {
-    let end = value.indexOf(' ', start);
+    let end = value.indexOf(" ", start);
     if (end === -1) end = len;
     if (end - start === tLen && value.startsWith(target, start)) return true;
     start = end + 1;
@@ -103,10 +103,10 @@ function hasSpaceToken(value: string, target: unknown): boolean {
 }
 
 function getExplicitOrImplicitRoles(htmlElement: DOMNode): string[] {
-  const roleValue: string | null = htmlElement.getAttribute('role');
+  const roleValue: string | null = htmlElement.getAttribute("role");
   if (roleValue !== null) {
     // Handle fallback roles, such as role="switch button"
-    return roleValue.split(' ').filter(Boolean);
+    return roleValue.split(" ").filter(Boolean);
   }
   return getImplicitAriaRoles(htmlElement);
 }
@@ -119,7 +119,7 @@ export function toHaveRole(this: MatcherContext, htmlElement: DOMNode, expectedR
   const impl = htmlElement[$impl] as NodeImpl | undefined;
   let pass: boolean;
   let explicit: string | null = null;
-  let implicit = '';
+  let implicit = "";
   let foreignRoles: string[] | null = null;
   if (impl !== undefined) {
     explicit = roleAttribute(impl);
@@ -127,7 +127,7 @@ export function toHaveRole(this: MatcherContext, htmlElement: DOMNode, expectedR
       pass = hasSpaceToken(explicit, expectedRole);
     } else {
       implicit = implicitRoleJestDom(impl);
-      pass = implicit !== '' && implicit === expectedRole;
+      pass = implicit !== "" && implicit === expectedRole;
     }
   } else {
     foreignRoles = getExplicitOrImplicitRoles(htmlElement);
@@ -138,16 +138,16 @@ export function toHaveRole(this: MatcherContext, htmlElement: DOMNode, expectedR
     pass,
 
     message: () => {
-      const to = this.isNot ? 'not to' : 'to';
+      const to = this.isNot ? "not to" : "to";
       const actualRoles =
-        foreignRoles ?? (explicit !== null ? explicit.split(' ').filter(Boolean) : implicit === '' ? [] : [implicit]);
+        foreignRoles ?? (explicit !== null ? explicit.split(" ").filter(Boolean) : implicit === "" ? [] : [implicit]);
       return getMessage(
         this,
-        this.utils.matcherHint(`${this.isNot ? '.not' : ''}.${toHaveRole.name}`, 'element', ''),
+        this.utils.matcherHint(`${this.isNot ? ".not" : ""}.${toHaveRole.name}`, "element", ""),
         `Expected element ${to} have role`,
         expectedRole,
-        'Received',
-        actualRoles.join(', '),
+        "Received",
+        actualRoles.join(", "),
       );
     },
   };
@@ -160,12 +160,12 @@ function checkAccessibleText(
   matcherFn: MatcherFn,
   htmlElement: DOMNode,
   actual: string,
-  kind: 'name' | 'description',
+  kind: "name" | "description",
   hasExpected: boolean,
   expected: unknown,
 ): MatcherResult {
   const pass = !hasExpected
-    ? actual !== ''
+    ? actual !== ""
     : expected instanceof RegExp
       ? expected.test(actual)
       : context.equals(actual, expected);
@@ -173,13 +173,13 @@ function checkAccessibleText(
   return {
     pass,
     message: () => {
-      const to = context.isNot ? 'not to' : 'to';
+      const to = context.isNot ? "not to" : "to";
       return getMessage(
         context,
-        context.utils.matcherHint(`${context.isNot ? '.not' : ''}.${matcherFn.name}`, 'element', ''),
+        context.utils.matcherHint(`${context.isNot ? ".not" : ""}.${matcherFn.name}`, "element", ""),
         `Expected element ${to} have accessible ${kind}`,
         expected,
-        'Received',
+        "Received",
         actual,
       );
     },
@@ -197,7 +197,7 @@ export function toHaveAccessibleName(
     toHaveAccessibleName,
     htmlElement,
     computeAccessibleName(htmlElement),
-    'name',
+    "name",
     arguments.length > 1,
     expectedAccessibleName,
   );
@@ -214,7 +214,7 @@ export function toHaveAccessibleDescription(
     toHaveAccessibleDescription,
     htmlElement,
     computeAccessibleDescription(htmlElement),
-    'description',
+    "description",
     arguments.length > 1,
     expectedAccessibleDescription,
   );
@@ -222,8 +222,8 @@ export function toHaveAccessibleDescription(
 
 // --- toHaveAccessibleErrorMessage -------------------------------------------------------
 
-const ariaInvalidName = 'aria-invalid';
-const validStates = ['false'];
+const ariaInvalidName = "aria-invalid";
+const validStates = ["false"];
 
 // See `aria-errormessage` spec at https://www.w3.org/TR/wai-aria-1.2/#aria-errormessage
 export function toHaveAccessibleErrorMessage(
@@ -232,11 +232,11 @@ export function toHaveAccessibleErrorMessage(
   expectedAccessibleErrorMessage?: unknown,
 ): MatcherResult {
   checkHtmlElement(htmlElement, toHaveAccessibleErrorMessage, this);
-  const to = this.isNot ? 'not to' : 'to';
-  const method = this.isNot ? '.not.toHaveAccessibleErrorMessage' : '.toHaveAccessibleErrorMessage';
+  const to = this.isNot ? "not to" : "to";
+  const method = this.isNot ? ".not.toHaveAccessibleErrorMessage" : ".toHaveAccessibleErrorMessage";
 
   // Enforce Valid Id
-  const errormessageId: string | null = htmlElement.getAttribute('aria-errormessage');
+  const errormessageId: string | null = htmlElement.getAttribute("aria-errormessage");
   const errormessageIdInvalid = !!errormessageId && /\s+/.test(errormessageId);
 
   if (errormessageIdInvalid) {
@@ -245,10 +245,10 @@ export function toHaveAccessibleErrorMessage(
       message: () => {
         return getMessage(
           this,
-          this.utils.matcherHint(method, 'element'),
+          this.utils.matcherHint(method, "element"),
           "Expected element's `aria-errormessage` attribute to be empty or a single, valid ID",
-          '',
-          'Received',
+          "",
+          "Received",
           `aria-errormessage="${errormessageId}"`,
         );
       },
@@ -266,12 +266,12 @@ export function toHaveAccessibleErrorMessage(
       message: () => {
         return getMessage(
           this,
-          this.utils.matcherHint(method, 'element'),
-          'Expected element to be marked as invalid with attribute',
+          this.utils.matcherHint(method, "element"),
+          "Expected element to be marked as invalid with attribute",
           `${ariaInvalidName}="${String(true)}"`,
-          'Received',
+          "Received",
           // (sic) upstream omits the closing quote here
-          htmlElement.hasAttribute('aria-invalid')
+          htmlElement.hasAttribute("aria-invalid")
             ? `${ariaInvalidName}="${htmlElement.getAttribute(ariaInvalidName)}`
             : null,
         );
@@ -279,7 +279,7 @@ export function toHaveAccessibleErrorMessage(
     };
   }
 
-  const error = normalize(htmlElement.ownerDocument.getElementById(errormessageId)?.textContent ?? '');
+  const error = normalize(htmlElement.ownerDocument.getElementById(errormessageId)?.textContent ?? "");
 
   return {
     pass:
@@ -292,10 +292,10 @@ export function toHaveAccessibleErrorMessage(
     message: () => {
       return getMessage(
         this,
-        this.utils.matcherHint(method, 'element'),
+        this.utils.matcherHint(method, "element"),
         `Expected element ${to} have accessible error message`,
-        expectedAccessibleErrorMessage ?? '',
-        'Received',
+        expectedAccessibleErrorMessage ?? "",
+        "Received",
         error,
       );
     },
@@ -305,22 +305,22 @@ export function toHaveAccessibleErrorMessage(
 // --- deprecated: toHaveDescription / toHaveErrorMessage ---------------------------------
 
 function textOfIdRefs(htmlElement: DOMNode, attribute: string): string {
-  const raw: string = htmlElement.getAttribute(attribute) || '';
+  const raw: string = htmlElement.getAttribute(attribute) || "";
   const ids = raw.split(/\s+/).filter(Boolean);
-  if (ids.length === 0) return '';
+  if (ids.length === 0) return "";
   const document = htmlElement.ownerDocument;
   const els = ids.map((id) => document.getElementById(id)).filter(Boolean);
-  return normalize(els.map((el) => el.textContent).join(' '));
+  return normalize(els.map((el) => el.textContent).join(" "));
 }
 
 // See algorithm: https://www.w3.org/TR/accname-1.1/#mapping_additional_nd_description
 export function toHaveDescription(this: MatcherContext, htmlElement: DOMNode, checkWith?: unknown): MatcherResult {
-  deprecate('toHaveDescription', 'Please use toHaveAccessibleDescription.');
+  deprecate("toHaveDescription", "Please use toHaveAccessibleDescription.");
 
   checkHtmlElement(htmlElement, toHaveDescription, this);
 
   const expectsDescription = checkWith !== undefined;
-  const description = textOfIdRefs(htmlElement, 'aria-describedby');
+  const description = textOfIdRefs(htmlElement, "aria-describedby");
 
   return {
     pass: expectsDescription
@@ -329,13 +329,13 @@ export function toHaveDescription(this: MatcherContext, htmlElement: DOMNode, ch
         : this.equals(description, checkWith)
       : Boolean(description),
     message: () => {
-      const to = this.isNot ? 'not to' : 'to';
+      const to = this.isNot ? "not to" : "to";
       return getMessage(
         this,
-        this.utils.matcherHint(`${this.isNot ? '.not' : ''}.toHaveDescription`, 'element', ''),
+        this.utils.matcherHint(`${this.isNot ? ".not" : ""}.toHaveDescription`, "element", ""),
         `Expected the element ${to} have description`,
         this.utils.printExpected(checkWith),
-        'Received',
+        "Received",
         this.utils.printReceived(description),
       );
     },
@@ -344,31 +344,31 @@ export function toHaveDescription(this: MatcherContext, htmlElement: DOMNode, ch
 
 // See aria-errormessage spec https://www.w3.org/TR/wai-aria-1.2/#aria-errormessage
 export function toHaveErrorMessage(this: MatcherContext, htmlElement: DOMNode, checkWith?: unknown): MatcherResult {
-  deprecate('toHaveErrorMessage', 'Please use toHaveAccessibleErrorMessage.');
+  deprecate("toHaveErrorMessage", "Please use toHaveAccessibleErrorMessage.");
   checkHtmlElement(htmlElement, toHaveErrorMessage, this);
 
-  if (!htmlElement.hasAttribute('aria-invalid') || htmlElement.getAttribute('aria-invalid') === 'false') {
-    const not = this.isNot ? '.not' : '';
+  if (!htmlElement.hasAttribute("aria-invalid") || htmlElement.getAttribute("aria-invalid") === "false") {
+    const not = this.isNot ? ".not" : "";
 
     return {
       pass: false,
       message: () => {
         return getMessage(
           this,
-          this.utils.matcherHint(`${not}.toHaveErrorMessage`, 'element', ''),
+          this.utils.matcherHint(`${not}.toHaveErrorMessage`, "element", ""),
           `Expected the element to have invalid state indicated by`,
           'aria-invalid="true"',
-          'Received',
-          htmlElement.hasAttribute('aria-invalid')
-            ? `aria-invalid="${htmlElement.getAttribute('aria-invalid')}"`
-            : this.utils.printReceived(''),
+          "Received",
+          htmlElement.hasAttribute("aria-invalid")
+            ? `aria-invalid="${htmlElement.getAttribute("aria-invalid")}"`
+            : this.utils.printReceived(""),
         );
       },
     };
   }
 
   const expectsErrorMessage = checkWith !== undefined;
-  const errormessage = textOfIdRefs(htmlElement, 'aria-errormessage');
+  const errormessage = textOfIdRefs(htmlElement, "aria-errormessage");
 
   return {
     pass: expectsErrorMessage
@@ -377,13 +377,13 @@ export function toHaveErrorMessage(this: MatcherContext, htmlElement: DOMNode, c
         : this.equals(errormessage, checkWith)
       : Boolean(errormessage),
     message: () => {
-      const to = this.isNot ? 'not to' : 'to';
+      const to = this.isNot ? "not to" : "to";
       return getMessage(
         this,
-        this.utils.matcherHint(`${this.isNot ? '.not' : ''}.toHaveErrorMessage`, 'element', ''),
+        this.utils.matcherHint(`${this.isNot ? ".not" : ""}.toHaveErrorMessage`, "element", ""),
         `Expected the element ${to} have error message`,
         this.utils.printExpected(checkWith),
-        'Received',
+        "Received",
         this.utils.printReceived(errormessage),
       );
     },

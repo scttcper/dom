@@ -1,7 +1,7 @@
-import { defineConfig } from 'tsdown';
-import { baseConfig } from '../../tsdown.base.ts';
+import { defineConfig } from "tsdown";
+import { baseConfig } from "../../tsdown.base.ts";
 
 export default defineConfig({
   ...baseConfig,
-  entry: ['src/index.ts'],
+  entry: ["src/index.ts"],
 });

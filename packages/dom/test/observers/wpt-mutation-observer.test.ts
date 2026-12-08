@@ -9,19 +9,19 @@
  *   - transient registered observers: https://dom.spec.whatwg.org/#add-transient-registered-observers
  * Original tests: https://github.com/web-platform-tests/wpt/tree/master/dom/nodes
  */
-import { defineWPT, defineWPTDirectory } from '../wpt/harness.ts';
+import { defineWPT, defineWPTDirectory } from "../wpt/harness.ts";
 
 // MutationObserver-xml-parser.xhtml is outside the harness's HTML discovery. It needs scripts
 // interleaved with XML parsing so an observer installed by the first script sees later insertions.
 defineWPTDirectory(
-  'dom/nodes',
+  "dom/nodes",
   {
-    'MutationObserver-cross-realm-callback-report-exception.html': 'needs real iframes (frames[0])',
-    'MutationObserver-document.html':
-      'records produced by the HTML parser while loading the document (no streaming parse)',
+    "MutationObserver-cross-realm-callback-report-exception.html": "needs real iframes (frames[0])",
+    "MutationObserver-document.html":
+      "records produced by the HTML parser while loading the document (no streaming parse)",
   },
-  { 'MutationObserver-nested-crash.html': 'crash test needs a navigable iframe' },
-  (f) => f.includes('/MutationObserver-'),
+  { "MutationObserver-nested-crash.html": "crash test needs a navigable iframe" },
+  (f) => f.includes("/MutationObserver-"),
 );
-defineWPT('dom/nodes/MutationObserver-callback-order.window.js');
-defineWPT('dom/nodes/MutationObserver-transient-registered-observers.window.js');
+defineWPT("dom/nodes/MutationObserver-callback-order.window.js");
+defineWPT("dom/nodes/MutationObserver-transient-registered-observers.window.js");

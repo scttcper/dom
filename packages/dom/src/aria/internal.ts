@@ -21,7 +21,7 @@ export {
   daaImplicitRole,
   anyTag,
   type Flavor,
-} from './role.ts';
+} from "./role.ts";
 export {
   computeAccessibleNameImpl,
   computeAccessibleDescriptionImpl,
@@ -29,9 +29,9 @@ export {
   fastVisibleLeafNameImpl,
   directAriaLabelMayMatch,
   withStyleOverride,
-} from './accname.ts';
-export { isInaccessibleImpl, isSubtreeInaccessibleImpl, isInaccessibleWithStyle } from './hidden.ts';
-export { getRolesImpl } from './roles-list.ts';
+} from "./accname.ts";
+export { isInaccessibleImpl, isSubtreeInaccessibleImpl, isInaccessibleWithStyle } from "./hidden.ts";
+export { getRolesImpl } from "./roles-list.ts";
 export {
   computeAriaSelected,
   computeAriaBusy,
@@ -47,14 +47,14 @@ export {
   ariaCheckedState,
   ariaPressedState,
   isDisabledImpl,
-} from './states.ts';
-export { labelsOf, labelMapForTree, inputType, isLabelable } from './forms.ts';
-export { isDisplayNone, isVisibilityHidden, isDisplayInline } from './style.ts';
-export { implOf, queryIdRefs } from './tree.ts';
+} from "./states.ts";
+export { labelsOf, labelMapForTree, inputType, isLabelable } from "./forms.ts";
+export { isDisplayNone, isVisibilityHidden, isDisplayInline } from "./style.ts";
+export { implOf, queryIdRefs } from "./tree.ts";
 
-import { attr, ELEMENT_NODE, F_ROLE_ATTR, T, tagId, type NodeImpl } from '@ctrl/dom/internal';
-import { ROLE_TAGS } from './data/aria-query.generated.ts';
-import { implicitRole, roleAttribute } from './role.ts';
+import { attr, ELEMENT_NODE, F_ROLE_ATTR, T, tagId, type NodeImpl } from "@ctrl/dom/internal";
+import { ROLE_TAGS } from "./data/aria-query.generated.ts";
+import { implicitRole, roleAttribute } from "./role.ts";
 
 // Index only the requested roles. Most elements can be accepted or skipped by tag alone.
 // Conditional tags (e.g. input) need the full implicit-role check.
@@ -112,7 +112,7 @@ function untaggedId(impl: NodeImpl, tags: RoleTags): number {
  */
 function isRoleToken(role: string): boolean {
   // Upstream compares with ===, so a role that is not a string (a RegExp, undefined) equals none.
-  if (typeof role !== 'string') return false;
+  if (typeof role !== "string") return false;
   const len = role.length;
   for (let i = 0; i < len; i++) {
     const c = role.charCodeAt(i);
@@ -135,14 +135,14 @@ export function tlRoleMatcher(role: string, queryFallbacks: boolean): (impl: Nod
       const len = role.length;
       return (impl) => {
         if ((impl.flags & F_ROLE_ATTR) === 0) return false;
-        const value = attr(impl, 'role');
+        const value = attr(impl, "role");
         if (value === null) return false;
         return value === role || (value.length > len && value.charCodeAt(len) === 0x20 && value.startsWith(role));
       };
     }
     return (impl) => {
       if ((impl.flags & F_ROLE_ATTR) === 0) return false;
-      const value = attr(impl, 'role');
+      const value = attr(impl, "role");
       return value !== null && explicitRoleMatches(value, role, true);
     };
   }
@@ -150,7 +150,7 @@ export function tlRoleMatcher(role: string, queryFallbacks: boolean): (impl: Nod
     const len = role.length;
     return (impl) => {
       if ((impl.flags & F_ROLE_ATTR) !== 0) {
-        const value = attr(impl, 'role');
+        const value = attr(impl, "role");
         if (value !== null) {
           return value === role || (value.length > len && value.charCodeAt(len) === 0x20 && value.startsWith(role));
         }
@@ -187,7 +187,7 @@ function explicitRoleMatches(value: string, role: string, queryFallbacks: boolea
   let start = 0;
   const len = value.length;
   while (start <= len) {
-    let end = value.indexOf(' ', start);
+    let end = value.indexOf(" ", start);
     if (end === -1) end = len;
     if (end > start && end - start === role.length && value.startsWith(role, start)) return true;
     start = end + 1;

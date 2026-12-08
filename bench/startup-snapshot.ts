@@ -20,29 +20,29 @@
 // so every `import "@ctrl/dom"` in the process (environment, test code, Testing Library bundles)
 // gets the snapshot instance without evaluating the bundle.
 
-import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
-import { parseArgs } from 'node:util';
-import { Rolldown } from 'tsdown';
-import { fmt, summarize } from './lib/stats.ts';
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { parseArgs } from "node:util";
+import { Rolldown } from "tsdown";
+import { fmt, summarize } from "./lib/stats.ts";
 
-const repoRoot = fileURLToPath(new URL('..', import.meta.url));
+const repoRoot = fileURLToPath(new URL("..", import.meta.url));
 
 const { values: flags } = parseArgs({
   options: {
-    samples: { type: 'string', default: '15' },
-    warm: { type: 'boolean', default: false },
-    keep: { type: 'boolean', default: false },
+    samples: { type: "string", default: "15" },
+    warm: { type: "boolean", default: false },
+    keep: { type: "boolean", default: false },
   },
 });
 
-const distIndex = join(repoRoot, 'packages/dom/dist/dom/index.js');
-const distInternal = join(repoRoot, 'packages/dom/dist/dom/internal.js');
+const distIndex = join(repoRoot, "packages/dom/dist/dom/index.js");
+const distInternal = join(repoRoot, "packages/dom/dist/dom/internal.js");
 statSync(distIndex); // run `pnpm build` first
-const dir = mkdtempSync(join(tmpdir(), 'ctrl-dom-snapshot-'));
+const dir = mkdtempSync(join(tmpdir(), "ctrl-dom-snapshot-"));
 
 const warmup = `
 for (let i = 0; i < 3; i++) {
@@ -60,7 +60,7 @@ for (let i = 0; i < 3; i++) {
 }`;
 
 writeFileSync(
-  join(dir, 'entry.mjs'),
+  join(dir, "entry.mjs"),
   `import * as dom from ${JSON.stringify(distIndex)};
 import * as internal from ${JSON.stringify(distInternal)};
 import { startupSnapshot } from "node:v8";
@@ -70,7 +70,7 @@ globalThis[KEY] = { dom, internal };
 // A deserialized userland snapshot comes back without console.Console (Node 26.12), which
 // Vitest's worker needs (new Console(...) for its console interception): put it back.
 const ConsoleCtor = console.Console;
-${flags.warm ? warmup : ''}
+${flags.warm ? warmup : ""}
 const targets = new Map([
   [${JSON.stringify(pathToFileURL(distIndex).href)}, ["dom", Object.keys(dom)]],
   [${JSON.stringify(pathToFileURL(distInternal).href)}, ["internal", Object.keys(internal)]],
@@ -90,7 +90,7 @@ startupSnapshot.addDeserializeCallback(() => {
 
 // The child: one cold sample. Plain JavaScript, so the process never loads the type stripper.
 writeFileSync(
-  join(dir, 'child.mjs'),
+  join(dir, "child.mjs"),
   `const now = () => performance.now();
 const boot = now();
 const [dom, internal] = await Promise.all([import(${JSON.stringify(distIndex)}), import(${JSON.stringify(distInternal)})]);
@@ -111,44 +111,44 @@ console.log(JSON.stringify({ snapshot: globalThis[Symbol.for("ctrl-dom.dom.snaps
 
 let t = performance.now();
 await Rolldown.build({
-  input: join(dir, 'entry.mjs'),
-  platform: 'node',
-  logLevel: 'warn',
-  output: { file: join(dir, 'entry.cjs'), format: 'cjs' },
+  input: join(dir, "entry.mjs"),
+  platform: "node",
+  logLevel: "warn",
+  output: { file: join(dir, "entry.cjs"), format: "cjs" },
 });
 const bundleMs = performance.now() - t;
 t = performance.now();
-execFileSync(process.execPath, ['--snapshot-blob', join(dir, 'dom.blob'), '--build-snapshot', join(dir, 'entry.cjs')], {
-  stdio: 'inherit',
+execFileSync(process.execPath, ["--snapshot-blob", join(dir, "dom.blob"), "--build-snapshot", join(dir, "entry.cjs")], {
+  stdio: "inherit",
 });
 const blobMs = performance.now() - t;
 // A snapshot of Node alone, to separate Node's own heap from the DOM's in the blob size.
-writeFileSync(join(dir, 'empty.cjs'), 'globalThis.__empty = true;\n');
+writeFileSync(join(dir, "empty.cjs"), "globalThis.__empty = true;\n");
 execFileSync(process.execPath, [
-  '--snapshot-blob',
-  join(dir, 'empty.blob'),
-  '--build-snapshot',
-  join(dir, 'empty.cjs'),
+  "--snapshot-blob",
+  join(dir, "empty.blob"),
+  "--build-snapshot",
+  join(dir, "empty.cjs"),
 ]);
 const mb = (file: string) => (statSync(join(dir, file)).size / 2 ** 20).toFixed(1);
 console.log(
-  `CJS entry ${mb('entry.cjs')} MB (rolldown ${bundleMs.toFixed(0)} ms); blob ${mb('dom.blob')} MB (Node alone: ${mb('empty.blob')} MB), built in ${blobMs.toFixed(0)} ms${flags.warm ? ' (warmed)' : ''}`,
+  `CJS entry ${mb("entry.cjs")} MB (rolldown ${bundleMs.toFixed(0)} ms); blob ${mb("dom.blob")} MB (Node alone: ${mb("empty.blob")} MB), built in ${blobMs.toFixed(0)} ms${flags.warm ? " (warmed)" : ""}`,
 );
 
-const cache = join(dir, 'compile-cache');
+const cache = join(dir, "compile-cache");
 const variants = [
-  { name: 'no compile cache', args: [], env: { NODE_DISABLE_COMPILE_CACHE: '1' } },
-  { name: 'compile cache', args: [], env: { NODE_COMPILE_CACHE: cache } },
-  { name: 'snapshot', args: ['--snapshot-blob', join(dir, 'dom.blob')], env: { NODE_DISABLE_COMPILE_CACHE: '1' } },
-  { name: 'empty snapshot', args: ['--snapshot-blob', join(dir, 'empty.blob')], env: { NODE_COMPILE_CACHE: cache } },
+  { name: "no compile cache", args: [], env: { NODE_DISABLE_COMPILE_CACHE: "1" } },
+  { name: "compile cache", args: [], env: { NODE_COMPILE_CACHE: cache } },
+  { name: "snapshot", args: ["--snapshot-blob", join(dir, "dom.blob")], env: { NODE_DISABLE_COMPILE_CACHE: "1" } },
+  { name: "empty snapshot", args: ["--snapshot-blob", join(dir, "empty.blob")], env: { NODE_COMPILE_CACHE: cache } },
 ];
 const run = (v: (typeof variants)[number]) => {
-  const r = spawnSync(process.execPath, ['--expose-gc', ...v.args, join(dir, 'child.mjs')], {
-    encoding: 'utf8',
+  const r = spawnSync(process.execPath, ["--expose-gc", ...v.args, join(dir, "child.mjs")], {
+    encoding: "utf8",
     env: { ...process.env, ...v.env },
   });
   if (r.status !== 0) throw new Error(`${v.name}: ${r.stderr}`);
-  return JSON.parse(r.stdout.trim().split('\n').at(-1)!) as Record<string, number | boolean>;
+  return JSON.parse(r.stdout.trim().split("\n").at(-1)!) as Record<string, number | boolean>;
 };
 run(variants[1]); // fill the compile cache
 const samples = new Map(variants.map((v) => [v.name, [] as Record<string, number | boolean>[]]));
@@ -156,25 +156,25 @@ for (let s = 0; s < Number(flags.samples); s++) {
   for (const v of s % 2 ? variants.toReversed() : variants) samples.get(v.name)!.push(run(v));
 }
 const metrics = [
-  'bootMs',
-  'importMs',
-  'createWindowMs',
-  'installGlobalsMs',
-  'firstUseMs',
-  'totalMs',
-  'heapMB',
-  'rssMB',
+  "bootMs",
+  "importMs",
+  "createWindowMs",
+  "installGlobalsMs",
+  "firstUseMs",
+  "totalMs",
+  "heapMB",
+  "rssMB",
 ];
 console.log(`\n${flags.samples} fresh processes per row, interleaved: median [min–max]\n`);
-console.log(`| | ${metrics.join(' | ')} |\n| --- |${' ---: |'.repeat(metrics.length)}`);
+console.log(`| | ${metrics.join(" | ")} |\n| --- |${" ---: |".repeat(metrics.length)}`);
 for (const [name, xs] of samples) {
-  if (name === 'snapshot' && !xs.every((x) => x.snapshot))
-    throw new Error('the snapshot run did not start from the snapshot');
+  if (name === "snapshot" && !xs.every((x) => x.snapshot))
+    throw new Error("the snapshot run did not start from the snapshot");
   const cells = metrics.map((k) => {
     const s = summarize(xs.map((x) => x[k] as number));
     return `${fmt(s.median)} [${fmt(s.min)}–${fmt(s.max)}]`;
   });
-  console.log(`| ${name} | ${cells.join(' | ')} |`);
+  console.log(`| ${name} | ${cells.join(" | ")} |`);
 }
 if (flags.keep) console.log(`\nkept ${dir}`);
 else rmSync(dir, { recursive: true, force: true });

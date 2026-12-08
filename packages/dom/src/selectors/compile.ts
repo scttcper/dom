@@ -26,10 +26,10 @@ import {
   HTML_NS,
   TEXT_NODE,
   CDATA_SECTION_NODE,
-} from '../nodes/constants.ts';
-import type { NodeImpl } from '../nodes/NodeImpl.ts';
-import type { Document } from '../nodes/Document.ts';
-import { nextInTree, shadowRootImpl } from '../nodes/traverse.ts';
+} from "../nodes/constants.ts";
+import type { NodeImpl } from "../nodes/NodeImpl.ts";
+import type { Document } from "../nodes/Document.ts";
+import { nextInTree, shadowRootImpl } from "../nodes/traverse.ts";
 import {
   attr,
   classTokens,
@@ -37,8 +37,8 @@ import {
   isAsciiWhitespace,
   prefixFlag,
   syncStyleAttribute,
-} from '../nodes/attributes.ts';
-import { tagId } from '../nodes/tags.ts';
+} from "../nodes/attributes.ts";
+import { tagId } from "../nodes/tags.ts";
 import {
   type Complex,
   type Compound,
@@ -105,7 +105,7 @@ import {
   P_DEFAULT,
   P_OPEN,
   P_HEADING,
-} from './parser.ts';
+} from "./parser.ts";
 import {
   predicates,
   type Predicate,
@@ -114,9 +114,9 @@ import {
   customState,
   parentOrHost,
   shadowHost,
-} from './state.ts';
-import { $mode, $version } from '../keys.ts';
-import { classHash, idHash, tagHash } from './filter.ts';
+} from "./state.ts";
+import { $mode, $version } from "../keys.ts";
+import { classHash, idHash, tagHash } from "./filter.ts";
 
 // --- test opcodes ------------------------------------------------------------------------
 
@@ -212,13 +212,13 @@ export class Test {
 
   constructor(op: number) {
     this.op = op;
-    this.name = '';
-    this.lower = '';
+    this.name = "";
+    this.lower = "";
     this.nsCheck = false;
     this.ns = null;
     this.attrOp = OP_EXISTS;
-    this.value = '';
-    this.valueLower = '';
+    this.value = "";
+    this.valueLower = "";
     this.valueCase = VC_SENSITIVE;
     this.a = 0;
     this.b = 0;
@@ -264,9 +264,9 @@ export class CComplex {
     this.last = 0;
     this.leading = C_NONE;
     this.hasDomain = 0;
-    this.pseudoElement = '';
+    this.pseudoElement = "";
     this.specificity = 0;
-    this.text = '';
+    this.text = "";
     this.compiled = false;
     this.fn = (el) => compiledComplex(this)(el);
   }
@@ -315,7 +315,7 @@ export class CompileInfo {
     this.nthTests = [];
     this.resolve = null;
     this.defaultNs = undefined;
-    this.error = '';
+    this.error = "";
     this.forgivingDropped = false;
   }
 }
@@ -402,7 +402,7 @@ function compoundSpecificity(c: Compound): number {
 // --- compilation -------------------------------------------------------------------------
 
 function fail(info: CompileInfo, msg: string): void {
-  if (info.error === '') info.error = msg;
+  if (info.error === "") info.error = msg;
 }
 
 function resolvePrefix(info: CompileInfo, prefix: string): string | null | undefined {
@@ -479,7 +479,7 @@ function compileCompound(c: Compound, info: CompileInfo, owner: CComplex, isSubj
     const s = c.simples[i];
     if (i >= end) {
       if (s.kind === S_PSEUDO_ELEMENT) {
-        if (isSubject) owner.pseudoElement = owner.pseudoElement === '' ? s.name : owner.pseudoElement + '::' + s.name;
+        if (isSubject) owner.pseudoElement = owner.pseudoElement === "" ? s.name : owner.pseudoElement + "::" + s.name;
         continue;
       }
       // User-action pseudo-classes after a pseudo-element apply to the originating element here.
@@ -534,7 +534,7 @@ function compileSimple(s: Simple, info: CompileInfo): Test | null {
         case NS_PREFIX: {
           const uri = resolvePrefix(info, s.nsPrefix);
           if (uri === undefined) {
-            fail(info, 'undeclared namespace prefix ' + s.nsPrefix);
+            fail(info, "undeclared namespace prefix " + s.nsPrefix);
             return new Test(O_NEVER);
           }
           nsCheck = true;
@@ -591,12 +591,12 @@ function compileAttribute(s: Simple, info: CompileInfo): Test {
       break;
     case NS_ANY:
       t.nsCheck = true;
-      t.ns = '*';
+      t.ns = "*";
       break;
     case NS_PREFIX: {
       const uri = resolvePrefix(info, s.nsPrefix);
       if (uri === undefined) {
-        fail(info, 'undeclared namespace prefix ' + s.nsPrefix);
+        fail(info, "undeclared namespace prefix " + s.nsPrefix);
         return new Test(O_NEVER);
       }
       if (uri === null) t.nsCheck = false;
@@ -614,8 +614,8 @@ function compileAttribute(s: Simple, info: CompileInfo): Test {
   else if (s.caseFlag === CASE_SENSITIVE) t.valueCase = VC_SENSITIVE;
   else t.valueCase = HTML_CASE_INSENSITIVE_ATTRS.has(t.lower) ? VC_HTML : VC_SENSITIVE;
   // Matchers that can never match (https://drafts.csswg.org/selectors-4/#attribute-substrings).
-  if ((s.op === OP_PREFIX || s.op === OP_SUFFIX || s.op === OP_SUBSTRING) && s.value === '') return new Test(O_NEVER);
-  if (s.op === OP_INCLUDES && (s.value === '' || hasWhitespace(s.value))) return new Test(O_NEVER);
+  if ((s.op === OP_PREFIX || s.op === OP_SUFFIX || s.op === OP_SUBSTRING) && s.value === "") return new Test(O_NEVER);
+  if (s.op === OP_INCLUDES && (s.value === "" || hasWhitespace(s.value))) return new Test(O_NEVER);
   return t;
 }
 
@@ -694,10 +694,10 @@ function compilePseudoClass(s: Simple, info: CompileInfo): Test | null {
     case P_DIR: {
       info.volatile = true;
       const dir = s.args[0];
-      if (dir !== 'ltr' && dir !== 'rtl') return new Test(O_NEVER);
+      if (dir !== "ltr" && dir !== "rtl") return new Test(O_NEVER);
       const t = new Test(O_DIR);
       t.volatileTest = true;
-      t.a = dir === 'rtl' ? 2 : 1;
+      t.a = dir === "rtl" ? 2 : 1;
       return t;
     }
     case P_HEADING: {
@@ -716,7 +716,7 @@ function compilePseudoClass(s: Simple, info: CompileInfo): Test | null {
   }
   const fn = predicates[s.name];
   if (fn === undefined) {
-    fail(info, 'unsupported pseudo-class :' + s.name);
+    fail(info, "unsupported pseudo-class :" + s.name);
     return new Test(O_NEVER);
   }
   const t = new Test(O_PREDICATE);
@@ -1058,7 +1058,7 @@ function testFn(t: Test): Matcher {
     case O_ID: {
       const name = t.name;
       const lower = t.lower;
-      return (el) => el.id === name || (el.id !== '' && isQuirks(el.doc) && asciiLowercase(el.id) === lower);
+      return (el) => el.id === name || (el.id !== "" && isQuirks(el.doc) && asciiLowercase(el.id) === lower);
     }
     case O_ATTR:
       return attrTestFn(t);
@@ -1135,13 +1135,13 @@ function attrTestFn(t: Test): Matcher {
         };
   } else if (t.attrOp === OP_EQUALS) {
     const value = t.value;
-    const mayBeStyle = lower === 'style' || name === 'style';
+    const mayBeStyle = lower === "style" || name === "style";
     if (t.valueCase === VC_SENSITIVE) {
       fn = (el) => {
         const attrs = el.attrs;
         if (attrs === null) return false;
         const n = (el.flags & F_HTML) !== 0 ? lower : name;
-        if (mayBeStyle && (el.flags & F_STYLE_DIRTY) !== 0 && n === 'style') syncStyleAttribute(el);
+        if (mayBeStyle && (el.flags & F_STYLE_DIRTY) !== 0 && n === "style") syncStyleAttribute(el);
         for (let i = 0; i < attrs.length; i++) {
           const a = attrs[i];
           if (a.localName === n && (a.rare === null || a.rare.ns === null)) return a.value === value;
@@ -1173,7 +1173,7 @@ function attrTestFn(t: Test): Matcher {
         const attrs = el.attrs;
         if (attrs === null) return false;
         const n = (el.flags & F_HTML) !== 0 ? lower : name;
-        if (mayBeStyle && (el.flags & F_STYLE_DIRTY) !== 0 && n === 'style') syncStyleAttribute(el);
+        if (mayBeStyle && (el.flags & F_STYLE_DIRTY) !== 0 && n === "style") syncStyleAttribute(el);
         for (let i = 0; i < attrs.length; i++) {
           const a = attrs[i];
           if (a.localName === n && (a.rare === null || a.rare.ns === null)) {
@@ -1187,12 +1187,12 @@ function attrTestFn(t: Test): Matcher {
   } else if (t.attrOp === OP_INCLUDES && t.valueCase === VC_SENSITIVE) {
     const value = t.value;
     const valueLen = value.length;
-    const mayBeStyle = lower === 'style' || name === 'style';
+    const mayBeStyle = lower === "style" || name === "style";
     fn = (el) => {
       const attrs = el.attrs;
       if (attrs === null) return false;
       const n = (el.flags & F_HTML) !== 0 ? lower : name;
-      if (mayBeStyle && (el.flags & F_STYLE_DIRTY) !== 0 && n === 'style') syncStyleAttribute(el);
+      if (mayBeStyle && (el.flags & F_STYLE_DIRTY) !== 0 && n === "style") syncStyleAttribute(el);
       for (let i = 0; i < attrs.length; i++) {
         const a = attrs[i];
         if (a.localName === n && (a.rare === null || a.rare.ns === null)) {
@@ -1430,7 +1430,7 @@ function featurelessCompound(tests: Test[], el: NodeImpl): number {
 }
 
 function isQuirks(doc: Document): boolean {
-  return doc[$mode] === 'quirks';
+  return doc[$mode] === "quirks";
 }
 
 /** https://html.spec.whatwg.org/#case-sensitivity-of-selectors — class names in quirks mode match ASCII case-insensitively. */
@@ -1452,7 +1452,7 @@ function matchTest(t: Test, el: NodeImpl): boolean {
     }
     case O_ID:
       if (el.id === t.name) return true;
-      return el.id !== '' && isQuirks(el.doc) && asciiLowercase(el.id) === t.lower;
+      return el.id !== "" && isQuirks(el.doc) && asciiLowercase(el.id) === t.lower;
     case O_ATTR:
       return matchAttribute(t, el);
     case O_UNIVERSAL_NS:
@@ -1549,12 +1549,12 @@ function headingOffset(el: NodeImpl): number {
   let offset = 0;
   for (let n: NodeImpl | null = el; n !== null; n = parentOrHost(n)) {
     if (n.type !== ELEMENT_NODE || n.ns !== HTML_NS || n.attrs === null) continue;
-    const v = attr(n, 'headingoffset');
+    const v = attr(n, "headingoffset");
     if (v !== null) {
       const parsed = parseNonNegativeInteger(v);
       if (parsed > 0) offset += parsed;
     }
-    if (attr(n, 'headingreset') !== null) break;
+    if (attr(n, "headingreset") !== null) break;
   }
   return offset;
 }
@@ -1582,10 +1582,10 @@ function matchAttribute(t: Test, el: NodeImpl): boolean {
     const a = attrs[i];
     if (a.localName !== name) continue;
     if (t.nsCheck) {
-      if (t.ns !== '*' && a.ns !== t.ns) continue;
+      if (t.ns !== "*" && a.ns !== t.ns) continue;
     } else if (a.ns !== null) continue;
     if (t.attrOp === OP_EXISTS) return true;
-    if ((el.flags & F_STYLE_DIRTY) !== 0 && name === 'style' && a.ns === null) syncStyleAttribute(el);
+    if ((el.flags & F_STYLE_DIRTY) !== 0 && name === "style" && a.ns === null) syncStyleAttribute(el);
     // https://html.spec.whatwg.org/#case-sensitivity-of-selectors: the HTML list only covers
     // attributes in no namespace (`[*|lang=a]` against xml:lang stays case-sensitive).
     const ci = t.valueCase === VC_INSENSITIVE || (t.valueCase === VC_HTML && html && a.ns === null);
@@ -1746,17 +1746,17 @@ export const KEY_TAG = 3;
 /** The best bucketing key of the subject compound: id, then class, then tag (lowercased). */
 export function subjectKey(cx: CComplex): { kind: number; value: string } {
   const tests = cx.comps[0];
-  let cls = '';
-  let tag = '';
+  let cls = "";
+  let tag = "";
   for (let i = 0; i < tests.length; i++) {
     const t = tests[i];
     if (t.op === O_ID) return { kind: KEY_ID, value: t.name };
-    if (t.op === O_CLASS && cls === '') cls = t.name;
-    else if (t.op === O_TYPE && tag === '') tag = t.lower;
+    if (t.op === O_CLASS && cls === "") cls = t.name;
+    else if (t.op === O_TYPE && tag === "") tag = t.lower;
   }
-  if (cls !== '') return { kind: KEY_CLASS, value: cls };
-  if (tag !== '') return { kind: KEY_TAG, value: tag };
-  return { kind: KEY_NONE, value: '' };
+  if (cls !== "") return { kind: KEY_CLASS, value: cls };
+  if (tag !== "") return { kind: KEY_TAG, value: tag };
+  return { kind: KEY_NONE, value: "" };
 }
 
 /**
@@ -1797,16 +1797,16 @@ export function ancestorHashes(cx: CComplex): number[] {
  * Every match is then a descendant of the element with that id. "" when there is none.
  */
 export function idRootOf(list: CList): string {
-  if (list.items.length !== 1) return '';
+  if (list.items.length !== 1) return "";
   const cx = list.items[0];
-  if (cx.leading !== C_NONE) return '';
+  if (cx.leading !== C_NONE) return "";
   for (let k = 1; k <= cx.last; k++) {
     const comb = cx.combs[k - 1];
-    if (comb !== C_DESCENDANT && comb !== C_CHILD) return '';
+    if (comb !== C_DESCENDANT && comb !== C_CHILD) return "";
     const tests = cx.comps[k];
     for (let i = 0; i < tests.length; i++) if (tests[i].op === O_ID) return tests[i].name;
   }
-  return '';
+  return "";
 }
 
 /** Calls `visit` with the name (as written and lowercased) of every attribute selector in `cx`, nested lists included. */
@@ -1898,7 +1898,7 @@ export function fastTest(list: CList): Test {
  * pseudo-element, no other tests): a bucket lookup by that key already proves the selector matches.
  */
 export function isTrivialSubjectKey(cx: CComplex): boolean {
-  if (cx.last !== 0 || cx.pseudoElement !== '') return false;
+  if (cx.last !== 0 || cx.pseudoElement !== "") return false;
   const tests = cx.comps[0];
   if (tests.length !== 1) return false;
   const op = tests[0].op;

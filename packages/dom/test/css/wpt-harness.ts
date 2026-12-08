@@ -3,20 +3,20 @@
 // scope. Implements the subset of https://web-platform-tests.org/writing-tests/testharness-api.html
 // the ported css/cssom files use.
 
-import { createWindow } from '@ctrl/dom';
-import { setComputedColorMode } from '@ctrl/dom/internal';
+import { createWindow } from "@ctrl/dom";
+import { setComputedColorMode } from "@ctrl/dom/internal";
 
 export interface SubtestResult {
   name: string;
-  status: 'pass' | 'fail';
+  status: "pass" | "fail";
   message: string;
 }
 
 class AssertionError extends Error {}
 
 function fmt(v: unknown): string {
-  if (typeof v === 'string') return JSON.stringify(v);
-  if (typeof v === 'number' && Object.is(v, -0)) return '-0';
+  if (typeof v === "string") return JSON.stringify(v);
+  if (typeof v === "number" && Object.is(v, -0)) return "-0";
   try {
     return String(v);
   } catch {
@@ -25,7 +25,7 @@ function fmt(v: unknown): string {
 }
 
 function same(a: unknown, b: unknown): boolean {
-  if (typeof a === 'number' && typeof b === 'number') return Object.is(a, b) || (a === b && a !== 0);
+  if (typeof a === "number" && typeof b === "number") return Object.is(a, b) || (a === b && a !== 0);
   return a === b;
 }
 
@@ -48,7 +48,7 @@ function makeAsserts() {
     },
     assert_in_array(actual: unknown, expected: unknown[], description?: string) {
       if (!expected.some((e) => same(e, actual)))
-        fail(`value ${fmt(actual)} not in array ${expected.map(fmt).join(',')}`, description);
+        fail(`value ${fmt(actual)} not in array ${expected.map(fmt).join(",")}`, description);
     },
     assert_array_equals(actual: ArrayLike<unknown>, expected: ArrayLike<unknown>, description?: string) {
       if (actual === null || actual === undefined || actual.length !== expected.length)
@@ -85,12 +85,12 @@ function makeAsserts() {
     assert_readonly(obj: Record<string, unknown>, prop: string, d?: string) {
       const before = obj[prop];
       try {
-        obj[prop] = 'changed-value';
+        obj[prop] = "changed-value";
       } catch {}
       if (obj[prop] !== before) fail(`property ${prop} is not readonly`, d);
     },
     assert_unreached(d?: string) {
-      fail('reached unreachable code', d);
+      fail("reached unreachable code", d);
     },
     assert_throws_dom(type: string | number, fn: () => void, d?: string) {
       let threw = false;
@@ -100,16 +100,16 @@ function makeAsserts() {
         threw = true;
         const name = (e as { name?: string }).name;
         const codeNames: Record<number, string> = {
-          1: 'IndexSizeError',
-          3: 'HierarchyRequestError',
-          7: 'NoModificationAllowedError',
-          8: 'NotFoundError',
-          11: 'InvalidStateError',
-          12: 'SyntaxError',
-          13: 'InvalidModificationError',
-          14: 'NamespaceError',
+          1: "IndexSizeError",
+          3: "HierarchyRequestError",
+          7: "NoModificationAllowedError",
+          8: "NotFoundError",
+          11: "InvalidStateError",
+          12: "SyntaxError",
+          13: "InvalidModificationError",
+          14: "NamespaceError",
         };
-        const want = typeof type === 'number' ? codeNames[type] : type;
+        const want = typeof type === "number" ? codeNames[type] : type;
         if (name !== want) fail(`expected DOMException ${want} got ${name}: ${(e as Error).message}`, d);
       }
       if (!threw) fail(`expected ${type} to be thrown`, d);
@@ -153,19 +153,19 @@ function scriptsOf(html: string): string[] {
 export async function runWPT(html: string): Promise<SubtestResult[]> {
   // WPT asserts spec behavior: resolved colors are rgb() (the default compat mode keeps the
   // author's serialization, see docs/deviations.md).
-  setComputedColorMode('rgb');
+  setComputedColorMode("rgb");
   try {
     return await runWPTInner(html);
   } finally {
-    setComputedColorMode('specified');
+    setComputedColorMode("specified");
   }
 }
 
 async function runWPTInner(html: string): Promise<SubtestResult[]> {
   const window = createWindow({
     html,
-    url: 'http://web-platform.test/css/cssom/test.html',
-    cssComputedColors: 'rgb',
+    url: "http://web-platform.test/css/cssom/test.html",
+    cssComputedColors: "rgb",
   } as Parameters<typeof createWindow>[0]);
   const results: SubtestResult[] = [];
   const pending: Promise<void>[] = [];
@@ -173,8 +173,8 @@ async function runWPTInner(html: string): Promise<SubtestResult[]> {
   const record = (name: string, e: unknown): void => {
     results.push({
       name,
-      status: e === undefined ? 'pass' : 'fail',
-      message: e === undefined ? '' : String((e as Error)?.message ?? e),
+      status: e === undefined ? "pass" : "fail",
+      message: e === undefined ? "" : String((e as Error)?.message ?? e),
     });
   };
   const makeT = (name: string) => {
@@ -227,7 +227,7 @@ async function runWPTInner(html: string): Promise<SubtestResult[]> {
           try {
             let timer: ReturnType<typeof setTimeout> | undefined;
             const timeout = new Promise((_, reject) => {
-              timer = setTimeout(() => reject(new Error('promise_test timed out')), 2000);
+              timer = setTimeout(() => reject(new Error("promise_test timed out")), 2000);
             });
             try {
               await Promise.race([fn.call(t, t), timeout]);
@@ -244,9 +244,9 @@ async function runWPTInner(html: string): Promise<SubtestResult[]> {
       );
     },
     async_test(fn: unknown, name?: string) {
-      const n = typeof fn === 'string' ? fn : (name ?? `test ${++counter}`);
+      const n = typeof fn === "string" ? fn : (name ?? `test ${++counter}`);
       const t = makeT(n);
-      if (typeof fn === 'function') {
+      if (typeof fn === "function") {
         try {
           fn.call(t, t);
           record(n, undefined);
@@ -257,20 +257,20 @@ async function runWPTInner(html: string): Promise<SubtestResult[]> {
       return t;
     },
     setup(fn?: unknown) {
-      if (typeof fn === 'function') fn();
+      if (typeof fn === "function") fn();
     },
     done() {},
     add_completion_callback() {},
     format_value: fmt,
   };
   const names = Object.keys(api);
-  const code = scriptsOf(html).join('\n;\n');
+  const code = scriptsOf(html).join("\n;\n");
   // Sloppy-mode `with` puts the window's properties (document, getComputedStyle, CSS...) in scope.
-  const fn = new Function('window', ...names, `with (window) {\n${code}\n}`);
+  const fn = new Function("window", ...names, `with (window) {\n${code}\n}`);
   try {
     fn(window, ...names.map((k) => (api as Record<string, unknown>)[k]));
   } catch (e) {
-    results.push({ name: '(harness: script error)', status: 'fail', message: String((e as Error)?.stack ?? e) });
+    results.push({ name: "(harness: script error)", status: "fail", message: String((e as Error)?.stack ?? e) });
   }
   await Promise.all(pending);
   return results;

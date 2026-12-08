@@ -1,13 +1,13 @@
 // The `queries` object exported by the package (see `queries` in index.ts).
 
-import * as labelText from './label-text.ts';
-import * as placeholderText from './placeholder-text.ts';
-import * as text from './text.ts';
-import * as displayValue from './display-value.ts';
-import * as altText from './alt-text.ts';
-import * as title from './title.ts';
-import * as role from './role.ts';
-import * as testId from './test-id.ts';
+import * as labelText from "./label-text.ts";
+import * as placeholderText from "./placeholder-text.ts";
+import * as text from "./text.ts";
+import * as displayValue from "./display-value.ts";
+import * as altText from "./alt-text.ts";
+import * as title from "./title.ts";
+import * as role from "./role.ts";
+import * as testId from "./test-id.ts";
 
 /**
  * All query functions as a plain object in upstream's key order (module order, then

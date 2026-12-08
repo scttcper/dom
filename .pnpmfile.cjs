@@ -9,7 +9,7 @@
 module.exports = {
   hooks: {
     readPackage(pkg) {
-      if (pkg.name === 'vitest' || pkg.name === '@vitest/mocker') {
+      if (pkg.name === "vitest" || pkg.name === "@vitest/mocker") {
         if (pkg.peerDependencies) delete pkg.peerDependencies.msw;
         if (pkg.peerDependenciesMeta) delete pkg.peerDependenciesMeta.msw;
       }

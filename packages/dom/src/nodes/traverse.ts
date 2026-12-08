@@ -7,9 +7,9 @@ import {
   ELEMENT_NODE,
   F_HAS_SHADOW,
   F_SHADOW_ROOT,
-} from './constants.ts';
-import { $host, $impl, $shadowRoot } from '../keys.ts';
-import type { NodeImpl } from './NodeImpl.ts';
+} from "./constants.ts";
+import { $host, $impl, $shadowRoot } from "../keys.ts";
+import type { NodeImpl } from "./NodeImpl.ts";
 
 // Allocation-free tree-order (preorder) iteration helpers over NodeImpl.
 // https://dom.spec.whatwg.org/#concept-tree-order

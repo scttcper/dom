@@ -20,9 +20,9 @@
 // So a file can still see what an earlier one did to a dependency's module state, to `<head>`, or
 // to a prototype. That is why the mode is opt-in.
 
-import { afterAll, afterEach, beforeAll, vi } from 'vitest';
-import { currentWindowOrNull } from '@ctrl/dom';
-import { resetWindowBetweenFiles, testHooks } from '@ctrl/dom/internal';
+import { afterAll, afterEach, beforeAll, vi } from "vitest";
+import { currentWindowOrNull } from "@ctrl/dom";
+import { resetWindowBetweenFiles, testHooks } from "@ctrl/dom/internal";
 
 vi.resetModules();
 
@@ -33,7 +33,7 @@ if (window !== null) {
   // (on the clock that skips idle time, at once). Registered first, so with Vitest's default hook
   // order ("stack") it runs after every afterAll hook of the file; the plugin leaves it out for
   // another order, where it would run before hooks that may still need the document.
-  if (process.env.CTRL_DOM_SHARED_WORKERS_END !== '0') afterAll(() => resetWindowBetweenFiles(window));
+  if (process.env.CTRL_DOM_SHARED_WORKERS_END !== "0") afterAll(() => resetWindowBetweenFiles(window));
 }
 
 for (const hooks of testHooks()) {

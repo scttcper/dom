@@ -21,18 +21,18 @@
 //    straight to the uncaught-exception handler instead of dispatching another ErrorEvent
 //    (jsdom's "error reporting mode").
 
-import type { EventTarget } from './EventTarget.ts';
-import { ErrorEvent } from './events.ts';
-import { setTrusted } from './Event.ts';
-import { dispatch } from './dispatch.ts';
-import { currentWindow } from '../window/current.ts';
-import { $impl, $window } from '../keys.ts';
+import type { EventTarget } from "./EventTarget.ts";
+import { ErrorEvent } from "./events.ts";
+import { setTrusted } from "./Event.ts";
+import { dispatch } from "./dispatch.ts";
+import { currentWindow } from "../window/current.ts";
+import { $impl, $window } from "../keys.ts";
 
 export type UncaughtExceptionHandler = (error: unknown, event: ErrorEvent | null) => void;
 
 function defaultUncaughtExceptionHandler(error: unknown): void {
-  const stack = error !== null && typeof error === 'object' ? (error as { stack?: unknown }).stack : undefined;
-  console.error(typeof stack === 'string' ? stack : `Uncaught ${String(error)}`);
+  const stack = error !== null && typeof error === "object" ? (error as { stack?: unknown }).stack : undefined;
+  console.error(typeof stack === "string" ? stack : `Uncaught ${String(error)}`);
 }
 
 let uncaughtExceptionHandler: UncaughtExceptionHandler = defaultUncaughtExceptionHandler;
@@ -62,15 +62,15 @@ function windowFor(target: EventTarget | null): EventTarget | null {
 }
 
 function parseLocation(error: unknown): { filename: string; lineno: number; colno: number } {
-  const stack = error !== null && typeof error === 'object' ? (error as { stack?: unknown }).stack : undefined;
-  if (typeof stack === 'string') {
-    const lines = stack.split('\n');
+  const stack = error !== null && typeof error === "object" ? (error as { stack?: unknown }).stack : undefined;
+  if (typeof stack === "string") {
+    const lines = stack.split("\n");
     for (let i = 1; i < lines.length; i++) {
       const m = /at (?:.+\s+)?\(?(.+?):(\d+):(\d+)\)?$/.exec(lines[i].trim());
       if (m !== null) return { filename: m[1], lineno: Number(m[2]), colno: Number(m[3]) };
     }
   }
-  return { filename: '', lineno: 0, colno: 0 };
+  return { filename: "", lineno: 0, colno: 0 };
 }
 
 /**
@@ -85,10 +85,10 @@ export function reportException(error: unknown, target: EventTarget | null): voi
   }
   const { filename, lineno, colno } = parseLocation(error);
   const message =
-    error !== null && typeof error === 'object' && typeof (error as { message?: unknown }).message === 'string'
+    error !== null && typeof error === "object" && typeof (error as { message?: unknown }).message === "string"
       ? (error as { message: string }).message
       : `Uncaught ${String(error)}`;
-  const event = new ErrorEvent('error', { cancelable: true, message, filename, lineno, colno, error });
+  const event = new ErrorEvent("error", { cancelable: true, message, filename, lineno, colno, error });
   setTrusted(event);
   reporting.add(window);
   let handled = false;

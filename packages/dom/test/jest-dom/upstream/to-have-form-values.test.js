@@ -61,7 +61,9 @@ function renderForm({
       />
 
       <label for="description">Description</label>
-      <textarea id="description" name="description">${values.description}</textarea>
+      <textarea id="description" name="description">${
+        values.description
+      }</textarea>
 
       <input
         type="checkbox"

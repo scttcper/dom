@@ -8,22 +8,22 @@
 // spans in the worker (vitest-runner.ts) and adds the reporter, which builds and sends the events
 // in the main process as each file finishes. With nowhere to send, it changes nothing.
 
-import { fileURLToPath } from 'node:url';
-import type { Reporter, TestCase, TestModule, Vitest } from 'vitest/node';
-import type { Plugin } from 'vitest/config';
-import type { UserConsoleLog } from 'vitest';
-import { sendEnvelope } from './envelope.ts';
-import { resolveOptions, type SentryTestsOptions, type ResolvedOptions } from './options.ts';
-import { buildReport, FILE_FAILURE, type ConsoleEntry, type ErrorInfo, type TestCaseReport } from './report.ts';
-import { Delivery } from './delivery.ts';
+import { fileURLToPath } from "node:url";
+import type { Reporter, TestCase, TestModule, Vitest } from "vitest/node";
+import type { Plugin } from "vitest/config";
+import type { UserConsoleLog } from "vitest";
+import { sendEnvelope } from "./envelope.ts";
+import { resolveOptions, type SentryTestsOptions, type ResolvedOptions } from "./options.ts";
+import { buildReport, FILE_FAILURE, type ConsoleEntry, type ErrorInfo, type TestCaseReport } from "./report.ts";
+import { Delivery } from "./delivery.ts";
 // TaskMeta.sentryTests
-import type {} from './vitest-runner.ts';
+import type {} from "./vitest-runner.ts";
 
-export type { SentryTestsOptions } from './options.ts';
+export type { SentryTestsOptions } from "./options.ts";
 
 // Next to this module: src/*.ts in the workspace, dist/*.js published.
 const RUNNER = fileURLToPath(
-  new URL(import.meta.url.endsWith('.ts') ? './vitest-runner.ts' : './vitest-runner.js', import.meta.url),
+  new URL(import.meta.url.endsWith(".ts") ? "./vitest-runner.ts" : "./vitest-runner.js", import.meta.url),
 );
 /** Vitest instances the reporter was added to (configureVitest runs once per project). */
 const registered = new WeakSet<Vitest>();
@@ -32,7 +32,7 @@ const registered = new WeakSet<Vitest>();
 export function sentryTests(options: SentryTestsOptions = {}): Plugin {
   const resolved = resolveOptions(options);
   return {
-    name: '@ctrl/sentry-tests',
+    name: "@ctrl/sentry-tests",
     config(config) {
       if (resolved === null) return;
       const own = (config as { test?: { runner?: string } }).test?.runner;
@@ -64,7 +64,7 @@ export class SentryReporter implements Reporter {
   #console = new Map<string, ConsoleEntry[]>();
 
   constructor(options: SentryTestsOptions | ResolvedOptions = {}) {
-    this.options = 'targets' in options ? (options as ResolvedOptions) : resolveOptions(options);
+    this.options = "targets" in options ? (options as ResolvedOptions) : resolveOptions(options);
     this.#delivery = this.options === null ? null : new Delivery(this.options, sendEnvelope);
   }
 
@@ -95,7 +95,7 @@ export class SentryReporter implements Reporter {
     this.#delivery.add(
       buildReport(
         {
-          runner: 'vitest',
+          runner: "vitest",
           root: this.#root,
           file: module.moduleId,
           ...(project ? { project } : {}),
@@ -129,7 +129,7 @@ function toTestCaseReport(test: TestCase): TestCaseReport {
   return {
     key: test.id,
     name: test.fullName,
-    state: result.state === 'passed' ? 'pass' : result.state === 'failed' ? 'fail' : 'skip',
+    state: result.state === "passed" ? "pass" : result.state === "failed" ? "fail" : "skip",
     duration: diagnostic?.duration ?? 0,
     retries: diagnostic?.retryCount ?? 0,
     flaky: diagnostic?.flaky ?? false,

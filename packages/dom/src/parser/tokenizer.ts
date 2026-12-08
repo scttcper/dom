@@ -19,8 +19,8 @@
 // The tree builder may change `state` after a start tag (RCDATA/RAWTEXT/script data/PLAINTEXT)
 // and must keep `allowCDATA` up to date (adjusted current node not in the HTML namespace).
 
-import { entityValue, matchNamedReference, matchedLength, numericReferenceValue } from './entities.ts';
-import { TAG_NAMES } from './tags.ts';
+import { entityValue, matchNamedReference, matchedLength, numericReferenceValue } from "./entities.ts";
+import { TAG_NAMES } from "./tags.ts";
 
 // --- token types -------------------------------------------------------------------------
 export const TK_NONE = 0;
@@ -167,11 +167,11 @@ fillTable(attrTable, attrHashes, ATTR_NAMES);
 
 /** ASCII lowercase (spec "ASCII lowercase": only A-Z change) with U+0000 → U+FFFD. */
 function fixName(s: string): string {
-  let out = '';
+  let out = "";
   for (let i = 0; i < s.length; i++) {
     const c = s.charCodeAt(i);
     if (c >= 65 && c <= 90) out += String.fromCharCode(c + 32);
-    else if (c === 0) out += '�';
+    else if (c === 0) out += "�";
     else out += s[i];
   }
   return out;
@@ -195,16 +195,16 @@ function lower(c: number): number {
 
 /** CR and CRLF → LF. https://html.spec.whatwg.org/#preprocessing-the-input-stream */
 export function normalizeNewlines(src: string): string {
-  let i = src.indexOf('\r');
+  let i = src.indexOf("\r");
   if (i < 0) return src;
-  let out = '';
+  let out = "";
   let last = 0;
   const len = src.length;
   while (i >= 0) {
-    out += src.slice(last, i) + '\n';
+    out += src.slice(last, i) + "\n";
     last = i + 1;
     if (last < len && src.charCodeAt(last) === 10) last++;
-    i = src.indexOf('\r', last);
+    i = src.indexOf("\r", last);
   }
   return out + src.slice(last);
 }
@@ -270,42 +270,42 @@ export class Tokenizer {
   declare tempBuf: string;
 
   constructor() {
-    this.src = '';
+    this.src = "";
     this.pos = 0;
     this.len = 0;
     this.state = S_DATA;
     this.allowCDATA = false;
     this.processingInstructions = false;
-    this.lastStartTag = '';
+    this.lastStartTag = "";
     this.type = TK_NONE;
     this.pendingType = TK_NONE;
-    this.text = '';
+    this.text = "";
     this.textHasNull = false;
-    this.name = '';
+    this.name = "";
     this.tagId = 0;
     this.selfClosing = false;
     this.attrNames = [];
     this.attrValues = [];
     this.attrIds = [];
     this.attrCount = 0;
-    this.data = '';
+    this.data = "";
     this.hasName = false;
-    this.publicId = '';
+    this.publicId = "";
     this.hasPublicId = false;
-    this.systemId = '';
+    this.systemId = "";
     this.hasSystemId = false;
     this.forceQuirks = false;
     this.textStart = -1;
-    this.textBuf = '';
+    this.textBuf = "";
     this.tagStart = 0;
     this.nameStart = 0;
     this.nameHash = 0;
     this.nameFix = false;
     this.isEndTag = false;
     this.valueStart = -1;
-    this.valueBuf = '';
+    this.valueBuf = "";
     this.dropAttr = false;
-    this.tempBuf = '';
+    this.tempBuf = "";
   }
 
   /** Start tokenizing `input` (newlines are normalized here). */
@@ -315,23 +315,23 @@ export class Tokenizer {
     this.len = this.src.length;
     this.state = S_DATA;
     this.allowCDATA = false;
-    this.lastStartTag = '';
+    this.lastStartTag = "";
     this.type = TK_NONE;
     this.pendingType = TK_NONE;
-    this.text = '';
+    this.text = "";
     this.textHasNull = false;
     this.textStart = -1;
-    this.textBuf = '';
+    this.textBuf = "";
     this.attrCount = 0;
   }
 
   /** Drop references to the input and token strings. */
   release(): void {
-    this.src = '';
-    this.text = '';
-    this.data = '';
-    this.textBuf = '';
-    this.valueBuf = '';
+    this.src = "";
+    this.text = "";
+    this.data = "";
+    this.textBuf = "";
+    this.valueBuf = "";
     this.attrNames.length = 0;
     this.attrValues.length = 0;
     this.attrIds.length = 0;
@@ -376,7 +376,7 @@ export class Tokenizer {
     }
     this.flushRaw(textEnd);
     this.text = this.textBuf;
-    this.textBuf = '';
+    this.textBuf = "";
     this.type = TK_CHARS;
     this.pendingType = type;
   }
@@ -395,7 +395,7 @@ export class Tokenizer {
     }
     this.flushRaw(end);
     this.text = this.textBuf;
-    this.textBuf = '';
+    this.textBuf = "";
     this.type = TK_CHARS;
     return true;
   }
@@ -449,7 +449,7 @@ export class Tokenizer {
     const src = this.src;
     const start = this.nameStart;
     const n = end - start;
-    let name = '';
+    let name = "";
     let attrId = 0;
     const h = this.nameHash;
     let slot = h & TABLE_MASK;
@@ -497,11 +497,11 @@ export class Tokenizer {
     this.dropAttr = false;
     if (count < names.length) {
       names[count] = name;
-      this.attrValues[count] = '';
+      this.attrValues[count] = "";
       this.attrIds[count] = attrId;
     } else {
       names.push(name);
-      this.attrValues.push('');
+      this.attrValues.push("");
       this.attrIds.push(attrId);
     }
     this.attrCount = count + 1;
@@ -509,7 +509,7 @@ export class Tokenizer {
 
   private startValue(): void {
     this.valueStart = this.pos;
-    this.valueBuf = '';
+    this.valueBuf = "";
   }
 
   private flushValue(end: number): void {
@@ -520,15 +520,15 @@ export class Tokenizer {
   }
 
   private finishValue(end: number): void {
-    let value = '';
+    let value = "";
     if (this.valueBuf.length === 0) {
-      value = this.valueStart >= 0 && end > this.valueStart ? this.src.slice(this.valueStart, end) : '';
+      value = this.valueStart >= 0 && end > this.valueStart ? this.src.slice(this.valueStart, end) : "";
     } else {
       this.flushValue(end);
       value = this.valueBuf;
     }
     this.valueStart = -1;
-    this.valueBuf = '';
+    this.valueBuf = "";
     if (!this.dropAttr) this.attrValues[this.attrCount - 1] = value;
   }
 
@@ -634,23 +634,23 @@ export class Tokenizer {
       {
         if (c === 108 && src.charCodeAt(start + 1) === 116 && src.charCodeAt(start + 2) === 59) {
           this.pos = start + 3;
-          return '<';
+          return "<";
         }
         if (c === 103 && src.charCodeAt(start + 1) === 116 && src.charCodeAt(start + 2) === 59) {
           this.pos = start + 3;
-          return '>';
+          return ">";
         }
-        if (c === 97 && src.startsWith('mp;', start + 1)) {
+        if (c === 97 && src.startsWith("mp;", start + 1)) {
           this.pos = start + 4;
-          return '&';
+          return "&";
         }
-        if (c === 113 && src.startsWith('uot;', start + 1)) {
+        if (c === 113 && src.startsWith("uot;", start + 1)) {
           this.pos = start + 5;
           return '"';
         }
-        if (c === 110 && src.startsWith('bsp;', start + 1)) {
+        if (c === 110 && src.startsWith("bsp;", start + 1)) {
           this.pos = start + 5;
-          return '\u00A0';
+          return "\u00A0";
         }
       }
       // https://html.spec.whatwg.org/#named-character-reference-state
@@ -821,12 +821,12 @@ export class Tokenizer {
             this.state = S_TAG_NAME;
           } else if (c === 63) {
             if (this.processingInstructions) {
-              this.tempBuf = '';
+              this.tempBuf = "";
               this.pos++;
               this.state = S_PI_OPEN;
             } else {
               // unexpected-question-mark-instead-of-tag-name: bogus comment including the "?".
-              this.data = '';
+              this.data = "";
               this.state = S_BOGUS_COMMENT;
             }
           } else {
@@ -850,7 +850,7 @@ export class Tokenizer {
           } else if (c === -1) {
             this.state = S_DATA; // "</" is text
           } else {
-            this.data = '';
+            this.data = "";
             this.state = S_BOGUS_COMMENT;
           }
           break;
@@ -966,7 +966,7 @@ export class Tokenizer {
                     }
                     if (vc === 38 || vc === 0) {
                       this.valueStart = vStart;
-                      this.valueBuf = '';
+                      this.valueBuf = "";
                       this.pos = pos;
                       this.state = q === 34 ? S_ATTR_VALUE_DQ : S_ATTR_VALUE_SQ;
                       break;
@@ -1082,7 +1082,7 @@ export class Tokenizer {
             }
             if (c === 0) {
               this.pos = pos + 1;
-              this.appendValue('\uFFFD', pos);
+              this.appendValue("\uFFFD", pos);
             }
             pos++;
           }
@@ -1124,7 +1124,7 @@ export class Tokenizer {
             }
             if (c === 0) {
               this.pos = pos + 1;
-              this.appendValue('\uFFFD', pos);
+              this.appendValue("\uFFFD", pos);
             }
             pos++;
           }
@@ -1211,7 +1211,7 @@ export class Tokenizer {
             continue;
           }
           if (c === 0) {
-            this.appendText('�', pos);
+            this.appendText("�", pos);
             pos++;
             continue;
           }
@@ -1243,7 +1243,7 @@ export class Tokenizer {
             return;
           }
           if (c === 0) {
-            this.appendText('�', pos);
+            this.appendText("�", pos);
             pos++;
             continue;
           }
@@ -1376,7 +1376,7 @@ export class Tokenizer {
           this.pos++;
           this.state = S_SCRIPT_DATA;
         } else if (c === 0) {
-          this.appendText('�', pos);
+          this.appendText("�", pos);
           this.pos++;
           this.state = base;
         } else {
@@ -1394,7 +1394,7 @@ export class Tokenizer {
           this.pos++;
           this.state = S_SCRIPT_ESCAPED_END_TAG_OPEN;
         } else if (isAsciiAlpha(c)) {
-          this.tempBuf = '';
+          this.tempBuf = "";
           this.state = S_SCRIPT_DOUBLE_ESCAPE_START;
         } else {
           this.state = S_SCRIPT_ESCAPED;
@@ -1410,7 +1410,7 @@ export class Tokenizer {
         if (isWs(c) || c === 47 || c === 62) {
           this.startRun(this.pos);
           this.pos++;
-          const isScript = this.tempBuf === 'script';
+          const isScript = this.tempBuf === "script";
           if (start) this.state = isScript ? S_SCRIPT_DOUBLE_ESCAPED : S_SCRIPT_ESCAPED;
           else this.state = isScript ? S_SCRIPT_ESCAPED : S_SCRIPT_DOUBLE_ESCAPED;
         } else if (isAsciiAlpha(c)) {
@@ -1429,7 +1429,7 @@ export class Tokenizer {
         if (c === 47) {
           this.startRun(this.pos);
           this.pos++;
-          this.tempBuf = '';
+          this.tempBuf = "";
           this.state = S_SCRIPT_DOUBLE_ESCAPE_END;
         } else {
           this.state = S_SCRIPT_DOUBLE_ESCAPED;
@@ -1440,10 +1440,10 @@ export class Tokenizer {
       // https://html.spec.whatwg.org/#bogus-comment-state
       case S_BOGUS_COMMENT: {
         const pos = this.pos;
-        let end = src.indexOf('>', pos);
+        let end = src.indexOf(">", pos);
         if (end < 0) end = len;
         let d = src.slice(pos, end);
-        if (d.indexOf('\0') >= 0) d = d.replaceAll('\0', '�');
+        if (d.indexOf("\0") >= 0) d = d.replaceAll("\0", "�");
         this.data += d;
         this.pos = end < len ? end + 1 : len;
         this.emit(TK_COMMENT, this.tagStart);
@@ -1458,23 +1458,23 @@ export class Tokenizer {
         const pos = this.pos;
         if (pos + 1 < len && src.charCodeAt(pos) === 45 && src.charCodeAt(pos + 1) === 45) {
           this.pos = pos + 2;
-          this.data = '';
+          this.data = "";
           this.state = S_COMMENT_START;
-        } else if (ciMatch(src, pos, 'doctype')) {
+        } else if (ciMatch(src, pos, "doctype")) {
           this.pos = pos + 7;
           this.state = S_DOCTYPE;
-        } else if (src.startsWith('[CDATA[', pos)) {
+        } else if (src.startsWith("[CDATA[", pos)) {
           this.pos = pos + 7;
           if (this.allowCDATA) {
             this.state = S_CDATA_SECTION;
           } else {
             // cdata-in-html-content
-            this.data = '[CDATA[';
+            this.data = "[CDATA[";
             this.state = S_BOGUS_COMMENT;
           }
         } else {
           // incorrectly-opened-comment
-          this.data = '';
+          this.data = "";
           this.state = S_BOGUS_COMMENT;
         }
         return;
@@ -1506,7 +1506,7 @@ export class Tokenizer {
         } else if (c === -1) {
           this.emitComment();
         } else {
-          this.data += '-';
+          this.data += "-";
           this.state = S_COMMENT;
         }
         return;
@@ -1530,12 +1530,12 @@ export class Tokenizer {
         const c = src.charCodeAt(pos);
         this.pos++;
         if (c === 60) {
-          this.data += '<';
+          this.data += "<";
           this.state = S_COMMENT_LT;
         } else if (c === 45) {
           this.state = S_COMMENT_END_DASH;
         } else {
-          this.data += '�';
+          this.data += "�";
         }
         return;
       }
@@ -1544,11 +1544,11 @@ export class Tokenizer {
         const c = this.pos < len ? src.charCodeAt(this.pos) : -1;
         if (c === 33) {
           this.pos++;
-          this.data += '!';
+          this.data += "!";
           this.state = S_COMMENT_LT_BANG;
         } else if (c === 60) {
           this.pos++;
-          this.data += '<';
+          this.data += "<";
         } else {
           this.state = S_COMMENT;
         }
@@ -1590,7 +1590,7 @@ export class Tokenizer {
         } else if (c === -1) {
           this.emitComment();
         } else {
-          this.data += '-';
+          this.data += "-";
           this.state = S_COMMENT;
         }
         return;
@@ -1607,11 +1607,11 @@ export class Tokenizer {
           this.state = S_COMMENT_END_BANG;
         } else if (c === 45) {
           this.pos++;
-          this.data += '-';
+          this.data += "-";
         } else if (c === -1) {
           this.emitComment();
         } else {
-          this.data += '--';
+          this.data += "--";
           this.state = S_COMMENT;
         }
         return;
@@ -1621,7 +1621,7 @@ export class Tokenizer {
         const c = this.pos < len ? src.charCodeAt(this.pos) : -1;
         if (c === 45) {
           this.pos++;
-          this.data += '--!';
+          this.data += "--!";
           this.state = S_COMMENT_END_DASH;
         } else if (c === 62) {
           this.pos++;
@@ -1629,7 +1629,7 @@ export class Tokenizer {
         } else if (c === -1) {
           this.emitComment();
         } else {
-          this.data += '--!';
+          this.data += "--!";
           this.state = S_COMMENT;
         }
         return;
@@ -1637,11 +1637,11 @@ export class Tokenizer {
 
       // https://html.spec.whatwg.org/#doctype-state
       case S_DOCTYPE: {
-        this.name = '';
+        this.name = "";
         this.hasName = false;
-        this.publicId = '';
+        this.publicId = "";
         this.hasPublicId = false;
-        this.systemId = '';
+        this.systemId = "";
         this.hasSystemId = false;
         this.forceQuirks = false;
         const c = this.pos < len ? src.charCodeAt(this.pos) : -1;
@@ -1669,7 +1669,7 @@ export class Tokenizer {
           this.emitDoctype(true);
         } else {
           this.hasName = true;
-          this.name = '';
+          this.name = "";
           this.state = S_DOCTYPE_NAME;
         }
         return;
@@ -1695,7 +1695,7 @@ export class Tokenizer {
             return;
           }
           if (c >= 65 && c <= 90) this.name += String.fromCharCode(c + 32);
-          else if (c === 0) this.name += '�';
+          else if (c === 0) this.name += "�";
           else this.name += src[pos];
           pos++;
         }
@@ -1711,10 +1711,10 @@ export class Tokenizer {
         } else if (c === 62) {
           this.pos++;
           this.emitDoctype();
-        } else if (ciMatch(src, pos, 'public')) {
+        } else if (ciMatch(src, pos, "public")) {
           this.pos += 6;
           this.state = S_AFTER_DOCTYPE_PUBLIC_KEYWORD;
-        } else if (ciMatch(src, pos, 'system')) {
+        } else if (ciMatch(src, pos, "system")) {
           this.pos += 6;
           this.state = S_AFTER_DOCTYPE_SYSTEM_KEYWORD;
         } else {
@@ -1778,7 +1778,7 @@ export class Tokenizer {
         const isPublic = st === S_DOCTYPE_PUBLIC_ID_DQ || st === S_DOCTYPE_PUBLIC_ID_SQ;
         const quote = st === S_DOCTYPE_PUBLIC_ID_DQ || st === S_DOCTYPE_SYSTEM_ID_DQ ? 34 : 39;
         let pos = this.pos;
-        let acc = '';
+        let acc = "";
         for (;;) {
           if (pos >= len) {
             this.pos = pos;
@@ -1800,7 +1800,7 @@ export class Tokenizer {
             this.emitDoctype(true);
             return;
           }
-          acc += c === 0 ? '�' : src[pos];
+          acc += c === 0 ? "�" : src[pos];
           pos++;
         }
       }
@@ -1851,7 +1851,7 @@ export class Tokenizer {
 
       // https://html.spec.whatwg.org/#bogus-doctype-state
       case S_BOGUS_DOCTYPE: {
-        const end = src.indexOf('>', this.pos);
+        const end = src.indexOf(">", this.pos);
         this.pos = end < 0 ? len : end + 1;
         this.emitDoctype();
         return;
@@ -1860,11 +1860,11 @@ export class Tokenizer {
       // https://html.spec.whatwg.org/#cdata-section-state
       case S_CDATA_SECTION: {
         const pos = this.pos;
-        let end = src.indexOf(']]>', pos);
+        let end = src.indexOf("]]>", pos);
         if (end < 0) end = len;
         if (end > pos) {
           this.startRun(pos);
-          if (src.indexOf('\0', pos) >= 0 && src.indexOf('\0', pos) < end) this.textHasNull = true;
+          if (src.indexOf("\0", pos) >= 0 && src.indexOf("\0", pos) < end) this.textHasNull = true;
           this.flushRaw(end);
         }
         if (end >= len) {
@@ -1886,7 +1886,7 @@ export class Tokenizer {
           this.flushRaw(this.tagStart);
           this.state = S_DATA;
         } else {
-          this.data = '?' + this.tempBuf;
+          this.data = "?" + this.tempBuf;
           this.state = S_BOGUS_COMMENT;
         }
         return;
@@ -1897,12 +1897,12 @@ export class Tokenizer {
         if (isWs(c) || c === 63 || c === 62) {
           const target = this.tempBuf;
           const lowerTarget = fixName(target);
-          if (lowerTarget === 'xml' || lowerTarget === 'xml-stylesheet') {
-            this.data = '?' + target;
+          if (lowerTarget === "xml" || lowerTarget === "xml-stylesheet") {
+            this.data = "?" + target;
             this.state = S_BOGUS_COMMENT;
           } else {
             this.name = target;
-            this.data = '';
+            this.data = "";
             this.state = S_AFTER_PI_TARGET;
           }
         } else if (isAsciiAlnum(c) || c === 45 || c === 95) {
@@ -1912,7 +1912,7 @@ export class Tokenizer {
           this.flushRaw(this.tagStart);
           this.state = S_DATA;
         } else {
-          this.data = '?' + this.tempBuf;
+          this.data = "?" + this.tempBuf;
           this.state = S_BOGUS_COMMENT;
         }
         return;
@@ -1941,7 +1941,7 @@ export class Tokenizer {
             this.state = S_DATA;
             return;
           }
-          this.data += '?';
+          this.data += "?";
           this.state = S_PI_DATA;
           return;
         }
@@ -1955,7 +1955,7 @@ export class Tokenizer {
       }
 
       default:
-        throw new Error('unknown tokenizer state ' + String(this.state));
+        throw new Error("unknown tokenizer state " + String(this.state));
     }
   }
 
@@ -1973,11 +1973,11 @@ export class Tokenizer {
 
   private startDoctypeId(isPublic: boolean, quote: number): void {
     if (isPublic) {
-      this.publicId = '';
+      this.publicId = "";
       this.hasPublicId = true;
       this.state = quote === 34 ? S_DOCTYPE_PUBLIC_ID_DQ : S_DOCTYPE_PUBLIC_ID_SQ;
     } else {
-      this.systemId = '';
+      this.systemId = "";
       this.hasSystemId = true;
       this.state = quote === 34 ? S_DOCTYPE_SYSTEM_ID_DQ : S_DOCTYPE_SYSTEM_ID_SQ;
     }

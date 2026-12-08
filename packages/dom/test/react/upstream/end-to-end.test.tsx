@@ -4,9 +4,9 @@
 // Divergence: jest's "legacy" and "modern" fake timers both map to vitest's (sinon-based)
 // fake timers, and `globalThis.jest = vi` is set for this file because upstream's (and DTL's)
 // fake-timer detection only looks for a global `jest` (vitest users do the same shim).
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, test, vi } from 'vitest';
-import * as React from 'react';
-import { render, waitForElementToBeRemoved, screen, waitFor } from '@ctrl/dom/react';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, test, vi } from "vitest";
+import * as React from "react";
+import { render, waitForElementToBeRemoved, screen, waitFor } from "@ctrl/dom/react";
 
 const g = globalThis as any;
 beforeAll(() => {
@@ -17,12 +17,12 @@ afterAll(() => {
 });
 
 const timerModes: Array<[string, () => void]> = [
-  ['real timers', () => vi.useRealTimers()],
-  ['fake legacy timers', () => vi.useFakeTimers()],
-  ['fake modern timers', () => vi.useFakeTimers()],
+  ["real timers", () => vi.useRealTimers()],
+  ["fake legacy timers", () => vi.useFakeTimers()],
+  ["fake modern timers", () => vi.useFakeTimers()],
 ];
 
-describe.each(timerModes)('it waits for the data to be loaded in a macrotask using %s', (label, useTimers) => {
+describe.each(timerModes)("it waits for the data to be loaded in a macrotask using %s", (label, useTimers) => {
   beforeEach(() => {
     useTimers();
   });
@@ -37,7 +37,7 @@ describe.each(timerModes)('it waits for the data to be loaded in a macrotask usi
       // of an async operation calling a callback at a non-deterministic time
       const randomTimeout = Math.floor(Math.random() * 100);
       setTimeout(() => {
-        resolve({ returnedMessage: 'Hello World' });
+        resolve({ returnedMessage: "Hello World" });
       }, randomTimeout);
     });
 
@@ -63,27 +63,27 @@ describe.each(timerModes)('it waits for the data to be loaded in a macrotask usi
     return <div data-testid="message">Loaded this message: {state.data.returnedMessage}!</div>;
   }
 
-  test('waitForElementToBeRemoved', async () => {
+  test("waitForElementToBeRemoved", async () => {
     render(<ComponentWithMacrotaskLoader />);
-    const loading = () => screen.getByText('Loading...');
+    const loading = () => screen.getByText("Loading...");
     await waitForElementToBeRemoved(loading);
-    expect(screen.getByTestId('message')).toHaveTextContent(/Hello World/);
+    expect(screen.getByTestId("message")).toHaveTextContent(/Hello World/);
   });
 
-  test('waitFor', async () => {
+  test("waitFor", async () => {
     render(<ComponentWithMacrotaskLoader />);
     await waitFor(() => screen.getByText(/Loading../));
     await waitFor(() => screen.getByText(/Loaded this message:/));
-    expect(screen.getByTestId('message')).toHaveTextContent(/Hello World/);
+    expect(screen.getByTestId("message")).toHaveTextContent(/Hello World/);
   });
 
-  test('findBy', async () => {
+  test("findBy", async () => {
     render(<ComponentWithMacrotaskLoader />);
-    await expect(screen.findByTestId('message')).resolves.toHaveTextContent(/Hello World/);
+    await expect(screen.findByTestId("message")).resolves.toHaveTextContent(/Hello World/);
   });
 });
 
-describe.each(timerModes)('it waits for the data to be loaded in many microtask using %s', (label, useTimers) => {
+describe.each(timerModes)("it waits for the data to be loaded in many microtask using %s", (label, useTimers) => {
   beforeEach(() => {
     useTimers();
   });
@@ -95,7 +95,7 @@ describe.each(timerModes)('it waits for the data to be loaded in many microtask 
   const fetchAMessageInAMicrotask = () =>
     Promise.resolve({
       status: 200,
-      json: () => Promise.resolve({ title: 'Hello World' }),
+      json: () => Promise.resolve({ title: "Hello World" }),
     });
 
   function ComponentWithMicrotaskLoader() {
@@ -136,31 +136,31 @@ describe.each(timerModes)('it waits for the data to be loaded in many microtask 
     return <div data-testid="message">Loaded this message: {fetchState.todo}</div>;
   }
 
-  test('waitForElementToBeRemoved', async () => {
+  test("waitForElementToBeRemoved", async () => {
     render(<ComponentWithMicrotaskLoader />);
-    const loading = () => screen.getByText('Loading..');
+    const loading = () => screen.getByText("Loading..");
     await waitForElementToBeRemoved(loading);
-    expect(screen.getByTestId('message')).toHaveTextContent(/Hello World/);
+    expect(screen.getByTestId("message")).toHaveTextContent(/Hello World/);
   });
 
-  test('waitFor', async () => {
+  test("waitFor", async () => {
     render(<ComponentWithMicrotaskLoader />);
     await waitFor(() => {
-      screen.getByText('Loading..');
+      screen.getByText("Loading..");
     });
     await waitFor(() => {
       screen.getByText(/Loaded this message:/);
     });
-    expect(screen.getByTestId('message')).toHaveTextContent(/Hello World/);
+    expect(screen.getByTestId("message")).toHaveTextContent(/Hello World/);
   });
 
-  test('findBy', async () => {
+  test("findBy", async () => {
     render(<ComponentWithMicrotaskLoader />);
-    await expect(screen.findByTestId('message')).resolves.toHaveTextContent(/Hello World/);
+    await expect(screen.findByTestId("message")).resolves.toHaveTextContent(/Hello World/);
   });
 });
 
-describe.each(timerModes)('it waits for the data to be loaded in a microtask using %s', (label, useTimers) => {
+describe.each(timerModes)("it waits for the data to be loaded in a microtask using %s", (label, useTimers) => {
   beforeEach(() => {
     useTimers();
   });
@@ -172,7 +172,7 @@ describe.each(timerModes)('it waits for the data to be loaded in a microtask usi
   const fetchAMessageInAMicrotask = () =>
     Promise.resolve({
       status: 200,
-      json: () => Promise.resolve({ title: 'Hello World' }),
+      json: () => Promise.resolve({ title: "Hello World" }),
     });
 
   function ComponentWithMicrotaskLoader() {
@@ -195,26 +195,26 @@ describe.each(timerModes)('it waits for the data to be loaded in a microtask usi
     return <div data-testid="message">Loaded this message: {fetchState.todo}</div>;
   }
 
-  test('waitForElementToBeRemoved', async () => {
+  test("waitForElementToBeRemoved", async () => {
     render(<ComponentWithMicrotaskLoader />);
-    const loading = () => screen.getByText('Loading..');
+    const loading = () => screen.getByText("Loading..");
     await waitForElementToBeRemoved(loading);
-    expect(screen.getByTestId('message')).toHaveTextContent(/Hello World/);
+    expect(screen.getByTestId("message")).toHaveTextContent(/Hello World/);
   });
 
-  test('waitFor', async () => {
+  test("waitFor", async () => {
     render(<ComponentWithMicrotaskLoader />);
     await waitFor(() => {
-      screen.getByText('Loading..');
+      screen.getByText("Loading..");
     });
     await waitFor(() => {
       screen.getByText(/Loaded this message:/);
     });
-    expect(screen.getByTestId('message')).toHaveTextContent(/Hello World/);
+    expect(screen.getByTestId("message")).toHaveTextContent(/Hello World/);
   });
 
-  test('findBy', async () => {
+  test("findBy", async () => {
     render(<ComponentWithMicrotaskLoader />);
-    await expect(screen.findByTestId('message')).resolves.toHaveTextContent(/Hello World/);
+    await expect(screen.findByTestId("message")).resolves.toHaveTextContent(/Hello World/);
   });
 });

@@ -4,14 +4,14 @@
 // window's viewport and `mediaFeatures` overrides. Change events fire synchronously when the
 // window's viewport size or devicePixelRatio is changed (assigning innerWidth, resizeTo, ...).
 
-import { EventTarget } from '../events/EventTarget.ts';
-import { hasListeners } from '../events/listeners.ts';
-import type { EventListenerOrEventListenerObject } from '../webidl.ts';
-import type { MediaFeatureEnvironment } from './hooks.ts';
-import { matchMediaText } from '../css/media.ts';
-import { MediaQueryListEvent } from './events.ts';
-import type { Window } from './Window.ts';
-import { $listenerTypesChanged, $matches, $media, $mediaQueryLists, $onchange, $options, $window } from '../keys.ts';
+import { EventTarget } from "../events/EventTarget.ts";
+import { hasListeners } from "../events/listeners.ts";
+import type { EventListenerOrEventListenerObject } from "../webidl.ts";
+import type { MediaFeatureEnvironment } from "./hooks.ts";
+import { matchMediaText } from "../css/media.ts";
+import { MediaQueryListEvent } from "./events.ts";
+import type { Window } from "./Window.ts";
+import { $listenerTypesChanged, $matches, $media, $mediaQueryLists, $onchange, $options, $window } from "../keys.ts";
 
 export class MediaQueryList extends EventTarget {
   declare [$window]: Window;
@@ -40,11 +40,11 @@ export class MediaQueryList extends EventTarget {
 
   /** https://drafts.csswg.org/cssom-view/#dom-mediaquerylist-addlistener */
   addListener(callback: EventListenerOrEventListenerObject | null): void {
-    this.addEventListener('change', callback);
+    this.addEventListener("change", callback);
   }
 
   removeListener(callback: EventListenerOrEventListenerObject | null): void {
-    this.removeEventListener('change', callback);
+    this.removeEventListener("change", callback);
   }
 
   get onchange(): EventListenerOrEventListenerObject | null {
@@ -52,14 +52,14 @@ export class MediaQueryList extends EventTarget {
   }
 
   set onchange(value: EventListenerOrEventListenerObject | null) {
-    if (this[$onchange] !== null) super.removeEventListener('change', this[$onchange]);
-    this[$onchange] = typeof value === 'function' || (value !== null && typeof value === 'object') ? value : null;
-    if (this[$onchange] !== null) super.addEventListener('change', this[$onchange]);
+    if (this[$onchange] !== null) super.removeEventListener("change", this[$onchange]);
+    this[$onchange] = typeof value === "function" || (value !== null && typeof value === "object") ? value : null;
+    if (this[$onchange] !== null) super.addEventListener("change", this[$onchange]);
   }
 
   [$listenerTypesChanged](): void {
     const win = this[$window];
-    if (!hasListeners(this, 'change')) {
+    if (!hasListeners(this, "change")) {
       win[$mediaQueryLists]?.delete(this);
     } else {
       let watched = win[$mediaQueryLists];
@@ -72,7 +72,7 @@ export class MediaQueryList extends EventTarget {
   }
 
   get [Symbol.toStringTag](): string {
-    return 'MediaQueryList';
+    return "MediaQueryList";
   }
 }
 
@@ -84,7 +84,7 @@ export function reportMediaQueryChanges(window: Window): void {
     const matches = mql.matches;
     if (matches === mql[$matches]) continue;
     mql[$matches] = matches;
-    mql.dispatchEvent(new MediaQueryListEvent('change', { media: mql[$media], matches }));
+    mql.dispatchEvent(new MediaQueryListEvent("change", { media: mql[$media], matches }));
   }
 }
 
@@ -93,7 +93,7 @@ export function mediaEnvironment(window: Window): MediaFeatureEnvironment {
     width: window.innerWidth,
     height: window.innerHeight,
     devicePixelRatio: window.devicePixelRatio,
-    mediaType: 'screen',
+    mediaType: "screen",
     features: window[$options].mediaFeatures ?? null,
   };
 }

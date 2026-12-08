@@ -13,22 +13,22 @@
  * own jsdom (26) from the checkout to show the baseline. Owner: window/events (decision: keep
  * spec-correct PointerEvent; listed in TRIAGE.md as a jsdom assumption).
  */
-import { createRequire } from 'node:module';
-import { fileURLToPath } from 'node:url';
-import { describe, expect, test } from 'vitest';
-import { hasCheckout, windows } from './engines.ts';
+import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
+import { describe, expect, test } from "vitest";
+import { hasCheckout, windows } from "./engines.ts";
 
 const jsdom26 = () => {
-  const require = createRequire(fileURLToPath(new URL('../checkout/package.json', import.meta.url)));
-  const { JSDOM } = require('jsdom');
-  return new JSDOM('').window;
+  const require = createRequire(fileURLToPath(new URL("../checkout/package.json", import.meta.url)));
+  const { JSDOM } = require("jsdom");
+  return new JSDOM("").window;
 };
 
-describe('PointerEvent global (what React Aria feature-detects)', () => {
+describe("PointerEvent global (what React Aria feature-detects)", () => {
   test.skipIf(!hasCheckout)("upstream's jsdom 26 baseline has no PointerEvent", () => {
-    expect(typeof jsdom26().PointerEvent).toBe('undefined');
+    expect(typeof jsdom26().PointerEvent).toBe("undefined");
   });
   test("@ctrl/dom exposes PointerEvent (spec-correct; upstream mouse-only tests then take React Aria's pointer path)", () => {
-    expect(typeof windows['ctrl-dom']().PointerEvent).toBe('function');
+    expect(typeof windows["ctrl-dom"]().PointerEvent).toBe("function");
   });
 });

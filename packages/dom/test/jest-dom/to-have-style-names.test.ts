@@ -14,56 +14,56 @@
  *
  * @vitest-environment ctrl-dom
  */
-import { describe, expect, test } from 'vitest';
-import * as stock from '@testing-library/jest-dom/matchers';
-import * as ours from '../../src/jest-dom/matchers.ts';
+import { describe, expect, test } from "vitest";
+import * as stock from "@testing-library/jest-dom/matchers";
+import * as ours from "../../src/jest-dom/matchers.ts";
 
-const describeCtrlDom = process.env.JEST_DOM_IMPL === 'stock' ? describe.skip : describe;
+const describeCtrlDom = process.env.JEST_DOM_IMPL === "stock" ? describe.skip : describe;
 
 declare const document: any;
 
 const ctx = {
   isNot: false,
-  utils: { matcherHint: () => '', diff: () => '', printReceived: String, RECEIVED_COLOR: String },
+  utils: { matcherHint: () => "", diff: () => "", printReceived: String, RECEIVED_COLOR: String },
 } as any;
 
 const STYLE =
-  'background-color: blue; margin-top: 4px; float: left; transform: rotate(1deg); --Custom-Name: 1; z-index: 3';
+  "background-color: blue; margin-top: 4px; float: left; transform: rotate(1deg); --Custom-Name: 1; z-index: 3";
 
 /** [the expectation, whether it holds for STYLE]. */
 const CASES: Array<[css: Record<string, unknown>, pass: boolean]> = [
   // camel-cased attribute
-  [{ backgroundColor: 'blue' }, true],
-  [{ marginTop: '4px' }, true],
-  [{ marginTop: '5px' }, false],
+  [{ backgroundColor: "blue" }, true],
+  [{ marginTop: "4px" }, true],
+  [{ marginTop: "5px" }, false],
   [{ zIndex: 3 }, true],
   // dashed attribute, as written and in another case (getPropertyValue lowercases)
-  [{ 'background-color': 'blue' }, true],
-  [{ 'margin-top': '4px' }, true],
-  [{ 'MARGIN-TOP': '4px' }, true],
-  [{ 'MARGIN-TOP': '5px' }, false],
+  [{ "background-color": "blue" }, true],
+  [{ "margin-top": "4px" }, true],
+  [{ "MARGIN-TOP": "4px" }, true],
+  [{ "MARGIN-TOP": "5px" }, false],
   // `float`: the cssFloat attribute and the dashed attribute
-  [{ cssFloat: 'left' }, true],
-  [{ float: 'left' }, true],
-  [{ float: 'right' }, false],
+  [{ cssFloat: "left" }, true],
+  [{ float: "left" }, true],
+  [{ float: "right" }, false],
   // webkit-cased attribute (lowercase first) and its camel-cased spelling, for a legacy alias
-  [{ webkitTransform: 'rotate(1deg)' }, true],
-  [{ WebkitTransform: 'rotate(1deg)' }, true],
-  [{ webkitTransform: 'rotate(2deg)' }, false],
-  [{ '-webkit-transform': 'rotate(1deg)' }, true],
+  [{ webkitTransform: "rotate(1deg)" }, true],
+  [{ WebkitTransform: "rotate(1deg)" }, true],
+  [{ webkitTransform: "rotate(2deg)" }, false],
+  [{ "-webkit-transform": "rotate(1deg)" }, true],
   // custom properties are case-sensitive
-  [{ '--Custom-Name': '1' }, true],
-  [{ '--custom-name': '1' }, false],
+  [{ "--Custom-Name": "1" }, true],
+  [{ "--custom-name": "1" }, false],
   // not a property
-  [{ notAProperty: '1' }, false],
-  [{ webkitNotAProperty: '1' }, false],
+  [{ notAProperty: "1" }, false],
+  [{ webkitNotAProperty: "1" }, false],
   // several at once: all must hold
-  [{ backgroundColor: 'blue', webkitTransform: 'rotate(1deg)', cssFloat: 'left' }, true],
-  [{ backgroundColor: 'blue', webkitTransform: 'rotate(1deg)', cssFloat: 'right' }, false],
+  [{ backgroundColor: "blue", webkitTransform: "rotate(1deg)", cssFloat: "left" }, true],
+  [{ backgroundColor: "blue", webkitTransform: "rotate(1deg)", cssFloat: "right" }, false],
 ];
 
-describeCtrlDom('toHaveStyle — https://github.com/testing-library/jest-dom/blob/v7.0.1/src/to-have-style.js', () => {
-  test.each(CASES)('%j answers as stock jest-dom does on the same element (%s)', (css, pass) => {
+describeCtrlDom("toHaveStyle — https://github.com/testing-library/jest-dom/blob/v7.0.1/src/to-have-style.js", () => {
+  test.each(CASES)("%j answers as stock jest-dom does on the same element (%s)", (css, pass) => {
     document.body.innerHTML = `<div style="${STYLE}"></div>`;
     const el = document.body.firstChild;
     const theirs = (stock.toHaveStyle as any).call(ctx, el, css).pass;
@@ -73,16 +73,16 @@ describeCtrlDom('toHaveStyle — https://github.com/testing-library/jest-dom/blo
     });
   });
 
-  test('a style from a rule, not the style attribute, is found under every spelling too', () => {
+  test("a style from a rule, not the style attribute, is found under every spelling too", () => {
     document.head.innerHTML = `<style>.spun { -webkit-transform: rotate(3deg); float: right }</style>`;
     document.body.innerHTML = `<div class="spun"></div>`;
     const el = document.body.firstChild;
     try {
       for (const css of [
-        { transform: 'rotate(3deg)' },
-        { webkitTransform: 'rotate(3deg)' },
-        { WebkitTransform: 'rotate(3deg)' },
-        { cssFloat: 'right' },
+        { transform: "rotate(3deg)" },
+        { webkitTransform: "rotate(3deg)" },
+        { WebkitTransform: "rotate(3deg)" },
+        { cssFloat: "right" },
       ]) {
         expect([JSON.stringify(css), (ours.toHaveStyle as any).call(ctx, el, css).pass]).toEqual([
           JSON.stringify(css),
@@ -91,7 +91,7 @@ describeCtrlDom('toHaveStyle — https://github.com/testing-library/jest-dom/blo
         expect((ours.toHaveStyle as any).call(ctx, el, css).pass).toBe(true);
       }
     } finally {
-      document.head.innerHTML = '';
+      document.head.innerHTML = "";
     }
   });
 });

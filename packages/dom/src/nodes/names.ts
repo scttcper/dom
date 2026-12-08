@@ -2,8 +2,8 @@
 // https://dom.spec.whatwg.org/#namespaces (valid element local name, valid attribute local
 // name, valid namespace prefix, valid doctype name, validate and extract)
 
-import { XMLNS_NS, XML_NS } from './constants.ts';
-import { isValidAttributeLocalName } from './attributes.ts';
+import { XMLNS_NS, XML_NS } from "./constants.ts";
+import { isValidAttributeLocalName } from "./attributes.ts";
 
 /** https://dom.spec.whatwg.org/#valid-element-local-name (fast path for ASCII). */
 export function isValidElementLocalName(name: string): boolean {
@@ -58,8 +58,8 @@ export function isValidDoctypeName(name: string): boolean {
 
 // https://www.w3.org/TR/xml/#NT-NameStartChar / #NT-NameChar
 const NAME_START =
-  'A-Z_a-z\\u00C0-\\u00D6\\u00D8-\\u00F6\\u00F8-\\u02FF\\u0370-\\u037D\\u037F-\\u1FFF\\u200C-\\u200D\\u2070-\\u218F\\u2C00-\\u2FEF\\u3001-\\uD7FF\\uF900-\\uFDCF\\uFDF0-\\uFFFD\\u{10000}-\\u{EFFFF}';
-const XML_NAME = new RegExp(`^[:${NAME_START}][:${NAME_START}\\-.0-9\\u00B7\\u0300-\\u036F\\u203F-\\u2040]*$`, 'u');
+  "A-Z_a-z\\u00C0-\\u00D6\\u00D8-\\u00F6\\u00F8-\\u02FF\\u0370-\\u037D\\u037F-\\u1FFF\\u200C-\\u200D\\u2070-\\u218F\\u2C00-\\u2FEF\\u3001-\\uD7FF\\uF900-\\uFDCF\\uFDF0-\\uFFFD\\u{10000}-\\u{EFFFF}";
+const XML_NAME = new RegExp(`^[:${NAME_START}][:${NAME_START}\\-.0-9\\u00B7\\u0300-\\u036F\\u203F-\\u2040]*$`, "u");
 
 /** https://www.w3.org/TR/xml/#NT-Name (ProcessingInstruction targets). */
 export function isXMLName(name: string): boolean {
@@ -76,43 +76,43 @@ export interface Extracted {
 export function validateAndExtract(
   namespace: string | null,
   qualifiedName: string,
-  context: 'element' | 'attribute',
+  context: "element" | "attribute",
 ): Extracted {
   // Step 1.
-  if (namespace === '') namespace = null;
+  if (namespace === "") namespace = null;
   // Steps 2-4.
   let prefix: string | null = null;
   let localName = qualifiedName;
-  const colon = qualifiedName.indexOf(':');
+  const colon = qualifiedName.indexOf(":");
   if (colon !== -1) {
     prefix = qualifiedName.slice(0, colon);
     localName = qualifiedName.slice(colon + 1);
     if (!isValidNamespacePrefix(prefix))
-      throw new DOMException(`"${prefix}" is not a valid namespace prefix.`, 'InvalidCharacterError');
+      throw new DOMException(`"${prefix}" is not a valid namespace prefix.`, "InvalidCharacterError");
   }
   // Steps 6-7.
-  if (context === 'attribute' ? !isValidAttributeLocalName(localName) : !isValidElementLocalName(localName)) {
-    throw new DOMException(`"${qualifiedName}" is not a valid qualified name.`, 'InvalidCharacterError');
+  if (context === "attribute" ? !isValidAttributeLocalName(localName) : !isValidElementLocalName(localName)) {
+    throw new DOMException(`"${qualifiedName}" is not a valid qualified name.`, "InvalidCharacterError");
   }
   // Steps 8-11.
   if (prefix !== null && namespace === null)
-    throw new DOMException('A prefix was given but no namespace was provided.', 'NamespaceError');
-  if (prefix === 'xml' && namespace !== XML_NS) {
+    throw new DOMException("A prefix was given but no namespace was provided.", "NamespaceError");
+  if (prefix === "xml" && namespace !== XML_NS) {
     throw new DOMException(
       'A prefix of "xml" was given but the namespace was not the XML namespace.',
-      'NamespaceError',
+      "NamespaceError",
     );
   }
-  if ((qualifiedName === 'xmlns' || prefix === 'xmlns') && namespace !== XMLNS_NS) {
+  if ((qualifiedName === "xmlns" || prefix === "xmlns") && namespace !== XMLNS_NS) {
     throw new DOMException(
       'A prefix or qualifiedName of "xmlns" was given but the namespace was not the XMLNS namespace.',
-      'NamespaceError',
+      "NamespaceError",
     );
   }
-  if (namespace === XMLNS_NS && qualifiedName !== 'xmlns' && prefix !== 'xmlns') {
+  if (namespace === XMLNS_NS && qualifiedName !== "xmlns" && prefix !== "xmlns") {
     throw new DOMException(
       'The XMLNS namespace was given but neither the prefix nor qualifiedName was "xmlns".',
-      'NamespaceError',
+      "NamespaceError",
     );
   }
   return { namespace, prefix, localName };

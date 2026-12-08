@@ -81,7 +81,7 @@ import {
   within,
   wrapAllByQueryWithSuggestion,
   wrapSingleQueryWithSuggestion,
-} from '@ctrl/dom/testing-library';
+} from "@ctrl/dom/testing-library";
 import type {
   Config,
   BoundFunctions,
@@ -93,7 +93,7 @@ import type {
   Suggestion,
   waitForOptions,
   PrettyDOMOptions,
-} from '@ctrl/dom/testing-library';
+} from "@ctrl/dom/testing-library";
 
 export const all = [
   buildQueries,
@@ -191,13 +191,13 @@ export type Types = [
 
 // A few signatures, checked structurally.
 export const checks = {
-  role: (c: any) => getByRole(c, 'button', { name: /save/i, hidden: false }),
-  text: (c: any) => queryAllByText(c, 'x', { selector: 'p', ignore: false }),
+  role: (c: any) => getByRole(c, "button", { name: /save/i, hidden: false }),
+  text: (c: any) => queryAllByText(c, "x", { selector: "p", ignore: false }),
   wait: () => waitFor(() => 1, { timeout: 10 }).then((n: number) => n),
-  config: () => configure({ testIdAttribute: 'data-qa', asyncUtilTimeout: 5 }),
+  config: () => configure({ testIdAttribute: "data-qa", asyncUtilTimeout: 5 }),
   timeout: (): number => getConfig().asyncUtilTimeout,
   fire: (el: any): boolean => fireEvent.click(el),
   pretty: (el: any) => prettyDOM(el, 100, { highlight: false }),
-  screenRole: () => screen.getByRole('heading', { level: 1 }),
-  suggestion: (el: any) => getSuggestedQuery(el, 'get')?.toString(),
+  screenRole: () => screen.getByRole("heading", { level: 1 }),
+  suggestion: (el: any) => getSuggestedQuery(el, "get")?.toString(),
 };

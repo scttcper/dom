@@ -5,7 +5,7 @@
 // Spec background: https://www.w3.org/TR/wai-aria-1.2/#role_definitions
 // Source data: aria-query (Apache-2.0), see ./aria-query.generated.ts.
 
-import { ARIA_QUERY_DATA } from './aria-query.generated.ts';
+import { ARIA_QUERY_DATA } from "./aria-query.generated.ts";
 
 export interface ARIARoleRelationConcept {
   name: string;
@@ -29,7 +29,7 @@ export interface ARIARoleDefinition {
   superClass: string[][];
 }
 
-type Relation = ARIARoleDefinition['relatedConcepts'][number];
+type Relation = ARIARoleDefinition["relatedConcepts"][number];
 /** A `{ concept, module }` relation as `[concept, module]`, with a `{ name }`-only concept as the name. */
 type PackedRelation = Relation | [concept: string | ARIARoleRelationConcept, module: string];
 
@@ -79,21 +79,21 @@ function build(): Data {
     lists: unknown[][];
     globalProps: number[];
     roles: RawRole[];
-    aria: Data['aria'];
+    aria: Data["aria"];
     dom: string[];
   };
-  let globalPropsJson = '';
+  let globalPropsJson = "";
   for (let k = 0; k < globalProps.length; k++) {
     globalPropsJson += `${k === 0 ? '"' : ',"'}${aria[globalProps[k]][0]}":null`;
   }
   const propsTemplates: Array<Record<string, unknown>> = [];
-  const roles: Data['roles'] = new Array(rawRoles.length);
+  const roles: Data["roles"] = new Array(rawRoles.length);
   // https://github.com/A11yance/aria-query/blob/v5.3.0/src/elementRoleMap.js and
   // roleElementMap.js: the HTML-module concepts of each role. elementRoleMap.js looks for an
   // existing entry by comparing [concept, roles] tuples with the concept itself, which never
   // matches, so every concept gets its own entry with that one role.
-  const elementRoles: Data['elementRoles'] = [];
-  const roleElements: Data['roleElements'] = [];
+  const elementRoles: Data["elementRoles"] = [];
+  const roleElements: Data["roleElements"] = [];
   for (let i = 0; i < rawRoles.length; i++) {
     const r = rawRoles[i];
     const name = r[0];
@@ -106,7 +106,7 @@ function build(): Data {
       props = { ...template };
     } else {
       const keys = lists[r[4]] as number[];
-      let json = '{';
+      let json = "{";
       for (let k = 0; k < keys.length; k++) {
         const idx = keys[k];
         if (idx === -1) json += k === 0 ? globalPropsJson : `,${globalPropsJson}`;
@@ -122,10 +122,10 @@ function build(): Data {
     for (let j = 0; j < related.length; j++) {
       const packed = related[j];
       const relation = Array.isArray(packed)
-        ? { concept: typeof packed[0] === 'string' ? { name: packed[0] } : packed[0], module: packed[1] }
+        ? { concept: typeof packed[0] === "string" ? { name: packed[0] } : packed[0], module: packed[1] }
         : packed;
       relatedConcepts[j] = relation;
-      if (relation.module === 'HTML' && relation.concept != null) {
+      if (relation.module === "HTML" && relation.concept != null) {
         elementRoles.push([relation.concept, [name]]);
         concepts.push(relation.concept);
       }
@@ -151,10 +151,10 @@ function build(): Data {
       },
     ];
   }
-  const dom: Data['dom'] = new Array(rawDom.length);
+  const dom: Data["dom"] = new Array(rawDom.length);
   for (let i = 0; i < rawDom.length; i++) {
     const name = rawDom[i];
-    dom[i] = name[0] === '!' ? [name.slice(1), { reserved: true }] : [name, { reserved: false }];
+    dom[i] = name[0] === "!" ? [name.slice(1), { reserved: true }] : [name, { reserved: false }];
   }
   return { roles, elementRoles, roleElements, aria, dom };
 }
@@ -162,7 +162,7 @@ function build(): Data {
 /** Deep equality for plain JSON values (aria-query uses dequal/lite for elementRoles lookups). */
 function dequal(a: unknown, b: unknown): boolean {
   if (a === b) return true;
-  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false;
+  if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) return false;
   if (Array.isArray(a)) {
     if (!Array.isArray(b) || a.length !== b.length) return false;
     for (let i = 0; i < a.length; i++) if (!dequal(a[i], b[i])) return false;

@@ -30,14 +30,14 @@
  * Web IDL
  *   - operations (the receiver check): https://webidl.spec.whatwg.org/#es-operations
  */
-import { describe, expect, test } from 'vitest';
-import { createTestWindow } from '../create-test-window.ts';
-import { describeNode, differential, differentialEach, type AnyWindow } from '../../../../tests/compat/src/harness.ts';
+import { describe, expect, test } from "vitest";
+import { createTestWindow } from "../create-test-window.ts";
+import { describeNode, differential, differentialEach, type AnyWindow } from "../../../../tests/compat/src/harness.ts";
 
 const tryName = (f: () => unknown) => {
   try {
     f();
-    return 'no error';
+    return "no error";
   } catch (e) {
     return (e as Error).name;
   }
@@ -47,9 +47,9 @@ type Move = (d: AnyWindow, x: AnyWindow, p: AnyWindow) => void;
 
 /** [how `x` gets its new parent under `p`, the calls]. `x` starts as a child of another element. */
 const INSERTIONS: Array<[name: string, move: Move]> = [
-  ['appendChild(x)', (_d, x, p) => p.appendChild(x)],
+  ["appendChild(x)", (_d, x, p) => p.appendChild(x)],
   [
-    'appendChild(fragment)',
+    "appendChild(fragment)",
     (d, x, p) => {
       const f = d.createDocumentFragment();
       f.appendChild(x);
@@ -57,54 +57,54 @@ const INSERTIONS: Array<[name: string, move: Move]> = [
     },
   ],
   [
-    'appendChild(fragment) to a detached element that is then inserted',
+    "appendChild(fragment) to a detached element that is then inserted",
     (d, x, p) => {
       const f = d.createDocumentFragment();
       f.appendChild(x);
-      const q = d.createElement('div');
+      const q = d.createElement("div");
       q.appendChild(f);
       p.appendChild(q);
     },
   ],
   [
-    'insertBefore(fragment, null)',
+    "insertBefore(fragment, null)",
     (d, x, p) => {
       const f = d.createDocumentFragment();
-      f.append(x, d.createElement('b'));
+      f.append(x, d.createElement("b"));
       p.insertBefore(f, null);
     },
   ],
   [
-    'insertBefore(fragment, child)',
+    "insertBefore(fragment, child)",
     (d, x, p) => {
       const f = d.createDocumentFragment();
-      f.append(x, d.createElement('b'));
-      p.insertBefore(f, p.appendChild(d.createElement('i')));
+      f.append(x, d.createElement("b"));
+      p.insertBefore(f, p.appendChild(d.createElement("i")));
     },
   ],
-  ['append(x, element)', (d, x, p) => p.append(x, d.createElement('b'))],
-  ['append(x, string)', (_d, x, p) => p.append(x, 'text')],
-  ['append(element, x) after removing x', (d, x, p) => (x.remove(), p.append(d.createElement('b'), x))],
-  ['prepend(x, element)', (d, x, p) => p.prepend(x, d.createElement('b'))],
-  ['replaceChildren(x, element)', (d, x, p) => p.replaceChildren(x, d.createElement('b'))],
+  ["append(x, element)", (d, x, p) => p.append(x, d.createElement("b"))],
+  ["append(x, string)", (_d, x, p) => p.append(x, "text")],
+  ["append(element, x) after removing x", (d, x, p) => (x.remove(), p.append(d.createElement("b"), x))],
+  ["prepend(x, element)", (d, x, p) => p.prepend(x, d.createElement("b"))],
+  ["replaceChildren(x, element)", (d, x, p) => p.replaceChildren(x, d.createElement("b"))],
   [
-    'replaceChildren(fragment) over existing children',
+    "replaceChildren(fragment) over existing children",
     (d, x, p) => {
-      p.innerHTML = '<i></i><u></u>';
+      p.innerHTML = "<i></i><u></u>";
       const f = d.createDocumentFragment();
       f.appendChild(x);
       p.replaceChildren(f);
     },
   ],
   [
-    'after(x, element) on the last child',
-    (d, x, p) => p.appendChild(d.createElement('i')).after(x, d.createElement('b')),
+    "after(x, element) on the last child",
+    (d, x, p) => p.appendChild(d.createElement("i")).after(x, d.createElement("b")),
   ],
-  ['before(x, element)', (d, x, p) => p.appendChild(d.createElement('i')).before(x, d.createElement('b'))],
-  ['replaceWith(x, element)', (d, x, p) => p.appendChild(d.createElement('i')).replaceWith(x, d.createElement('b'))],
+  ["before(x, element)", (d, x, p) => p.appendChild(d.createElement("i")).before(x, d.createElement("b"))],
+  ["replaceWith(x, element)", (d, x, p) => p.appendChild(d.createElement("i")).replaceWith(x, d.createElement("b"))],
 ];
 
-describe('live range marks follow a node through every insertion — https://dom.spec.whatwg.org/#concept-node-remove', () => {
+describe("live range marks follow a node through every insertion — https://dom.spec.whatwg.org/#concept-node-remove", () => {
   // A node that was a range's boundary keeps a sticky mark and its ancestors one each; removal
   // only looks at ranges when the removed node or its parent is marked. So a marked node has to
   // mark its new ancestors on every way in, even while no range is live: the next range on it
@@ -117,15 +117,15 @@ describe('live range marks follow a node through every insertion — https://dom
     ([name, , boundary]) =>
       `${name}: a selection set in ${boundary} afterwards moves out when x's new ancestor is removed (steps 4-7)`,
     INSERTIONS.flatMap(([name, move]): Array<[string, Move, string]> => [
-      [name, move, 'x'],
+      [name, move, "x"],
       [name, move, "x's text"],
     ]),
     (w, [, move, boundary]) => {
       const d = w.document;
-      d.body.innerHTML = '<section><span id=x>text</span></section><div id=p></div>';
-      const x = d.getElementById('x');
-      const p = d.getElementById('p');
-      const node = boundary === 'x' ? x : x.firstChild;
+      d.body.innerHTML = "<section><span id=x>text</span></section><div id=p></div>";
+      const x = d.getElementById("x");
+      const p = d.getElementById("p");
+      const node = boundary === "x" ? x : x.firstChild;
       const selection = d.getSelection();
       selection.collapse(node, 1);
       selection.removeAllRanges();
@@ -139,42 +139,42 @@ describe('live range marks follow a node through every insertion — https://dom
   );
 });
 
-describe('ParentNode.append with several nodes — https://dom.spec.whatwg.org/#dom-parentnode-append', () => {
+describe("ParentNode.append with several nodes — https://dom.spec.whatwg.org/#dom-parentnode-append", () => {
   differential(
-    'a node given twice is moved to its last position, as through the fragment (converting nodes into a node)',
+    "a node given twice is moved to its last position, as through the fragment (converting nodes into a node)",
     (w) => {
       const d = w.document;
-      const p = d.createElement('div');
-      const [a, b, c] = ['a', 'b', 'c'].map((name) => d.createElement(name));
+      const p = d.createElement("div");
+      const [a, b, c] = ["a", "b", "c"].map((name) => d.createElement(name));
       p.append(a, b, a, c, b);
       return p.innerHTML;
     },
   );
 
-  differential('a long list with one node given twice keeps the order of the last occurrences', (w) => {
+  differential("a long list with one node given twice keeps the order of the last occurrences", (w) => {
     const d = w.document;
-    const p = d.body.appendChild(d.createElement('div'));
-    const nodes = Array.from({ length: 300 }, (_, i) => Object.assign(d.createElement('i'), { id: `n${i}` }));
+    const p = d.body.appendChild(d.createElement("div"));
+    const nodes = Array.from({ length: 300 }, (_, i) => Object.assign(d.createElement("i"), { id: `n${i}` }));
     p.append(...nodes, nodes[0], nodes[150]);
     return [p.childNodes.length, p.firstChild.id, p.childNodes[149].id, p.lastChild.id, p.lastChild.previousSibling.id];
   });
 
-  test('a Proxy of a node already in the list is the same node: it is inserted once and is not its own sibling', () => {
+  test("a Proxy of a node already in the list is the same node: it is inserted once and is not its own sibling", () => {
     const d = createTestWindow().document as AnyWindow;
-    const p = d.createElement('div');
-    const n = d.createElement('i');
+    const p = d.createElement("div");
+    const n = d.createElement("i");
     p.append(n, new Proxy(n, {}));
     expect([p.childNodes.length, n.previousSibling, n.nextSibling, p.firstChild === n]).toEqual([1, null, null, true]);
   });
 });
 
-describe('connected steps run against the document as it is — https://dom.spec.whatwg.org/#concept-node-insert', () => {
+describe("connected steps run against the document as it is — https://dom.spec.whatwg.org/#concept-node-insert", () => {
   // Step 7.7 runs each node's insertion steps with the earlier nodes already in the document, and
   // document.baseURI (https://html.spec.whatwg.org/#document-base-url) is cached by document version.
   test.each([
-    ['append(base, iframe)', (d: AnyWindow, base: AnyWindow, frame: AnyWindow) => d.body.append(base, frame)],
+    ["append(base, iframe)", (d: AnyWindow, base: AnyWindow, frame: AnyWindow) => d.body.append(base, frame)],
     [
-      'appendChild(fragment of base and iframe)',
+      "appendChild(fragment of base and iframe)",
       (d: AnyWindow, base: AnyWindow, frame: AnyWindow) => {
         const f = d.createDocumentFragment();
         f.append(base, frame);
@@ -183,46 +183,46 @@ describe('connected steps run against the document as it is — https://dom.spec
       },
     ],
   ])(
-    '%s: the iframe resolves its src against the <base> inserted just before it, not a base URL read earlier',
+    "%s: the iframe resolves its src against the <base> inserted just before it, not a base URL read earlier",
     (_name, insert) => {
-      const d = createTestWindow({ url: 'http://localhost/' }).document as AnyWindow;
-      const base = d.createElement('base');
-      base.href = 'https://example.org/new/';
-      const frame = d.createElement('iframe');
-      frame.setAttribute('src', 'child');
-      expect(d.baseURI).toBe('http://localhost/');
+      const d = createTestWindow({ url: "http://localhost/" }).document as AnyWindow;
+      const base = d.createElement("base");
+      base.href = "https://example.org/new/";
+      const frame = d.createElement("iframe");
+      frame.setAttribute("src", "child");
+      expect(d.baseURI).toBe("http://localhost/");
       insert(d, base, frame);
       expect([frame.contentDocument.URL, frame.src]).toEqual([
-        'https://example.org/new/child',
-        'https://example.org/new/child',
+        "https://example.org/new/child",
+        "https://example.org/new/child",
       ]);
     },
   );
 });
 
-describe('ParentNode methods called with no nodes — https://webidl.spec.whatwg.org/#es-operations', () => {
+describe("ParentNode methods called with no nodes — https://webidl.spec.whatwg.org/#es-operations", () => {
   test.each([
-    ['append', 'an object that is not a node', 'TypeError'],
-    ['prepend', 'an object that is not a node', 'TypeError'],
-    ['replaceChildren', 'an object that is not a node', 'TypeError'],
-    ['append', 'a Text node', 'HierarchyRequestError'],
-    ['prepend', 'a Text node', 'HierarchyRequestError'],
-    ['replaceChildren', 'a Text node', 'HierarchyRequestError'],
-  ])('%s() on %s throws %s instead of returning', (method, receiver, name) => {
+    ["append", "an object that is not a node", "TypeError"],
+    ["prepend", "an object that is not a node", "TypeError"],
+    ["replaceChildren", "an object that is not a node", "TypeError"],
+    ["append", "a Text node", "HierarchyRequestError"],
+    ["prepend", "a Text node", "HierarchyRequestError"],
+    ["replaceChildren", "a Text node", "HierarchyRequestError"],
+  ])("%s() on %s throws %s instead of returning", (method, receiver, name) => {
     const w = createTestWindow() as AnyWindow;
-    const target = receiver === 'a Text node' ? w.document.createTextNode('x') : {};
+    const target = receiver === "a Text node" ? w.document.createTextNode("x") : {};
     expect(() => w.Element.prototype[method].call(target)).toThrow(expect.objectContaining({ name }));
   });
 
   differentialEach(
     (method) => `${method}() on an element, a fragment and a document returns without changing them`,
-    ['append', 'prepend'],
+    ["append", "prepend"],
     (w, method) => {
       const d = w.document;
-      const el = d.body.appendChild(d.createElement('div'));
-      el.innerHTML = '<i></i>';
+      const el = d.body.appendChild(d.createElement("div"));
+      el.innerHTML = "<i></i>";
       const f = d.createDocumentFragment();
-      f.appendChild(d.createElement('b'));
+      f.appendChild(d.createElement("b"));
       return [el[method](), f[method](), d[method](), el.innerHTML, f.childNodes.length, d.childNodes.length];
     },
   );
@@ -234,144 +234,144 @@ type Classed = (d: AnyWindow, host: AnyWindow) => AnyWindow;
 const CLASS_WAYS: Array<[name: string, make: Classed]> = [
   [
     "setAttribute('class')",
-    (d, host) => (host.appendChild(d.createElement('div')).setAttribute('class', 'a b'), host.firstChild),
+    (d, host) => (host.appendChild(d.createElement("div")).setAttribute("class", "a b"), host.firstChild),
   ],
   [
     "setAttribute('CLASS') on an HTML element",
-    (d, host) => (host.appendChild(d.createElement('div')).setAttribute('CLASS', 'a'), host.firstChild),
+    (d, host) => (host.appendChild(d.createElement("div")).setAttribute("CLASS", "a"), host.firstChild),
   ],
-  ['className =', (d, host) => Object.assign(host.appendChild(d.createElement('div')), { className: 'a b' })],
-  ['classList.add', (d, host) => (host.appendChild(d.createElement('div')).classList.add('a'), host.firstChild)],
+  ["className =", (d, host) => Object.assign(host.appendChild(d.createElement("div")), { className: "a b" })],
+  ["classList.add", (d, host) => (host.appendChild(d.createElement("div")).classList.add("a"), host.firstChild)],
   [
     "setAttributeNS(null, 'class')",
-    (d, host) => (host.appendChild(d.createElement('div')).setAttributeNS(null, 'class', 'a'), host.firstChild),
+    (d, host) => (host.appendChild(d.createElement("div")).setAttributeNS(null, "class", "a"), host.firstChild),
   ],
   [
     "setAttributeNS(ns, 'p:class'): another attribute",
-    (d, host) => (host.appendChild(d.createElement('div')).setAttributeNS('urn:x', 'p:class', 'a'), host.firstChild),
+    (d, host) => (host.appendChild(d.createElement("div")).setAttributeNS("urn:x", "p:class", "a"), host.firstChild),
   ],
   [
     "setAttributeNS(ns, 'class'): another attribute named class",
-    (d, host) => (host.appendChild(d.createElement('div')).setAttributeNS('urn:x', 'class', 'a'), host.firstChild),
+    (d, host) => (host.appendChild(d.createElement("div")).setAttributeNS("urn:x", "class", "a"), host.firstChild),
   ],
   [
     "setAttributeNode(createAttribute('class'))",
     (d, host) => {
-      const a = d.createAttribute('class');
-      a.value = 'a';
-      host.appendChild(d.createElement('div')).setAttributeNode(a);
+      const a = d.createAttribute("class");
+      a.value = "a";
+      host.appendChild(d.createElement("div")).setAttributeNode(a);
       return host.firstChild;
     },
   ],
   [
-    'attributes.setNamedItem',
+    "attributes.setNamedItem",
     (d, host) => {
-      const a = d.createAttribute('class');
-      a.value = 'b a';
-      host.appendChild(d.createElement('div')).attributes.setNamedItem(a);
+      const a = d.createAttribute("class");
+      a.value = "b a";
+      host.appendChild(d.createElement("div")).attributes.setNamedItem(a);
       return host.firstChild;
     },
   ],
   [
     "toggleAttribute('class')",
-    (d, host) => (host.appendChild(d.createElement('div')).toggleAttribute('class'), host.firstChild),
+    (d, host) => (host.appendChild(d.createElement("div")).toggleAttribute("class"), host.firstChild),
   ],
-  ['innerHTML', (_d, host) => ((host.innerHTML = "<div class='a  b'></div>"), host.firstChild)],
-  ['insertAdjacentHTML', (_d, host) => (host.insertAdjacentHTML('beforeend', '<div class=a></div>'), host.firstChild)],
+  ["innerHTML", (_d, host) => ((host.innerHTML = "<div class='a  b'></div>"), host.firstChild)],
+  ["insertAdjacentHTML", (_d, host) => (host.insertAdjacentHTML("beforeend", "<div class=a></div>"), host.firstChild)],
   [
-    'cloneNode',
-    (d, host) => host.appendChild(Object.assign(d.createElement('div'), { className: 'a' }).cloneNode(true)),
+    "cloneNode",
+    (d, host) => host.appendChild(Object.assign(d.createElement("div"), { className: "a" }).cloneNode(true)),
   ],
   [
-    'importNode from another document',
+    "importNode from another document",
     (d, host) =>
       host.appendChild(
         d.importNode(
-          Object.assign(d.implementation.createHTMLDocument('').createElement('div'), { className: 'a' }),
+          Object.assign(d.implementation.createHTMLDocument("").createElement("div"), { className: "a" }),
           true,
         ),
       ),
   ],
   [
-    'a clone of template contents',
+    "a clone of template contents",
     (d, host) => (
-      (host.innerHTML = '<template><div class=a></div></template>'),
+      (host.innerHTML = "<template><div class=a></div></template>"),
       host.appendChild(host.firstChild.content.cloneNode(true).firstChild)
     ),
   ],
   [
-    'an SVG element',
+    "an SVG element",
     (d, host) => (
-      host.appendChild(d.createElementNS('http://www.w3.org/2000/svg', 'g')).setAttribute('class', 'a'),
+      host.appendChild(d.createElementNS("http://www.w3.org/2000/svg", "g")).setAttribute("class", "a"),
       host.firstChild
     ),
   ],
   [
-    'an element in no namespace with CLASS',
-    (d, host) => (host.appendChild(d.createElementNS(null, 'x')).setAttribute('CLASS', 'a'), host.firstChild),
+    "an element in no namespace with CLASS",
+    (d, host) => (host.appendChild(d.createElementNS(null, "x")).setAttribute("CLASS", "a"), host.firstChild),
   ],
   [
     "an Attr node's value changed",
     (d, host) => (
-      (host.innerHTML = '<div class=z></div>'),
-      (host.firstChild.getAttributeNode('class').value = 'a'),
+      (host.innerHTML = "<div class=z></div>"),
+      (host.firstChild.getAttributeNode("class").value = "a"),
       host.firstChild
     ),
   ],
   [
-    'set again after removeAttribute',
+    "set again after removeAttribute",
     (d, host) => (
-      (host.innerHTML = '<div class=a></div>'),
-      host.firstChild.removeAttribute('class'),
-      host.firstChild.setAttribute('class', 'b a'),
+      (host.innerHTML = "<div class=a></div>"),
+      host.firstChild.removeAttribute("class"),
+      host.firstChild.setAttribute("class", "b a"),
       host.firstChild
     ),
   ],
   [
-    'removeAttribute',
-    (d, host) => ((host.innerHTML = '<div class=a></div>'), host.firstChild.removeAttribute('class'), host.firstChild),
+    "removeAttribute",
+    (d, host) => ((host.innerHTML = "<div class=a></div>"), host.firstChild.removeAttribute("class"), host.firstChild),
   ],
   [
-    'attributes.removeNamedItem',
+    "attributes.removeNamedItem",
     (d, host) => (
-      (host.innerHTML = '<div class=a></div>'),
-      host.firstChild.attributes.removeNamedItem('class'),
+      (host.innerHTML = "<div class=a></div>"),
+      host.firstChild.attributes.removeNamedItem("class"),
       host.firstChild
     ),
   ],
   [
-    'removeAttributeNode',
+    "removeAttributeNode",
     (d, host) => (
-      (host.innerHTML = '<div class=a></div>'),
-      host.firstChild.removeAttributeNode(host.firstChild.getAttributeNode('class')),
+      (host.innerHTML = "<div class=a></div>"),
+      host.firstChild.removeAttributeNode(host.firstChild.getAttributeNode("class")),
       host.firstChild
     ),
   ],
   [
-    'classList.remove of the only class',
-    (d, host) => ((host.innerHTML = '<div class=a></div>'), host.firstChild.classList.remove('a'), host.firstChild),
+    "classList.remove of the only class",
+    (d, host) => ((host.innerHTML = "<div class=a></div>"), host.firstChild.classList.remove("a"), host.firstChild),
   ],
   [
-    'a namespaced class removed, the plain one kept',
+    "a namespaced class removed, the plain one kept",
     (d, host) => (
-      (host.innerHTML = '<div class=a></div>'),
-      host.firstChild.setAttributeNS('urn:x', 'p:class', 'q'),
-      host.firstChild.removeAttributeNS('urn:x', 'class'),
+      (host.innerHTML = "<div class=a></div>"),
+      host.firstChild.setAttributeNS("urn:x", "p:class", "q"),
+      host.firstChild.removeAttributeNS("urn:x", "class"),
       host.firstChild
     ),
   ],
   [
-    'the plain class removed, a namespaced one kept',
+    "the plain class removed, a namespaced one kept",
     (d, host) => (
-      (host.innerHTML = '<div class=a></div>'),
-      host.firstChild.setAttributeNS('urn:x', 'p:class', 'a'),
-      host.firstChild.removeAttribute('class'),
+      (host.innerHTML = "<div class=a></div>"),
+      host.firstChild.setAttributeNS("urn:x", "p:class", "a"),
+      host.firstChild.removeAttribute("class"),
       host.firstChild
     ),
   ],
 ];
 
-describe('every way an element gets or loses a class attribute — https://dom.spec.whatwg.org/#dom-element-classname', () => {
+describe("every way an element gets or loses a class attribute — https://dom.spec.whatwg.org/#dom-element-classname", () => {
   // The element flag for "has a class attribute" lets className, classList and class selectors skip
   // elements without one, so it has to be set and cleared on every path attributes take.
   differentialEach(
@@ -379,17 +379,17 @@ describe('every way an element gets or loses a class attribute — https://dom.s
     CLASS_WAYS,
     (w, [, make]) => {
       const d = w.document;
-      const host = d.body.appendChild(d.createElement('section'));
+      const host = d.body.appendChild(d.createElement("section"));
       const el = make(d, host);
-      const className = typeof el.className === 'string' ? el.className : el.className.baseVal;
+      const className = typeof el.className === "string" ? el.className : el.className.baseVal;
       return [
         className,
         Array.from(el.classList),
-        el.matches('.a'),
-        host.querySelectorAll('.a').length,
-        host.getElementsByClassName('a').length,
-        d.querySelector('section .a') === el,
-        el.getAttribute('class'),
+        el.matches(".a"),
+        host.querySelectorAll(".a").length,
+        host.getElementsByClassName("a").length,
+        d.querySelector("section .a") === el,
+        el.getAttribute("class"),
       ];
     },
   );
@@ -399,61 +399,61 @@ type Typed = (d: AnyWindow, input: AnyWindow) => AnyWindow;
 
 /** [how the input's type attribute changes after its type was first read as text, returns the input to ask]. */
 const TYPE_WAYS: Array<[name: string, change: Typed]> = [
-  ["setAttribute('type', 'number')", (_d, input) => (input.setAttribute('type', 'number'), input)],
-  ["setAttribute('TYPE', 'NUMBER')", (_d, input) => (input.setAttribute('TYPE', 'NUMBER'), input)],
-  ["type = 'number'", (_d, input) => ((input.type = 'number'), input)],
+  ["setAttribute('type', 'number')", (_d, input) => (input.setAttribute("type", "number"), input)],
+  ["setAttribute('TYPE', 'NUMBER')", (_d, input) => (input.setAttribute("TYPE", "NUMBER"), input)],
+  ["type = 'number'", (_d, input) => ((input.type = "number"), input)],
   [
-    'setAttribute then removeAttribute',
-    (_d, input) => (input.setAttribute('type', 'number'), input.removeAttribute('type'), input),
+    "setAttribute then removeAttribute",
+    (_d, input) => (input.setAttribute("type", "number"), input.removeAttribute("type"), input),
   ],
-  ['an invalid type', (_d, input) => (input.setAttribute('type', 'bogus'), input)],
-  ["setAttributeNS(null, 'type')", (_d, input) => (input.setAttributeNS(null, 'type', 'number'), input)],
+  ["an invalid type", (_d, input) => (input.setAttribute("type", "bogus"), input)],
+  ["setAttributeNS(null, 'type')", (_d, input) => (input.setAttributeNS(null, "type", "number"), input)],
   [
     "setAttributeNS(ns, 'p:type'): another attribute",
-    (_d, input) => (input.setAttributeNS('urn:x', 'p:type', 'number'), input),
+    (_d, input) => (input.setAttributeNS("urn:x", "p:type", "number"), input),
   ],
-  ["toggleAttribute('type')", (_d, input) => (input.toggleAttribute('type'), input)],
+  ["toggleAttribute('type')", (_d, input) => (input.toggleAttribute("type"), input)],
   [
-    'setAttributeNode',
+    "setAttributeNode",
     (d, input) => {
-      const a = d.createAttribute('type');
-      a.value = 'number';
+      const a = d.createAttribute("type");
+      a.value = "number";
       input.setAttributeNode(a);
       return input;
     },
   ],
   [
     "an Attr node's value changed",
-    (_d, input) => (input.setAttribute('type', 'text'), (input.getAttributeNode('type').value = 'number'), input),
+    (_d, input) => (input.setAttribute("type", "text"), (input.getAttributeNode("type").value = "number"), input),
   ],
   [
-    'attributes.removeNamedItem',
+    "attributes.removeNamedItem",
     (_d, input) => (
-      input.setAttribute('type', 'number'),
+      input.setAttribute("type", "number"),
       void input.value,
-      input.attributes.removeNamedItem('type'),
+      input.attributes.removeNamedItem("type"),
       input
     ),
   ],
-  ['cloneNode of a number input', (_d, input) => (input.setAttribute('type', 'number'), input.cloneNode(true))],
+  ["cloneNode of a number input", (_d, input) => (input.setAttribute("type", "number"), input.cloneNode(true))],
   [
     "cloneNode, then the clone's type removed",
     (_d, input) => (
-      input.setAttribute('type', 'number'),
-      Object.assign(input.cloneNode(true), {}).attributes.removeNamedItem('type').ownerElement ?? input.cloneNode(false)
+      input.setAttribute("type", "number"),
+      Object.assign(input.cloneNode(true), {}).attributes.removeNamedItem("type").ownerElement ?? input.cloneNode(false)
     ),
   ],
   [
-    'importNode of a number input',
+    "importNode of a number input",
     (d, input) => (
-      input.setAttribute('type', 'number'),
-      d.implementation.createHTMLDocument('').importNode(input, true)
+      input.setAttribute("type", "number"),
+      d.implementation.createHTMLDocument("").importNode(input, true)
     ),
   ],
-  ['innerHTML', (d) => ((d.body.innerHTML = '<input type=number>'), d.body.firstChild)],
-  ['range', (_d, input) => (input.setAttribute('type', 'range'), input)],
-  ['color', (_d, input) => (input.setAttribute('type', 'color'), input)],
-  ['checkbox', (_d, input) => (input.setAttribute('type', 'checkbox'), input)],
+  ["innerHTML", (d) => ((d.body.innerHTML = "<input type=number>"), d.body.firstChild)],
+  ["range", (_d, input) => (input.setAttribute("type", "range"), input)],
+  ["color", (_d, input) => (input.setAttribute("type", "color"), input)],
+  ["checkbox", (_d, input) => (input.setAttribute("type", "checkbox"), input)],
 ];
 
 describe("every way an input's type changes — https://html.spec.whatwg.org/#value-sanitization-algorithm", () => {
@@ -464,29 +464,29 @@ describe("every way an input's type changes — https://html.spec.whatwg.org/#va
     TYPE_WAYS,
     (w, [, change]) => {
       const d = w.document;
-      const input = d.body.appendChild(d.createElement('input'));
-      input.value = 'abc';
+      const input = d.body.appendChild(d.createElement("input"));
+      input.value = "abc";
       const before = [input.type, input.value];
       const asked = change(d, input);
-      asked.value = 'abc';
-      return [before, asked.type, asked.value, asked.getAttribute('type')];
+      asked.value = "abc";
+      return [before, asked.type, asked.value, asked.getAttribute("type")];
     },
   );
 });
 
-describe('append, replace all and fragment insertion with nothing watching — https://dom.spec.whatwg.org/#mutation-algorithms', () => {
-  differential('ParentNode.append rejects Attr and ancestors and handles duplicate arguments per spec', (w) => {
+describe("append, replace all and fragment insertion with nothing watching — https://dom.spec.whatwg.org/#mutation-algorithms", () => {
+  differential("ParentNode.append rejects Attr and ancestors and handles duplicate arguments per spec", (w) => {
     const d = w.document;
-    const p = d.createElement('div');
-    const a = d.createElement('a');
-    const b = d.createElement('b');
-    const attrNode = d.createAttribute('x');
+    const p = d.createElement("div");
+    const a = d.createElement("a");
+    const b = d.createElement("b");
+    const attrNode = d.createAttribute("x");
     const attrErr = tryName(() => p.append(a, attrNode));
     const afterAttrErr = p.childNodes.length;
     p.append(a, b);
     const selfErr = tryName(() => a.append(b, p));
-    const p2 = d.createElement('div');
-    const c = d.createElement('i');
+    const p2 = d.createElement("div");
+    const c = d.createElement("i");
     p2.append(c, c);
     return {
       attrErr,
@@ -498,25 +498,25 @@ describe('append, replace all and fragment insertion with nothing watching — h
   });
 
   differential(
-    'replaceAll and spliced fragment insert preserve child reuse, live collections, and radio groups',
+    "replaceAll and spliced fragment insert preserve child reuse, live collections, and radio groups",
     (w) => {
       const d = w.document;
-      const host = d.createElement('div');
+      const host = d.createElement("div");
       d.body.append(host);
-      const [a, b, c] = ['a', 'b', 'c'].map((t) => d.createElement(t));
+      const [a, b, c] = ["a", "b", "c"].map((t) => d.createElement(t));
       host.append(a, b, c);
       host.replaceChildren(b);
       const afterReuse = [...host.children].map((n: AnyWindow) => n.localName);
 
       const frag = d.createDocumentFragment();
-      const r1 = d.createElement('input');
-      r1.type = 'radio';
-      r1.name = 'g';
-      r1.setAttribute('checked', '');
-      const r2 = d.createElement('input');
-      r2.type = 'radio';
-      r2.name = 'g';
-      r2.setAttribute('checked', '');
+      const r1 = d.createElement("input");
+      r1.type = "radio";
+      r1.name = "g";
+      r1.setAttribute("checked", "");
+      const r2 = d.createElement("input");
+      r2.type = "radio";
+      r2.name = "g";
+      r2.setAttribute("checked", "");
       frag.append(r1, r2);
       const fragKids = frag.children;
       const beforeFragLen = fragKids.length;
@@ -531,18 +531,18 @@ describe('append, replace all and fragment insertion with nothing watching — h
     },
   );
 
-  differential('lazy label[for] index stays accurate across dynamic mutations and non-HTML labels', (w) => {
+  differential("lazy label[for] index stays accurate across dynamic mutations and non-HTML labels", (w) => {
     const d = w.document;
-    const wrap = d.createElement('div');
+    const wrap = d.createElement("div");
     wrap.innerHTML = '<label for="t1">L1</label><input id="t1"><label for="t2">L2</label>';
     d.body.append(wrap);
-    const svgLabel = d.createElementNS('http://www.w3.org/2000/svg', 'label');
-    svgLabel.setAttribute('for', 't1');
+    const svgLabel = d.createElementNS("http://www.w3.org/2000/svg", "label");
+    svgLabel.setAttribute("for", "t1");
     wrap.append(svgLabel);
-    const input = d.getElementById('t1');
+    const input = d.getElementById("t1");
     const first = [...input.labels].map((l: AnyWindow) => l.textContent);
     const l2 = wrap.querySelector('label[for="t2"]');
-    l2.htmlFor = 't1';
+    l2.htmlFor = "t1";
     const second = [...input.labels].map((l: AnyWindow) => l.textContent);
     l2.remove();
     const third = [...input.labels].map((l: AnyWindow) => l.textContent);
@@ -550,59 +550,59 @@ describe('append, replace all and fragment insertion with nothing watching — h
   });
 
   differential(
-    'getElementById returns the first element in tree order with the ID after bulk appends, replaceChildren, duplicate IDs moved or renamed, a namespaced id attribute, and adoption into another document (https://dom.spec.whatwg.org/#dom-nonelementparentnode-getelementbyid)',
+    "getElementById returns the first element in tree order with the ID after bulk appends, replaceChildren, duplicate IDs moved or renamed, a namespaced id attribute, and adoption into another document (https://dom.spec.whatwg.org/#dom-nonelementparentnode-getelementbyid)",
     (w) => {
       const d = w.document;
-      const box = d.createElement('div');
+      const box = d.createElement("div");
       d.body.append(box);
 
       // Build 80 elements with ids before any lookup (index stays unbuilt).
       for (let i = 0; i < 80; i++) {
-        const el = d.createElement('div');
+        const el = d.createElement("div");
         el.id = `item-${i}`;
         el.textContent = String(i);
         box.append(el);
       }
-      const initial = [d.getElementById('item-0')?.textContent, d.getElementById('item-79')?.textContent];
+      const initial = [d.getElementById("item-0")?.textContent, d.getElementById("item-79")?.textContent];
 
       // Bulk clear and rebuild exceeds the churn threshold so the index drops and rebuilds lazily.
       box.replaceChildren();
-      const afterClear = [d.getElementById('item-0'), d.getElementById('item-79')];
+      const afterClear = [d.getElementById("item-0"), d.getElementById("item-79")];
       for (let i = 0; i < 60; i++) {
-        const el = d.createElement('span');
+        const el = d.createElement("span");
         el.id = `row-${i}`;
         el.textContent = `r${i}`;
         box.append(el);
       }
       const afterRebuild = [
-        d.getElementById('row-0')?.textContent,
-        d.getElementById('row-59')?.textContent,
-        d.getElementById('item-0'),
+        d.getElementById("row-0")?.textContent,
+        d.getElementById("row-59")?.textContent,
+        d.getElementById("item-0"),
       ];
 
       // Duplicate ids resolve in tree order across prepend / remove / attribute updates.
-      const d1 = d.createElement('p');
-      d1.id = 'dup';
-      d1.textContent = 'first';
-      const d2 = d.createElement('p');
-      d2.id = 'dup';
-      d2.textContent = 'second';
+      const d1 = d.createElement("p");
+      d1.id = "dup";
+      d1.textContent = "first";
+      const d2 = d.createElement("p");
+      d2.id = "dup";
+      d2.textContent = "second";
       box.append(d1, d2);
-      const dupInitial = d.getElementById('dup')?.textContent;
+      const dupInitial = d.getElementById("dup")?.textContent;
       box.prepend(d2);
-      const dupReordered = d.getElementById('dup')?.textContent;
-      d2.setAttribute('id', 'dup-renamed');
-      const dupAfterRename = [d.getElementById('dup')?.textContent, d.getElementById('dup-renamed')?.textContent];
+      const dupReordered = d.getElementById("dup")?.textContent;
+      d2.setAttribute("id", "dup-renamed");
+      const dupAfterRename = [d.getElementById("dup")?.textContent, d.getElementById("dup-renamed")?.textContent];
       // Namespaced id attributes are not document IDs.
-      const nsEl = d.createElement('div');
-      nsEl.setAttributeNS('http://example.com', 'id', 'ns-only');
+      const nsEl = d.createElement("div");
+      nsEl.setAttributeNS("http://example.com", "id", "ns-only");
       box.append(nsEl);
-      const nsLookup = d.getElementById('ns-only');
+      const nsLookup = d.getElementById("ns-only");
 
       // Document adoption removes from the old document's id index and registers in the new one.
-      const d2Doc = d.implementation.createHTMLDocument('other');
+      const d2Doc = d.implementation.createHTMLDocument("other");
       d2Doc.body.append(d1);
-      const afterAdopt = [d.getElementById('dup'), d2Doc.getElementById('dup')?.textContent];
+      const afterAdopt = [d.getElementById("dup"), d2Doc.getElementById("dup")?.textContent];
 
       return {
         initial,
@@ -618,10 +618,10 @@ describe('append, replace all and fragment insertion with nothing watching — h
   );
 
   differential(
-    'ensure pre-insertion validity step 2: a template cannot be appended to its own content, a detached root it is a host-including inclusive ancestor of (https://dom.spec.whatwg.org/#concept-node-ensure-pre-insertion-validity)',
+    "ensure pre-insertion validity step 2: a template cannot be appended to its own content, a detached root it is a host-including inclusive ancestor of (https://dom.spec.whatwg.org/#concept-node-ensure-pre-insertion-validity)",
     (w) => {
       const d = w.document;
-      const tpl = d.createElement('template');
+      const tpl = d.createElement("template");
       return tryName(() => tpl.content.append(tpl));
     },
   );

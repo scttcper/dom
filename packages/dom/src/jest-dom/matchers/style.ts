@@ -15,8 +15,8 @@ import {
   isDisplayNone,
   isVisibilityHidden,
   type NodeImpl,
-} from '@ctrl/dom/internal';
-import { sameColor } from '../color.ts';
+} from "@ctrl/dom/internal";
+import { sameColor } from "../color.ts";
 import {
   checkHtmlElement,
   parseCSS,
@@ -24,7 +24,7 @@ import {
   type DOMNode,
   type MatcherContext,
   type MatcherResult,
-} from '../utils.ts';
+} from "../utils.ts";
 
 // --- toBeVisible ------------------------------------------------------------------------
 
@@ -51,18 +51,18 @@ function isElementVisibleImpl(element: NodeImpl): boolean {
   // `parentElement`: the climb ends at a parent that is not an element (document, shadow root).
   for (let el: NodeImpl | null = element; el !== null && el.type === ELEMENT_NODE; previous = el, el = el.parent) {
     // Cheap attribute checks first: skips CSS lookups when hidden or inside closed <details>.
-    if (el.attrs !== null && getAttribute(el, 'hidden') !== null) return false;
+    if (el.attrs !== null && getAttribute(el, "hidden") !== null) return false;
     if (
-      nodeIs(el, T.details, 'details', 'DETAILS') &&
-      (previous === null || !nodeIs(previous, T.summary, 'summary', 'SUMMARY')) &&
-      getAttribute(el, 'open') === null
+      nodeIs(el, T.details, "details", "DETAILS") &&
+      (previous === null || !nodeIs(previous, T.summary, "summary", "SUMMARY")) &&
+      getAttribute(el, "open") === null
     ) {
       return false;
     }
     // isStyleVisible: the computed values getComputedStyle(el) would report.
     if (isDisplayNone(el)) return false;
     if (isVisibilityHidden(el)) return false;
-    if (computedValue(el, 'opacity') === '0') return false;
+    if (computedValue(el, "opacity") === "0") return false;
   }
   return true;
 }
@@ -71,7 +71,7 @@ function isStyleVisible(element: DOMNode): boolean {
   const { getComputedStyle } = element.ownerDocument.defaultView;
 
   const { display, visibility, opacity } = getComputedStyle(element);
-  return display !== 'none' && visibility !== 'hidden' && visibility !== 'collapse' && opacity !== '0' && opacity !== 0;
+  return display !== "none" && visibility !== "hidden" && visibility !== "collapse" && opacity !== "0" && opacity !== 0;
 }
 
 function isAttributeVisible(element: DOMNode, previousElement: DOMNode | undefined): boolean {
@@ -79,12 +79,12 @@ function isAttributeVisible(element: DOMNode, previousElement: DOMNode | undefin
 
   if (previousElement) {
     detailsVisibility =
-      element.nodeName === 'DETAILS' && previousElement.nodeName !== 'SUMMARY' ? element.hasAttribute('open') : true;
+      element.nodeName === "DETAILS" && previousElement.nodeName !== "SUMMARY" ? element.hasAttribute("open") : true;
   } else {
-    detailsVisibility = element.nodeName === 'DETAILS' ? element.hasAttribute('open') : true;
+    detailsVisibility = element.nodeName === "DETAILS" ? element.hasAttribute("open") : true;
   }
 
-  return !element.hasAttribute('hidden') && detailsVisibility;
+  return !element.hasAttribute("hidden") && detailsVisibility;
 }
 
 function isElementVisible(element: DOMNode, previousElement?: DOMNode): boolean {
@@ -110,13 +110,13 @@ export function toBeVisible(this: MatcherContext, element: DOMNode): MatcherResu
   return {
     pass: isVisible,
     message: () => {
-      const is = isVisible ? 'is' : 'is not';
+      const is = isVisible ? "is" : "is not";
       return [
-        this.utils.matcherHint(`${this.isNot ? '.not' : ''}.toBeVisible`, 'element', ''),
-        '',
-        `Received element ${is} visible${isInDocument ? '' : ' (element is not in the document)'}:`,
+        this.utils.matcherHint(`${this.isNot ? ".not" : ""}.toBeVisible`, "element", ""),
+        "",
+        `Received element ${is} visible${isInDocument ? "" : " (element is not in the document)"}:`,
         `  ${this.utils.printReceived(element.cloneNode(false))}`,
-      ].join('\n');
+      ].join("\n");
     },
   };
 }
@@ -140,7 +140,7 @@ const normalizedByKey = new Map<string, NormalizedStyleEntry[]>();
 function normalizeToEntries(document: DOMNode, css: Record<string, unknown>): NormalizedStyleEntry[] {
   const keys = Object.keys(css);
   const entries: NormalizedStyleEntry[] = new Array(keys.length);
-  const copy = document.createElement('div');
+  const copy = document.createElement("div");
   const style = copy.style;
   for (let i = 0; i < keys.length; i++) {
     const prop = keys[i];
@@ -162,7 +162,7 @@ function getNormalizedEntries(
   matcherFn: typeof toHaveStyle,
   context: MatcherContext,
 ): NormalizedStyleEntry[] {
-  if (typeof css === 'string') {
+  if (typeof css === "string") {
     const hit = normalizedByString.get(css);
     if (hit !== undefined) return hit;
     const parsed = parseCSS(css, matcherFn, context);
@@ -173,7 +173,7 @@ function getNormalizedEntries(
   }
   // Upstream: `typeof css === 'object' ? css : parseCSS(css, ...)`. A number, undefined or a
   // function is parsed as CSS text (a syntax error), not read as a style object.
-  if (typeof css !== 'object') return normalizeToEntries(document, parseCSS(css, matcherFn, context));
+  if (typeof css !== "object") return normalizeToEntries(document, parseCSS(css, matcherFn, context));
   const key = normalizedKey(css);
   if (key !== null) {
     const hit = normalizedByKey.get(key);
@@ -191,7 +191,7 @@ function getStyleDeclaration(document: DOMNode, css: Record<string, unknown>): R
   const styles: Record<string, string> = {};
 
   // The next block is necessary to normalize colors
-  const copy = document.createElement('div');
+  const copy = document.createElement("div");
   for (const property of Object.keys(css)) {
     copy.style[property] = css[property];
     styles[property] = copy.style[property];
@@ -201,12 +201,12 @@ function getStyleDeclaration(document: DOMNode, css: Record<string, unknown>): R
 }
 
 function normalizedKey(css: Record<string, unknown>): string | null {
-  let key = '';
+  let key = "";
   for (const property of Object.keys(css)) {
     const value = css[property];
     const type = typeof value;
-    if (type !== 'string' && type !== 'number') return null;
-    key += `${property}\u0000${type === 'number' ? 'n' : 's'}${value as string}\u0001`;
+    if (type !== "string" && type !== "number") return null;
+    key += `${property}\u0000${type === "number" ? "n" : "s"}${value as string}\u0001`;
   }
   return key;
 }
@@ -223,7 +223,7 @@ function isSubset(styles: Record<string, string>, computedStyle: DOMNode): boole
   const entries = Object.entries(styles);
   if (entries.length === 0) return false;
   for (const [prop, value] of entries) {
-    const isCustomProperty = prop.startsWith('--');
+    const isCustomProperty = prop.startsWith("--");
     if (valueMatches(computedStyle[prop], value) || valueMatches(computedStyle.getPropertyValue(prop), value)) continue;
     if (!isCustomProperty) {
       const lower = prop.toLowerCase();
@@ -239,13 +239,13 @@ function printoutStyles(styles: Record<string, string>): string {
   return Object.keys(styles)
     .sort()
     .map((prop) => `${prop}: ${styles[prop]};`)
-    .join('\n');
+    .join("\n");
 }
 
 // Highlights only style rules that were expected but were not found in the received computed
 // styles
 function expectedDiff(
-  diffFn: MatcherContext['utils']['diff'],
+  diffFn: MatcherContext["utils"]["diff"],
   expected: Record<string, string>,
   computedStyles: DOMNode,
 ): string {
@@ -255,7 +255,7 @@ function expectedDiff(
   }
   const diffOutput = diffFn(printoutStyles(expected), printoutStyles(received)) as string;
   // Remove the "+ Received" annotation because this is a one-way diff
-  return diffOutput.replace(`${picoRed('+ Received')}\n`, '');
+  return diffOutput.replace(`${picoRed("+ Received")}\n`, "");
 }
 
 /**
@@ -265,22 +265,22 @@ function expectedDiff(
  * `cssFloat` → `float`. Dashed names and custom properties are returned as they are.
  */
 function idlToCssProp(prop: string): string {
-  if (prop === 'cssFloat') return 'float';
-  if (prop.startsWith('--') || prop.indexOf('-') !== -1) return prop;
-  let out = '';
+  if (prop === "cssFloat") return "float";
+  if (prop.startsWith("--") || prop.indexOf("-") !== -1) return prop;
+  let out = "";
   let changed = false;
   for (let i = 0; i < prop.length; i++) {
     const c = prop.charCodeAt(i);
     if (c >= 65 && c <= 90) {
       changed = true;
-      out += '-' + String.fromCharCode(c + 32);
+      out += "-" + String.fromCharCode(c + 32);
     } else {
       out += prop[i];
     }
   }
   if (!changed) return prop;
   // https://drafts.csswg.org/cssom/#dom-cssstyledeclaration-webkit-cased-attribute
-  return out.startsWith('webkit-') ? '-' + out : out;
+  return out.startsWith("webkit-") ? "-" + out : out;
 }
 
 function isSubsetImpl(entries: NormalizedStyleEntry[], impl: NodeImpl): boolean {
@@ -310,15 +310,15 @@ export function toHaveStyle(
       pass,
       message: () => {
         const received = htmlElement.ownerDocument.defaultView.getComputedStyle(htmlElement);
-        const matcher = `${this.isNot ? '.not' : ''}.toHaveStyle`;
+        const matcher = `${this.isNot ? ".not" : ""}.toHaveStyle`;
         return [
-          this.utils.matcherHint(matcher, 'element', ''),
+          this.utils.matcherHint(matcher, "element", ""),
           expectedDiff(this.utils.diff, entriesToRecord(entries), received),
-        ].join('\n\n');
+        ].join("\n\n");
       },
     };
   }
-  const parsedCSS = typeof css === 'object' ? css : parseCSS(css, toHaveStyle, this);
+  const parsedCSS = typeof css === "object" ? css : parseCSS(css, toHaveStyle, this);
   const expected = getStyleDeclaration(htmlElement.ownerDocument, parsedCSS);
   const { getComputedStyle } = htmlElement.ownerDocument.defaultView;
   const received = getComputedStyle(htmlElement);
@@ -326,9 +326,9 @@ export function toHaveStyle(
   return {
     pass: isSubset(expected, received),
     message: () => {
-      const matcher = `${this.isNot ? '.not' : ''}.toHaveStyle`;
-      return [this.utils.matcherHint(matcher, 'element', ''), expectedDiff(this.utils.diff, expected, received)].join(
-        '\n\n',
+      const matcher = `${this.isNot ? ".not" : ""}.toHaveStyle`;
+      return [this.utils.matcherHint(matcher, "element", ""), expectedDiff(this.utils.diff, expected, received)].join(
+        "\n\n",
       );
     },
   };

@@ -44,9 +44,9 @@
 //   a PointerEvent (bubbles, cancelable, composed) with isTrusted = false per the spec's
 //   "not trusted flag", and respects the click-in-progress flag (owners keep that flag).
 
-import type { Event } from './Event.ts';
-import type { NodeImpl } from '../nodes/NodeImpl.ts';
-import { T } from '../nodes/tags.ts';
+import type { Event } from "./Event.ts";
+import type { NodeImpl } from "../nodes/NodeImpl.ts";
+import { T } from "../nodes/tags.ts";
 
 /** Indexed by `NodeImpl.tag`: 1 for the element tags whose classes implement ActivationTarget. */
 const ACTIVATION_TAGS = new Uint8Array(256);

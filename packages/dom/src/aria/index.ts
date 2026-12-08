@@ -15,24 +15,24 @@
 //   `computeAria*`, `computeHeadingLevel`.
 // - NodeImpl-level hot-path API: `@ctrl/dom/aria/internal`.
 
-import type { Element, Node } from '@ctrl/dom';
+import type { Element, Node } from "@ctrl/dom";
 import {
   computeAccessibleNameImpl,
   computeAccessibleDescriptionImpl,
   withStyleOverride,
   type ComputeTextAlternativeOptions,
-} from './accname.ts';
-import { daaGetRole, getImplicitRoles, implicitRole, implicitRoleJestDom } from './role.ts';
-import { isDisabledImpl } from './states.ts';
-import * as S from './states.ts';
-import { implOf } from './tree.ts';
-import { isInaccessible, isSubtreeInaccessible } from './hidden.ts';
-import { quote, setNodeDescriber } from '@ctrl/dom/internal';
+} from "./accname.ts";
+import { daaGetRole, getImplicitRoles, implicitRole, implicitRoleJestDom } from "./role.ts";
+import { isDisabledImpl } from "./states.ts";
+import * as S from "./states.ts";
+import { implOf } from "./tree.ts";
+import { isInaccessible, isSubtreeInaccessible } from "./hidden.ts";
+import { quote, setNodeDescriber } from "@ctrl/dom/internal";
 
-export type { ComputeTextAlternativeOptions, GetComputedStyle, StyleLike } from './accname.ts';
-export type { IsInaccessibleOptions, IsSubtreeInaccessibleOptions } from './hidden.ts';
-export { isInaccessible, isSubtreeInaccessible } from './hidden.ts';
-export { getRoles, prettyRoles, type PrettyRolesOptions } from './roles-list.ts';
+export type { ComputeTextAlternativeOptions, GetComputedStyle, StyleLike } from "./accname.ts";
+export type { IsInaccessibleOptions, IsSubtreeInaccessibleOptions } from "./hidden.ts";
+export { isInaccessible, isSubtreeInaccessible } from "./hidden.ts";
+export { getRoles, prettyRoles, type PrettyRolesOptions } from "./roles-list.ts";
 export {
   roles,
   elementRoles,
@@ -45,7 +45,7 @@ export {
   AriaQueryMap,
   type ARIARoleDefinition,
   type ARIARoleRelationConcept,
-} from './data/aria-query.ts';
+} from "./data/aria-query.ts";
 
 // --- dom-accessibility-api@0.5.16 ------------------------------------------------------
 
@@ -70,9 +70,9 @@ export function getRole(element: Element): string | null {
 // and accessible name: `button "Save"`, `option "Apple"`. Called only while tracing.
 setNodeDescriber((node) => {
   const role = getRole(node as Element);
-  if (role === null || role === 'generic' || role === 'presentation' || role === 'none') return null;
+  if (role === null || role === "generic" || role === "presentation" || role === "none") return null;
   const name = computeAccessibleName(node as Element);
-  return name === '' ? role : `${role} ${quote(name)}`;
+  return name === "" ? role : `${role} ${quote(name)}`;
 });
 
 /** dom-accessibility-api@0.6 `isDisabled`. */
@@ -115,13 +115,13 @@ export function getImplicitAriaRoles(element: Element | Node): string[] {
 /** The implicit role Testing Library computes (`getImplicitAriaRoles(el)[0]`), or null. */
 export function getImplicitRole(element: Element | Node): string | null {
   const r = implicitRole(implOf(element));
-  return r === '' ? null : r;
+  return r === "" ? null : r;
 }
 
 /** jest-dom@7's `getImplicitAriaRoles` variant (used by `toHaveRole`). */
 export function getImplicitAriaRolesJestDom(element: Element | Node): string[] {
   const r = implicitRoleJestDom(implOf(element));
-  return r === '' ? [] : [r];
+  return r === "" ? [] : [r];
 }
 
 export function computeAriaSelected(element: Element): boolean | undefined {
@@ -158,10 +158,10 @@ export function computeAriaValueText(element: Element): string | undefined {
   return S.computeAriaValueText(implOf(element));
 }
 /** Tri-state `aria-checked` / checkedness: true, false, "mixed" or undefined. */
-export function ariaCheckedState(element: Element): boolean | 'mixed' | undefined {
+export function ariaCheckedState(element: Element): boolean | "mixed" | undefined {
   return S.ariaCheckedState(implOf(element));
 }
 /** Tri-state `aria-pressed`: true, false, "mixed" or undefined. */
-export function ariaPressedState(element: Element): boolean | 'mixed' | undefined {
+export function ariaPressedState(element: Element): boolean | "mixed" | undefined {
   return S.ariaPressedState(implOf(element));
 }

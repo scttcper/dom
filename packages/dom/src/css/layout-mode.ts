@@ -4,7 +4,7 @@
 // option off every geometry read costs one module-binding check before returning the zero it
 // returned before layout-lite existed. Kept dependency-free: window/Window.ts imports it.
 
-export type LayoutMode = 'none' | 'lite';
+export type LayoutMode = "none" | "lite";
 
 export let layoutEnabled = false;
 

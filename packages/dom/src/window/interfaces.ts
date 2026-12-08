@@ -29,9 +29,9 @@ export function registerDomNamespace(namespace: object): void {
 function tagInterfaces(namespace: Record<string, unknown>): void {
   for (const name of Object.keys(namespace)) {
     const C = namespace[name];
-    if (typeof C !== 'function' || !isInterfaceName(name) || C.name !== name) continue;
+    if (typeof C !== "function" || !isInterfaceName(name) || C.name !== name) continue;
     const proto = (C as { prototype?: unknown }).prototype;
-    if (typeof proto !== 'object' || proto === null || (proto as { constructor?: unknown }).constructor !== C) continue;
+    if (typeof proto !== "object" || proto === null || (proto as { constructor?: unknown }).constructor !== C) continue;
     if (Object.hasOwn(proto, Symbol.toStringTag)) continue;
     Object.defineProperty(proto, Symbol.toStringTag, { value: name, configurable: true });
   }
@@ -56,7 +56,7 @@ function isInterfaceName(name: string): boolean {
  * Exported from @ctrl/dom but not on Window.prototype: installGlobals defines them on the global
  * only for compat profiles that expose them (window/compat.ts: ResizeObserver is "modern" only).
  */
-const NOT_ON_WINDOW = new Set(['ResizeObserver', 'ResizeObserverEntry', 'ResizeObserverSize']);
+const NOT_ON_WINDOW = new Set(["ResizeObserver", "ResizeObserverEntry", "ResizeObserverSize"]);
 
 /** The NOT_ON_WINDOW interface objects, for installGlobals. */
 export function optInInterfaces(): InterfaceMap {
@@ -74,7 +74,7 @@ export function ensureInterfaces(proto: object, fallbacks: InterfaceMap = {}): I
     const value = ns[name];
     // Interface objects (classes), namespace objects (CSS) and legacy callback interface
     // objects (NodeFilter, https://webidl.spec.whatwg.org/#legacy-callback-interface-object).
-    if (typeof value === 'function' || (typeof value === 'object' && value !== null)) map[name] = value;
+    if (typeof value === "function" || (typeof value === "object" && value !== null)) map[name] = value;
   }
   for (const name of Object.keys(fallbacks)) {
     if (!(name in map)) map[name] = fallbacks[name];
@@ -95,7 +95,7 @@ export function ensureInterfaces(proto: object, fallbacks: InterfaceMap = {}): I
   return map;
 }
 
-type EventConstructor = new (type: string, init?: Record<string, unknown>) => import('../events/Event.ts').Event;
+type EventConstructor = new (type: string, init?: Record<string, unknown>) => import("../events/Event.ts").Event;
 
 /** An Event subclass exported by `@ctrl/dom` (events area), looked up lazily. */
 export function eventInterface(name: string): EventConstructor {

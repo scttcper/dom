@@ -13,10 +13,10 @@
 // scroll offsets clamp to the scrolling area and changing one fires `scroll`. Every member checks
 // the process-wide `layoutEnabled` binding first, so the default path stays as it was.
 
-import type { Element } from '../nodes/Element.ts';
-import type { NodeImpl } from '../nodes/NodeImpl.ts';
-import { DOCUMENT_NODE, F_CONNECTED, HTML_NS } from '../nodes/constants.ts';
-import { T } from '../nodes/tags.ts';
+import type { Element } from "../nodes/Element.ts";
+import type { NodeImpl } from "../nodes/NodeImpl.ts";
+import { DOCUMENT_NODE, F_CONNECTED, HTML_NS } from "../nodes/constants.ts";
+import { T } from "../nodes/tags.ts";
 import {
   BOX_DISPLAY_NONE,
   BOX_POSITIONED,
@@ -27,9 +27,9 @@ import {
   inheritanceParent,
   isDisplayNone,
   sheetsApplyTo,
-} from './cascade.ts';
-import { $impl, $scrollX, $scrollY } from '../keys.ts';
-import { layoutEnabled } from './layout-mode.ts';
+} from "./cascade.ts";
+import { $impl, $scrollX, $scrollY } from "../keys.ts";
+import { layoutEnabled } from "./layout-mode.ts";
 import {
   BOX_FIXED,
   BOX_FIXED_SELF,
@@ -44,9 +44,9 @@ import {
   layoutOn,
   scrollExtent,
   viewport,
-} from './layout.ts';
-import { DOMRect, DOMRectList } from '../window/geometry.ts';
-import { fireAnEvent } from '../events/fire.ts';
+} from "./layout.ts";
+import { DOMRect, DOMRectList } from "../window/geometry.ts";
+import { fireAnEvent } from "../events/fire.ts";
 
 export interface CheckVisibilityOptions {
   checkOpacity?: boolean;
@@ -62,22 +62,22 @@ export function checkVisibility(el: NodeImpl, options?: CheckVisibilityOptions |
   // Step 1: no associated box — display:none on the element or a flat-tree ancestor, or
   // display:contents on the element itself.
   for (let n: NodeImpl | null = el; n !== null; n = inheritanceParent(n)) if (isDisplayNone(n)) return false;
-  if (computedValue(el, 'display') === 'contents') return false;
+  if (computedValue(el, "display") === "contents") return false;
   // Step 2: an ancestor skips its contents (content-visibility: hidden).
   for (let n = inheritanceParent(el); n !== null; n = inheritanceParent(n)) {
-    if (computedValue(n, 'content-visibility') === 'hidden') return false;
+    if (computedValue(n, "content-visibility") === "hidden") return false;
   }
   const o = options ?? {};
   // Step 3: opacity 0 on the element or an ancestor.
   if (o.checkOpacity || o.opacityProperty) {
     for (let n: NodeImpl | null = el; n !== null; n = inheritanceParent(n)) {
-      const v = computedValue(n, 'opacity');
-      if (v !== '' && parseFloat(v) === 0) return false;
+      const v = computedValue(n, "opacity");
+      if (v !== "" && parseFloat(v) === 0) return false;
     }
   }
   // Step 4: visibility is not visible.
   if (o.checkVisibilityCSS || o.visibilityProperty) {
-    if (computedVisibility(el) !== 'visible') return false;
+    if (computedVisibility(el) !== "visible") return false;
   }
   return true;
 }
@@ -124,7 +124,7 @@ export function scrollElement(el: NodeImpl, by: boolean, x: unknown, y: unknown,
   if (argc >= 2) {
     left = Number(x);
     top = Number(y);
-  } else if (x !== null && typeof x === 'object') {
+  } else if (x !== null && typeof x === "object") {
     const opts = x as { left?: unknown; top?: unknown };
     if (opts.left !== undefined) left = Number(opts.left);
     if (opts.top !== undefined) top = Number(opts.top);
@@ -144,7 +144,7 @@ export function scrollElement(el: NodeImpl, by: boolean, x: unknown, y: unknown,
       o.left = Math.min(clamp(by ? beforeLeft + left : left), maxScroll(el, b, false));
     if (top !== undefined && !Number.isNaN(top))
       o.top = Math.min(clamp(by ? beforeTop + top : top), maxScroll(el, b, true));
-    if (o.top !== beforeTop || o.left !== beforeLeft) fireAnEvent('scroll', el.node as Element);
+    if (o.top !== beforeTop || o.left !== beforeLeft) fireAnEvent("scroll", el.node as Element);
     return;
   }
   const o = slot(el);
@@ -171,7 +171,7 @@ export function offsetParent(el: NodeImpl): NodeImpl | null {
   const own = boxFacts(el, sheets);
   if ((own & BOX_DISPLAY_NONE) !== 0) return null;
   const isStatic = (own & BOX_POSITIONED) === 0;
-  if (!isStatic && computedPosition(el) === 'fixed') return null;
+  if (!isStatic && computedPosition(el) === "fixed") return null;
   // Steps 2-3: nearest positioned ancestor, body, or (for static elements) td/th/table. Every
   // ancestor is still checked for display: none (step 1: then el has no box).
   let found: NodeImpl | null = null;
@@ -223,7 +223,7 @@ function setLayoutScroll(el: NodeImpl, vertical: boolean, v: unknown): void {
   const o = slot(el);
   if (vertical) o.top = n;
   else o.left = n;
-  if (n !== before) fireAnEvent('scroll', el.node as Element);
+  if (n !== before) fireAnEvent("scroll", el.node as Element);
 }
 
 let RX = 0;
@@ -281,7 +281,7 @@ const Metric = {
 } as const;
 
 /** Element accessors indexed by Metric. */
-const METRIC_NAMES = ['clientTop', 'clientLeft', 'clientWidth', 'clientHeight', 'scrollWidth', 'scrollHeight'];
+const METRIC_NAMES = ["clientTop", "clientLeft", "clientWidth", "clientHeight", "scrollWidth", "scrollHeight"];
 
 /** https://drafts.csswg.org/cssom-view/#dom-element-clienttop and the client/scroll sizes after it. */
 function elementMetric(el: NodeImpl, m: number): number {
@@ -307,7 +307,7 @@ function elementMetric(el: NodeImpl, m: number): number {
 const Offset = { Top: 0, Left: 1, Width: 2, Height: 3 } as const;
 
 /** HTMLElement accessors indexed by Offset. */
-const OFFSET_NAMES = ['offsetTop', 'offsetLeft', 'offsetWidth', 'offsetHeight'];
+const OFFSET_NAMES = ["offsetTop", "offsetLeft", "offsetWidth", "offsetHeight"];
 
 /** https://drafts.csswg.org/cssom-view/#dom-htmlelement-offsettop and siblings (layout positions, transforms ignored). */
 function offsetMetric(el: NodeImpl, m: number): number {
@@ -330,10 +330,10 @@ function offsetMetric(el: NodeImpl, m: number): number {
  */
 export function scrollElementIntoView(el: NodeImpl, arg: unknown): void {
   if (!layoutEnabled || boxOf(el) === null) return;
-  let block = 'start';
-  let inline = 'nearest';
-  if (arg === false) block = 'end';
-  else if (arg !== null && typeof arg === 'object') {
+  let block = "start";
+  let inline = "nearest";
+  if (arg === false) block = "end";
+  else if (arg !== null && typeof arg === "object") {
     const o = arg as { block?: unknown; inline?: unknown };
     if (o.block !== undefined) block = String(o.block);
     if (o.inline !== undefined) inline = String(o.inline);
@@ -356,11 +356,11 @@ export function scrollElementIntoView(el: NodeImpl, arg: unknown): void {
 /** https://drafts.csswg.org/cssom-view/#determine-the-scroll-into-view-position */
 function alignDelta(mode: string, start: number, size: number, client: number): number {
   switch (mode) {
-    case 'start':
+    case "start":
       return start;
-    case 'end':
+    case "end":
       return start + size - client;
-    case 'center':
+    case "center":
       return start + size / 2 - client / 2;
   }
   // "nearest"
@@ -379,7 +379,7 @@ function defineMetrics(proto: object, names: string[], metric: (el: NodeImpl, m:
     const get = function (this: Element): number {
       return layoutEnabled ? metric(this[$impl], m) : 0;
     };
-    Object.defineProperty(get, 'name', { value: `get ${names[m]}` });
+    Object.defineProperty(get, "name", { value: `get ${names[m]}` });
     Object.defineProperty(proto, names[m], { get, enumerable: true, configurable: true });
   }
 }
@@ -387,7 +387,7 @@ function defineMetrics(proto: object, names: string[], metric: (el: NodeImpl, m:
 /** Installs offsetParent and offset* on HTMLElement (replacing html's always-null/zero stubs). */
 export function installHTMLElementView(HTMLElementClass: { prototype: object }): void {
   const proto = HTMLElementClass.prototype;
-  Object.defineProperty(proto, 'offsetParent', {
+  Object.defineProperty(proto, "offsetParent", {
     get(this: Element): Element | null {
       const p = offsetParent(this[$impl]);
       return p === null ? null : (p.node as Element);
@@ -404,25 +404,25 @@ export function installElementView(ElementClass: { prototype: object }): void {
   const def = (name: string, desc: PropertyDescriptor): void => {
     Object.defineProperty(proto, name, { configurable: true, enumerable: true, ...desc });
   };
-  def('checkVisibility', {
+  def("checkVisibility", {
     writable: true,
     value: function checkVisibilityMethod(this: Element, options?: CheckVisibilityOptions): boolean {
       return checkVisibility(this[$impl], options);
     },
   });
-  def('getBoundingClientRect', {
+  def("getBoundingClientRect", {
     writable: true,
     value: function getBoundingClientRect(this: Element): DOMRect {
       return boundingClientRect(this[$impl]);
     },
   });
-  def('getClientRects', {
+  def("getClientRects", {
     writable: true,
     value: function getClientRects(this: Element): DOMRectList {
       return clientRects(this[$impl]);
     },
   });
-  def('scrollIntoView', {
+  def("scrollIntoView", {
     writable: true,
     value: function scrollIntoView(this: Element, arg?: unknown): void {
       if (layoutEnabled) scrollElementIntoView(this[$impl], arg);
@@ -430,8 +430,8 @@ export function installElementView(ElementClass: { prototype: object }): void {
   });
   defineMetrics(proto, METRIC_NAMES, elementMetric);
   for (const [name, vertical] of [
-    ['scrollTop', true],
-    ['scrollLeft', false],
+    ["scrollTop", true],
+    ["scrollLeft", false],
   ] as const) {
     def(name, {
       get(this: Element) {
@@ -443,9 +443,9 @@ export function installElementView(ElementClass: { prototype: object }): void {
     });
   }
   for (const [name, by] of [
-    ['scroll', false],
-    ['scrollTo', false],
-    ['scrollBy', true],
+    ["scroll", false],
+    ["scrollTo", false],
+    ["scrollBy", true],
   ] as const) {
     def(name, {
       writable: true,

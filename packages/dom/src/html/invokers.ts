@@ -8,61 +8,61 @@
 // and <input>'s calls `popoverTargetAttributeActivation()`; the IDL attributes are installed on
 // HTMLButtonElement / HTMLInputElement by the registry.
 
-import type { NodeImpl } from '../nodes/NodeImpl.ts';
-import type { Element } from '../nodes/Element.ts';
-import type { EventTarget } from '../events/EventTarget.ts';
-import { ELEMENT_NODE, F_CONNECTED, HTML_NS } from '../nodes/constants.ts';
-import { T } from '../nodes/tags.ts';
-import { asciiLowercase, setAttribute } from '../nodes/attributes.ts';
-import { attrAssociatedElement, reflectElement } from './aria-reflection.ts';
-import { contentAttr, defineAccessor, enumerated } from './reflect.ts';
-import { hidePopover, isPopoverShowing, P_NONE, popoverState, showPopover } from './top-layer.ts';
-import { fireAnEvent } from '../events/fire.ts';
-import { Event } from '../events/Event.ts';
-import { setToStringTag } from '../webidl-runtime.ts';
-import { requireArgs } from '../events/UIEvents.ts';
-import { retarget } from '../events/dispatch.ts';
-import { formOwner, isActuallyDisabled } from './forms/form-associated.ts';
-import { isSubmitButton } from './forms/form-submission.ts';
-import { inputType, I_BUTTON, I_IMAGE, I_RESET, I_SUBMIT } from './forms/input-type.ts';
-import { isShadowIncludingInclusiveAncestor } from './shared.ts';
-import { $impl } from '../keys.ts';
+import type { NodeImpl } from "../nodes/NodeImpl.ts";
+import type { Element } from "../nodes/Element.ts";
+import type { EventTarget } from "../events/EventTarget.ts";
+import { ELEMENT_NODE, F_CONNECTED, HTML_NS } from "../nodes/constants.ts";
+import { T } from "../nodes/tags.ts";
+import { asciiLowercase, setAttribute } from "../nodes/attributes.ts";
+import { attrAssociatedElement, reflectElement } from "./aria-reflection.ts";
+import { contentAttr, defineAccessor, enumerated } from "./reflect.ts";
+import { hidePopover, isPopoverShowing, P_NONE, popoverState, showPopover } from "./top-layer.ts";
+import { fireAnEvent } from "../events/fire.ts";
+import { Event } from "../events/Event.ts";
+import { setToStringTag } from "../webidl-runtime.ts";
+import { requireArgs } from "../events/UIEvents.ts";
+import { retarget } from "../events/dispatch.ts";
+import { formOwner, isActuallyDisabled } from "./forms/form-associated.ts";
+import { isSubmitButton } from "./forms/form-submission.ts";
+import { inputType, I_BUTTON, I_IMAGE, I_RESET, I_SUBMIT } from "./forms/input-type.ts";
+import { isShadowIncludingInclusiveAncestor } from "./shared.ts";
+import { $impl } from "../keys.ts";
 
 type Ctor = { prototype: object; name?: string };
 
 /** PopoverTargetAttributes: popoverTargetElement, popoverTargetAction. */
 export function installPopoverInvoker(C: Ctor): void {
-  reflectElement(C, 'popoverTargetElement', 'popovertarget');
-  enumerated(C, 'popoverTargetAction=popovertargetaction', {
-    keywords: ['toggle', 'show', 'hide'],
-    missing: 'toggle',
-    invalid: 'toggle',
+  reflectElement(C, "popoverTargetElement", "popovertarget");
+  enumerated(C, "popoverTargetAction=popovertargetaction", {
+    keywords: ["toggle", "show", "hide"],
+    missing: "toggle",
+    invalid: "toggle",
   });
 }
 
-const BUILTIN_COMMANDS = ['toggle-popover', 'show-popover', 'hide-popover', 'show-modal', 'close', 'request-close'];
+const BUILTIN_COMMANDS = ["toggle-popover", "show-popover", "hide-popover", "show-modal", "close", "request-close"];
 
 /** The `command` attribute's state: a builtin keyword, the custom command itself ("--…"), or "" (Unknown). */
 function commandState(el: NodeImpl): string {
-  const v = contentAttr(el, 'command');
-  if (v === null) return '';
-  if (v.startsWith('--')) return v;
+  const v = contentAttr(el, "command");
+  if (v === null) return "";
+  if (v.startsWith("--")) return v;
   const k = asciiLowercase(v);
-  return BUILTIN_COMMANDS.includes(k) ? k : '';
+  return BUILTIN_COMMANDS.includes(k) ? k : "";
 }
 
 /** commandForElement and command on <button>. */
 export function installCommandInvoker(C: Ctor): void {
-  reflectElement(C, 'commandForElement', 'commandfor');
+  reflectElement(C, "commandForElement", "commandfor");
   defineAccessor(
     C,
-    'command',
+    "command",
     // https://html.spec.whatwg.org/#dom-button-command
     function () {
       return commandState(this[$impl]);
     },
     function (v) {
-      setAttribute(this[$impl], 'command', String(v));
+      setAttribute(this[$impl], "command", String(v));
     },
   );
 }
@@ -78,7 +78,7 @@ function isButton(el: NodeImpl): boolean {
 
 function isResetButton(el: NodeImpl): boolean {
   if (el.tag === T.input) return inputType(el) === I_RESET;
-  return el.tag === T.button && buttonTypeAttrState(el) === 'reset';
+  return el.tag === T.button && buttonTypeAttrState(el) === "reset";
 }
 
 /** https://html.spec.whatwg.org/#popover-target-element */
@@ -89,7 +89,7 @@ export function popoverTargetElement(node: NodeImpl): NodeImpl | null {
   // activation behavior returns after resetting; browsers and WPT agree for <input type=reset>).
   if (formOwner(node) !== null && (isSubmitButton(node) || isResetButton(node))) return null;
   // 4-7.
-  const popover = attrAssociatedElement(node, 'popovertarget');
+  const popover = attrAssociatedElement(node, "popovertarget");
   if (popover === null || popover.type !== ELEMENT_NODE || popoverState(popover) === P_NONE) return null;
   return popover;
 }
@@ -108,10 +108,10 @@ export function popoverTargetAttributeActivation(node: NodeImpl, eventTarget: No
   )
     return;
   // 4-5.
-  const action = asciiLowercase(contentAttr(node, 'popovertargetaction') ?? '');
+  const action = asciiLowercase(contentAttr(node, "popovertargetaction") ?? "");
   const showing = isPopoverShowing(popover);
-  if (action === 'show' && showing) return;
-  if (action === 'hide' && !showing) return;
+  if (action === "show" && showing) return;
+  if (action === "hide" && !showing) return;
   // 6-7.
   if (showing) hidePopover(popover, true, true, false, node);
   else {
@@ -129,25 +129,25 @@ export function targetPopover(node: NodeImpl): NodeImpl | null {
   if (node.ns !== HTML_NS || node.tag !== T.button) return isButton(node) ? popoverTargetElement(node) : null;
   // 2-4.
   if (isActuallyDisabled(node)) return null;
-  const target = attrAssociatedElement(node, 'commandfor');
+  const target = attrAssociatedElement(node, "commandfor");
   if (target === null) return popoverTargetElement(node);
   // 5.
   if (formOwner(node) !== null) {
     if (isSubmitButton(node)) return null;
-    if (buttonTypeAttrState(node) !== 'button') return null;
+    if (buttonTypeAttrState(node) !== "button") return null;
   }
   // 6-9.
   const command = commandState(node);
-  if (command !== 'toggle-popover' && command !== 'hide-popover' && command !== 'show-popover') return null;
+  if (command !== "toggle-popover" && command !== "hide-popover" && command !== "show-popover") return null;
   if (popoverState(target) === P_NONE) return null;
   return target;
 }
 
 /** The button `type` attribute's state: "submit", "reset", "button", or "auto" (missing/invalid). */
 function buttonTypeAttrState(el: NodeImpl): string {
-  const raw = contentAttr(el, 'type');
+  const raw = contentAttr(el, "type");
   const v = raw === null ? null : asciiLowercase(raw);
-  return v === 'submit' || v === 'reset' || v === 'button' ? v : 'auto';
+  return v === "submit" || v === "reset" || v === "button" ? v : "auto";
 }
 
 export interface CommandEventInit {
@@ -168,7 +168,7 @@ export class CommandEvent extends Event {
     super(type, eventInitDict as never);
     const source = eventInitDict?.source ?? null;
     this.#source = source;
-    this.#command = eventInitDict?.command === undefined ? '' : String(eventInitDict.command);
+    this.#command = eventInitDict?.command === undefined ? "" : String(eventInitDict.command);
   }
 
   /** https://html.spec.whatwg.org/#dom-commandevent-source — retargeted against currentTarget. */
@@ -188,12 +188,12 @@ setToStringTag(CommandEvent, 1);
 
 /** https://html.spec.whatwg.org/#determine-if-a-command-is-valid */
 function isValidCommand(command: string, target: NodeImpl): boolean {
-  if (command === '') return false;
-  if (command.startsWith('--')) return true;
+  if (command === "") return false;
+  if (command.startsWith("--")) return true;
   if (target.type !== ELEMENT_NODE || target.ns !== HTML_NS) return false;
-  if (command === 'toggle-popover' || command === 'show-popover' || command === 'hide-popover') return true;
+  if (command === "toggle-popover" || command === "show-popover" || command === "hide-popover") return true;
   // Is valid command steps for <dialog>.
-  if (target.tag === T.dialog) return command === 'close' || command === 'request-close' || command === 'show-modal';
+  if (target.tag === T.dialog) return command === "close" || command === "request-close" || command === "show-modal";
   return false;
 }
 
@@ -225,9 +225,9 @@ export function buttonInvokerActivation(button: NodeImpl, eventTarget: NodeImpl 
   // 1. (Disabled buttons are filtered by the caller too.)
   if (isActuallyDisabled(button)) return;
   // 3.3. A button with a form owner in the Auto state does nothing more.
-  if (formOwner(button) !== null && buttonTypeAttrState(button) === 'auto') return;
+  if (formOwner(button) !== null && buttonTypeAttrState(button) === "auto") return;
   // 4.
-  const target = attrAssociatedElement(button, 'commandfor');
+  const target = attrAssociatedElement(button, "commandfor");
   if (target === null) {
     // 6.
     popoverTargetAttributeActivation(button, eventTarget);
@@ -238,16 +238,16 @@ export function buttonInvokerActivation(button: NodeImpl, eventTarget: NodeImpl 
   if (!isValidCommand(command, target)) return;
   // 5.3-5.4.
   const init = { cancelable: true, command, source: button.node as Element };
-  if (!fireAnEvent('command', target.node as Element, CommandEvent as never, init as never)) return;
+  if (!fireAnEvent("command", target.node as Element, CommandEvent as never, init as never)) return;
   // 5.5-5.6.
-  if ((target.flags & F_CONNECTED) === 0 || command.startsWith('--')) return;
+  if ((target.flags & F_CONNECTED) === 0 || command.startsWith("--")) return;
   // 5.7.
-  if (command === 'hide-popover') {
+  if (command === "hide-popover") {
     if (popoverValid(target, true)) hidePopover(target, true, true, false, button);
-  } else if (command === 'toggle-popover') {
+  } else if (command === "toggle-popover") {
     if (popoverValid(target, false)) showPopover(target, false, button);
     else if (popoverValid(target, true)) hidePopover(target, true, true, false, button);
-  } else if (command === 'show-popover') {
+  } else if (command === "show-popover") {
     if (popoverValid(target, false)) showPopover(target, false, button);
   } else if (target.tag === T.dialog && target.ns === HTML_NS) {
     // 5.8. https://html.spec.whatwg.org/#the-dialog-element:command-steps

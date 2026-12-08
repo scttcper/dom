@@ -2,13 +2,13 @@
 // readers used by internal algorithms, event firing and string utilities. IDL attribute
 // reflection itself uses src/html/reflect.ts.
 
-import type { NodeImpl } from '../../nodes/NodeImpl.ts';
-import { contentAttr, parseNonNegativeInteger } from '../reflect.ts';
-import { Event, setTrusted } from '../../events/Event.ts';
-import { dispatch } from '../../events/dispatch.ts';
-import { setAttribute } from '../../nodes/attributes.ts';
-import type { EventTarget } from '../../events/EventTarget.ts';
-import { $impl } from '../../keys.ts';
+import type { NodeImpl } from "../../nodes/NodeImpl.ts";
+import { contentAttr, parseNonNegativeInteger } from "../reflect.ts";
+import { Event, setTrusted } from "../../events/Event.ts";
+import { dispatch } from "../../events/dispatch.ts";
+import { setAttribute } from "../../nodes/attributes.ts";
+import type { EventTarget } from "../../events/EventTarget.ts";
+import { $impl } from "../../keys.ts";
 
 const INT_MAX = 2147483647;
 
@@ -73,7 +73,7 @@ export function toUnsignedLong(value: unknown): number {
  */
 export function reflectActionURL(impl: NodeImpl, name: string): string {
   const v = contentAttr(impl, name);
-  if (v === null || v === '') return impl.doc.URL;
+  if (v === null || v === "") return impl.doc.URL;
   const url = URL.parse(v, impl.doc.baseURI);
   return url === null ? v : url.href;
 }
@@ -86,7 +86,7 @@ export function isWS(c: number): boolean {
 
 /** https://infra.spec.whatwg.org/#strip-newlines — returns the input when there is nothing to strip. */
 export function stripNewlines(s: string): string {
-  return s.includes('\n') || s.includes('\r') ? s.replace(/[\r\n]/g, '') : s;
+  return s.includes("\n") || s.includes("\r") ? s.replace(/[\r\n]/g, "") : s;
 }
 
 /** https://infra.spec.whatwg.org/#strip-leading-and-trailing-ascii-whitespace */
@@ -100,17 +100,17 @@ export function trimASCII(s: string): string {
 
 /** https://infra.spec.whatwg.org/#strip-and-collapse-ascii-whitespace */
 export function stripAndCollapseWS(s: string): string {
-  return trimASCII(s).replace(/[\t\n\f\r ]+/g, ' ');
+  return trimASCII(s).replace(/[\t\n\f\r ]+/g, " ");
 }
 
 /** https://infra.spec.whatwg.org/#normalize-newlines */
 export function normalizeNewlines(s: string): string {
-  return s.indexOf('\r') === -1 ? s : s.replace(/\r\n?/g, '\n');
+  return s.indexOf("\r") === -1 ? s : s.replace(/\r\n?/g, "\n");
 }
 
 // --- events -------------------------------------------------------------------------------
 
-export { fireEvent } from '../events.ts';
+export { fireEvent } from "../events.ts";
 
 /** Dispatch a UA-constructed event (marked trusted). */
 export function dispatchTrusted(target: EventTarget, event: Event): boolean {

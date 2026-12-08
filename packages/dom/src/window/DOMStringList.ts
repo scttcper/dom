@@ -4,13 +4,13 @@
 // lists are immutable after construction, so the supported indices are plain frozen own
 // properties (no Proxy).
 
-const kConstruct = Symbol('construct');
+const kConstruct = Symbol("construct");
 
 export class DOMStringList {
   readonly #strings: readonly string[];
 
   constructor(token?: symbol, strings: readonly string[] = []) {
-    if (token !== kConstruct) throw new TypeError('Illegal constructor');
+    if (token !== kConstruct) throw new TypeError("Illegal constructor");
     this.#strings = strings;
     for (let i = 0; i < strings.length; i++) {
       Object.defineProperty(this, i, { value: strings[i], writable: false, enumerable: true, configurable: true });
@@ -38,7 +38,7 @@ export class DOMStringList {
   }
 
   get [Symbol.toStringTag](): string {
-    return 'DOMStringList';
+    return "DOMStringList";
   }
 }
 
