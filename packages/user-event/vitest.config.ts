@@ -1,5 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { defineProject } from "vitest/config";
+import { fastForks } from "vitest-pool-fastforks";
 import { ctrlDom } from "@ctrl/dom/vitest";
 
 // Which DOM the ported upstream suite (test/upstream/**) and the React tests run on:
@@ -34,6 +35,7 @@ export default defineProject({
         : [],
   },
   test: {
+    pool: fastForks(),
     name: "@ctrl/dom/user-event",
     include:
       impl === "stock" ? ["test/upstream/**/*.test.{ts,tsx}"] : ["test/**/*.test.{ts,tsx}", "src/**/*.test.{ts,tsx}"],

@@ -14,9 +14,6 @@
 // it (cancelling its pending animation frames, idle callbacks and tasks) and restores every
 // global it replaced. React's IS_REACT_ACT_ENVIRONMENT is left to the testing library.
 
-import { constants as moduleConstants, enableCompileCache } from "node:module";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { constants as vmConstants, createContext, type Context } from "node:vm";
 import type { Environment } from "vitest/runtime";
@@ -29,37 +26,18 @@ let dom: Dom | null = null;
 let internal: Internal | null = null;
 
 /**
- * Imports the DOM on the worker's first setup. Every Vitest worker pays this import
- * (jsdom-startup README: isolated forks start a fresh worker per file), so with `compileCache`
- * Node's on-disk compile cache is enabled first: it keeps V8 code (and stripped TypeScript) for
- * the bundles across workers. Once on, it stays on for every module the worker loads after it,
- * which only pays off for large files: deserializing hundreds of tiny ones (aria-query's roles,
- * stock user-event) is slower than compiling them (comparison/: +6% wall time over 100 files with
- * stock Testing Library, -11% with @ctrl/dom's). Vitest 4 never writes it (COMPILE_CACHE_IMPORT
- * in ./plugin.ts).
+ * Imports the DOM on the worker's first setup. Every Vitest worker pays this import (jsdom-startup
+ * README: isolated forks start a fresh worker per file; vitest-pool-fastforks makes that cheap).
  *
  * A test file's fixed cost has been profiled several times; bench/README.md "Worker startup" has
- * the numbers and what was tried. In short: this import is ~8 ms with the cache, ~16 ms without;
- * setup adds ~13 ms, ~9 ms of it Node loading undici (window/globals.ts, deliberate); a
- * full-mode file then spends more on React (~11 ms) than on all of our Testing Library bundles
- * (~7 ms). Nothing large is left in our own startup code.
+ * the numbers and what was tried. In short: this import is ~16 ms; setup adds ~13 ms, ~9 ms of it
+ * Node loading undici (window/globals.ts, deliberate); a full-mode file then spends more on React
+ * (~11 ms) than on all of our Testing Library bundles (~7 ms). Nothing large is left in our own
+ * startup code.
  */
-async function load(options: Record<string, unknown>): Promise<void> {
+async function load(): Promise<void> {
   if (dom !== null) return;
-  if (compileCache(options)) enableNodeCompileCache();
   [dom, internal] = await Promise.all([import("@ctrl/dom"), import("@ctrl/dom/internal")]);
-}
-
-/**
- * @internal Node's compile cache in its default directory (NODE_COMPILE_CACHE, else
- * `<tmpdir>/node-compile-cache`), or in a per-user `node-compile-cache-<uid>` beside it when Node
- * cannot use that one: GitHub's Ubuntu 26.04 runner images ship a root-owned
- * /tmp/node-compile-cache. The plugin's worker preload takes the same steps (COMPILE_CACHE_IMPORT
- * in ./plugin.ts, which has the details).
- */
-export function enableNodeCompileCache(): void {
-  if (enableCompileCache().status === moduleConstants.compileCacheStatus.FAILED && process.getuid)
-    enableCompileCache(join(tmpdir(), `node-compile-cache-${process.getuid()}`));
 }
 
 export interface CtrlDomEnvironmentOptions extends Omit<WindowOptions, "shareStorageWith"> {
@@ -77,15 +55,6 @@ export interface CtrlDomEnvironmentOptions extends Omit<WindowOptions, "shareSto
    * including matchMedia, ResizeObserver and the `inert` IDL attribute).
    */
   compat?: CompatProfile;
-  /**
-   * Enable Node's on-disk compile cache before importing the DOM (default false; the @ctrl/dom
-   * Vitest plugin turns it on when it routes Testing Library to @ctrl/dom's bundles). It applies to
-   * every module the worker loads afterwards: a win for a few large bundles, a loss for many small
-   * CommonJS files such as stock Testing Library's. The CTRL_DOM_COMPILE_CACHE environment
-   * variable ("0"/"1") overrides it; NODE_COMPILE_CACHE enables it for the whole process
-   * regardless.
-   */
-  compileCache?: boolean;
 }
 
 /** Same default URL as Vitest's jsdom and happy-dom environments. */
@@ -100,15 +69,8 @@ function ownOptions(options: Record<string, unknown> | undefined): CtrlDomEnviro
 }
 
 function windowOptions(options: Record<string, unknown>): WindowOptions {
-  const { timeSkip: _timeSkip, compileCache: _compileCache, ...rest } = ownOptions(options);
+  const { timeSkip: _timeSkip, ...rest } = ownOptions(options);
   return { ...rest, compat: rest.compat ?? "jsdom-30", url: rest.url ?? DEFAULT_URL };
-}
-
-function compileCache(options: Record<string, unknown>): boolean {
-  const env = process.env.CTRL_DOM_COMPILE_CACHE;
-  if (env === "1") return true;
-  if (env === "0") return false;
-  return ownOptions(options).compileCache === true;
 }
 
 // Host globals a fresh vm context needs (the window itself supplies the DOM).
@@ -154,7 +116,7 @@ const environment: Environment = {
   prewarmModules: false,
 
   async setup(global, options) {
-    await load(options);
+    await load();
     const { createWindow, installGlobals } = dom!;
     const {
       DOM_MODULES,
@@ -195,7 +157,7 @@ const environment: Environment = {
   },
 
   async setupVM(options) {
-    await load(options);
+    await load();
     const { createWindow, installGlobals } = dom!;
     const {
       bridgeErrorRealms,

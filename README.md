@@ -102,6 +102,9 @@ matters most for component tests:
   (`Duration … environment, import, tests`) and has a guide to
   [profiling](https://vitest.dev/guide/profiling-test-performance). For short component tests it
   is usually starting a worker for every file, not the tests.
+- **[vitest-pool-fastforks](https://github.com/magurotuna/vitest-pool-fastforks).** It keeps the
+  `forks` pool's isolation per file but reuses the worker processes. On Base UI's suite it cuts
+  @ctrl/dom from 24.1 s to 15.3 s ([baseui-benchmark](https://github.com/scttcper/baseui-benchmark)).
 - **[Pool](https://vitest.dev/guide/improving-performance#pool).** With many test files this is
   the setting that matters. `pool: "vmThreads"` reuses workers and gives each file a fresh
   context: 1,000 short React test files went from 18.9 s to 4.2 s on an Apple M4 Max (13 workers).

@@ -37,7 +37,7 @@ Other flags:
 - `--latest`: upstream `main` instead of the pin.
 - `--checkout PATH`: use another upstream checkout (default `checkout/`).
 - `--shims dom,react`: ctrl-dom-full with a subset of our Testing Library packages, for bisecting:
-  `ctrlDom({ testingLibrary: false, compileCache: true })` plus aliases for those packages only.
+  `ctrlDom({ testingLibrary: false })` plus aliases for those packages only.
 - `--no-build`: install what `release/` already holds instead of running `pnpm build`.
 - `--upstream-retry`: keep upstream's `retry: 1`.
 - `--no-report`: skip writing `results/<date>-<preset>.md`.
@@ -71,9 +71,7 @@ Upstream is on Vitest 4.1, below the plugin's `vitest >=5` peer range, and `ctrl
 support Vitest 4. The generated config keeps a small `vitest4(...)` wrapper that passes Vitest 4's
 `experimental_defineCacheKeyGenerator` to `configureVitest` under the Vitest 5 name
 `defineCacheKeyGenerator` (a no-op on Vitest 5). Without it the run stops at startup
-(`t is not a function`). Nothing else is adapted. ctrl-dom-full still enables the compile cache,
-which Vitest 4 never writes because it SIGTERMs its forks before Node flushes it (bench/README.md
-"Worker startup").
+(`t is not a function`). Nothing else is adapted.
 
 ### Defaults and retry
 

@@ -20,7 +20,7 @@ const now = () => Number(process.hrtime.bigint()) / 1e6;
 
 const t0 = now();
 const environment = await contender.loadEnvironment();
-const { teardown } = await environment.setup(globalThis as never, contender.environmentOptions ?? {});
+const { teardown } = await environment.setup(globalThis as never, {});
 const t1 = now();
 
 const React = await import("react");

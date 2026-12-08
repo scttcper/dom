@@ -361,14 +361,14 @@ appendFileSync(${JSON.stringify(join(modeOut, "environments.jsonl"))}, JSON.stri
 
   const ctrlDom = mode !== "jsdom";
   const full = mode === "ctrl-dom-full";
-  // ctrl-dom-full with every shim is plain `ctrlDom()`. A --shims subset keeps the whole stack's
-  // environment options (compile cache) and aliases only the named packages.
+  // ctrl-dom-full with every shim is plain `ctrlDom()`. A --shims subset aliases only the named
+  // packages.
   const plugin = !ctrlDom
     ? ""
     : full && allShims
       ? "ctrlDom()"
       : full
-        ? "ctrlDom({ testingLibrary: false, compileCache: true })"
+        ? "ctrlDom({ testingLibrary: false })"
         : "ctrlDom({ testingLibrary: false })";
   const resolutions = join(modeOut, "resolutions.jsonl");
   const config = join(harness, `${mode}.config.mts`);
@@ -708,7 +708,7 @@ if (values.report) {
     `- node ${process.version}, workers ${workers}, upstream versions: ${Object.entries(versions)
       .map(([k, v]) => `${k}@${v}`)
       .join(", ")}`,
-    `- @ctrl/dom: the published package, installed in the checkout (${releaseInfo ?? "not used"}); ctrl-dom: \`ctrlDom({ testingLibrary: false })\`; ctrl-dom-full: ${allShims ? "`ctrlDom()`" : `\`ctrlDom({ testingLibrary: false, compileCache: true })\` + aliases for ${[...shimSet].map((x) => `@testing-library/${x}`).join(", ")}`} (default options, default userAgent)`,
+    `- @ctrl/dom: the published package, installed in the checkout (${releaseInfo ?? "not used"}); ctrl-dom: \`ctrlDom({ testingLibrary: false })\`; ctrl-dom-full: ${allShims ? "`ctrlDom()`" : `\`ctrlDom({ testingLibrary: false })\` + aliases for ${[...shimSet].map((x) => `@testing-library/${x}`).join(", ")}`} (default options, default userAgent)`,
     `- measurement: ${rounds} round(s), modes interleaved; wall/peak RSS are ${rounds > 1 ? "medians (wall range in parentheses)" : "single samples"}; ${workers} workers in every mode`,
     `- retry: ${values["upstream-retry"] ? "upstream (1)" : "0 (upstream's retry: 1 overridden in every mode)"}`,
     `- guards: ${guardFailures.length ? "**FAILED** — " + guardFailures.join("; ") : "one React id per mode, the installed @ctrl/dom with a single instance (probe), nothing loaded from this workspace, ctrl-dom-full loads no stock Testing Library — all OK"}`,

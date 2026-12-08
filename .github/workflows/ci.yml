@@ -28,14 +28,12 @@ jobs:
           node-version: 26
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # Vitest's transformed modules (fsModuleCache) and Node's compile cache, saved by the first
-      # passing run with this lockfile and Node: entries are checked against file contents, so a
-      # stale one only misses. Without them every run transforms and compiles everything again.
+      # Vitest's transformed modules (fsModuleCache), saved by the first passing run with this
+      # lockfile and Node: entries are checked against file contents, so a stale one only misses.
+      # Without it every run transforms everything again.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: |
-            node_modules/.vitest-cache
-            ${{ runner.temp }}/node-compile-cache
+          path: node_modules/.vitest-cache
           key: test-${{ runner.os }}-${{ runner.arch }}-node${{ steps.node.outputs.node-version }}-${{ hashFiles('pnpm-lock.yaml') }}
       - run: pnpm typecheck
       - run: pnpm lint
@@ -43,8 +41,6 @@ jobs:
       - run: pnpm knip
       - run: pnpm fmt:check
       - run: pnpm test
-        env:
-          NODE_COMPILE_CACHE: ${{ runner.temp }}/node-compile-cache
       # Builds every package and assembles release/ (scripts/release.ts), then installs the three
       # tarballs into a fresh project and runs every documented setup against them.
       - run: pnpm build

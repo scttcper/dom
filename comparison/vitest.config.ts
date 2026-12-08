@@ -23,7 +23,6 @@ export default defineConfig({
         include: [],
         benchmark: { include: ["benches/*.bench.{ts,tsx}"] },
         environment: c.environment,
-        environmentOptions: c.environmentOptions ?? {},
         provide: { contender: c.id, sameDomAs: c.sameDomAs ?? null },
         execArgv: (c.preload ?? []).flatMap((p) => ["--import", p]),
         env: c.env,

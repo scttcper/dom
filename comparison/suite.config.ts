@@ -17,22 +17,13 @@ export default defineConfig({
   test: {
     projects: selectContenders(process.env.COMPARE_CONTENDERS).map((c) => ({
       resolve: { alias: c.alias ?? [] },
-      plugins: c.configureVitest
-        ? [
-            {
-              name: `compare:${c.id}`,
-              configureVitest: async ({ project }: { project: unknown }) => void (await c.configureVitest!(project)),
-            },
-          ]
-        : [],
       test: {
         name: c.id,
         root,
         include: [".generated/*.test.tsx"],
         environment: c.environment,
-        environmentOptions: c.environmentOptions ?? {},
         setupFiles: ["./lib/suite-setup.ts"],
-        execArgv: [...(c.preload ?? []).flatMap((p) => ["--import", p]), ...(c.execArgv ?? []), ...extraExecArgv],
+        execArgv: [...(c.preload ?? []).flatMap((p) => ["--import", p]), ...extraExecArgv],
         env: c.env,
         server: { deps: { external: c.external ?? [] } },
       },

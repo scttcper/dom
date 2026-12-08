@@ -16,20 +16,12 @@ export interface Contender {
    * environment module. Used by the Vitest bench and suite projects as `test.environment`.
    */
   environment: string;
-  environmentOptions?: Record<string, unknown>;
   /** Vite aliases for its test files (e.g. stock `@testing-library/*` routed to another implementation). */
   alias?: Array<{ find: string | RegExp; replacement: string }>;
   /** `--import` preloads for its Vitest workers and cold-start processes. */
   preload?: string[];
-  /** Other Node flags for its Vitest workers and cold-start processes (after the preloads). */
-  execArgv?: string[];
   /** Environment variables for its Vitest workers and cold-start processes. */
   env?: Record<string, string>;
-  /**
-   * For the Vitest suite: called from a plugin's `configureVitest` with the project, to do what
-   * the contender's own Vitest plugin does there (ctrlDom()'s warm workers).
-   */
-  configureVitest?: (project: unknown) => Promise<unknown> | unknown;
   /** Modules to load natively in Vitest (`server.deps.external`), as an installed package would be. */
   external?: RegExp[];
   /** For the cold-start runner: the environment object Vitest would load (import included). */

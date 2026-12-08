@@ -5,16 +5,13 @@
 // run.ts copies this file into the checkout's `.ctrl-dom-harness/` and points `test.environment`
 // at the copy, so `@ctrl/dom/vitest-environment` below resolves to the published package installed
 // in the checkout, never this workspace's sources. It runs that environment with the options the
-// plugin passes (`environmentOptions["ctrl-dom"]`: url, userAgent, compile cache), so the window,
+// plugin passes (`environmentOptions["ctrl-dom"]`: url, userAgent), so the window,
 // the virtual clock and error forwarding are what users get, and adds only:
 //
 //   - the `--triage` shims (`environmentOptions["ctrl-dom-downstream"].triage`);
 //   - a CPU profile per worker (CTRL_DOM_DOWNSTREAM_PROFILE=dir);
 //   - `globalThis.__ctrlDomDownstream`, so the runner's identity probe can check that the test realm
 //     runs on the window this environment created, and record which triage shims patched anything.
-//
-// The plugin sets up its warm workers only for its own environment, so they are off under this
-// one: the opt-ins are diagnostics, not the configuration the results describe.
 
 import { writeFileSync } from "node:fs";
 import { Session } from "node:inspector/promises";

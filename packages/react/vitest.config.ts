@@ -1,4 +1,5 @@
 import { defineProject } from "vitest/config";
+import { fastForks } from "vitest-pool-fastforks";
 import { ctrlDom } from "@ctrl/dom/vitest";
 
 // The ported suites run on @ctrl/dom (@ctrl/dom/vitest-environment) with @ctrl/dom/jest-dom matchers.
@@ -6,6 +7,7 @@ import { ctrlDom } from "@ctrl/dom/vitest";
 export default defineProject({
   plugins: [ctrlDom({ testingLibrary: false })],
   test: {
+    pool: fastForks(),
     name: "@ctrl/dom/react",
     include: ["test/**/*.test.{ts,tsx}", "src/**/*.test.{ts,tsx}"],
     globals: true,

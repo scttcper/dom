@@ -144,7 +144,7 @@ const timeoutMs = Number(flags.timeout) * 1000;
  * is importing several hundred modules, and reading them from the cache takes about a quarter off
  * the process (390 → 300 ms for a DOM row) without touching what is timed. The first sample of a
  * row fills the cache on both sides. Startup rows time those imports, so they run with the cache
- * disabled (the environment would otherwise turn it on under CTRL_DOM_COMPILE_CACHE).
+ * disabled.
  */
 const compileCache = mkdtempSync(join(tmpdir(), "ctrl-dom-bench-"));
 process.on("exit", () => rmSync(compileCache, { recursive: true, force: true }));

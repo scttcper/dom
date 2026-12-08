@@ -1,4 +1,5 @@
 import { defineProject } from "vitest/config";
+import { fastForks } from "vitest-pool-fastforks";
 import { ctrlDom } from "@ctrl/dom/vitest";
 
 // Layout-lite integration (docs/layout.md): React virtualizers and positioning code on @ctrl/dom
@@ -8,6 +9,7 @@ export default defineProject({
   plugins: [ctrlDom({ testingLibrary: false })],
   resolve: { dedupe: ["react", "react-dom"] },
   test: {
+    pool: fastForks(),
     // One @ctrl/dom module instance for the environment and the tests (see vitest.react-ctrl-dom.config.ts).
     server: { deps: { external: [/\/packages\/(dom|vitest-environment)\/src\//] } },
     name: "compat:layout",

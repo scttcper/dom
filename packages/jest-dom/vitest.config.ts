@@ -1,4 +1,5 @@
 import { defineProject } from "vitest/config";
+import { fastForks } from "vitest-pool-fastforks";
 import { ctrlDom } from "@ctrl/dom/vitest";
 
 // Two independent switches:
@@ -13,6 +14,7 @@ const stack = process.env.CTRL_DOM_STACK ?? "ctrl-dom";
 export default defineProject({
   plugins: [ctrlDom({ testingLibrary: false })],
   test: {
+    pool: fastForks(),
     name: "@ctrl/dom/jest-dom",
     include: ["test/**/*.test.{js,ts,tsx}", "src/**/*.test.{ts,tsx}"],
     // The query matchers run @ctrl/dom/testing-library, which only works on @ctrl/dom nodes.

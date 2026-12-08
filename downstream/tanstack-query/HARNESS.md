@@ -43,7 +43,7 @@ node downstream/track.ts --suites tanstack-query           # compare the latest 
 | `--latest` | upstream `main` instead of the pinned commit |
 | `--install` | run upstream's frozen install |
 | `--checkout PATH` | upstream checkout location (default `checkout/`) |
-| `--shims react,dom,user-event,jest-dom` | ctrl-dom-full with a subset: `ctrlDom({ testingLibrary: false, compileCache: true })` plus aliases for the named packages only |
+| `--shims react,dom,user-event,jest-dom` | ctrl-dom-full with a subset: `ctrlDom({ testingLibrary: false })` plus aliases for the named packages only |
 | `--no-build` | install what `release/` already holds instead of running `pnpm build` |
 | `--no-report` | skip `results/<date>-<preset>.md` |
 
@@ -80,8 +80,6 @@ The tests themselves are fast, so per-file loading decides the wall time.
 
 - Every mode loads jsdom: `@testing-library/react-render-stream`, which react-query's
   `test-setup.ts` imports in every file, imports its own jsdom statically.
-- `ctrlDom()` turns on Node's compile cache only with our Testing Library. With stock Testing
-  Library it measured slower with the cache than without, so the plugin leaves it off there.
 
 ## Guards (every run; any failure makes the exit code 1)
 
