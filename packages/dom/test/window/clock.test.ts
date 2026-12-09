@@ -1190,14 +1190,18 @@ describe("Date called as a function returns ToDateString(now), cached per second
     expect(formats.count).toBe(1);
   });
 
-  test("installing the clock constructs no Date with a finite time value (the process's first one sets up V8's date cache and ICU's time zone); the first Date() call still returns the native string", () => {
+  test("installing the clock constructs no Date with a finite time value (the process's first one has ICU detect the host time zone); the first Date() call still returns the native string", () => {
     const times: number[] = [];
-    class RecordingDate extends Date {
-      constructor(value: number) {
-        super(value);
-        times.push(this.getTime());
-      }
-    }
+    // A construct trap rather than a subclass, so every construction is recorded with its exact
+    // arguments (a one-parameter subclass constructor would turn `new NativeDate()` into an invalid
+    // `new Date(undefined)`).
+    const RecordingDate = new Proxy(Date, {
+      construct(target, args, newTarget) {
+        const date = Reflect.construct(target, args, newTarget) as Date;
+        times.push(date.getTime());
+        return date;
+      },
+    });
     const clock = new FrozenClock({ skip: true });
     clock.epochOffset = 1_700_000_000_250;
     const global = { Date: RecordingDate, performance } as unknown as G & Record<PropertyKey, unknown>;
