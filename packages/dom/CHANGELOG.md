@@ -1,0 +1,14 @@
+# Changelog
+
+## [0.4.12](https://github.com/scttcper/dom/compare/@ctrl/dom@0.4.11...@ctrl/dom@0.4.12) (2026-12-09)
+
+
+### Bug Fixes
+
+* **dom:** Retain ownObjectCreateMaps objects against minifier DCE ([aa9a13f](https://github.com/scttcper/dom/commit/aa9a13fe997fe469a030e0afa6bdb006ae7f186d))
+* **user-event:** Sync the port with upstream 14.6.14 ([d63526b](https://github.com/scttcper/dom/commit/d63526b6dec1307a469704b75f19d8b8021f0382))
+
+
+### Performance
+
+* **dom:** Trim per-file startup costs found in downstream profiles ([#44](https://github.com/scttcper/dom/issues/44)) ([6bc9a3e](https://github.com/scttcper/dom/commit/6bc9a3e7a3151b906cfc6ade9fb5ea31ec40457d))
