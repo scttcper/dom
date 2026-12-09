@@ -1,0 +1,20 @@
+# Changelog
+
+## [0.1.11](https://github.com/scttcper/dom/compare/@ctrl/sentry-tests@0.1.10...@ctrl/sentry-tests@0.1.11) (2026-12-09)
+
+
+### Bug Fixes
+
+* **dom:** Retain ownObjectCreateMaps objects against minifier DCE ([aa9a13f](https://github.com/scttcper/dom/commit/aa9a13fe997fe469a030e0afa6bdb006ae7f186d))
+
+
+### Performance
+
+* **vitest-environment:** Drop worker hacks, recommend vitest-pool-fastforks ([#36](https://github.com/scttcper/dom/issues/36)) ([f255da0](https://github.com/scttcper/dom/commit/f255da01ca78f7bee3e0952bd3c353bb7bf0dbe4))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * devDependencies
+    * @ctrl/dom bumped to 0.4.12
