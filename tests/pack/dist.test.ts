@@ -61,6 +61,19 @@ test("every exported interface object is the window's (https://webidl.spec.whatw
   assert.deepEqual(different, []);
 });
 
+// Not on the window, so the test above skips them; installGlobals reads them from the same object.
+for (const name of NOT_ON_WINDOW) {
+  test(`installGlobals exposes the exported ${name} under compat "modern"`, () => {
+    const window = dom.createWindow({ compat: "modern" });
+    const target: Record<string, unknown> = {};
+    const uninstall = dom.installGlobals(window, target);
+    const exposed = target[name];
+    uninstall();
+    window.close();
+    assert.equal(exposed, (dom as unknown as Record<string, unknown>)[name]);
+  });
+}
+
 test("every exported interface's prototype has its own name as class string (https://webidl.spec.whatwg.org/#dfn-class-string)", () => {
   // Aliases (SVGRect, WebKitCSSMatrix) and legacy factories (Audio, Image) name another interface.
   const classes = interfaceObjects.filter(
