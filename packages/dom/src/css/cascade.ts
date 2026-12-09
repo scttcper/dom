@@ -2082,10 +2082,14 @@ function uaDirection(el: NodeImpl): string {
   return "ltr";
 }
 
-/** https://drafts.csswg.org/css-variables-2/#invalid-at-computed-value-time for `display`. */
+/**
+ * https://drafts.csswg.org/css-variables-2/#invalid-at-computed-value-time for `display`. A valid
+ * result comes back normalized like a declared value, so `NONE` reads as `none`
+ * (https://drafts.csswg.org/css-values-4/#keywords) and `inline flex` as `inline-flex`.
+ */
 function substituteDisplay(rec: StyleRecord, v: string): string {
   const r = substitute(v, (n) => customPropValue(rec, n));
-  return r === null || normalizeLonghand("display", r) === null ? "unset" : r.trim();
+  return (r === null ? null : normalizeLonghand("display", r)) ?? "unset";
 }
 
 function computeDisplay(rec: StyleRecord): string {
@@ -2353,10 +2357,28 @@ function bucketsSingleMatch(buckets: RuleBuckets, el: NodeImpl): IndexedRule | n
   return hit;
 }
 
+/**
+ * The style attribute leaves `el`'s own display to the UA and author rules: `el` has none, or it
+ * declares neither `display` nor `all` (https://drafts.csswg.org/css-cascade-5/#all-shorthand).
+ * Nothing else in it reaches display:
+ * - a custom property only through a `display: var()` rule, and the display buckets hold those
+ *   (cssom.ts displayValueMayBeNone keeps every non-keyword value; the single-match answer in
+ *   computedDisplay takes keywords only), so one that may match still takes the full cascade
+ *   (https://drafts.csswg.org/css-variables-2/#using-variables);
+ * - importance: without an inline display declaration an author `!important` rule has nothing to
+ *   beat (https://drafts.csswg.org/css-cascade-5/#cascade-origin);
+ * - `position` and `float`: display is not blockified for them (docs/deviations.md).
+ * So positioned popups, CSS-variable props and virtualized rows take the shortcuts below instead
+ * of building a style record on every focus(), checkVisibility() and Testing Library query.
+ */
+function inlineLeavesDisplay(el: NodeImpl): boolean {
+  return (el.flags & F_HAS_STYLE_ATTR) === 0 || !inlineDeclares(el, "display");
+}
+
 /** Computed `display` of the element (own value, not ancestors). */
 export function computedDisplay(el: NodeImpl): string {
   if (plain(el)) return uaDisplay(el);
-  if ((el.flags & F_HAS_STYLE_ATTR) === 0) {
+  if (inlineLeavesDisplay(el)) {
     const idx = mainRuleIndex(el);
     if (idx !== undefined) {
       if (idx === null || idx.displayBuckets === null) return uaDisplay(el);
@@ -2405,7 +2427,7 @@ function inlineDeclares(el: NodeImpl, prop: string): boolean {
 
 /** https://drafts.csswg.org/css-display-3/#valdef-display-none — own computed display is none. */
 export function isDisplayNone(el: NodeImpl): boolean {
-  if ((el.flags & F_HAS_STYLE_ATTR) === 0) {
+  if (inlineLeavesDisplay(el)) {
     const idx = mainRuleIndex(el);
     if (idx !== undefined) {
       if (idx === null) return uaDisplay(el) === "none";
@@ -2422,6 +2444,20 @@ export function isDisplayNone(el: NodeImpl): boolean {
     }
   }
   return computeDisplay(styleRecord(el)) === "none";
+}
+
+/**
+ * https://drafts.csswg.org/css-contain-2/#content-visibility — own computed `content-visibility`
+ * is `hidden` (checkVisibility step 2 asks it of every ancestor). It is not inherited and UA_CSS
+ * does not set it, so with no sheet only the style attribute can, by declaring it or `all`.
+ * With a sheet every element still takes the full cascade: no rule index summary says whether a
+ * rule declares it. HTML's UA sheet does set it for `[hidden=until-found]`
+ * (https://html.spec.whatwg.org/#hidden-elements); neither this shortcut nor the full cascade
+ * applies that rule yet, so adding it means teaching both.
+ */
+export function isContentVisibilityHidden(el: NodeImpl): boolean {
+  if (mainRuleIndex(el) === null && !inlineDeclares(el, "content-visibility")) return false;
+  return computedValueCanonical(el, "content-visibility") === "hidden";
 }
 
 /** boxFacts bits: own computed display is none; own computed position is not static. */

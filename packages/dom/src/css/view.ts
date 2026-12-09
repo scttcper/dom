@@ -25,6 +25,7 @@ import {
   computedValue,
   computedVisibility,
   inheritanceParent,
+  isContentVisibilityHidden,
   isDisplayNone,
   sheetsApplyTo,
 } from "./cascade.ts";
@@ -65,7 +66,7 @@ export function checkVisibility(el: NodeImpl, options?: CheckVisibilityOptions |
   if (computedValue(el, "display") === "contents") return false;
   // Step 2: an ancestor skips its contents (content-visibility: hidden).
   for (let n = inheritanceParent(el); n !== null; n = inheritanceParent(n)) {
-    if (computedValue(n, "content-visibility") === "hidden") return false;
+    if (isContentVisibilityHidden(n)) return false;
   }
   const o = options ?? {};
   // Step 3: opacity 0 on the element or an ancestor.
