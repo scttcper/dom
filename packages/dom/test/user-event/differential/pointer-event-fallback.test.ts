@@ -67,6 +67,22 @@ const MEMBERS = [
   'getCoalescedEvents', 'getPredictedEvents',
 ]
 
+// mouse* and dblclick are MouseEvents, which every profile has: user-event builds them with
+// @ctrl/dom's MouseEvent, whose pageX/pageY/offsetX/offsetY read clientX/clientY when `coords`
+// leaves them out, where upstream's own getters read 0 (docs/deviations.md). Still compared for
+// the events built from a test's MouseEvent subclass, which take upstream's path.
+const LAYOUT_MEMBERS = new Set(['pageX', 'pageY', 'offsetX', 'offsetY'])
+// oxfmt-ignore
+const MOUSE_EVENT_TYPES = new Set([
+  'mouseover', 'mouseenter', 'mousedown', 'mousemove', 'mouseup', 'mouseout', 'mouseleave', 'dblclick',
+])
+const NATIVE_MOUSE_EVENT_MEMBERS = MEMBERS.filter(m => !LAYOUT_MEMBERS.has(m))
+
+type MembersOf = (type: string) => readonly string[]
+const allMembers: MembersOf = () => MEMBERS
+const withoutNativeMouseEventLayout: MembersOf = type =>
+  MOUSE_EVENT_TYPES.has(type) ? NATIVE_MOUSE_EVENT_MEMBERS : MEMBERS
+
 // oxfmt-ignore
 const MODIFIER_KEYS = [
   'Alt', 'AltGraph', 'CapsLock', 'Control', 'Fn', 'FnLock', 'Hyper', 'Meta', 'NumLock',
@@ -83,14 +99,14 @@ function describeValue(value: unknown, window: Win): unknown {
   return String(value)
 }
 
-function snapshot(event: Event, window: Win) {
+function snapshot(event: Event, window: Win, membersOf: MembersOf) {
   const e = event as unknown as Record<string, unknown> & MouseEvent
   const out: Record<string, unknown> = {
     constructor: e.constructor.name,
     instanceOfMouseEvent: e instanceof window.MouseEvent,
     toStringTag: Object.prototype.toString.call(e),
   }
-  for (const key of MEMBERS) out[key] = describeValue(e[key], window)
+  for (const key of membersOf(e.type)) out[key] = describeValue(e[key], window)
   out.modifierState = MODIFIER_KEYS.filter(k => e.getModifierState(k))
   return out
 }
@@ -141,6 +157,7 @@ async function runScenario(
   userEvent: AnyUserEvent,
   makeEnv: () => Env,
   s: Scenario,
+  membersOf: MembersOf,
 ) {
   const env = makeEnv()
   try {
@@ -151,14 +168,14 @@ async function runScenario(
         type,
         e => {
           events.push(e)
-          during.push(snapshot(e, env.window))
+          during.push(snapshot(e, env.window, membersOf))
         },
         {capture: true},
       )
     }
     const user = userEvent.setup({document: env.document} as never)
     await s.run(user, env.document, env.window)
-    const after = events.map(e => snapshot(e, env.window))
+    const after = events.map(e => snapshot(e, env.window, membersOf))
     return {during, after}
   } finally {
     env.close()
@@ -166,6 +183,89 @@ async function runScenario(
 }
 
 const $ = (document: Document, id: string) => document.getElementById(id)!
+
+const withoutPointerEvent: Scenario[] = [
+  {name: 'click', run: (user, d) => user.click($(d, 'a'))},
+  {name: 'double click', run: (user, d) => user.dblClick($(d, 'a'))},
+  {
+    name: 'click while Shift, Control, Alt, Meta and CapsLock are active',
+    run: async (user, d) => {
+      await user.keyboard('{Shift>}{Control>}{Alt>}{Meta>}{CapsLock}')
+      await user.click($(d, 'a'))
+    },
+  },
+  {
+    name: 'right click (contextmenu)',
+    run: (user, d) => user.pointer({keys: '[MouseRight]', target: $(d, 'a')}),
+  },
+  {
+    name: 'middle click (auxclick)',
+    run: (user, d) => user.pointer({keys: '[MouseMiddle]', target: $(d, 'a')}),
+  },
+  {
+    name: 'press, move to another element, release',
+    run: (user, d) =>
+      user.pointer([
+        {keys: '[MouseLeft>]', target: $(d, 'a')},
+        {target: $(d, 'b')},
+        {keys: '[/MouseLeft]'},
+      ]),
+  },
+  {
+    name: 'press and release with two buttons held',
+    run: (user, d) =>
+      user.pointer([
+        {keys: '[MouseLeft>][MouseRight>]', target: $(d, 'a')},
+        {keys: '[/MouseRight][/MouseLeft]'},
+      ]),
+  },
+  {
+    name: 'explicit coordinates, with and without the layout-dependent ones',
+    run: (user, d) =>
+      user.pointer([
+        {
+          target: $(d, 'a'),
+          coords: {
+            clientX: 10,
+            clientY: 20,
+            pageX: 30,
+            pageY: 40,
+            offsetX: 5,
+            offsetY: 6,
+            screenX: 70,
+            screenY: 80,
+          },
+        },
+        {keys: '[MouseLeft]', target: $(d, 'a'), coords: {x: 11, y: 21}},
+        {target: $(d, 'b'), coords: {clientX: 3}},
+      ]),
+  },
+  {
+    name: 'touch press, move and release',
+    run: (user, d) =>
+      user.pointer([
+        {keys: '[TouchA>]', target: $(d, 'a')},
+        {pointerName: 'TouchA', target: $(d, 'b'), coords: {clientX: 4}},
+        {keys: '[/TouchA]', target: $(d, 'b')},
+      ]),
+  },
+  {
+    name: 'multi-touch: the second touch is not primary',
+    run: (user, d) =>
+      user.pointer([
+        {keys: '[TouchA>]', target: $(d, 'a')},
+        {keys: '[TouchB>]', target: $(d, 'b')},
+        {keys: '[/TouchB][/TouchA]'},
+      ]),
+  },
+  {
+    name: 'hover and unhover',
+    run: async (user, d) => {
+      await user.hover($(d, 'b'))
+      await user.unhover($(d, 'b'))
+    },
+  },
+]
 
 // Copied from React Aria (Apache-2.0):
 // https://github.com/adobe/react-spectrum/blob/main/packages/@react-aria/test-utils/src/testSetup.ts
@@ -282,15 +382,43 @@ const withInstalledClasses: Scenario[] = [
   },
 ]
 
-describe('MouseEvent and PointerEvent interfaces replaced by a test — https://w3c.github.io/uievents/#interface-mouseevent', () => {
-  test.each(withInstalledClasses)(
-    "uses the window's classes at each event and keeps each retained event's values, like upstream on jsdom 26: $name",
+describe('PointerEvent interface missing from the window — https://w3c.github.io/pointerevents/#pointerevent-interface', () => {
+  test.each(withoutPointerEvent)(
+    'same Event, UIEvent, MouseEvent and PointerEvent members as upstream on jsdom 26: $name',
     async s => {
-      const expected = await runScenario(stockUserEvent, jsdom26Env, s)
+      const expected = await runScenario(
+        stockUserEvent,
+        jsdom26Env,
+        s,
+        withoutNativeMouseEventLayout,
+      )
       const actual = await runScenario(
         ctrlDomUserEvent as unknown as AnyUserEvent,
         ctrlDomJsdom26Env,
         s,
+        withoutNativeMouseEventLayout,
+      )
+      expect(expected.during.map(e => e.constructor)).toContain('PointerEvent')
+      expect(actual).toEqual(expected)
+    },
+  )
+})
+
+describe('MouseEvent and PointerEvent interfaces replaced by a test — https://w3c.github.io/uievents/#interface-mouseevent', () => {
+  test.each(withInstalledClasses)(
+    "uses the window's classes at each event and keeps each retained event's values, like upstream on jsdom 26: $name",
+    async s => {
+      const expected = await runScenario(
+        stockUserEvent,
+        jsdom26Env,
+        s,
+        allMembers,
+      )
+      const actual = await runScenario(
+        ctrlDomUserEvent as unknown as AnyUserEvent,
+        ctrlDomJsdom26Env,
+        s,
+        allMembers,
       )
       expect(expected.after.length).toBeGreaterThan(0)
       expect(actual.after).toEqual(expected.after)

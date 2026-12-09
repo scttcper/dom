@@ -129,20 +129,35 @@ export function createEvent<K extends EventType>(
     EventType
   ]
 
-  // A missing interface (PointerEvent under @ctrl/dom-jest-environment's jsdom 26 parity) or a
-  // test's subclass takes upstream's path below: a fallback's native superclass constructor would
-  // drop the members only the initializers set (pointerType, width, ...), and a subclass that
-  // keeps its init (React Aria's FakePointerEvent reads `this._init`) must not get one of the
-  // init dictionaries createNativeEvent reuses.
-  if (impl !== null && Ctor != null && isNativeInit(EventType, Ctor)) {
-    return createNativeEvent(
-      Ctor,
-      EventType,
-      type,
-      defaultInit,
-      init,
-      modifiers,
-    ) as FixedDocumentEventMap[K]
+  // Other missing interfaces and a test's subclasses take upstream's path below: a fallback's
+  // native superclass constructor would drop the members only the initializers set (pointerType,
+  // width, ...), and a subclass that keeps its init (React Aria's FakePointerEvent reads
+  // `this._init`) must not get one of the init dictionaries createNativeEvent reuses.
+  if (impl !== null) {
+    if (Ctor != null && isNativeInit(EventType, Ctor)) {
+      return createNativeEvent(
+        Ctor,
+        EventType,
+        type,
+        defaultInit,
+        init,
+        modifiers,
+      ) as FixedDocumentEventMap[K]
+    }
+    // No PointerEvent next to @ctrl/dom's MouseEvent: @ctrl/dom-jest-environment's jsdom 26 parity.
+    if (
+      Ctor == null &&
+      EventType === 'PointerEvent' &&
+      (window as unknown as {MouseEvent: unknown}).MouseEvent ===
+        NativeMouseEvent
+    ) {
+      return createFallbackPointerEvent(
+        type,
+        defaultInit,
+        init,
+        modifiers,
+      ) as FixedDocumentEventMap[K]
+    }
   }
 
   if (modifiers !== undefined) {
@@ -177,7 +192,8 @@ export function createEvent<K extends EventType>(
  *   `key` or `code` is the string "undefined" (upstream uses `String(value)`).
  * - `x`/`y` are aliases of `clientX`/`clientY` (natively so); the layout-dependent
  *   `offsetX/offsetY/pageX/pageY` (not part of MouseEventInit) are set as own properties when
- *   given, exactly like upstream; otherwise they keep the native values (0 without layout).
+ *   given, exactly like upstream; otherwise they keep the native values, `clientX`/`clientY`
+ *   without scrolling or layout, where upstream's read 0 (docs/deviations.md).
  *
  * TODO(user-event): re-verify against the events agent's final constructors (charCode on
  * KeyboardEventInit, modifier* members on EventModifierInit, clipboardData on ClipboardEventInit).
@@ -532,6 +548,27 @@ const POINTER_DICT = {
   predictedEvents: undefined as unknown,
 }
 
+// FallbackPointerEvent's: the MouseEventInit members for its native constructor, then the members
+// upstream's initPointerEvent and initMouseEvent read beyond those, as given (the class applies
+// upstream's defaults and coercions).
+const FALLBACK_POINTER_DICT = {
+  ...MOUSE_DICT,
+  pointerId: undefined as unknown,
+  width: undefined as unknown,
+  height: undefined as unknown,
+  pressure: undefined as unknown,
+  tangentialPressure: undefined as unknown,
+  tiltX: undefined as unknown,
+  tiltY: undefined as unknown,
+  twist: undefined as unknown,
+  pointerType: undefined as unknown,
+  isPrimary: undefined as unknown,
+  offsetX: undefined as unknown,
+  offsetY: undefined as unknown,
+  pageX: undefined as unknown,
+  pageY: undefined as unknown,
+}
+
 const INPUT_DICT = {
   bubbles: false as boolean | undefined,
   cancelable: false as boolean | undefined,
@@ -681,6 +718,29 @@ function fillPointerEventDict(
   t.predictedEvents = i.predictedEvents
 }
 
+function fillFallbackPointerEventDict(
+  t: typeof FALLBACK_POINTER_DICT,
+  i: NativeInit,
+  d: EventInit,
+  m: ModifierFlags | undefined,
+) {
+  fillMouseEventDict(t, i, d, m)
+  t.pointerId = i.pointerId
+  t.width = i.width
+  t.height = i.height
+  t.pressure = i.pressure
+  t.tangentialPressure = i.tangentialPressure
+  t.tiltX = i.tiltX
+  t.tiltY = i.tiltY
+  t.twist = i.twist
+  t.pointerType = i.pointerType
+  t.isPrimary = i.isPrimary
+  t.offsetX = i.offsetX
+  t.offsetY = i.offsetY
+  t.pageX = i.pageX
+  t.pageY = i.pageY
+}
+
 function fillInputEventDict(t: typeof INPUT_DICT, i: NativeInit, d: EventInit) {
   t.bubbles = d.bubbles
   t.cancelable = d.cancelable
@@ -692,6 +752,119 @@ function fillInputEventDict(t: typeof INPUT_DICT, i: NativeInit, d: EventInit) {
   t.isComposing = i.isComposing
   t.inputType = i.inputType === undefined ? 'undefined' : i.inputType
   t.dataTransfer = i.dataTransfer
+}
+
+/**
+ * Upstream's `class PointerEvent extends MouseEvent {}` for a window that lacks PointerEvent and
+ * has @ctrl/dom's MouseEvent (@ctrl/dom-jest-environment's default jsdom-26 profile), with the
+ * values upstream's initializers give it. Upstream defines about 30 own getters per event (through
+ * the realm's guarded Object.defineProperty, leaving each event in dictionary mode). Here the
+ * MouseEventInit members, modifiers included, go to the native constructor like on
+ * createNativeEvent's path, and the rest are fields behind prototype getters: the PointerEvent
+ * members (initPointerEvent) and the layout-dependent MouseEvent members, which upstream's
+ * initMouseEvent sets to 0 unless given where @ctrl/dom's MouseEvent reads clientX/clientY.
+ * Not exposed on the window, like upstream's.
+ */
+const FallbackPointerEvent = class PointerEvent extends NativeMouseEvent {
+  #pointerId: number
+  #width: number
+  #height: number
+  #pressure: number
+  #tangentialPressure: number
+  #tiltX: number
+  #tiltY: number
+  #twist: number
+  #pointerType: string
+  #isPrimary: boolean
+  #offsetX: number
+  #offsetY: number
+  #pageX: number
+  #pageY: number
+
+  constructor(type: string, init?: NativeInit | null) {
+    super(type, init as never)
+    const d = init ?? EMPTY_INIT
+    this.#pointerId = sanitizeNumber(d.pointerId)
+    this.#width = sanitizeNumber(d.width ?? 1)
+    this.#height = sanitizeNumber(d.height ?? 1)
+    this.#pressure = sanitizeNumber(d.pressure ?? (d.buttons ? 0.5 : 0))
+    this.#tangentialPressure = sanitizeNumber(d.tangentialPressure)
+    this.#tiltX = sanitizeNumber(d.tiltX)
+    this.#tiltY = sanitizeNumber(d.tiltY)
+    this.#twist = sanitizeNumber(d.twist)
+    this.#pointerType = String(d.pointerType ?? '')
+    this.#isPrimary = Boolean(d.isPrimary)
+    this.#offsetX = sanitizeNumber(d.offsetX)
+    this.#offsetY = sanitizeNumber(d.offsetY)
+    this.#pageX = sanitizeNumber(d.pageX)
+    this.#pageY = sanitizeNumber(d.pageY)
+  }
+
+  get pointerId(): number {
+    return this.#pointerId
+  }
+  get width(): number {
+    return this.#width
+  }
+  get height(): number {
+    return this.#height
+  }
+  get pressure(): number {
+    return this.#pressure
+  }
+  get tangentialPressure(): number {
+    return this.#tangentialPressure
+  }
+  get tiltX(): number {
+    return this.#tiltX
+  }
+  get tiltY(): number {
+    return this.#tiltY
+  }
+  get twist(): number {
+    return this.#twist
+  }
+  get pointerType(): string {
+    return this.#pointerType
+  }
+  get isPrimary(): boolean {
+    return this.#isPrimary
+  }
+  get offsetX(): number {
+    return this.#offsetX
+  }
+  get offsetY(): number {
+    return this.#offsetY
+  }
+  get pageX(): number {
+    return this.#pageX
+  }
+  get pageY(): number {
+    return this.#pageY
+  }
+}
+
+function createFallbackPointerEvent(
+  type: string,
+  defaultInit: EventInit,
+  init: object | undefined,
+  modifiers: ModifierSource | undefined,
+): Event {
+  fillFallbackPointerEventDict(
+    FALLBACK_POINTER_DICT,
+    (init ?? EMPTY_INIT) as NativeInit,
+    defaultInit,
+    modifiers?.keyboard.modifiers,
+  )
+  try {
+    return new FallbackPointerEvent(
+      type,
+      FALLBACK_POINTER_DICT,
+    ) as unknown as Event
+  } finally {
+    FALLBACK_POINTER_DICT.view = undefined
+    FALLBACK_POINTER_DICT.relatedTarget = undefined
+  }
 }
 
 type EventConstructor = new (type: string, init: object) => Event
@@ -748,7 +921,7 @@ function assignProps<T extends object>(obj: T, props: {[k in keyof T]?: T[k]}) {
   }
 }
 
-function sanitizeNumber(n: number | undefined) {
+function sanitizeNumber(n: unknown) {
   return Number(n ?? 0)
 }
 
