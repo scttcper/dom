@@ -1189,6 +1189,23 @@ describe("Date called as a function returns ToDateString(now), cached per second
     expect(new MockDate(2020, 1, 29).getTime()).toBe(new Date(2020, 1, 29).getTime());
     expect(formats.count).toBe(1);
   });
+
+  test("installing the clock constructs no Date with a finite time value (the process's first one sets up V8's date cache and ICU's time zone); the first Date() call still returns the native string", () => {
+    const times: number[] = [];
+    class RecordingDate extends Date {
+      constructor(value: number) {
+        super(value);
+        times.push(this.getTime());
+      }
+    }
+    const clock = new FrozenClock({ skip: true });
+    clock.epochOffset = 1_700_000_000_250;
+    const global = { Date: RecordingDate, performance } as unknown as G & Record<PropertyKey, unknown>;
+    installed = installClock(clock, global);
+    expect(times.filter(Number.isFinite)).toEqual([]);
+    expect(global.Date()).toBe(nativeDateString(global.Date));
+    expect(times.filter(Number.isFinite)).toEqual([]);
+  });
 });
 
 /** The time value the native `new Date(...args)` constructs, at the clock's now for no arguments. */

@@ -1167,7 +1167,11 @@ export function virtualDate(clock: VirtualClock, NativeDate: DateConstructor): D
   const dateToString = NativeDate.prototype.toString;
   const getTzOffset = NativeDate.prototype.getTimezoneOffset;
   const setTime = NativeDate.prototype.setTime;
-  const cachedDate = new NativeDate(0);
+  // The scratch date starts invalid, so V8's date cache and ICU's default time zone (set up by the
+  // process's first Date with a finite time value) are set up on the first Date() call rather than
+  // at install. Its offset is NaN, never equal to cachedOffset, and the first call takes the
+  // refill branch anyway (startMs is NaN).
+  const cachedDate = new NativeDate(NaN);
   let startMs = NaN;
   let endMs = NaN;
   let cachedOffset = NaN;
