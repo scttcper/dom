@@ -1725,10 +1725,10 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [dom-uievent-which](https://w3c.github.io/uievents/#dom-uievent-which) | `dom/events/UIEvents.ts` | **untested** |
 | [interface-compositionevent](https://w3c.github.io/uievents/#interface-compositionevent) | `dom/events/UIEvents.ts` | `dom/events/uievents.test.ts` |
 | [interface-focusevent](https://w3c.github.io/uievents/#interface-focusevent) | `dom/events/UIEvents.ts` | **untested** |
-| [interface-inputevent](https://w3c.github.io/uievents/#interface-inputevent) | `dom/events/UIEvents.ts` | `dom/events/uievents.test.ts` |
-| [interface-keyboardevent](https://w3c.github.io/uievents/#interface-keyboardevent) | `dom/events/UIEvents.ts` | `dom/events/uievents.test.ts` |
-| [interface-mouseevent](https://w3c.github.io/uievents/#interface-mouseevent) | `dom/events/UIEvents.ts` | `dom/events/uievents.test.ts` |
-| [interface-uievent](https://w3c.github.io/uievents/#interface-uievent) | `dom/events/UIEvents.ts` | `dom/events/uievents.test.ts` |
+| [interface-inputevent](https://w3c.github.io/uievents/#interface-inputevent) | `dom/events/UIEvents.ts` | `dom/events/uievents.test.ts`, `dom/user-event/differential/pointer-event-fallback.test.ts` |
+| [interface-keyboardevent](https://w3c.github.io/uievents/#interface-keyboardevent) | `dom/events/UIEvents.ts` | `dom/events/uievents.test.ts`, `dom/user-event/differential/pointer-event-fallback.test.ts` |
+| [interface-mouseevent](https://w3c.github.io/uievents/#interface-mouseevent) | `dom/events/UIEvents.ts` | `dom/events/uievents.test.ts`, `dom/user-event/differential/pointer-event-fallback.test.ts` |
+| [interface-uievent](https://w3c.github.io/uievents/#interface-uievent) | `dom/events/UIEvents.ts` | `dom/events/uievents.test.ts`, `dom/user-event/differential/pointer-event-fallback.test.ts` |
 | [interface-wheelevent](https://w3c.github.io/uievents/#interface-wheelevent) | `dom/events/UIEvents.ts` | `dom/events/uievents.test.ts` |
 | [legacy-textevent-interface](https://w3c.github.io/uievents/#legacy-textevent-interface) | `dom/events/UIEvents.ts` | **untested** |
 
@@ -1930,7 +1930,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [dom-pointerevent-getpredictedevents](https://w3c.github.io/pointerevents/#dom-pointerevent-getpredictedevents) | `dom/events/UIEvents.ts` | **untested** |
 | [extensions-to-the-globaleventhandlers-mixin](https://w3c.github.io/pointerevents/#extensions-to-the-globaleventhandlers-mixin) | `dom/events/handler-names.ts` | **untested** |
 | [extensions-to-the-navigator-interface](https://w3c.github.io/pointerevents/#extensions-to-the-navigator-interface) | `dom/window/Navigator.ts` | **untested** |
-| [pointerevent-interface](https://w3c.github.io/pointerevents/#pointerevent-interface) | `dom/events/UIEvents.ts` | `dom/events/uievents.test.ts`, `dom/user-event/event/fallback-constructors.test.ts` |
+| [pointerevent-interface](https://w3c.github.io/pointerevents/#pointerevent-interface) | `dom/events/UIEvents.ts` | `dom/events/uievents.test.ts`, `dom/user-event/differential/pointer-event-fallback.test.ts`, `dom/user-event/event/fallback-constructors.test.ts` |
 
 ## CSS: css-values
 
