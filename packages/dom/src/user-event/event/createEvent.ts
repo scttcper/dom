@@ -122,14 +122,21 @@ export function createEvent<K extends EventType>(
         getWindow(target))
       : getWindow(target)
   const {EventType, defaultInit} = eventMap[type]
-  const {hasFallbacks, fallbacks, constructors} = getEventConstructors(window)
+  // Read for every event, like upstream's getEventConstructors(window): a test may install a
+  // PointerEvent or MouseEvent subclass between events, or delete it again (React Aria's
+  // installPointerEvent/installMouseEvent in beforeAll/afterAll).
+  const Ctor = (window as unknown as Record<string, EventConstructor | null>)[
+    EventType
+  ]
 
-  // A fallback class (the window lacks the interface, e.g. PointerEvent under
-  // @ctrl/dom-jest-environment's jsdom 26 parity) takes upstream's path: its native superclass
-  // constructor would drop the members only the initializers set (pointerType, width, ...).
-  if (impl !== null && (!hasFallbacks || !fallbacks.has(EventType))) {
+  // A missing interface (PointerEvent under @ctrl/dom-jest-environment's jsdom 26 parity) or a
+  // test's subclass takes upstream's path below: a fallback's native superclass constructor would
+  // drop the members only the initializers set (pointerType, width, ...), and a subclass that
+  // keeps its init (React Aria's FakePointerEvent reads `this._init`) must not get one of the
+  // init dictionaries createNativeEvent reuses.
+  if (impl !== null && Ctor != null && isNativeInit(EventType, Ctor)) {
     return createNativeEvent(
-      constructors[EventType],
+      Ctor,
       EventType,
       type,
       defaultInit,
@@ -145,7 +152,10 @@ export function createEvent<K extends EventType>(
     init = merged as unknown as EventTypeInit<K>
   }
 
-  const event = new constructors[EventType](type, defaultInit)
+  const event = new (Ctor ?? fallbackConstructor(window, EventType))(
+    type,
+    defaultInit,
+  )
   const initializers = eventInitializer[EventType]
   for (let i = 0; i < initializers.length; i++) {
     initializers[i](event as never, (init ?? {}) as never)
@@ -191,6 +201,26 @@ function modsFromSystem(m: ModifierFlags): number {
   return mask
 }
 
+/**
+ * Whether createNativeEvent builds the event with `Ctor`: only @ctrl/dom's own constructor for the
+ * interfaces it passes a reused init dictionary to (they copy what they read), any constructor for
+ * the others (a fresh dictionary per event).
+ */
+function isNativeInit(eventInterface: string, Ctor: unknown): boolean {
+  switch (eventInterface) {
+    case 'KeyboardEvent':
+      return Ctor === NativeKeyboardEvent
+    case 'MouseEvent':
+      return Ctor === NativeMouseEvent
+    case 'PointerEvent':
+      return Ctor === NativePointerEvent
+    case 'InputEvent':
+      return Ctor === NativeInputEvent
+    default:
+      return true
+  }
+}
+
 function createNativeEvent(
   Ctor: EventConstructor,
   eventInterface: string,
@@ -205,7 +235,6 @@ function createNativeEvent(
   switch (eventInterface) {
     case 'KeyboardEvent': {
       if (
-        (Ctor as unknown) === NativeKeyboardEvent &&
         m !== undefined &&
         i.view === undefined &&
         i.detail === undefined &&
@@ -244,7 +273,6 @@ function createNativeEvent(
     }
     case 'MouseEvent': {
       if (
-        (Ctor as unknown) === NativeMouseEvent &&
         m !== undefined &&
         i.view === undefined &&
         i.which === undefined &&
@@ -286,7 +314,6 @@ function createNativeEvent(
     }
     case 'PointerEvent': {
       if (
-        (Ctor as unknown) === NativePointerEvent &&
         m !== undefined &&
         i.view === undefined &&
         i.detail === undefined &&
@@ -348,7 +375,6 @@ function createNativeEvent(
     }
     case 'InputEvent': {
       if (
-        (Ctor as unknown) === NativeInputEvent &&
         i.view === undefined &&
         i.detail === undefined &&
         i.which === undefined &&
@@ -668,55 +694,52 @@ function fillInputEventDict(t: typeof INPUT_DICT, i: NativeInit, d: EventInit) {
   t.dataTransfer = i.dataTransfer
 }
 
-const constructorCache = new WeakMap<
-  object,
-  ReturnType<typeof buildEventConstructors>
->()
-
-function getEventConstructors(window: Window) {
-  let constructors = constructorCache.get(window)
-  if (constructors === undefined) {
-    constructors = buildEventConstructors(window)
-    constructorCache.set(window, constructors)
-  }
-  return constructors
-}
-
 type EventConstructor = new (type: string, init: object) => Event
 
 /**
- * The interfaces of the event map, each after its parent. Upstream also builds AnimationEvent,
+ * The parent interface of each interface of the event map. Upstream also builds AnimationEvent,
  * CompositionEvent, DragEvent, PopStateEvent, ProgressEvent, TouchEvent and TransitionEvent, which
  * no event it creates uses.
  */
-const EVENT_INTERFACES = [
-  ['Event', ''],
-  ['UIEvent', 'Event'],
-  ['ClipboardEvent', 'Event'],
-  ['FocusEvent', 'UIEvent'],
-  ['InputEvent', 'UIEvent'],
-  ['KeyboardEvent', 'UIEvent'],
-  ['MouseEvent', 'UIEvent'],
-  ['PointerEvent', 'MouseEvent'],
-] as const
+const PARENT_INTERFACE: Record<string, string> = {
+  Event: '',
+  UIEvent: 'Event',
+  ClipboardEvent: 'Event',
+  FocusEvent: 'UIEvent',
+  InputEvent: 'UIEvent',
+  KeyboardEvent: 'UIEvent',
+  MouseEvent: 'UIEvent',
+  PointerEvent: 'MouseEvent',
+}
 
-/* istanbul ignore next */
-function buildEventConstructors(window: Window) {
-  const own = window as unknown as Record<string, EventConstructor | undefined>
-  // Interfaces the window lacks, replaced by a bare subclass of the parent with the
-  // interface's name (upstream's `class PointerEvent extends MouseEvent {}`).
-  const fallbacks = new Set<string>()
-  const constructors: Record<string, EventConstructor> = {}
-  for (const [name, parent] of EVENT_INTERFACES) {
-    let Ctor = own[name]
-    if (Ctor === undefined) {
-      fallbacks.add(name)
-      const Parent = (constructors[parent] ?? Object) as EventConstructor
-      Ctor = {[name]: class extends Parent {}}[name]
-    }
-    constructors[name] = Ctor
+/**
+ * The bare subclasses standing in for interfaces a window lacks, by parent class and name.
+ * Upstream builds new ones for every event; the parent is the window's at that event, which may
+ * be a test's subclass installed since the last one.
+ */
+const fallbackClasses = new WeakMap<object, Map<string, EventConstructor>>()
+
+/** Upstream's `class PointerEvent extends MouseEvent {}` for an interface the window lacks. */
+function fallbackConstructor(window: Window, name: string): EventConstructor {
+  const parent = PARENT_INTERFACE[name]
+  const Parent = (
+    parent === ''
+      ? Object
+      : ((window as unknown as Record<string, EventConstructor | null>)[
+          parent
+        ] ?? fallbackConstructor(window, parent))
+  ) as EventConstructor
+  let classes = fallbackClasses.get(Parent)
+  if (classes === undefined) {
+    classes = new Map()
+    fallbackClasses.set(Parent, classes)
   }
-  return {hasFallbacks: fallbacks.size > 0, fallbacks, constructors}
+  let Ctor = classes.get(name)
+  if (Ctor === undefined) {
+    Ctor = {[name]: class extends Parent {}}[name]
+    classes.set(name, Ctor)
+  }
+  return Ctor
 }
 
 function assignProps<T extends object>(obj: T, props: {[k in keyof T]?: T[k]}) {
