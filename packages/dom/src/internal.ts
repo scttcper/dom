@@ -110,8 +110,10 @@ export {
 // --- events area ---
 export { dispatch, getCurrentEvent, retarget, nodeGetTheParent, setAssignedSlotLookup } from "./events/dispatch.ts";
 export { fireAnEvent, dispatchTrusted, fireSyntheticPointerEvent } from "./events/fire.ts";
-export { setTrusted, EventState } from "./events/Event.ts";
+export { Event as NativeEvent, setTrusted, EventState } from "./events/Event.ts";
 export {
+  FocusEvent as NativeFocusEvent,
+  ClipboardEvent as NativeClipboardEvent,
   MouseEvent as NativeMouseEvent,
   PointerEvent as NativePointerEvent,
   KeyboardEvent as NativeKeyboardEvent,

@@ -410,4 +410,71 @@ describe("answers without a style record equal the full cascade's — https://dr
     win2.close();
     win.close();
   });
+
+  test("inline styles without display/all/content-visibility keep display and checkVisibility off StyleRecord", () => {
+    const win: any = createWindow({
+      html: `<!doctype html><html><head></head><body>
+        <div id="wrap" style="color: red; --x: 1px; transform: translateX(4px)">
+          <button id="btn" style="width: 10px">b</button>
+        </div>
+        <div id="all" style="all: initial"></div>
+      </body></html>`,
+    });
+    onTestFinished(() => win.close());
+    const doc = win.document;
+    const wrap = doc.getElementById("wrap");
+    const btn = doc.getElementById("btn");
+    const hasRecord = (el: any) => (el[$impl].cache?.style ?? null) !== null;
+
+    expect(isDisplayNone(wrap[$impl])).toBe(false);
+    expect(computedDisplay(btn[$impl])).toBe("inline-block");
+    expect(btn.checkVisibility()).toBe(true);
+    expect([hasRecord(wrap), hasRecord(btn)]).toEqual([false, false]);
+
+    // Mutations that add display or content-visibility take effect immediately.
+    wrap.style.contentVisibility = "hidden";
+    expect(btn.checkVisibility()).toBe(false);
+    expect(hasRecord(wrap)).toBe(true);
+    wrap.style.removeProperty("content-visibility");
+    expect(btn.checkVisibility()).toBe(true);
+
+    // Inline `all` still falls back to StyleRecord.
+    const allEl = doc.getElementById("all");
+    expect(isDisplayNone(allEl[$impl])).toBe(false);
+    expect(hasRecord(allEl)).toBe(true);
+  });
+
+  test("inline styles without display still take display shortcuts under author sheets and normalize var() values", () => {
+    const win: any = createWindow({
+      html: `<!doctype html><html><head><style>
+        .f { display: flex }
+        .v { display: var(--d) }
+        .never { display: none }
+      </style></head><body>
+        <div id="flex" class="f" style="color: red"></div>
+        <div id="upper" class="v" style="--d: NONE"><button id="ub">b</button></div>
+        <div id="multi" class="v" style="--d: Block flow"></div>
+      </body></html>`,
+    });
+    onTestFinished(() => win.close());
+    const doc = win.document;
+    const flex = doc.getElementById("flex");
+    const upper = doc.getElementById("upper");
+    const multi = doc.getElementById("multi");
+
+    // Single-match keyword rule with inline style lacking display builds no StyleRecord.
+    expect(computedDisplay(flex[$impl])).toBe("flex");
+    expect(isDisplayNone(flex[$impl])).toBe(false);
+    expect(flex[$impl].cache?.style ?? null).toBeNull();
+
+    // var() values are normalized (ASCII case-insensitive + short display serialization).
+    expect(isDisplayNone(upper[$impl])).toBe(true);
+    expect(doc.getElementById("ub").checkVisibility()).toBe(false);
+    expect(computedDisplay(multi[$impl])).toBe("block");
+
+    // Updating the custom property updates display.
+    upper.style.setProperty("--d", "block");
+    expect(isDisplayNone(upper[$impl])).toBe(false);
+    expect(doc.getElementById("ub").checkVisibility()).toBe(true);
+  });
 });

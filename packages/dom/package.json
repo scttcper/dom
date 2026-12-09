@@ -311,7 +311,6 @@
     "expect": "catalog:",
     "happy-dom": "catalog:",
     "jsdom": "catalog:",
-    "jsdom-26": "npm:jsdom@26.1.0",
     "pretty-format": "27.5.1",
     "react": "catalog:",
     "react-dom": "catalog:"

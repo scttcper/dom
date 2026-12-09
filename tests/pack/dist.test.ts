@@ -34,6 +34,14 @@ for (const [extension, kind, bare] of SELF_REFERENCES) {
   });
 }
 
+test("no .js bundle imports react-dom/client via ESM (avoids cjs-module-lexer on 1.2 MB bundle)", () => {
+  const esmImport = /\b(?:from|import)\s*\(?\s*(["'`])react-dom\/client\1/;
+  const offenders = bundles
+    .filter((file) => file.endsWith(".js") && esmImport.test(read(file)))
+    .map((file) => relative(dist, file));
+  assert.deepEqual(offenders, []);
+});
+
 test("the DOM chunk passes registerDomNamespace a plain object, not getter closures", () => {
   // Every call other than the definition (`function registerDomNamespace(e){`), up to its first `)`.
   const calls = bundles

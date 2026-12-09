@@ -132,17 +132,6 @@ export { AbstractRange, Range, StaticRange, type StaticRangeInit } from "./trave
 export { Selection } from "./traversal/Selection.ts";
 export { NodeFilter, NodeIterator, TreeWalker } from "./traversal/TreeWalker.ts";
 
-// --- window area: expose this namespace to window/interfaces.ts (interface objects, hooks) ---
-// scripts/postbuild.ts rewrites this call's argument in dist/ to a plain object of the same
-// bindings, read when this line runs. Re-exports below it are initialized by then (their modules
-// evaluate first); a local export declared below it would not be.
-import * as ctrlDomDomNamespace from "./index.ts";
-import { registerDomNamespace } from "./window/interfaces.ts";
-registerDomNamespace(ctrlDomDomNamespace);
-
-// --- selectors: install html element-state predicates (must stay last; see selectors/state.ts) ---
-import "./selectors/html-predicates.ts";
-
 // --- css area ---
 export {
   CSSStyleDeclaration,
@@ -173,3 +162,13 @@ export {
   CSS,
   getComputedStyle,
 } from "./css/index.ts";
+
+// --- window area: expose this namespace to window/interfaces.ts (interface objects, hooks) ---
+// scripts/postbuild.ts rewrites this call's argument in dist/ to a plain object of the same
+// bindings, so keep this after all exports.
+import * as ctrlDomDomNamespace from "./index.ts";
+import { registerDomNamespace } from "./window/interfaces.ts";
+registerDomNamespace(ctrlDomDomNamespace);
+
+// --- selectors: install html element-state predicates (must stay last; see selectors/state.ts) ---
+import "./selectors/html-predicates.ts";

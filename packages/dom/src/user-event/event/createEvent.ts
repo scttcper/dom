@@ -38,6 +38,9 @@ import type {
 } from '../dom-types.ts'
 import {getWindow} from '../utils/index.ts'
 import {
+  NativeClipboardEvent,
+  NativeEvent,
+  NativeFocusEvent,
   NativeInputEvent,
   NativeKeyboardEvent,
   NativeMouseEvent,
@@ -129,12 +132,12 @@ export function createEvent<K extends EventType>(
     EventType
   ]
 
-  // Other missing interfaces and a test's subclasses take upstream's path below: a fallback's
-  // native superclass constructor would drop the members only the initializers set (pointerType,
-  // width, ...), and a subclass that keeps its init (React Aria's FakePointerEvent reads
-  // `this._init`) must not get one of the init dictionaries createNativeEvent reuses.
+  // Missing interfaces and test-installed subclasses take upstream's path below: a fallback's
+  // native superclass constructor would drop members only the initializers set, and a subclass
+  // that keeps its init (React Aria's FakePointerEvent reads `this._init`) must not receive a
+  // reused init dictionary.
   if (impl !== null) {
-    if (Ctor != null && isNativeInit(EventType, Ctor)) {
+    if (Ctor != null && Ctor === NATIVE_CTORS[EventType]) {
       return createNativeEvent(
         Ctor,
         EventType,
@@ -217,24 +220,14 @@ function modsFromSystem(m: ModifierFlags): number {
   return mask
 }
 
-/**
- * Whether createNativeEvent builds the event with `Ctor`: only @ctrl/dom's own constructor for the
- * interfaces it passes a reused init dictionary to (they copy what they read), any constructor for
- * the others (a fresh dictionary per event).
- */
-function isNativeInit(eventInterface: string, Ctor: unknown): boolean {
-  switch (eventInterface) {
-    case 'KeyboardEvent':
-      return Ctor === NativeKeyboardEvent
-    case 'MouseEvent':
-      return Ctor === NativeMouseEvent
-    case 'PointerEvent':
-      return Ctor === NativePointerEvent
-    case 'InputEvent':
-      return Ctor === NativeInputEvent
-    default:
-      return true
-  }
+const NATIVE_CTORS: Record<string, unknown> = {
+  Event: NativeEvent,
+  FocusEvent: NativeFocusEvent,
+  ClipboardEvent: NativeClipboardEvent,
+  InputEvent: NativeInputEvent,
+  KeyboardEvent: NativeKeyboardEvent,
+  MouseEvent: NativeMouseEvent,
+  PointerEvent: NativePointerEvent,
 }
 
 function createNativeEvent(
@@ -548,27 +541,6 @@ const POINTER_DICT = {
   predictedEvents: undefined as unknown,
 }
 
-// FallbackPointerEvent's: the MouseEventInit members for its native constructor, then the members
-// upstream's initPointerEvent and initMouseEvent read beyond those, as given (the class applies
-// upstream's defaults and coercions).
-const FALLBACK_POINTER_DICT = {
-  ...MOUSE_DICT,
-  pointerId: undefined as unknown,
-  width: undefined as unknown,
-  height: undefined as unknown,
-  pressure: undefined as unknown,
-  tangentialPressure: undefined as unknown,
-  tiltX: undefined as unknown,
-  tiltY: undefined as unknown,
-  twist: undefined as unknown,
-  pointerType: undefined as unknown,
-  isPrimary: undefined as unknown,
-  offsetX: undefined as unknown,
-  offsetY: undefined as unknown,
-  pageX: undefined as unknown,
-  pageY: undefined as unknown,
-}
-
 const INPUT_DICT = {
   bubbles: false as boolean | undefined,
   cancelable: false as boolean | undefined,
@@ -718,29 +690,6 @@ function fillPointerEventDict(
   t.predictedEvents = i.predictedEvents
 }
 
-function fillFallbackPointerEventDict(
-  t: typeof FALLBACK_POINTER_DICT,
-  i: NativeInit,
-  d: EventInit,
-  m: ModifierFlags | undefined,
-) {
-  fillMouseEventDict(t, i, d, m)
-  t.pointerId = i.pointerId
-  t.width = i.width
-  t.height = i.height
-  t.pressure = i.pressure
-  t.tangentialPressure = i.tangentialPressure
-  t.tiltX = i.tiltX
-  t.tiltY = i.tiltY
-  t.twist = i.twist
-  t.pointerType = i.pointerType
-  t.isPrimary = i.isPrimary
-  t.offsetX = i.offsetX
-  t.offsetY = i.offsetY
-  t.pageX = i.pageX
-  t.pageY = i.pageY
-}
-
 function fillInputEventDict(t: typeof INPUT_DICT, i: NativeInit, d: EventInit) {
   t.bubbles = d.bubbles
   t.cancelable = d.cancelable
@@ -755,15 +704,11 @@ function fillInputEventDict(t: typeof INPUT_DICT, i: NativeInit, d: EventInit) {
 }
 
 /**
- * Upstream's `class PointerEvent extends MouseEvent {}` for a window that lacks PointerEvent and
- * has @ctrl/dom's MouseEvent (@ctrl/dom-jest-environment's default jsdom-26 profile), with the
- * values upstream's initializers give it. Upstream defines about 30 own getters per event (through
- * the realm's guarded Object.defineProperty, leaving each event in dictionary mode). Here the
- * MouseEventInit members, modifiers included, go to the native constructor like on
- * createNativeEvent's path, and the rest are fields behind prototype getters: the PointerEvent
- * members (initPointerEvent) and the layout-dependent MouseEvent members, which upstream's
- * initMouseEvent sets to 0 unless given where @ctrl/dom's MouseEvent reads clientX/clientY.
- * Not exposed on the window, like upstream's.
+ * Stand-in `PointerEvent` subclass of `@ctrl/dom`'s `MouseEvent` for windows that hide
+ * `PointerEvent` (`@ctrl/dom-jest-environment`'s default `jsdom-26` profile). MouseEventInit
+ * members go through `super()` via `MOUSE_DICT`, PointerEventInit members live behind prototype
+ * getters (0 `Object.defineProperty` calls per event), and explicit layout coords use
+ * `setLayoutMembers` just like `createNativeEvent`.
  */
 const FallbackPointerEvent = class PointerEvent extends NativeMouseEvent {
   #pointerId: number
@@ -776,13 +721,13 @@ const FallbackPointerEvent = class PointerEvent extends NativeMouseEvent {
   #twist: number
   #pointerType: string
   #isPrimary: boolean
-  #offsetX: number
-  #offsetY: number
-  #pageX: number
-  #pageY: number
 
-  constructor(type: string, init?: NativeInit | null) {
-    super(type, init as never)
+  constructor(
+    type: string,
+    mouseInit?: NativeInit | null,
+    init: NativeInit | null | undefined = mouseInit,
+  ) {
+    super(type, mouseInit as never)
     const d = init ?? EMPTY_INIT
     this.#pointerId = sanitizeNumber(d.pointerId)
     this.#width = sanitizeNumber(d.width ?? 1)
@@ -794,10 +739,6 @@ const FallbackPointerEvent = class PointerEvent extends NativeMouseEvent {
     this.#twist = sanitizeNumber(d.twist)
     this.#pointerType = String(d.pointerType ?? '')
     this.#isPrimary = Boolean(d.isPrimary)
-    this.#offsetX = sanitizeNumber(d.offsetX)
-    this.#offsetY = sanitizeNumber(d.offsetY)
-    this.#pageX = sanitizeNumber(d.pageX)
-    this.#pageY = sanitizeNumber(d.pageY)
   }
 
   get pointerId(): number {
@@ -830,18 +771,6 @@ const FallbackPointerEvent = class PointerEvent extends NativeMouseEvent {
   get isPrimary(): boolean {
     return this.#isPrimary
   }
-  get offsetX(): number {
-    return this.#offsetX
-  }
-  get offsetY(): number {
-    return this.#offsetY
-  }
-  get pageX(): number {
-    return this.#pageX
-  }
-  get pageY(): number {
-    return this.#pageY
-  }
 }
 
 function createFallbackPointerEvent(
@@ -850,21 +779,17 @@ function createFallbackPointerEvent(
   init: object | undefined,
   modifiers: ModifierSource | undefined,
 ): Event {
-  fillFallbackPointerEventDict(
-    FALLBACK_POINTER_DICT,
-    (init ?? EMPTY_INIT) as NativeInit,
-    defaultInit,
-    modifiers?.keyboard.modifiers,
-  )
+  const i = (init ?? EMPTY_INIT) as NativeInit
+  fillMouseEventDict(MOUSE_DICT, i, defaultInit, modifiers?.keyboard.modifiers)
+  let event: Event
   try {
-    return new FallbackPointerEvent(
-      type,
-      FALLBACK_POINTER_DICT,
-    ) as unknown as Event
+    event = new FallbackPointerEvent(type, MOUSE_DICT, i) as unknown as Event
   } finally {
-    FALLBACK_POINTER_DICT.view = undefined
-    FALLBACK_POINTER_DICT.relatedTarget = undefined
+    MOUSE_DICT.view = undefined
+    MOUSE_DICT.relatedTarget = undefined
   }
+  if (init !== undefined) setLayoutMembers(event, i)
+  return event
 }
 
 type EventConstructor = new (type: string, init: object) => Event

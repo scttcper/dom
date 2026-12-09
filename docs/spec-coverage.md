@@ -36,7 +36,7 @@ spec, `wai-aria-1.2` is `aria`), and links without a fragment are ignored. Secti
 | [W3C: aria](#w3c-aria) | 20 | 15 | 0 | 5 |
 | [CSS: css-color](#css-css-color) | 18 | 14 | 1 | 3 |
 | [W3C: uievents](#w3c-uievents) | 17 | 7 | 0 | 10 |
-| [CSS: css-cascade](#css-css-cascade) | 16 | 14 | 0 | 2 |
+| [CSS: css-cascade](#css-css-cascade) | 14 | 12 | 0 | 2 |
 | [W3C: html-aam](#w3c-html-aam) | 14 | 8 | 0 | 6 |
 | [Infra Standard](#infra-standard) | 12 | 3 | 0 | 9 |
 | [W3C: accname](#w3c-accname) | 11 | 7 | 0 | 4 |
@@ -48,12 +48,12 @@ spec, `wai-aria-1.2` is `aria`), and links without a fragment are ignored. Secti
 | [ECMAScript](#ecmascript) | 7 | 6 | 0 | 1 |
 | [W3C: FileAPI](#w3c-fileapi) | 7 | 2 | 0 | 5 |
 | [W3C: pointerevents](#w3c-pointerevents) | 7 | 3 | 0 | 4 |
-| [CSS: css-values](#css-css-values) | 6 | 3 | 0 | 3 |
-| [CSS: css-variables](#css-css-variables) | 6 | 5 | 0 | 1 |
+| [CSS: css-values](#css-css-values) | 6 | 2 | 0 | 4 |
 | [W3C: clipboard-apis](#w3c-clipboard-apis) | 6 | 3 | 0 | 3 |
 | [CSS: css-animations](#css-css-animations) | 5 | 0 | 2 | 3 |
-| [CSS: css-display](#css-css-display) | 5 | 4 | 0 | 1 |
+| [CSS: css-display](#css-css-display) | 5 | 3 | 0 | 2 |
 | [CSS: css-fonts](#css-css-fonts) | 5 | 2 | 2 | 1 |
+| [CSS: css-variables](#css-css-variables) | 5 | 4 | 0 | 1 |
 | [Fetch Standard](#fetch-standard) | 5 | 3 | 0 | 2 |
 | [W3C: xml](#w3c-xml) | 5 | 0 | 0 | 5 |
 | [CSS: css-nesting](#css-css-nesting) | 4 | 2 | 1 | 1 |
@@ -68,12 +68,12 @@ spec, `wai-aria-1.2` is `aria`), and links without a fragment are ignored. Secti
 | [Compatibility Standard](#compatibility-standard) | 2 | 2 | 0 | 0 |
 | [CSS: css-align](#css-css-align) | 2 | 1 | 0 | 1 |
 | [CSS: css-backgrounds](#css-css-backgrounds) | 2 | 1 | 0 | 1 |
-| [CSS: css-contain](#css-css-contain) | 2 | 2 | 0 | 0 |
 | [CSS: css-images](#css-css-images) | 2 | 2 | 0 | 0 |
 | [CSS: css-namespaces](#css-css-namespaces) | 2 | 1 | 0 | 1 |
 | [CSS: css-shadow-parts](#css-css-shadow-parts) | 2 | 0 | 1 | 1 |
 | [CSS: css-text](#css-css-text) | 2 | 0 | 1 | 1 |
 | [URL Standard](#url-standard) | 2 | 0 | 0 | 2 |
+| [CSS: css-contain](#css-css-contain) | 1 | 1 | 0 | 0 |
 | [CSS: css-content](#css-css-content) | 1 | 1 | 0 | 0 |
 | [CSS: css-easing](#css-css-easing) | 1 | 0 | 0 | 1 |
 | [CSS: css-inline](#css-css-inline) | 1 | 0 | 0 | 1 |
@@ -96,7 +96,7 @@ spec, `wai-aria-1.2` is `aria`), and links without a fragment are ignored. Secti
 | [W3C: webappsec-secure-contexts](#w3c-webappsec-secure-contexts) | 1 | 1 | 0 | 0 |
 | [W3C: webdriver](#w3c-webdriver) | 1 | 0 | 0 | 1 |
 | [WebSockets Standard](#websockets-standard) | 1 | 0 | 0 | 1 |
-| **All** | 1704 | 1211 | 116 | 377 |
+| **All** | 1700 | 1205 | 116 | 379 |
 
 ## Web-platform-tests fixtures
 
@@ -208,7 +208,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [barred-from-constraint-validation](https://html.spec.whatwg.org/#barred-from-constraint-validation) | `dom/html/forms/face.ts`, `dom/html/forms/validation.ts` | `dom/html/forms/element-internals.test.ts`, `dom/html/forms/validation.test.ts`, `compat/forms/validation.test.ts` |
 | [before-attribute-name-state](https://html.spec.whatwg.org/#before-attribute-name-state) | `dom/parser/tokenizer.ts` | **untested** |
 | [before-attribute-value-state](https://html.spec.whatwg.org/#before-attribute-value-state) | `dom/parser/tokenizer.ts` | **untested** |
-| [being-rendered](https://html.spec.whatwg.org/#being-rendered) | `dom/html/shared.ts` | `dom/css/inline-style-shortcuts.test.ts`, `dom/html/focus.test.ts` |
+| [being-rendered](https://html.spec.whatwg.org/#being-rendered) | `dom/html/shared.ts` | `dom/html/focus.test.ts` |
 | [best-representation-of-the-number-as-a-floating-point-number](https://html.spec.whatwg.org/#best-representation-of-the-number-as-a-floating-point-number) | `dom/html/forms/microsyntaxes.ts` | WPT: `html/semantics/forms/the-input-element/range.html` |
 | [bidi-rendering](https://html.spec.whatwg.org/#bidi-rendering) | `dom/css/cascade.ts` | `dom/selectors/html-state.test.ts` |
 | [blocked-by-a-modal-dialog](https://html.spec.whatwg.org/#blocked-by-a-modal-dialog) | `dom/html/top-layer.ts` | `dom/html/focus.test.ts`; WPT: `html/semantics/interactive-elements/the-dialog-element/inert-node-is-unfocusable.html` |
@@ -594,7 +594,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [focus-fixup-rule](https://html.spec.whatwg.org/#focus-fixup-rule) | `dom/html/focus.ts`, `dom/nodes/tree.ts` | `dom/html/focus.test.ts`, `dom/window/file-reset.test.ts`, `compat/html/focus.test.ts`; WPT: `inert/dynamic-inert-on-focused-element.html` |
 | [focus-navigation-scope-owner](https://html.spec.whatwg.org/#focus-navigation-scope-owner) | `dom/html/focus.ts` | `dom/html/global-attributes-focus.test.ts` |
 | [focus-update-steps](https://html.spec.whatwg.org/#focus-update-steps) | `dom/html/focus.ts`, `dom/html/forms/user-validity.ts` | `dom/html/focus.test.ts`, `dom/html/wpt-focus.test.ts`, `dom/user-event/event/patch-focus.test.ts`, `compat/html/focus.test.ts`; WPT: `html/interaction/focus/focus-management/focus-event-targets-simple.html` |
-| [focusable-area](https://html.spec.whatwg.org/#focusable-area) | `dom/html/focus.ts` | `dom/css/inline-style-shortcuts.test.ts`, `dom/html/editing.test.ts`, `dom/html/focus.test.ts`, `compat/html/focus.test.ts`; WPT: `inert/inert-canvas-fallback-content.html` |
+| [focusable-area](https://html.spec.whatwg.org/#focusable-area) | `dom/html/focus.ts` | `dom/html/editing.test.ts`, `dom/html/focus.test.ts`, `compat/html/focus.test.ts`; WPT: `inert/inert-canvas-fallback-content.html` |
 | [focused-area-of-the-document](https://html.spec.whatwg.org/#focused-area-of-the-document) | `dom/nodes/Document.ts` | **untested** |
 | [focusing-steps](https://html.spec.whatwg.org/#focusing-steps) | `dom/html/focus.ts` | `dom/html/focus.test.ts`, `dom/html/wpt-focus.test.ts`, `dom/user-event/event/selection-regressions.test.ts`, `compat/html/focus.test.ts`; WPT: `html/editing/focus/focus-management/focusing-focused-noop.html` |
 | [following-hyperlinks-2](https://html.spec.whatwg.org/#following-hyperlinks-2) | `dom/html/anchor.ts` | `compat/not-implemented/not-implemented.test.ts` |
@@ -621,7 +621,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [has-an-element-in-the-specific-scope](https://html.spec.whatwg.org/#has-an-element-in-the-specific-scope) | `dom/parser/treebuilder.ts` | **untested** |
 | [heading-levels-and-offsets](https://html.spec.whatwg.org/#heading-levels-and-offsets) | `dom/selectors/compile.ts` | `dom/selectors/html-state.test.ts` |
 | [heading-offset](https://html.spec.whatwg.org/#heading-offset) | `dom/selectors/compile.ts` | `dom/selectors/html-state.test.ts` |
-| [hidden-elements](https://html.spec.whatwg.org/#hidden-elements) | `dom/css/cascade.ts` | `dom/aria/accname-steps.test.ts`, `dom/aria/tree-exclusion.test.ts`, `dom/css/hidden-shortcuts.test.ts`, `dom/css/inline-style-shortcuts.test.ts` |
+| [hidden-elements](https://html.spec.whatwg.org/#hidden-elements) | `dom/css/cascade.ts` | `dom/aria/accname-steps.test.ts`, `dom/aria/tree-exclusion.test.ts`, `dom/css/hidden-shortcuts.test.ts` |
 | [hide-all-popovers-until](https://html.spec.whatwg.org/#hide-all-popovers-until) | `dom/html/top-layer.ts` | `dom/html/invokers-toggle.test.ts` |
 | [hide-popover-algorithm](https://html.spec.whatwg.org/#hide-popover-algorithm) | `dom/html/top-layer.ts` | `dom/html/dialog-popover-details.test.ts`; WPT: `html/semantics/popovers/popover-manual-hide-does-not-close-auto.html` |
 | [hide-popover-stack-until](https://html.spec.whatwg.org/#hide-popover-stack-until) | `dom/html/top-layer.ts` | `dom/html/wpt-popover.test.ts` |
@@ -1446,7 +1446,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [dom-document-elementfrompoint](https://drafts.csswg.org/cssom-view/#dom-document-elementfrompoint) | `dom/nodes/Document.ts` | `dom/css/view.test.ts` |
 | [dom-document-elementsfrompoint](https://drafts.csswg.org/cssom-view/#dom-document-elementsfrompoint) | `dom/nodes/Document.ts` | `dom/css/view.test.ts` |
 | [dom-document-scrollingelement](https://drafts.csswg.org/cssom-view/#dom-document-scrollingelement) | `dom/css/index.ts` | `dom/css/view.test.ts`; WPT: `css/cssom-view/scroll-overflow-clip-quirks-002.html` |
-| [dom-element-checkvisibility](https://drafts.csswg.org/cssom-view/#dom-element-checkvisibility) | `dom/css/view.ts` | `dom/css/inline-style-shortcuts.test.ts`, `dom/css/view.test.ts` |
+| [dom-element-checkvisibility](https://drafts.csswg.org/cssom-view/#dom-element-checkvisibility) | `dom/css/view.ts` | `dom/css/view.test.ts` |
 | [dom-element-clienttop](https://drafts.csswg.org/cssom-view/#dom-element-clienttop) | `dom/css/view.ts` | `dom/css/layout.test.ts` |
 | [dom-element-clientwidth](https://drafts.csswg.org/cssom-view/#dom-element-clientwidth) | `dom/css/layout.ts` | `dom/css/layout.test.ts`; WPT: `css/cssom-view/scrollWidthHeight-not-scrollable-fractional-zoom.html` |
 | [dom-element-getboundingclientrect](https://drafts.csswg.org/cssom-view/#dom-element-getboundingclientrect) | `dom/css/view.ts` | `dom/css/layout.test.ts`, `dom/nodes/element-node-misc.test.ts` |
@@ -1680,7 +1680,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [namefromcontent](https://w3c.github.io/aria/#namefromcontent) | `dom/aria/accname.ts` | **untested** |
 | [namefromprohibited](https://w3c.github.io/aria/#namefromprohibited) | `dom/aria/accname.ts` | `dom/aria/accessible-name.test.ts`, `dom/aria/accname-steps.test.ts` |
 | [role_definitions](https://w3c.github.io/aria/#role_definitions) | `dom/aria/data/aria-query.ts` | `dom/aria/differential.test.ts`, `dom/aria/internal.test.ts`, `dom/aria/wpt-aria.test.ts`, `dom/vitest-environment/react.test.tsx` |
-| [tree_exclusion](https://w3c.github.io/aria/#tree_exclusion) | `dom/aria/hidden.ts`, `dom/aria/roles-list.ts`, `dom/testing-library/aria-snapshot.ts` | `dom/aria/differential.test.ts`, `dom/aria/internal.test.ts`, `dom/aria/is-inaccessible.test.ts`, `dom/aria/replaced-getcomputedstyle.test.ts` +4 |
+| [tree_exclusion](https://w3c.github.io/aria/#tree_exclusion) | `dom/aria/hidden.ts`, `dom/aria/roles-list.ts`, `dom/testing-library/aria-snapshot.ts` | `dom/aria/differential.test.ts`, `dom/aria/internal.test.ts`, `dom/aria/is-inaccessible.test.ts`, `dom/aria/replaced-getcomputedstyle.test.ts` +3 |
 | [valuetype_idref_list](https://w3c.github.io/aria/#valuetype_idref_list) | `dom/aria/tree.ts` | **untested** |
 
 ## CSS: css-color
@@ -1725,23 +1725,21 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [dom-uievent-which](https://w3c.github.io/uievents/#dom-uievent-which) | `dom/events/UIEvents.ts` | **untested** |
 | [interface-compositionevent](https://w3c.github.io/uievents/#interface-compositionevent) | `dom/events/UIEvents.ts` | `dom/events/uievents.test.ts` |
 | [interface-focusevent](https://w3c.github.io/uievents/#interface-focusevent) | `dom/events/UIEvents.ts` | **untested** |
-| [interface-inputevent](https://w3c.github.io/uievents/#interface-inputevent) | `dom/events/UIEvents.ts` | `dom/events/uievents.test.ts`, `dom/user-event/differential/pointer-event-fallback.test.ts` |
-| [interface-keyboardevent](https://w3c.github.io/uievents/#interface-keyboardevent) | `dom/events/UIEvents.ts` | `dom/events/uievents.test.ts`, `dom/user-event/differential/pointer-event-fallback.test.ts` |
-| [interface-mouseevent](https://w3c.github.io/uievents/#interface-mouseevent) | `dom/events/UIEvents.ts` | `dom/events/uievents.test.ts`, `dom/user-event/differential/pointer-event-fallback.test.ts` |
-| [interface-uievent](https://w3c.github.io/uievents/#interface-uievent) | `dom/events/UIEvents.ts` | `dom/events/uievents.test.ts`, `dom/user-event/differential/pointer-event-fallback.test.ts` |
+| [interface-inputevent](https://w3c.github.io/uievents/#interface-inputevent) | `dom/events/UIEvents.ts` | `dom/events/uievents.test.ts` |
+| [interface-keyboardevent](https://w3c.github.io/uievents/#interface-keyboardevent) | `dom/events/UIEvents.ts` | `dom/events/uievents.test.ts` |
+| [interface-mouseevent](https://w3c.github.io/uievents/#interface-mouseevent) | `dom/events/UIEvents.ts` | `dom/events/uievents.test.ts`, `dom/user-event/event/fallback-constructors.test.ts` |
+| [interface-uievent](https://w3c.github.io/uievents/#interface-uievent) | `dom/events/UIEvents.ts` | `dom/events/uievents.test.ts` |
 | [interface-wheelevent](https://w3c.github.io/uievents/#interface-wheelevent) | `dom/events/UIEvents.ts` | `dom/events/uievents.test.ts` |
 | [legacy-textevent-interface](https://w3c.github.io/uievents/#legacy-textevent-interface) | `dom/events/UIEvents.ts` | **untested** |
 
 ## CSS: css-cascade
 
-<https://drafts.csswg.org/css-cascade/> — 16 sections implemented, 14 tested, 0 by WPT only, 2 untested.
+<https://drafts.csswg.org/css-cascade/> — 14 sections implemented, 12 tested, 0 by WPT only, 2 untested.
 
 | Section | Implemented in | Tests |
 | --- | --- | --- |
-| [all-shorthand](https://drafts.csswg.org/css-cascade/#all-shorthand) | `dom/css/cascade.ts` | `dom/css/inline-style-shortcuts.test.ts` |
-| [cascade-origin](https://drafts.csswg.org/css-cascade/#cascade-origin) | `dom/css/cascade.ts` | `dom/css/inline-style-shortcuts.test.ts` |
 | [cascade-sort](https://drafts.csswg.org/css-cascade/#cascade-sort) | `dom/css/cascade.ts` | `dom/css/cascade.test.ts`, `dom/css/computed-values.test.ts`, `dom/css/lazy-blocks.test.ts`, `dom/css/style-invalidation.test.ts` |
-| [cascading](https://drafts.csswg.org/css-cascade/#cascading) | `dom/css/cascade.ts` | `dom/css/cascade-matching-caches.test.ts`, `dom/css/cascade.test.ts`, `dom/css/computed-fast-paths.test.ts`, `dom/css/inline-style-shortcuts.test.ts` |
+| [cascading](https://drafts.csswg.org/css-cascade/#cascading) | `dom/css/cascade.ts` | `dom/css/cascade-matching-caches.test.ts`, `dom/css/cascade.test.ts`, `dom/css/computed-fast-paths.test.ts` |
 | [computed](https://drafts.csswg.org/css-cascade/#computed) | `dom/css/cascade.ts` | `dom/css/computed-values.test.ts` |
 | [defaulting-keywords](https://drafts.csswg.org/css-cascade/#defaulting-keywords) | `dom/css/cascade.ts` | `dom/css/computed-values.test.ts` |
 | [dom-cssscoperule-end](https://drafts.csswg.org/css-cascade/#dom-cssscoperule-end) | `dom/css/cssom.ts` | **untested** |
@@ -1930,11 +1928,11 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [dom-pointerevent-getpredictedevents](https://w3c.github.io/pointerevents/#dom-pointerevent-getpredictedevents) | `dom/events/UIEvents.ts` | **untested** |
 | [extensions-to-the-globaleventhandlers-mixin](https://w3c.github.io/pointerevents/#extensions-to-the-globaleventhandlers-mixin) | `dom/events/handler-names.ts` | **untested** |
 | [extensions-to-the-navigator-interface](https://w3c.github.io/pointerevents/#extensions-to-the-navigator-interface) | `dom/window/Navigator.ts` | **untested** |
-| [pointerevent-interface](https://w3c.github.io/pointerevents/#pointerevent-interface) | `dom/events/UIEvents.ts` | `dom/events/uievents.test.ts`, `dom/user-event/differential/pointer-event-fallback.test.ts`, `dom/user-event/event/fallback-constructors.test.ts` |
+| [pointerevent-interface](https://w3c.github.io/pointerevents/#pointerevent-interface) | `dom/events/UIEvents.ts` | `dom/events/uievents.test.ts`, `dom/user-event/event/fallback-constructors.test.ts` |
 
 ## CSS: css-values
 
-<https://drafts.csswg.org/css-values/> — 6 sections implemented, 3 tested, 0 by WPT only, 3 untested.
+<https://drafts.csswg.org/css-values/> — 6 sections implemented, 2 tested, 0 by WPT only, 4 untested.
 
 | Section | Implemented in | Tests |
 | --- | --- | --- |
@@ -1942,21 +1940,8 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [angles](https://drafts.csswg.org/css-values/#angles) | `dom/window/geometry.ts` | **untested** |
 | [calc-func](https://drafts.csswg.org/css-values/#calc-func) | `dom/window/geometry.ts` | `dom/window/dommatrix.test.ts` |
 | [calc-type-checking](https://drafts.csswg.org/css-values/#calc-type-checking) | `dom/window/geometry.ts` | `dom/window/dommatrix.test.ts` |
-| [keywords](https://drafts.csswg.org/css-values/#keywords) | `dom/css/cascade.ts` | `dom/css/inline-style-shortcuts.test.ts` |
+| [keywords](https://drafts.csswg.org/css-values/#keywords) | `dom/css/cascade.ts` | **untested** |
 | [lengths](https://drafts.csswg.org/css-values/#lengths) | `dom/css/layout.ts` | **untested** |
-
-## CSS: css-variables
-
-<https://drafts.csswg.org/css-variables/> — 6 sections implemented, 5 tested, 0 by WPT only, 1 untested.
-
-| Section | Implemented in | Tests |
-| --- | --- | --- |
-| [cycles](https://drafts.csswg.org/css-variables/#cycles) | `dom/css/cascade.ts` | `dom/css/computed-values.test.ts`, `dom/css/custom-property-resolution.test.ts` |
-| [defining-variables](https://drafts.csswg.org/css-variables/#defining-variables) | `dom/css/supports.ts` | **untested** |
-| [invalid-at-computed-value-time](https://drafts.csswg.org/css-variables/#invalid-at-computed-value-time) | `dom/css/cascade.ts` | `dom/css/computed-values.test.ts` |
-| [serializing-custom-props](https://drafts.csswg.org/css-variables/#serializing-custom-props) | `dom/css/values.ts` | `dom/css/computed-values.test.ts`; WPT: `css/cssom/serialize-variable-reference.html`, `css/cssom/variable-names.html` |
-| [substitute-a-var](https://drafts.csswg.org/css-variables/#substitute-a-var) | `dom/css/cascade.ts` | `dom/css/computed-values.test.ts`, `dom/css/custom-property-resolution.test.ts` |
-| [using-variables](https://drafts.csswg.org/css-variables/#using-variables) | `dom/css/cascade.ts` | `dom/css/cascade.test.ts`, `dom/css/inline-style-shortcuts.test.ts` |
 
 ## W3C: clipboard-apis
 
@@ -1985,14 +1970,14 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 
 ## CSS: css-display
 
-<https://drafts.csswg.org/css-display/> — 5 sections implemented, 4 tested, 0 by WPT only, 1 untested.
+<https://drafts.csswg.org/css-display/> — 5 sections implemented, 3 tested, 0 by WPT only, 2 untested.
 
 | Section | Implemented in | Tests |
 | --- | --- | --- |
 | [blockify](https://drafts.csswg.org/css-display/#blockify) | `dom/css/cascade.ts`, `dom/html/innerText.ts` | `dom/css/computed-values.test.ts` |
 | [outer-role](https://drafts.csswg.org/css-display/#outer-role) | `dom/css/layout.ts` | **untested** |
-| [the-display-properties](https://drafts.csswg.org/css-display/#the-display-properties) | `dom/aria/style.ts`, `dom/css/values.ts` | `dom/css/inline-style-shortcuts.test.ts` |
-| [valdef-display-none](https://drafts.csswg.org/css-display/#valdef-display-none) | `dom/css/cascade.ts` | `dom/css/computed-fast-paths.test.ts`, `dom/css/inline-style-shortcuts.test.ts` |
+| [the-display-properties](https://drafts.csswg.org/css-display/#the-display-properties) | `dom/aria/style.ts`, `dom/css/values.ts` | **untested** |
+| [valdef-display-none](https://drafts.csswg.org/css-display/#valdef-display-none) | `dom/css/cascade.ts` | `dom/css/computed-fast-paths.test.ts` |
 | [visibility](https://drafts.csswg.org/css-display/#visibility) | `dom/aria/style.ts` | `dom/aria/is-inaccessible.test.ts`, `dom/aria/tree-exclusion.test.ts`, `dom/css/computed-fast-paths.test.ts`, `dom/css/hidden-shortcuts.test.ts` +1 |
 
 ## CSS: css-fonts
@@ -2006,6 +1991,18 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [font-family-prop](https://drafts.csswg.org/css-fonts/#font-family-prop) | `dom/css/shorthands.ts`, `dom/css/values.ts` | `dom/css/serializing-idioms.test.ts`, `dom/css/wpt-css-parsing.test.ts`; WPT: `css/css-fonts/parsing/font-family-invalid.html`, `css/css-fonts/parsing/font-family-valid.html` |
 | [font-prop](https://drafts.csswg.org/css-fonts/#font-prop) | `dom/css/shorthands.ts` | WPT: `css/cssom/style-font-shorthand.html` |
 | [generic-font-families](https://drafts.csswg.org/css-fonts/#generic-font-families) | `dom/css/values.ts` | **untested** |
+
+## CSS: css-variables
+
+<https://drafts.csswg.org/css-variables/> — 5 sections implemented, 4 tested, 0 by WPT only, 1 untested.
+
+| Section | Implemented in | Tests |
+| --- | --- | --- |
+| [cycles](https://drafts.csswg.org/css-variables/#cycles) | `dom/css/cascade.ts` | `dom/css/computed-values.test.ts`, `dom/css/custom-property-resolution.test.ts` |
+| [defining-variables](https://drafts.csswg.org/css-variables/#defining-variables) | `dom/css/supports.ts` | **untested** |
+| [invalid-at-computed-value-time](https://drafts.csswg.org/css-variables/#invalid-at-computed-value-time) | `dom/css/cascade.ts` | `dom/css/computed-values.test.ts` |
+| [serializing-custom-props](https://drafts.csswg.org/css-variables/#serializing-custom-props) | `dom/css/values.ts` | `dom/css/computed-values.test.ts`; WPT: `css/cssom/serialize-variable-reference.html`, `css/cssom/variable-names.html` |
+| [substitute-a-var](https://drafts.csswg.org/css-variables/#substitute-a-var) | `dom/css/cascade.ts` | `dom/css/computed-values.test.ts`, `dom/css/custom-property-resolution.test.ts` |
 
 ## Fetch Standard
 
@@ -2153,15 +2150,6 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [box-shadow](https://drafts.csswg.org/css-backgrounds/#box-shadow) | `dom/css/values.ts` | `dom/css/wpt-css-parsing.test.ts`; WPT: `css/css-backgrounds/parsing/box-shadow-invalid.html`, `css/css-backgrounds/parsing/box-shadow-valid.html` |
 | [typedef-bg-position](https://drafts.csswg.org/css-backgrounds/#typedef-bg-position) | `dom/css/shorthands.ts` | **untested** |
 
-## CSS: css-contain
-
-<https://drafts.csswg.org/css-contain/> — 2 sections implemented, 2 tested, 0 by WPT only, 0 untested.
-
-| Section | Implemented in | Tests |
-| --- | --- | --- |
-| [content-visibility](https://drafts.csswg.org/css-contain/#content-visibility) | `dom/css/cascade.ts` | `dom/css/inline-style-shortcuts.test.ts` |
-| [the-csscontainerrule-interface](https://drafts.csswg.org/css-contain/#the-csscontainerrule-interface) | `dom/css/cssom.ts` | `dom/css/cssom-stylesheet.test.ts` |
-
 ## CSS: css-images
 
 <https://drafts.csswg.org/css-images/> — 2 sections implemented, 2 tested, 0 by WPT only, 0 untested.
@@ -2206,6 +2194,14 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | --- | --- | --- |
 | [scheme-start-state](https://url.spec.whatwg.org/#scheme-start-state) | `dom/window/Location.ts` | **untested** |
 | [scheme-state](https://url.spec.whatwg.org/#scheme-state) | `dom/window/Location.ts` | **untested** |
+
+## CSS: css-contain
+
+<https://drafts.csswg.org/css-contain/> — 1 sections implemented, 1 tested, 0 by WPT only, 0 untested.
+
+| Section | Implemented in | Tests |
+| --- | --- | --- |
+| [the-csscontainerrule-interface](https://drafts.csswg.org/css-contain/#the-csscontainerrule-interface) | `dom/css/cssom.ts` | `dom/css/cssom-stylesheet.test.ts` |
 
 ## CSS: css-content
 
