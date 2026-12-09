@@ -14,8 +14,13 @@
 import { describe, expect, test } from "vitest";
 import { windows } from "./engines.ts";
 
-describe.each(["jsdom", "ctrl-dom"] as const)("%s", (engine) => {
-  test("an iframe's contentWindow has its own HTMLElement interface object and prototype", () => {
+// Fails on ctrl-dom: still a deviation (docs/deviations.md, TRIAGE.md), though the affected React
+// Aria tests pass since 87efa87 and 8c7dfa5.
+describe.each([
+  ["jsdom", test],
+  ["ctrl-dom", test.fails],
+] as const)("%s", (engine, it) => {
+  it("an iframe's contentWindow has its own HTMLElement interface object and prototype", () => {
     const window = windows[engine]();
     const iframe = window.document.createElement("iframe");
     window.document.body.append(iframe);

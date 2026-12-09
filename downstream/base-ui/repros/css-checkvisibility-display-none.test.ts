@@ -13,7 +13,7 @@
  * Owner: css (or html-elements, wherever Element.checkVisibility lives).
  */
 import { expect, test } from "vitest";
-import { differential } from "./engines.ts";
+import { differential } from "../../lib/engines.ts";
 
 differential("checkVisibility() is false for display:none", (make) => {
   test("[hidden] element and child of a display:none parent", () => {

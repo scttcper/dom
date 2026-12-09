@@ -12,7 +12,7 @@
  * Owner: html-elements + window (decide: minimal about:blank child window, or keep deviation).
  */
 import { expect, test } from "vitest";
-import { differential } from "./engines.ts";
+import { differential } from "../../lib/engines.ts";
 
 differential("iframe has an about:blank content document", (make) => {
   test("contentWindow / contentDocument exist after insertion", () => {

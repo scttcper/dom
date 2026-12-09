@@ -15,7 +15,7 @@
  * from jsdom in docs/deviations.md, or hide it for jsdom parity).
  */
 import { expect, test } from "vitest";
-import { differential } from "./engines.ts";
+import { differential } from "../../lib/engines.ts";
 
 differential("HTMLElement inert parity with jsdom", (make) => {
   test("HTMLElement.prototype has no own `inert` (jsdom), so Radix falls back to aria-hidden", () => {

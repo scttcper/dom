@@ -20,8 +20,8 @@
  * Owner: jest-environment (forwardNotImplemented in packages/jest-environment/src/index.ts).
  */
 import { expect, test } from "vitest";
-import { differential, requireFromReact } from "./engines.ts";
-import CtrlDomEnvironment from "../../../packages/jest-environment/src/index.ts";
+import { differential, requireFromReact } from "../../lib/engines.ts";
+import CtrlDomEnvironment from "@ctrl/dom-jest-environment";
 
 const { JSDOM, VirtualConsole } = requireFromReact("jsdom");
 

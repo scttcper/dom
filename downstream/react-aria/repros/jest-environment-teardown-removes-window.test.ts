@@ -16,16 +16,19 @@
  * with the test file anyway — or stop exposing Node's `setImmediate` (jsdom's environment does not).
  */
 import { describe, expect, test } from "vitest";
-import { environments } from "./engines.ts";
+import { environments, hasCheckout } from "./engines.ts";
 
 describe.each(["jsdom", "ctrl-dom"] as const)("jest-environment-%s", (engine) => {
-  test("`window` is still defined on the test global after teardown (late React work can read window.event)", async () => {
-    const env = await environments[engine]();
-    if (env === null) return;
-    await env.setup();
-    const global = env.global;
-    await env.teardown();
-    expect(typeof global.window).toBe("object");
-    expect(() => global.window.event).not.toThrow();
-  });
+  // The jsdom reference needs the upstream checkout (pnpm downstream:react-aria --install).
+  test.skipIf(engine === "jsdom" && !hasCheckout)(
+    "`window` is still defined on the test global after teardown (late React work can read window.event)",
+    async () => {
+      const env = await environments[engine]();
+      await env.setup();
+      const global = env.global;
+      await env.teardown();
+      expect(typeof global.window).toBe("object");
+      expect(() => global.window.event).not.toThrow();
+    },
+  );
 });

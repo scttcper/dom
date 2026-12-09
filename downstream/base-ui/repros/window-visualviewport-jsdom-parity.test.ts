@@ -13,7 +13,7 @@
  * difference).
  */
 import { expect, test } from "vitest";
-import { differential } from "./engines.ts";
+import { differential } from "../../lib/engines.ts";
 
 differential("window.visualViewport parity with jsdom", (make) => {
   test("visualViewport is undefined (jsdom) so libraries fall back to documentElement", () => {

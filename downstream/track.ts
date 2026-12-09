@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Tracked pass counts for the downstream suites: compare each suite's latest run (the per-mode
-// report.json its runner writes under downstream/<suite>/output/) with downstream/baseline.json,
+// Tracked pass counts for the downstream suites: compare each suite's latest run (the report.json its
+// runner writes under downstream/<suite>/output/<preset>/<mode>/) with downstream/baseline.json,
 // so a change in what passes shows up as a diff.
 //
 //   node downstream/track.ts [--suites base-ui,radix,...] [--markdown out.md]
@@ -25,52 +25,50 @@ import { parseArgs } from "node:util";
 const here = dirname(fileURLToPath(import.meta.url));
 const BASELINE = join(here, "baseline.json");
 
-/** Each suite's tracked preset, where its runner writes a mode's report, and its README row label. */
-const SUITES: Record<string, { preset: string; output: (mode: string) => string; title: string; scope: string }> = {
+/** Each suite's tracked preset and its README row label. */
+const SUITES: Record<string, { preset: string; title: string; scope: string }> = {
   "base-ui": {
     preset: "all",
-    output: (mode) => join(here, "base-ui/output", mode),
     title: "Base UI",
     scope: "`@base-ui/react`, Vitest",
   },
   radix: {
     preset: "all",
-    output: (mode) => join(here, "radix/output", mode),
     title: "Radix Primitives",
     scope: "`unit` project, Vitest",
   },
   "react-aria": {
     preset: "all",
-    output: (mode) => join(here, "react-aria/output", mode),
     title: "React Aria",
     scope: "`react-aria` + `react-aria-components`, Jest",
   },
   sentry: {
     preset: "all",
-    output: (mode) => join(here, "sentry/output/all", mode),
     title: "Sentry",
     scope: "every spec, Jest",
   },
   "tanstack-query": {
     preset: "all",
-    output: (mode) => join(here, "tanstack-query/output", mode),
     title: "TanStack Query",
     scope: "React adapter packages, Vitest",
   },
   "react-hook-form": {
     preset: "all",
-    output: (mode) => join(here, "react-hook-form/output", mode),
     title: "React Hook Form",
     scope: "`Web` project, Jest",
   },
   "react-router": {
     preset: "all",
-    output: (mode) => join(here, "react-router/output", mode),
     title: "React Router",
     scope: "`packages/react-router`, Jest in ESM mode",
   },
 };
 const MODES = ["jsdom", "ctrl-dom", "ctrl-dom-full"];
+
+/** Where a suite's runner writes one mode's report for the tracked preset. */
+function reportDir(suite: string, mode: string): string {
+  return join(here, suite, "output", SUITES[suite].preset, mode);
+}
 /** Suites left out of README.md's speed table for now (still tracked, and in docs/compatibility.md). */
 const SPEED_TABLE_SKIPS = new Set(["tanstack-query"]);
 
@@ -119,7 +117,7 @@ interface Run {
 
 /** A mode's latest run, from its runner's report.json (Vitest and Jest JSON share this shape) and summary.json. */
 function readRun(suite: string, mode: string): Run | null {
-  const dir = SUITES[suite].output(mode);
+  const dir = reportDir(suite, mode);
   const reportPath = join(dir, "report.json");
   if (!existsSync(reportPath)) return null;
   const summary = existsSync(join(dir, "summary.json"))
@@ -340,7 +338,7 @@ if (flags.update) {
     }
     if (Number.isFinite(started)) next.date = localDate(started);
     if (Object.keys(next.modes).length === 0)
-      throw new Error(`${suite}: no reports under ${relative(process.cwd(), SUITES[suite].output("<mode>"))}`);
+      throw new Error(`${suite}: no reports under ${relative(process.cwd(), reportDir(suite, "<mode>"))}`);
     baseline[suite] = next;
     console.log(
       `${suite}: ${Object.entries(next.modes)

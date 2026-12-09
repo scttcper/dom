@@ -13,7 +13,7 @@
  * Owner: window (packages/dom/src/window/interfaces.ts).
  */
 import { expect, test } from "vitest";
-import { differential } from "./engines.ts";
+import { differential } from "../../lib/engines.ts";
 
 differential("NodeFilter is exposed on window", (make) => {
   test("window.NodeFilter.SHOW_TEXT === 4 and createTreeWalker accepts it", () => {

@@ -19,7 +19,7 @@
  * Owner: dom-core.
  */
 import { expect, test } from "vitest";
-import { differential } from "./engines.ts";
+import { differential } from "../../lib/engines.ts";
 
 // DOMPurify's utils.ts lookupGetter (Apache-2.0 / MPL-2.0), trimmed.
 function lookupGetter(object: object | null, prop: string): (node: unknown) => unknown {

@@ -11,7 +11,7 @@
  * Owner: events (decide: accept touch-like objects as a documented compat deviation).
  */
 import { expect, test } from "vitest";
-import { differential } from "./engines.ts";
+import { differential } from "../../lib/engines.ts";
 
 differential("TouchEvent accepts touch-like init objects", (make) => {
   test("new TouchEvent('touchstart', { touches: [{ clientX, clientY }] })", () => {

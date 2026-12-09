@@ -19,8 +19,8 @@
  * Owner: jest-environment (window/isolation.ts) with dom-core (collections/indexed.ts).
  */
 import { expect, test } from "vitest";
-import { differential } from "./engines.ts";
-import { captureInterfaceBaseline, restoreInterfaces } from "../../../packages/dom/src/internal.ts";
+import { differential } from "../../lib/engines.ts";
+import { captureInterfaceBaseline, restoreInterfaces } from "@ctrl/dom/internal";
 
 /** One Jest test file: fresh window, a few children, then the environment's teardown. */
 function testFile(make: () => any, engine: "jsdom" | "ctrl-dom"): string[] {

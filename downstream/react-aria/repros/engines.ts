@@ -3,16 +3,16 @@
 // Jest-environment repros construct the environments directly (no Jest run): ours
 // (packages/jest-environment) and, as the reference, jest-environment-jsdom from the upstream
 // checkout's frozen install (`pnpm downstream:react-aria --install`; the reference cases are skipped
-// when the checkout is missing). DOM repros use the jsdom from packages/react's devDependencies.
+// when the checkout is missing). DOM repros use the jsdom from packages/dom's devDependencies.
 import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
-import { createWindow, installGlobals } from "../../../packages/dom/src/index.ts";
+import { createWindow, installGlobals } from "@ctrl/dom";
 
 const checkout = fileURLToPath(new URL("../checkout/", import.meta.url));
 export const hasCheckout = existsSync(`${checkout}node_modules/jest-environment-jsdom/package.json`);
 const requireFromCheckout = createRequire(`${checkout}package.json`);
-const requireFromReact = createRequire(new URL("../../../packages/react/package.json", import.meta.url));
+const requireFromReact = createRequire(new URL("../../../packages/dom/package.json", import.meta.url));
 export const { JSDOM } = requireFromReact("jsdom") as {
   JSDOM: new (html: string, options?: object) => { window: any };
 };
@@ -42,15 +42,15 @@ export function jestConfig(testEnvironmentOptions: Record<string, unknown> = {})
   };
 }
 
-export const environments: Record<"jsdom" | "ctrl-dom", () => Promise<AnyEnvironment | null>> = {
+/** The jsdom reference needs the upstream checkout (`hasCheckout`). */
+export const environments: Record<"jsdom" | "ctrl-dom", () => Promise<AnyEnvironment>> = {
   async jsdom() {
-    if (!hasCheckout) return null;
     const { TestEnvironment } = requireFromCheckout("jest-environment-jsdom");
     const { config, context } = jestConfig();
     return new TestEnvironment(config, context);
   },
   async "ctrl-dom"() {
-    const { TestEnvironment } = await import("../../../packages/jest-environment/src/index.ts");
+    const { TestEnvironment } = await import("@ctrl/dom-jest-environment");
     const { config, context } = jestConfig();
     return new TestEnvironment(config as never, context as never) as unknown as AnyEnvironment;
   },
@@ -67,15 +67,17 @@ export const windows: Record<"jsdom" | "ctrl-dom", () => any> = {
 
 export { installGlobals };
 
-/** Run a Jest fixture (repros/fixtures) with the upstream checkout's Jest under one environment. */
+/**
+ * Run a Jest fixture (repros/fixtures) with the upstream checkout's Jest under one environment
+ * (needs `hasCheckout`).
+ */
 export function runJestFixture(
   fixture: string,
   engine: "jsdom" | "ctrl-dom",
   extraArgs: string[] = [],
-): { failures: string[]; message: string } | null {
-  if (!hasCheckout) return null;
+): { failures: string[]; message: string } {
   const { spawnSync } = requireFromReact("node:child_process") as typeof import("node:child_process");
-  const environment = engine === "jsdom" ? "jsdom" : fileURLToPath(new URL("../jest-environment.mjs", import.meta.url));
+  const environment = engine === "jsdom" ? "jsdom" : fileURLToPath(import.meta.resolve("@ctrl/dom-jest-environment"));
   const fixtures = fileURLToPath(new URL("./fixtures/", import.meta.url));
   const run = spawnSync(
     process.execPath,

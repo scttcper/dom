@@ -13,7 +13,7 @@
  * Owner: css (CSSOM View scrolling; record the choice in docs/deviations.md).
  */
 import { expect, test } from "vitest";
-import { differential } from "./engines.ts";
+import { differential } from "../../lib/engines.ts";
 
 differential("assigned scroll offsets are retained without layout", (make) => {
   test("scrollTop / scrollLeft read back what was assigned", () => {

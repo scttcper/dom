@@ -10,7 +10,7 @@
  * window/interfaces.ts exposes them).
  */
 import { expect, test } from "vitest";
-import { differential } from "./engines.ts";
+import { differential } from "../../lib/engines.ts";
 
 const INTERFACES = [
   "HTMLIFrameElement",

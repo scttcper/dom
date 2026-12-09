@@ -130,7 +130,7 @@ Apple M4 Max, Node 26.12.1: medians of fresh interleaved processes and profiles 
 comparison/ suite workers (`COMPARE_EXEC_ARGV="--cpu-prof ..."`).
 
 These timings use published bundles, as `downstream/*` has since 2026-11-30
-(`downstream/release.ts` installs `pnpm build`'s release/ into each checkout). Before that,
+(`downstream/release.ts` installs the built packages into each checkout). Before that,
 Node stripped @ctrl/dom's TypeScript in every downstream worker (~150 ms more per file), and in
 `ctrl-dom-full` Vite also transformed our Testing Library sources (~90 ms more, and all of them
 whenever its transform cache was empty), which skewed full vs ctrl-dom comparisons on short
@@ -189,7 +189,7 @@ opens and package.json lookups. Sampled at 40 µs with compile cache via `node:i
 
 - **Self-references.** Bare imports such as `@ctrl/dom/aria` (21 edges) resolve via `exports`.
   Each `read()` in lib/internal/modules/package_json_reader.js parses the JSON anew (25 entries).
-  scripts/release.ts rewrites them to relative paths (`relativizeSelfReferences`): 8.31 → 7.56 ms.
+  packages/dom/scripts/postbuild.ts rewrites them to relative paths (`relativizeSelfReferences`): 8.31 → 7.56 ms.
 - **`@ctrl/dom/react`'s `export *` shim.** `dtl.ts` re-exported Testing Library via `__reExport`,
   defining ~100 getters at import and putting one behind each Testing Library call from
   `render()`. Importing `@ctrl/dom/testing-library` directly: import 1.21 → 0.90 ms,
@@ -305,8 +305,8 @@ CPU matters more than memory.
 Profile downstream before optimizing. bench/ workloads exaggerate the DOM's share.
 
 **Base UI, `interactions` preset, ctrl-dom-full** (2026-10-26 at 92076ba).
-`CTRL_DOM_DOWNSTREAM_PROFILE=<dir> node downstream/base-ui/run.ts --preset interactions --modes
-ctrl-dom-full --workers 4` writes one `.cpuprofile` per worker (Vitest kills workers before
+`node downstream/base-ui/run.ts --preset interactions --modes ctrl-dom-full --workers 4 --profile
+<dir>` writes one `.cpuprofile` per worker (Vitest kills workers before
 `--cpu-prof` can write). Self time, 153 workers, 72.5 s non-idle CPU:
 
 | where | share |
@@ -816,10 +816,10 @@ register cleanup only for each worker's first file (29 of 100 files fail on ever
 On Base UI, 31 tests fail on jsdom and ours because `vi.mock` comes after another file
 loaded the module. Leftover DOM causes more failures.
 
-The plugin (packages/vitest-environment/src/shared-workers.ts) adds per-file setup:
+The plugin (packages/dom/src/vitest-environment/shared-workers.ts) adds per-file setup:
 `vi.resetModules()` reevaluates first-party modules, window/file-reset.ts resets the window,
 and Testing Library hooks register again. Base UI `all`, ctrl-dom-full, default workers
-(`CTRL_DOM_SHARED_WORKERS=1 node downstream/base-ui/run.ts`): 9,197 passed, 2 failed in
+(`node downstream/base-ui/run.ts --preset all --modes ctrl-dom-full --shared-workers`): 9,197 passed, 2 failed in
 7.0–7.6 s vs 9,198 passed, 1 failed in 36.1 s isolated. Both fail flaky Popover focus tests
 listed in downstream/baseline.json. On `interactions`, jsdom gains less from `isolate: false`
 (29.9 → 18.7 s vs our 17.0 → 4.7 s) because it spends its time running tests.

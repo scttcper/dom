@@ -12,7 +12,7 @@
  * Owner: html-forms (validationMessage precedence: customError first).
  */
 import { expect, test } from "vitest";
-import { differential } from "./engines.ts";
+import { differential } from "../../lib/engines.ts";
 
 differential("validationMessage prefers the custom validity message", (make) => {
   test("type=email with a typeMismatch value and setCustomValidity()", () => {

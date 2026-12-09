@@ -18,8 +18,8 @@
  * Owner: window.
  */
 import { expect, test } from "vitest";
-import { differential } from "./engines.ts";
-import { installGlobals } from "../../../packages/dom/src/index.ts";
+import { differential } from "../../lib/engines.ts";
+import { installGlobals } from "@ctrl/dom";
 
 differential("an iframe's requestAnimationFrame bound to the page global (rrweb getImplementation)", (make, engine) => {
   test("does not throw", () => {

@@ -17,7 +17,7 @@
  * Owner: window (Navigator).
  */
 import { expect, test } from "vitest";
-import { differential } from "./engines.ts";
+import { differential } from "../../lib/engines.ts";
 
 differential("Object.assign(navigator, {clipboard}) in strict mode", (make) => {
   test("replaces navigator.clipboard", () => {

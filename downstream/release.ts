@@ -1,13 +1,13 @@
-// The published packages for the downstream runners. `pnpm build` assembles release/ctrl-dom
-// (@ctrl/dom) and release/dom-jest-environment (scripts/release.ts), and installRelease copies them
-// into a checkout's node_modules the way a package manager installs a dependency. Every suite then
+// The published packages for the downstream runners. `pnpm build` builds each package's dist/, and
+// installRelease copies what the package publishes (its `files` and package.json) into a
+// checkout's node_modules the way a package manager installs a dependency. Every suite then
 // loads @ctrl/dom as its users get it, from the built bundles: never our TypeScript sources, which
 // Node would strip in every worker and Vite would transform, so their cost would land in the
 // published tables (downstream/tanstack-query/HARNESS.md "Startup costs").
 //
 // Layout, inside the checkout (node_modules is never tracked, and every install starts fresh):
 //
-//   node_modules/.ctrl-dom/node_modules/@ctrl/dom              copy of release/ctrl-dom
+//   node_modules/.ctrl-dom/node_modules/@ctrl/dom              copy of packages/dom's `files`
 //   node_modules/.ctrl-dom/node_modules/@ctrl/dom-jest-environment   (Jest suites)
 //   node_modules/.ctrl-dom/node_modules/<dependency>            symlink to the checkout's own copy
 //   node_modules/@ctrl/dom -> ../.ctrl-dom/node_modules/@ctrl/dom
@@ -44,17 +44,17 @@ const RELEASES = {
 type ReleaseName = keyof typeof RELEASES;
 
 /**
- * `pnpm build` (about a second: every bundle, then release/), so the installed packages match the
- * working tree. Pass `false` (a runner's `--no-build`) to install what release/ already holds.
+ * `pnpm build` (cached by Turborepo), so the installed packages match the working tree. Pass
+ * `false` (a runner's `--no-build`) to install the dist/ already built.
  */
 export function buildRelease(build: boolean): void {
   if (build) {
-    console.log("\n=== pnpm build (release/ for the installed @ctrl/dom) ===");
+    console.log("\n=== pnpm build (dist/ for the installed @ctrl/dom) ===");
     const result = spawnSync("pnpm", ["run", "build"], { cwd: repo, stdio: "inherit" });
     if (result.status !== 0) throw new Error(`pnpm build exited ${result.status ?? result.signal}`);
   }
   for (const dir of Object.values(RELEASES))
-    if (!existsSync(join(repo, dir, "package.json"))) throw new Error(`${dir} is missing: run pnpm build`);
+    if (!existsSync(join(repo, dir, "dist"))) throw new Error(`${dir}/dist is missing: run pnpm build`);
 }
 
 /**

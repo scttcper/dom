@@ -15,7 +15,7 @@
  * Owner: html-forms (packages/dom/src/html/forms/HTMLInputElement.ts, form-submission.ts).
  */
 import { expect, test } from "vitest";
-import { differential } from "./engines.ts";
+import { differential } from "../../lib/engines.ts";
 
 differential("image button selected coordinate in the form data set", (make) => {
   test("a click at (1,2) submits name.x=1 / name.y=2", () => {

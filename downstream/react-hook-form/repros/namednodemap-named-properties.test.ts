@@ -21,7 +21,7 @@
  * Owner: dom-core (packages/dom/src/collections/NamedNodeMap.ts).
  */
 import { expect, test } from "vitest";
-import { differential } from "./engines.ts";
+import { differential } from "../../lib/engines.ts";
 
 /** react-hook-form's getCheckboxValue for a single checkbox, verbatim logic. */
 function getCheckboxValue(option: any): { value: unknown; isValid: boolean } {

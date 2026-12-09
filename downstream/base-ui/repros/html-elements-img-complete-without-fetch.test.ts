@@ -12,7 +12,7 @@
  * Owner: html-elements (revisit the img deviation: never-fetched => complete false, like jsdom).
  */
 import { expect, test } from "vitest";
-import { differential } from "./engines.ts";
+import { differential } from "../../lib/engines.ts";
 
 differential("img.complete for a src that is never fetched", (make) => {
   test("<img src> without loading is not complete", () => {

@@ -19,8 +19,8 @@
  * Owner: testing-library (+ aria for the accessible-name / jest-dom toBeVisible equivalents).
  */
 import { expect, test } from "vitest";
-import { differential, requireFromReact, withGlobals } from "./engines.ts";
-import * as ours from "../../../packages/testing-library/src/index.ts";
+import { differential, requireFromReact, withGlobals } from "../../lib/engines.ts";
+import * as ours from "@ctrl/dom/testing-library";
 
 const stock = requireFromReact("@testing-library/dom") as typeof ours;
 
@@ -31,12 +31,14 @@ differential("ByRole honours a user-replaced window.getComputedStyle", (make, en
     document.head.innerHTML = "<style>.overflow { display: none }</style>";
     document.body.innerHTML =
       '<ul role="tablist"><li role="tab">Details</li><li role="tab" class="overflow">Attachments</li></ul>';
-    window.getComputedStyle = (el: any) => el.style;
     // jsdom: stock Testing Library (Sentry's baseline); ctrl-dom: @ctrl/dom/testing-library (ctrl-dom-full).
     const lib = engine === "jsdom" ? stock : ours;
-    const names = await withGlobals(window, engine, () =>
-      lib.queryAllByRole(document.body, "tab").map((t: any) => t.textContent),
-    );
+    const names = await withGlobals(window, engine, () => {
+      // Replaced on the installed global, as Sentry's setup does under Jest (where `window` is the
+      // global): installGlobals makes the host global @ctrl/dom's window and `defaultView`.
+      (globalThis as any).window.getComputedStyle = (el: any) => el.style;
+      return lib.queryAllByRole(document.body, "tab").map((t: any) => t.textContent);
+    });
     expect(names).toEqual(["Details", "Attachments"]);
   });
 });

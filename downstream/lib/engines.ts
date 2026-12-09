@@ -1,18 +1,19 @@
-// Differential harness for the Sentry downstream repros: the same scenario on a jsdom window
-// (the reference Sentry's suite was written against) and on an @ctrl/dom window. jsdom comes from
-// packages/react's devDependencies. Same shape as downstream/base-ui/repros/engines.ts.
+// Differential harness for the downstream repros (*/repros): the same scenario on a jsdom window
+// (the reference the upstream suites were written against) and on an @ctrl/dom window. jsdom,
+// React and Testing Library come from packages/dom's devDependencies.
 import { createRequire } from "node:module";
 import { describe } from "vitest";
-import { createWindow, installGlobals } from "../../../packages/dom/src/index.ts";
+import { createWindow, installGlobals } from "@ctrl/dom";
 
-const require = createRequire(new URL("../../../packages/react/package.json", import.meta.url));
-const { JSDOM } = require("jsdom") as { JSDOM: new (html: string, options?: object) => { window: any } };
+/** Resolves from packages/dom: React, Testing Library, jsdom. */
+export const requireFromReact = createRequire(new URL("../../packages/dom/package.json", import.meta.url));
+const { JSDOM } = requireFromReact("jsdom") as { JSDOM: new (html: string, options?: object) => { window: any } };
 
 export type AnyWindow = any;
 export type Engine = "jsdom" | "ctrl-dom";
 
 export const engines: Record<Engine, () => AnyWindow> = {
-  // Sentry's environment (@jest/environment-jsdom-abstract) uses pretendToBeVisual.
+  // The upstream environments (jest-environment-jsdom, Vitest's jsdom) use pretendToBeVisual.
   jsdom: () =>
     new JSDOM("<!doctype html><html><head></head><body></body></html>", {
       url: "http://localhost/",
@@ -26,7 +27,7 @@ export function differential(title: string, fn: (make: () => AnyWindow, engine: 
   describe.each(["jsdom", "ctrl-dom"] as const)(`${title} [%s]`, (engine) => fn(engines[engine], engine));
 }
 
-/** Install a window as globals for scenarios that need global `window`/`document`. */
+/** Install a window as globals for scenarios that need global `window`/`document` (React). */
 export async function withGlobals<T>(window: AnyWindow, engine: Engine, body: () => T | Promise<T>): Promise<T> {
   if (engine === "ctrl-dom") {
     const uninstall = installGlobals(window, globalThis as never);
@@ -36,7 +37,17 @@ export async function withGlobals<T>(window: AnyWindow, engine: Engine, body: ()
       uninstall();
     }
   }
-  const keys = ["window", "document", "navigator", "HTMLElement", "Element", "Node", "Event", "getComputedStyle"];
+  const keys = [
+    "window",
+    "document",
+    "navigator",
+    "HTMLElement",
+    "Element",
+    "Node",
+    "Event",
+    "HTMLIFrameElement",
+    "getComputedStyle",
+  ];
   const saved = keys.map((k) => Object.getOwnPropertyDescriptor(globalThis, k));
   for (const k of keys)
     Object.defineProperty(globalThis, k, {
@@ -52,5 +63,3 @@ export async function withGlobals<T>(window: AnyWindow, engine: Engine, body: ()
     );
   }
 }
-
-export const requireFromReact = require;

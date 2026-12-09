@@ -257,6 +257,9 @@ importers:
       '@ctrl/dom':
         specifier: workspace:*
         version: link:packages/dom
+      '@ctrl/dom-jest-environment':
+        specifier: workspace:*
+        version: link:packages/jest-environment
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.11

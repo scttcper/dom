@@ -13,7 +13,7 @@
  * Owner: window (Navigator / createWindow defaults).
  */
 import { expect, test } from "vitest";
-import { differential } from "./engines.ts";
+import { differential } from "../../lib/engines.ts";
 
 differential("navigator.platform default", (make) => {
   test("is the same on every host (jsdom: empty string), so React Aria's isMac() is false", () => {

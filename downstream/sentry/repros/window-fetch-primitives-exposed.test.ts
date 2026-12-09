@@ -18,7 +18,7 @@
  * too). Owner: window (+ jest-environment for an option).
  */
 import { expect, test } from "vitest";
-import { differential } from "./engines.ts";
+import { differential } from "../../lib/engines.ts";
 
 differential("fetch primitives on the window", (make) => {
   test("fetch/Request/Response absent, like jsdom (so fetch mocks pick their polyfill)", () => {

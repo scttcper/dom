@@ -1,6 +1,6 @@
-// setupFiles (first, every mode): keep references to the environment's own implementations of
+// setupFiles (first, ctrl-dom-nohacks only): keep references to the environment's own implementations of
 // the globals that upstream's tests/js/setup.ts replaces with jsdom speed hacks, before it runs.
-// Only ctrl-dom-nohacks (harness/nohacks.ts) uses them; storing them changes nothing else.
+// harness/nohacks.ts restores them after upstream's setup.
 "use strict";
 const g = globalThis;
 g[Symbol.for("ctrl-dom.sentry.originals")] = {

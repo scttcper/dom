@@ -19,7 +19,7 @@
  * Owner: html-forms (ValidityState); the general enumerability convention is dom-core's call.
  */
 import { expect, test } from "vitest";
-import { differential } from "./engines.ts";
+import { differential } from "../../lib/engines.ts";
 
 const ATTRIBUTES = [
   "valueMissing",

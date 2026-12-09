@@ -1,24 +1,21 @@
 // Measurement-only subclassing shared by every mode's environment (identical in all modes):
 //   - per-file environment setup time: constructor + setup() of the environment;
 //   - per-file teardown time;
-//   - worker memory after each file's teardown (RSS, heap used; with CTRL_DOM_SENTRY_GC=1 the heap is
-//     sampled after a full GC, the leak signal), with the file's index within its worker;
-// appended to $CTRL_DOM_SENTRY_OUT/workers/<pid>.jsonl. Nothing here changes behaviour except the
-// optional GC (enabled for every mode alike).
+//   - worker memory after each file's teardown (RSS, heap used; with run.ts --gc the heap is sampled
+//     after a full GC, the leak signal), with the file's index within its worker;
+// appended to $CTRL_DOM_DOWNSTREAM_OUT/workers/<pid>.jsonl. Nothing here changes behaviour except
+// the optional GC (enabled for every mode alike).
 "use strict";
 const fs = require("node:fs");
 const path = require("node:path");
 
-const out = process.env.CTRL_DOM_SENTRY_OUT;
-const checkout = process.env.CTRL_DOM_SENTRY_CHECKOUT;
-const gc = process.env.CTRL_DOM_SENTRY_GC === "1" ? globalThis.gc : undefined;
-// CTRL_DOM_SENTRY_SNAPSHOTS=10,38: write a heap snapshot after those file indexes (after the GC) to
-// $CTRL_DOM_SENTRY_OUT/snapshots/<pid>-<index>.heapsnapshot, for retention diffs.
-const snapshotAt = new Set((process.env.CTRL_DOM_SENTRY_SNAPSHOTS ?? "").split(",").filter(Boolean).map(Number));
+const out = process.env.CTRL_DOM_DOWNSTREAM_OUT;
+const checkout = process.env.CTRL_DOM_DOWNSTREAM_CHECKOUT;
+// node --expose-gc (run.ts --gc); workers inherit the flag.
+const gc = globalThis.gc;
 let fileIndex = 0;
 
 function record(entry) {
-  if (!out) return;
   fs.mkdirSync(path.join(out, "workers"), { recursive: true });
   fs.appendFileSync(path.join(out, "workers", `${process.pid}.jsonl`), JSON.stringify(entry) + "\n");
 }
@@ -49,11 +46,7 @@ function instrument(Base) {
       const t = performance.now();
       await super.teardown();
       const tornDown = performance.now();
-      if (gc) gc();
-      if (out && snapshotAt.has(fileIndex)) {
-        fs.mkdirSync(path.join(out, "snapshots"), { recursive: true });
-        require("node:v8").writeHeapSnapshot(path.join(out, "snapshots", `${process.pid}-${fileIndex}.heapsnapshot`));
-      }
+      gc?.();
       const mem = process.memoryUsage();
       record({
         pid: process.pid,

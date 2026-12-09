@@ -27,4 +27,4 @@ Presets: `smoke` (6 packages), `interactions` (24 packages) and `all` (what the 
 
 - Open and fixed failures: [TRIAGE.md](TRIAGE.md)
 - Per-run reports, with failures grouped by error, are written to `results/` (not tracked)
-- How the runner works, every option and what it checks: [HARNESS.md](HARNESS.md)
+- What this runner adds to the shared one: [HARNESS.md](HARNESS.md); options, guards and output: [../README.md](../README.md)

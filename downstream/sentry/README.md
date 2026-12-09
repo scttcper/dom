@@ -5,14 +5,11 @@
 ## Run
 
 ```sh
-pnpm downstream:sentry --install                                                      # first run: clone the pinned commit and install its dependencies
-pnpm downstream:sentry --preset all --modes jsdom,ctrl-dom,ctrl-dom-full --workers 6  # what the results below track
+pnpm downstream:sentry --install     # first run: clone the pinned commit and install its dependencies
+pnpm downstream:sentry --preset all  # what the results below track
 ```
 
-The ctrl-dom modes run `pnpm build` and install the published packages into the checkout before
-the first mode (`--no-build` installs what `release/` already holds).
-
-Presets: `smoke` (15 files, the default), `perf` (39 files, for quick A/B runs), `components`
+Presets: `smoke` (12 files, the default), `perf` (37 files, for quick A/B runs), `components`
 (`static/app/components`), `views` (9 areas of `static/app/views`) and `all` (every spec: what the
 results track).
 
@@ -67,5 +64,5 @@ results track).
 <!-- downstream:end -->
 
 - What still fails, and why: [TRIAGE.md](TRIAGE.md)
-- How the runner works, every option and what it checks: [HARNESS.md](HARNESS.md)
+- What this runner adds to the shared one: [HARNESS.md](HARNESS.md); options, guards and output: [../README.md](../README.md)
 - Each run writes a report, with failures grouped by error, to `results/` (not tracked)

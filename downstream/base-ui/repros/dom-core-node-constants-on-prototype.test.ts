@@ -14,7 +14,7 @@
  * Owner: dom-core (packages/dom/src/nodes/Node.ts: constants are `static` only).
  */
 import { expect, test } from "vitest";
-import { differential, requireFromReact } from "./engines.ts";
+import { differential, requireFromReact } from "../../lib/engines.ts";
 
 const NODE_CONSTANTS = {
   ELEMENT_NODE: 1,

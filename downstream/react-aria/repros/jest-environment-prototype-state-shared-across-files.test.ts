@@ -8,22 +8,22 @@
  * test file, so prototype patches die with the file. @ctrl/dom-jest-environment loads @ctrl/dom once per
  * worker (the singleton strategy) and createWindow() reuses the module's interface objects, so a
  * patch to HTMLElement.prototype (spies, polyfills, `Element.prototype.scrollIntoView = jest.fn()`)
- * leaks into every later test file of that worker. `run.ts --triage isolate` (recycle the worker
- * after each file) removes this source of flakiness.
+ * leaks into every later test file of that worker. Recycling the worker after each file
+ * (`workerIdleMemoryLimit: 1`) removes this source of flakiness.
  *
  * Owner: jest-environment (+ window: per-window interface objects, or snapshot/restore the
  * interface prototypes' own properties in teardown).
  */
 import { describe, expect, test } from "vitest";
-import { runJestFixture } from "./engines.ts";
+import { hasCheckout, runJestFixture } from "./engines.ts";
 
 describe.each(["jsdom", "ctrl-dom"] as const)("jest-environment-%s", (engine) => {
-  test(
+  // Needs the upstream checkout (pnpm downstream:react-aria --install).
+  test.skipIf(!hasCheckout)(
     "a prototype patch made in one test file is not visible in the next file of the same worker",
     { timeout: 60_000 },
     () => {
       const result = runJestFixture("prototype-leak.*.fixture.cjs", engine, ["--runInBand"]);
-      if (result === null) return;
       expect(result.message).toBe("");
       expect(result.failures).toEqual([]);
     },

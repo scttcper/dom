@@ -21,7 +21,7 @@
  * Owner: window (timers) + jest-environment (teardown).
  */
 import { expect, test } from "vitest";
-import { differential } from "./engines.ts";
+import { differential } from "../../lib/engines.ts";
 
 differential("window timers after window.close()", (make) => {
   test("pending setTimeout/setInterval callbacks never run once the window is closed", async () => {

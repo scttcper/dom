@@ -31,11 +31,13 @@
     "downstream:react-hook-form": "node downstream/react-hook-form/run.ts",
     "downstream:react-router": "node downstream/react-router/run.ts",
     "downstream:tanstack-query": "node downstream/tanstack-query/run.ts",
+    "downstream:repros": "turbo run build && vitest run --config downstream/vitest.config.ts",
     "vitest:watch": "vitest"
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "0.18.5",
     "@ctrl/dom": "workspace:*",
+    "@ctrl/dom-jest-environment": "workspace:*",
     "@types/node": "catalog:",
     "jsdom": "catalog:",
     "knip": "6.54.0",

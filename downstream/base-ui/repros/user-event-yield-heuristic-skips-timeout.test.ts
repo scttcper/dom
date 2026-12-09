@@ -17,12 +17,12 @@
  * Owner: user-event. Both cases run on @ctrl/dom; the comparison package is stock user-event 14.6.8.
  */
 import { afterEach, describe, expect, test } from "vitest";
-import { createWindow, installGlobals } from "../../../packages/dom/src/index.ts";
-import { requireFromReact } from "./engines.ts";
+import { createWindow, installGlobals } from "@ctrl/dom";
+import { requireFromReact } from "../../lib/engines.ts";
 
 const implementations = {
   stock: () => (requireFromReact("@testing-library/user-event") as { default: any }).default,
-  "ctrl-dom": async () => (await import("../../../packages/user-event/src/index.ts")).default as any,
+  "ctrl-dom": async () => (await import("@ctrl/dom/user-event")).default as any,
 };
 
 let uninstall: (() => void) | null = null;

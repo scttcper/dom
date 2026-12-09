@@ -3,7 +3,7 @@
 Pinned getsentry/sentry `a1d17d5d` (`manifest.json`). Failing tests are the ones that pass on jsdom
 and fail on @ctrl/dom in the `all` run recorded in `downstream/baseline.json`. Repros live in
 `repros/` and run each scenario on jsdom and on @ctrl/dom:
-`pnpm vitest run --config downstream/vitest.config.ts sentry/`.
+`pnpm downstream:repros sentry/`.
 
 ## Open
 

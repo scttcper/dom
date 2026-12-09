@@ -22,7 +22,7 @@
  * Owner: html-elements (Element/Animatable mixin; with css for animations).
  */
 import { expect, test } from "vitest";
-import { differential } from "./engines.ts";
+import { differential } from "../../lib/engines.ts";
 
 differential("Element.getAnimations feature probe (React Aria useDisclosure)", (make) => {
   test("absent, so libraries keep their synchronous no-animation path", () => {

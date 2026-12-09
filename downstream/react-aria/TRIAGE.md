@@ -42,7 +42,7 @@ We keep 14.6.8's behavior.
 
 ## Fixed
 
-Repros run with `pnpm vitest run --config downstream/vitest.config.ts react-aria`. Each runs the
+Repros run with `pnpm downstream:repros react-aria`. Each runs the
 same scenario on jsdom (or stock user-event) and on @ctrl/dom.
 
 | what | area | fixed in | repro |

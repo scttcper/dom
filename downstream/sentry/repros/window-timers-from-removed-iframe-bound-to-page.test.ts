@@ -25,14 +25,18 @@
  * behavior is the browser's.
  * Owner: window (timers / not-implemented reporting).
  */
-import { expect, test } from "vitest";
-import { differential } from "./engines.ts";
+import { describe, expect, test } from "vitest";
+import { engines } from "../../lib/engines.ts";
 
-differential(
-  "setTimeout taken from a removed iframe and bound to the page global (rrweb getImplementation)",
-  (make) => {
-    test("the callback never runs once the sandbox iframe is removed", async () => {
-      const window = make();
+// Open on ctrl-dom (TRIAGE.md #21): our behavior is the browser's.
+describe.each([
+  ["jsdom", test],
+  ["ctrl-dom", test.fails],
+] as const)(
+  "setTimeout taken from a removed iframe and bound to the page global (rrweb getImplementation) [%s]",
+  (engine, it) => {
+    it("the callback never runs once the sandbox iframe is removed", async () => {
+      const window = engines[engine]();
       const { document } = window;
       const sandbox = document.createElement("iframe");
       sandbox.hidden = true;

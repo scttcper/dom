@@ -14,7 +14,7 @@
  * - Stock @testing-library/react 16.3: `await new Promise(r => setTimeout(r, 0))`. That timer is
  *   scheduled before the notification's, so it fires first ((due, seq) order) and `findByText`
  *   starts with the token alone.
- * - @ctrl/dom/react (packages/react/src/pure.ts finishAsyncWrapper) calls the clock's
+ * - @ctrl/dom/react (packages/dom/src/react/pure.ts finishAsyncWrapper) calls the clock's
  *   `yieldZeroDelay` (packages/dom/src/window/clock.ts) instead. That wait is not on the timer
  *   heap. When the work that resolved `findByRole` ran more than MAX_TURNLESS_MS (1 ms real) since
  *   the last loop turn, the wait takes a `setImmediate` turn. If the clock already has a
@@ -31,11 +31,11 @@
  * and user-event's yieldBetweenActions uses the same wait.
  */
 import { afterEach, expect, test } from "vitest";
-import { VirtualClock, installClock } from "../../../packages/dom/src/internal.ts";
-import { getConfig as getOurConfig } from "../../../packages/react/src/pure.ts";
-import { requireFromReact } from "./engines.ts";
+import { VirtualClock, installClock } from "@ctrl/dom/internal";
+import { getConfig as getOurConfig } from "@ctrl/dom/react/pure";
+import { requireFromReact } from "../../lib/engines.ts";
 
-const stock = requireFromReact("@testing-library/react/pure") as typeof import("../../../packages/react/src/pure.ts");
+const stock = requireFromReact("@testing-library/react/pure") as typeof import("@ctrl/dom/react/pure");
 
 type AsyncWrapper = (cb: () => Promise<unknown>) => Promise<unknown>;
 

@@ -23,7 +23,8 @@
     "tests/*/test",
     "tests/compat/*.ts",
     "downstream/*.ts",
-    "downstream/*/*.ts"
+    "downstream/*/*.ts",
+    "downstream/lib/vitest"
   ],
   "exclude": ["packages/dom/test/register/fixtures"]
 }

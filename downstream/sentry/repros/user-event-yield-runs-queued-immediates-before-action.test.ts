@@ -10,7 +10,7 @@
  * for upstream's `setTimeout(resolve, 0)`), the guide opens afterwards, sees an editable field
  * focused, leaves focus alone, and `findByRole('dialog')` finds it.
  *
- * @ctrl/dom/user-event's `yieldBetweenActions()` (packages/user-event/src/utils/misc/wait.ts,
+ * @ctrl/dom/user-event's `yieldBetweenActions()` (packages/dom/src/user-event/utils/misc/wait.ts,
  * `yieldAndSettle`) keeps yielding with `setImmediate`, up to MAX_YIELD_HOPS (20) times, for as
  * long as other code has immediates queued. React's scheduler queues each render, commit and
  * passive-effect flush as a new immediate, so the whole chain runs inside one user-event wait:
@@ -24,13 +24,13 @@
  * Owner: user-event. Both cases run on @ctrl/dom; the comparison package is stock user-event.
  */
 import { afterEach, describe, expect, test } from "vitest";
-import { createWindow, installGlobals } from "../../../packages/dom/src/index.ts";
-import { installClock, VirtualClock } from "../../../packages/dom/src/internal.ts";
-import { requireFromReact } from "./engines.ts";
+import { createWindow, installGlobals } from "@ctrl/dom";
+import { installClock, VirtualClock } from "@ctrl/dom/internal";
+import { requireFromReact } from "../../lib/engines.ts";
 
 const implementations = {
   stock: () => (requireFromReact("@testing-library/user-event") as { default: any }).default,
-  "ctrl-dom": async () => (await import("../../../packages/user-event/src/index.ts")).default as any,
+  "ctrl-dom": async () => (await import("@ctrl/dom/user-event")).default as any,
 };
 
 const cleanups: Array<() => void> = [];

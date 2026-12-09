@@ -1,10 +1,10 @@
 // Standalone Vitest project for downstream repros (minimal failures distilled from downstream
-// downstream suites such as Base UI). Each repro runs the same scenario on jsdom (the reference) and on
-// @ctrl/dom. A repro fails on @ctrl/dom until the owning area fixes it, and stays afterwards as a
-// regression guard. Open ones fail, so this project is NOT in the root `vitest.config.ts` projects
-// list (it would break `pnpm test`). Run it with:
+// suites such as Base UI). Each repro runs the same scenario on jsdom (the reference) and on the
+// built @ctrl/dom. A repro stays after the owning area fixes it, as a regression guard; one that is
+// still open on @ctrl/dom is declared with `test.fails` and points at its TRIAGE.md entry, so a clean
+// run passes. Run it (after a cached build) with:
 //
-//   pnpm vitest run --config downstream/vitest.config.ts
+//   pnpm downstream:repros
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({

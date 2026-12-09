@@ -20,19 +20,18 @@
  * Owners: window (Window.ts requestAnimationFrame/_task: do not let a lost host timer wedge all
  * later frames, e.g. one host timer per frame request or re-arm when the host setTimeout
  * changed) and jest-environment (recreate `fakeTimersModern` after installGlobals so
- * jest.useFakeTimers() fakes rAF like under jsdom; `run.ts --triage fake-raf` does exactly this
- * and fixes ~20 smoke tests).
+ * jest.useFakeTimers() fakes rAF like under jsdom, which fixes ~20 smoke tests).
  */
 import { describe, expect, test } from "vitest";
-import { runJestFixture } from "./engines.ts";
+import { hasCheckout, runJestFixture } from "./engines.ts";
 
 describe.each(["jsdom", "ctrl-dom"] as const)("jest-environment-%s", (engine) => {
-  test(
+  // Needs the upstream checkout (pnpm downstream:react-aria --install).
+  test.skipIf(!hasCheckout)(
     "requestAnimationFrame keeps working after a frame was requested under fake timers that were uninstalled",
     { timeout: 60_000 },
     () => {
       const result = runJestFixture("raf-fake-timers.fixture.cjs", engine);
-      if (result === null) return; // needs the upstream checkout (pnpm downstream:react-aria --install)
       expect(result.message).toBe("");
       expect(result.failures).toEqual([]);
     },

@@ -10,7 +10,7 @@
  * Upstream jest-dom's `checkHtmlElement` (src/utils.js) reads the public
  * `element.ownerDocument.defaultView`, sees the window, and checks
  * `element instanceof window.HTMLElement`: it passes. @ctrl/dom/jest-dom's fast path
- * (packages/jest-dom/src/utils.ts `checkHtmlElement`, and `checkNode` above it) reads the
+ * (packages/dom/src/jest-dom/utils.ts `checkHtmlElement`, and `checkNode` above it) reads the
  * document's internal browsing-context window instead (`impl.doc[$window]`), which is null for a
  * `createHTMLDocument()` document, and throws "received value must be an HTMLElement or an
  * SVGElement" without looking at the overridden `defaultView`.
@@ -20,9 +20,9 @@
  * Owner: jest-dom. Both cases run on @ctrl/dom; the comparison package is stock jest-dom.
  */
 import { afterEach, describe, expect, test } from "vitest";
-import { createWindow, installGlobals } from "../../../packages/dom/src/index.ts";
-import * as ours from "../../../packages/jest-dom/src/matchers.ts";
-import { requireFromReact } from "./engines.ts";
+import { createWindow, installGlobals } from "@ctrl/dom";
+import * as ours from "@ctrl/dom/jest-dom/matchers";
+import { requireFromReact } from "../../lib/engines.ts";
 
 const implementations = {
   stock: () => requireFromReact("@testing-library/jest-dom/matchers") as typeof ours,

@@ -1,7 +1,7 @@
 /**
  * Downstream note-repro (React Aria: ~41 ctrl-dom failures, e.g. useOverlay "should hide the overlay
  * when clicking outside" (Mouse/Touch Events), RAC Menu "closes the menu on click outside").
- * `run.ts --triage no-pointer-event` (delete the global PointerEvent) makes them pass.
+ * Deleting the global PointerEvent makes them pass.
  *
  * React Aria feature-detects `typeof PointerEvent !== 'undefined'` (useInteractOutside, usePress,
  * useMove, ...) and then listens for pointer events only. Upstream's suite targets jsdom 26,
