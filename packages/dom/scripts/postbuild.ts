@@ -4,7 +4,8 @@
 //   - dist/bridge/: `@ctrl/dom` and `@ctrl/dom/internal` resolve to these, which return the running
 //     environment's DOM instance (or load dist/dom/ when none is running).
 //   - `.d.cts` mirrors for dual-format exports whose declarations tsdown emitted as `.d.ts` only.
-//   - `@ctrl/dom/*` self-imports in dist/ rewritten to relative paths.
+//   - `@ctrl/dom/*` self-imports (ES bundles) and self-requires (CommonJS bundles) in dist/
+//     rewritten to relative paths.
 
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
@@ -15,6 +16,7 @@ const distDir = join(pkgDir, "dist");
 
 const RELATIVE_DTS_IMPORT_RE = /(?<=\b(?:from|import)\s*|\bimport\(\s*)(["'])(\.[^"']+)\.js\1/g;
 const SELF_IMPORT_RE = /(?<=\b(?:from|import)\s*|\bimport\(\s*)(["'`])@ctrl\/dom((?:\/[\w-]+)*)\1/g;
+const SELF_REQUIRE_RE = /(?<=\brequire\(\s*)(["'`])@ctrl\/dom((?:\/[\w-]+)*)\1/g;
 const LOADS_THE_DOM = new Set(["vitest-environment", "register"]);
 
 /** Mirror a `.d.ts` declaration graph to `.d.cts` with `.cjs` relative imports for node16 CJS. */
@@ -70,24 +72,32 @@ async function writeBridges(): Promise<void> {
   }
 }
 
-/** Rewrite `@ctrl/dom/*` ESM self-imports in dist/ to relative paths (avoids repeated package.json parses). */
+/**
+ * Rewrite `@ctrl/dom/*` self-imports (`.js`) and self-requires (`.cjs`) in dist/ to the relative
+ * path of the file `exports` gives that format (`import` or `require`; `@ctrl/dom/internal` stays
+ * the bridge). Same files, so module registries hold the same instances. A bare specifier costs
+ * Node a package.json parse per resolution, and a resolver that drops `exports` (a `packageFilter`
+ * deleting it) reaches the subpaths only through moduleNameMapper entries, which Jest resolves
+ * again, uncached, on every require.
+ */
 function relativizeSelfReferences(exportsMap: Record<string, any>): void {
   let rewritten = 0;
   const pinned = new Map([...LOADS_THE_DOM].map((m) => [m, 0]));
   for (const e of readdirSync(distDir, { withFileTypes: true, recursive: true })) {
-    if (!e.isFile() || !e.name.endsWith(".js")) continue;
+    const cjs = e.name.endsWith(".cjs");
+    if (!e.isFile() || !(cjs || e.name.endsWith(".js"))) continue;
     const path = join(e.parentPath, e.name);
     const code = readFileSync(path, "utf8");
     if (!code.includes("@ctrl/dom")) continue;
     const member = relative(distDir, path).split(sep)[0];
-    const next = code.replace(SELF_IMPORT_RE, (_match, quote: string, sub: string) => {
+    const next = code.replace(cjs ? SELF_REQUIRE_RE : SELF_IMPORT_RE, (_match, quote: string, sub: string) => {
       let file: string | undefined;
       if (pinned.has(member) && (sub === "" || sub === "/internal")) {
         file = `./dist/dom/${sub === "" ? "index" : "internal"}.js`;
         pinned.set(member, pinned.get(member)! + 1);
       } else {
         const entry = exportsMap[sub === "" ? "." : `.${sub}`];
-        file = typeof entry === "string" ? entry : (entry?.import?.default ?? entry?.default);
+        file = typeof entry === "string" ? entry : (entry?.[cjs ? "require" : "import"]?.default ?? entry?.default);
       }
       if (file === undefined) {
         throw new Error(`${relative(pkgDir, path)} imports @ctrl/dom${sub}, which exports does not name`);

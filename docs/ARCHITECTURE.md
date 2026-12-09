@@ -41,8 +41,9 @@ Vitest cannot resolve custom environment names from scoped packages (`vitest-env
 must be unscoped), so `@ctrl/dom/vitest`'s `ctrlDom()` plugin resolves the environment by path and
 handles `// @vitest-environment ctrl-dom` docblocks.
 
-Built bundles keep cross-subpath imports external, rewrite `@ctrl/dom/*` ESM self-references to
-relative paths, and route `@ctrl/dom` and `@ctrl/dom/internal` through generated bridges that return
+Built bundles keep cross-subpath imports external, rewrite `@ctrl/dom/*` self-references (ESM
+imports and CommonJS requires) to the relative path of the file `exports` names for that format, and
+route `@ctrl/dom` and `@ctrl/dom/internal` through generated bridges that return
 the active environment's DOM instance from the test global (`packages/dom/scripts/postbuild.ts`). That
 keeps `instanceof` checks and internal state shared across Jest and Vitest VM contexts (falling back
 to loading the DOM directly when no environment is active). `pnpm test:pack` validates all three

@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "test": "d=$(mktemp -d) && pnpm --filter ctrl-dom-pack-smoke deploy \"$d\" && pnpm --dir \"$d\" run smoke && rm -rf \"$d\"",
-    "smoke": "vitest run --config vitest.plugin.config.ts && NODE_OPTIONS=--experimental-vm-modules jest --config jest.preset.config.cjs && node --import @ctrl/dom/register --test node.test.ts && tsrs --noEmit -p tsconfig.json --skipLibCheck false && tsrs --ignoreConfig --noEmit --target esnext --module node16 --moduleResolution node16 --skipLibCheck false --strict --types node types.cjs.check.cts"
+    "smoke": "vitest run --config vitest.plugin.config.ts && NODE_OPTIONS=--experimental-vm-modules jest --config jest.preset.config.cjs && node --import @ctrl/dom/register --test node.test.ts && node --test dist.test.ts && tsrs --noEmit -p tsconfig.json --skipLibCheck false && tsrs --ignoreConfig --noEmit --target esnext --module node16 --moduleResolution node16 --skipLibCheck false --strict --types node types.cjs.check.cts"
   },
   "dependencies": {
     "@ctrl/dom": "workspace:*",
