@@ -2,7 +2,8 @@
  * `within(el)` / `getQueriesForElement(el)` with the default queries builds its object from a
  * literal (src/get-queries-for-element.ts `bindDefaultQueries`). It must be what upstream's
  * reduce builds: a fresh object, upstream's keys in upstream's order, a fresh function bound to
- * the element for each, and it must follow changes to the exported `queries` object.
+ * the element for each, and it must follow changes to the exported `queries` object. Custom
+ * queries are bound into a copy of their object (`bindQueries`), with the same requirements.
  *
  * Upstream: https://github.com/testing-library/dom-testing-library/blob/main/src/get-queries-for-element.js
  */
@@ -12,9 +13,31 @@ import { getQueriesForElement, queries, within } from "../../../src/testing-libr
 
 declare const document: any;
 
+type QueryMap = Record<string, (...args: any[]) => unknown>;
+
 afterEach(() => {
   document.body.innerHTML = "";
 });
+
+const custom: QueryMap = {
+  queryAllByFoo: (container: any) => Array.from(container.querySelectorAll("[data-foo]")),
+  getByFoo: (container: any) => container.querySelector("[data-foo]"),
+  whereAmI: (container: unknown) => container,
+};
+
+/** A module namespace as Vitest's module runner and Babel's interop hand it over: enumerable getters. */
+function namespaceOf(source: QueryMap): QueryMap {
+  const namespace = Object.create(null) as QueryMap;
+  for (const key of Object.keys(source))
+    Object.defineProperty(namespace, key, { enumerable: true, get: () => source[key] });
+  return namespace;
+}
+
+const CUSTOM_QUERIES: [string, () => QueryMap][] = [
+  ["MUI's createRenderer, `{ ...queries, ...customQueries }`", () => ({ ...queries, ...custom })],
+  ["a module namespace", () => namespaceOf({ ...queries, ...custom })],
+  ["custom queries alone", () => ({ ...custom })],
+];
 
 describe("within() — https://github.com/testing-library/dom-testing-library/blob/main/src/get-queries-for-element.js", () => {
   test("has stock Testing Library's keys in its order, and bound functions like its", () => {
@@ -81,5 +104,49 @@ describe("within() — https://github.com/testing-library/dom-testing-library/bl
     expect(out).toBe(initial);
     expect(Object.keys(out)).toEqual(["existing", "getByCustom"]);
     expect(out.getByCustom()).toBe(el);
+  });
+});
+
+describe("getQueriesForElement(el, customQueries) — https://github.com/testing-library/dom-testing-library/blob/main/src/get-queries-for-element.js", () => {
+  test.each(CUSTOM_QUERIES)("%s: stock Testing Library's keys in its order, each bound to the element", (_, make) => {
+    document.body.innerHTML = `<section><b data-foo>foo</b></section>`;
+    const section = document.querySelector("section");
+    const source = make();
+    const ours = getQueriesForElement(section, source) as QueryMap;
+    const theirs = stock.getQueriesForElement(section as never, make() as never) as QueryMap;
+    expect(Object.keys(ours)).toEqual(Object.keys(theirs));
+    for (const key of Object.keys(ours)) {
+      const fn = ours[key]!;
+      expect([key, fn.name, fn.length]).toEqual([key, theirs[key]!.name, theirs[key]!.length]);
+      expect(fn).not.toBe(source[key]);
+    }
+    expect([ours.whereAmI!(), ours.getByFoo!()]).toEqual([section, section.firstChild]);
+  });
+
+  test("reads each query off a namespace's getter once, as stock does", () => {
+    const reads = (bind: (source: QueryMap) => unknown) => {
+      const counts: Record<string, number> = {};
+      const source = Object.create(null) as QueryMap;
+      for (const key of Object.keys(custom)) {
+        Object.defineProperty(source, key, {
+          enumerable: true,
+          get: () => ((counts[key] = (counts[key] ?? 0) + 1), custom[key]),
+        });
+      }
+      bind(source);
+      return counts;
+    };
+    const el = document.createElement("div");
+    expect(reads((source) => getQueriesForElement(el, source))).toEqual(
+      reads((source) => stock.getQueriesForElement(el as never, source as never)),
+    );
+  });
+
+  test("reads the queries object on every call: a query replaced on it is the one bound next", () => {
+    const el = document.createElement("div");
+    const source: QueryMap = { ...queries, ...custom };
+    expect(getQueriesForElement(el, source).whereAmI()).toBe(el);
+    source.whereAmI = (container: any) => `replaced, in a ${container.localName}`;
+    expect(getQueriesForElement(el, source).whereAmI()).toBe("replaced, in a div");
   });
 });

@@ -1,0 +1,109 @@
+## render keys
+[
+  "container",
+  "baseElement",
+  "debug",
+  "unmount",
+  "rerender",
+  "asFragment",
+  "findAllByLabelText",
+  "findByLabelText",
+  "getAllByLabelText",
+  "getByLabelText",
+  "queryAllByLabelText",
+  "queryByLabelText",
+  "findAllByPlaceholderText",
+  "findByPlaceholderText",
+  "getAllByPlaceholderText",
+  "getByPlaceholderText",
+  "queryAllByPlaceholderText",
+  "queryByPlaceholderText",
+  "findAllByText",
+  "findByText",
+  "getAllByText",
+  "getByText",
+  "queryAllByText",
+  "queryByText",
+  "findAllByDisplayValue",
+  "findByDisplayValue",
+  "getAllByDisplayValue",
+  "getByDisplayValue",
+  "queryAllByDisplayValue",
+  "queryByDisplayValue",
+  "findAllByAltText",
+  "findByAltText",
+  "getAllByAltText",
+  "getByAltText",
+  "queryAllByAltText",
+  "queryByAltText",
+  "findAllByTitle",
+  "findByTitle",
+  "getAllByTitle",
+  "getByTitle",
+  "queryAllByTitle",
+  "queryByTitle",
+  "findAllByRole",
+  "findByRole",
+  "getAllByRole",
+  "getByRole",
+  "queryAllByRole",
+  "queryByRole",
+  "findAllByTestId",
+  "findByTestId",
+  "getAllByTestId",
+  "getByTestId",
+  "queryAllByTestId",
+  "queryByTestId",
+  "queryAllByFoo",
+  "getByFoo",
+  "whereAmI"
+]
+
+## whereAmI() is document.body
+true
+
+## getByFoo()
+<b
+  data-foo="x"
+>
+  foo
+</b>
+
+## getByText('foo')
+<b
+  data-foo="x"
+>
+  foo
+</b>
+
+## replaced on the same object, next render
+replaced, in body
+
+## custom queries alone, render keys
+[
+  "container",
+  "baseElement",
+  "debug",
+  "unmount",
+  "rerender",
+  "asFragment",
+  "queryAllByFoo",
+  "getByFoo",
+  "whereAmI"
+]
+
+## whereAmI() is the baseElement option
+true
+
+## queryAllByFoo() in it
+1
+
+## renderHook keys
+[
+  "result",
+  "rerender",
+  "unmount"
+]
+
+## renderHook result
+from the hook

@@ -24,6 +24,7 @@ export interface Lib {
   waitForElementToBeRemoved: any;
   prettyDOM: any;
   act: any;
+  queries: any;
   matchers: Record<string, (...args: any[]) => { pass: boolean; message: () => string }>;
 }
 
@@ -379,5 +380,31 @@ export const scenarios: Record<string, Scenario> = {
     } finally {
       spy.mockRestore();
     }
+  },
+  // MUI's createRenderer passes `{ ...queries, ...customQueries }` to every render.
+  "custom-queries"(t, { render, renderHook, queries }) {
+    const custom: Record<string, (container: any) => unknown> = {
+      queryAllByFoo: (container) => Array.from(container.querySelectorAll("[data-foo]")),
+      getByFoo: (container) => container.querySelector("[data-foo]"),
+      whereAmI: (container) => container,
+    };
+    const merged = { ...queries, ...custom };
+    const view = render(<b data-foo="x">foo</b>, { queries: merged });
+    t.log("render keys", Object.keys(view));
+    t.log("whereAmI() is document.body", view.whereAmI() === document.body);
+    t.dom("getByFoo()", view.getByFoo());
+    t.dom("getByText('foo')", view.getByText("foo"));
+    merged.whereAmI = (container: any) => `replaced, in ${container.localName}`;
+    t.log("replaced on the same object, next render", render(<i />, { queries: merged }).whereAmI());
+    const host = document.body.appendChild(document.createElement("section"));
+    const inHost = render(<b data-foo="y">in host</b>, { queries: custom, baseElement: host });
+    t.log("custom queries alone, render keys", Object.keys(inHost));
+    t.log("whereAmI() is the baseElement option", inHost.whereAmI() === host);
+    t.log("queryAllByFoo() in it", inHost.queryAllByFoo().length);
+    inHost.unmount();
+    host.remove();
+    const hook = renderHook(() => React.useState("from the hook")[0], { queries: merged });
+    t.log("renderHook keys", Object.keys(hook));
+    t.log("renderHook result", hook.result.current);
   },
 };
