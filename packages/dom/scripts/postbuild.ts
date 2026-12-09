@@ -84,11 +84,12 @@ async function writeBridges(): Promise<void> {
  * reads every one while the chunk evaluates, so each fresh process compiles them all (the compile
  * cache does not keep them). Pass a null-prototype object with the same keys in the same (sorted)
  * order instead: every binding is assigned before the call and never reassigned, and
- * window/interfaces.ts only reads the object (tests/pack/dist.test.ts compares the window's
- * interface objects with the exports). writeBridges imports the chunk afterwards, so a binding
- * moved after the call fails the build with a ReferenceError. The call must be found exactly once
- * in each chunk that defines registerDomNamespace, so a bundler change cannot bring the getters
- * back unnoticed.
+ * window/interfaces.ts only reads the object (tests/pack/dist.test.ts compares the window's and
+ * installGlobals' interface objects with the exports). writeBridges imports the chunk afterwards,
+ * so a let/const/class binding moved after the call fails the build with a ReferenceError; a `var`
+ * one (most of them) would be undefined in the object, which only that test catches. The call must
+ * be found exactly once in each chunk that defines registerDomNamespace, so a bundler change
+ * cannot bring the getters back unnoticed.
  */
 function plainDomNamespace(): void {
   let chunks = 0;
@@ -117,10 +118,12 @@ function plainDomNamespace(): void {
 /**
  * Rewrite `@ctrl/dom/*` self-imports (`.js`) and self-requires (`.cjs`) in dist/ to the relative
  * path of the file `exports` gives that format (`import` or `require`; `@ctrl/dom/internal` stays
- * the bridge). Same files, so module registries hold the same instances. A bare specifier costs
- * Node a package.json parse per resolution, and a resolver that drops `exports` (a `packageFilter`
- * deleting it) reaches the subpaths only through moduleNameMapper entries, which Jest resolves
- * again, uncached, on every require.
+ * the bridge). Same files, so module registries hold the same instances; hooks keyed by the name
+ * (a Jest `__mocks__/@ctrl/dom/...` file, a moduleNameMapper entry for `@ctrl/dom/...`) do not
+ * see these edges. A bare specifier sends Node's resolver through the package's `exports` for each
+ * new requesting module, and a resolver that drops `exports` (a `packageFilter` deleting it)
+ * reaches the subpaths only through moduleNameMapper entries, which Jest resolves again,
+ * uncached, on every require.
  */
 function relativizeSelfReferences(exportsMap: Record<string, any>): void {
   let rewritten = 0;
