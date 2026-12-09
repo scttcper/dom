@@ -107,3 +107,6 @@ true
 
 ## renderHook result
 from the hook
+
+## renderHook passed its queries on to render: reads of whereAmI
+1

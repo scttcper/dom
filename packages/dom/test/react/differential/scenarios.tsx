@@ -403,8 +403,13 @@ export const scenarios: Record<string, Scenario> = {
     t.log("queryAllByFoo() in it", inHost.queryAllByFoo().length);
     inHost.unmount();
     host.remove();
-    const hook = renderHook(() => React.useState("from the hook")[0], { queries: merged });
+    // renderHook's result has no queries: a getter counts what render() read off the object it got.
+    let reads = 0;
+    const counted = { ...merged };
+    Object.defineProperty(counted, "whereAmI", { enumerable: true, get: () => (reads++, merged.whereAmI) });
+    const hook = renderHook(() => React.useState("from the hook")[0], { queries: counted });
     t.log("renderHook keys", Object.keys(hook));
     t.log("renderHook result", hook.result.current);
+    t.log("renderHook passed its queries on to render: reads of whereAmI", reads);
   },
 };
