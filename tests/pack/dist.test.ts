@@ -17,11 +17,12 @@ const bundles = readdirSync(dist, { recursive: true, withFileTypes: true })
   .map((e) => join(e.parentPath, e.name));
 const read = (file: string) => readFileSync(file, "utf8");
 
+// Any subpath, dotted ones (`@ctrl/dom/react/pure.js`, `@ctrl/dom/package.json`) included.
 const SELF_REFERENCES = [
   // `from"@ctrl/dom/aria"`, `import"@ctrl/dom"`, `import("@ctrl/dom/aria")`.
-  [".js", "import", /\b(?:from|import)\s*\(?\s*(["'`])@ctrl\/dom(?:\/[\w-]+)*\1/],
+  [".js", "import", /\b(?:from|import)\s*\(?\s*(["'`])@ctrl\/dom(?:\/[^"'`\s]*)?\1/],
   // `require("@ctrl/dom/internal")`, also as a bundler's `__require(...)`.
-  [".cjs", "require", /require\(\s*(["'`])@ctrl\/dom(?:\/[\w-]+)*\1/],
+  [".cjs", "require", /require\(\s*(["'`])@ctrl\/dom(?:\/[^"'`\s]*)?\1/],
 ] as const;
 
 for (const [extension, kind, bare] of SELF_REFERENCES) {
