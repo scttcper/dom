@@ -18,18 +18,17 @@ export function prepareJest(ctx: Context): void {
  * upstream's config without its testEnvironment: Jest spreads a config over its preset, so even an
  * undefined key would beat the preset's). `environment` is upstream's testEnvironment, for jsdom.
  * Upstream's own resolver, if any, goes in $CTRL_DOM_DOWNSTREAM_RESOLVER (resolver.cjs wraps it).
- * Options: `moduleNameMapper` entries for the ctrl-dom modes' configs, `ctrlDomEnvironment` in
- * place of "@ctrl/dom-jest-environment" (a composition of it, as upstream composes jsdom), and
- * setup files to run `after` upstream's.
+ * Options: `ctrlDomEnvironment` in place of "@ctrl/dom-jest-environment" (a composition of it, as
+ * upstream composes jsdom), and setup files to run `after` upstream's.
  */
 export function jestSettings(
   ctx: ModeContext,
   upstream: string,
   environment: string,
-  options: { moduleNameMapper?: Record<string, string>; ctrlDomEnvironment?: string; after?: string[] } = {},
+  options: { ctrlDomEnvironment?: string; after?: string[] } = {},
 ): string {
   const { harness, full, allShims, shims } = ctx;
-  const mapper = { ...options.moduleNameMapper, ...(full && !allShims ? presetEntries(ctx) : {}) };
+  const mapper = full && !allShims ? presetEntries(ctx) : {};
   // setupFilesAfterEnv are resolved before moduleNameMapper applies: name ours directly.
   const jestDom =
     full && shims.includes("jest-dom")
