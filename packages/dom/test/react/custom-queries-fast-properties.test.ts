@@ -47,9 +47,11 @@ process.stdout.write(JSON.stringify(fast));
 
 describe("custom queries keep V8's fast properties — https://v8.dev/blog/fast-properties", () => {
   test("the bound queries and the render result, for each kind of queries object", () => {
+    // Without the runner's NODE_OPTIONS: an inspector or debugger bootloader there writes to stderr.
     const run = spawnSync(process.execPath, ["--allow-natives-syntax", "--input-type=module", "-e", PROBE], {
       cwd: pkg,
       encoding: "utf8",
+      env: { ...process.env, NODE_OPTIONS: undefined },
     });
     expect(run.stderr).toBe("");
     const both = { getQueriesForElement: true, render: true };

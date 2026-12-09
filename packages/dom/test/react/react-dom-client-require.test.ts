@@ -32,7 +32,12 @@ process.stdout.write(JSON.stringify(seen));
 `;
 
 function loads(entry: string): string[] {
-  const run = spawnSync(process.execPath, ["--input-type=module", "-e", PROBE, entry], { cwd: pkg, encoding: "utf8" });
+  // Without the runner's NODE_OPTIONS: an inspector or debugger bootloader there writes to stderr.
+  const run = spawnSync(process.execPath, ["--input-type=module", "-e", PROBE, entry], {
+    cwd: pkg,
+    encoding: "utf8",
+    env: { ...process.env, NODE_OPTIONS: undefined },
+  });
   expect(run.stderr).toBe("");
   return JSON.parse(run.stdout) as string[];
 }
