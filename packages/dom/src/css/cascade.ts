@@ -2448,10 +2448,12 @@ export function isDisplayNone(el: NodeImpl): boolean {
 
 /**
  * https://drafts.csswg.org/css-contain-2/#content-visibility — own computed `content-visibility`
- * is `hidden` (checkVisibility step 2 asks it of every ancestor). It is not inherited and the UA
- * sheet does not set it, so with no sheet only the style attribute can, by declaring it or `all`.
+ * is `hidden` (checkVisibility step 2 asks it of every ancestor). It is not inherited and UA_CSS
+ * does not set it, so with no sheet only the style attribute can, by declaring it or `all`.
  * With a sheet every element still takes the full cascade: no rule index summary says whether a
- * rule declares it.
+ * rule declares it. HTML's UA sheet does set it for `[hidden=until-found]`
+ * (https://html.spec.whatwg.org/#hidden-elements); neither this shortcut nor the full cascade
+ * applies that rule yet, so adding it means teaching both.
  */
 export function isContentVisibilityHidden(el: NodeImpl): boolean {
   if (mainRuleIndex(el) === null && !inlineDeclares(el, "content-visibility")) return false;
