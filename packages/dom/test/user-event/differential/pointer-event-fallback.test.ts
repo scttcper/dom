@@ -1,6 +1,7 @@
 /**
  * Differential: the members of the pointer and mouse events user-event dispatches when the window
- * has no PointerEvent, and when a test installs its own PointerEvent or MouseEvent class.
+ * has no PointerEvent, and when a test installs its own PointerEvent or MouseEvent class; and of
+ * the keyboard and input events when a test installs its own KeyboardEvent and InputEvent classes.
  *
  * jest-environment-jsdom 30 ships jsdom 26, which has no PointerEvent, and
  * @ctrl/dom-jest-environment's default `compat: "jsdom-26"` leaves ours off the global. user-event
@@ -14,13 +15,16 @@
  * Subject: @ctrl/dom/user-event on @ctrl/dom installed with the jsdom-26 profile (installGlobals on
  * a host object, as the Jest environment installs it on the test global).
  *
- * Every event's Event, UIEvent, MouseEvent and PointerEvent members are recorded during dispatch,
- * and again once the scenario is done: a retained event must keep its own values.
+ * Every event's Event, UIEvent, MouseEvent and PointerEvent members (KeyboardEvent and InputEvent
+ * members for the keyboard events) are recorded during dispatch, and again once the scenario is
+ * done: a retained event must keep its own values.
  *
  * Specs:
  * - Pointer Events, PointerEvent interface: https://w3c.github.io/pointerevents/#pointerevent-interface
  * - UI Events, MouseEvent interface: https://w3c.github.io/uievents/#interface-mouseevent
  * - UI Events, UIEvent interface: https://w3c.github.io/uievents/#interface-uievent
+ * - UI Events, KeyboardEvent interface: https://w3c.github.io/uievents/#interface-keyboardevent
+ * - UI Events, InputEvent interface: https://w3c.github.io/uievents/#interface-inputevent
  * Upstream: https://github.com/testing-library/user-event/blob/v14.6.14/src/event/createEvent.ts
  */
 
@@ -153,29 +157,40 @@ interface Scenario {
   run(user: User, document: Document, window: Win): Promise<unknown>
 }
 
+/** The event types a scenario listens for and what it records of each event. */
+interface Recorder {
+  types: readonly string[]
+  snapshot(event: Event, window: Win): Record<string, unknown>
+}
+
+const pointerEvents = (membersOf: MembersOf): Recorder => ({
+  types: EVENT_TYPES,
+  snapshot: (e, window) => snapshot(e, window, membersOf),
+})
+
 async function runScenario(
   userEvent: AnyUserEvent,
   makeEnv: () => Env,
   s: Scenario,
-  membersOf: MembersOf,
+  recorder: Recorder,
 ) {
   const env = makeEnv()
   try {
     const events: Event[] = []
     const during: Array<Record<string, unknown>> = []
-    for (const type of EVENT_TYPES) {
+    for (const type of recorder.types) {
       env.document.addEventListener(
         type,
         e => {
           events.push(e)
-          during.push(snapshot(e, env.window, membersOf))
+          during.push(recorder.snapshot(e, env.window))
         },
         {capture: true},
       )
     }
     const user = userEvent.setup({document: env.document} as never)
     await s.run(user, env.document, env.window)
-    const after = events.map(e => snapshot(e, env.window, membersOf))
+    const after = events.map(e => recorder.snapshot(e, env.window))
     return {during, after}
   } finally {
     env.close()
@@ -382,6 +397,97 @@ const withInstalledClasses: Scenario[] = [
   },
 ]
 
+// The keyboard and input events user-event dispatches while typing, and their Event, UIEvent,
+// KeyboardEvent and InputEvent members.
+// oxfmt-ignore
+const KEYBOARD_EVENT_TYPES = ['keydown', 'keypress', 'beforeinput', 'input', 'keyup']
+// oxfmt-ignore
+const KEYBOARD_MEMBERS = [
+  'type', 'target', 'currentTarget', 'eventPhase', 'bubbles', 'cancelable', 'composed', 'isTrusted',
+  'view', 'detail', 'which',
+  'key', 'code', 'location', 'repeat', 'isComposing', 'charCode', 'keyCode',
+  'ctrlKey', 'shiftKey', 'altKey', 'metaKey',
+  'data', 'inputType',
+]
+// Events built from @ctrl/dom's KeyboardEvent read the `charCode` they were given, 0 on `keydown`
+// and `keyup`, where upstream's own getter reads null (docs/deviations.md). Still compared for the
+// events built from a test's KeyboardEvent subclass, which take upstream's path.
+const NATIVE_KEYBOARD_MEMBERS = KEYBOARD_MEMBERS.filter(m => m !== 'charCode')
+
+const keyboardEvents: Recorder = {
+  types: KEYBOARD_EVENT_TYPES,
+  snapshot(event, window) {
+    const e = event as unknown as Record<string, unknown> & KeyboardEvent
+    const out: Record<string, unknown> = {constructor: e.constructor.name}
+    const members =
+      e.constructor.name === 'KeyboardEvent'
+        ? NATIVE_KEYBOARD_MEMBERS
+        : KEYBOARD_MEMBERS
+    for (const key of members) out[key] = describeValue(e[key], window)
+    out.modifierState = MODIFIER_KEYS.filter(k => e.getModifierState?.(k))
+    return out
+  },
+}
+
+// Fakes in the style of React Aria's FakePointerEvent: they keep their init and read members from
+// it, so an init dictionary shared between events would change the retained events' values.
+function installKeyboardAndInputEvents(window: Win) {
+  const {KeyboardEvent, InputEvent} = window as unknown as Record<
+    string,
+    new (type: string, init: object) => object
+  >
+  window.KeyboardEvent = class FakeKeyboardEvent extends KeyboardEvent {
+    _init: {key?: string; code?: string}
+    constructor(type: string, init: FakeKeyboardEvent['_init']) {
+      super(type, init)
+      this._init = init
+    }
+    get key() {
+      return this._init.key
+    }
+    get code() {
+      return this._init.code
+    }
+  }
+  window.InputEvent = class FakeInputEvent extends InputEvent {
+    _init: {data?: string | null; inputType?: string}
+    constructor(type: string, init: FakeInputEvent['_init']) {
+      super(type, init)
+      this._init = init
+    }
+    get data() {
+      return this._init.data
+    }
+    get inputType() {
+      return this._init.inputType
+    }
+  }
+}
+
+const typeIntoInput = async (user: User, d: Document) => {
+  const input = d.body.appendChild(d.createElement('input'))
+  input.focus()
+  await user.keyboard('ab{Shift>}C{/Shift}{Backspace}')
+}
+
+const withInstalledKeyboardClasses: Scenario[] = [
+  {
+    name: 'FakeKeyboardEvent and FakeInputEvent installed before typing',
+    run: async (user, d, w) => {
+      installKeyboardAndInputEvents(w)
+      await typeIntoInput(user, d)
+    },
+  },
+  {
+    name: 'FakeKeyboardEvent and FakeInputEvent installed after earlier typing',
+    run: async (user, d, w) => {
+      await typeIntoInput(user, d)
+      installKeyboardAndInputEvents(w)
+      await typeIntoInput(user, d)
+    },
+  },
+]
+
 describe('PointerEvent interface missing from the window — https://w3c.github.io/pointerevents/#pointerevent-interface', () => {
   test.each(withoutPointerEvent)(
     'same Event, UIEvent, MouseEvent and PointerEvent members as upstream on jsdom 26: $name',
@@ -390,13 +496,13 @@ describe('PointerEvent interface missing from the window — https://w3c.github.
         stockUserEvent,
         jsdom26Env,
         s,
-        withoutNativeMouseEventLayout,
+        pointerEvents(withoutNativeMouseEventLayout),
       )
       const actual = await runScenario(
         ctrlDomUserEvent as unknown as AnyUserEvent,
         ctrlDomJsdom26Env,
         s,
-        withoutNativeMouseEventLayout,
+        pointerEvents(withoutNativeMouseEventLayout),
       )
       expect(expected.during.map(e => e.constructor)).toContain('PointerEvent')
       expect(actual).toEqual(expected)
@@ -412,15 +518,40 @@ describe('MouseEvent and PointerEvent interfaces replaced by a test — https://
         stockUserEvent,
         jsdom26Env,
         s,
-        allMembers,
+        pointerEvents(allMembers),
       )
       const actual = await runScenario(
         ctrlDomUserEvent as unknown as AnyUserEvent,
         ctrlDomJsdom26Env,
         s,
-        allMembers,
+        pointerEvents(allMembers),
       )
       expect(expected.after.length).toBeGreaterThan(0)
+      expect(actual.after).toEqual(expected.after)
+      expect(actual.during).toEqual(expected.during)
+    },
+  )
+})
+
+describe('KeyboardEvent and InputEvent interfaces replaced by a test — https://w3c.github.io/uievents/#interface-keyboardevent, https://w3c.github.io/uievents/#interface-inputevent', () => {
+  test.each(withInstalledKeyboardClasses)(
+    "uses the window's classes at each event and keeps each retained event's values, like upstream on jsdom 26: $name",
+    async s => {
+      const expected = await runScenario(
+        stockUserEvent,
+        jsdom26Env,
+        s,
+        keyboardEvents,
+      )
+      const actual = await runScenario(
+        ctrlDomUserEvent as unknown as AnyUserEvent,
+        ctrlDomJsdom26Env,
+        s,
+        keyboardEvents,
+      )
+      expect(expected.after.map(e => e.constructor)).toContain(
+        'FakeKeyboardEvent',
+      )
       expect(actual.after).toEqual(expected.after)
       expect(actual.during).toEqual(expected.during)
     },

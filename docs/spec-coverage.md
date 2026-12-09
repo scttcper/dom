@@ -1725,8 +1725,8 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [dom-uievent-which](https://w3c.github.io/uievents/#dom-uievent-which) | `dom/events/UIEvents.ts` | **untested** |
 | [interface-compositionevent](https://w3c.github.io/uievents/#interface-compositionevent) | `dom/events/UIEvents.ts` | `dom/events/uievents.test.ts` |
 | [interface-focusevent](https://w3c.github.io/uievents/#interface-focusevent) | `dom/events/UIEvents.ts` | **untested** |
-| [interface-inputevent](https://w3c.github.io/uievents/#interface-inputevent) | `dom/events/UIEvents.ts` | `dom/events/uievents.test.ts` |
-| [interface-keyboardevent](https://w3c.github.io/uievents/#interface-keyboardevent) | `dom/events/UIEvents.ts` | `dom/events/uievents.test.ts` |
+| [interface-inputevent](https://w3c.github.io/uievents/#interface-inputevent) | `dom/events/UIEvents.ts` | `dom/events/uievents.test.ts`, `dom/user-event/differential/pointer-event-fallback.test.ts` |
+| [interface-keyboardevent](https://w3c.github.io/uievents/#interface-keyboardevent) | `dom/events/UIEvents.ts` | `dom/events/uievents.test.ts`, `dom/user-event/differential/pointer-event-fallback.test.ts` |
 | [interface-mouseevent](https://w3c.github.io/uievents/#interface-mouseevent) | `dom/events/UIEvents.ts` | `dom/events/uievents.test.ts`, `dom/user-event/differential/pointer-event-fallback.test.ts` |
 | [interface-uievent](https://w3c.github.io/uievents/#interface-uievent) | `dom/events/UIEvents.ts` | `dom/events/uievents.test.ts`, `dom/user-event/differential/pointer-event-fallback.test.ts` |
 | [interface-wheelevent](https://w3c.github.io/uievents/#interface-wheelevent) | `dom/events/UIEvents.ts` | `dom/events/uievents.test.ts` |
