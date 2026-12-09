@@ -2082,10 +2082,14 @@ function uaDirection(el: NodeImpl): string {
   return "ltr";
 }
 
-/** https://drafts.csswg.org/css-variables-2/#invalid-at-computed-value-time for `display`. */
+/**
+ * https://drafts.csswg.org/css-variables-2/#invalid-at-computed-value-time for `display`. A valid
+ * result comes back normalized like a declared value, so `NONE` reads as `none`
+ * (https://drafts.csswg.org/css-values-4/#keywords) and `inline flex` as `inline-flex`.
+ */
 function substituteDisplay(rec: StyleRecord, v: string): string {
   const r = substitute(v, (n) => customPropValue(rec, n));
-  return r === null || normalizeLonghand("display", r) === null ? "unset" : r.trim();
+  return (r === null ? null : normalizeLonghand("display", r)) ?? "unset";
 }
 
 function computeDisplay(rec: StyleRecord): string {

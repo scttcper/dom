@@ -23,6 +23,7 @@
  *   CSS Cascade 5 §3.1 the all shorthand — https://drafts.csswg.org/css-cascade-5/#all-shorthand
  *   CSS Style Attributes — https://drafts.csswg.org/css-style-attr/#interpret
  *   CSS Variables 2 §3 using cascading variables — https://drafts.csswg.org/css-variables-2/#using-variables
+ *   CSS Values 4 keywords (ASCII case-insensitive) — https://drafts.csswg.org/css-values-4/#keywords
  *   CSS Display 3 §2.6 display: none — https://drafts.csswg.org/css-display-3/#valdef-display-none
  *   CSS Contain 2 §4 content-visibility — https://drafts.csswg.org/css-contain-2/#content-visibility
  *   CSSOM View checkVisibility() — https://drafts.csswg.org/cssom-view/#dom-element-checkvisibility
@@ -141,6 +142,29 @@ const FIXTURES: Fixture[] = [
     body: `<div class="x" style="--x: block"><button id="t">b</button></div>`,
     mutate: unchanged,
     expected: SHOWN,
+  },
+  {
+    // Keywords are ASCII case-insensitive (https://drafts.csswg.org/css-values-4/#keywords).
+    name: "inline --x: NONE feeds an author display: var(--x)",
+    head: style(".x { display: var(--x) }"),
+    body: `<div class="x" style="--x: NONE"><button id="t">b</button></div>`,
+    mutate: unchanged,
+    expected: HIDDEN,
+  },
+  {
+    // https://drafts.csswg.org/css-display-3/#the-display-properties (the short form serializes).
+    name: "inline --x: Block flow feeds an author display: var(--x), which serializes as block",
+    head: style(".x { display: var(--x) }"),
+    body: `<div class="x" style="--x: Block flow"><button id="t">b</button></div>`,
+    mutate: unchanged,
+    expected: SHOWN,
+  },
+  {
+    name: "inline --x: nOnE on a parent, inherited into an author display: var(--x)",
+    head: style(".x { display: var(--x) }"),
+    body: `<div style="--x: nOnE"><div class="x" style="color: red"><button id="t">b</button></div></div>`,
+    mutate: unchanged,
+    expected: HIDDEN,
   },
   {
     name: "inline --x: none on a parent, inherited into an author display: var(--x)",

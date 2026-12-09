@@ -48,12 +48,12 @@ spec, `wai-aria-1.2` is `aria`), and links without a fragment are ignored. Secti
 | [ECMAScript](#ecmascript) | 7 | 6 | 0 | 1 |
 | [W3C: FileAPI](#w3c-fileapi) | 7 | 2 | 0 | 5 |
 | [W3C: pointerevents](#w3c-pointerevents) | 7 | 3 | 0 | 4 |
+| [CSS: css-values](#css-css-values) | 6 | 3 | 0 | 3 |
 | [CSS: css-variables](#css-css-variables) | 6 | 5 | 0 | 1 |
 | [W3C: clipboard-apis](#w3c-clipboard-apis) | 6 | 3 | 0 | 3 |
 | [CSS: css-animations](#css-css-animations) | 5 | 0 | 2 | 3 |
-| [CSS: css-display](#css-css-display) | 5 | 3 | 0 | 2 |
+| [CSS: css-display](#css-css-display) | 5 | 4 | 0 | 1 |
 | [CSS: css-fonts](#css-css-fonts) | 5 | 2 | 2 | 1 |
-| [CSS: css-values](#css-css-values) | 5 | 2 | 0 | 3 |
 | [Fetch Standard](#fetch-standard) | 5 | 3 | 0 | 2 |
 | [W3C: xml](#w3c-xml) | 5 | 0 | 0 | 5 |
 | [CSS: css-nesting](#css-css-nesting) | 4 | 2 | 1 | 1 |
@@ -96,7 +96,7 @@ spec, `wai-aria-1.2` is `aria`), and links without a fragment are ignored. Secti
 | [W3C: webappsec-secure-contexts](#w3c-webappsec-secure-contexts) | 1 | 1 | 0 | 0 |
 | [W3C: webdriver](#w3c-webdriver) | 1 | 0 | 0 | 1 |
 | [WebSockets Standard](#websockets-standard) | 1 | 0 | 0 | 1 |
-| **All** | 1703 | 1209 | 116 | 378 |
+| **All** | 1704 | 1211 | 116 | 377 |
 
 ## Web-platform-tests fixtures
 
@@ -1932,6 +1932,19 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [extensions-to-the-navigator-interface](https://w3c.github.io/pointerevents/#extensions-to-the-navigator-interface) | `dom/window/Navigator.ts` | **untested** |
 | [pointerevent-interface](https://w3c.github.io/pointerevents/#pointerevent-interface) | `dom/events/UIEvents.ts` | `dom/events/uievents.test.ts`, `dom/user-event/event/fallback-constructors.test.ts` |
 
+## CSS: css-values
+
+<https://drafts.csswg.org/css-values/> — 6 sections implemented, 3 tested, 0 by WPT only, 3 untested.
+
+| Section | Implemented in | Tests |
+| --- | --- | --- |
+| [absolute-lengths](https://drafts.csswg.org/css-values/#absolute-lengths) | `dom/css/values.ts`, `dom/window/geometry.ts` | **untested** |
+| [angles](https://drafts.csswg.org/css-values/#angles) | `dom/window/geometry.ts` | **untested** |
+| [calc-func](https://drafts.csswg.org/css-values/#calc-func) | `dom/window/geometry.ts` | `dom/window/dommatrix.test.ts` |
+| [calc-type-checking](https://drafts.csswg.org/css-values/#calc-type-checking) | `dom/window/geometry.ts` | `dom/window/dommatrix.test.ts` |
+| [keywords](https://drafts.csswg.org/css-values/#keywords) | `dom/css/cascade.ts` | `dom/css/inline-style-shortcuts.test.ts` |
+| [lengths](https://drafts.csswg.org/css-values/#lengths) | `dom/css/layout.ts` | **untested** |
+
 ## CSS: css-variables
 
 <https://drafts.csswg.org/css-variables/> — 6 sections implemented, 5 tested, 0 by WPT only, 1 untested.
@@ -1972,13 +1985,13 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 
 ## CSS: css-display
 
-<https://drafts.csswg.org/css-display/> — 5 sections implemented, 3 tested, 0 by WPT only, 2 untested.
+<https://drafts.csswg.org/css-display/> — 5 sections implemented, 4 tested, 0 by WPT only, 1 untested.
 
 | Section | Implemented in | Tests |
 | --- | --- | --- |
 | [blockify](https://drafts.csswg.org/css-display/#blockify) | `dom/css/cascade.ts`, `dom/html/innerText.ts` | `dom/css/computed-values.test.ts` |
 | [outer-role](https://drafts.csswg.org/css-display/#outer-role) | `dom/css/layout.ts` | **untested** |
-| [the-display-properties](https://drafts.csswg.org/css-display/#the-display-properties) | `dom/aria/style.ts`, `dom/css/values.ts` | **untested** |
+| [the-display-properties](https://drafts.csswg.org/css-display/#the-display-properties) | `dom/aria/style.ts`, `dom/css/values.ts` | `dom/css/inline-style-shortcuts.test.ts` |
 | [valdef-display-none](https://drafts.csswg.org/css-display/#valdef-display-none) | `dom/css/cascade.ts` | `dom/css/computed-fast-paths.test.ts`, `dom/css/inline-style-shortcuts.test.ts` |
 | [visibility](https://drafts.csswg.org/css-display/#visibility) | `dom/aria/style.ts` | `dom/aria/is-inaccessible.test.ts`, `dom/aria/tree-exclusion.test.ts`, `dom/css/computed-fast-paths.test.ts`, `dom/css/hidden-shortcuts.test.ts` +1 |
 
@@ -1993,18 +2006,6 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [font-family-prop](https://drafts.csswg.org/css-fonts/#font-family-prop) | `dom/css/shorthands.ts`, `dom/css/values.ts` | `dom/css/serializing-idioms.test.ts`, `dom/css/wpt-css-parsing.test.ts`; WPT: `css/css-fonts/parsing/font-family-invalid.html`, `css/css-fonts/parsing/font-family-valid.html` |
 | [font-prop](https://drafts.csswg.org/css-fonts/#font-prop) | `dom/css/shorthands.ts` | WPT: `css/cssom/style-font-shorthand.html` |
 | [generic-font-families](https://drafts.csswg.org/css-fonts/#generic-font-families) | `dom/css/values.ts` | **untested** |
-
-## CSS: css-values
-
-<https://drafts.csswg.org/css-values/> — 5 sections implemented, 2 tested, 0 by WPT only, 3 untested.
-
-| Section | Implemented in | Tests |
-| --- | --- | --- |
-| [absolute-lengths](https://drafts.csswg.org/css-values/#absolute-lengths) | `dom/css/values.ts`, `dom/window/geometry.ts` | **untested** |
-| [angles](https://drafts.csswg.org/css-values/#angles) | `dom/window/geometry.ts` | **untested** |
-| [calc-func](https://drafts.csswg.org/css-values/#calc-func) | `dom/window/geometry.ts` | `dom/window/dommatrix.test.ts` |
-| [calc-type-checking](https://drafts.csswg.org/css-values/#calc-type-checking) | `dom/window/geometry.ts` | `dom/window/dommatrix.test.ts` |
-| [lengths](https://drafts.csswg.org/css-values/#lengths) | `dom/css/layout.ts` | **untested** |
 
 ## Fetch Standard
 
