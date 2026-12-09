@@ -18,13 +18,27 @@ export function getQueriesForElement(
 ): any {
   if (initialValue === undefined) {
     if (queries === defaultQueries && hasDefaultKeys(queries)) return bindDefaultQueries(queries, element);
-    initialValue = {};
+    return bindQueries(queries, element);
   }
   return Object.keys(queries).reduce((helpers, key) => {
     const fn = queries[key];
     helpers[key] = fn.bind(null, element);
     return helpers;
   }, initialValue);
+}
+
+// Ours: custom queries (MUI's createRenderer passes `{ ...queries, ...customQueries }` to every
+// render) are bound into a spread copy of their object. Stored into `{}` one computed key at a
+// time, ~50 queries leave upstream's object in V8's dictionary mode, and render() copies its result
+// out of it the slow way; the copy keeps fast properties. It has the keys in Object.keys order
+// already, so each store replaces a value, and a getter (a module namespace's) runs once. It would
+// also keep enumerable symbol keys, unbound, which upstream leaves out: query objects have none.
+
+function bindQueries(q: FuncMap, element: any): FuncMap {
+  const helpers = { ...q };
+  const keys = Object.keys(helpers);
+  for (let i = 0; i < keys.length; i++) helpers[keys[i]] = helpers[keys[i]].bind(null, element);
+  return helpers;
 }
 
 // Ours: `within(el)` / `render()` with the default queries build the same object (a fresh one,

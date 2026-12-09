@@ -21,8 +21,10 @@ import {
   BOX_DISPLAY_NONE,
   BOX_POSITIONED,
   boxFacts,
+  computedDisplay,
   computedPosition,
   computedValue,
+  computedValueCanonical,
   computedVisibility,
   inheritanceParent,
   isDisplayNone,
@@ -62,10 +64,10 @@ export function checkVisibility(el: NodeImpl, options?: CheckVisibilityOptions |
   // Step 1: no associated box — display:none on the element or a flat-tree ancestor, or
   // display:contents on the element itself.
   for (let n: NodeImpl | null = el; n !== null; n = inheritanceParent(n)) if (isDisplayNone(n)) return false;
-  if (computedValue(el, "display") === "contents") return false;
+  if (computedDisplay(el) === "contents") return false;
   // Step 2: an ancestor skips its contents (content-visibility: hidden).
   for (let n = inheritanceParent(el); n !== null; n = inheritanceParent(n)) {
-    if (computedValue(n, "content-visibility") === "hidden") return false;
+    if (computedValueCanonical(n, "content-visibility") === "hidden") return false;
   }
   const o = options ?? {};
   // Step 3: opacity 0 on the element or an ancestor.

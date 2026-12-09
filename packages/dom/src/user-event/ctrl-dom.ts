@@ -22,6 +22,9 @@
 import {
   $impl as importedImpl,
   NodeImpl as ImportedNodeImpl,
+  NativeClipboardEvent,
+  NativeEvent,
+  NativeFocusEvent,
   NativeInputEvent,
   NativeKeyboardEvent,
   NativeMouseEvent,
@@ -131,6 +134,9 @@ export function implOf(node: Node | null | undefined): NodeImpl | null {
 export const implAttr: (el: NodeImpl, lowerName: string) => string | null = attr
 export const TAGS: Record<string, number> = T
 export {
+  NativeClipboardEvent,
+  NativeEvent,
+  NativeFocusEvent,
   NativeInputEvent,
   NativeKeyboardEvent,
   NativeMouseEvent,

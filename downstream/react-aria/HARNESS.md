@@ -23,18 +23,18 @@ Preset and `--files` entries are Jest path patterns.
   icons).
 - The wrapper config `require`s upstream's `jest.config.js` and drops `projects` (it would reload
   upstream's own config) and its junit `reporters`. Upstream's resolver (`lib/jestResolver.js`)
-  runs inside the harness's resolver.
+  runs inside the harness's resolver. Its `packageFilter` deletes `exports` from most packages,
+  but Jest 30's resolver (unrs-resolver) takes no `packageFilter`, so `@ctrl/dom` and its
+  subpaths resolve through `exports` as in any other suite.
 - Run with upstream's `yarn test` env (`STRICT_MODE=1 VIRT_ON=1`).
 - The Testing Library bundles live in `node_modules`, which upstream's `transformIgnorePatterns`
   exclude, so Jest loads them as published, without SWC.
 
 ### Differences from what a user would write
 
-- Both ctrl-dom modes, forced by upstream: `moduleNameMapper` entries for `@ctrl/dom` and its
-  subpaths, generated from the installed package's `exports` (`require` targets). Upstream's
-  resolver deletes `exports` from every package but React Aria's, Spectrum's and Stately's, so
-  Jest would otherwise resolve `@ctrl/dom` to its ES module `main` and find none of the subpaths
-  the bundles `require`. A user with upstream's resolver needs the same entries.
+- None: ctrl-dom is `testEnvironment: "@ctrl/dom-jest-environment"` and ctrl-dom-full is
+  `preset: "@ctrl/dom"`, as packages/dom's README says, with no `moduleNameMapper` entries for
+  `@ctrl/dom` itself.
 
 ## Caveats
 

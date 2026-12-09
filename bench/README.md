@@ -142,10 +142,10 @@ Vitest's main one rather than a worker: Base UI reads 496 to 573 MiB cold and ab
 
 | step | ms | notes |
 | --- | ---: | --- |
-| import `@ctrl/dom` (1.4 MB bundle) | 8.7 cached / 19 uncached | ~10 ms of the uncached import is V8 compiling the bundle; evaluation ~4 ms (class creation, prototype mixins; nothing large left to defer) |
+| import `@ctrl/dom` (1.4 MB bundle) | 8.7 cached / 19 uncached | ~10 ms of the uncached import is V8 compiling the bundle; evaluation ~4 ms (class creation, prototype mixins). ~0.8 ms of that was rolldown's ~260 namespace getters, compiled at first read and not kept by the compile cache; postbuild now passes a plain object (2026-12-08, below) |
 | `installGlobals` | 11 | 10.7 ms of it is Node loading undici (below); our own work ~0.5 ms |
 | `createWindow` | 2 | first window per process includes `preparePrototype` (interface objects, ~0.3 ms real) |
-| clock, handlers | 0.3 | |
+| clock, handlers | 0.3 | since #23 the virtual Date's install also built the process's first finite Date (ICU time zone detection, 0.4–1.3 ms); it starts invalid now (2026-12-08) |
 
 **undici.** Reading lazy `FormData`/`MessageEvent`/`CloseEvent`/`ErrorEvent` descriptors loads
 Node's bundled undici (agent, pool, client, `node:http2`, `node:tls`): 10.7 ms. `installGlobals`
@@ -190,6 +190,7 @@ opens and package.json lookups. Sampled at 40 µs with compile cache via `node:i
 - **Self-references.** Bare imports such as `@ctrl/dom/aria` (21 edges) resolve via `exports`.
   Each `read()` in lib/internal/modules/package_json_reader.js parses the JSON anew (25 entries).
   packages/dom/scripts/postbuild.ts rewrites them to relative paths (`relativizeSelfReferences`): 8.31 → 7.56 ms.
+  The CommonJS bundles' `require("@ctrl/dom/...")` calls get the same rewrite since 2026-12-08.
 - **`@ctrl/dom/react`'s `export *` shim.** `dtl.ts` re-exported Testing Library via `__reExport`,
   defining ~100 getters at import and putting one behind each Testing Library call from
   `render()`. Importing `@ctrl/dom/testing-library` directly: import 1.21 → 0.90 ms,
@@ -780,6 +781,58 @@ Dropped:
 - `buildTable` keyed misses: 0.06 ms per worker.
 - Megamorphic wrapper `[$impl]` loads: the symbol is each wrapper's first descriptor, so
   loads never reach the runtime.
+
+**All three suites, per file and per worker** (2026-12-08 at 53f8f5a, published build, Node
+26.14, 250 µs sampling). Base UI `all` in ctrl-dom-full with one profile per test file
+(`--profile`, downstream/base-ui/profile-environment.ts, 358 files); Sentry `perf` and React Aria
+`all` in jsdom and ctrl-dom-full with one per Jest worker (`NODE_OPTIONS=--cpu-prof`).
+
+- Ours is 11.4% of sampled CPU in Base UI, 9.8% in Sentry and 10.4% in React Aria. On the same
+  files, react-dom, emotion, React Aria's and Sentry's own code run at 0.91–1.04× their jsdom
+  time.
+- No outlier files: our per-file share in Base UI has a median of 19% and a p90 of 22%, and it
+  scales with react-dom's work (log-log slope 0.98).
+- jest-resolve is 7.5% of Sentry ctrl-dom-full, 73% of it in each worker's boot and first file:
+  cold resolution per worker. Jest 30 resolves through unrs-resolver, which takes no
+  `packageFilter`, so a harness `packageFilter` that deletes `exports` never reached @ctrl/dom
+  (downstream/react-aria/HARNESS.md).
+
+What the profiles found per Vitest file, each now gone:
+
+| cost | per file | change |
+| --- | ---: | --- |
+| Node's ESM loader running cjs-module-lexer over react-dom-client.development.js (1.2 MB), which `@ctrl/dom/react` imported | ~2.8 ms | required with `createRequire` (react/pure.ts), as stock @testing-library/react does |
+| rolldown's ~260 getters for src/index.ts's own namespace, each compiled when tagInterfaces reads it | 0.8–1.0 ms | postbuild passes `registerDomNamespace` a plain object (`plainDomNamespace`) |
+| the process's first finite Date, built by the virtual Date's install | 0.4–1.3 ms | its scratch date starts invalid (window/clock.ts) |
+
+And per call:
+
+- Inline-styled elements that declare no `display` (positioned popups, CSS-variable props,
+  virtualized rows) took the full cascade in `isDisplayNone`/`computedDisplay`; they take the
+  rule-index shortcuts now. `checkVisibility` skips the `content-visibility` cascade when no
+  sheet exists.
+- User-event's jsdom-26 `PointerEvent` stand-in (the Jest environment's default profile) ran
+  upstream's initializers: ~30 `Object.defineProperty` getters per event, leaving each in
+  dictionary mode. It is built natively with prototype getters now: 0 defineProperty calls.
+- Custom queries (MUI's `createRenderer` passes ~50) bound into `{}` one computed key at a time
+  ended in dictionary mode, and `render()` copied them out the slow way; they are bound into a
+  spread copy now.
+- The CommonJS bundles' self-requires are relative (above), which also lets `preset: "@ctrl/dom"`
+  load its subpaths under a resolver that drops `exports`.
+
+Measured together: dist trees of two equal-path worktrees (53f8f5a and the change) swapped into
+the same checkout, base and head alternating, `run.ts --no-build`, ctrl-dom-full, medians of
+paired ratios:
+
+| suite | pairs | wall | CPU |
+| --- | ---: | ---: | ---: |
+| React Aria `all` | 3 | −5.7% (10.6 → 10.0 s) | −2.7% |
+| Base UI `all` | 3 | −2.4% | −0.3% |
+| Sentry `perf` | 3 | −0.9% | −0.4% |
+
+`bench:compare`: `startup/first-render` 87.2 → 82.8 ms (−3.7%), the rest within spread. Allocation
+per iteration of `fill-10-submit` read +1–3% for the user-event change alone and the CSS change
+alone alike, against base medians that themselves range 4.40–4.57 MB.
 
 ## CSS (2026-11-09)
 

@@ -2082,10 +2082,14 @@ function uaDirection(el: NodeImpl): string {
   return "ltr";
 }
 
-/** https://drafts.csswg.org/css-variables-2/#invalid-at-computed-value-time for `display`. */
+/**
+ * https://drafts.csswg.org/css-variables-2/#invalid-at-computed-value-time for `display`. A valid
+ * result comes back normalized like a declared value, so `NONE` reads as `none`
+ * (https://drafts.csswg.org/css-values-4/#keywords) and `inline flex` as `inline-flex`.
+ */
 function substituteDisplay(rec: StyleRecord, v: string): string {
   const r = substitute(v, (n) => customPropValue(rec, n));
-  return r === null || normalizeLonghand("display", r) === null ? "unset" : r.trim();
+  return (r === null ? null : normalizeLonghand("display", r)) ?? "unset";
 }
 
 function computeDisplay(rec: StyleRecord): string {
@@ -2356,7 +2360,7 @@ function bucketsSingleMatch(buckets: RuleBuckets, el: NodeImpl): IndexedRule | n
 /** Computed `display` of the element (own value, not ancestors). */
 export function computedDisplay(el: NodeImpl): string {
   if (plain(el)) return uaDisplay(el);
-  if ((el.flags & F_HAS_STYLE_ATTR) === 0) {
+  if (!inlineDeclares(el, "display")) {
     const idx = mainRuleIndex(el);
     if (idx !== undefined) {
       if (idx === null || idx.displayBuckets === null) return uaDisplay(el);
@@ -2398,6 +2402,7 @@ function mainRuleIndex(el: NodeImpl): RuleIndex | null | undefined {
 
 /** True when `el`'s inline style declares `prop` or `all`. */
 function inlineDeclares(el: NodeImpl, prop: string): boolean {
+  if ((el.flags & F_HAS_STYLE_ATTR) === 0) return false;
   const b = inlineBlock(el);
   if (b === null) return false;
   return b.indexOf(prop) !== -1 || b.indexOf("all") !== -1;
@@ -2405,7 +2410,7 @@ function inlineDeclares(el: NodeImpl, prop: string): boolean {
 
 /** https://drafts.csswg.org/css-display-3/#valdef-display-none — own computed display is none. */
 export function isDisplayNone(el: NodeImpl): boolean {
-  if ((el.flags & F_HAS_STYLE_ATTR) === 0) {
+  if (!inlineDeclares(el, "display")) {
     const idx = mainRuleIndex(el);
     if (idx !== undefined) {
       if (idx === null) return uaDisplay(el) === "none";
@@ -2617,13 +2622,16 @@ export function computedValueCanonical(el: NodeImpl, prop: string, pseudo?: stri
     if (prop === "display") return computedDisplay(el);
     if (prop === "visibility") return computedVisibility(el);
     if (prop === "pointer-events") return pointerEvents(el);
-    if (prop === "opacity" && (el.flags & F_HAS_STYLE_ATTR) === 0) {
+    if (prop === "opacity" && !inlineDeclares(el, "opacity")) {
       const idx = mainRuleIndex(el);
       if (
         idx !== undefined &&
         (idx === null || idx.opacityBuckets === null || !bucketsMayMatch(idx.opacityBuckets, el))
       )
         return "1";
+    }
+    if (prop === "content-visibility" && mainRuleIndex(el) === null && !inlineDeclares(el, "content-visibility")) {
+      return "visible";
     }
     if (plain(el)) {
       if (prop === "overflow") return "visible";

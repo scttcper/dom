@@ -1167,7 +1167,12 @@ export function virtualDate(clock: VirtualClock, NativeDate: DateConstructor): D
   const dateToString = NativeDate.prototype.toString;
   const getTzOffset = NativeDate.prototype.getTimezoneOffset;
   const setTime = NativeDate.prototype.setTime;
-  const cachedDate = new NativeDate(0);
+  // The scratch date starts invalid: constructing a Date with a finite time value computes its local
+  // offset, and the process's first such computation has ICU detect the host time zone. Install
+  // leaves that to whatever first needs local time (the first Date() call at the latest). Its
+  // offset is NaN, never equal to cachedOffset, and the first call takes the refill branch anyway
+  // (startMs is NaN).
+  const cachedDate = new NativeDate(NaN);
   let startMs = NaN;
   let endMs = NaN;
   let cachedOffset = NaN;

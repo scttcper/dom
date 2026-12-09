@@ -38,6 +38,9 @@ import type {
 } from '../dom-types.ts'
 import {getWindow} from '../utils/index.ts'
 import {
+  NativeClipboardEvent,
+  NativeEvent,
+  NativeFocusEvent,
   NativeInputEvent,
   NativeKeyboardEvent,
   NativeMouseEvent,
@@ -122,20 +125,42 @@ export function createEvent<K extends EventType>(
         getWindow(target))
       : getWindow(target)
   const {EventType, defaultInit} = eventMap[type]
-  const {hasFallbacks, fallbacks, constructors} = getEventConstructors(window)
+  // Read for every event, like upstream's getEventConstructors(window): a test may install a
+  // PointerEvent or MouseEvent subclass between events, or delete it again (React Aria's
+  // installPointerEvent/installMouseEvent in beforeAll/afterAll).
+  const Ctor = (window as unknown as Record<string, EventConstructor | null>)[
+    EventType
+  ]
 
-  // A fallback class (the window lacks the interface, e.g. PointerEvent under
-  // @ctrl/dom-jest-environment's jsdom 26 parity) takes upstream's path: its native superclass
-  // constructor would drop the members only the initializers set (pointerType, width, ...).
-  if (impl !== null && (!hasFallbacks || !fallbacks.has(EventType))) {
-    return createNativeEvent(
-      constructors[EventType],
-      EventType,
-      type,
-      defaultInit,
-      init,
-      modifiers,
-    ) as FixedDocumentEventMap[K]
+  // Missing interfaces and test-installed subclasses take upstream's path below: a fallback's
+  // native superclass constructor would drop members only the initializers set, and a subclass
+  // that keeps its init (React Aria's FakePointerEvent reads `this._init`) must not receive a
+  // reused init dictionary.
+  if (impl !== null) {
+    if (Ctor != null && Ctor === NATIVE_CTORS[EventType]) {
+      return createNativeEvent(
+        Ctor,
+        EventType,
+        type,
+        defaultInit,
+        init,
+        modifiers,
+      ) as FixedDocumentEventMap[K]
+    }
+    // No PointerEvent next to @ctrl/dom's MouseEvent: @ctrl/dom-jest-environment's jsdom 26 parity.
+    if (
+      Ctor == null &&
+      EventType === 'PointerEvent' &&
+      (window as unknown as {MouseEvent: unknown}).MouseEvent ===
+        NativeMouseEvent
+    ) {
+      return createFallbackPointerEvent(
+        type,
+        defaultInit,
+        init,
+        modifiers,
+      ) as FixedDocumentEventMap[K]
+    }
   }
 
   if (modifiers !== undefined) {
@@ -145,7 +170,10 @@ export function createEvent<K extends EventType>(
     init = merged as unknown as EventTypeInit<K>
   }
 
-  const event = new constructors[EventType](type, defaultInit)
+  const event = new (Ctor ?? fallbackConstructor(window, EventType))(
+    type,
+    defaultInit,
+  )
   const initializers = eventInitializer[EventType]
   for (let i = 0; i < initializers.length; i++) {
     initializers[i](event as never, (init ?? {}) as never)
@@ -167,7 +195,8 @@ export function createEvent<K extends EventType>(
  *   `key` or `code` is the string "undefined" (upstream uses `String(value)`).
  * - `x`/`y` are aliases of `clientX`/`clientY` (natively so); the layout-dependent
  *   `offsetX/offsetY/pageX/pageY` (not part of MouseEventInit) are set as own properties when
- *   given, exactly like upstream; otherwise they keep the native values (0 without layout).
+ *   given, exactly like upstream; otherwise they keep the native values, `clientX`/`clientY`
+ *   without scrolling or layout, where upstream's read 0 (docs/deviations.md).
  *
  * TODO(user-event): re-verify against the events agent's final constructors (charCode on
  * KeyboardEventInit, modifier* members on EventModifierInit, clipboardData on ClipboardEventInit).
@@ -191,6 +220,16 @@ function modsFromSystem(m: ModifierFlags): number {
   return mask
 }
 
+const NATIVE_CTORS: Record<string, unknown> = {
+  Event: NativeEvent,
+  FocusEvent: NativeFocusEvent,
+  ClipboardEvent: NativeClipboardEvent,
+  InputEvent: NativeInputEvent,
+  KeyboardEvent: NativeKeyboardEvent,
+  MouseEvent: NativeMouseEvent,
+  PointerEvent: NativePointerEvent,
+}
+
 function createNativeEvent(
   Ctor: EventConstructor,
   eventInterface: string,
@@ -205,7 +244,6 @@ function createNativeEvent(
   switch (eventInterface) {
     case 'KeyboardEvent': {
       if (
-        (Ctor as unknown) === NativeKeyboardEvent &&
         m !== undefined &&
         i.view === undefined &&
         i.detail === undefined &&
@@ -244,7 +282,6 @@ function createNativeEvent(
     }
     case 'MouseEvent': {
       if (
-        (Ctor as unknown) === NativeMouseEvent &&
         m !== undefined &&
         i.view === undefined &&
         i.which === undefined &&
@@ -286,7 +323,6 @@ function createNativeEvent(
     }
     case 'PointerEvent': {
       if (
-        (Ctor as unknown) === NativePointerEvent &&
         m !== undefined &&
         i.view === undefined &&
         i.detail === undefined &&
@@ -348,7 +384,6 @@ function createNativeEvent(
     }
     case 'InputEvent': {
       if (
-        (Ctor as unknown) === NativeInputEvent &&
         i.view === undefined &&
         i.detail === undefined &&
         i.which === undefined &&
@@ -668,55 +703,141 @@ function fillInputEventDict(t: typeof INPUT_DICT, i: NativeInit, d: EventInit) {
   t.dataTransfer = i.dataTransfer
 }
 
-const constructorCache = new WeakMap<
-  object,
-  ReturnType<typeof buildEventConstructors>
->()
+/**
+ * Stand-in `PointerEvent` subclass of `@ctrl/dom`'s `MouseEvent` for windows that hide
+ * `PointerEvent` (`@ctrl/dom-jest-environment`'s default `jsdom-26` profile). MouseEventInit
+ * members go through `super()` via `MOUSE_DICT`, PointerEventInit members live behind prototype
+ * getters (0 `Object.defineProperty` calls per event), and explicit layout coords use
+ * `setLayoutMembers` just like `createNativeEvent`.
+ */
+const FallbackPointerEvent = class PointerEvent extends NativeMouseEvent {
+  #pointerId: number
+  #width: number
+  #height: number
+  #pressure: number
+  #tangentialPressure: number
+  #tiltX: number
+  #tiltY: number
+  #twist: number
+  #pointerType: string
+  #isPrimary: boolean
 
-function getEventConstructors(window: Window) {
-  let constructors = constructorCache.get(window)
-  if (constructors === undefined) {
-    constructors = buildEventConstructors(window)
-    constructorCache.set(window, constructors)
+  constructor(
+    type: string,
+    mouseInit?: NativeInit | null,
+    init: NativeInit | null | undefined = mouseInit,
+  ) {
+    super(type, mouseInit as never)
+    const d = init ?? EMPTY_INIT
+    this.#pointerId = sanitizeNumber(d.pointerId)
+    this.#width = sanitizeNumber(d.width ?? 1)
+    this.#height = sanitizeNumber(d.height ?? 1)
+    this.#pressure = sanitizeNumber(d.pressure ?? (d.buttons ? 0.5 : 0))
+    this.#tangentialPressure = sanitizeNumber(d.tangentialPressure)
+    this.#tiltX = sanitizeNumber(d.tiltX)
+    this.#tiltY = sanitizeNumber(d.tiltY)
+    this.#twist = sanitizeNumber(d.twist)
+    this.#pointerType = String(d.pointerType ?? '')
+    this.#isPrimary = Boolean(d.isPrimary)
   }
-  return constructors
+
+  get pointerId(): number {
+    return this.#pointerId
+  }
+  get width(): number {
+    return this.#width
+  }
+  get height(): number {
+    return this.#height
+  }
+  get pressure(): number {
+    return this.#pressure
+  }
+  get tangentialPressure(): number {
+    return this.#tangentialPressure
+  }
+  get tiltX(): number {
+    return this.#tiltX
+  }
+  get tiltY(): number {
+    return this.#tiltY
+  }
+  get twist(): number {
+    return this.#twist
+  }
+  get pointerType(): string {
+    return this.#pointerType
+  }
+  get isPrimary(): boolean {
+    return this.#isPrimary
+  }
+}
+
+function createFallbackPointerEvent(
+  type: string,
+  defaultInit: EventInit,
+  init: object | undefined,
+  modifiers: ModifierSource | undefined,
+): Event {
+  const i = (init ?? EMPTY_INIT) as NativeInit
+  fillMouseEventDict(MOUSE_DICT, i, defaultInit, modifiers?.keyboard.modifiers)
+  let event: Event
+  try {
+    event = new FallbackPointerEvent(type, MOUSE_DICT, i) as unknown as Event
+  } finally {
+    MOUSE_DICT.view = undefined
+    MOUSE_DICT.relatedTarget = undefined
+  }
+  if (init !== undefined) setLayoutMembers(event, i)
+  return event
 }
 
 type EventConstructor = new (type: string, init: object) => Event
 
 /**
- * The interfaces of the event map, each after its parent. Upstream also builds AnimationEvent,
+ * The parent interface of each interface of the event map. Upstream also builds AnimationEvent,
  * CompositionEvent, DragEvent, PopStateEvent, ProgressEvent, TouchEvent and TransitionEvent, which
  * no event it creates uses.
  */
-const EVENT_INTERFACES = [
-  ['Event', ''],
-  ['UIEvent', 'Event'],
-  ['ClipboardEvent', 'Event'],
-  ['FocusEvent', 'UIEvent'],
-  ['InputEvent', 'UIEvent'],
-  ['KeyboardEvent', 'UIEvent'],
-  ['MouseEvent', 'UIEvent'],
-  ['PointerEvent', 'MouseEvent'],
-] as const
+const PARENT_INTERFACE: Record<string, string> = {
+  Event: '',
+  UIEvent: 'Event',
+  ClipboardEvent: 'Event',
+  FocusEvent: 'UIEvent',
+  InputEvent: 'UIEvent',
+  KeyboardEvent: 'UIEvent',
+  MouseEvent: 'UIEvent',
+  PointerEvent: 'MouseEvent',
+}
 
-/* istanbul ignore next */
-function buildEventConstructors(window: Window) {
-  const own = window as unknown as Record<string, EventConstructor | undefined>
-  // Interfaces the window lacks, replaced by a bare subclass of the parent with the
-  // interface's name (upstream's `class PointerEvent extends MouseEvent {}`).
-  const fallbacks = new Set<string>()
-  const constructors: Record<string, EventConstructor> = {}
-  for (const [name, parent] of EVENT_INTERFACES) {
-    let Ctor = own[name]
-    if (Ctor === undefined) {
-      fallbacks.add(name)
-      const Parent = (constructors[parent] ?? Object) as EventConstructor
-      Ctor = {[name]: class extends Parent {}}[name]
-    }
-    constructors[name] = Ctor
+/**
+ * The bare subclasses standing in for interfaces a window lacks, by parent class and name.
+ * Upstream builds new ones for every event; the parent is the window's at that event, which may
+ * be a test's subclass installed since the last one.
+ */
+const fallbackClasses = new WeakMap<object, Map<string, EventConstructor>>()
+
+/** Upstream's `class PointerEvent extends MouseEvent {}` for an interface the window lacks. */
+function fallbackConstructor(window: Window, name: string): EventConstructor {
+  const parent = PARENT_INTERFACE[name]
+  const Parent = (
+    parent === ''
+      ? Object
+      : ((window as unknown as Record<string, EventConstructor | null>)[
+          parent
+        ] ?? fallbackConstructor(window, parent))
+  ) as EventConstructor
+  let classes = fallbackClasses.get(Parent)
+  if (classes === undefined) {
+    classes = new Map()
+    fallbackClasses.set(Parent, classes)
   }
-  return {hasFallbacks: fallbacks.size > 0, fallbacks, constructors}
+  let Ctor = classes.get(name)
+  if (Ctor === undefined) {
+    Ctor = {[name]: class extends Parent {}}[name]
+    classes.set(name, Ctor)
+  }
+  return Ctor
 }
 
 function assignProps<T extends object>(obj: T, props: {[k in keyof T]?: T[k]}) {
@@ -725,7 +846,7 @@ function assignProps<T extends object>(obj: T, props: {[k in keyof T]?: T[k]}) {
   }
 }
 
-function sanitizeNumber(n: number | undefined) {
+function sanitizeNumber(n: unknown) {
   return Number(n ?? 0)
 }
 

@@ -6,10 +6,10 @@
 //
 //   node downstream/react-aria/run.ts [--install] [--preset smoke|interactions|all | --files a,b] [--help]
 
-import { readFileSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { jestSettings, prepareJest } from "../lib/jest.ts";
-import { exec, runSuite, type Context, type ModeContext } from "../lib/runner.ts";
+import { exec, runSuite, type ModeContext } from "../lib/runner.ts";
 
 await runSuite({
   title: "React Aria",
@@ -65,9 +65,7 @@ await runSuite({
     const aria = /packages\/react-aria\/test\/([^/]+)\//.exec(file);
     return aria ? `react-aria/${aria[1]}` : "(other)";
   },
-  describe: () => [
-    '- ctrl-dom: `testEnvironment: "@ctrl/dom-jest-environment"`; ctrl-dom-full: `preset: "@ctrl/dom"`; both map `@ctrl/dom` subpaths to their `require` targets (upstream\'s resolver drops `exports`)',
-  ],
+  describe: () => ['- ctrl-dom: `testEnvironment: "@ctrl/dom-jest-environment"`; ctrl-dom-full: `preset: "@ctrl/dom"`'],
 });
 
 function wrapper(ctx: ModeContext): string {
@@ -76,44 +74,14 @@ function wrapper(ctx: ModeContext): string {
 const upstream = require('../jest.config.js');
 // \`projects: ['<rootDir>']\` would make Jest reload upstream's own config and ignore this wrapper;
 // junit output would be written into the checkout. Upstream's resolver runs inside ours
-// ($CTRL_DOM_DOWNSTREAM_RESOLVER).
+// ($CTRL_DOM_DOWNSTREAM_RESOLVER). Its packageFilter deletes \`exports\`, but Jest 30's resolver
+// (unrs-resolver) takes no packageFilter, so @ctrl/dom resolves through its \`exports\`.
 const { projects, reporters, resolver, testEnvironment, ...base } = upstream;
 module.exports = {
   ...base,
   rootDir: ${JSON.stringify(ctx.checkout)},
   reporters: ['default'],
-  ${jestSettings(ctx, "base", "testEnvironment", { moduleNameMapper: ctx.ctrlDom ? exportsMapper(ctx) : {} })}
+  ${jestSettings(ctx, "base", "testEnvironment")}
 };
 `;
-}
-
-/**
- * Upstream's resolver (lib/jestResolver.js) deletes `exports` from every package but React Aria's,
- * Spectrum's and Stately's, so Jest would resolve `@ctrl/dom` to its ES module `main` and find none
- * of the subpaths the bundles `require` (`@ctrl/dom/internal`, `/aria`, `/testing-library`, ...).
- * These entries put back what the installed package's `exports` give `require`: what Jest resolves
- * on its own, without that resolver. A user with upstream's resolver needs the same.
- */
-function exportsMapper(ctx: Context): Record<string, string> {
-  const dom = ctx.installed!.dom;
-  const { exports } = JSON.parse(readFileSync(join(dom, "package.json"), "utf8"));
-  const mapper: Record<string, string> = {};
-  for (const [subpath, target] of Object.entries(exports)) {
-    const file = requireTarget(target);
-    if (file) mapper[`^@ctrl/dom${RegExp.escape(subpath.slice(1))}$`] = join(dom, file);
-  }
-  return mapper;
-}
-
-/**
- * The file `require` gets for an `exports` target: the first `require`, `node` or `default`
- * condition in key order, nested conditions followed (`{ require: { types, default } }`).
- * https://nodejs.org/api/packages.html#conditional-exports
- */
-function requireTarget(target: unknown): string | undefined {
-  if (typeof target === "string") return target;
-  if (target === null || typeof target !== "object") return undefined;
-  for (const [condition, next] of Object.entries(target))
-    if (condition === "require" || condition === "node" || condition === "default") return requireTarget(next);
-  return undefined;
 }

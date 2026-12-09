@@ -359,6 +359,16 @@ still work; navigation is still a no-op). `modern` and standalone `createWindow(
   returning `false`, and `{ passive: true }` listeners.
 - **`user-event` `<input type="number">`:** Intermediate invalid strings (`"-1."`, `"1."`) sanitize
   `value` to `""` per the HTML spec instead of upstream's jsdom workaround (`String(Number(v))`).
+- **`user-event` event members:** Events user-event builds from `@ctrl/dom`'s classes, and from
+  the `PointerEvent` stand-in it builds when the jsdom-26 profile leaves `PointerEvent` out, read
+  their members through prototype getters instead of upstream's own getter per member, so
+  `Object.getOwnPropertyDescriptor` finds only the `pageX`/`pageY`/`offsetX`/`offsetY` that
+  `coords` sets. Their constructors convert init members as WebIDL does where upstream's getters
+  return `Number(value)`: a non-finite `coords` value (`NaN`, `Infinity`) throws a `TypeError`
+  instead of being dispatched, and `charCode` reads 0 on `keydown` and `keyup` where upstream's
+  reads `null`. Layout members `coords` leaves out read `clientX`/`clientY` (no scrolling or
+  layout, as jsdom computes them) where upstream's read 0. Events built from a test's own
+  replaced event class take upstream's initializer path.
 - **`prettyDOM` without `pretty-format`:** `@ctrl/dom` formats DOM trees itself without requiring
   `pretty-format` (`^27` is an optional peer). Only `prettyFormat` re-exports, custom `plugins`, or
   non-DOM values load `pretty-format` (throwing an install hint if absent).

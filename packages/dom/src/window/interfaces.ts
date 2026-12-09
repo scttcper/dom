@@ -8,7 +8,9 @@
 //
 // This module must stay a leaf (no value imports): window, html and events modules import it
 // while the node modules are still initializing. `src/index.ts` registers its own namespace
-// here at the end of its evaluation (`registerDomNamespace`); it is only read lazily.
+// here at the end of its evaluation (`registerDomNamespace`). tagInterfaces reads every entry right
+// away; in dist/ the namespace arrives as a plain object (scripts/postbuild.ts plainDomNamespace),
+// not rolldown's getter namespace, whose ~260 getters each fresh process would compile.
 
 let dom: Record<string, unknown> = Object.create(null);
 

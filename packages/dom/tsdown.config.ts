@@ -2,7 +2,8 @@ import { defineConfig } from "tsdown";
 import { baseConfig, buildTsconfig } from "../../tsdown.base.ts";
 
 // Four builds into one dist/, which tsdown cleans once before any of them. What reads across all
-// four (bridges, .d.cts mirrors, relative self-imports) is scripts/postbuild.ts, chained after
+// four (bridges, .d.cts mirrors, relative self-imports and self-requires, the DOM namespace as a
+// plain object) is scripts/postbuild.ts, chained after
 // `tsdown` in package.json.
 export default defineConfig([
   {

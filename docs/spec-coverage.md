@@ -48,11 +48,11 @@ spec, `wai-aria-1.2` is `aria`), and links without a fragment are ignored. Secti
 | [ECMAScript](#ecmascript) | 7 | 6 | 0 | 1 |
 | [W3C: FileAPI](#w3c-fileapi) | 7 | 2 | 0 | 5 |
 | [W3C: pointerevents](#w3c-pointerevents) | 7 | 3 | 0 | 4 |
+| [CSS: css-values](#css-css-values) | 6 | 2 | 0 | 4 |
 | [W3C: clipboard-apis](#w3c-clipboard-apis) | 6 | 3 | 0 | 3 |
 | [CSS: css-animations](#css-css-animations) | 5 | 0 | 2 | 3 |
 | [CSS: css-display](#css-css-display) | 5 | 3 | 0 | 2 |
 | [CSS: css-fonts](#css-css-fonts) | 5 | 2 | 2 | 1 |
-| [CSS: css-values](#css-css-values) | 5 | 2 | 0 | 3 |
 | [CSS: css-variables](#css-css-variables) | 5 | 4 | 0 | 1 |
 | [Fetch Standard](#fetch-standard) | 5 | 3 | 0 | 2 |
 | [W3C: xml](#w3c-xml) | 5 | 0 | 0 | 5 |
@@ -96,7 +96,7 @@ spec, `wai-aria-1.2` is `aria`), and links without a fragment are ignored. Secti
 | [W3C: webappsec-secure-contexts](#w3c-webappsec-secure-contexts) | 1 | 1 | 0 | 0 |
 | [W3C: webdriver](#w3c-webdriver) | 1 | 0 | 0 | 1 |
 | [WebSockets Standard](#websockets-standard) | 1 | 0 | 0 | 1 |
-| **All** | 1699 | 1205 | 116 | 378 |
+| **All** | 1700 | 1205 | 116 | 379 |
 
 ## Web-platform-tests fixtures
 
@@ -1727,7 +1727,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [interface-focusevent](https://w3c.github.io/uievents/#interface-focusevent) | `dom/events/UIEvents.ts` | **untested** |
 | [interface-inputevent](https://w3c.github.io/uievents/#interface-inputevent) | `dom/events/UIEvents.ts` | `dom/events/uievents.test.ts` |
 | [interface-keyboardevent](https://w3c.github.io/uievents/#interface-keyboardevent) | `dom/events/UIEvents.ts` | `dom/events/uievents.test.ts` |
-| [interface-mouseevent](https://w3c.github.io/uievents/#interface-mouseevent) | `dom/events/UIEvents.ts` | `dom/events/uievents.test.ts` |
+| [interface-mouseevent](https://w3c.github.io/uievents/#interface-mouseevent) | `dom/events/UIEvents.ts` | `dom/events/uievents.test.ts`, `dom/user-event/event/fallback-constructors.test.ts` |
 | [interface-uievent](https://w3c.github.io/uievents/#interface-uievent) | `dom/events/UIEvents.ts` | `dom/events/uievents.test.ts` |
 | [interface-wheelevent](https://w3c.github.io/uievents/#interface-wheelevent) | `dom/events/UIEvents.ts` | `dom/events/uievents.test.ts` |
 | [legacy-textevent-interface](https://w3c.github.io/uievents/#legacy-textevent-interface) | `dom/events/UIEvents.ts` | **untested** |
@@ -1930,6 +1930,19 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [extensions-to-the-navigator-interface](https://w3c.github.io/pointerevents/#extensions-to-the-navigator-interface) | `dom/window/Navigator.ts` | **untested** |
 | [pointerevent-interface](https://w3c.github.io/pointerevents/#pointerevent-interface) | `dom/events/UIEvents.ts` | `dom/events/uievents.test.ts`, `dom/user-event/event/fallback-constructors.test.ts` |
 
+## CSS: css-values
+
+<https://drafts.csswg.org/css-values/> — 6 sections implemented, 2 tested, 0 by WPT only, 4 untested.
+
+| Section | Implemented in | Tests |
+| --- | --- | --- |
+| [absolute-lengths](https://drafts.csswg.org/css-values/#absolute-lengths) | `dom/css/values.ts`, `dom/window/geometry.ts` | **untested** |
+| [angles](https://drafts.csswg.org/css-values/#angles) | `dom/window/geometry.ts` | **untested** |
+| [calc-func](https://drafts.csswg.org/css-values/#calc-func) | `dom/window/geometry.ts` | `dom/window/dommatrix.test.ts` |
+| [calc-type-checking](https://drafts.csswg.org/css-values/#calc-type-checking) | `dom/window/geometry.ts` | `dom/window/dommatrix.test.ts` |
+| [keywords](https://drafts.csswg.org/css-values/#keywords) | `dom/css/cascade.ts` | **untested** |
+| [lengths](https://drafts.csswg.org/css-values/#lengths) | `dom/css/layout.ts` | **untested** |
+
 ## W3C: clipboard-apis
 
 <https://w3c.github.io/clipboard-apis/> — 6 sections implemented, 3 tested, 0 by WPT only, 3 untested.
@@ -1978,18 +1991,6 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [font-family-prop](https://drafts.csswg.org/css-fonts/#font-family-prop) | `dom/css/shorthands.ts`, `dom/css/values.ts` | `dom/css/serializing-idioms.test.ts`, `dom/css/wpt-css-parsing.test.ts`; WPT: `css/css-fonts/parsing/font-family-invalid.html`, `css/css-fonts/parsing/font-family-valid.html` |
 | [font-prop](https://drafts.csswg.org/css-fonts/#font-prop) | `dom/css/shorthands.ts` | WPT: `css/cssom/style-font-shorthand.html` |
 | [generic-font-families](https://drafts.csswg.org/css-fonts/#generic-font-families) | `dom/css/values.ts` | **untested** |
-
-## CSS: css-values
-
-<https://drafts.csswg.org/css-values/> — 5 sections implemented, 2 tested, 0 by WPT only, 3 untested.
-
-| Section | Implemented in | Tests |
-| --- | --- | --- |
-| [absolute-lengths](https://drafts.csswg.org/css-values/#absolute-lengths) | `dom/css/values.ts`, `dom/window/geometry.ts` | **untested** |
-| [angles](https://drafts.csswg.org/css-values/#angles) | `dom/window/geometry.ts` | **untested** |
-| [calc-func](https://drafts.csswg.org/css-values/#calc-func) | `dom/window/geometry.ts` | `dom/window/dommatrix.test.ts` |
-| [calc-type-checking](https://drafts.csswg.org/css-values/#calc-type-checking) | `dom/window/geometry.ts` | `dom/window/dommatrix.test.ts` |
-| [lengths](https://drafts.csswg.org/css-values/#lengths) | `dom/css/layout.ts` | **untested** |
 
 ## CSS: css-variables
 
