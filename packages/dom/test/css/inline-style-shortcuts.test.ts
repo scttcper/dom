@@ -486,6 +486,27 @@ describe("no style record for a style attribute that declares neither display no
       (t) => computedDisplay(t[$impl]),
       "flex",
     ],
+    [
+      "isDisplayNone: no rule may set display: none",
+      style(".f { display: flex }"),
+      `<div id="t" class="f" style="color: red">b</div>`,
+      (t) => isDisplayNone(t[$impl]),
+      false,
+    ],
+    [
+      "isDisplayNone: the lone universal display: none rule does not match",
+      style("[data-hide] { display: none }"),
+      `<div id="t" style="color: red">b</div>`,
+      (t) => isDisplayNone(t[$impl]),
+      false,
+    ],
+    [
+      "isDisplayNone: UA display: none !important beats a matching author rule",
+      style("input { display: block }"),
+      `<input id="t" type="hidden" style="color: red">`,
+      (t) => isDisplayNone(t[$impl]),
+      true,
+    ],
   ])("%s, without a record", (_branch, head, body, readAnswer, answer) => {
     const window: any = createWindow({ html: `<!doctype html><html><head>${head}</head><body>${body}</body></html>` });
     onTestFinished(() => window.close());
@@ -494,10 +515,12 @@ describe("no style record for a style attribute that declares neither display no
   });
 
   // An inline `all` has to keep #w on the full cascade too: the cascade does not expand `all` yet,
-  // so the answers alone cannot tell the paths apart.
+  // so the answers alone cannot tell the paths apart. A content-visibility declaration keeps
+  // checkVisibility step 2 on it while display stays on the shortcuts.
   test.each<[declaration: string, read: (w: any) => unknown, answer: unknown]>([
     ["display: block", (w) => isDisplayNone(w[$impl]), false],
     ["all: initial", (w) => isDisplayNone(w[$impl]), false],
+    ["content-visibility: visible", (w) => w.firstElementChild.checkVisibility(), true],
   ])("the probe sees the record that an inline %s declaration still builds", (declaration, readAnswer, answer) => {
     const window: any = createWindow({
       html: `<!doctype html><html><head></head><body><div id="w" style="${declaration}"><button id="t">b</button></div></body></html>`,
