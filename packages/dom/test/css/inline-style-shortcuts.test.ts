@@ -451,8 +451,16 @@ describe("no style record for a style attribute that declares neither display no
       UNMATCHED_SHEET,
       (_window, t) => [computedDisplay(t.parentElement[$impl]), computedDisplay(t[$impl])],
     ],
-    ["getComputedStyle().display", NO_SHEET, (window, t) => window.getComputedStyle(t.parentElement).display],
-    ["getComputedStyle().display", UNMATCHED_SHEET, (window, t) => window.getComputedStyle(t.parentElement).display],
+    [
+      "getComputedStyle().display",
+      NO_SHEET,
+      (window, t) => [window.getComputedStyle(t.parentElement).display, window.getComputedStyle(t).display],
+    ],
+    [
+      "getComputedStyle().display",
+      UNMATCHED_SHEET,
+      (window, t) => [window.getComputedStyle(t.parentElement).display, window.getComputedStyle(t).display],
+    ],
     ["focus()", NO_SHEET, (_window, t) => t.focus()],
     ["focus()", UNMATCHED_SHEET, (_window, t) => t.focus()],
     ["isInaccessible", NO_SHEET, (_window, t) => isInaccessible(t)],
@@ -468,13 +476,34 @@ describe("no style record for a style attribute that declares neither display no
     expect([hasStyleRecord(t.parentElement), hasStyleRecord(t)]).toEqual([false, false]);
   });
 
-  test("the probe sees the record that an inline display declaration still builds", () => {
+  // The shortcut answers that need a rule index or UA fact, on an element whose style attribute
+  // lacks display: each row reads one branch of isDisplayNone / computedDisplay.
+  test.each<[branch: string, head: string, body: string, read: (t: any) => unknown, answer: unknown]>([
+    [
+      "computedDisplay: the one matching author rule's keyword",
+      style(".f { display: flex } .never { display: none }"),
+      `<div id="t" class="f" style="color: red">b</div>`,
+      (t) => computedDisplay(t[$impl]),
+      "flex",
+    ],
+  ])("%s, without a record", (_branch, head, body, readAnswer, answer) => {
+    const window: any = createWindow({ html: `<!doctype html><html><head>${head}</head><body>${body}</body></html>` });
+    onTestFinished(() => window.close());
+    const t = window.document.getElementById("t");
+    expect([readAnswer(t), hasStyleRecord(t)]).toEqual([answer, false]);
+  });
+
+  // An inline `all` has to keep #w on the full cascade too: the cascade does not expand `all` yet,
+  // so the answers alone cannot tell the paths apart.
+  test.each<[declaration: string, read: (w: any) => unknown, answer: unknown]>([
+    ["display: block", (w) => isDisplayNone(w[$impl]), false],
+    ["all: initial", (w) => isDisplayNone(w[$impl]), false],
+  ])("the probe sees the record that an inline %s declaration still builds", (declaration, readAnswer, answer) => {
     const window: any = createWindow({
-      html: `<!doctype html><html><head></head><body><div id="w" style="display: block"><button id="t">b</button></div></body></html>`,
+      html: `<!doctype html><html><head></head><body><div id="w" style="${declaration}"><button id="t">b</button></div></body></html>`,
     });
     onTestFinished(() => window.close());
     const w = window.document.getElementById("w");
-    expect(isDisplayNone(w[$impl])).toBe(false);
-    expect(hasStyleRecord(w)).toBe(true);
+    expect([readAnswer(w), hasStyleRecord(w)]).toEqual([answer, true]);
   });
 });
