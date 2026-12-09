@@ -1,12 +1,15 @@
 // (d) node:test, `node --test dist.test.ts`: the packed @ctrl/dom's dist/ as files, as
 // packages/dom/scripts/postbuild.ts leaves it. The bundles reach their sibling members by relative
 // path, so neither Node nor a Jest resolver that drops `exports` has to resolve `@ctrl/dom/*` from
-// inside the package.
+// inside the package. The DOM chunk hands registerDomNamespace a plain object rather than
+// rolldown's namespace of getter closures, with the same bindings: the window's interface objects
+// and every interface's class string come from that object.
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import * as dom from "@ctrl/dom";
 
 const dist = join(dirname(fileURLToPath(import.meta.resolve("@ctrl/dom/package.json"))), "dist");
 const bundles = readdirSync(dist, { recursive: true, withFileTypes: true })
@@ -29,3 +32,44 @@ for (const [extension, kind, bare] of SELF_REFERENCES) {
     assert.deepEqual(offenders, []);
   });
 }
+
+test("the DOM chunk passes registerDomNamespace a plain object, not getter closures", () => {
+  // Every call other than the definition (`function registerDomNamespace(e){`), up to its first `)`.
+  const calls = bundles
+    .filter((file) => read(file).includes("function registerDomNamespace("))
+    .flatMap((file) => read(file).match(/(?<!function )registerDomNamespace\([^)]*\)/g) ?? []);
+  assert.equal(calls.length, 1);
+  assert.match(calls[0], /^registerDomNamespace\(\{__proto__:null,[\w$:,]+\}\)$/);
+});
+
+// Exported but installed on the global only by installGlobals (window/interfaces.ts NOT_ON_WINDOW).
+const NOT_ON_WINDOW = new Set(["ResizeObserver", "ResizeObserverEntry", "ResizeObserverSize"]);
+const interfaceObjects = Object.entries(dom).filter(
+  ([name, value]) =>
+    /^[A-Z]/.test(name) &&
+    !NOT_ON_WINDOW.has(name) &&
+    (typeof value === "function" || (typeof value === "object" && value !== null)),
+);
+
+test("every exported interface object is the window's (https://webidl.spec.whatwg.org/#es-interfaces)", () => {
+  const window = dom.createWindow({ compat: "modern" });
+  const different = interfaceObjects
+    .filter(([name, value]) => (window as unknown as Record<string, unknown>)[name] !== value)
+    .map(([name]) => name);
+  window.close();
+  assert.ok(interfaceObjects.length > 200);
+  assert.deepEqual(different, []);
+});
+
+test("every exported interface's prototype has its own name as class string (https://webidl.spec.whatwg.org/#dfn-class-string)", () => {
+  // Aliases (SVGRect, WebKitCSSMatrix) and legacy factories (Audio, Image) name another interface.
+  const classes = interfaceObjects.filter(
+    ([name, C]) => typeof C === "function" && C.name === name && C.prototype?.constructor === C,
+  );
+  const tags = classes.map(([, C]) => Object.prototype.toString.call(Object.create(C.prototype)).slice(8, -1));
+  assert.ok(classes.length > 200);
+  assert.deepEqual(
+    tags,
+    classes.map(([name]) => name),
+  );
+});

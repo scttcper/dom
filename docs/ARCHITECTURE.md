@@ -43,14 +43,17 @@ handles `// @vitest-environment ctrl-dom` docblocks.
 
 Built bundles keep cross-subpath imports external, rewrite `@ctrl/dom/*` self-references (ESM
 imports and CommonJS requires) to the relative path of the file `exports` names for that format, and
-route `@ctrl/dom` and `@ctrl/dom/internal` through generated bridges that return
-the active environment's DOM instance from the test global (`packages/dom/scripts/postbuild.ts`). That
-keeps `instanceof` checks and internal state shared across Jest and Vitest VM contexts (falling back
-to loading the DOM directly when no environment is active). `pnpm test:pack` validates all three
-packages with `publint --strict` and `@arethetypeswrong/cli`, then `pnpm deploy`s the `tests/pack`
-workspace to a temporary directory outside the repository, so its smoke suite sees only packed files:
-the README setups (Vitest plugin and Jest preset, each with `@ctrl/sentry-tests`; Jest under native
-ESM; `node:test`) and `tsrs --noEmit --skipLibCheck false`.
+route `@ctrl/dom` and `@ctrl/dom/internal` through generated bridges that return the active
+environment's DOM instance from the test global (`packages/dom/scripts/postbuild.ts`). That keeps
+`instanceof` checks and internal state shared across Jest and Vitest VM contexts (falling back to
+loading the DOM directly when no environment is active). The same script hands the DOM chunk's
+`registerDomNamespace` call a plain object in place of the getter namespace rolldown builds for
+`src/index.ts`'s import of itself (one closure per export, compiled in every fresh process).
+`pnpm test:pack` validates all three packages with `publint --strict` and
+`@arethetypeswrong/cli`, then `pnpm deploy`s the `tests/pack` workspace to a temporary directory
+outside the repository, so its smoke suite sees only packed files: the README setups (Vitest plugin
+and Jest preset, each with `@ctrl/sentry-tests`; Jest under native ESM; `node:test`), checks on
+those rewrites in `dist/`, and `tsrs --noEmit --skipLibCheck false`.
 
 All three packages are versioned independently by `release-please` (`.github/workflows/release.yml`,
 `release-please-config.json`, `.release-please-manifest.json`): pushes to `main` keep a Release PR
