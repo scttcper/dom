@@ -11,6 +11,9 @@
  *   - CSS Anchor Positioning, CSSPositionTryRule: https://drafts.csswg.org/css-anchor-position-1/#interfaces
  *   - CSS View Transitions 2, CSSViewTransitionRule: https://drafts.csswg.org/css-view-transitions-2/#cssviewtransitionrule
  *   - CSS Mixins, CSSFunctionRule: https://drafts.csswg.org/css-mixins-1/#cssfunctionrule
+ *   - CSS Counter Styles, descriptor grammars: https://drafts.csswg.org/css-counter-styles-3/#counter-style-system
+ *   - CSS Fonts 4, @font-palette-values descriptors: https://drafts.csswg.org/css-fonts-4/#font-palette-values
+ *   - CSS Fonts 4, <family-name>: https://drafts.csswg.org/css-fonts-4/#font-family-name-syntax
  */
 import { describe } from "vitest";
 import { differential, type AnyWindow } from "../../src/harness.ts";
@@ -29,6 +32,11 @@ const SHEET = `
 @position-try --b { top: anchor(bottom); position-area: top; bogus: 1 }
 @view-transition { types: a b; navigation: auto }
 @view-transition { }
+@view-transition { navigation: auto; navigation: bogus }
+@view-transition { types: 1px }
+@view-transition { types: a; types: 1px }
+@view-transition { types: none a }
+@view-transition { navigation: AUTO }
 @function --negate(--value <length>: 0px, --b, --c type(<length> | auto)) returns <length> { --t: 1; result: calc(-1 * var(--value)); @media (width > 1px) { result: 2px } }
 @function --f() { result: 1 }
 @page :first { margin: 1in; @top-left { content: 'x'; color: red } @bogus { x: 1 } }
@@ -144,4 +152,68 @@ describe("descriptor at-rules — https://drafts.csswg.org/cssom/#css-rules", ()
     rule.fontFamily = "1px";
     return [valid, rule.fontFamily];
   });
+});
+
+// Each descriptor value, valid and not: invalid ones are dropped, valid ones serialized.
+// oxfmt-ignore
+const COUNTER_STYLE_VALUES: [string, string[]][] = [
+  ["system", ["CYCLIC", "fixed", "fixed 3", "fixed -2", "fixed 1.5", "extends DISC", "extends decimal", "extends none", "extends foo", "bogus"]],
+  ["negative", ["'-'", "'(' ')'", "a b c", "url(x.png)", "linear-gradient(red, blue)", "1"]],
+  ["prefix", ["x", "'x'", "x y", "none", "inherit"]],
+  ["range", ["auto", "AUTO", "1 5", "5 1", "infinite 5", "1 infinite, 10 20", "1", "1 2 3", "1.5 2", "infinite infinite"]],
+  ["pad", ["2 '0'", "'0' 2", "-1 x", "2", "2 x y"]],
+  ["fallback", ["DISC", "foo", "none", "a b"]],
+  ["symbols", ["a 'b' url(c)", "1", "none"]],
+  ["additive-symbols", ["10 x, 5 y", "x 10, 5 y", "5 x, 10 y", "5 x, 5 y", "-1 x", "0 x"]],
+  ["speak-as", ["AUTO", "bullets", "spell-out", "LOWER-ROMAN", "foo", "none", "3"]],
+];
+
+// oxfmt-ignore
+const FONT_PALETTE_VALUES: [string, string[]][] = [
+  ["base-palette", ["LIGHT", "dark", "2", "-1", "1.5", "bogus"]],
+  ["override-colors", ["0 red", "0 RED, 1 #FF0000", "0 rgb(255 0 0)", "red 0", "-1 red", "0 bogus", "0 currentcolor", "0 Canvas", "0 transparent"]],
+  ["font-family", ["Bixa, 'Foo Bar'", "serif", "serif x", "x serif", "default", "1"]],
+];
+
+describe("descriptor grammars — https://drafts.csswg.org/css-counter-styles-3/#counter-style-system, https://drafts.csswg.org/css-fonts-4/#font-palette-values", () => {
+  describe.each(COUNTER_STYLE_VALUES)("@counter-style %s", (descriptor, values) => {
+    differential("parsing keeps a valid value, serialized, and drops an invalid one", (w) =>
+      values.map((v) => sheet(w, `@counter-style z { ${descriptor}: ${v} }`).cssRules[0].cssText),
+    );
+    differential("the attribute setter ignores an invalid value", (w) => {
+      const rule = sheet(w, "@counter-style z { }").cssRules[0];
+      const idl = descriptor.replace(/-(\w)/g, (_, c: string) => c.toUpperCase());
+      return values.map((v) => {
+        rule[idl] = v;
+        return rule[idl];
+      });
+    });
+  });
+
+  describe.each(FONT_PALETTE_VALUES)("@font-palette-values %s", (descriptor, values) => {
+    differential("parsing keeps a valid value, serialized, and drops an invalid one", (w) =>
+      values.map(
+        (v) => sheet(w, `@font-palette-values --p { font-family: X; ${descriptor}: ${v} }`).cssRules[0].cssText,
+      ),
+    );
+  });
+
+  differential("@counter-style lowercases a predefined name in its prelude", (w) =>
+    ["LOWER-ROMAN", "Foo", "DISC"].map((n) => sheet(w, `@counter-style ${n} { }`).cssRules[0]?.name ?? null),
+  );
+
+  differential(
+    "a family name may not use a CSS-wide keyword unquoted",
+    (w) =>
+      ["inherit bar", "bar inherit", "'inherit' bar"].map(
+        (f) => sheet(w, `@font-feature-values ${f} { }`).cssRules[0]?.fontFamily ?? null,
+      ),
+    {
+      jsdomFix: {
+        spec: "https://drafts.csswg.org/css-fonts-4/#font-family-name-syntax",
+        reason: "jsdom only rejects generic family keywords; the spec also rules out CSS-wide keywords",
+        fix: (observed: unknown[]) => [null, null, observed[2]],
+      },
+    },
+  );
 });

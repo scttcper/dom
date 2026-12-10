@@ -96,7 +96,7 @@ export class HTMLOptionElement extends HTMLElement {
 
   /**
    * https://html.spec.whatwg.org/#dom-option-text — descendant text, stripped and collapsed
-   * (https://html.spec.whatwg.org/#concept-option-collect-text without alt text: script and img
+   * (https://html.spec.whatwg.org/#get-html-aware-text-content without alt text: script and img
    * descendants contribute nothing).
    */
   get text(): string {

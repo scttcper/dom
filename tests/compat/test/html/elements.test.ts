@@ -174,9 +174,24 @@ describe("images — https://html.spec.whatwg.org/#htmlimageelement", () => {
   );
 
   differential(
-    "width/height read the leading integer and fall back to the natural size (0) when negative or out of range (https://html.spec.whatwg.org/#dom-img-width)",
+    "width/height read the leading integer and fall back to the natural size (0) when negative or out of range (https://html.spec.whatwg.org/#determine-dimensions)",
     (w) =>
-      ["10px", "4.7", "-3", "abc", "2147483647", "2147483648", "99999999999"].map((v) => {
+      [
+        "10px",
+        "4.7",
+        "-3",
+        "-0",
+        "+7",
+        " \t10",
+        "\u00a010",
+        "\ufeff10",
+        "abc",
+        "2147483647",
+        "2147483648",
+        "4294967295",
+        "4294967296",
+        "99999999999",
+      ].map((v) => {
         const img = w.document.createElement("img");
         img.setAttribute("width", v);
         img.setAttribute("height", v);

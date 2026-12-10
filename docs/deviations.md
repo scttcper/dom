@@ -341,7 +341,9 @@ still work; navigation is still a no-op). `modern` and standalone `createWindow(
   not apply in the cascade. The descriptor at-rules (`@counter-style`, `@font-feature-values`,
   `@font-palette-values`, `@position-try`, `@view-transition`, `@function`, `@page` margin rules)
   parse into their CSSOM interfaces as in jsdom 31; their descriptor objects inherit every property
-  accessor from `CSSStyleDeclaration` (there is no `CSSStyleProperties` interface). The UA stylesheet omits `:focus-visible` focus rings, and `dir="auto"`
+  accessor from `CSSStyleDeclaration` (there is no `CSSStyleProperties` interface). An unquoted
+  family name in `@font-feature-values` or `@font-palette-values` may not contain a CSS-wide
+  keyword (`inherit bar` is invalid, per CSS Fonts 4; jsdom accepts it). The UA stylesheet omits `:focus-visible` focus rings, and `dir="auto"`
   bidi rules are evaluated on `direction` reads rather than input value mutations.
 
 ### Accessibility & ARIA

@@ -209,6 +209,11 @@ const OTHER_COLOR_FUNCTIONS = new Set([
   "contrast-color",
 ]);
 
+/** The keywords of `<absolute-color-base>` (https://drafts.csswg.org/css-color-4/#absolute-color): named colors and transparent. */
+export function isAbsoluteColorKeyword(lowerName: string): boolean {
+  return NAMED[lowerName] !== undefined || lowerName === "transparent";
+}
+
 export function isNamedColor(lowerName: string): boolean {
   return (
     NAMED[lowerName] !== undefined ||

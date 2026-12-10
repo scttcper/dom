@@ -13,6 +13,7 @@
  *   CSSOM View §4 MediaQueryList / scrolling arguments: https://drafts.csswg.org/cssom-view/
  *   CSS Cascade 5 (shorthands in the cascade): https://drafts.csswg.org/css-cascade-5/#shorthand
  *   CSS Anchor Positioning §5.1 @position-try, CSSPositionTryRule: https://drafts.csswg.org/css-anchor-position-1/#fallback-rule
+ *   CSS Counter Styles §9 CSSCounterStyleRule setters: https://drafts.csswg.org/css-counter-styles-3/#the-csscounterstylerule-interface
  *
  * Original tests: https://github.com/web-platform-tests/wpt/tree/master/css/cssom and
  * https://github.com/web-platform-tests/wpt/tree/master/css/cssom-view (3-clause BSD).
@@ -323,6 +324,12 @@ describe("CSSOM View: MediaQueryList, screen, scrolling arguments (https://draft
   defineWPT("css/cssom-view/window-screen-height.html");
   defineWPT("css/cssom-view/window-screen-width-immutable.html");
   defineWPT("css/cssom-view/window-screen-width.html");
+});
+
+describe("CSS Counter Styles CSSCounterStyleRule (https://drafts.csswg.org/css-counter-styles-3/#the-csscounterstylerule-interface)", () => {
+  defineWPT("css/css-counter-styles/cssom/cssom-name-setter-case.html");
+  defineWPT("css/css-counter-styles/cssom/cssom-name-setter-getter.html");
+  defineWPT("css/css-counter-styles/cssom/cssom-system-setter-getter.html");
 });
 
 describe("CSS Anchor Positioning @position-try (https://drafts.csswg.org/css-anchor-position-1/#fallback-rule)", () => {

@@ -17,6 +17,7 @@ import {
   FETCH_PRIORITY,
   LOADING,
   long,
+  parseNonNegativeInteger,
   REFERRER_POLICY,
   str,
   tokenList,
@@ -216,10 +217,11 @@ function clampUlong(v: unknown): number {
 function dimension(impl: NodeImpl, name: string): number {
   const v = contentAttr(impl, name);
   if (v === null) return 0;
-  const n = Number.parseInt(v, 10);
-  // https://html.spec.whatwg.org/#dom-img-width: a value out of the `unsigned long` attribute's
-  // range falls back, like an invalid one, to the natural width (0).
-  return n >= 0 && n <= 0xffffffff ? n : 0;
+  // https://html.spec.whatwg.org/#determine-dimensions (not rendered, no natural size): the
+  // attribute parsed as a non-negative integer, else 0; a value past the `unsigned long` range
+  // also gives 0, as jsdom.
+  const n = parseNonNegativeInteger(v);
+  return n <= 0xffffffff ? n : 0;
 }
 
 /**

@@ -26,17 +26,22 @@ import {
 import { DeclBlock } from "./declarations.ts";
 import { cssPropertyToIDLAttribute, isCustomPropertyName } from "./properties.ts";
 import { asciiLowercase } from "../nodes/attributes.ts";
+import { isAbsoluteColorKeyword, normalizeColor } from "./colors.ts";
 import { CSSStyleDeclaration, type DeclarationOwnerRule } from "./CSSStyleDeclaration.ts";
 import { type MediaQuery, parseMediaQueryList, serializeMediaQueryList } from "./media.ts";
 import { compileSelectorList, serializeSelector, type CompiledSelectorList } from "../selectors/internal.ts";
 import { serializeString } from "../selectors/serialize.ts";
 import { containsNesting, resolveNested, splitSelectorList } from "./selector-info.ts";
 import {
+  type Comp,
+  isCSSWideKeyword,
   serializeComponents,
   serializeUrl,
   splitComponents,
+  TK_COMMA,
   TK_FUNCTION,
   TK_IDENT,
+  TK_NUMBER,
   TK_STRING,
   TK_URL,
   COMP_SPACE,
@@ -1523,16 +1528,46 @@ class DescriptorAttributesRule extends CSSRule {
   }
 }
 
-/** Every declaration of `raw`'s block whose name is in `names` (the last one wins). */
-function descriptorValues(raw: RawRule, names: readonly string[]): Map<string, string> {
+/**
+ * Every declaration of `raw`'s block whose name is in `names` (the last valid one wins);
+ * `valid` maps a value to its serialization, or null to ignore the declaration.
+ */
+function descriptorValues(
+  raw: RawRule,
+  names: readonly string[],
+  valid?: (name: string, value: string) => string | null,
+): Map<string, string> {
   const out = new Map<string, string>();
   for (const d of rawDecls(raw)) {
     const name = asciiLowercase(d.name);
     if (!names.includes(name)) continue;
-    const value = serializeComponents(d.value);
+    let value = serializeComponents(d.value);
+    if (value !== null && valid !== undefined) value = valid(name, value);
     if (value !== null) out.set(name, value);
   }
   return out;
+}
+
+/**
+ * https://drafts.csswg.org/css-view-transitions-2/#descdef-view-transition-navigation
+ * (`auto | none`) and https://drafts.csswg.org/css-view-transitions-2/#descdef-view-transition-types
+ * (`none | <view-transition-type>+`, a `<custom-ident>` other than none and not starting with
+ * `-ua-`).
+ */
+function viewTransitionDescriptor(name: string, value: string): string | null {
+  const groups = commaGroups(value);
+  if (groups === null || groups.length !== 1) return null;
+  const comps = groups[0];
+  for (const c of comps) if (c.type !== TK_IDENT) return null;
+  if (comps.length === 1 && (comps[0].lower === "none" || (name === "navigation" && comps[0].lower === "auto"))) {
+    return comps[0].lower;
+  }
+  if (name === "navigation") return null;
+  for (const c of comps) {
+    const lower = c.lower;
+    if (lower === "none" || lower === "default" || isCSSWideKeyword(lower) || lower.startsWith("-ua-")) return null;
+  }
+  return value;
 }
 
 // https://drafts.csswg.org/css-counter-styles-3/#the-csscounterstylerule-interface
@@ -1581,15 +1616,25 @@ export class CSSCounterStyleRule extends DescriptorAttributesRule {
 
 for (const name of COUNTER_STYLE_DESCRIPTORS) {
   // https://drafts.csswg.org/css-counter-styles-3/#dom-csscounterstylerule-system and the others:
-  // a value that does not parse is ignored.
+  // a value that does not match the descriptor's grammar is ignored.
   Object.defineProperty(CSSCounterStyleRule.prototype, cssPropertyToIDLAttribute(name, false), {
     get(this: CSSCounterStyleRule): string {
       return this._descriptor(name);
     },
     set(this: CSSCounterStyleRule, value: unknown) {
-      const v = serializeComponents(String(value));
+      const v = counterStyleDescriptor(name, String(value));
       if (v === null) return;
-      this[$names].set(name, v);
+      const values = this[$names];
+      // https://drafts.csswg.org/css-counter-styles-3/#the-csscounterstylerule-interface: ignored
+      // when it would change the system's algorithm or leave the rule defining no counter style.
+      if (name === "system" && counterAlgorithm(v) !== counterAlgorithm(values.get("system"))) return;
+      const previous = values.get(name);
+      values.set(name, v);
+      if (DEFINING_DESCRIPTORS.has(name) && !definesCounterStyle(values)) {
+        if (previous === undefined) values.delete(name);
+        else values.set(name, previous);
+        return;
+      }
       this._changed();
     },
     enumerable: true,
@@ -1598,17 +1643,32 @@ for (const name of COUNTER_STYLE_DESCRIPTORS) {
 }
 
 /**
- * The name of a @counter-style rule: a `<counter-style-name>` other than `none` and the styles
- * that cannot be overridden (https://drafts.csswg.org/css-counter-styles-3/#the-counter-style-rule).
+ * The name of a @counter-style rule: a `<counter-style-name>` other than the styles that cannot
+ * be overridden (https://drafts.csswg.org/css-counter-styles-3/#the-counter-style-rule).
  */
 function counterStyleName(text: string): string | null {
   const comps = splitComponents(text.trim());
-  if (comps === null || comps.length !== 1 || comps[0].type !== TK_IDENT) return null;
-  return RESERVED_COUNTER_STYLES.has(comps[0].lower) ? null : comps[0].text;
+  if (comps === null || comps.length !== 1) return null;
+  const name = counterStyleNameComp(comps[0]);
+  return name === null || NON_OVERRIDABLE_COUNTER_STYLES.has(name) ? null : name;
 }
 
-const RESERVED_COUNTER_STYLES = new Set([
-  "none",
+/**
+ * https://drafts.csswg.org/css-counter-styles-3/#typedef-counter-style-name: a `<custom-ident>`
+ * other than `none`; the predefined names are ASCII lowercased on parse.
+ */
+function counterStyleNameComp(c: Comp): string | null {
+  if (c.type !== TK_IDENT || c.lower === "none" || !isCustomIdent(c.lower)) return null;
+  return PREDEFINED_COUNTER_STYLES.has(c.lower) ? c.lower : c.text;
+}
+
+/** https://drafts.csswg.org/css-values-4/#identifier-value: not a CSS-wide keyword or `default`. */
+function isCustomIdent(lower: string): boolean {
+  return lower !== "default" && !isCSSWideKeyword(lower);
+}
+
+// https://drafts.csswg.org/css-counter-styles-3/#non-overridable-counter-styles
+const NON_OVERRIDABLE_COUNTER_STYLES = new Set([
   "decimal",
   "disc",
   "square",
@@ -1616,6 +1676,186 @@ const RESERVED_COUNTER_STYLES = new Set([
   "disclosure-open",
   "disclosure-closed",
 ]);
+
+// https://drafts.csswg.org/css-counter-styles-3/#predefined-counters and
+// https://drafts.csswg.org/css-counter-styles-3/#complex-predefined-counters
+// oxfmt-ignore
+const PREDEFINED_COUNTER_STYLES = new Set([
+  ...NON_OVERRIDABLE_COUNTER_STYLES,
+  "arabic-indic", "armenian", "bengali", "cambodian", "cjk-decimal", "decimal-leading-zero",
+  "devanagari", "georgian", "gujarati", "gurmukhi", "hebrew", "kannada", "khmer", "lao",
+  "lower-armenian", "lower-roman", "malayalam", "mongolian", "myanmar", "oriya", "persian",
+  "tamil", "telugu", "thai", "tibetan", "upper-armenian", "upper-roman",
+  "hiragana", "hiragana-iroha", "katakana", "katakana-iroha", "lower-alpha", "lower-greek",
+  "lower-latin", "upper-alpha", "upper-latin",
+  "cjk-earthly-branch", "cjk-heavenly-stem", "japanese", "japanese-formal", "korean-hangul",
+  "korean-hanja", "korean-hanja-formal", "simp-chinese", "simp-chinese-formal", "trad-chinese",
+  "trad-chinese-formal", "ethiopic-numeric", "nko-ordinal",
+  // Legacy aliases of the East Asian styles (https://drafts.csswg.org/css-counter-styles-3/#limited-chinese).
+  "japanese-informal", "korean-hangul-formal", "korean-hanja-informal", "simp-chinese-informal",
+  "trad-chinese-informal", "cjk-ideographic",
+]);
+
+/** `value`'s components without whitespace, split on top-level commas; null if it does not tokenize. */
+function commaGroups(value: string): Comp[][] | null {
+  const comps = splitComponents(value.trim());
+  if (comps === null || comps.length === 0) return null;
+  const groups: Comp[][] = [[]];
+  for (const c of comps) {
+    if (c.type === COMP_SPACE) continue;
+    if (c.type === TK_COMMA) groups.push([]);
+    else groups[groups.length - 1].push(c);
+  }
+  for (const g of groups) if (g.length === 0) return null;
+  return groups;
+}
+
+function isNonNegativeInteger(c: Comp): boolean {
+  return c.type === TK_NUMBER && c.isInteger && c.num >= 0;
+}
+
+/**
+ * https://drafts.csswg.org/css-counter-styles-3/#typedef-symbol: `<string> | <image> |
+ * <custom-ident>`, serialized; null otherwise.
+ */
+function counterSymbol(c: Comp): string | null {
+  if (c.type === TK_STRING || c.type === TK_URL) return serializeComponents(c.text);
+  if (c.type === TK_IDENT) return isCustomIdent(c.lower) ? c.text : null;
+  if (c.type === TK_FUNCTION && (IMAGE_FUNCTIONS.has(c.lower) || c.lower.endsWith("gradient")))
+    return serializeComponents(c.text);
+  return null;
+}
+
+// https://drafts.csswg.org/css-images-4/#typedef-image
+const IMAGE_FUNCTIONS = new Set(["url", "src", "image", "image-set", "-webkit-image-set", "cross-fade", "element"]);
+
+const COUNTER_SYSTEMS = new Set(["cyclic", "numeric", "alphabetic", "symbolic", "additive"]);
+const SPEAK_AS = new Set(["auto", "bullets", "numbers", "words", "spell-out"]);
+
+/**
+ * A @counter-style descriptor's value checked against its grammar
+ * (https://drafts.csswg.org/css-counter-styles-3/#counter-style-system and the sections after it)
+ * and serialized; null when invalid.
+ */
+function counterStyleDescriptor(name: string, value: string): string | null {
+  const groups = commaGroups(value);
+  if (groups === null) return null;
+  const list = name === "range" || name === "additive-symbols";
+  if (!list && groups.length !== 1) return null;
+  const comps = groups[0];
+  const first = comps[0];
+  switch (name) {
+    case "system": {
+      if (first.type !== TK_IDENT) return null;
+      if (comps.length === 1 && (COUNTER_SYSTEMS.has(first.lower) || first.lower === "fixed")) return first.lower;
+      if (comps.length !== 2) return null;
+      if (first.lower === "fixed") {
+        return comps[1].type === TK_NUMBER && comps[1].isInteger ? `fixed ${comps[1].num}` : null;
+      }
+      const base = first.lower === "extends" ? counterStyleNameComp(comps[1]) : null;
+      return base === null ? null : `extends ${base}`;
+    }
+    case "negative":
+    case "prefix":
+    case "suffix":
+    case "symbols": {
+      const max = name === "symbols" ? Infinity : name === "negative" ? 2 : 1;
+      if (comps.length > max) return null;
+      const out: string[] = [];
+      for (const c of comps) {
+        const symbol = counterSymbol(c);
+        if (symbol === null) return null;
+        out.push(symbol);
+      }
+      return out.join(" ");
+    }
+    case "pad": {
+      // `<integer [0,∞]> && <symbol>`, serialized integer first.
+      if (comps.length !== 2) return null;
+      const n = isNonNegativeInteger(comps[0]) ? 0 : isNonNegativeInteger(comps[1]) ? 1 : -1;
+      const symbol = n === -1 ? null : counterSymbol(comps[1 - n]);
+      return symbol === null ? null : `${comps[n].num} ${symbol}`;
+    }
+    case "fallback":
+      return comps.length === 1 ? counterStyleNameComp(first) : null;
+    case "speak-as":
+      if (comps.length !== 1) return null;
+      if (first.type === TK_IDENT && SPEAK_AS.has(first.lower)) return first.lower;
+      return counterStyleNameComp(first);
+    case "range": {
+      // `[ [ <integer> | infinite ]{2} ]# | auto`; a range whose lower bound is above its upper
+      // bound makes the descriptor invalid.
+      if (groups.length === 1 && comps.length === 1 && first.type === TK_IDENT && first.lower === "auto") return "auto";
+      const out: string[] = [];
+      for (const g of groups) {
+        if (g.length !== 2) return null;
+        const lower = rangeBound(g[0], -Infinity);
+        const upper = rangeBound(g[1], Infinity);
+        if (Number.isNaN(lower) || Number.isNaN(upper) || lower > upper) return null;
+        out.push(`${lower === -Infinity ? "infinite" : lower} ${upper === Infinity ? "infinite" : upper}`);
+      }
+      return out.join(", ");
+    }
+    case "additive-symbols": {
+      // `[ <integer [0,∞]> && <symbol> ]#`, weights strictly descending.
+      const out: string[] = [];
+      let previous = Infinity;
+      for (const g of groups) {
+        if (g.length !== 2) return null;
+        const n = isNonNegativeInteger(g[0]) ? 0 : isNonNegativeInteger(g[1]) ? 1 : -1;
+        const symbol = n === -1 ? null : counterSymbol(g[1 - n]);
+        if (symbol === null || g[n].num >= previous) return null;
+        previous = g[n].num;
+        out.push(`${previous} ${symbol}`);
+      }
+      return out.join(", ");
+    }
+  }
+  return null;
+}
+
+// The descriptors that decide whether a @counter-style rule defines a counter style.
+const DEFINING_DESCRIPTORS = new Set(["system", "symbols", "additive-symbols"]);
+
+/** The algorithm a `system` value names (its first keyword; `symbolic` when absent). */
+function counterAlgorithm(system: string | undefined): string {
+  if (system === undefined) return "symbolic";
+  const space = system.indexOf(" ");
+  return space === -1 ? system : system.slice(0, space);
+}
+
+/**
+ * Whether a @counter-style rule's descriptors define a counter style
+ * (https://drafts.csswg.org/css-counter-styles-3/#counter-style-system): enough symbols or
+ * additive symbols for its system, and neither with `extends`.
+ */
+function definesCounterStyle(values: Map<string, string>): boolean {
+  const symbols = values.get("symbols");
+  const additive = values.get("additive-symbols");
+  switch (counterAlgorithm(values.get("system"))) {
+    case "extends":
+      return symbols === undefined && additive === undefined;
+    case "additive":
+      return additive !== undefined;
+    case "alphabetic":
+    case "numeric":
+      return symbols !== undefined && significantCount(symbols) >= 2;
+    default:
+      return symbols !== undefined;
+  }
+}
+
+function significantCount(value: string): number {
+  let n = 0;
+  for (const c of splitComponents(value) ?? []) if (c.type !== COMP_SPACE) n++;
+  return n;
+}
+
+/** One `<integer> | infinite` range bound (`infinite` is `whenInfinite`); NaN when invalid. */
+function rangeBound(c: Comp, whenInfinite: number): number {
+  if (c.type === TK_IDENT) return c.lower === "infinite" ? whenInfinite : NaN;
+  return c.type === TK_NUMBER && c.isInteger ? c.num : NaN;
+}
 
 export interface CSSCounterStyleRule {
   additiveSymbols: string;
@@ -1676,7 +1916,7 @@ export class CSSViewTransitionRule extends DescriptorAttributesRule {
     if (this.#types === null) {
       const comps = splitComponents(this._descriptor("types")) ?? [];
       const types: string[] = [];
-      // `none | <custom-ident>+`: none is no types.
+      // Validated on parse (viewTransitionDescriptor): `none` or the types.
       for (const c of comps) if (c.type === TK_IDENT && c.lower !== "none") types.push(c.text);
       this.#types = Object.freeze(types);
     }
@@ -1745,7 +1985,11 @@ export class CSSFontFeatureValuesRule extends CSSRule {
   }
 }
 
-/** `<family-name>#` as jsdom 31 serializes it: quoted names unquoted, separated by ", "; null if invalid. */
+/**
+ * `<family-name>#` serialized as jsdom 31 does (quoted names unquoted, separated by ", "); null
+ * if invalid. Per https://drafts.csswg.org/css-fonts-4/#font-family-name-syntax an unquoted name cannot
+ * start with a generic family keyword nor use a CSS-wide keyword or `default`.
+ */
 function fontFamilyList(text: string): string | null {
   const names = splitSelectorList(text);
   const out: string[] = [];
@@ -1757,11 +2001,46 @@ function fontFamilyList(text: string): string | null {
       let words = "";
       for (const c of comps) {
         if (c.type === COMP_SPACE) continue;
-        if (c.type !== TK_IDENT) return null;
+        if (c.type !== TK_IDENT || !isCustomIdent(c.lower)) return null;
+        if (words === "" && GENERIC_FAMILIES.has(c.lower)) return null;
         words += words === "" ? c.text : " " + c.text;
       }
       out.push(words);
     }
+  }
+  return out.join(", ");
+}
+
+// https://drafts.csswg.org/css-fonts-4/#generic-family-name-syntax
+// oxfmt-ignore
+const GENERIC_FAMILIES = new Set([
+  "serif", "sans-serif", "cursive", "fantasy", "monospace", "system-ui", "emoji", "math",
+  "fangsong", "ui-serif", "ui-sans-serif", "ui-monospace", "ui-rounded",
+]);
+
+/**
+ * A @font-palette-values descriptor's value checked against its grammar
+ * (https://drafts.csswg.org/css-fonts-4/#font-palette-values) and serialized; null when invalid.
+ */
+function fontPaletteDescriptor(name: string, value: string): string | null {
+  if (name === "font-family") return fontFamilyList(value);
+  const groups = commaGroups(value);
+  if (groups === null) return null;
+  if (name === "base-palette") {
+    // https://drafts.csswg.org/css-fonts-4/#descdef-font-palette-values-base-palette
+    const c = groups[0][0];
+    if (groups.length !== 1 || groups[0].length !== 1) return null;
+    if (c.type === TK_IDENT) return c.lower === "light" || c.lower === "dark" ? c.lower : null;
+    return isNonNegativeInteger(c) ? String(c.num) : null;
+  }
+  // https://drafts.csswg.org/css-fonts-4/#descdef-font-palette-values-override-colors:
+  // `[ <integer [0,∞]> <absolute-color-base> ]#`.
+  const out: string[] = [];
+  for (const g of groups) {
+    if (g.length !== 2 || !isNonNegativeInteger(g[0])) return null;
+    const color = g[1].type === TK_IDENT && !isAbsoluteColorKeyword(g[1].lower) ? null : normalizeColor(g[1].text);
+    if (color === null) return null;
+    out.push(`${g[0].num} ${color}`);
   }
   return out.join(", ");
 }
@@ -2464,13 +2743,13 @@ export function createRule(
       if (!raw.hasBlock || nested) return null;
       const name = counterStyleName(prelude);
       if (name === null) return null;
-      rule = new CSSCounterStyleRule(name, descriptorValues(raw, COUNTER_STYLE_DESCRIPTORS));
+      rule = new CSSCounterStyleRule(name, descriptorValues(raw, COUNTER_STYLE_DESCRIPTORS, counterStyleDescriptor));
       break;
     }
     case "font-palette-values": {
       if (!raw.hasBlock || nested || !isDashedIdent(prelude)) return null;
       // https://drafts.csswg.org/css-fonts-4/#font-palette-values: invalid without font-family.
-      const values = descriptorValues(raw, FONT_PALETTE_DESCRIPTORS);
+      const values = descriptorValues(raw, FONT_PALETTE_DESCRIPTORS, fontPaletteDescriptor);
       if (!values.has("font-family")) return null;
       rule = new CSSFontPaletteValuesRule(prelude, values);
       break;
@@ -2482,15 +2761,7 @@ export function createRule(
     }
     case "view-transition": {
       if (!raw.hasBlock || nested || prelude !== "") return null;
-      const values = descriptorValues(raw, ["navigation", "types"]);
-      // https://drafts.csswg.org/css-view-transitions-2/#view-transition-navigation-descriptor: auto | none.
-      const navigation = values.get("navigation");
-      if (navigation !== undefined) {
-        const lower = asciiLowercase(navigation);
-        if (lower === "auto" || lower === "none") values.set("navigation", lower);
-        else values.delete("navigation");
-      }
-      rule = new CSSViewTransitionRule(values);
+      rule = new CSSViewTransitionRule(descriptorValues(raw, ["navigation", "types"], viewTransitionDescriptor));
       break;
     }
     case "font-feature-values": {
