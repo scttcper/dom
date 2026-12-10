@@ -2,7 +2,7 @@
  * jsdom's "Not implemented" diagnostics under the jsdom compat profiles: the same Error (message
  * and `type`) at the same points as the real jsdom of each profile, observed differentially.
  *
- * Oracles: jsdom 26.1.0 (`jsdom-26`) and 30.1.3 (`jsdom-30`), each with a VirtualConsole whose
+ * Comparison packages: jsdom 26.1.0 (`jsdom-26`) and the catalog jsdom (`jsdom`), each with a VirtualConsole whose
  * "jsdomError" events are collected (lib/jsdom/browser/not-implemented.js). @ctrl/dom: a window of
  * the matching profile with setNotImplementedHandler collecting (window/not-implemented.ts).
  *
@@ -22,7 +22,7 @@ import { createWindow, type HTMLElement } from "@ctrl/dom";
 import { setNotImplementedHandler } from "@ctrl/dom/internal";
 
 const require = createRequire(import.meta.url);
-const ORACLES = { "jsdom-26": require("jsdom-26"), "jsdom-30": require("jsdom-30") } as const;
+const ORACLES = { "jsdom-26": require("jsdom-26"), jsdom: require("jsdom") } as const;
 type Profile = keyof typeof ORACLES;
 type AnyWindow = any;
 type Reported = { message: string; type: string };
@@ -176,7 +176,6 @@ const REPORTED = new Set([
   "window.moveTo() and moveBy()",
   "window.resizeTo() and resizeBy()",
   "window.scroll(), scrollTo(), scrollBy()",
-  "getComputedStyle(el, '::before')",
   "location.href = '/other'",
   "location.assign() with a query",
   "location.replace() another path",
@@ -195,12 +194,18 @@ const REPORTED = new Set([
   "audio.addTextTrack()",
 ]);
 
-for (const profile of ["jsdom-26", "jsdom-30"] as const) {
-  describe(`"${profile}" profile: reports what jsdom ${profile.slice(6)} reports — https://html.spec.whatwg.org/#navigate`, () => {
+/** Reported by jsdom 26 only: jsdom 31.1 computes pseudo-element styles. */
+const REPORTED_BY_JSDOM_26 = new Set([...REPORTED, "getComputedStyle(el, '::before')"]);
+
+for (const [profile, jsdom, reported] of [
+  ["jsdom-26", "jsdom 26", REPORTED_BY_JSDOM_26],
+  ["jsdom", "the latest jsdom", REPORTED],
+] as const) {
+  describe(`"${profile}" profile: reports what ${jsdom} reports — https://html.spec.whatwg.org/#navigate`, () => {
     for (const [name, scenario] of Object.entries(SCENARIOS)) {
-      test(`${name}: ${REPORTED.has(name) ? "the" : "no"} "Not implemented" errors jsdom reports`, async () => {
+      test(`${name}: ${reported.has(name) ? "the" : "no"} "Not implemented" errors jsdom reports`, async () => {
         const expected = await onJsdom(profile, scenario);
-        expect(expected.length > 0).toBe(REPORTED.has(name));
+        expect(expected.length > 0).toBe(reported.has(name));
         expect(await onCtrlDom(profile, scenario)).toEqual(expected);
       });
     }
@@ -214,7 +219,7 @@ describe("other configurations — https://html.spec.whatwg.org/#navigate", () =
 
   test("without a handler nothing is reported (and nothing throws)", async () => {
     setNotImplementedHandler(null);
-    const window = createWindow({ html: HTML, url: URL_, compat: "jsdom-30" });
+    const window = createWindow({ html: HTML, url: URL_, compat: "jsdom" });
     using error = vi.spyOn(console, "error").mockImplementation(() => {});
     using warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     try {

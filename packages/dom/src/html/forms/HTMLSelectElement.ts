@@ -422,12 +422,23 @@ export class HTMLSelectElement extends HTMLElement {
     namespace: string | null,
   ): void {
     super._attributeChangedSteps(localName, oldValue, value, namespace);
-    // Browsers re-run the algorithm when the display mode changes (multiple / size).
+    // https://html.spec.whatwg.org/#the-select-element (multiple added or removed, size changed):
+    // reset the select's selectedness.
     if (namespace === null && (localName === "multiple" || localName === "size")) {
-      // Leaving multiple mode keeps the LAST selected option (selectedness setting algorithm,
-      // as jsdom; WPT select-attribute-change-reset.html expects Chromium's first).
+      // Step 1 for multiple: removing it keeps the FIRST selected option.
+      if (localName === "multiple" && value === null) this._deselectAllButFirstSelected();
       this._selectednessSettingAlgorithm();
     }
+  }
+
+  private _deselectAllButFirstSelected(): void {
+    let first = true;
+    scanOptions(this[$impl], (node) => {
+      const option = opt(node);
+      if (!option._selectednessNow()) return;
+      if (first) first = false;
+      else option._setSelectedness(false);
+    });
   }
 
   // --- constraint validation -------------------------------------------------------------------

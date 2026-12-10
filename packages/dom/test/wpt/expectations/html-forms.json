@@ -56,9 +56,6 @@
   "html/semantics/forms/the-select-element/inserted-or-removed.html": [
     "If an OPTION says it is selected, it should be selected after it is inserted."
   ],
-  "html/semantics/forms/the-select-element/select-attribute-change-reset.html": [
-    "Removing a select's multiple attribute keeps the first selected option."
-  ],
   "html/semantics/forms/the-select-element/select-validity.html": [
     "Remove and add back the placeholder label option"
   ]

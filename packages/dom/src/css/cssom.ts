@@ -24,12 +24,23 @@ import {
   type RawRule,
 } from "./parser.ts";
 import { DeclBlock } from "./declarations.ts";
+import { cssPropertyToIDLAttribute, isCustomPropertyName } from "./properties.ts";
+import { asciiLowercase } from "../nodes/attributes.ts";
 import { CSSStyleDeclaration, type DeclarationOwnerRule } from "./CSSStyleDeclaration.ts";
 import { type MediaQuery, parseMediaQueryList, serializeMediaQueryList } from "./media.ts";
 import { compileSelectorList, serializeSelector, type CompiledSelectorList } from "../selectors/internal.ts";
 import { serializeString } from "../selectors/serialize.ts";
-import { containsNesting, resolveNested } from "./selector-info.ts";
-import { serializeUrl, splitComponents, TK_FUNCTION, TK_IDENT, TK_STRING, TK_URL, COMP_SPACE } from "./values.ts";
+import { containsNesting, resolveNested, splitSelectorList } from "./selector-info.ts";
+import {
+  serializeComponents,
+  serializeUrl,
+  splitComponents,
+  TK_FUNCTION,
+  TK_IDENT,
+  TK_STRING,
+  TK_URL,
+  COMP_SPACE,
+} from "./values.ts";
 import { discardSheetRuleIndexes, sheetChanged } from "./stylesheets.ts";
 import { evaluateSupportsCondition } from "./supports.ts";
 import { currentWindowOrNull } from "../window/current.ts";
@@ -1112,6 +1123,7 @@ export class CSSSupportsRule extends CSSConditionRule {
 /** https://drafts.csswg.org/css-contain-3/#the-csscontainerrule-interface — stored, never matches (no layout). */
 export class CSSContainerRule extends CSSConditionRule {
   declare [$condition]: string;
+  #conditions: readonly CSSContainerCondition[] | null = null;
 
   constructor(condition: string) {
     super();
@@ -1122,19 +1134,45 @@ export class CSSContainerRule extends CSSConditionRule {
     return this[$condition];
   }
 
-  get containerName(): string {
-    const m = /^([^\s(]+)\s/.exec(this[$condition]);
-    return m !== null && m[1].toLowerCase() !== "not" ? m[1] : "";
+  /** https://drafts.csswg.org/css-conditional-5/#dom-csscontainerrule-conditions (a FrozenArray: the same object each time) */
+  get conditions(): readonly CSSContainerCondition[] {
+    if (this.#conditions === null) {
+      const parts = splitSelectorList(this[$condition]);
+      const conditions: CSSContainerCondition[] = [];
+      for (let i = 0; i < parts.length; i++) conditions.push(Object.freeze(containerCondition(parts[i])));
+      this.#conditions = Object.freeze(conditions);
+    }
+    return this.#conditions;
   }
 
+  /** https://drafts.csswg.org/css-conditional-5/#dom-csscontainerrule-containername: "" for a list of conditions. */
+  get containerName(): string {
+    const conditions = this.conditions;
+    return conditions.length === 1 ? conditions[0].name : "";
+  }
+
+  /** https://drafts.csswg.org/css-conditional-5/#dom-csscontainerrule-containerquery: "" for a list of conditions. */
   get containerQuery(): string {
-    const name = this.containerName;
-    return name === "" ? this[$condition] : this[$condition].slice(name.length).trim();
+    const conditions = this.conditions;
+    return conditions.length === 1 ? conditions[0].query : "";
   }
 
   override get cssText(): string {
     return blockText("@container " + this[$condition], this[$rules]);
   }
+}
+
+/** https://drafts.csswg.org/css-conditional-5/#dictdef-csscontainercondition */
+export interface CSSContainerCondition {
+  name: string;
+  query: string;
+}
+
+/** One `<container-condition>`: an optional `<container-name>` (not `not`), then its query. */
+function containerCondition(text: string): CSSContainerCondition {
+  const m = /^([^\s(]+)\s/.exec(text);
+  const name = m !== null && m[1].toLowerCase() !== "not" ? m[1] : "";
+  return { name, query: name === "" ? text : text.slice(name.length).trim() };
 }
 
 /** https://drafts.csswg.org/css-cascade-5/#the-csslayerblockrule-interface */
@@ -1322,7 +1360,12 @@ class DescriptorRule extends CSSRule implements DeclarationOwnerRule {
   }
 
   get style(): CSSStyleDeclaration {
-    return (this[$style] ??= new CSSStyleDeclaration(null, this[$block], this));
+    return (this[$style] ??= new (this._descriptors())(null, this[$block], this));
+  }
+
+  /** The CSSStyleDeclaration interface `style` is: a descriptors interface for at-rules. */
+  _descriptors(): typeof CSSStyleDeclaration {
+    return CSSStyleDeclaration;
   }
 }
 
@@ -1332,18 +1375,29 @@ export class CSSFontFaceRule extends DescriptorRule {
     return 5;
   }
 
+  override _descriptors(): typeof CSSStyleDeclaration {
+    return CSSFontFaceDescriptors;
+  }
+
   override get cssText(): string {
     return declBlockText("@font-face", this[$block]);
   }
 }
 
-/** https://drafts.csswg.org/cssom/#the-csspagerule-interface */
-export class CSSPageRule extends DescriptorRule {
+/**
+ * https://drafts.csswg.org/cssom/#the-csspagerule-interface — a grouping rule since margin rules
+ * (https://drafts.csswg.org/cssom/#the-cssmarginrule-interface) nest in it, as in jsdom 31.
+ */
+export class CSSPageRule extends CSSGroupingRule implements DeclarationOwnerRule {
   declare [$selector]: string;
+  declare [$block]: DeclBlock;
+  declare [$style]: CSSStyleDeclaration | null;
 
   constructor(selector: string, block: DeclBlock) {
-    super(block);
+    super();
     this[$selector] = selector;
+    this[$block] = block;
+    this[$style] = null;
   }
 
   override get type(): number {
@@ -1358,15 +1412,623 @@ export class CSSPageRule extends DescriptorRule {
     this[$selector] = String(v).trim();
   }
 
-  override get cssText(): string {
-    return declBlockText(this[$selector] === "" ? "@page" : "@page " + this[$selector], this[$block]);
+  get style(): CSSStyleDeclaration {
+    return (this[$style] ??= new CSSPageDescriptors(null, this[$block], this));
   }
+
+  /** Only margin rules nest in a page rule. */
+  override insertRule(rule: string, index: number = 0): number {
+    if (arguments.length === 0) argumentsRequired("insertRule", "CSSPageRule", 1, 0);
+    const text = String(rule);
+    const i = ruleIndex(index, this[$rules], false, "insertRule", "CSSPageRule");
+    const raw = parseRule(text);
+    if (raw === null) throw syntaxError("insertRule", "CSSPageRule", text);
+    const created = marginRule(raw);
+    if (created === null) {
+      throw new DOMException(
+        `Failed to execute 'insertRule' on 'CSSPageRule': '${text}' is not allowed here.`,
+        "HierarchyRequestError",
+      );
+    }
+    created[$parent] = this;
+    this[$rules].splice(i, 0, created);
+    this[$list]?._sync(i);
+    this._changed();
+    return i;
+  }
+
+  /** `@page <selector> { <descriptors> <margin rules> }` on one line, as jsdom serializes it. */
+  override get cssText(): string {
+    const parts: string[] = [];
+    const d = this[$block].serialize();
+    if (d !== "") parts.push(d);
+    for (const r of this[$rules]) parts.push(r.cssText);
+    const prefix = this[$selector] === "" ? "@page" : "@page " + this[$selector];
+    return parts.length === 0 ? prefix + " { }" : `${prefix} { ${parts.join(" ")} }`;
+  }
+}
+
+/** https://drafts.csswg.org/cssom/#the-cssmarginrule-interface */
+export class CSSMarginRule extends DescriptorRule {
+  declare [$name]: string;
+
+  constructor(name: string, block: DeclBlock) {
+    super(block);
+    this[$name] = name;
+  }
+
+  override get type(): number {
+    return 9;
+  }
+
+  get name(): string {
+    return this[$name];
+  }
+
+  override _descriptors(): typeof CSSStyleDeclaration {
+    return CSSMarginDescriptors;
+  }
+
+  override get cssText(): string {
+    return declBlockText("@" + this[$name], this[$block]);
+  }
+}
+
+/** https://drafts.csswg.org/css-anchor-position-1/#interfaces */
+export class CSSPositionTryRule extends DescriptorRule {
+  declare [$name]: string;
+
+  constructor(name: string, block: DeclBlock) {
+    super(block);
+    this[$name] = name;
+  }
+
+  get name(): string {
+    return this[$name];
+  }
+
+  override _descriptors(): typeof CSSStyleDeclaration {
+    return CSSPositionTryDescriptors;
+  }
+
+  override get cssText(): string {
+    return declBlockText("@position-try " + this[$name], this[$block]);
+  }
+}
+
+/**
+ * A rule whose block is a fixed set of descriptors exposed as attributes (@counter-style,
+ * @font-palette-values, @view-transition): values as written, `cssText` lists the ones present
+ * in the descriptor table's order, as jsdom 31 serializes them.
+ */
+class DescriptorAttributesRule extends CSSRule {
+  declare [$names]: Map<string, string>;
+
+  constructor(values: Map<string, string>) {
+    super();
+    this[$names] = values;
+  }
+
+  _descriptor(name: string): string {
+    return this[$names].get(name) ?? "";
+  }
+
+  _descriptorsText(order: readonly string[]): string {
+    const parts: string[] = [];
+    for (const name of order) {
+      const v = this[$names].get(name);
+      if (v !== undefined && v !== "") parts.push(`${name}: ${v};`);
+    }
+    return parts.length === 0 ? "{ }" : `{ ${parts.join(" ")} }`;
+  }
+}
+
+/** Every declaration of `raw`'s block whose name is in `names` (the last one wins). */
+function descriptorValues(raw: RawRule, names: readonly string[]): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const d of rawDecls(raw)) {
+    const name = asciiLowercase(d.name);
+    if (!names.includes(name)) continue;
+    const value = serializeComponents(d.value);
+    if (value !== null) out.set(name, value);
+  }
+  return out;
+}
+
+// https://drafts.csswg.org/css-counter-styles-3/#the-csscounterstylerule-interface
+const COUNTER_STYLE_DESCRIPTORS = [
+  "additive-symbols",
+  "fallback",
+  "negative",
+  "pad",
+  "prefix",
+  "range",
+  "speak-as",
+  "suffix",
+  "symbols",
+  "system",
+] as const;
+
+/** https://drafts.csswg.org/css-counter-styles-3/#the-csscounterstylerule-interface */
+export class CSSCounterStyleRule extends DescriptorAttributesRule {
+  declare [$name]: string;
+
+  constructor(name: string, values: Map<string, string>) {
+    super(values);
+    this[$name] = name;
+  }
+
+  override get type(): number {
+    return 11;
+  }
+
+  /** https://drafts.csswg.org/css-counter-styles-3/#dom-csscounterstylerule-name: ignored unless a valid `<counter-style-name>`. */
+  get name(): string {
+    return this[$name];
+  }
+
+  set name(value: string) {
+    const name = counterStyleName(String(value));
+    if (name === null) return;
+    this[$name] = name;
+    this._changed();
+  }
+
+  override get cssText(): string {
+    return `@counter-style ${this[$name]} ${this._descriptorsText(COUNTER_STYLE_DESCRIPTORS)}`;
+  }
+}
+
+for (const name of COUNTER_STYLE_DESCRIPTORS) {
+  // https://drafts.csswg.org/css-counter-styles-3/#dom-csscounterstylerule-system and the others:
+  // a value that does not parse is ignored.
+  Object.defineProperty(CSSCounterStyleRule.prototype, cssPropertyToIDLAttribute(name, false), {
+    get(this: CSSCounterStyleRule): string {
+      return this._descriptor(name);
+    },
+    set(this: CSSCounterStyleRule, value: unknown) {
+      const v = serializeComponents(String(value));
+      if (v === null) return;
+      this[$names].set(name, v);
+      this._changed();
+    },
+    enumerable: true,
+    configurable: true,
+  });
+}
+
+/**
+ * The name of a @counter-style rule: a `<counter-style-name>` other than `none` and the styles
+ * that cannot be overridden (https://drafts.csswg.org/css-counter-styles-3/#the-counter-style-rule).
+ */
+function counterStyleName(text: string): string | null {
+  const comps = splitComponents(text.trim());
+  if (comps === null || comps.length !== 1 || comps[0].type !== TK_IDENT) return null;
+  return RESERVED_COUNTER_STYLES.has(comps[0].lower) ? null : comps[0].text;
+}
+
+const RESERVED_COUNTER_STYLES = new Set([
+  "none",
+  "decimal",
+  "disc",
+  "square",
+  "circle",
+  "disclosure-open",
+  "disclosure-closed",
+]);
+
+export interface CSSCounterStyleRule {
+  additiveSymbols: string;
+  fallback: string;
+  negative: string;
+  pad: string;
+  prefix: string;
+  range: string;
+  speakAs: string;
+  suffix: string;
+  symbols: string;
+  system: string;
+}
+
+// https://drafts.csswg.org/css-fonts-4/#cssfontpalettevaluesrule
+const FONT_PALETTE_DESCRIPTORS = ["base-palette", "font-family", "override-colors"] as const;
+
+/** https://drafts.csswg.org/css-fonts-4/#om-fontpalettevalues */
+export class CSSFontPaletteValuesRule extends DescriptorAttributesRule {
+  declare [$name]: string;
+
+  constructor(name: string, values: Map<string, string>) {
+    super(values);
+    this[$name] = name;
+  }
+
+  get name(): string {
+    return this[$name];
+  }
+
+  get fontFamily(): string {
+    return this._descriptor("font-family");
+  }
+
+  get basePalette(): string {
+    return this._descriptor("base-palette");
+  }
+
+  get overrideColors(): string {
+    return this._descriptor("override-colors");
+  }
+
+  override get cssText(): string {
+    return `@font-palette-values ${this[$name]} ${this._descriptorsText(FONT_PALETTE_DESCRIPTORS)}`;
+  }
+}
+
+/** https://drafts.csswg.org/css-view-transitions-2/#cssviewtransitionrule */
+export class CSSViewTransitionRule extends DescriptorAttributesRule {
+  #types: readonly string[] | null = null;
+
+  get navigation(): string {
+    return this._descriptor("navigation");
+  }
+
+  /** https://drafts.csswg.org/css-view-transitions-2/#dom-cssviewtransitionrule-types (a FrozenArray) */
+  get types(): readonly string[] {
+    if (this.#types === null) {
+      const comps = splitComponents(this._descriptor("types")) ?? [];
+      const types: string[] = [];
+      // `none | <custom-ident>+`: none is no types.
+      for (const c of comps) if (c.type === TK_IDENT && c.lower !== "none") types.push(c.text);
+      this.#types = Object.freeze(types);
+    }
+    return this.#types;
+  }
+
+  override get cssText(): string {
+    return `@view-transition ${this._descriptorsText(["navigation", "types"])}`;
+  }
+}
+
+// https://drafts.csswg.org/css-fonts-4/#font-feature-values-syntax, in jsdom 31's serialization order.
+const FEATURE_VALUE_BLOCKS = [
+  "annotation",
+  "character-variant",
+  "historical-forms",
+  "ornaments",
+  "styleset",
+  "stylistic",
+  "swash",
+] as const;
+
+/** https://drafts.csswg.org/css-fonts-4/#om-fontfeaturevalues */
+export class CSSFontFeatureValuesRule extends CSSRule {
+  #fontFamily: string;
+  #fontDisplay: string;
+  /** Feature block name (without "@") → its feature value names and values, as written. */
+  #blocks: Map<string, Map<string, string>>;
+
+  constructor(fontFamily: string, fontDisplay: string, blocks: Map<string, Map<string, string>>) {
+    super();
+    this.#fontFamily = fontFamily;
+    this.#fontDisplay = fontDisplay;
+    this.#blocks = blocks;
+  }
+
+  override get type(): number {
+    return 14;
+  }
+
+  /** https://drafts.csswg.org/css-fonts-4/#dom-cssfontfeaturevaluesrule-fontfamily */
+  get fontFamily(): string {
+    return this.#fontFamily;
+  }
+
+  set fontFamily(value: string) {
+    const family = fontFamilyList(String(value));
+    if (family !== null) {
+      this.#fontFamily = family;
+      this._changed();
+    }
+  }
+
+  override get cssText(): string {
+    const parts: string[] = [];
+    if (this.#fontDisplay !== "") parts.push(`font-display: ${this.#fontDisplay};`);
+    for (const name of FEATURE_VALUE_BLOCKS) {
+      const values = this.#blocks.get(name);
+      if (values === undefined || values.size === 0) continue;
+      const decls: string[] = [];
+      for (const [key, value] of values) decls.push(`${key}: ${value}`);
+      parts.push(`@${name} { ${decls.join("; ")}; }`);
+    }
+    const body = parts.length === 0 ? "{ }" : `{ ${parts.join(" ")} }`;
+    return `@font-feature-values ${this.#fontFamily} ${body}`;
+  }
+}
+
+/** `<family-name>#` as jsdom 31 serializes it: quoted names unquoted, separated by ", "; null if invalid. */
+function fontFamilyList(text: string): string | null {
+  const names = splitSelectorList(text);
+  const out: string[] = [];
+  for (const name of names) {
+    const comps = splitComponents(name);
+    if (comps === null || comps.length === 0) return null;
+    if (comps.length === 1 && comps[0].type === TK_STRING) out.push(comps[0].value);
+    else {
+      let words = "";
+      for (const c of comps) {
+        if (c.type === COMP_SPACE) continue;
+        if (c.type !== TK_IDENT) return null;
+        words += words === "" ? c.text : " " + c.text;
+      }
+      out.push(words);
+    }
+  }
+  return out.join(", ");
+}
+
+/** https://drafts.csswg.org/css-mixins-1/#cssfunctionrule */
+export interface FunctionParameter {
+  name: string;
+  type: string;
+  defaultValue?: string;
+}
+
+/** https://drafts.csswg.org/css-mixins-1/#cssfunctionrule */
+export class CSSFunctionRule extends CSSGroupingRule {
+  declare [$name]: string;
+  #parameters: string;
+  #returnType: string;
+
+  constructor(name: string, parameters: string, returnType: string) {
+    super();
+    this[$name] = name;
+    this.#parameters = parameters;
+    this.#returnType = returnType;
+  }
+
+  get name(): string {
+    return this[$name];
+  }
+
+  /** https://drafts.csswg.org/css-mixins-1/#dom-cssfunctionrule-returntype: "*" when omitted. */
+  get returnType(): string {
+    return this.#returnType === "" ? "*" : syntaxType(this.#returnType);
+  }
+
+  /** https://drafts.csswg.org/css-mixins-1/#dom-cssfunctionrule-getparameters */
+  getParameters(): FunctionParameter[] {
+    const out: FunctionParameter[] = [];
+    if (this.#parameters === "") return out;
+    for (const text of splitSelectorList(this.#parameters)) {
+      const colon = topLevelColon(text);
+      const head = (colon === -1 ? text : text.slice(0, colon)).trim();
+      const space = head.search(/\s/);
+      const name = space === -1 ? head : head.slice(0, space);
+      const type = space === -1 ? "*" : syntaxType(head.slice(space).trim());
+      const parameter: FunctionParameter = { name, type };
+      if (colon !== -1) parameter.defaultValue = text.slice(colon + 1).trim();
+      out.push(parameter);
+    }
+    return out;
+  }
+
+  override get cssText(): string {
+    let text = `@function ${this[$name]}(${this.#parameters}) `;
+    if (this.#returnType !== "") text += `returns ${this.#returnType} `;
+    const rules: string[] = [];
+    for (const r of this[$rules]) rules.push(r.cssText);
+    return text + (rules.length === 0 ? "{ }" : `{ ${rules.join(" ")} }`);
+  }
+}
+
+/** A `<css-type>`: `type(<syntax>)` exposes its syntax. */
+function syntaxType(text: string): string {
+  return /^type\(/i.test(text) && text.endsWith(")") ? text.slice(5, -1).trim() : text;
+}
+
+function topLevelColon(text: string): number {
+  let depth = 0;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (c === "(" || c === "[") depth++;
+    else if (c === ")" || c === "]") depth--;
+    else if (c === ":" && depth === 0) return i;
+  }
+  return -1;
+}
+
+/** https://drafts.csswg.org/css-mixins-1/#cssfunctiondeclarations */
+export class CSSFunctionDeclarations extends DescriptorRule {
+  override _descriptors(): typeof CSSStyleDeclaration {
+    return CSSFunctionDescriptors;
+  }
+
+  override get cssText(): string {
+    return this[$block].serialize();
+  }
+}
+
+// --- descriptor interfaces -------------------------------------------------------------------
+// CSSStyleDeclaration subclasses for at-rule blocks, with an accessor (dashed and camel-cased)
+// for each descriptor that is not also a property (those keep CSSStyleDeclaration's own).
+
+/** https://drafts.csswg.org/css-fonts-4/#cssfontfacedescriptors */
+export class CSSFontFaceDescriptors extends CSSStyleDeclaration {}
+/** https://drafts.csswg.org/cssom/#csspagedescriptors */
+export class CSSPageDescriptors extends CSSStyleDeclaration {}
+/** https://drafts.csswg.org/cssom/#cssmargindescriptors */
+export class CSSMarginDescriptors extends CSSStyleDeclaration {}
+/** https://drafts.csswg.org/css-anchor-position-1/#csspositiontrydescriptors */
+export class CSSPositionTryDescriptors extends CSSStyleDeclaration {
+  /** Only the accepted @position-try properties, never `!important`. */
+  override setProperty(property: string, value: string | null, priority: string = ""): void {
+    if (priority !== "" && priority !== null) return;
+    if (isPositionTryProperty(asciiLowercase(String(property)))) super.setProperty(property, value);
+  }
+
+  override get cssText(): string {
+    return super.cssText;
+  }
+
+  override set cssText(text: string) {
+    this._checkWritable();
+    const block = this[$block];
+    block.parse("");
+    positionTryBlock(parseDeclarationList(text === null ? "" : String(text)), block);
+    this._changed();
+  }
+}
+/** https://drafts.csswg.org/css-mixins-1/#cssfunctiondescriptors */
+export class CSSFunctionDescriptors extends CSSStyleDeclaration {}
+
+// Descriptor names that are not properties, per interface.
+const FONT_FACE_ONLY = [
+  "ascent-override",
+  "descent-override",
+  "font-display",
+  "font-named-instance",
+  "font-width",
+  "line-gap-override",
+  "size-adjust",
+  "src",
+  "subscript-position-override",
+  "subscript-size-override",
+  "superscript-position-override",
+  "superscript-size-override",
+  "unicode-range",
+];
+const FUNCTION_DESCRIPTORS = ["result"];
+const PAGE_ONLY = ["bleed", "marks", "page-margin-safety", "page-orientation", "size"];
+const DESCRIPTOR_SETS: ReadonlyArray<readonly [{ prototype: object }, readonly string[]]> = [
+  [CSSFontFaceDescriptors, FONT_FACE_ONLY],
+  [CSSPageDescriptors, PAGE_ONLY],
+  [CSSMarginDescriptors, ["page-margin-safety"]],
+  [CSSPositionTryDescriptors, ["position-anchor", "position-area"]],
+  [CSSFunctionDescriptors, FUNCTION_DESCRIPTORS],
+];
+for (const [C, names] of DESCRIPTOR_SETS) {
+  for (const name of names) {
+    const descriptor: PropertyDescriptor = {
+      get(this: CSSStyleDeclaration): string {
+        return this[$block].getPropertyValue(name);
+      },
+      set(this: CSSStyleDeclaration, value: unknown) {
+        this._setDescriptor(name, value);
+      },
+      enumerable: true,
+      configurable: true,
+    };
+    Object.defineProperty(C.prototype, name, descriptor);
+    Object.defineProperty(C.prototype, cssPropertyToIDLAttribute(name, false), descriptor);
+  }
+}
+
+/** A descriptor block: names in `descriptors` kept as written, other declarations validated as properties. */
+function descriptorBlock(decls: RawDecl[], descriptors: readonly string[], block = new DeclBlock()): DeclBlock {
+  for (const d of decls) {
+    const name = isCustomPropertyName(d.name) ? d.name : asciiLowercase(d.name);
+    if (!descriptors.includes(name)) block.setValue(name, d.value, d.important, true);
+    else {
+      const value = serializeComponents(d.value);
+      if (value !== null) block.putParsed(name, value, d.important);
+    }
+  }
+  return block;
+}
+
+/** https://drafts.csswg.org/css-page-3/#margin-at-rules */
+const MARGIN_RULES = new Set([
+  "top-left-corner",
+  "top-left",
+  "top-center",
+  "top-right",
+  "top-right-corner",
+  "bottom-left-corner",
+  "bottom-left",
+  "bottom-center",
+  "bottom-right",
+  "bottom-right-corner",
+  "left-top",
+  "left-middle",
+  "left-bottom",
+  "right-top",
+  "right-middle",
+  "right-bottom",
+]);
+
+/**
+ * https://drafts.csswg.org/css-anchor-position-1/#accepted-position-try-properties: inset, margin,
+ * sizing and self-alignment properties with position-anchor and position-area; `!important`
+ * declarations are invalid.
+ */
+function positionTryBlock(decls: RawDecl[], block = new DeclBlock()): DeclBlock {
+  const accepted: RawDecl[] = [];
+  for (const d of decls) if (!d.important && isPositionTryProperty(asciiLowercase(d.name))) accepted.push(d);
+  return descriptorBlock(accepted, ["position-anchor", "position-area"], block);
+}
+
+function isPositionTryProperty(name: string): boolean {
+  return (
+    POSITION_TRY_PROPERTIES.has(name) ||
+    name.startsWith("inset") ||
+    name.startsWith("margin") ||
+    /^(?:min-|max-)?(?:width|height|block-size|inline-size)$/.test(name)
+  );
+}
+
+const POSITION_TRY_PROPERTIES = new Set([
+  "top",
+  "right",
+  "bottom",
+  "left",
+  "align-self",
+  "justify-self",
+  "place-self",
+  "position-anchor",
+  "position-area",
+]);
+
+function marginRule(raw: RawRule): CSSMarginRule | null {
+  const name = asciiLowercase(raw.name);
+  if (raw.kind !== RULE_AT || !raw.hasBlock || !MARGIN_RULES.has(name)) return null;
+  return new CSSMarginRule(name, descriptorBlock(rawDecls(raw), ["page-margin-safety"]));
+}
+
+function isDashedIdent(text: string): boolean {
+  const comps = splitComponents(text);
+  return comps !== null && comps.length === 1 && comps[0].type === TK_IDENT && comps[0].text.startsWith("--");
+}
+
+/** `<dashed-function> <function-parameter>#? ) [returns <css-type>]?` (https://drafts.csswg.org/css-mixins-1/#function-rule). */
+function parseFunctionPrelude(text: string): { name: string; parameters: string; returnType: string } | null {
+  const open = text.indexOf("(");
+  if (open === -1 || !isDashedIdent(text.slice(0, open))) return null;
+  let depth = 0;
+  let close = -1;
+  for (let i = open; i < text.length; i++) {
+    const c = text[i];
+    if (c === "(") depth++;
+    else if (c === ")" && --depth === 0) {
+      close = i;
+      break;
+    }
+  }
+  if (close === -1) return null;
+  const rest = text.slice(close + 1).trim();
+  let returnType = "";
+  if (rest !== "") {
+    const m = /^returns\s+(.+)$/i.exec(rest);
+    if (m === null) return null;
+    returnType = m[1].trim();
+  }
+  return { name: text.slice(0, open), parameters: text.slice(open + 1, close).trim(), returnType };
 }
 
 /** https://drafts.css-houdini.org/css-properties-values-api/#the-css-property-rule-interface */
 export class CSSPropertyRule extends CSSRule {
   declare [$name]: string;
   declare [$block]: DeclBlock;
+  #names: readonly string[] | null = null;
 
   constructor(name: string, block: DeclBlock) {
     super();
@@ -1374,8 +2036,18 @@ export class CSSPropertyRule extends CSSRule {
     this[$block] = block;
   }
 
+  /**
+   * The rule's names, as jsdom 31 exposes them for `@property --a, --b` (a frozen array, the same
+   * object each time). Not in the spec yet: https://github.com/w3c/csswg-drafts/issues/12258
+   */
+  get names(): readonly string[] {
+    return (this.#names ??= Object.freeze(splitSelectorList(this[$name])));
+  }
+
+  /** https://drafts.css-houdini.org/css-properties-values-api/#dom-csspropertyrule-name: "" for a list of names. */
   get name(): string {
-    return this[$name];
+    const names = this.names;
+    return names.length === 1 ? names[0] : "";
   }
 
   get syntax(): string {
@@ -1557,7 +2229,16 @@ function leadingDecls(raw: RawRule): RawDecl[] {
   return raw.leading === decls.length ? decls : decls.slice(0, raw.leading);
 }
 
-function nestedDeclarations(parent: CSSGroupingRule, decls: RawDecl[]): CSSNestedDeclarations {
+function nestedDeclarations(parent: CSSGroupingRule, decls: RawDecl[]): CSSRule {
+  // https://drafts.csswg.org/css-mixins-1/#cssfunctiondeclarations: in a @function body (or a
+  // conditional rule in one) declarations are custom properties and the `result` descriptor.
+  for (let r: CSSRule | null = parent; r !== null; r = r[$parent]) {
+    if (r instanceof CSSFunctionRule) {
+      const fd = new CSSFunctionDeclarations(descriptorBlock(decls, FUNCTION_DESCRIPTORS));
+      fd[$parent] = parent;
+      return fd;
+    }
+  }
   const block = new DeclBlock();
   block.addRaw(decls);
   const nd = new CSSNestedDeclarations(block);
@@ -1760,15 +2441,94 @@ export function createRule(
     case "font-face": {
       if (!raw.hasBlock || prelude !== "") return null;
       const block = new DeclBlock();
-      for (const d of rawDecls(raw)) block.putParsed(d.name.toLowerCase(), d.value, d.important);
+      for (const d of rawDecls(raw)) {
+        const value = serializeComponents(d.value);
+        if (value !== null) block.putParsed(asciiLowercase(d.name), value, d.important);
+      }
       rule = new CSSFontFaceRule(block);
       break;
     }
     case "page": {
-      if (!raw.hasBlock) return null;
-      const block = new DeclBlock();
-      block.addRaw(rawDecls(raw));
-      rule = new CSSPageRule(prelude, block);
+      if (!raw.hasBlock || nested) return null;
+      const r = new CSSPageRule(prelude, descriptorBlock(leadingDecls(raw), PAGE_ONLY));
+      for (const child of raw.rules) {
+        const m = marginRule(child);
+        if (m === null) continue;
+        m[$parent] = r;
+        r[$rules].push(m);
+      }
+      rule = r;
+      break;
+    }
+    case "counter-style": {
+      if (!raw.hasBlock || nested) return null;
+      const name = counterStyleName(prelude);
+      if (name === null) return null;
+      rule = new CSSCounterStyleRule(name, descriptorValues(raw, COUNTER_STYLE_DESCRIPTORS));
+      break;
+    }
+    case "font-palette-values": {
+      if (!raw.hasBlock || nested || !isDashedIdent(prelude)) return null;
+      // https://drafts.csswg.org/css-fonts-4/#font-palette-values: invalid without font-family.
+      const values = descriptorValues(raw, FONT_PALETTE_DESCRIPTORS);
+      if (!values.has("font-family")) return null;
+      rule = new CSSFontPaletteValuesRule(prelude, values);
+      break;
+    }
+    case "position-try": {
+      if (!raw.hasBlock || nested || !isDashedIdent(prelude)) return null;
+      rule = new CSSPositionTryRule(prelude, positionTryBlock(rawDecls(raw)));
+      break;
+    }
+    case "view-transition": {
+      if (!raw.hasBlock || nested || prelude !== "") return null;
+      const values = descriptorValues(raw, ["navigation", "types"]);
+      // https://drafts.csswg.org/css-view-transitions-2/#view-transition-navigation-descriptor: auto | none.
+      const navigation = values.get("navigation");
+      if (navigation !== undefined) {
+        const lower = asciiLowercase(navigation);
+        if (lower === "auto" || lower === "none") values.set("navigation", lower);
+        else values.delete("navigation");
+      }
+      rule = new CSSViewTransitionRule(values);
+      break;
+    }
+    case "font-feature-values": {
+      if (!raw.hasBlock || nested) return null;
+      const family = fontFamilyList(prelude);
+      if (family === null) return null;
+      let display = "";
+      for (const d of leadingDecls(raw)) if (asciiLowercase(d.name) === "font-display") display = d.value.trim();
+      const blocks = new Map<string, Map<string, string>>();
+      for (const child of raw.rules) {
+        const name = asciiLowercase(child.name);
+        if (child.kind !== RULE_AT || !child.hasBlock || !(FEATURE_VALUE_BLOCKS as readonly string[]).includes(name))
+          continue;
+        let values = blocks.get(name);
+        if (values === undefined) blocks.set(name, (values = new Map()));
+        for (const d of rawDecls(child)) values.set(d.name, d.value.trim());
+      }
+      rule = new CSSFontFeatureValuesRule(family, display, blocks);
+      break;
+    }
+    case "function": {
+      if (!raw.hasBlock || nested) return null;
+      const head = parseFunctionPrelude(prelude);
+      if (head === null) return null;
+      const r = new CSSFunctionRule(head.name, head.parameters, head.returnType);
+      r[$parent] = parent;
+      if (raw.leading !== 0) r[$rules].push(nestedDeclarations(r, leadingDecls(raw)));
+      for (const child of raw.rules) {
+        if (child.kind === RULE_DECLS) {
+          r[$rules].push(nestedDeclarations(r, rawDecls(child)));
+          continue;
+        }
+        const name = asciiLowercase(child.name);
+        if (child.kind !== RULE_AT || (name !== "media" && name !== "supports" && name !== "container")) continue;
+        const c = createRule(child, r, sheet, true, false);
+        if (c !== null) r[$rules].push(c);
+      }
+      rule = r;
       break;
     }
     case "property": {
@@ -1835,6 +2595,15 @@ export function createRule(
     DescriptorRule,
     CSSFontFaceRule,
     CSSPageRule,
+    CSSMarginRule,
+    CSSPositionTryRule,
+    DescriptorAttributesRule,
+    CSSCounterStyleRule,
+    CSSFontPaletteValuesRule,
+    CSSViewTransitionRule,
+    CSSFontFeatureValuesRule,
+    CSSFunctionRule,
+    CSSFunctionDeclarations,
     CSSPropertyRule,
     CSSKeyframeRule,
     CSSKeyframesRule,

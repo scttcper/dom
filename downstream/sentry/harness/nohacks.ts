@@ -9,8 +9,7 @@
 // Kept as test infrastructure (not jsdom hacks): MockResizeObserver (tests drive it with
 // triggerResizeObservers), crypto.subtle, lodash/debounce + Pacer mocks, framer-motion
 // skipAnimations, fetch mocks, `??=` polyfills (no-ops when the DOM already has them), and
-// window.matchMedia: the jsdom-30 compat profile exposes none (packages/dom/src/window/compat.ts),
-// so upstream's stub is the only one there is.
+// window.matchMedia: upstream's stub (defined unconditionally) replaces the jsdom profile's.
 jest.unmock("@floating-ui/react-dom");
 
 const originals = (globalThis as any)[Symbol.for("ctrl-dom.sentry.originals")];

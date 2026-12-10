@@ -17,7 +17,7 @@ typography, wrapping, or pixel-exact layout belong in a browser.
 
 ## Enabling
 
-Off (`"none"`) by default in every compat profile (`jsdom-26`, `jsdom-30`, `modern`):
+Off (`"none"`) by default in every compat profile (`jsdom-26`, `jsdom`, `modern`):
 
 | Where | Option |
 | --- | --- |

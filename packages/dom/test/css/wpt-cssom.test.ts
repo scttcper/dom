@@ -12,6 +12,7 @@
  *     §9 getComputedStyle: https://drafts.csswg.org/cssom/#extensions-to-the-window-interface
  *   CSSOM View §4 MediaQueryList / scrolling arguments: https://drafts.csswg.org/cssom-view/
  *   CSS Cascade 5 (shorthands in the cascade): https://drafts.csswg.org/css-cascade-5/#shorthand
+ *   CSS Anchor Positioning §5.1 @position-try, CSSPositionTryRule: https://drafts.csswg.org/css-anchor-position-1/#fallback-rule
  *
  * Original tests: https://github.com/web-platform-tests/wpt/tree/master/css/cssom and
  * https://github.com/web-platform-tests/wpt/tree/master/css/cssom-view (3-clause BSD).
@@ -44,7 +45,8 @@ describe("CSSOM (https://drafts.csswg.org/cssom/)", () => {
     "CSSKeyframesRule has no indexed getter (would need a Proxy)",
   );
   defineWPT("css/cssom/CSSNamespaceRule.html");
-  defineWPT("css/cssom/CSSRule-type.html", "@counter-style (CSSCounterStyleRule) is not implemented");
+  defineWPT("css/cssom/CSSRule-type.html");
+  defineWPT("css/cssom/CSSCounterStyleRule.html");
   defineWPT("css/cssom/CSSStyleDeclaration-indexed-properties.html");
   defineWPT("css/cssom/CSSStyleDeclaration-iterator.html");
   defineWPT("css/cssom/CSSStyleRule-selectorText-setter.html");
@@ -321,4 +323,13 @@ describe("CSSOM View: MediaQueryList, screen, scrolling arguments (https://draft
   defineWPT("css/cssom-view/window-screen-height.html");
   defineWPT("css/cssom-view/window-screen-width-immutable.html");
   defineWPT("css/cssom-view/window-screen-width.html");
+});
+
+describe("CSS Anchor Positioning @position-try (https://drafts.csswg.org/css-anchor-position-1/#fallback-rule)", () => {
+  defineWPT("css/css-anchor-position/at-position-try-parse.html");
+  defineWPT("css/css-anchor-position/at-position-try-allowed-declarations.html");
+  defineWPT(
+    "css/css-anchor-position/at-position-try-cssom.html",
+    "CSSPositionTryDescriptors inherits every property accessor from CSSStyleDeclaration (there is no CSSStyleProperties interface), and fallback positions need layout",
+  );
 });

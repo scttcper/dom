@@ -1,11 +1,12 @@
 // https://dom.spec.whatwg.org/#interface-element
 
-import { ELEMENT_NODE, F_CLASS_ATTR, F_CUSTOM, F_HAS_SHADOW, F_HTML, HTML_NS } from "./constants.ts";
+import { ELEMENT_NODE, F_CLASS_ATTR, F_CONNECTED, F_CUSTOM, F_HAS_SHADOW, F_HTML, HTML_NS } from "./constants.ts";
 import type { Document } from "./Document.ts";
 import { htmlUppercasedQualifiedName, Node } from "./Node.ts";
 import type { NodeImpl } from "./NodeImpl.ts";
 import { T, TABLE_COLLAPSE, consumePendingTag } from "./tags.ts";
 import { argumentsRequired } from "../webidl-runtime.ts";
+import { toLong } from "../webidl-convert.ts";
 import {
   asciiLowercase,
   findAttributeByName,
@@ -66,6 +67,15 @@ import {
 function isPotentialCustomElementName(name: string): boolean {
   const c = name.charCodeAt(0);
   return c >= 97 && c <= 122 && name.includes("-");
+}
+
+/** The pointerId of the one active pointer, the mouse (jsdom's MOUSE_POINTER_ID). */
+const MOUSE_POINTER_ID = 1;
+
+function checkActivePointer(pointerId: number): void {
+  if (pointerId !== MOUSE_POINTER_ID) {
+    throw new DOMException(`No active pointer with the given id (${pointerId}) is found.`, "NotFoundError");
+  }
 }
 
 export class Element extends Node {
@@ -401,6 +411,36 @@ export class Element extends Node {
 
   insertAdjacentText(where: string, data: string): void {
     insertAdjacent(this, asciiLowercase(String(where)), this[$impl].doc.createTextNode(String(data)));
+  }
+
+  // --- pointer capture ----------------------------------------------------------------------
+  // As in jsdom 31.1, the only active pointer is one mouse (pointerId 1) with its buttons up, and
+  // capture is never taken: dispatchEvent() does not change pointer state. Hidden from the
+  // jsdom-26 profile (window/compat.ts).
+  // https://github.com/jsdom/jsdom/blob/31.1.0/lib/jsdom/living/nodes/Element-impl.js
+
+  /** https://w3c.github.io/pointerevents/#dom-element-setpointercapture */
+  setPointerCapture(pointerId: number): void {
+    if (arguments.length === 0) argumentsRequired("setPointerCapture", "Element", 1, 0);
+    // Step 1: no active pointer with that id is a NotFoundError.
+    checkActivePointer(toLong(pointerId));
+    // Step 2: a disconnected element is an InvalidStateError.
+    if ((this[$impl].flags & F_CONNECTED) === 0) {
+      throw new DOMException("Cannot set pointer capture on an element that is not connected.", "InvalidStateError");
+    }
+  }
+
+  /** https://w3c.github.io/pointerevents/#dom-element-releasepointercapture */
+  releasePointerCapture(pointerId: number): void {
+    if (arguments.length === 0) argumentsRequired("releasePointerCapture", "Element", 1, 0);
+    checkActivePointer(toLong(pointerId));
+  }
+
+  /** https://w3c.github.io/pointerevents/#dom-element-haspointercapture */
+  hasPointerCapture(pointerId: number): boolean {
+    if (arguments.length === 0) argumentsRequired("hasPointerCapture", "Element", 1, 0);
+    toLong(pointerId);
+    return false;
   }
 
   // --- shadow DOM -------------------------------------------------------------------------

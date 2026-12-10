@@ -38,16 +38,17 @@ describe("setup(global, options) / teardown", () => {
     expect(global.setTimeout).toBe(setTimeout);
   });
 
-  test('the jsdom-30 compat profile by default (no matchMedia); compat: "modern" exposes it; teardown restores the global', async () => {
+  test('the jsdom compat profile by default (no ResizeObserver); compat: "modern" exposes it; teardown restores the global', async () => {
     const global: Record<string, unknown> = {};
     let env = await environment.setup(global, {});
-    expect("matchMedia" in global).toBe(false);
+    expect("ResizeObserver" in global).toBe(false);
     expect(typeof global.PointerEvent).toBe("function");
+    expect(typeof global.matchMedia).toBe("function");
     await env.teardown(global);
-    env = await environment.setup(global, { "ctrl-dom": { compat: "modern", width: 1200 } });
-    expect((global.matchMedia as (q: string) => { matches: boolean })("(min-width: 1000px)").matches).toBe(true);
+    env = await environment.setup(global, { "ctrl-dom": { compat: "modern" } });
+    expect(typeof global.ResizeObserver).toBe("function");
     await env.teardown(global);
-    expect("matchMedia" in global).toBe(false);
+    expect("ResizeObserver" in global).toBe(false);
   });
 
   test("setupVM: files with different profiles each see their own prototypes", async () => {

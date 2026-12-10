@@ -4,6 +4,9 @@
 // StorageEvent, MessageEvent, ErrorEvent, ProgressEvent, ...) come from the events area.
 
 import { Event } from "../events/Event.ts";
+import { requireArgs } from "../events/UIEvents.ts";
+import { toDOMString } from "../webidl-convert.ts";
+import { setToStringTag } from "../webidl-runtime.ts";
 import type { EventInit } from "../webidl.ts";
 
 export interface MediaQueryListEventInit extends EventInit {
@@ -12,11 +15,22 @@ export interface MediaQueryListEventInit extends EventInit {
 }
 
 export class MediaQueryListEvent extends Event {
-  readonly media: string;
-  readonly matches: boolean;
-  constructor(type: string, init: MediaQueryListEventInit = {}) {
+  #media: string;
+  #matches: boolean;
+
+  constructor(type: string, init?: MediaQueryListEventInit | null) {
+    requireArgs(arguments.length, 1, new.target);
     super(type, init);
-    this.media = init.media === undefined ? "" : String(init.media);
-    this.matches = !!init.matches;
+    this.#media = init?.media === undefined ? "" : toDOMString(init.media);
+    this.#matches = !!init?.matches;
+  }
+
+  get media(): string {
+    return this.#media;
+  }
+
+  get matches(): boolean {
+    return this.#matches;
   }
 }
+setToStringTag(MediaQueryListEvent, 1);

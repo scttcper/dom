@@ -3,7 +3,8 @@
  * stands in for.
  *
  *   jsdom-26  jsdom 26.1.0, what jest-environment-jsdom 30 ships (the Jest default)
- *   jsdom-30  jsdom 30.1.3, Vitest's jsdom environment (the Vitest and createWindow default)
+ *   jsdom     the catalog jsdom (the latest release), Vitest's jsdom environment (the Vitest and
+ *             createWindow default); bumping the catalog moves this profile with it
  *   modern    everything @ctrl/dom implements
  *
  * Spec: Web IDL §3.7 "Interface objects" and §3.7.3 "Interface prototype object"
@@ -15,7 +16,7 @@
  * the profiles that get it, so exposing a new API fails here until someone decides which
  * profiles should see it (docs/deviations.md groups the entries by profile). Entries hidden from
  * a profile must be absent from its installation, and every entry must name an API @ctrl/dom
- * really has, at the exact interface that owns it, that at least one of the two jsdoms lacks.
+ * really has, at the exact interface that owns it, that jsdom 26 or the latest jsdom lacks.
  *
  * The oracles are constructed the way jest-environment-jsdom and Vitest's jsdom environment do
  * (`pretendToBeVisual: true`, which adds requestAnimationFrame). Oracle quirks: jsdom defines
@@ -42,7 +43,7 @@ const UNFORGEABLE_HOSTS = new Set(["Window", "Location"]);
 const isJsdom26Cssom = (name: string) => name.startsWith("CSS") || name === "StyleSheet" || name === "MediaList";
 const ORACLES = [
   { profile: "jsdom-26", omitPrototype: isJsdom26Cssom },
-  { profile: "jsdom-30", omitPrototype: () => false },
+  { profile: "jsdom", omitPrototype: () => false },
 ] as const;
 
 interface Surface {
@@ -108,6 +109,7 @@ function ours(profile: CompatProfile): Surface {
   }
 }
 
+/** The real jsdom each profile stands for: the `jsdom-26` alias, or the catalog `jsdom`. */
 function oracle(profile: Exclude<CompatProfile, "modern">) {
   const { JSDOM } = require(profile) as {
     JSDOM: new (html: string, options: object) => { window: AnyRecord };
@@ -180,9 +182,9 @@ describe.each(ORACLES)(
 describe("the modern profile and the registry itself — https://webidl.spec.whatwg.org/#es-interfaces", () => {
   const modern = ours("modern");
   const j26 = oracle("jsdom-26");
-  const j30 = oracle("jsdom-30");
+  const latest = oracle("jsdom");
   afterAll(() => j26.window.close());
-  afterAll(() => j30.window.close());
+  afterAll(() => latest.window.close());
 
   test.each([
     { kind: "window globals", names: registeredGlobals, installed: modern.globals },
@@ -192,20 +194,20 @@ describe("the modern profile and the registry itself — https://webidl.spec.wha
     expect(missing, `registered in ${where} but not implemented (or not at that interface)`).toEqual([]);
   });
 
-  test("each registered global is absent from at least one of jsdom 26 and jsdom 30", () => {
-    const stale = registeredGlobals.filter((name) => j26.globals.has(name) && j30.globals.has(name));
+  test("each registered global is absent from at least one of jsdom 26 and the latest jsdom", () => {
+    const stale = registeredGlobals.filter((name) => j26.globals.has(name) && latest.globals.has(name));
     expect(stale, `both jsdoms have these: remove them from ${where}`).toEqual([]);
   });
 
-  test("each registered interface member is absent from at least one of jsdom 26 and jsdom 30", () => {
+  test("each registered interface member is absent from at least one of jsdom 26 and the latest jsdom", () => {
     const interfaces = new Set(registeredMembers.map((key) => key.split(".", 1)[0]));
     const known26 = oracleMembers(j26.window, interfaces);
-    const known30 = oracleMembers(j30.window, interfaces);
+    const knownLatest = oracleMembers(latest.window, interfaces);
     const stale = registeredMembers.filter((key) => {
       const dot = key.indexOf(".");
       const iface = key.slice(0, dot);
       const member = key.slice(dot + 1);
-      return known26.get(iface)?.has(member) && known30.get(iface)?.has(member);
+      return known26.get(iface)?.has(member) && knownLatest.get(iface)?.has(member);
     });
     expect(stale, `both jsdoms have these: remove them from ${where}`).toEqual([]);
   });

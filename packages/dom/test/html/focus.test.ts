@@ -119,10 +119,10 @@ describe("tabIndex IDL attribute — https://html.spec.whatwg.org/#dom-tabindex"
 });
 
 describe("focusing steps and focus update steps — https://html.spec.whatwg.org/#focus-update-steps", () => {
-  test("focus() makes the element the active element and hasFocus() true", () => {
+  test("focus() makes the element the active element; the top-level document has focus throughout", () => {
     const b = el("<button>b</button>");
     expect(doc.activeElement).toBe(doc.body);
-    expect(doc.hasFocus()).toBe(false);
+    expect(doc.hasFocus()).toBe(true);
     b.focus();
     expect(doc.activeElement).toBe(b);
     expect(doc.hasFocus()).toBe(true);

@@ -98,6 +98,19 @@ describe("selectedness setting algorithm — https://html.spec.whatwg.org/#selec
 
 describe("select IDL attributes — https://html.spec.whatwg.org/#the-select-element", () => {
   differential(
+    "option.text and the label and value derived from it skip script and img descendants (https://html.spec.whatwg.org/#concept-option-collect-text)",
+    (w) => {
+      const o = w.document.createElement("option");
+      const img = w.document.createElement("img");
+      const script = w.document.createElement("script");
+      img.append("IMG");
+      script.append("SCRIPT");
+      o.append(" a ", img, script, " b ");
+      return [o.text, o.value, o.label];
+    },
+  );
+
+  differential(
     "value setter selects the first option with that value",
     (w) => {
       const s = sel(w, "<select><option>a<option value=b>B<option value=b>B2</select>");

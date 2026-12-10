@@ -609,13 +609,6 @@
   "Visible again after inserting text into empty #child",
   "Visible after inserting non-empty element into #child"
  ],
- "css/selectors/invalidation/heading-pseudo-class-in-has-with-headingoffset.html": [
-  "h1.headingOffset = 1: #has_heading_1",
-  "h1.headingOffset = 1: #has_heading_2",
-  "h1.headingReset = true: #has_heading_1",
-  "h1.headingReset = true: #has_heading_3",
-  "h1.headingReset = true: #has_heading_1_2"
- ],
  "css/selectors/invalidation/open-pseudo-class-in-has.html": [
   ":open pseudo-class invalidation with select.showPicker()"
  ],
@@ -644,9 +637,6 @@
  "css/cssom/CSSKeyframesRule-indexed-getter.html": [
   "indexed getter returns the rule at the given index",
   "indexed getter returns the last rule"
- ],
- "css/cssom/CSSRule-type.html": [
-  "CSSCounterStyleRule.type is COUNTER_STYLE_RULE (11)"
  ],
  "css/cssom/StyleSheet-properties.html": [
   "<link>: cssRules is a CSSRuleList with rules",
@@ -832,9 +822,6 @@
   "e.style['background-image'] = \"cross-fade(1% red , green)\" should set the property value",
   "e.style['background-image'] = \"cross-fade(1% red, green )\" should set the property value"
  ],
- "css/css-backgrounds/parsing/box-shadow-invalid.html": [
-  "e.style['box-shadow'] = \"1px calc(2px + 2%)\" should not set the property value"
- ],
  "css/css-color/parsing/color-valid-color-mix-function.html": [
   "e.style['color'] = \"color-mix(in hsl, hsl(none none none), hsl(none none none))\" should set the property value",
   "e.style['color'] = \"color-mix(in hsl, hsl(none none none), hsl(30deg 40% 80%))\" should set the property value",
@@ -857,28 +844,29 @@
   "e.style['color'] = \"color-mix(in srgb, red 50%,       blue calc(10%))\" should set the property value",
   "e.style['color'] = \"color-mix(in srgb, red,           blue calc(50%))\" should set the property value"
  ],
- "css/css-color/parsing/opacity-valid.html": [
-  "e.style['opacity'] = \"calc(-50% - 50%)\" should set the property value",
-  "e.style['opacity'] = \"calc(25% * 2)\" should set the property value",
-  "e.style['opacity'] = \"calc(100% + 100%)\" should set the property value",
-  "e.style['opacity'] = \"calc(-0.5 - 0.5)\" should set the property value",
-  "e.style['opacity'] = \"calc(0.25 * 2)\" should set the property value",
-  "e.style['opacity'] = \"calc(1 + 1)\" should set the property value",
-  "e.style['opacity'] = \"clamp(50%, 0%, 70%)\" should set the property value",
-  "e.style['opacity'] = \"clamp(50%, 80%, 70%)\" should set the property value",
-  "e.style['opacity'] = \"clamp(50%, 60%, 70%)\" should set the property value",
-  "e.style['opacity'] = \"min(50%, 0%)\" should set the property value",
-  "e.style['opacity'] = \"min(0%, 50%)\" should set the property value",
-  "e.style['opacity'] = \"max(50%, 0%)\" should set the property value",
-  "e.style['opacity'] = \"max(0%, 50%)\" should set the property value",
-  "e.style['opacity'] = \"min(-40%, 50%)\" should set the property value",
-  "e.style['opacity'] = \"clamp(0.5, 0, 0.7)\" should set the property value",
-  "e.style['opacity'] = \"clamp(0.5, 0.8, 0.7)\" should set the property value",
-  "e.style['opacity'] = \"clamp(0.5, 0.6, 0.7)\" should set the property value",
-  "e.style['opacity'] = \"min(0.5, 0)\" should set the property value",
-  "e.style['opacity'] = \"min(0, 0.5)\" should set the property value",
-  "e.style['opacity'] = \"max(0.5, 0)\" should set the property value",
-  "e.style['opacity'] = \"max(0, 0.5)\" should set the property value",
-  "e.style['opacity'] = \"min(-0.4, 0.5)\" should set the property value"
+ "css/css-anchor-position/at-position-try-cssom.html": [
+  "CSSPositionTryRule.style.setProperty setting allowed and disallowed properties",
+  "CSSPositionTryDescriptors[color] (set)",
+  "CSSPositionTryDescriptors[color] (get)",
+  "CSSPositionTryDescriptors[align-items] (set)",
+  "CSSPositionTryDescriptors[align-items] (get)",
+  "CSSPositionTryDescriptors[alignItems] (get)",
+  "CSSPositionTryDescriptors[alignItems] (set)",
+  "CSSPositionTryDescriptors[align-content] (set)",
+  "CSSPositionTryDescriptors[align-content] (get)",
+  "CSSPositionTryDescriptors[alignContent] (get)",
+  "CSSPositionTryDescriptors[alignContent] (set)",
+  "CSSPositionTryDescriptors[background] (set)",
+  "CSSPositionTryDescriptors[background] (get)",
+  "CSSPositionTryDescriptors[display] (set)",
+  "CSSPositionTryDescriptors[display] (get)",
+  "CSSPositionTryDescriptors[position] (set)",
+  "CSSPositionTryDescriptors[position] (get)",
+  "CSSPositionTryDescriptors[writing-mode] (set)",
+  "CSSPositionTryDescriptors[writing-mode] (get)",
+  "CSSPositionTryDescriptors[writingMode] (get)",
+  "CSSPositionTryDescriptors[writingMode] (set)",
+  "CSSPositionTryDescriptors[direction] (set)",
+  "CSSPositionTryDescriptors[direction] (get)"
  ]
 }

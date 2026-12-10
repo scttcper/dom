@@ -94,12 +94,16 @@ export class HTMLOptionElement extends HTMLElement {
   declare defaultSelected: boolean;
   declare disabled: boolean;
 
-  /** https://html.spec.whatwg.org/#dom-option-text — descendant text, stripped and collapsed, excluding script descendants. */
+  /**
+   * https://html.spec.whatwg.org/#dom-option-text — descendant text, stripped and collapsed
+   * (https://html.spec.whatwg.org/#concept-option-collect-text without alt text: script and img
+   * descendants contribute nothing).
+   */
   get text(): string {
     const root = this[$impl];
     let s = "";
     for (let n = root.first; n !== null;) {
-      if (n.tag === T.script || (n.ns === SVG_NS && n.name === "script")) {
+      if (n.tag === T.script || n.tag === T.img || (n.ns === SVG_NS && n.name === "script")) {
         n = nextSkippingChildren(n, root);
         continue;
       }

@@ -334,10 +334,7 @@ describe("the-select-element — https://github.com/web-platform-tests/wpt/tree/
   defineWPT("html/semantics/forms/the-select-element/select-add.html");
   defineWPT("html/semantics/forms/the-select-element/select-ancestor-subtree-removal.html");
   defineWPT("html/semantics/forms/the-select-element/select-ask-for-reset.html");
-  defineWPT(
-    "html/semantics/forms/the-select-element/select-attribute-change-reset.html",
-    "removing multiple keeps the LAST selected option, as jsdom (tests/compat select-option scenario); Chromium keeps the first",
-  );
+  defineWPT("html/semantics/forms/the-select-element/select-attribute-change-reset.html");
   defineWPT("html/semantics/forms/the-select-element/select-click-does-not-open-picker.html");
   defineWPT("html/semantics/forms/the-select-element/select-defineProperty.html");
   defineWPT("html/semantics/forms/the-select-element/select-insertion-inherited-style.html");

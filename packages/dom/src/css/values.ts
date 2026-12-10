@@ -38,6 +38,22 @@ import {
 import { asciiLowercase } from "../nodes/attributes.ts";
 import { normalizeColor } from "./colors.ts";
 import { serializeString } from "../selectors/serialize.ts";
+import {
+  ANGLE_UNITS,
+  LENGTH_UNITS,
+  M_ANGLE,
+  M_ANY,
+  M_INTEGER,
+  M_LENGTH,
+  M_NUMBER,
+  M_PERCENT,
+  M_TIME,
+  TIME_UNITS,
+  hasMathFunction,
+  isMathFunction,
+  serializeMath,
+  simplifyMathIn,
+} from "./math.ts";
 
 // --- components ---------------------------------------------------------------------------
 
@@ -177,15 +193,6 @@ export function absoluteLength(num: number, unit: string): number {
 }
 
 // oxfmt-ignore
-const LENGTH_UNITS = new Set([
-  "px", "em", "rem", "ex", "rex", "ch", "rch", "cap", "rcap", "ic", "ric", "lh", "rlh",
-  "vw", "vh", "vi", "vb", "vmin", "vmax", "svw", "svh", "svi", "svb", "svmin", "svmax",
-  "lvw", "lvh", "lvi", "lvb", "lvmin", "lvmax", "dvw", "dvh", "dvi", "dvb", "dvmin", "dvmax",
-  "cqw", "cqh", "cqi", "cqb", "cqmin", "cqmax", "cm", "mm", "q", "in", "pt", "pc",
-]);
-const TIME_UNITS = new Set(["s", "ms"]);
-const ANGLE_UNITS = new Set(["deg", "grad", "rad", "turn"]);
-// oxfmt-ignore
 const MATH_FUNCTIONS = new Set([
   "calc", "min", "max", "clamp", "round", "mod", "rem", "sin", "cos", "tan", "asin", "acos", "atan", "atan2",
   "pow", "sqrt", "hypot", "log", "exp", "abs", "sign", "env", "-webkit-calc", "-moz-calc", "calc-size", "anchor", "anchor-size",
@@ -193,13 +200,14 @@ const MATH_FUNCTIONS = new Set([
 
 // --- grammars -----------------------------------------------------------------------------
 
-export const G_LENGTH = 1;
-export const G_PERCENT = 2;
-export const G_NUMBER = 4;
-export const G_INTEGER = 8;
+// The numeric bits are math.ts's, so a grammar's types are also its math functions' accepted types.
+export const G_LENGTH = M_LENGTH;
+export const G_PERCENT = M_PERCENT;
+export const G_NUMBER = M_NUMBER;
+export const G_INTEGER = M_INTEGER;
 export const G_COLOR = 16;
-export const G_TIME = 32;
-export const G_ANGLE = 64;
+export const G_TIME = M_TIME;
+export const G_ANGLE = M_ANGLE;
 export const G_STRING = 128;
 export const G_URL = 256;
 export const G_NONNEG = 1024;
@@ -517,16 +525,27 @@ export function normalizeComponent(c: Comp, g: Grammar): string | null {
         return c.text;
       }
       if ((types & (G_LENGTH | G_PERCENT | G_NUMBER | G_INTEGER | G_TIME | G_ANGLE)) !== 0 && MATH_FUNCTIONS.has(name))
-        return c.text;
+        return mathComp(c, types);
       if ((types & G_COLOR) !== 0) {
         const color = normalizeColor(c.text);
         if (color !== null) return color;
       }
-      if (g.fns.has(name)) return GRADIENT_FUNCTIONS.has(name) ? normalizeGradient(c) : c.text;
+      if (g.fns.has(name)) {
+        if (GRADIENT_FUNCTIONS.has(name)) return normalizeGradient(c);
+        return hasMathFunction(c.text) ? simplifyMathIn(c.text) : c.text;
+      }
       return null;
     }
   }
   return null;
+}
+
+/**
+ * A math function component whose type must match `accept`: simplified and serialized
+ * (math.ts), null when invalid; one we do not parse (-webkit-calc(), anchor(), ...) as written.
+ */
+function mathComp(c: Comp, accept: number): string | null {
+  return isMathFunction(c.lower) ? serializeMath(c.text, c.lower, accept) : c.text;
 }
 
 // --- gradients ----------------------------------------------------------------------------
@@ -728,6 +747,20 @@ function normalizeFontFamily(comps: Comp[]): string | null {
   return serializeFamilyList(significant(comps));
 }
 
+/**
+ * A descriptor value as written, with its top-level strings and URLs serialized
+ * (https://drafts.csswg.org/cssom/#serialize-a-css-component-value); null when it cannot parse.
+ */
+export function serializeComponents(text: string): string | null {
+  const comps = splitComponents(text.trim());
+  if (comps === null || comps.length === 0) return null;
+  let out = "";
+  for (const c of comps) {
+    out += c.type === TK_STRING ? serializeString(c.value) : c.type === TK_URL ? serializeUrl(c.value) : c.text;
+  }
+  return out;
+}
+
 /** https://drafts.csswg.org/cssom/#serialize-a-url */
 export function serializeUrl(s: string): string {
   return "url(" + serializeString(s) + ")";
@@ -852,7 +885,8 @@ function normalizeOpacity(comps: Comp[]): string | null {
   return normalizeComponent(c, OPACITY_GRAMMAR);
 }
 
-const OPACITY_GRAMMAR = grammar("N");
+// Percentages (handled above) and math functions resolving to one (`calc(25% * 2)` → `calc(50%)`).
+const OPACITY_GRAMMAR = grammar("N P");
 const OPACITY_PROPERTIES = new Set(["opacity", "fill-opacity", "stroke-opacity", "flood-opacity", "stop-opacity"]);
 
 /** A component as CSSOM serializes it: canonical numbers and units, lowercase keywords, function arguments likewise. */
@@ -867,7 +901,8 @@ function canonicalComp(c: Comp): string {
     case TK_IDENT:
       return c.lower;
     case TK_FUNCTION: {
-      if (MATH_FUNCTIONS.has(c.lower) || c.lower === "var" || c.lower === "env" || c.lower === "attr") return c.text;
+      if (MATH_FUNCTIONS.has(c.lower)) return mathComp(c, M_ANY) ?? c.text;
+      if (c.lower === "var" || c.lower === "env" || c.lower === "attr") return c.text;
       const inner = splitComponents(c.text.slice(c.text.indexOf("(") + 1, -1));
       if (inner === null) return c.text;
       let out = "";
@@ -929,7 +964,9 @@ function normalizeTransition(comps: Comp[]): string | null {
         times.push(formatNumber(p.num) + p.lower);
       } else if (p.type === TK_FUNCTION && MATH_FUNCTIONS.has(p.lower)) {
         if (times.length === 2) return null;
-        times.push(p.text);
+        const time = mathComp(p, G_TIME);
+        if (time === null) return null;
+        times.push(time);
       } else if (p.type === TK_IDENT && EASING_KEYWORDS.has(p.lower)) {
         if (easing !== null) return null;
         easing = p.lower;
@@ -960,11 +997,11 @@ function normalizeTransition(comps: Comp[]): string | null {
   return items.join(", ");
 }
 
-/** A <length> component (0 → 0px, math functions kept); null otherwise. */
+/** A <length> component (0 → 0px, math functions simplified); null otherwise. */
 function lengthComp(c: Comp): string | null {
   if (c.type === TK_DIMENSION && LENGTH_UNITS.has(c.lower)) return formatNumber(c.num) + c.lower;
   if (c.type === TK_NUMBER && c.num === 0) return "0px";
-  if (c.type === TK_FUNCTION && MATH_FUNCTIONS.has(c.lower)) return c.text;
+  if (c.type === TK_FUNCTION && MATH_FUNCTIONS.has(c.lower)) return mathComp(c, G_LENGTH);
   return null;
 }
 
@@ -1273,7 +1310,7 @@ export function normalizeLonghandValue(name: string, value: string): string | nu
   const special = SPECIAL[name];
   if (special !== undefined) return special(comps);
   const g = grammarFor(name);
-  if (g.types === G_ANY) return verbatim(v);
+  if (g.types === G_ANY) return hasMathFunction(v) ? simplifyMathIn(v) : verbatim(v);
   return normalizeComps(comps, g);
 }
 

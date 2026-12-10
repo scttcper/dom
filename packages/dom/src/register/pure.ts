@@ -9,7 +9,7 @@
 //   unregister();
 //
 // Same defaults as @ctrl/dom/vitest-environment (packages/vitest-environment/src/index.ts): the
-// "jsdom-30" compat profile, http://localhost:3000/, timers/Date/performance on a skipping virtual
+// "jsdom" compat profile, http://localhost:3000/, timers/Date/performance on a skipping virtual
 // clock, unhandled listener exceptions re-emitted as the process's "uncaughtException" (which
 // node:test attributes to the running test), jsdom's "Not implemented" diagnostics on
 // console.error, and the DOM modules published on the global for @ctrl/dom's bridges.
@@ -17,14 +17,15 @@
 import { createRequire } from "node:module";
 import * as dom from "@ctrl/dom";
 import * as internal from "@ctrl/dom/internal";
-import type { CompatProfile, Window, WindowOptions } from "@ctrl/dom";
+import type { CompatOption, Window, WindowOptions } from "@ctrl/dom";
 
 export interface RegisterOptions extends Omit<WindowOptions, "shareStorageWith"> {
   /**
-   * APIs beyond jsdom's (@ctrl/dom window/compat.ts): "jsdom-30" (default, as under the Vitest
-   * environment), "jsdom-26" or "modern" (everything, including matchMedia and ResizeObserver).
+   * APIs beyond jsdom's (@ctrl/dom window/compat.ts): "jsdom" (default, as under the Vitest
+   * environment; "jsdom-30" is its earlier name), "jsdom-26" or "modern" (everything, including
+   * ResizeObserver).
    */
-  compat?: CompatProfile;
+  compat?: CompatOption;
   /**
    * Skip idle time (default true): timers live on a virtual clock that jumps to the next timer
    * whenever the event loop has nothing else to do. `false` keeps real-time timers. The
@@ -77,7 +78,7 @@ function reportToHost(error: unknown): void {
 export function register(options: RegisterOptions = {}): Registration {
   unregister();
   const { timeSkip: skip, testHooks, ...rest } = options;
-  const window = dom.createWindow({ ...rest, compat: rest.compat ?? "jsdom-30", url: rest.url ?? DEFAULT_URL });
+  const window = dom.createWindow({ ...rest, compat: rest.compat ?? "jsdom", url: rest.url ?? DEFAULT_URL });
   const uninstall = dom.installGlobals(window, host);
   internal.publishDomModules(host, { dom, internal });
   const clock = internal.installClock(new internal.VirtualClock({ skip: internal.resolveTimeSkip(skip) }), host);

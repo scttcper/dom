@@ -289,16 +289,25 @@ describe("compat profiles — @ctrl/dom src/window/compat.ts", () => {
     });
   });
 
-  test('compat: "jsdom-30" exposes PointerEvent (environments built on jsdom >= 27)', async () => {
-    await withEnvironment({ compat: "jsdom-30" }, (_env, global) => {
+  test('compat: "jsdom" exposes PointerEvent and matchMedia (environments built on the latest jsdom)', async () => {
+    await withEnvironment({ compat: "jsdom", width: 1200 }, (_env, global) => {
       expect(new global.PointerEvent("pointerdown", { pointerType: "touch" }).pointerType).toBe("touch");
       expect("onpointerdown" in global.document.body).toBe(true);
+      expect(global.matchMedia("(min-width: 1000px)").matches).toBe(true);
+      expect("ResizeObserver" in global).toBe(false);
     });
   });
 
-  test('compat: "modern" exposes matchMedia and the inert IDL attribute', async () => {
-    await withEnvironment({ compat: "modern", width: 1200 }, (_env, global) => {
-      expect(global.matchMedia("(min-width: 1000px)").matches).toBe(true);
+  test('compat: "jsdom-30", the jsdom profile\'s earlier name, installs the jsdom profile', async () => {
+    await withEnvironment({ compat: "jsdom-30" }, (_env, global) => {
+      expect(typeof global.PointerEvent).toBe("function");
+      expect(typeof global.matchMedia).toBe("function");
+    });
+  });
+
+  test('compat: "modern" exposes ResizeObserver and the inert IDL attribute', async () => {
+    await withEnvironment({ compat: "modern" }, (_env, global) => {
+      expect(typeof global.ResizeObserver).toBe("function");
       expect(global.document.createElement("div").inert).toBe(false);
     });
   });
@@ -318,7 +327,7 @@ describe("compat profiles — @ctrl/dom src/window/compat.ts", () => {
       expect("inert" in proto).toBe(true);
     });
     expect(descriptors()).toEqual(baseline);
-    await withEnvironment({ compat: "jsdom-30" }, (_env, global) => {
+    await withEnvironment({ compat: "jsdom" }, (_env, global) => {
       expect(global.HTMLElement.prototype).toBe(proto);
       expect("inert" in proto).toBe(false);
       expect("onpointerdown" in proto).toBe(true);
@@ -344,13 +353,13 @@ describe("compat profiles — @ctrl/dom src/window/compat.ts", () => {
 
 // jest-environment-jsdom-abstract 30 wires jsdom's virtual console with `sendTo(console,
 // { omitJSDOMErrors: true })` on jsdom 26 and `forwardTo(console)` on jsdom 27+, then adds its own
-// "jsdomError" listener, `console.error(error)`. jsdom 30's forwardTo prints `error.message` for a
+// "jsdomError" listener, `console.error(error)`. jsdom 27+'s forwardTo prints `error.message` for a
 // "not-implemented" jsdomError.
 // https://github.com/jestjs/jest/blob/v30.4.1/packages/jest-environment-jsdom-abstract/src/index.ts
-// https://github.com/jsdom/jsdom/blob/30.1.3/lib/jsdom/virtual-console.js (forwardTo)
+// https://github.com/jsdom/jsdom/blob/31.1.0/lib/jsdom/virtual-console.js (forwardTo)
 describe("jsdom 'Not implemented' diagnostics on the test file's console, as jest-environment-jsdom forwards them", () => {
-  test('compat: "jsdom-30" logs the message alone, then the Error (forwardTo, then the jsdomError listener)', async () => {
-    await withEnvironment({ compat: "jsdom-30" }, (_env, global) => {
+  test('compat: "jsdom" logs the message alone, then the Error (forwardTo, then the jsdomError listener)', async () => {
+    await withEnvironment({ compat: "jsdom" }, (_env, global) => {
       const error = vi.fn();
       global.console = { error };
       global.alert("hi");

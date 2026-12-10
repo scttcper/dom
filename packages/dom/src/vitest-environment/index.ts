@@ -17,7 +17,7 @@
 import { fileURLToPath } from "node:url";
 import { constants as vmConstants, createContext, type Context } from "node:vm";
 import type { Environment } from "vitest/runtime";
-import type { CompatProfile, WindowOptions } from "@ctrl/dom";
+import type { CompatOption, WindowOptions } from "@ctrl/dom";
 
 type Dom = typeof import("@ctrl/dom");
 type Internal = typeof import("@ctrl/dom/internal");
@@ -50,11 +50,12 @@ export interface CtrlDomEnvironmentOptions extends Omit<WindowOptions, "shareSto
    */
   timeSkip?: boolean;
   /**
-   * APIs beyond jsdom's (@ctrl/dom window/compat.ts): "jsdom-30" (default, what Vitest's jsdom
-   * environment exposes), "jsdom-26" (jest-environment-jsdom 30's) or "modern" (everything,
-   * including matchMedia, ResizeObserver and the `inert` IDL attribute).
+   * APIs beyond jsdom's (@ctrl/dom window/compat.ts): "jsdom" (default, what Vitest's jsdom
+   * environment exposes with the latest jsdom; "jsdom-30" is its earlier name), "jsdom-26"
+   * (jest-environment-jsdom 30's) or "modern" (everything, including ResizeObserver and the
+   * `inert` IDL attribute).
    */
-  compat?: CompatProfile;
+  compat?: CompatOption;
 }
 
 /** Same default URL as Vitest's jsdom and happy-dom environments. */
@@ -70,7 +71,7 @@ function ownOptions(options: Record<string, unknown> | undefined): CtrlDomEnviro
 
 function windowOptions(options: Record<string, unknown>): WindowOptions {
   const { timeSkip: _timeSkip, ...rest } = ownOptions(options);
-  return { ...rest, compat: rest.compat ?? "jsdom-30", url: rest.url ?? DEFAULT_URL };
+  return { ...rest, compat: rest.compat ?? "jsdom", url: rest.url ?? DEFAULT_URL };
 }
 
 // Host globals a fresh vm context needs (the window itself supplies the DOM).

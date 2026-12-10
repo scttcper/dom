@@ -17,7 +17,7 @@
  *   https://webidl.spec.whatwg.org/#dfn-create-operation-function step 2.1; docs/deviations.md
  *   "Window operations accept the host global"), as browsers do: the timer is scheduled on the
  *   page window and fires. The poster then calls the replayer iframe window's `scrollTo`, which the
- *   jsdom-30 compat profile reports as jsdom does ("Not implemented: Window's scrollTo() method",
+ *   jsdom compat profile reports as jsdom does ("Not implemented: Window's scrollTo() method",
  *   window/not-implemented.ts); Sentry mocks `scrollTo` only on the top window (tests/js/setup.ts),
  *   and jest-fail-on-console fails the test on that console.error.
  *

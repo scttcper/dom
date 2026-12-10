@@ -29,7 +29,13 @@ import {
   isCustomPropertyName,
 } from "./properties.ts";
 import { longhandsOf, shorthandFamily } from "./shorthands.ts";
-import { normalizeCustom, normalizeLonghandWithEntry, propNormCache, type PropNormCache } from "./values.ts";
+import {
+  normalizeCustom,
+  normalizeLonghandWithEntry,
+  propNormCache,
+  serializeComponents,
+  type PropNormCache,
+} from "./values.ts";
 import { $block, $impl, $indexed, $observed, $owner, $parentRule, $readonly, $updating, $version } from "../keys.ts";
 
 /** Parent rule interface needed here (avoids importing cssom.ts). */
@@ -245,6 +251,25 @@ export class CSSStyleDeclaration {
     if (activeObservers !== 0) this._syncBeforeObservedMutation();
     block.dirty = false;
     if (block.setValue(p, v, important, false) && block.dirty) this._changed();
+  }
+
+  /**
+   * Sets a descriptor of an at-rule's block (CSSFontFaceDescriptors and the other descriptor
+   * interfaces, defined in css/cssom.ts): stored as written, since descriptors are not properties
+   * the property tables validate. The empty string removes it.
+   */
+  _setDescriptor(name: string, value: unknown): void {
+    this._checkWritable();
+    const text = typeof value === "string" ? value : value === null ? "" : idlString(value);
+    const block = this[$block];
+    if (text.trim() === "") {
+      if (block.remove(name)) this._changed();
+      return;
+    }
+    const v = serializeComponents(text);
+    if (v === null || block.getPropertyValue(name) === v) return;
+    block.putParsed(name, v, false);
+    this._changed();
   }
 
   /** https://drafts.csswg.org/cssom/#dom-cssstyledeclaration-removeproperty */

@@ -51,7 +51,7 @@ node downstream/sentry/run.ts --files static/app/components/core/tabs/tabs.spec.
 | `jsdom` | upstream `tests/js/sentry-test/jest-environment.cjs` (`@sentry/jest-environment/jsdom` → jsdom 30, `--retain-maps-for-n-gc=0`), via `harness/env-jsdom.cjs` | stock (lockfile) |
 | `ctrl-dom` | the installed `@ctrl/dom-jest-environment` wrapped like upstream wraps jsdom (`harness/env-ctrl-dom.cjs`): `@sentry/jest-environment`'s `createEnvironment({ baseEnvironment })`, `wrapWithStructuredClone`, the same V8 flag | stock |
 | `ctrl-dom-full` | as ctrl-dom, plus `preset: "@ctrl/dom"` | ours |
-| `ctrl-dom-nohacks` | as ctrl-dom-full | ours; **experiment**: `harness/nohacks.ts` runs after upstream setup and restores our `getComputedStyle`, real `@floating-ui/react-dom` (`jest.unmock`, verified), and our `IntersectionObserver`. Upstream's `matchMedia` stub stays: the jsdom-30 profile exposes no `matchMedia` of ours |
+| `ctrl-dom-nohacks` | as ctrl-dom-full | ours; **experiment**: `harness/nohacks.ts` runs after upstream setup and restores our `getComputedStyle`, real `@floating-ui/react-dom` (`jest.unmock`, verified), and our `IntersectionObserver`. Upstream's `matchMedia` stub stays: defined unconditionally, it replaces the jsdom profile's |
 
 ### Differences from what a user would write
 
@@ -60,7 +60,7 @@ node downstream/sentry/run.ts --files static/app/components/core/tabs/tabs.spec.
 - `transformIgnorePatterns` also skips `node_modules/.ctrl-dom/`: upstream's pattern skips
   `node_modules/.pnpm/`, where a pnpm install of @ctrl/dom would land; without it SWC would
   recompile our bundles.
-- `testEnvironmentOptions`: `compat: "jsdom-30"` (Sentry's jsdom) and `dsn: false`.
+- `testEnvironmentOptions`: `compat: "jsdom"` (Sentry's environment is built on jsdom 27+) and `dsn: false`.
 - There is no adapter bridge: Sentry's `setWindowLocation()` calls jsdom's `reconfigure({url})`
   through `global.jsdom`, which `@sentry/jest-environment` copies from the environment's
   `dom.reconfigure`, as it does for jsdom.
@@ -71,7 +71,7 @@ node downstream/sentry/run.ts --files static/app/components/core/tabs/tabs.spec.
 | --- | --- | --- |
 | `window.getComputedStyle = el => el.style` | "The full jsdom CSS cascade is too slow, especially for dropdown positioning" | ctrl-dom-nohacks restores our real cascade; some tests depend on the hack (TRIAGE.md) |
 | `jest.mock('@floating-ui/react-dom')` (no geometry) | jsdom has no layout; skips Floating UI work + React updates | ctrl-dom-nohacks unmocks it |
-| `matchMedia` stub (`matches: false`) | jsdom has no matchMedia | still needed: the jsdom-30 profile exposes none |
+| `matchMedia` stub (`matches: false`) | jsdom has no matchMedia | kept: defined unconditionally, it replaces the jsdom profile's |
 | `IntersectionObserver` class | jsdom has none | unnecessary: @ctrl/dom provides an inert one |
 | `ResizeObserver = MockResizeObserver` | jsdom has none; tests drive it with `triggerResizeObservers()` | still needed as **test infrastructure** (ours never fires callbacks) |
 | `SVGElement.prototype.getTotalLength ??=`, `HTMLElement.prototype.setPointerCapture ??=` | jsdom lacks them | `??=` no-ops when present |

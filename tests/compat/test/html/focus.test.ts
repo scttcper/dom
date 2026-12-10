@@ -11,6 +11,7 @@
  *   - focus update steps:                 https://html.spec.whatwg.org/#focus-update-steps
  *   - fire a focus event:                 https://html.spec.whatwg.org/#fire-a-focus-event
  *   - focus fixup rule:                   https://html.spec.whatwg.org/#focus-fixup-rule
+ *   - has focus steps:                    https://html.spec.whatwg.org/#has-focus-steps
  *   - disabled form controls:             https://html.spec.whatwg.org/#concept-fe-disabled
  *   - activeElement:                      https://html.spec.whatwg.org/#dom-documentorshadowroot-activeelement
  *
@@ -157,7 +158,6 @@ describe("unfocusing steps — https://html.spec.whatwg.org/#unfocusing-steps", 
     a.focus();
     const log = logFocusEvents(w, a);
     a.blur();
-    // (document.hasFocus() differs by design: docs/deviations.md, "Focus: document.hasFocus()".)
     return { log, active: describeNode(w.document.activeElement) };
   });
 
@@ -213,5 +213,27 @@ describe("activeElement — https://html.spec.whatwg.org/#dom-documentorshadowro
       root.getElementById("inner").focus();
       return { doc: describeNode(w.document.activeElement), shadow: describeNode(root.activeElement) };
     },
+  );
+});
+
+describe("document.hasFocus() — https://html.spec.whatwg.org/#has-focus-steps", () => {
+  differential(
+    "a top-level document has focus before anything is focused; a nested one while its iframe is focused",
+    (w) => {
+      const d = w.document;
+      d.body.innerHTML = "<iframe></iframe><button>b</button>";
+      const frame = d.querySelector("iframe");
+      const inner = frame.contentDocument;
+      const before = [d.hasFocus(), inner.hasFocus()];
+      inner.body.innerHTML = "<button>x</button>";
+      inner.querySelector("button").focus();
+      const innerFocused = [d.hasFocus(), inner.hasFocus()];
+      d.querySelector("button").focus();
+      return { before, innerFocused, outerFocused: [d.hasFocus(), inner.hasFocus()] };
+    },
+  );
+
+  differential("a document without a browsing context never has focus", (w) =>
+    w.document.implementation.createHTMLDocument("").hasFocus(),
   );
 });

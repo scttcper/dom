@@ -10,6 +10,7 @@
 // (@asamuzakjp/css-color), which is what Sentry's / most suites' expectations were written on.
 
 import { COMP_SPACE, type Comp, formatNumber, splitComponents } from "./values.ts";
+import { resolveMathArgs } from "./math.ts";
 import {
   TK_COMMA,
   TK_DELIM,
@@ -358,6 +359,12 @@ function hwbToRgb(h: number, w: number, b: number): [number, number, number] {
  * if invalid.
  */
 export function parseColorFunction(name: string, inner: string): RGBA | null {
+  // Math functions in the channels resolve to their values (`calc(255 / 2)` → 127.5).
+  if (inner.indexOf("(") !== -1) {
+    const resolved = resolveMathArgs(inner);
+    if (resolved === null) return null;
+    inner = resolved;
+  }
   const args = splitArgs(inner);
   if (args === null) return null;
   if (args.length !== 3 && args.length !== 4) return null;

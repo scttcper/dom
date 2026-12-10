@@ -65,6 +65,7 @@ export {
   hiddenGlobals,
   resolveCompat,
   type CompatEntry,
+  type CompatOption,
   type CompatProfile,
 } from "./window/compat.ts";
 export { trackGlobalTimers } from "./window/timers.ts";
