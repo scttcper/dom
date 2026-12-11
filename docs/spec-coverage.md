@@ -313,7 +313,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [deactivate-an-event-handler](https://html.spec.whatwg.org/#deactivate-an-event-handler) | `dom/events/handlers.ts` | `compat/leaks/dom.test.ts` |
 | [default-button](https://html.spec.whatwg.org/#default-button) | `dom/html/forms/form-submission.ts` | `compat/forms/form-algorithms.test.ts` |
 | [design-mode-enabled](https://html.spec.whatwg.org/#design-mode-enabled) | `dom/html/shared.ts` | `dom/html/global-attributes-focus.test.ts` |
-| [details-name-group](https://html.spec.whatwg.org/#details-name-group) | `dom/html/interactive.ts` | `dom/html/dialog-popover-details.test.ts` |
+| [details-name-group](https://html.spec.whatwg.org/#details-name-group) | `dom/html/interactive.ts` | `dom/html/dialog-popover-details.test.ts`, `compat/html/details.test.ts` |
 | [determine-dimensions](https://html.spec.whatwg.org/#determine-dimensions) | `dom/html/elements.ts` | `compat/html/elements.test.ts` |
 | [determine-if-a-command-is-valid](https://html.spec.whatwg.org/#determine-if-a-command-is-valid) | `dom/html/invokers.ts` | `dom/html/invokers-toggle.test.ts` |
 | [determining-the-origin](https://html.spec.whatwg.org/#determining-the-origin) | `dom/window/origin.ts` | `dom/window/window-apis.test.ts` |
@@ -585,7 +585,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [end-tag-open-state](https://html.spec.whatwg.org/#end-tag-open-state) | `dom/parser/tokenizer.ts` | **untested** |
 | [enqueue-a-custom-element-callback-reaction](https://html.spec.whatwg.org/#enqueue-a-custom-element-callback-reaction) | `dom/html/custom-elements.ts`, `dom/html/forms/face.ts` | `compat/html/custom-elements.test.ts` |
 | [enqueue-an-element-on-the-appropriate-element-queue](https://html.spec.whatwg.org/#enqueue-an-element-on-the-appropriate-element-queue) | `dom/html/custom-elements.ts` | `compat/html/custom-element-reactions.test.ts` |
-| [ensure-details-exclusivity-by-closing-the-given-element-if-needed](https://html.spec.whatwg.org/#ensure-details-exclusivity-by-closing-the-given-element-if-needed) | `dom/html/interactive.ts` | `dom/html/wpt-details.test.ts` |
+| [ensure-details-exclusivity-by-closing-the-given-element-if-needed](https://html.spec.whatwg.org/#ensure-details-exclusivity-by-closing-the-given-element-if-needed) | `dom/html/interactive.ts` | `dom/html/wpt-details.test.ts`, `compat/html/details.test.ts` |
 | [escapingString](https://html.spec.whatwg.org/#escapingString) | `dom/serializer/index.ts` | `dom/serializer/serializer.test.ts` |
 | [establish-a-close-watcher](https://html.spec.whatwg.org/#establish-a-close-watcher) | `dom/html/top-layer.ts` | `dom/html/invokers-toggle.test.ts` |
 | [event-handler-attributes](https://html.spec.whatwg.org/#event-handler-attributes) | `dom/events/handlers.ts` | `dom/events/handlers.test.ts`, `dom/events/wpt-events.test.ts` |
@@ -852,9 +852,9 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [the-datatransfer-interface](https://html.spec.whatwg.org/#the-datatransfer-interface) | `dom/events/DataTransfer.ts` | `dom/events/DataTransfer.test.ts` |
 | [the-datatransferitem-interface](https://html.spec.whatwg.org/#the-datatransferitem-interface) | `dom/events/DataTransfer.ts` | `dom/events/DataTransfer.test.ts` |
 | [the-datatransferitemlist-interface](https://html.spec.whatwg.org/#the-datatransferitemlist-interface) | `dom/events/DataTransfer.ts` | `dom/events/DataTransfer.test.ts` |
-| [the-details-element](https://html.spec.whatwg.org/#the-details-element) | `dom/html/interactive.ts` | `dom/html/dialog-popover-details.test.ts`, `dom/html/elements.test.ts`, `dom/html/wpt-details.test.ts`, `dom/jest-dom/to-be-visible-impl.test.ts`; WPT: `html/semantics/interactive-elements/the-details-element/details-name-exclusivity-fragment-insertion.html` |
-| [the-details-element:concept-element-attributes-change-ext](https://html.spec.whatwg.org/#the-details-element:concept-element-attributes-change-ext) | `dom/html/interactive.ts` | `dom/html/invokers-toggle.test.ts` |
-| [the-details-element:html-element-insertion-steps](https://html.spec.whatwg.org/#the-details-element:html-element-insertion-steps) | `dom/html/interactive.ts` | `dom/html/invokers-toggle.test.ts` |
+| [the-details-element](https://html.spec.whatwg.org/#the-details-element) | `dom/html/interactive.ts` | `dom/html/dialog-popover-details.test.ts`, `dom/html/elements.test.ts`, `dom/html/wpt-details.test.ts`, `dom/jest-dom/to-be-visible-impl.test.ts` +1; WPT: `html/semantics/interactive-elements/the-details-element/details-name-exclusivity-fragment-insertion.html` |
+| [the-details-element:concept-element-attributes-change-ext](https://html.spec.whatwg.org/#the-details-element:concept-element-attributes-change-ext) | `dom/html/interactive.ts` | `dom/html/invokers-toggle.test.ts`, `compat/html/details.test.ts` |
+| [the-details-element:html-element-insertion-steps](https://html.spec.whatwg.org/#the-details-element:html-element-insertion-steps) | `dom/html/interactive.ts` | `dom/html/invokers-toggle.test.ts`, `compat/html/details.test.ts` |
 | [the-dialog-element](https://html.spec.whatwg.org/#the-dialog-element) | `dom/html/interactive.ts` | `dom/html/dialog-popover-details.test.ts`, `dom/html/elements.test.ts`, `dom/html/wpt-dialog.test.ts`, `dom/user-event/wpt/wpt-html-interaction.test.ts`; WPT: `html/semantics/interactive-elements/the-dialog-element/dialog-close-event-async.html`, `html/semantics/interactive-elements/the-dialog-element/dialog-close-event.html` +6 |
 | [the-dialog-element:command-steps](https://html.spec.whatwg.org/#the-dialog-element:command-steps) | `dom/html/interactive.ts`, `dom/html/invokers.ts` | `dom/html/invokers-toggle.test.ts` |
 | [the-dialog-element:concept-element-attributes-change-ext](https://html.spec.whatwg.org/#the-dialog-element:concept-element-attributes-change-ext) | `dom/html/interactive.ts` | `dom/html/invokers-toggle.test.ts` |
@@ -921,7 +921,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [the-storageevent-interface](https://html.spec.whatwg.org/#the-storageevent-interface) | `dom/events/events.ts` | `dom/window/storage.test.ts`, `dom/window/wpt-webstorage.test.ts` |
 | [the-style-element](https://html.spec.whatwg.org/#the-style-element) | `dom/html/resources.ts` | `compat/html/elements.test.ts` |
 | [the-submitevent-interface](https://html.spec.whatwg.org/#the-submitevent-interface) | `dom/events/events.ts` | **untested** |
-| [the-summary-element:activation-behaviour](https://html.spec.whatwg.org/#the-summary-element:activation-behaviour) | `dom/html/interactive.ts` | `compat/html/activation.test.ts` |
+| [the-summary-element:activation-behaviour](https://html.spec.whatwg.org/#the-summary-element:activation-behaviour) | `dom/html/interactive.ts` | `compat/html/activation.test.ts`, `compat/html/details.test.ts` |
 | [the-template-element](https://html.spec.whatwg.org/#the-template-element) | `dom/html/template.ts` | `dom/html/elements.test.ts`, `dom/html/template.test.ts` |
 | [the-template-element:concept-node-adopt-ext](https://html.spec.whatwg.org/#the-template-element:concept-node-adopt-ext) | `dom/html/template.ts` | `dom/html/template.test.ts` |
 | [the-template-element:concept-node-clone-ext](https://html.spec.whatwg.org/#the-template-element:concept-node-clone-ext) | `dom/html/template.ts` | `dom/html/template.test.ts` |
