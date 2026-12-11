@@ -88,8 +88,14 @@ Pass to `ctrlDom({ ... })` in Vitest, `testEnvironmentOptions` in Jest, or `regi
 | `compat` | `"jsdom"` (Vitest), `"jsdom-26"` (Jest) | Global API surface (`"jsdom-26"`, `"jsdom"` for the latest jsdom, or `"modern"`) |
 | `layout` | off | `"lite"` enables an approximate box model ([docs/layout.md](https://github.com/scttcper/dom/blob/main/docs/layout.md)) |
 | `testingLibrary` (Vitest) | `true` | Alias `@testing-library/*` to `@ctrl/dom` |
+| `jsxRuntime` (Vitest) | `true` | Bypass Vitest's CommonJS proxy for React, its JSX runtimes, `react-dom`, and `react-dom/client` |
 | `sharedWorkers` (Vitest) | `false` | Reuse workers across files with window/module resets |
 | `debug` (Vitest) | off | `"aria"` or `"compact"` ([docs/agent-debugging.md](https://github.com/scttcper/dom/blob/main/docs/agent-debugging.md)) |
+
+To spy on the `createRoot` call made by `render()`, use `import ReactDOMClient from "react-dom/client"`
+and `vi.spyOn(ReactDOMClient, "createRoot")`. The default import is the same object that `render()`
+gets from `require("react-dom/client")`. With `jsxRuntime` enabled, a namespace import
+(`import * as ReactDOMClient`) holds its own copy of `createRoot`.
 
 ### Shared workers
 

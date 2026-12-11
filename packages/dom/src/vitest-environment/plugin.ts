@@ -66,10 +66,9 @@ const JSX_RUNTIMES: Record<string, string> = {
 };
 /**
  * CommonJS React entries loaded through an inlined wrapper to skip Node's cjs-module-lexer and
- * Vitest's CJS-interop Proxy (module-evaluator `shouldInterop`). Unlike an external ESM copy, an
- * inlined module's `__vite_ssr_exports__` is a plain object whose copied descriptors stay writable
- * and configurable, so `vi.spyOn(React, "useState")` still works on both namespace and default
- * imports while `React.use*` calls become direct property loads.
+ * Vitest's CJS-interop Proxy (module-evaluator `shouldInterop`). Named and namespace imports
+ * read copied properties on `__vite_ssr_exports__`. The default import is the original
+ * `module.exports`, so a spy on that object also sees calls from CommonJS consumers.
  */
 const UNPROXIED_CJS = new Set(["react", "react-dom", "react-dom/client"]);
 const CJS_WRAP_QUERY = "?ctrl-dom-cjs";
