@@ -310,6 +310,8 @@ function forLabelsIndex(doc: Document): ElementIndex {
   return map;
 }
 
+const NO_LABELS: readonly NodeImpl[] = Object.freeze([]);
+
 /**
  * Label elements whose labeled control is `el`, in tree order. https://html.spec.whatwg.org/#dom-lfe-labels
  *
@@ -317,9 +319,9 @@ function forLabelsIndex(doc: Document): ElementIndex {
  * first labelable descendant is `el`. The ancestors are O(depth) and the document lazily indexes
  * its connected labels by `for` on first lookup, so only a detached control with an ID walks its tree.
  */
-export function labelsFor(el: NodeImpl): NodeImpl[] {
-  const out: NodeImpl[] = [];
+export function labelsFor(el: NodeImpl): readonly NodeImpl[] {
   if (el.id !== "" && (el.flags & F_CONNECTED) === 0) {
+    const out: NodeImpl[] = [];
     const root = treeRoot(el);
     for (
       let n = root.type === ELEMENT_NODE ? root : nextElementInTree(root, root);
@@ -330,16 +332,23 @@ export function labelsFor(el: NodeImpl): NodeImpl[] {
     }
     return out;
   }
-  for (let p = el.parent; p !== null; p = p.parent)
-    if (p.tag === T.label && attr(p, "for") === null && labeledControl(p) === el) out.unshift(p);
+  // Most controls have no label (buttons) or just one. Avoid growing an array for either case.
+  let out: NodeImpl[] | undefined;
+  for (let p = el.parent; p !== null; p = p.parent) {
+    if (p.tag !== T.label || attr(p, "for") !== null || labeledControl(p) !== el) continue;
+    if (out === undefined) out = [p];
+    else out.unshift(p);
+  }
   const named = el.id === "" ? undefined : forLabelsIndex(el.doc).get(el.id);
-  if (named === undefined) return out;
+  if (named === undefined) return out ?? NO_LABELS;
   // labeledControl resolves `for` in the label's own tree, so a match shares el's tree.
   if (Array.isArray(named)) {
+    out ??= [];
     for (const label of named) if (labeledControl(label) === el) out.push(label);
   } else if (labeledControl(named) === el) {
+    if (out === undefined) return [named];
     out.push(named);
-  }
+  } else return out ?? NO_LABELS;
   if (out.length > 1) out.sort(compareTreeOrder);
   return out;
 }

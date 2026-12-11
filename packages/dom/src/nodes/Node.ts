@@ -42,6 +42,7 @@ import {
 } from "./traverse.ts";
 import { preInsert, preRemove, replace, replaceAll } from "./tree.ts";
 import { cloneNode, isEqualNode } from "./clone.ts";
+import type { HTMLCollection } from "../collections/HTMLCollection.ts";
 import { NodeList } from "../collections/NodeList.ts";
 import type { GetRootNodeOptions } from "../webidl.ts";
 import type { Event } from "../events/Event.ts";
@@ -52,7 +53,7 @@ import { nodeGetTheParent } from "../events/dispatch.ts";
 import { inspectNode } from "./inspect.ts";
 import { argumentsRequired, exposeConstants } from "../webidl-runtime.ts";
 import { XML_NS, XMLNS_NS } from "./constants.ts";
-import { $childNodes, $impl, $owner, $record } from "../keys.ts";
+import { $children, $childNodes, $impl, $owner, $record } from "../keys.ts";
 import { F_STYLE_DIRTY } from "./constants.ts";
 import { changeAttribute, syncStyleAttribute } from "./attributes.ts";
 import type { AttrRecord } from "./NodeImpl.ts";
@@ -99,6 +100,7 @@ export abstract class Node extends EventTarget {
   declare [$impl]: NodeImpl;
   /** The live childNodes list, added on first access (see Element's lazily added fields). */
   declare [$childNodes]?: NodeList | null;
+  declare [$children]?: HTMLCollection | null;
 
   /** @internal Wrappers are created by the document/parser, never directly by users. */
   constructor(type: number, doc: Document | null) {

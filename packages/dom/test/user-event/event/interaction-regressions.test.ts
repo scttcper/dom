@@ -12,6 +12,7 @@ import type {
   EventTarget,
   HTMLInputElement,
   HTMLLabelElement,
+  HTMLTextAreaElement,
   MouseEvent,
 } from '../../../src/user-event/dom-types.ts'
 import {
@@ -40,6 +41,47 @@ describe('The cut action — https://w3c.github.io/clipboard-apis/#the-cut-actio
     await user.cut()
 
     expect(input.value).toBe('foo  baz')
+  })
+})
+
+describe('Line endings in user edits — https://infra.spec.whatwg.org/#normalize-newlines', () => {
+  test('textarea paste, replacement and deletion preserve LF and selection', async () => {
+    document.body.innerHTML = '<textarea></textarea>'
+    const area = document.querySelector<HTMLTextAreaElement>('textarea')!
+    area.textContent = 'one\r\ntwo'
+    area.focus()
+    area.setSelectionRange(4, 7)
+    await user.paste('a\r\nb\rc')
+    expect(area.value).toBe('one\na\nb\nc')
+    area.setSelectionRange(5, 6)
+    await user.keyboard('X{Backspace}')
+    expect(area.value).toBe('one\nab\nc')
+    expect(area.selectionStart).toBe(5)
+  })
+
+  test('a subsequent keystroke still strips newlines from the raw input value', async () => {
+    document.body.innerHTML = '<input type="search">'
+    const input = document.querySelector<HTMLInputElement>('input')!
+    input.value = 'a'
+    input.focus()
+    await user.paste('b\r\nc')
+    expect(input.value).toBe('abc')
+    await user.keyboard('d')
+    expect(input.value).toBe('abcd')
+  })
+
+  test('normalizes text supplied by an overridden textarea value getter', async () => {
+    document.body.innerHTML = '<textarea></textarea>'
+    const area = document.querySelector<HTMLTextAreaElement>('textarea')!
+    area.value = 'abc'
+    area.focus()
+    Object.defineProperty(area, 'value', {
+      configurable: true,
+      get: () => 'a\rb',
+    })
+    await user.keyboard('x')
+    Reflect.deleteProperty(area, 'value')
+    expect(area.value).toBe('a\nbx')
   })
 })
 

@@ -80,6 +80,33 @@ describe('getTabDestination — https://html.spec.whatwg.org/#sequential-focus-n
     },
   )
 
+  test('document-order radio groups track live selection, reset and regrouping', () => {
+    document.body.innerHTML = `
+      <form><input type="radio" name="plan" checked><input type="radio" name="plan"></form>
+      <form><input type="radio" name="plan" checked></form>
+    `
+    const [first, second, last] = document.querySelectorAll('input')
+    const check = () => {
+      for (const el of [document.body, first, second, last]) {
+        for (const shift of [false, true]) {
+          expect(getTabDestination(el as never, shift)).toBe(
+            upstream(el, shift),
+          )
+        }
+      }
+    }
+    check()
+    last.checked = false
+    second.checked = true
+    check()
+    second.checked = false
+    check()
+    first.form!.reset()
+    check()
+    first.name = 'other'
+    check()
+  })
+
   test('checks visibility on ancestors and honors a replacement getComputedStyle', () => {
     document.body.innerHTML = `
       <div style="visibility: hidden"><button style="visibility: visible">Hidden</button></div>

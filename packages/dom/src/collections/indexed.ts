@@ -6,9 +6,8 @@
 // `Proxy` costs ~100 ns per `list[i]` read. Instead each such class gets plain accessor
 // properties `0..n-1` on its PROTOTYPE that call the class's item function; the bound grows
 // on demand. Measured (Node 26, 50 items): Proxy ~97 ns/read, prototype getter ~45 ns/read,
-// own data property ~1-9 ns/read. Collections that CAN be maintained eagerly (`childNodes`,
-// `children`, static NodeLists) store own data properties instead and never hit these getters
-// for in-range indices.
+// own data property ~1-9 ns/read. `childNodes` and static NodeLists store own data properties.
+// `children` uses these getters over a parent-local array.
 //
 // Deviation: `i in list` is true for every installed index, not only i < length.
 

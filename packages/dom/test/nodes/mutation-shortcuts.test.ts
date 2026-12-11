@@ -168,6 +168,41 @@ describe("ParentNode.append with several nodes — https://dom.spec.whatwg.org/#
   });
 });
 
+describe("document base URL — https://html.spec.whatwg.org/#document-base-url", () => {
+  differential("links follow the first base in an adopted subtree and subsequent href changes", (w) => {
+    const d = w.document;
+    const link = d.body.appendChild(d.createElement("a"));
+    link.href = "guide";
+    const values = [link.href];
+    const other = d.implementation.createHTMLDocument();
+    const box = other.createElement("div");
+    box.innerHTML = '<base><base href="https://example.org/two/">';
+    d.body.prepend(box);
+    values.push(link.href);
+    box.firstChild.href = "https://example.org/one/";
+    values.push(link.href);
+    box.firstChild.removeAttribute("href");
+    values.push(link.href);
+    box.remove();
+    values.push(link.href);
+    return values;
+  });
+
+  test("relative links track history updates before a base is parsed and after its removal", () => {
+    const w = createTestWindow({ url: "https://example.org/start/" }) as AnyWindow;
+    const d = w.document;
+    const link = d.createElement("a");
+    link.href = "guide";
+    expect(link.href).toBe("https://example.org/start/guide");
+    w.history.replaceState(null, "", "/moved/");
+    expect(link.href).toBe("https://example.org/moved/guide");
+    d.head.innerHTML = '<base href="../assets/">';
+    expect(link.href).toBe("https://example.org/assets/guide");
+    d.head.replaceChildren();
+    expect(link.href).toBe("https://example.org/moved/guide");
+  });
+});
+
 describe("connected steps run against the document as it is — https://dom.spec.whatwg.org/#concept-node-insert", () => {
   // Step 7.7 runs each node's insertion steps with the earlier nodes already in the document, and
   // document.baseURI (https://html.spec.whatwg.org/#document-base-url) is cached by document version.

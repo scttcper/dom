@@ -124,21 +124,15 @@ function collectLabelled(
   if (match(labelsValue.join(" "), node)) {
     labelledElements.push(node);
   }
-  if (labelsValue.length > 1) {
-    labelsValue.forEach((labelValue, index) => {
-      if (match(labelValue, node)) {
-        labelledElements.push(node);
-      }
-
+  // A callback capturing these locals allocates a closure context even on the single-label path.
+  if (labelsValue.length < 2) return;
+  for (let index = 0; index < labelsValue.length; index++) {
+    if (match(labelsValue[index], node)) labelledElements.push(node);
+    if (labelsValue.length > 2) {
       const labelsFiltered = [...labelsValue];
       labelsFiltered.splice(index, 1);
-
-      if (labelsFiltered.length > 1) {
-        if (match(labelsFiltered.join(" "), node)) {
-          labelledElements.push(node);
-        }
-      }
-    });
+      if (match(labelsFiltered.join(" "), node)) labelledElements.push(node);
+    }
   }
 }
 

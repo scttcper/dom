@@ -3,7 +3,7 @@
  *
  * Both are inherited, so css/cascade.ts answers them by walking up from the element, and remembers
  * on each node of the walk that it and its ancestors were found `visible` / `auto` at the
- * document's current version and style version (NodeCache.fastVis*, fastPe*). The memo is only
+ * document's current version and style version (NodeCache.queryFlags). The memo is only
  * right while every change that can alter either property moves one of those two versions. Each
  * case here primes the memo, makes one such change, and expects the fast path to give what a
  * computed style declaration gives.

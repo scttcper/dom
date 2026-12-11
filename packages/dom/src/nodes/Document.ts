@@ -197,7 +197,8 @@ export class Document extends Node {
   declare [$baseOverride]: string | null;
   /** Cached document base URL, valid while `[$baseVersion] === [$version]` and `[$baseFor] === [$url]`. */
   declare [$baseURL]: string;
-  declare [$baseVersion]: number;
+  /** Null until the first HTML base element is created here or adopted into this document. */
+  declare [$baseVersion]: number | null;
   declare [$baseFor]: string;
 
   constructor() {
@@ -248,7 +249,7 @@ export class Document extends Node {
     defineHidden(this, $aboutBase, null);
     defineHidden(this, $baseOverride, null);
     defineHidden(this, $baseURL, "");
-    defineHidden(this, $baseVersion, -1);
+    defineHidden(this, $baseVersion, null);
     defineHidden(this, $baseFor, "");
   }
 
@@ -332,10 +333,11 @@ export class Document extends Node {
   }
 
   /**
-   * https://html.spec.whatwg.org/#document-base-url — version-stamped, so repeated reads (every
-   * `a.href`) cost one compare between mutations.
+   * https://html.spec.whatwg.org/#document-base-url — without a base element, a mutation
+   * between URL reads (e.g. decorating links) cannot change which base to use.
    */
   override get baseURI(): string {
+    if (this[$baseVersion] === null) return this[$baseOverride] ?? fallbackBaseURL(this);
     if (this[$baseVersion] === this[$version] && this[$baseFor] === this[$url]) return this[$baseURL];
     const url = documentBaseURL(this);
     this[$baseURL] = url;
@@ -735,12 +737,15 @@ function indexIdsIn(root: NodeImpl, map: ElementIndex): number {
   return count;
 }
 
+/** https://html.spec.whatwg.org/#fallback-base-url */
+function fallbackBaseURL(doc: Document): string {
+  const url = doc[$url];
+  return doc[$aboutBase] !== null && (url === "about:blank" || url === "about:srcdoc") ? doc[$aboutBase] : url;
+}
+
 /** https://html.spec.whatwg.org/#document-base-url */
 function documentBaseURL(doc: Document): string {
-  // https://html.spec.whatwg.org/#fallback-base-url
-  const url = doc[$url];
-  const fallback =
-    doc[$aboutBase] !== null && (url === "about:blank" || url === "about:srcdoc") ? doc[$aboutBase] : url;
+  const fallback = fallbackBaseURL(doc);
   const root = doc[$impl];
   // Step 1: the frozen base URL of the first base element with an href attribute, in tree order.
   for (let n = nextElementInTree(root, root); n !== null; n = nextElementInTree(n, root)) {

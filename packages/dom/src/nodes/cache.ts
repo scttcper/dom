@@ -1,5 +1,11 @@
 import type { NodeImpl } from "./NodeImpl.ts";
 
+// Independent facts about an element and its ancestors at the current query versions.
+export const Q_VISIBLE = 1 << 0;
+export const Q_POINTER_AUTO = 1 << 1;
+export const Q_CHAIN_CHECKED = 1 << 2;
+export const Q_CHAIN_HIDDEN = 1 << 3;
+
 /**
  * Lazily created per-node cache hung on `NodeImpl.cache`. One class with every field
  * declared up front keeps the slot monomorphic. Subsystems add their fields HERE (in the
@@ -17,11 +23,6 @@ export class NodeCache {
   declare roleVersion: number;
   /** Testing Library's implicit role (aria/src/role.ts implicitRole), "" for none. */
   declare role: string;
-  /** `Document._version` at which `name` was computed. */
-  declare nameVersion: number;
-  /** Accessible name. */
-  declare name: string;
-
   // --- css (computed style) ---
   /** `Document._version` less its benign bumps (css/style-deps.ts) at which `style` was computed. */
   declare styleVersion: number;
@@ -31,40 +32,36 @@ export class NodeCache {
   declare style: object | null;
   /** The live `getComputedStyle()` declaration for the element (src/css/computed.ts); never stale. */
   declare computedStyle: object | null;
-  /** `Document._version` / `_styleVersion` at which `el` and all ancestors were proven `visibility: visible`. */
-  declare fastVisVersion: number;
-  declare fastVisStyleVersion: number;
-  /** `Document._version` / `_styleVersion` at which `el` and all ancestors were proven `pointer-events: auto`. */
-  declare fastPeVersion: number;
-  declare fastPeStyleVersion: number;
 
-  // --- @ctrl/dom/aria (appended by the aria agent) ---
-  /** `Document._styleVersion` at which `name` was computed (paired with `nameVersion`). */
-  declare ariaNameStyleVersion: number;
-  /** `Document._version` at which `ariaHiddenBits` was computed. */
-  declare ariaHiddenVersion: number;
-  /** `Document._styleVersion` at which `ariaHiddenBits` was computed. */
-  declare ariaHiddenStyleVersion: number;
-  /** Accessibility-tree exclusion bits owned by packages/aria/src/hidden.ts. */
-  declare ariaHiddenBits: number;
+  // ARIA names, subtree exclusion and inherited CSS defaults depend on both versions.
+  // Keep computed styles separate: they can survive benign mutations.
+  declare private queryVersion: number;
+  declare private queryStyleVersion: number;
+  declare queryFlags: number;
+  /** A cached accessible name can be empty. Only null is a miss. */
+  declare name: string | null;
 
   constructor() {
     this.roleVersion = -1;
     this.role = "";
-    this.nameVersion = -1;
-    this.name = "";
     this.styleVersion = -1;
     this.styleSheetVersion = -1;
     this.style = null;
     this.computedStyle = null;
-    this.fastVisVersion = -1;
-    this.fastVisStyleVersion = -1;
-    this.fastPeVersion = -1;
-    this.fastPeStyleVersion = -1;
-    this.ariaNameStyleVersion = -1;
-    this.ariaHiddenVersion = -1;
-    this.ariaHiddenStyleVersion = -1;
-    this.ariaHiddenBits = 0;
+    this.queryVersion = -1;
+    this.queryStyleVersion = -1;
+    this.queryFlags = 0;
+    this.name = null;
+  }
+
+  forQuery(version: number, styleVersion: number): this {
+    if (this.queryVersion !== version || this.queryStyleVersion !== styleVersion) {
+      this.queryVersion = version;
+      this.queryStyleVersion = styleVersion;
+      this.queryFlags = 0;
+      this.name = null;
+    }
+    return this;
   }
 }
 

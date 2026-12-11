@@ -18,16 +18,59 @@ import {
   superClassRoles,
   getRoles,
 } from "@ctrl/dom/aria";
-import { labelMapForTree, labelsOf, tlRoleMatches, tlRole } from "@ctrl/dom/aria/internal";
+import { directAriaLabelMayMatch, labelMapForTree, labelsOf, tlRoleMatches, tlRole } from "@ctrl/dom/aria/internal";
 import { createWindow, type Element } from "@ctrl/dom";
 import { makeDocument } from "./helpers.ts";
-import { $impl } from "@ctrl/dom/internal";
+import { $impl, computedVisibility, pointerEvents } from "@ctrl/dom/internal";
 
 const { document, renderIntoDocument } = makeDocument();
 const $ = (sel: string) => document.querySelector(sel) as Element;
 const impl = (el: Element) => (el as unknown as { [$impl]: never })[$impl];
 
 describe("name cache invalidation — https://w3c.github.io/accname/#computation-steps", () => {
+  test("reading one query result after a CSSOM or DOM change cannot revive the others", () => {
+    renderIntoDocument("<style>.other { visibility: hidden; pointer-events: none }</style><button>Save</button>");
+    const button = $("button");
+    const node = impl(button);
+    const { sheet } = $("style") as unknown as HTMLStyleElement;
+    expect(computeAccessibleName(button)).toBe("Save");
+    expect(isInaccessible(button)).toBe(false);
+    expect(pointerEvents(node)).toBe("auto");
+
+    sheet!.insertRule("button { display: none; pointer-events: none }", 0);
+    expect(computedVisibility(node)).toBe("visible");
+    expect(pointerEvents(node)).toBe("none");
+    expect(isInaccessible(button)).toBe(true);
+    expect(computeAccessibleName(button)).toBe("");
+
+    sheet!.deleteRule(0);
+    expect(pointerEvents(node)).toBe("auto");
+    expect(computeAccessibleName(button)).toBe("Save");
+    expect(isInaccessible(button)).toBe(false);
+
+    button.className = "other";
+    expect(computeAccessibleName(button)).toBe("");
+    expect(computedVisibility(node)).toBe("hidden");
+    expect(pointerEvents(node)).toBe("none");
+  });
+
+  test("the aria-label precheck respects qualified names, namespaces and reference precedence", () => {
+    renderIntoDocument('<span id="ref">Save</span><button>Save</button>');
+    const button = $("button");
+    const mayMatch = () => directAriaLabelMayMatch(impl(button), "Save");
+    button.setAttributeNS("urn:x", "aria-label", "Ignore");
+    expect(mayMatch()).toBeNull();
+    button.setAttributeNS(null, "aria-label", "Cancel");
+    button.setAttributeNS("urn:x", "x:aria-labelledby", "ref");
+    expect(mayMatch()).toBe(false);
+    button.setAttribute("aria-labelledby", "ref");
+    expect(mayMatch()).toBeNull();
+    expect(computeAccessibleName(button)).toBe("Save");
+    button.removeAttributeNS(null, "aria-label");
+    button.setAttributeNS(null, "aria-label", "Cancel");
+    expect(mayMatch()).toBeNull();
+  });
+
   test("a text change in a label recomputes the labelled control's name", () => {
     renderIntoDocument('<label for="i">Old</label><input id="i">');
     expect(computeAccessibleName($("#i"))).toBe("Old");

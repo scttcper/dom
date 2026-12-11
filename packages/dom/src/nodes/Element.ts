@@ -50,9 +50,9 @@ import { setAssignedSlotLookup } from "../events/dispatch.ts";
 import type { CSSStyleDeclaration } from "../css/CSSStyleDeclaration.ts";
 import type { ShadowRootInit } from "../webidl.ts";
 import {
+  $baseVersion,
   $tableCollapseTagSeen,
   $attributes,
-  $children,
   $classList,
   $dataset,
   $declarative,
@@ -79,12 +79,8 @@ function checkActivePointer(pointerId: number): void {
 }
 
 export class Element extends Node {
-  // Lazily created public API objects. Declared in the constructor so every Element
-  // wrapper starts with the same field layout.
-  // Rarely used per-element objects are own properties added on first use, never initialized in
-  // the constructor: an initialized-to-null field costs every element a slot (8 B each, 48 B for
-  // these six) while most elements never touch them. Reads treat "absent" like null.
-  declare [$children]?: HTMLCollection | null;
+  // Add rarely used objects on first use. Initializing each to null would cost every
+  // element a slot (8 B each). Reads treat absent fields like null.
   declare [$shadowRoot]?: ShadowRoot | null;
   /** Inline style declaration (src/css owns the class); null until `style` is read. */
   declare [$style]?: CSSStyleDeclaration | null;
@@ -103,6 +99,7 @@ export class Element extends Node {
       if (doc[$isHTML]) impl.flags |= F_HTML;
       const tag = consumePendingTag(localName);
       impl.tag = tag;
+      if (tag === T.base) doc[$baseVersion] = -1;
       if (TABLE_COLLAPSE[tag] === 1) doc[$tableCollapseTagSeen] = true;
       if (tag === 0 && isPotentialCustomElementName(localName)) impl.flags |= F_CUSTOM;
     }

@@ -7,7 +7,7 @@
 // Implemented once here and copied onto each including prototype with `install*`.
 // TypeScript sees them through interface merging (`export interface Element extends ParentNode {}`).
 
-import { DOCUMENT_FRAGMENT_NODE, DOCUMENT_NODE, ELEMENT_NODE } from "./constants.ts";
+import { DOCUMENT_FRAGMENT_NODE, DOCUMENT_NODE, ELEMENT_NODE, F_CHILD_ELEMENTS } from "./constants.ts";
 import type { Document } from "./Document.ts";
 import type { Element } from "./Element.ts";
 import type { Node } from "./Node.ts";
@@ -23,7 +23,7 @@ import { move, preInsert, remove, replace, replaceAll, ensureReplaceAllValidity,
 import { querySelector, querySelectorAll } from "../selectors/index.ts";
 import { HTMLCollection } from "../collections/HTMLCollection.ts";
 import type { NodeList } from "../collections/NodeList.ts";
-import { $children, $impl } from "../keys.ts";
+import { $children, $coll, $impl } from "../keys.ts";
 import { argumentsRequired } from "../webidl-runtime.ts";
 
 export interface ParentNode {
@@ -111,7 +111,7 @@ function wrap(n: NodeImpl | null): Element | null {
 
 const parentNode = {
   get children(): HTMLCollection {
-    const self = this as unknown as Node & { [$children]: HTMLCollection | null };
+    const self = this as unknown as Node;
     return (self[$children] ??= HTMLCollection._childrenOf(self[$impl]));
   },
   get firstElementChild(): Element | null {
@@ -121,8 +121,11 @@ const parentNode = {
     return wrap(lastElementChild((this as unknown as Node)[$impl]));
   },
   get childElementCount(): number {
+    const self = this as unknown as Node;
+    const root = self[$impl];
+    if ((root.flags & F_CHILD_ELEMENTS) !== 0) return self[$children]![$coll].children!.length;
     let count = 0;
-    for (let c = (this as unknown as Node)[$impl].first; c !== null; c = c.next) if (c.type === ELEMENT_NODE) count++;
+    for (let c = root.first; c !== null; c = c.next) if (c.type === ELEMENT_NODE) count++;
     return count;
   },
   prepend(this: Node, ...nodes: (Node | string)[]): void {

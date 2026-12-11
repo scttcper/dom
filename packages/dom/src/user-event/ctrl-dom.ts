@@ -67,7 +67,12 @@ export interface CtrlDomFormsUI {
    * and never invokes an own-property `value` setter on the instance (React's value tracker
    * does not observe it). Fires no events.
    */
-  setUIValue(el: Element, value: string): void
+  setUIValue(
+    el: Element,
+    value: string,
+    previous?: string,
+    inserted?: string,
+  ): void
   /** Forget the UI value (the next getUIValue returns `.value`). */
   clearUIValue(el: Element): void
   /** UI selection; available for every value-mode input type, not only those supporting the selection API. */

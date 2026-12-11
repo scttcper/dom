@@ -18,11 +18,23 @@ import { NodeList } from "../../collections/NodeList.ts";
 import { T } from "../../nodes/tags.ts";
 import { firstElementChild, nextElementInTree } from "../../nodes/traverse.ts";
 import { attr, flushBlankedName } from "../../nodes/attributes.ts";
+import type { HTMLSelectElement } from "./HTMLSelectElement.ts";
 import type { HTMLFormElement } from "./HTMLFormElement.ts";
 import { formOwner, formOwnerScope, labelsFor, type FormControlsSnapshot } from "./form-associated.ts";
 import { I_RADIO, inputType } from "./input-type.ts";
 import { HTML_NS } from "../../nodes/constants.ts";
-import { $controlNamesVersion, $el, $form, $impl, $labels, $name, $version } from "../../keys.ts";
+import {
+  $coll,
+  $options,
+  $treeVersion,
+  $controlNamesVersion,
+  $el,
+  $form,
+  $impl,
+  $labels,
+  $name,
+  $version,
+} from "../../keys.ts";
 
 // --- live NodeLists ----------------------------------------------------------------------------
 
@@ -384,6 +396,13 @@ export function listOfOptions(select: NodeImpl, out: NodeImpl[]): NodeImpl[] {
     out.push(option);
   });
   return out;
+}
+
+/** Reuse the options snapshot when one was read, without installing index getters
+ * for the whole list just to answer a length or position query. */
+export function cachedOptions(select: NodeImpl): Element[] | undefined {
+  const options = (select.node as HTMLSelectElement)[$options];
+  return options === null ? undefined : cachedSnapshot<Element>(select.doc, options[$coll], select.doc[$treeVersion]);
 }
 
 /** https://html.spec.whatwg.org/#htmloptionscollection */

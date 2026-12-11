@@ -704,6 +704,30 @@ describe("set an attribute value — https://dom.spec.whatwg.org/#concept-elemen
 });
 
 describe("remove an attribute — https://dom.spec.whatwg.org/#concept-element-attributes-remove", () => {
+  differential("toggling attributes preserves the live map, surviving Attr nodes and mutation order", (w) => {
+    const el = w.document.createElement("button");
+    el.setAttribute("aria-busy", "true");
+    el.setAttributeNS("urn:x", "x:key", "one");
+    el.setAttribute("aria-label", "Save");
+    const map = el.attributes;
+    const busy = map[0];
+    const key = map[1];
+    const label = map[2];
+    const mo = watch(w, el);
+    el.removeAttributeNode(busy);
+    const shifted = [map[0] === key, map[1] === label, map.length];
+    el.setAttribute("aria-busy", "false");
+    el.removeAttributeNS("urn:x", "key");
+    el.setAttributeNodeNS(key);
+    return {
+      shifted,
+      detached: [busy.ownerElement === null, busy.value, map[1] !== busy],
+      live: [el.attributes === map, map[0] === label, map[2] === key, key.ownerElement === el],
+      attributes: list(el),
+      records: attrRecords(mo),
+    };
+  });
+
   differential("removing the first, middle, last and only attribute keeps order, names and records", (w) => {
     const el = w.document.createElement("div");
     const mo = watch(w, el);

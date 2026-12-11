@@ -55,7 +55,7 @@ export class LabelContext {
   }
 
   /** `element.labels` (empty for non-labelable elements) — label elements in tree order. */
-  labelsOf(el: NodeImpl): NodeImpl[] {
+  labelsOf(el: NodeImpl): readonly NodeImpl[] {
     if (!this.sameTree) return ariaLabelsOf(el) ?? EMPTY;
     // The map's keys are labeled controls, which are labelable: no check per element asked about.
     const map = (this.labelMap ??= labelMapForTree(this.container));

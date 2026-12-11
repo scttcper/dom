@@ -11,6 +11,7 @@ import {
   DOCUMENT_TYPE_NODE,
   ELEMENT_NODE,
   F_ADOPT_HOOK,
+  F_CHILD_ELEMENTS,
   F_CHILD_LIST,
   F_CHILDREN_HOOK,
   F_CONNECTED,
@@ -38,6 +39,7 @@ import type { NodeImpl } from "./NodeImpl.ts";
 import { nextInTree, shadowIncludingRoot, snapshotChildren } from "./traverse.ts";
 import { ceReactionsPending, flushCEReactions } from "./create.ts";
 import { activeObservers, addTransientObservers, queueTreeMutationRecord } from "../observers/queue.ts";
+import { childElementInserted, childElementRemoved, dropChildElements } from "../collections/HTMLCollection.ts";
 import { NodeList } from "../collections/NodeList.ts";
 import {
   markRangeAncestors,
@@ -49,6 +51,7 @@ import {
 } from "../traversal/live.ts";
 import { slotsAfterInsert, slotsAfterRemove } from "./slots.ts";
 import {
+  $baseVersion,
   $childNodes,
   $css,
   $derived,
@@ -254,8 +257,9 @@ function link(node: NodeImpl, parent: NodeImpl, child: NodeImpl | null): void {
   if ((parent.flags & F_CHILD_LIST) !== 0) {
     const list = parent.node[$childNodes]!;
     if (child === null) NodeList._appended(list, node.node);
-    else NodeList._rebuild(list);
+    else NodeList._syncAfter(list, node.prev);
   }
+  if ((parent.flags & F_CHILD_ELEMENTS) !== 0) childElementInserted(parent, node, child);
 }
 
 function unlink(node: NodeImpl): void {
@@ -273,12 +277,14 @@ function unlink(node: NodeImpl): void {
   if ((parent.flags & F_CHILD_LIST) !== 0) {
     const list = parent.node[$childNodes]!;
     if (next === null) NodeList._popped(list);
-    else NodeList._rebuild(list);
+    else NodeList._syncAfter(list, prev);
   }
+  if ((parent.flags & F_CHILD_ELEMENTS) !== 0) childElementRemoved(parent, node);
 }
 
-/** Suspend eager childNodes maintenance on `n` for a batch of changes; returns the saved bit. */
+/** Drop the lazy children array once per batch. Only childNodes needs an eager rebuild. */
 function suspendChildList(n: NodeImpl): number {
+  if ((n.flags & F_CHILD_ELEMENTS) !== 0) dropChildElements(n);
   const bit = n.flags & F_CHILD_LIST;
   n.flags &= ~F_CHILD_LIST;
   return bit;
@@ -320,9 +326,8 @@ export function insert(node: NodeImpl, parent: NodeImpl, child: NodeImpl | null,
   ) {
     const doc = parent.doc;
     flushBlankedName(doc);
-    // What removing the children from the fragment (step 4.1) did for the fragment's document:
-    // its pending blanked name, its versions (a live `fragment.children` is stamped with them) and
-    // its derived caches, which may hold the children.
+    // Account for removal from the fragment (step 4.1) in its document. Clear the pending
+    // blanked name, advance its versions and release derived caches that may hold the children.
     const source = node.doc;
     if (source !== doc) {
       flushBlankedName(source);
@@ -344,6 +349,9 @@ export function insert(node: NodeImpl, parent: NodeImpl, child: NodeImpl | null,
     node.first = null;
     node.last = null;
     node.childCount = 0;
+    // The splice bypasses unlink/link. Neither collection may retain its old members.
+    if ((node.flags & F_CHILD_ELEMENTS) !== 0) dropChildElements(node);
+    if ((parent.flags & F_CHILD_ELEMENTS) !== 0) dropChildElements(parent);
     if (child === null && (parent.flags & F_CHILD_LIST) === 0 && node.doc === doc) {
       if (!connected) {
         // Detached parent: splice the entire sibling chain in O(1).
@@ -823,6 +831,7 @@ function setNodeDocument(root: NodeImpl, doc: Document): void {
       if (n.ns === HTML_NS && html) n.flags |= F_HTML;
       else n.flags &= ~F_HTML;
       if ((n.flags & F_FORM_ATTR) !== 0) doc[$formAttrSeen] = true;
+      if (n.tag === T.base) doc[$baseVersion] = -1;
       if (isTableCollapseTag(n.tag)) doc[$tableCollapseTagSeen] = true;
       if (n.tag === T.fieldset && findAttributeByNamespace(n, null, "disabled") !== null)
         doc[$disabledFieldsetSeen] = true;
@@ -938,6 +947,7 @@ export function appendDetached(node: NodeImpl, parent: NodeImpl): void {
   // A custom element's constructor can read `this.childNodes` while its clone is being built
   // (an upgrade flushed by cloning a <template> earlier in the subtree): keep that list current.
   if ((parent.flags & F_CHILD_LIST) !== 0) NodeList._appended(parent.node[$childNodes]!, node.node);
+  if ((parent.flags & F_CHILD_ELEMENTS) !== 0) childElementInserted(parent, node, null);
 }
 
 /** Link `node` (detached, same document) into `parent` before `child` with no bookkeeping. Range/clone helpers only. */

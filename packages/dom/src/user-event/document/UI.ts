@@ -43,6 +43,8 @@ export function isUISelectionStart(
 export function setUIValue(
   element: HTMLInputElement | HTMLTextAreaElement,
   value: string,
+  previous?: string,
+  inserted?: string,
 ) {
   const el = element as EditableElement
   if (el[InitialValue] === undefined) {
@@ -50,7 +52,7 @@ export function setUIValue(
   }
 
   if (hasCtrlDomUI(el)) {
-    ctrlDomUI.setUIValue(el, value)
+    ctrlDomUI.setUIValue(el, value, previous, inserted)
     return
   }
 

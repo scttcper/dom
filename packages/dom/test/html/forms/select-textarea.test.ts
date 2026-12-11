@@ -127,6 +127,48 @@ describe("select IDL — https://html.spec.whatwg.org/#the-select-element", () =
 });
 
 describe("HTMLOptionsCollection — https://html.spec.whatwg.org/#htmloptionscollection", () => {
+  test("option positions and length track group edits before and after reading options", () => {
+    const group = "<optgroup>" + "<option>x</option>".repeat(24) + "</optgroup>";
+    const s = select(group + group);
+    expect(s.length).toBe(48);
+    const clone = s.cloneNode(true);
+    expect(clone.length).toBe(48);
+    clone.firstChild.remove();
+    expect(clone.length).toBe(24);
+    const options = s.options;
+    const items = [...options];
+    expect(new Proxy(items[12], {}).index).toBe(12);
+    for (const i of [...items.keys(), ...Array.from(items.keys()).reverse(), 30, 2, 2, 15]) {
+      expect(items[i].index).toBe(i);
+    }
+    items[9].selected = true;
+    expect(s.selectedIndex).toBe(9);
+    s.lastChild.prepend(items[9]);
+    expect(items[9].index).toBe(23);
+    expect(options.item(23)).toBe(items[9]);
+    expect(s.selectedIndex).toBe(23);
+    s.firstChild.remove();
+    expect(s.length).toBe(25);
+    expect(items[9].index).toBe(0);
+    expect(items[8].index).toBe(0);
+    items[9].remove();
+    expect(options.length).toBe(24);
+    expect(items[24].index).toBe(0);
+    expect(items[47].index).toBe(23);
+  });
+
+  test("flat select length counts only options after replacing and removing children", () => {
+    const s = document.createElement("select") as any;
+    for (let i = 0; i < 40; i++) s.append(document.createElement("option"));
+    expect(s.length).toBe(40);
+    s.firstChild.replaceWith(document.createTextNode(" "));
+    expect(s.length).toBe(39);
+    s.replaceChildren(document.createElement("option"), document.createElement("option"));
+    expect(s.length).toBe(2);
+    s.replaceChildren();
+    expect(s.length).toBe(0);
+  });
+
   test("add() with index/element references, remove(index), length setter", () => {
     const s = select("<option>a</option><option>b</option>");
     const o = new window.Option("z", "zv");

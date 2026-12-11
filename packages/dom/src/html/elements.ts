@@ -34,10 +34,10 @@ import { frameConnected, frameContentWindow, frameDisconnected } from "../window
 import { T } from "../nodes/tags.ts";
 import { nextElementInTree } from "../nodes/traverse.ts";
 import { setAttribute } from "../nodes/attributes.ts";
-import { fnCollection } from "./collection.ts";
+import { fnCollection, indexInSnapshot } from "./collection.ts";
 import { installConstraintValidation, type ConstraintValidation, type ValidityState } from "./forms/validation.ts";
 import { currentDocument } from "../window/current.ts";
-import type { HTMLCollection } from "../collections/HTMLCollection.ts";
+import { descendantMembers, type HTMLCollection } from "../collections/HTMLCollection.ts";
 import { $customValidity, $impl, $validity } from "../keys.ts";
 import { defineConstants } from "../webidl-runtime.ts";
 import { queueElementTask } from "./events.ts";
@@ -401,7 +401,7 @@ function indexError(index: number): DOMException {
   return new DOMException(`The index provided (${index}) is outside the valid range.`, "IndexSizeError");
 }
 
-const ROWS = Symbol("rows");
+const rowCollections = new WeakMap<NodeImpl, HTMLCollection>();
 const TBODIES = Symbol("tBodies");
 const CELLS = Symbol("cells");
 
@@ -423,6 +423,60 @@ function fillTableRows(table: NodeImpl, out: Element[]): void {
 function pushRows(section: NodeImpl, out: Element[]): void {
   for (let r = section.first; r !== null; r = r.next)
     if (r.type === ELEMENT_NODE && r.tag === T.tr && r.ns === HTML_NS) out.push(r.node as Element);
+}
+
+/** Use the same live collection for position queries and the public rows getter. */
+function rowsOf(parent: NodeImpl): HTMLCollection {
+  let rows = rowCollections.get(parent);
+  if (rows === undefined) {
+    rows = fnCollection(parent, parent.tag === T.table ? fillTableRows : pushRows);
+    rowCollections.set(parent, rows);
+  }
+  return rows;
+}
+
+function lastChildOfType(parent: NodeImpl, tag: number): NodeImpl | null {
+  for (let c = parent.last; c !== null; c = c.prev)
+    if (c.type === ELEMENT_NODE && c.tag === tag && c.ns === HTML_NS) return c;
+  return null;
+}
+
+/**
+ * Match fillTableRows without building a snapshot on every append or deletion.
+ * Headers come first and footers last, even when the sections are out of order.
+ */
+function edgeRow(parent: NodeImpl, last: boolean): NodeImpl | null {
+  const find = last ? lastChildOfType : childOfType;
+  if (parent.tag !== T.table) return find(parent, T.tr);
+  const preferred = last ? T.tfoot : T.thead;
+  const fallback = last ? T.thead : T.tfoot;
+  let body: NodeImpl | null = null;
+  let other: NodeImpl | null = null;
+  for (let c = last ? parent.last : parent.first; c !== null; c = last ? c.prev : c.next) {
+    if (c.type !== ELEMENT_NODE || c.ns !== HTML_NS) continue;
+    if (c.tag === preferred) {
+      const row = find(c, T.tr);
+      if (row !== null) return row;
+    } else if (body === null) {
+      if (c.tag === T.tr) body = c;
+      else if (c.tag === T.tbody) body = find(c, T.tr);
+      else if (c.tag === fallback && other === null) other = find(c, T.tr);
+    }
+  }
+  return body ?? other;
+}
+
+function deleteRow(parent: NodeImpl, index: number): void {
+  if (index === -1 || index === 0) {
+    const row = edgeRow(parent, index === -1);
+    if (row !== null) (row.node as Element).remove();
+    else if (index === 0) throw indexError(index);
+    return;
+  }
+  if (index < -1) throw indexError(index);
+  const rows = descendantMembers(rowsOf(parent));
+  if (index >= rows.length) throw indexError(index);
+  rows[index].remove();
 }
 
 /** The setters' `HTMLTableSectionElement?` argument: any other value is a TypeError (WebIDL conversion). */
@@ -532,41 +586,30 @@ export class HTMLTableElement extends HTMLElement {
     return el;
   }
   get rows(): HTMLCollection {
-    return sameObject(this, ROWS, () => fnCollection(this[$impl], fillTableRows));
+    return rowsOf(this[$impl]);
   }
   /** https://html.spec.whatwg.org/#dom-table-insertrow */
   insertRow(index = -1): Element {
     index = Number(index) | 0;
-    const rows = this.rows;
-    const n = rows.length;
-    if (index < -1 || index > n) throw indexError(index);
-    const doc = this[$impl].doc;
-    const tr = doc.createElement("tr");
-    if (n === 0 && childOfType(this[$impl], T.tbody) === null) {
-      this.appendChild(doc.createElement("tbody")).appendChild(tr);
-    } else if (n === 0) {
-      let lastBody: Element | null = null;
-      for (let c = this[$impl].first; c !== null; c = c.next)
-        if (c.type === ELEMENT_NODE && c.tag === T.tbody && c.ns === HTML_NS) lastBody = c.node as Element;
-      lastBody!.appendChild(tr);
-    } else if (index === -1 || index === n) {
-      rows.item(n - 1)!.parentNode!.appendChild(tr);
-    } else {
-      const ref = rows.item(index)!;
+    if (index < -1) throw indexError(index);
+    const table = this[$impl];
+    const rows = index === -1 ? null : descendantMembers(rowsOf(table));
+    if (rows !== null && index > rows.length) throw indexError(index);
+    const tr = table.doc.createElement("tr");
+    if (rows !== null && index < rows.length) {
+      const ref = rows[index];
       ref.parentNode!.insertBefore(tr, ref);
+    } else {
+      const last = rows === null ? edgeRow(table, true) : rows.at(-1)?.[$impl];
+      // With no rows, use the last tbody or create one.
+      const parent = last?.parent ?? lastChildOfType(table, T.tbody);
+      if (parent === null) this.appendChild(table.doc.createElement("tbody")).appendChild(tr);
+      else parent.node.appendChild(tr);
     }
     return tr;
   }
   deleteRow(index: number): void {
-    index = Number(index) | 0;
-    const rows = this.rows;
-    const n = rows.length;
-    if (index === -1) {
-      if (n === 0) return;
-      index = n - 1;
-    }
-    if (index < 0 || index >= n) throw indexError(index);
-    rows.item(index)!.remove();
+    deleteRow(this[$impl], Number(index) | 0);
   }
   _afterCaptionAndColgroups(): Element | null {
     for (let c = this[$impl].first; c !== null; c = c.next) {
@@ -588,28 +631,17 @@ str(HTMLTableColElement, "align ch=char chOff=charoff vAlign=valign width");
 
 export class HTMLTableSectionElement extends HTMLElement {
   get rows(): HTMLCollection {
-    return sameObject(this, ROWS, () => fnCollection(this[$impl], pushRows));
+    return rowsOf(this[$impl]);
   }
   insertRow(index = -1): Element {
     index = Number(index) | 0;
-    const rows = this.rows;
-    const n = rows.length;
-    if (index < -1 || index > n) throw indexError(index);
-    const tr = this[$impl].doc.createElement("tr");
-    if (index === -1 || index === n) this.appendChild(tr);
-    else this.insertBefore(tr, rows.item(index));
-    return tr;
+    if (index === -1) return this.appendChild(this[$impl].doc.createElement("tr"));
+    const rows = descendantMembers(rowsOf(this[$impl]));
+    if (index < 0 || index > rows.length) throw indexError(index);
+    return this.insertBefore(this[$impl].doc.createElement("tr"), rows[index] ?? null);
   }
   deleteRow(index: number): void {
-    index = Number(index) | 0;
-    const rows = this.rows;
-    const n = rows.length;
-    if (index === -1) {
-      if (n === 0) return;
-      index = n - 1;
-    }
-    if (index < 0 || index >= n) throw indexError(index);
-    rows.item(index)!.remove();
+    deleteRow(this[$impl], Number(index) | 0);
   }
 }
 str(HTMLTableSectionElement, "align ch=char chOff=charoff vAlign=valign");
@@ -629,9 +661,7 @@ export class HTMLTableRowElement extends HTMLElement {
     )
       table = p.parent;
     if (table === null) return -1;
-    const rows: Element[] = [];
-    fillTableRows(table, rows);
-    return rows.indexOf(this);
+    return indexInSnapshot(descendantMembers(rowsOf(table)), this[$impl]);
   }
   /** https://html.spec.whatwg.org/#dom-tr-sectionrowindex */
   get sectionRowIndex(): number {
@@ -643,10 +673,7 @@ export class HTMLTableRowElement extends HTMLElement {
       (p.tag !== T.table && p.tag !== T.thead && p.tag !== T.tbody && p.tag !== T.tfoot)
     )
       return -1;
-    const rows: Element[] = [];
-    if (p.tag === T.table) fillTableRows(p, rows);
-    else pushRows(p, rows);
-    return rows.indexOf(this);
+    return indexInSnapshot(descendantMembers(rowsOf(p)), this[$impl]);
   }
   get cells(): HTMLCollection {
     return sameObject(this, CELLS, () =>
@@ -659,13 +686,10 @@ export class HTMLTableRowElement extends HTMLElement {
   }
   insertCell(index = -1): Element {
     index = Number(index) | 0;
+    if (index === -1) return this.appendChild(this[$impl].doc.createElement("td"));
     const cells = this.cells;
-    const n = cells.length;
-    if (index < -1 || index > n) throw indexError(index);
-    const td = this[$impl].doc.createElement("td");
-    if (index === -1 || index === n) this.appendChild(td);
-    else this.insertBefore(td, cells.item(index));
-    return td;
+    if (index < 0 || index > cells.length) throw indexError(index);
+    return this.insertBefore(this[$impl].doc.createElement("td"), cells.item(index));
   }
   deleteCell(index: number): void {
     index = Number(index) | 0;

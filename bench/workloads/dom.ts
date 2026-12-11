@@ -173,6 +173,119 @@ export const domWorkloads: Workload[] = [
     },
   },
   {
+    id: "dom/attr-toggle",
+    title: "Toggle optional props on 1,000 buttons with stable attributes",
+    kind: "dom",
+    iterations: 30,
+    warmup: 6,
+    setup({ document }) {
+      const container = document.createElement("main");
+      const buttons = Array.from({ length: size }, (_, i) => {
+        const el = document.createElement("button");
+        el.setAttribute("type", "button");
+        el.setAttribute("class", "action");
+        el.setAttribute("aria-label", "Save");
+        if (i % 2 === 0) {
+          el.setAttribute("disabled", "");
+          el.setAttribute("aria-busy", "true");
+        }
+        container.append(el);
+        return el;
+      });
+      document.body.append(container);
+      // Every iteration measures the same mix of removals and appends.
+      let busyParity = 0;
+      return {
+        run() {
+          busyParity = 1 - busyParity;
+          for (let i = 0; i < buttons.length; i++) {
+            const el = buttons[i];
+            if (i % 2 === busyParity) {
+              el.setAttribute("disabled", "");
+              el.setAttribute("aria-busy", "true");
+            } else {
+              el.removeAttribute("disabled");
+              el.removeAttribute("aria-busy");
+            }
+          }
+        },
+        verify() {
+          for (let i = 0; i < buttons.length; i++) {
+            const el = buttons[i];
+            const busy = i % 2 === busyParity;
+            eq(el.disabled, busy, "disabled");
+            eq(el.getAttribute("aria-busy"), busy ? "true" : null, "aria-busy");
+            eq(el.getAttribute("aria-label"), "Save", "aria-label");
+            eq(el.attributes.length, busy ? 5 : 3, "attribute count");
+          }
+        },
+        close() {
+          container.remove();
+        },
+      };
+    },
+  },
+  {
+    id: "dom/table-append",
+    title: "Append 500 rows of five cells with the table editing APIs",
+    kind: "dom",
+    iterations: 10,
+    warmup: 3,
+    setup({ document }) {
+      const table = document.createElement("table");
+      const body = table.createTBody();
+      document.body.append(table);
+      return {
+        beforeEach() {
+          body.textContent = "";
+        },
+        run() {
+          for (let i = 0; i < 500; i++) {
+            const row = table.insertRow();
+            for (let j = 0; j < 5; j++) row.insertCell().textContent = `C${j}`;
+          }
+        },
+        verify() {
+          eq(table.rows.length, 500, "rows");
+          eq(table.rows[499].cells.length, 5, "cells");
+          eq(table.rows[499].cells[4].textContent, "C4", "last cell");
+        },
+        close() {
+          table.remove();
+        },
+      };
+    },
+  },
+  {
+    id: "dom/live-children",
+    title: "Remove 1,000 elements through a live children collection, leaving text siblings",
+    kind: "dom",
+    iterations: 16,
+    warmup: 4,
+    setup({ document }) {
+      const host = document.createElement("div");
+      document.body.append(host);
+      const children = host.children;
+      const html = "<i></i> ".repeat(size);
+      return {
+        beforeEach() {
+          host.innerHTML = html;
+          eq(children.length, size, "initial length");
+        },
+        run() {
+          for (let i = 0; i < size; i++) children[0].remove();
+        },
+        verify() {
+          eq(children.length, 0, "remaining elements");
+          eq(host.textContent.length, size, "remaining spaces");
+        },
+        close() {
+          host.remove();
+        },
+      };
+    },
+  },
+  {
     id: "dom/deep-clone",
     title: "Deep-clone a 1,000-row subtree",
     kind: "dom",

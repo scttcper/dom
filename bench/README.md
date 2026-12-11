@@ -59,6 +59,16 @@ React + testing-library (unmodified development React 19; unmount and resets unt
   named role queries.
 - `react/keyed-list-1000`: reorder 200 and replace 100 of 1,000 keyed rows; verifies order and
   node identity.
+- `react/list-page` adds and removes a page of 100 rows before a fixed footer in a
+  1,000-row list. The test holds the live `childNodes` list across renders.
+- `react/grid-indices` reverses 500 keyed table rows and checks every row's position
+  in both the table and its section.
+- `react/grouped-picker` rerenders a controlled select with a new value and reads the
+  indices of 600 options across 12 groups.
+- `react/article-links` renders HTML with 500 links. A layout effect checks each
+  link's origin and sets `target` and `rel` on the external links.
+- `react/optional-props` toggles `disabled` and `aria-busy` on 1,000 mounted buttons,
+  matching the changes in `dom/attr-toggle`.
 - `react/text-queries`: 10 each of `getByText`, `getByLabelText`, `getByTestId` over a mounted
   200-row tree (query time only).
 - `react/icon-button-queries` finds ten buttons by accessible name in a 200-row list, changing
@@ -78,6 +88,12 @@ DOM micro workloads from `~/gh/dom-bench` and `~/gh/vibedom/bench/dom-bench`:
 
 - Create 4,000 elements, build 1,000 attributed rows, make 4×4 attribute revisions on
   1,000 elements, deep-clone 1,000 rows and parse 250 rows with `innerHTML`.
+- `dom/attr-toggle` adds `disabled` and `aria-busy` to 500 buttons and removes them from
+  another 500. The two groups switch each iteration. All buttons keep three other attributes.
+- `dom/live-children` removes 1,000 elements through `children[0]` and checks that their
+  interleaved text siblings remain.
+- `dom/table-append` builds 500 rows with five cells each using `insertRow()` and
+  `insertCell()`. Clearing the previous rows is untimed.
 - Warm selector queries, attribute mutation + queries, 30-level capture/bubble propagation
   (10 dispatches) and MutationObserver streaming of 50 appends.
 - `dom/inline-style-churn`: rewrite 11 properties on 50 connected elements.
@@ -532,14 +548,159 @@ At 10k elements outside a form: insert checked radio 113 → 0.47 µs, check 110
 
 Remaining loops:
 
-- After a `childNodes` read, non-tail removals rebuild own index properties
-  (collections/NodeList.ts). Removing 10k children from the front is quadratic.
+- After a `childNodes` read, non-tail removals update the indices following the gap
+  (collections/NodeList.ts). Repeatedly removing the first child is still quadratic.
 - Checking each radio in one huge group visits the group each time.
 - Adding attributes one at a time copies the exact-size array.
 - `addEventListener` scans that type for duplicates (10k listeners of one type on one target:
   9 µs per add).
 - Unmatched `.a ~ .b`, `:has()` and descendant selectors rescan siblings, subtrees or ancestors
   per candidate, as browser query paths do.
+
+**Accessible names and label queries** (2026-12-11). Inspector allocation sampling with
+collected objects included showed two costs on repeated queries. Clearing the visited set
+after each accessible name replaced its backing store. A short reusable list now handles
+the first eight visits, with a Set for larger traversals. Label lookups share a frozen empty
+list and allocate a one-element array directly for a single match. In `collectLabelled`,
+the callback for multiple labels made V8 allocate a closure context even when the query
+returned early. An indexed loop avoids that allocation.
+
+Seven alternating pairs of fresh `ctrl-dom-full` workers against `3a9c8e44` on Node 26.15.0.
+Medians per iteration include ten lookups and renames for icon buttons or 30 mixed queries
+for text. Allocations are estimates from `bench/worker.ts`.
+
+| React workload | Allocated per iteration | Time per iteration | Faster pairs |
+| --- | ---: | ---: | ---: |
+| `icon-text-button-queries` | 316 → 19 KiB | 0.915 → 0.762 ms | 7/7 |
+| `text-queries` | 276 → 26 KiB | 0.430 → 0.445 ms | 3/7 |
+
+Heap after GC stayed within 0.1 MiB on both rows. Form rerenders, typing and repeated
+mounts showed no consistent speedup. Across five alternating pairs of Base UI `all`
+(360 files, seven shared workers), peak process-tree RSS was lower in all five pairs
+(median 2,948 → 2,916 MiB). Wall time was mixed (median 6.7 → 6.5 s). All runs include
+9,728 runnable tests, with zero to two intermittent Popover focus failures per run.
+
+**Typing and Tab** (2026-12-11). In a controlled textarea, checking the new value for
+carriage returns flattened the concatenated string on each keystroke. A user edit now
+checks only the insertion when the source matches the control's normalized value.
+Text, search, telephone and password inputs check both CR and LF. Raw UI values,
+overridden getters that supply different text, and edits introducing line breaks take
+the full sanitization path.
+
+Tab reuses radio positions in document order until the document changes. It reads
+checkedness each time because setting `.checked` can change the destination without
+mutating the tree. Iterating the map with `forEach` also avoids a pair per group per press.
+
+Seven alternating pairs against the query changes above, same setup and units.
+
+| React workload | Allocated per iteration | Time per iteration | Faster pairs |
+| --- | ---: | ---: | ---: |
+| `type-multiline-notes` | 886 → 263 KiB | 0.520 → 0.461 ms | 6/7 |
+| `type-search-filter` | 454 → 386 KiB | 0.695 → 0.619 ms | 7/7 |
+| `tab-radio-groups` | 248 → 147 KiB | 0.207 → 0.151 ms | 7/7 |
+
+Heap after GC changed by less than 0.1 MiB. Short edits were mixed. `fill-10-submit`
+ran faster (7.05 → 6.82 ms) with higher estimated allocation (4.33 → 4.53 MiB).
+`edit-labelled-fields` went from 0.790 to 0.806 ms.
+
+**Optional attributes and mounted forms** (2026-12-11). Removing an attribute now closes
+the gap in place. The next append reuses the slot, a common case when React toggles a prop.
+New elements still get exact-size lists. The ARIA and CSS queries that depend on both
+document and stylesheet versions share one pair of version numbers per node. This reduces
+`NodeCache` from 16 fields to 10. The name precheck also looks for `aria-label` and
+`aria-labelledby` in one pass.
+
+Medians over seven alternating pairs of fresh processes against `3a9c8e44`, including
+the query and input changes above. The React check rerendered the same 1,000 keyed
+buttons with alternating `disabled` and `aria-busy` props using `ctrl-dom-full`.
+
+| Workload | Allocated per iteration | Time per iteration | Faster pairs |
+| --- | ---: | ---: | ---: |
+| `dom/attr-toggle` | 204 → 91 KiB | 0.089 → 0.084 ms | 6/7 |
+| `react/optional-props` | 1,969 → 1,853 KiB | 2.044 → 2.054 ms | 3/7 |
+| `react/icon-button-queries` | 12.7 → 13.0 KiB | 0.177 → 0.169 ms | 4/7 |
+| `react/styled-form-rerender` | 1,673 → 1,613 KiB | 2.569 → 2.525 ms | 3/7 |
+
+With stock Testing Library on all three DOMs, `react/optional-props` took 2.02 ms on
+`ctrl-dom`, 4.30 ms on happy-dom and 4.36 ms on jsdom (three samples, 10 warmups,
+30 iterations). The attribute change reduced allocations. React rerender times
+overlapped with main.
+
+To check retained memory, each worker rendered a 5,000-row React form with a label,
+textbox and delete button per row, queried the last textbox by name and all buttons
+by role, then ran `cleanup()`. After two GCs at each step, heap above a warmed baseline
+was 34.33 → 33.66 MiB while mounted and 0.48 → 0.49 MiB after cleanup. In three longer
+pairs of `react/mount-unmount-churn` (100 warmups, 2,000 iterations), heap growth
+after GC stayed around 0.21 KiB per mount on both builds.
+
+Across three more pairs of Base UI `all` with seven shared workers, median peak
+process-tree RSS was essentially unchanged (2,974 → 2,975 MiB). Wall times overlapped
+(6.7–7.4 s on main, 6.6–7.0 s here). Each run had one or two focus failures. Popover
+failed on both builds. Toast failed once here and passed three reruns of that file
+on each build.
+
+**Live child collections** (2026-12-11). An insert or removal before the last child
+used to rewrite every `childNodes` index. Walking back from the new length lets an edit before a fixed
+footer skip all the earlier rows. A separate cost showed up in `children[0].remove()`.
+Each read rebuilt an array of the remaining elements because every removal invalidated
+the document's snapshots. The parent now keeps an array of its direct child elements updated on
+append and on removal from either end. Other edits discard it immediately.
+
+Seven alternating pairs against the preceding changes on Node 26.15.0. Times and
+estimated allocations are medians per iteration.
+
+| Workload | Allocated per iteration | Time per iteration | Faster pairs |
+| --- | ---: | ---: | ---: |
+| `react/list-page` with `ctrl-dom-full` | 582 → 592 KiB | 1.096 → 0.522 ms | 7/7 |
+| `dom/live-children` | 13,448 → 1.2 KiB | 6.779 → 0.129 ms | 7/7 |
+
+With stock Testing Library, `react/list-page` took 0.519 ms on `ctrl-dom`, 0.772 ms on
+jsdom and 0.851 ms on happy-dom (three samples each). The existing `react/keyed-list-1000`
+workload reads `children` after reordering and showed no consistent speedup.
+
+Across seven pairs of Base UI `all` with seven shared workers, median wall time went
+from 6.5 s on main to 6.7 s here and median peak process-tree RSS from 2,943 to
+2,994 MiB. Four pairs isolating the collection changes also had overlapping ranges
+(2,896–3,024 MiB before, 2,917–2,987 MiB after). The smaller allocations in the
+removal loop did not translate to lower peak memory for this suite. Both builds
+had intermittent Popover focus failures. A separate run also failed a Toast focus
+check that passed on rerun.
+
+**Data grids, grouped pickers and article links** (2026-12-11). Reading each row's
+position used to build a new array of all the rows. Now table and section positions
+share the snapshots behind the live `rows` collections. Option indices and select
+length can also reuse an existing `options` snapshot. Sequential reads check the
+previous position and its neighbors before searching. Appending a row or cell
+skips building a collection just to find the end.
+
+The article's layout effect reads each link's origin and sets attributes on
+external links. Each write used to make the next read search the whole document
+for a `<base>`. Until a document creates or adopts one, the fallback URL or the
+document clone's override is sufficient.
+
+Medians per iteration from seven alternating pairs of fresh Node 26.15.0 processes
+against the preceding live collection changes. React used `ctrl-dom-full`.
+
+| Workload | Estimated allocation | Time | Faster pairs |
+| --- | ---: | ---: | ---: |
+| `react/grid-indices` | 11,558 → 275 KiB | 4.828 → 0.640 ms | 7/7 |
+| `react/grouped-picker` | 128 → 18 KiB | 3.446 → 0.173 ms | 7/7 |
+| `react/article-links` | 1,238 → 1,239 KiB | 2.739 → 0.789 ms | 7/7 |
+| `dom/table-append` | 5,191 → 1,178 KiB | 1.529 → 0.333 ms | 7/7 |
+
+The comparison with stock Testing Library used three samples per configuration.
+Times are median milliseconds per iteration.
+
+| Workload | `ctrl-dom` | jsdom | happy-dom |
+| --- | ---: | ---: | ---: |
+| `react/grid-indices` | 0.645 | 2.48 | 4.07 |
+| `react/grouped-picker` | 0.181 | 0.417 | 0.467 |
+| `react/article-links` | 0.796 | 6.32 | 6.97 |
+
+The grid and picker exercise full position walks. In `react/select-project`, which
+chooses a single option, the final seven pairs slowed from 1.061 to 1.114 ms.
+With 40 warmups and 150 measured iterations across 13 pairs, medians were 0.773
+and 0.764 ms. Heap size after GC barely moved across these React workloads.
 
 **What React does to our objects** (2026-11-09). Inspector heap sampling including collected
 objects (`bench/worker.ts`, `ctrl-dom-full` React workloads): DOM 14% of mount allocation,

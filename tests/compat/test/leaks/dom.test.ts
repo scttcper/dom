@@ -667,7 +667,7 @@ describe("remove — https://dom.spec.whatwg.org/#concept-node-remove", () => {
       queryAllByLabelText(d.body as any, "First");
       queryAllByLabelText(d.body as any, "E");
       w.getComputedStyle(box.querySelector("p")!).color;
-      // Live collections and form caches snapshot their members (version-stamped).
+      // Live collections and form caches snapshot their members.
       void d.body!.children.length;
       void d.getElementsByClassName("f").length;
       void d.body!.getElementsByTagName("input").length;
@@ -678,6 +678,60 @@ describe("remove — https://dom.spec.whatwg.org/#concept-node-remove", () => {
       box.remove();
     })();
     expect(await tracker.alive()).toEqual({});
+    w.close();
+  });
+
+  test("row and option positions release removed members while their collections are held", async () => {
+    const w = createWindow();
+    const root = w.document.body!;
+    root.innerHTML =
+      "<table><tbody>" +
+      "<tr></tr>".repeat(40) +
+      "</tbody></table><select>" +
+      "<option></option>".repeat(40) +
+      "</select>";
+    const table = root.firstChild as any;
+    const select = root.lastChild as any;
+    const rows = table.rows;
+    const options = select.options;
+    const tracker = new Tracker();
+    (() => {
+      const row = rows.item(38);
+      const option = options.item(38);
+      tracker.track("row", row);
+      tracker.track("option", option);
+      expect(row.rowIndex).toBe(38);
+      expect(row.sectionRowIndex).toBe(38);
+      expect(option.index).toBe(38);
+      row.remove();
+      option.remove();
+    })();
+    expect(await tracker.alive()).toEqual({});
+    expect(rows.length).toBe(39);
+    expect(options.length).toBe(39);
+    w.close();
+  });
+
+  test("held child collections release removed nodes before the next read", async () => {
+    const w = createWindow();
+    const d = w.document;
+    const root = d.body!;
+    const children = root.children;
+    const nodes = root.childNodes;
+    const tracker = new Tracker();
+    (() => {
+      const rows = Array.from({ length: 5 }, () => tracker.track("row", d.createElement("div")));
+      root.append(...rows);
+      expect(children.length).toBe(5);
+      rows[0].remove();
+      rows[4].remove();
+      rows[2].remove();
+      expect(children.length).toBe(2);
+      root.replaceChildren();
+    })();
+    expect(await tracker.alive()).toEqual({});
+    expect(children.length).toBe(0);
+    expect(nodes.length).toBe(0);
     w.close();
   });
 

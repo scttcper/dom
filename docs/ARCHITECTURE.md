@@ -114,9 +114,14 @@ Per-node allocation rules:
 - **Lazy wrapper objects:** rarely used fields (`childNodes`, `children`, `shadowRoot`, `style`,
   `classList`, `dataset`, `attributes`, listener storage) are `declare`d and assigned on first use
   rather than initialized to `null` in constructors.
+- **Live child collections:** single edits update the affected suffix of a materialized
+  `childNodes` list. A read of `children` caches its elements on the parent. Tree mutations
+  update that array for appends and removals at either end, and discard it for other edits.
+  A removed element must be released even if the collection is never read again.
 - **Exact-size small lists:** attribute arrays and fragment child lists are allocated at exact size
-  (`new Array(n)`) to avoid `push` backing-store slack. `AttrRecord` stores `localName`, `value`,
-  and a `rare` slot for namespace/prefix/`Attr` wrapper.
+  (`new Array(n)`) to avoid `push` backing-store slack. Removing an attribute compacts the list
+  in place and lets the next append reuse the vacant slot. `AttrRecord` stores `localName`,
+  `value`, and a `rare` slot for namespace/prefix/`Attr` wrapper.
 - **Compact event listeners (`events/listeners.ts`):** targets with one event type store the
   listener list head directly; 2–4 types use a small array of pairs; larger targets index a single
   array by process-wide event type ID.

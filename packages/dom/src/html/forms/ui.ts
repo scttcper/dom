@@ -16,7 +16,17 @@
 import type { Element } from "../../nodes/Element.ts";
 import type { NodeImpl } from "../../nodes/NodeImpl.ts";
 import { T } from "../../nodes/tags.ts";
-import { I_EMAIL, MODE_VALUE, inputType, isTextualType, valueMode } from "./input-type.ts";
+import {
+  I_EMAIL,
+  I_TEXT,
+  I_SEARCH,
+  I_TEL,
+  I_PASSWORD,
+  MODE_VALUE,
+  inputType,
+  isTextualType,
+  valueMode,
+} from "./input-type.ts";
 import { normalizeNewlines } from "./common.ts";
 import { sanitizeValue, type HTMLInputElement } from "./HTMLInputElement.ts";
 import type { HTMLTextAreaElement } from "./HTMLTextAreaElement.ts";
@@ -44,31 +54,51 @@ export function getUIValue(el: El): string {
  * Set the value as a user edit: sanitizes like the browser, marks the value dirty and
  * "last changed by a user edit" (tooLong/tooShort apply), records badInput when the typed text
  * cannot be represented (e.g. "1e" in a number field). Does not fire events.
+ *
+ * For a splice, previous and inserted describe the source and replacement text. When the
+ * source matches our sanitized value, only the insertion can introduce newlines. Checking
+ * that instead of the concatenation saves flattening the entire string on every keystroke.
+ * A custom value getter or a raw UI value can supply a different source, so check both.
  */
-export function setUIValue(el: El, value: string): void {
+export function setUIValue(el: El, value: string, previous?: string, inserted?: string): void {
   const impl = implOf(el);
   if (impl.tag === T.input) {
     const input = impl.node as HTMLInputElement;
     const type = inputType(impl);
     if (valueMode(type) !== MODE_VALUE) return;
-    const sanitized = sanitizeValue(type, value, impl);
+    const control = input[$control];
+    const sanitized =
+      inserted !== undefined &&
+      (type === I_TEXT || type === I_SEARCH || type === I_TEL || type === I_PASSWORD) &&
+      control.dirtyValue &&
+      previous === control.value &&
+      !inserted.includes("\r") &&
+      !inserted.includes("\n")
+        ? value
+        : sanitizeValue(type, value, impl);
     impl.doc[$version]++;
-    input[$control].value = sanitized;
-    input[$control].dirtyValue = true;
-    input[$control].userEdited = true;
-    input[$control].uiValue = sanitized === value ? null : value;
-    input[$control].badInput = sanitized === "" && value !== "" && type !== I_EMAIL && !isTextualType(type);
+    control.value = sanitized;
+    control.dirtyValue = true;
+    control.userEdited = true;
+    control.uiValue = sanitized === value ? null : value;
+    control.badInput = sanitized === "" && value !== "" && type !== I_EMAIL && !isTextualType(type);
     const len = value.length;
-    if (input[$control].selStart > len) input[$control].selStart = len;
-    if (input[$control].selEnd > len) input[$control].selEnd = len;
+    if (control.selStart > len) control.selStart = len;
+    if (control.selEnd > len) control.selEnd = len;
     return;
   }
   if (impl.tag === T.textarea) {
     const ta = impl.node as HTMLTextAreaElement;
     impl.doc[$version]++;
-    ta[$control].value = normalizeNewlines(value);
-    ta[$control].dirtyValue = true;
-    ta[$control].userEdited = true;
+    const control = ta[$control];
+    control.value =
+      inserted !== undefined &&
+      previous === (control.dirtyValue ? control.value : control.apiText) &&
+      !inserted.includes("\r")
+        ? value
+        : normalizeNewlines(value);
+    control.dirtyValue = true;
+    control.userEdited = true;
   }
 }
 
