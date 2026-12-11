@@ -16,61 +16,84 @@ import { pathToFileURL } from "node:url";
 const pkgDir = join(import.meta.dirname, "..");
 const distDir = join(pkgDir, "dist");
 
-const RELATIVE_DTS_IMPORT_RE = /(?<=\b(?:from|import)\s*|\bimport\(\s*)(["'])(\.[^"']+)\.js\1/g;
 const SELF_IMPORT_RE = /(?<=\b(?:from|import)\s*|\bimport\(\s*)(["'`])@ctrl\/dom((?:\/[\w-]+)*)\1/g;
 const SELF_REQUIRE_RE = /(?<=\brequire\(\s*)(["'`])@ctrl\/dom((?:\/[\w-]+)*)\1/g;
 const LOADS_THE_DOM = new Set(["vitest-environment", "register"]);
-// `registerDomNamespace(/* @__PURE__ */ t({AbstractRange:()=>AbstractRange,...}))`, `t` being
-// rolldown's `__exportAll`; one `name:()=>binding` getter per export.
-const NAMESPACE_CALL_RE = /registerDomNamespace\(\/\* @__PURE__ \*\/ [\w$]+\(\{([^{}]*)\}\)\)/g;
+// `var <id>=/* @__PURE__ */ __exportAll({AbstractRange:()=>AbstractRange,...});registerDomNamespace(<id>)`
+// (CJS) or `registerDomNamespace(/* @__PURE__ */ t({AbstractRange:()=>AbstractRange,...}))` (ESM).
+const CJS_NAMESPACE_CALL_RE = /var ([\w$]+)=\/\* @__PURE__ \*\/ [\w$]+\(\{([^{}]*)\}\);registerDomNamespace\(\1\)/g;
+const ESM_NAMESPACE_CALL_RE = /registerDomNamespace\(\/\* @__PURE__ \*\/ [\w$]+\(\{([^{}]*)\}\)\)/g;
 const NAMESPACE_ENTRY_RE = /^([\w$]+):\(\)=>([\w$]+)$/;
 
-/** Mirror a `.d.ts` declaration graph to `.d.cts` with `.cjs` relative imports for node16 CJS. */
-function ensureCtsDeclaration(dtsRel: string): void {
-  const ctsPath = join(pkgDir, dtsRel.replace(/\.d\.ts$/, ".d.cts"));
-  if (existsSync(ctsPath)) return;
-  const dtsPath = join(pkgDir, dtsRel);
-  const src = readFileSync(dtsPath, "utf8");
+/** Mirror `.d.ts` <-> `.d.cts` declaration graphs for node16 ESM/CJS compatibility. */
+function mirrorDeclaration(srcRel: string, targetExt: ".d.cts" | ".d.ts"): void {
+  const fromExt = targetExt === ".d.cts" ? ".d.ts" : ".d.cts";
+  const jsExt = targetExt === ".d.cts" ? ".cjs" : ".js";
+  const dstPath = join(pkgDir, srcRel.replace(new RegExp(`${fromExt.replace(".", "\\.")}$`), targetExt));
+  if (existsSync(dstPath)) return;
+  const srcPath = join(pkgDir, srcRel);
+  if (!existsSync(srcPath)) return;
+  const src = readFileSync(srcPath, "utf8");
   const deps: string[] = [];
-  const rewritten = src.replace(RELATIVE_DTS_IMPORT_RE, (_m, quote: string, spec: string) => {
-    const depDts = relative(pkgDir, join(dirname(dtsPath), `${spec}.d.ts`)).replaceAll("\\", "/");
-    if (existsSync(join(pkgDir, depDts))) {
-      deps.push(depDts);
-      return `${quote}${spec}.cjs${quote}`;
-    }
-    return `${quote}${spec}.js${quote}`;
-  });
-  writeFileSync(ctsPath, rewritten);
-  for (const dep of deps) ensureCtsDeclaration(dep);
+  const rewritten = src.replace(
+    /(?<=\b(?:from|import)\s*|\bimport\(\s*)(["'])(\.[^"']+)\.(?:c?js)\1/g,
+    (_m, quote: string, spec: string) => {
+      const depSrc = relative(pkgDir, join(dirname(srcPath), `${spec}${fromExt}`)).replaceAll("\\", "/");
+      if (existsSync(join(pkgDir, depSrc))) {
+        deps.push(depSrc);
+        return `${quote}${spec}${jsExt}${quote}`;
+      }
+      return `${quote}${spec}.js${quote}`;
+    },
+  );
+  writeFileSync(dstPath, rewritten);
+  for (const dep of deps) mirrorDeclaration(dep, targetExt);
 }
 
-/** Generate the `.` and `./internal` bridges that share the running environment's DOM instance. */
+/** Generate the thin ESM wrappers `dist/dom/*.js` and `.` / `./internal` bridges over `dist/dom/*.cjs`. */
 async function writeBridges(): Promise<void> {
   const out = join(distDir, "bridge");
   mkdirSync(out, { recursive: true });
+  const { requireCached } = (await import(pathToFileURL(join(distDir, "v8-cache.js")).href)) as {
+    requireCached(from: string | URL, spec: string): Record<string, unknown>;
+  };
   for (const [entry, key] of [
     ["index", "dom"],
     ["internal", "internal"],
   ] as const) {
-    const target = JSON.stringify(`../dom/${entry}.js`);
-    const ns = await import(pathToFileURL(join(distDir, "dom", `${entry}.js`)).href);
-    const names = Object.keys(ns).sort();
+    const cjsFile = join(distDir, "dom", `${entry}.cjs`);
+    const ns = requireCached(import.meta.url, cjsFile);
+    const names = Object.keys(ns)
+      .filter((k) => k !== "__esModule")
+      .sort();
     if (names.includes("default")) {
-      throw new Error(`dist/dom/${entry}.js has a default export, which the bridge cannot destructure`);
+      throw new Error(`dist/dom/${entry}.cjs has a default export, which the bridge cannot destructure`);
     }
     if (entry === "index") {
       // Fail the build immediately if plainDomNamespace captured any uninitialized binding.
-      const win = ns.createWindow({ compat: "modern" });
+      const win = (ns.createWindow as (opts: object) => Record<string, unknown>)({ compat: "modern" });
       for (const name of names) {
         const value = ns[name];
         if (!/^[A-Z]/.test(name) || name.startsWith("ResizeObserver")) continue;
         if ((typeof value === "function" || (typeof value === "object" && value !== null)) && win[name] !== value) {
-          win.close();
-          throw new Error(`plainDomNamespace: window.${name} does not match dist/dom/index.js export`);
+          (win.close as () => void)();
+          throw new Error(`plainDomNamespace: window.${name} does not match dist/dom/index.cjs export`);
         }
       }
-      win.close();
+      (win.close as () => void)();
     }
+    // Thin ESM entry over the single CJS core chunk (loaded through the V8 bytecode cache).
+    writeFileSync(
+      join(distDir, "dom", `${entry}.js`),
+      [
+        "// Generated by packages/dom/scripts/postbuild.ts: ESM wrapper over the cached CJS core bundle.",
+        'import { requireCached } from "../v8-cache.js";',
+        `const mod = requireCached(import.meta.url, ${JSON.stringify(`./${entry}.cjs`)});`,
+        `export const { ${names.join(", ")} } = mod;`,
+        "",
+      ].join("\n"),
+    );
+    const target = JSON.stringify(`../dom/${entry}.cjs`);
     const shared = `globalThis[Symbol.for("ctrl-dom.dom.modules")]?.${key}`;
     const header =
       "// Generated by packages/dom/scripts/postbuild.ts: the running ctrl-dom environment's DOM, else fresh.";
@@ -78,15 +101,15 @@ async function writeBridges(): Promise<void> {
       join(out, `${entry}.js`),
       [
         header,
-        'import { createRequire } from "node:module";',
-        `const mod = ${shared} ?? createRequire(import.meta.url)(${target});`,
+        'import { requireCached } from "../v8-cache.js";',
+        `const mod = ${shared} ?? requireCached(import.meta.url, ${target});`,
         `export const { ${names.join(", ")} } = mod;`,
         "",
       ].join("\n"),
     );
     writeFileSync(
       join(out, `${entry}.cjs`),
-      `${header}\n"use strict";\nmodule.exports = ${shared} ?? require(${target});\n`,
+      `${header}\n"use strict";\nmodule.exports = ${shared} ?? require("../v8-cache.cjs").requireCached(__filename, ${target});\n`,
     );
   }
 }
@@ -104,20 +127,86 @@ function plainDomNamespace(): void {
     const code = readFileSync(path, "utf8");
     if (!code.includes("function registerDomNamespace(")) continue;
     chunks++;
-    const calls = [...code.matchAll(NAMESPACE_CALL_RE)];
+    const cjsCalls = [...code.matchAll(CJS_NAMESPACE_CALL_RE)];
+    const esmCalls = cjsCalls.length > 0 ? [] : [...code.matchAll(ESM_NAMESPACE_CALL_RE)];
+    const calls = cjsCalls.length > 0 ? cjsCalls : esmCalls;
     if (calls.length !== 1) {
       throw new Error(`plainDomNamespace: ${relative(pkgDir, path)} has ${calls.length} namespace calls, expected 1`);
     }
     const [call] = calls;
-    const entries = call[1].split(",").map((entry) => {
+    const body = cjsCalls.length > 0 ? call[2] : call[1];
+    const entries = body.split(",").map((entry) => {
       const m = NAMESPACE_ENTRY_RE.exec(entry);
       if (m === null) throw new Error(`plainDomNamespace: unexpected entry ${entry} in ${relative(pkgDir, path)}`);
       return m[1] === m[2] ? m[1] : `${m[1]}:${m[2]}`;
     });
-    const plain = `registerDomNamespace({__proto__:null,${entries.join(",")}})`;
+    const plain =
+      cjsCalls.length > 0
+        ? `var ${call[1]}={__proto__:null,${entries.join(",")}};registerDomNamespace(${call[1]})`
+        : `registerDomNamespace({__proto__:null,${entries.join(",")}})`;
     writeFileSync(path, code.slice(0, call.index) + plain + code.slice(call.index + call[0].length));
   }
   if (chunks === 0) throw new Error("plainDomNamespace: no chunk in dist defines registerDomNamespace");
+}
+
+const CJS_EXPORT_GETTER_RE =
+  /Object\.defineProperty\(exports,"([^"]+)",\{enumerable:!0,get:function\(\)\{return ([^}]+)\}\}\)/g;
+
+/**
+ * Rolldown's CJS chunk emits ~775 `Object.defineProperty(exports, k, { enumerable: true, get: () => v })`
+ * calls at EOF (~66 KB). Every entry that requires the chunk immediately reads all of them, forcing
+ * V8 to compile ~775 getter closures per worker. Rewrite static ones to a single plain object
+ * literal on `module.exports`, preserving getter syntax for any live binding that an entry re-exports
+ * via a getter (currently only `liveRangeCount`).
+ */
+function plainCjsExports(): void {
+  const liveKeys = new Set<string>();
+  for (const entry of ["index.cjs", "internal.cjs"]) {
+    const code = readFileSync(join(distDir, "dom", entry), "utf8");
+    for (const m of code.matchAll(/get:function\(\)\{return [\w$]+\.([\w$]+)\}/g)) liveKeys.add(m[1]);
+  }
+  let rewritten = 0;
+  for (const e of readdirSync(distDir, { withFileTypes: true })) {
+    if (!e.isFile() || !/^src-.*\.cjs$/.test(e.name)) continue;
+    const path = join(distDir, e.name);
+    const code = readFileSync(path, "utf8");
+    const first = code.indexOf('Object.defineProperty(exports,"');
+    if (first === -1) continue;
+    const body = code.slice(0, first);
+    const tail = code.slice(first);
+    const matches = [...tail.matchAll(CJS_EXPORT_GETTER_RE)];
+    if (matches.length === 0) continue;
+    // Verify the entire tail consists solely of comma-separated export getters plus trailing semicolon.
+    const expectedLen = matches.reduce((sum, m) => sum + m[0].length + 1, 0);
+    if (tail.length !== expectedLen) {
+      throw new Error(`plainCjsExports: unexpected syntax in tail of ${e.name}`);
+    }
+    const props = matches.map(([, key, expr]) => {
+      const k = /^[$_\p{ID_Start}][$\u200c\u200d\p{ID_Continue}]*$/u.test(key) ? key : JSON.stringify(key);
+      let live = liveKeys.has(key);
+      if (!live && /^[$_\p{ID_Start}][$\u200c\u200d\p{ID_Continue}]*$/u.test(expr)) {
+        // Conservatively keep a getter if the exported identifier appears to be reassigned/mutated
+        // anywhere in the chunk (covers live bindings like `activeObservers` read inside functions).
+        const esc = expr.replace(/\$/g, "\\$");
+        const hits =
+          body.match(
+            new RegExp(
+              `(?<![\\w$.])${esc}(?:\\s*(?:[+\\-*/%&|^]?=(?!=)|\\+\\+|--))|(?:\\+\\+|--)\\s*${esc}(?![\\w$])`,
+              "g",
+            ),
+          ) ?? [];
+        if (hits.length > 1 || hits.some((h) => h.includes("++") || h.includes("--") || /[+\-*/%&|^]=/.test(h))) {
+          live = true;
+        }
+      }
+      if (live) return `get ${k}(){return ${expr}}`;
+      return k === expr ? k : `${k}:${expr}`;
+    });
+    const next = `${body}module.exports={${props.join(",")}};`;
+    writeFileSync(path, next);
+    rewritten++;
+  }
+  if (rewritten === 0) throw new Error("plainCjsExports: no dist/src-*.cjs chunk rewritten");
 }
 
 /**
@@ -167,13 +256,17 @@ function relativizeSelfReferences(exportsMap: Record<string, any>): void {
 
 // Before writeBridges, whose import of dist/dom/ then evaluates the rewritten chunk.
 plainDomNamespace();
+plainCjsExports();
 await writeBridges();
 
 const exportsMap = JSON.parse(readFileSync(join(pkgDir, "package.json"), "utf8")).exports as Record<string, any>;
 for (const value of Object.values(exportsMap)) {
   const dts = value?.import?.types;
   const cts = value?.require?.types;
-  if (typeof dts === "string" && typeof cts === "string" && dts.endsWith(".d.ts")) ensureCtsDeclaration(dts);
+  if (typeof dts === "string" && typeof cts === "string" && dts.endsWith(".d.ts")) {
+    if (existsSync(join(pkgDir, dts))) mirrorDeclaration(dts, ".d.cts");
+    else if (existsSync(join(pkgDir, cts))) mirrorDeclaration(cts, ".d.ts");
+  }
 }
 
 relativizeSelfReferences(exportsMap);

@@ -6,11 +6,13 @@
 // returning the environment's DOM instance (scripts/release.ts, writeBridges), so nothing here
 // needs to be inlined.
 
-import { realpathSync } from "node:fs";
+import { readdirSync, realpathSync } from "node:fs";
 import { createRequire } from "node:module";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Plugin } from "vitest/config";
 import type { CtrlDomEnvironmentOptions } from "./index.ts";
+import { warmCjsFile } from "../window/v8-cache.ts";
 
 export type { CtrlDomEnvironmentOptions };
 
@@ -167,6 +169,23 @@ export function ctrlDom(options: CtrlDomPluginOptions = {}): Plugin {
       const config = project.config;
       if (config.browser?.enabled) return;
       underVitest = true;
+      // Pre-warm the V8 bytecode cache for the two largest CJS bundles once in the main process
+      // before workers fork (~0.1 ms stat check when already cached).
+      if (extension === ".js") {
+        try {
+          const distDir = dirname(dirname(environment));
+          for (const name of readdirSync(distDir)) {
+            if (/^src-.*\.cjs$/.test(name)) warmCjsFile(join(distDir, name));
+          }
+          const rdc = resolvedFrom(environment, "react-dom/client");
+          if (rdc !== null) {
+            const dev = join(dirname(rdc), "cjs", "react-dom-client.development.js");
+            warmCjsFile(dev);
+          }
+        } catch {
+          // Best-effort warmup only.
+        }
+      }
       // What these options resolve imports to is in the transforms Vitest keeps on disk: a key
       // per combination, or a file transformed under one would be reused under another.
       // The extension too: in this workspace the plugin runs from sources and from its bundle, and

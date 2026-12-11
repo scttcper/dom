@@ -42,13 +42,15 @@ test("no .js bundle imports react-dom/client via ESM (avoids cjs-module-lexer on
   assert.deepEqual(offenders, []);
 });
 
-test("the DOM chunk passes registerDomNamespace a plain object, not getter closures", () => {
-  // Every call other than the definition (`function registerDomNamespace(e){`), up to its first `)`.
-  const calls = bundles
-    .filter((file) => read(file).includes("function registerDomNamespace("))
-    .flatMap((file) => read(file).match(/(?<!function )registerDomNamespace\([^)]*\)/g) ?? []);
-  assert.equal(calls.length, 1);
-  assert.match(calls[0], /^registerDomNamespace\(\{__proto__:null,[\w$:,]+\}\)$/);
+test("the DOM chunk passes registerDomNamespace a plain object and exports a plain object literal (no getter closures)", () => {
+  const domChunks = bundles.filter((file) => read(file).includes("function registerDomNamespace("));
+  assert.equal(domChunks.length, 1);
+  const code = read(domChunks[0]);
+  assert.match(
+    code,
+    /(?:var ([\w$]+)=\{__proto__:null,[\w$:,]+\};registerDomNamespace\(\1\)|registerDomNamespace\(\{__proto__:null,[\w$:,]+\}\))/,
+  );
+  assert.equal(code.includes('Object.defineProperty(exports,"'), false);
 });
 
 // Exported but installed on the global only by installGlobals (window/interfaces.ts NOT_ON_WINDOW).

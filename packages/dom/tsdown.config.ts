@@ -9,10 +9,13 @@ export default defineConfig([
   {
     ...baseConfig,
     // Core DOM: hundreds of class methods without explicit return types, so keep tsrs here.
+    // Built once as CJS (`dist/src-*.cjs`) so workers can load it via `vm.Script` V8 bytecode
+    // caching (`v8-cache.ts`); postbuild.ts writes the thin ESM re-export wrappers `dist/dom/*.js`.
     entry: {
       "dom/index": "src/index.ts",
       "dom/internal": "src/internal.ts",
     },
+    format: ["cjs"],
     dts: { generator: "tsrs", tsconfig: buildTsconfig },
   },
   {
@@ -24,6 +27,7 @@ export default defineConfig([
       "react/index": "src/react/index.ts",
       "react/pure": "src/react/pure.ts",
       "react/dont-cleanup-after-each": "src/react/dont-cleanup-after-each.ts",
+      "v8-cache": "src/window/v8-cache.ts",
     },
     format: ["esm", "cjs"],
   },

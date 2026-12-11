@@ -13,7 +13,7 @@
 // - The legacy root path is gone: React 19 has no ReactDOM.render, so `legacyRoot: true`
 //   throws the same error upstream throws on React 19.
 
-import { createRequire } from "node:module";
+import { requireCached } from "../window/v8-cache.ts";
 import * as React from "react";
 import type * as ReactDOMClient from "react-dom/client";
 import {
@@ -46,11 +46,11 @@ import {
 import { fireEvent } from "./fire-event.ts";
 import { getConfig, configure, reactStrictModeEnabled, type Config, type ConfigFn } from "./config.ts";
 
-// Required, as stock @testing-library/react (CommonJS) does: an import of this CommonJS module has
-// Node's ESM loader run cjs-module-lexer over the 1.2 MB file it re-exports, in every test file.
-// Loaded with this module, as the import was (react-dom keeps the timer functions it loads with),
-// and its members read at each call, so a spy or mock on them applies.
-const reactDOMClient = createRequire(import.meta.url)("react-dom/client") as typeof ReactDOMClient;
+// Required (and V8 bytecode-cached in Node), as stock @testing-library/react (CommonJS) does: an
+// import of this CommonJS module has Node's ESM loader run cjs-module-lexer over the 1.2 MB file
+// it re-exports, in every test file. Loaded with this module, as the import was (react-dom keeps
+// the timer functions it loads with), and its members read at each call, so a spy or mock applies.
+const reactDOMClient = requireCached(import.meta.url, "react-dom/client") as typeof ReactDOMClient;
 
 // Containers React can render into / hydrate. Typed loosely on purpose: these are whatever
 // DOM the test environment provides (@ctrl/dom, or jsdom/happy-dom for the stock comparison).
