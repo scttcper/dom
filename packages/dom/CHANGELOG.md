@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.1](https://github.com/scttcper/dom/compare/@ctrl/dom@0.5.0...@ctrl/dom@0.5.1) (2026-12-11)
+
+
+### Performance
+
+* **vitest:** Unproxy React CJS packages and skip cjs-module-lexer ([#47](https://github.com/scttcper/dom/issues/47)) ([4bb0bc2](https://github.com/scttcper/dom/commit/4bb0bc21ecb99a21b84a64a595f685084a00f697))
+
 ## [0.5.0](https://github.com/scttcper/dom/compare/@ctrl/dom@0.4.12...@ctrl/dom@0.5.0) (2026-12-11)
 
 
