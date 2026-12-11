@@ -998,7 +998,7 @@ function normalizeTransition(comps: Comp[]): string | null {
 }
 
 /** A <length> component (0 → 0px, math functions simplified); null otherwise. */
-function lengthComp(c: Comp): string | null {
+export function lengthComp(c: Comp): string | null {
   if (c.type === TK_DIMENSION && LENGTH_UNITS.has(c.lower)) return formatNumber(c.num) + c.lower;
   if (c.type === TK_NUMBER && c.num === 0) return "0px";
   if (c.type === TK_FUNCTION && MATH_FUNCTIONS.has(c.lower)) return mathComp(c, G_LENGTH);

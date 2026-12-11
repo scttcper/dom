@@ -4,7 +4,12 @@
 
 import { asciiLowercase } from "../nodes/attributes.ts";
 import { parseDeclarationList, type RawDecl } from "./parser.ts";
-import { canonicalPropertyName, isCustomPropertyName, isSupportedProperty } from "./properties.ts";
+import {
+  canonicalPropertyName,
+  computedPropertyNames,
+  isCustomPropertyName,
+  isSupportedProperty,
+} from "./properties.ts";
 import {
   containsVar,
   isCSSWideKeyword,
@@ -65,6 +70,12 @@ export class DeclBlock {
   declare plainMask: number;
   /** Cascade cache: -1 = unknown, 0 = no pending-substitution shorthands, 1 = has at least one. */
   declare pendingState: number;
+  /**
+   * Whether a declaration of a logical property in a logical property group (LOGICAL_GROUPS)
+   * exists: -1 = unknown, 0 = none, 1 = at least one. Only while one does can setting a declaration
+   * in place have to move it (putKnown).
+   */
+  declare logical: number;
 
   constructor() {
     this.names = [];
@@ -81,6 +92,7 @@ export class DeclBlock {
     this.families = 0;
     this.plainMask = 0;
     this.pendingState = 0;
+    this.logical = 0;
   }
 
   get length(): number {
@@ -91,6 +103,20 @@ export class DeclBlock {
     const names = this.names;
     for (let i = from; i < names.length; i++) if (names[i] === name) return i;
     return -1;
+  }
+
+  /**
+   * Whether `property`, an expanded shorthand kept as one declaration with a pending-substitution
+   * `value` (var()), had one of its longhands set on its own since. The declaration stands for
+   * longhands that all hold its pending value; once one does not, the shorthand has no
+   * serialization (https://drafts.csswg.org/cssom/#dom-cssstyledeclaration-getpropertyvalue step 2).
+   */
+  pendingShorthandSplit(property: string, value: string): boolean {
+    const longhands = longhandsOf(property);
+    if (longhands === undefined) return false;
+    let found = false;
+    for (let i = 0; i < longhands.length && !found; i++) found = this.indexOf(longhands[i]) !== -1;
+    return found && containsVar(value);
   }
 
   isImportant(index: number): boolean {
@@ -115,6 +141,7 @@ export class DeclBlock {
     this.families = 0;
     this.plainMask = 0;
     this.pendingState = 0;
+    this.logical = 0;
   }
 
   /** Low-level set: update in place, or append. */
@@ -129,7 +156,7 @@ export class DeclBlock {
    * Returns 0 if unchanged, 1 if updated in place, 2 if appended.
    */
   putKnown(name: string, value: string, important: boolean, family: number, bit: number): number {
-    const i =
+    let i =
       family === 0
         ? (this.plainMask & bit) === 0
           ? -1
@@ -137,6 +164,10 @@ export class DeclBlock {
         : (this.families & family) === 0
           ? -1
           : this.indexOf(name);
+    if (i !== -1 && this.logical !== 0 && this.setMovesToEnd(name, i)) {
+      this.removeAt(i);
+      i = -1;
+    }
     if (i === -1) {
       if (this.spliceIdx !== -1) {
         // A large block lands the edit so the append serializes onto the cached text (serializeAppended).
@@ -149,8 +180,10 @@ export class DeclBlock {
       this.names.push(name);
       this.values.push(value);
       if (important) this.markImportant(this.names.length - 1);
-      if (family === 0) this.plainMask |= bit;
-      else this.families |= family;
+      if (family === 0) {
+        this.plainMask |= bit;
+        if (this.logical === 0) this.logical = -1;
+      } else this.families |= family;
       this.pendingState = -1;
       this.dirty = true;
       return 2;
@@ -240,9 +273,37 @@ export class DeclBlock {
     this.names.push(name);
     this.values.push(value);
     if (important) this.markImportant(this.names.length - 1);
-    if (fam === 0) this.plainMask |= bit;
-    else this.families |= fam;
+    if (fam === 0) {
+      this.plainMask |= bit;
+      if (this.logical === 0) this.logical = -1;
+    } else this.families |= fam;
     this.pendingState = -1;
+  }
+
+  /**
+   * https://drafts.csswg.org/cssom/#set-a-css-declaration: setting `name`, declared at `i`, moves
+   * its declaration to the end when a later declaration is in the same logical property group
+   * with the other mapping logic (physical vs. logical,
+   * https://drafts.csswg.org/css-logical-1/#logical-property-group), so the one set last wins.
+   */
+  setMovesToEnd(name: string, i: number): boolean {
+    const group = LOGICAL_GROUPS.get(name);
+    if (group === undefined) return false;
+    const names = this.names;
+    if (this.logical === -1) {
+      let any = 0;
+      for (let j = 0; j < names.length && any === 0; j++) {
+        const g = LOGICAL_GROUPS.get(names[j]);
+        if (g !== undefined && (g & 1) === 1) any = 1;
+      }
+      this.logical = any;
+      if (any === 0) return false;
+    }
+    for (let j = i + 1; j < names.length; j++) {
+      const g = LOGICAL_GROUPS.get(names[j]);
+      if (g !== undefined && g !== group && g >> 1 === group >> 1) return true;
+    }
+    return false;
   }
 
   /** Removes `name`; returns true if it was present. */
@@ -256,6 +317,12 @@ export class DeclBlock {
     if (family === 0 ? (this.plainMask & bit) === 0 : (this.families & family) === 0) return false;
     const i = this.indexOf(name);
     if (i === -1) return false;
+    this.removeAt(i);
+    return true;
+  }
+
+  /** Removes the declaration at `i`. */
+  removeAt(i: number): void {
     this.names.splice(i, 1);
     this.values.splice(i, 1);
     this.important?.splice(i, 1);
@@ -264,7 +331,6 @@ export class DeclBlock {
     if (i < this.namesSynced) this.namesSynced = i;
     this.serializedCount = -1;
     this.spliceIdx = -1;
-    return true;
   }
 
   /**
@@ -281,6 +347,7 @@ export class DeclBlock {
       else this.putKnown(property, v, important, 0, nameBit(property));
       return true;
     }
+    if (property === "all") return this.setAll(value, important, parsing);
     if (isExpandedShorthand(property)) {
       return this.setExpandedShorthand(
         property,
@@ -297,6 +364,149 @@ export class DeclBlock {
     this.putOrParsed(property, v, important, parsing);
     // A longhand set after a stored (unexpanded) shorthand overrides part of it; keep both like jsdom.
     return true;
+  }
+
+  /**
+   * `setValue` for the `all` shorthand (https://drafts.csswg.org/css-cascade-5/#all-shorthand),
+   * whose only values are the CSS-wide keywords: every longhand it covers gets the keyword. While
+   * parsing, each moves to the end (unless an !important declaration a normal one cannot
+   * override); setProperty sets existing declarations in place and appends the rest
+   * (https://drafts.csswg.org/cssom/#dom-cssstyledeclaration-setproperty step 8). A var() value is
+   * kept as one `all` declaration, as other shorthands' are.
+   */
+  setAll(value: string, important: boolean, parsing: boolean): boolean {
+    const trimmed = value.trim();
+    const keyword = asciiLowercase(trimmed);
+    if (!isCSSWideKeyword(keyword)) {
+      if (!containsVar(trimmed)) return false;
+      this.removeAll();
+      this.putOrParsed("all", trimmed, important, parsing);
+      return true;
+    }
+    const longhands = allLonghands();
+    const names = this.names;
+    const values = this.values;
+    const n = names.length;
+    if (parsing) {
+      const keptNames: string[] = [];
+      const keptValues: string[] = [];
+      const keptImportant: boolean[] = [];
+      const covered = allCovered();
+      // Important declarations a normal `all` cannot override stay where they are.
+      let stays: Set<string> | null = null;
+      let anyImportant = important;
+      for (let j = 0; j < n; j++) {
+        const name = names[j];
+        const imp = this.isImportant(j);
+        if (name === "all") continue;
+        if (covered.has(name)) {
+          if (important || !imp) continue;
+          (stays ??= new Set()).add(name);
+        }
+        keptNames.push(name);
+        keptValues.push(values[j]);
+        keptImportant.push(imp);
+        if (imp) anyImportant = true;
+      }
+      for (let k = 0; k < longhands.length; k++) {
+        if (stays !== null && stays.has(longhands[k])) continue;
+        keptNames.push(longhands[k]);
+        keptValues.push(keyword);
+        keptImportant.push(important);
+      }
+      this.names = keptNames;
+      this.values = keptValues;
+      this.important = anyImportant ? keptImportant : null;
+      this.namesSynced = 0;
+    } else {
+      this.removeOne("all");
+      const index = new Map<string, number>();
+      for (let j = 0; j < names.length; j++) index.set(names[j], j);
+      let changed = n !== names.length;
+      for (let k = 0; k < longhands.length; k++) {
+        const j = index.get(longhands[k]);
+        if (j === undefined) {
+          names.push(longhands[k]);
+          values.push(keyword);
+          if (important) this.markImportant(names.length - 1);
+          changed = true;
+        } else if (values[j] !== keyword || this.isImportant(j) !== important) {
+          values[j] = keyword;
+          if (important) this.markImportant(j);
+          else if (this.important !== null) this.important[j] = false;
+          changed = true;
+        }
+      }
+      if (!changed) return true;
+    }
+    this.families |= ALL_FAMILIES;
+    this.plainMask = -1;
+    this.logical = -1;
+    this.pendingState = -1;
+    this.serializedCount = -1;
+    this.spliceIdx = -1;
+    this.dirty = true;
+    return true;
+  }
+
+  /** Removes `all` and every declaration it covers; returns true if anything was removed. */
+  removeAll(): boolean {
+    const names = this.names;
+    const n = names.length;
+    const covered = allCovered();
+    let w = 0;
+    for (let j = 0; j < n; j++) {
+      const name = names[j];
+      if (name === "all" || covered.has(name)) continue;
+      if (w !== j) {
+        names[w] = name;
+        this.values[w] = this.values[j];
+        if (this.important !== null) this.important[w] = this.important[j] === true;
+      }
+      w++;
+    }
+    if (w === n) return false;
+    names.length = w;
+    this.values.length = w;
+    if (this.important !== null && this.important.length > w) this.important.length = w;
+    this.namesSynced = 0;
+    this.dirty = true;
+    this.pendingState = -1;
+    this.serializedCount = -1;
+    this.spliceIdx = -1;
+    return true;
+  }
+
+  /**
+   * The value `all` serializes to: its kept declaration's (var()), or the CSS-wide keyword every
+   * longhand it covers holds with one priority, else "". With `priority`, "important" when that
+   * priority is important.
+   */
+  allValue(priority: boolean): string {
+    const i = this.indexOf("all");
+    if (i !== -1) {
+      // A longhand set since splits the var() value (see pendingShorthandSplit).
+      const covered = allCovered();
+      for (let j = 0; j < this.names.length; j++) if (covered.has(this.names[j])) return "";
+      return priority ? (this.isImportant(i) ? "important" : "") : this.values[i];
+    }
+    const longhands = allLonghands();
+    if (this.names.length < longhands.length) return "";
+    const index = new Map<string, number>();
+    for (let j = 0; j < this.names.length; j++) index.set(this.names[j], j);
+    let keyword = "";
+    let important = false;
+    for (let k = 0; k < longhands.length; k++) {
+      const j = index.get(longhands[k]);
+      if (j === undefined) return "";
+      if (k === 0) {
+        keyword = this.values[j];
+        important = this.isImportant(j);
+        if (!isCSSWideKeyword(keyword)) return "";
+      } else if (this.values[j] !== keyword || this.isImportant(j) !== important) return "";
+    }
+    if (priority) return important ? "important" : "";
+    return keyword;
   }
 
   /** Expanded-shorthand path of `setValue`, callable directly with closure-cached `longhands` and `cache`. */
@@ -387,6 +597,7 @@ export class DeclBlock {
   /** Removes a property (expanding shorthands); returns true if anything was removed. */
   remove(property: string): boolean {
     property = canonicalPropertyName(property);
+    if (property === "all") return this.removeAll();
     let removed = this.removeOne(property);
     const longhands = longhandsOf(property);
     if (longhands !== undefined) for (const l of longhands) if (this.removeOne(l)) removed = true;
@@ -399,10 +610,14 @@ export class DeclBlock {
     const fam = shorthandFamily(property);
     if (fam === 0 ? (this.plainMask & nameBit(property)) !== 0 : (this.families & fam) !== 0) {
       const i = this.indexOf(property);
-      if (i !== -1) return this.values[i];
+      if (i !== -1) {
+        // Only a block with shorthand families can hold an expanded shorthand kept as one declaration.
+        if (this.families !== 0 && this.pendingShorthandSplit(property, this.values[i])) return "";
+        return this.values[i];
+      }
     }
     const longhands = longhandsOf(property);
-    if (longhands === undefined) return "";
+    if (longhands === undefined) return property === "all" ? this.allValue(false) : "";
     if ((this.families & shorthandFamily(longhands[0])) === 0) return "";
     const vals: string[] = [];
     let imp = -1;
@@ -424,7 +639,7 @@ export class DeclBlock {
     const i = this.indexOf(property);
     if (i !== -1) return this.isImportant(i) ? "important" : "";
     const longhands = longhandsOf(property);
-    if (longhands === undefined) return "";
+    if (longhands === undefined) return property === "all" ? this.allValue(true) : "";
     for (const l of longhands) {
       const j = this.indexOf(l);
       if (j === -1 || !this.isImportant(j)) return "";
@@ -471,6 +686,8 @@ export class DeclBlock {
   serializeAppended(from: number): boolean {
     const names = this.names;
     const n = names.length;
+    // A block that may hold everything `all` covers could now serialize as `all`.
+    if (n >= allLonghands().length) return false;
     if (this.families === 0) {
       const appended = this.serializeAll(from);
       this.serialized = this.serialized === "" ? appended : this.serialized + " " + appended;
@@ -519,8 +736,31 @@ export class DeclBlock {
     let doneMask = 0;
     let doneSet: Set<number> | null = null;
     let grouped = false;
+    // `all` comes first in preferred order (it has the most longhands): when every longhand it
+    // covers holds one CSS-wide keyword with one priority, they serialize as `all` where the
+    // first of them is.
+    let allAt = -1;
+    let allText = "";
+    if (count >= allLonghands().length) {
+      const keyword = this.allValue(false);
+      if (isCSSWideKeyword(keyword)) {
+        doneSet = new Set();
+        const covered = allCovered();
+        for (let i = from; i < n; i++) {
+          if (!covered.has(names[i])) continue;
+          if (allAt === -1) allAt = i;
+          doneSet.add(i);
+        }
+        allText = serializeDeclaration("all", keyword, this.isImportant(allAt));
+        grouped = true;
+      }
+    }
     for (let i = from; i < n; i++) {
       const rel = i - from;
+      if (i === allAt) {
+        out += (out === "" ? "" : " ") + allText;
+        continue;
+      }
       if (useMask ? (doneMask & (1 << rel)) !== 0 : doneSet !== null && doneSet.has(i)) continue;
       const name = names[i];
       const important = this.isImportant(i);
@@ -589,6 +829,96 @@ let lastSerializationGrouped = false;
 /** Scratch buffers for serializeAll (never retained past serializeShorthand). */
 const scratchVals: string[] = [];
 const scratchIdxs: number[] = [];
+
+/**
+ * The longhands `all` covers: every property but `direction`, `unicode-bidi` and custom properties
+ * (https://drafts.csswg.org/css-cascade-5/#all-shorthand), as the longhands getComputedStyle()
+ * enumerates. Built on first use.
+ */
+let ALL_LIST: string[] | null = null;
+let ALL_LONGHANDS: Set<string> | null = null;
+let ALL_FAMILIES = 0;
+
+function allLonghands(): string[] {
+  if (ALL_LIST !== null) return ALL_LIST;
+  const names = computedPropertyNames();
+  const list: string[] = [];
+  for (let i = 0; i < names.length; i++) {
+    const name = names[i];
+    if (name === "all" || name === "direction" || name === "unicode-bidi") continue;
+    list.push(name);
+    ALL_FAMILIES |= shorthandFamily(name);
+  }
+  ALL_LONGHANDS = new Set(list);
+  return (ALL_LIST = list);
+}
+
+function allCovered(): Set<string> {
+  if (ALL_LONGHANDS === null) allLonghands();
+  return ALL_LONGHANDS!;
+}
+
+/**
+ * Logical property groups (https://drafts.csswg.org/css-logical-1/#logical-property-group): each
+ * member maps to its group's index * 2, plus 1 for the logical (flow-relative) members.
+ */
+const LOGICAL_GROUPS = new Map<string, number>();
+{
+  const sides = (prefix: string, suffix: string): string[] => [
+    `${prefix}top${suffix}`,
+    `${prefix}right${suffix}`,
+    `${prefix}bottom${suffix}`,
+    `${prefix}left${suffix}`,
+  ];
+  const flow = (prefix: string, suffix: string): string[] => [
+    `${prefix}block-start${suffix}`,
+    `${prefix}block-end${suffix}`,
+    `${prefix}inline-start${suffix}`,
+    `${prefix}inline-end${suffix}`,
+  ];
+  const groups: [string[], string[]][] = [
+    [sides("margin-", ""), flow("margin-", "")],
+    [sides("padding-", ""), flow("padding-", "")],
+    [sides("border-", "-width"), flow("border-", "-width")],
+    [sides("border-", "-style"), flow("border-", "-style")],
+    [sides("border-", "-color"), flow("border-", "-color")],
+    [sides("", ""), flow("inset-", "")],
+    [sides("scroll-margin-", ""), flow("scroll-margin-", "")],
+    [sides("scroll-padding-", ""), flow("scroll-padding-", "")],
+    [
+      ["border-top-left-radius", "border-top-right-radius", "border-bottom-right-radius", "border-bottom-left-radius"],
+      ["border-start-start-radius", "border-start-end-radius", "border-end-start-radius", "border-end-end-radius"],
+    ],
+    [
+      ["width", "height"],
+      ["inline-size", "block-size"],
+    ],
+    [
+      ["min-width", "min-height"],
+      ["min-inline-size", "min-block-size"],
+    ],
+    [
+      ["max-width", "max-height"],
+      ["max-inline-size", "max-block-size"],
+    ],
+    [
+      ["overflow-x", "overflow-y"],
+      ["overflow-inline", "overflow-block"],
+    ],
+    [
+      ["overscroll-behavior-x", "overscroll-behavior-y"],
+      ["overscroll-behavior-inline", "overscroll-behavior-block"],
+    ],
+    [
+      ["contain-intrinsic-width", "contain-intrinsic-height"],
+      ["contain-intrinsic-inline-size", "contain-intrinsic-block-size"],
+    ],
+  ];
+  for (let g = 0; g < groups.length; g++) {
+    for (const name of groups[g][0]) LOGICAL_GROUPS.set(name, g * 2);
+    for (const name of groups[g][1]) LOGICAL_GROUPS.set(name, g * 2 + 1);
+  }
+}
 
 /** Single bit in `DeclBlock.plainMask` for a non-shorthand property name (`family === 0`). */
 export function nameBit(name: string): number {

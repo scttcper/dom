@@ -182,11 +182,8 @@ describe("user preference and interaction features — https://drafts.csswg.org/
 });
 
 describe("MediaQueryList — https://drafts.csswg.org/cssom-view/#the-mediaquerylist-interface", () => {
-  // TODO(window): window/media.ts MediaQueryList.media returns the query as passed; per
-  // https://drafts.csswg.org/cssom-view/#dom-mediaquerylist-media it is the serialized list
-  // (css/media.ts normalizeMediaText). Not changed here: libraries compare `mql.media` with
-  // their own query string, so this needs a compat decision by the window owner.
-  test.fails("media is the serialized query list (https://drafts.csswg.org/cssom/#serialize-a-media-query-list)", () => {
+  // https://drafts.csswg.org/cssom-view/#dom-mediaquerylist-media is the serialized list, as in jsdom 31.
+  test("media is the serialized query list (https://drafts.csswg.org/cssom/#serialize-a-media-query-list)", () => {
     const w = createWindow() as any;
     expect(w.matchMedia("SCREEN  AND (MIN-WIDTH:100PX),PRINT").media).toBe("screen and (min-width: 100px), print");
   });
@@ -195,7 +192,7 @@ describe("MediaQueryList — https://drafts.csswg.org/cssom-view/#the-mediaquery
     expect((createWindow() as any).matchMedia("not all and (monochrome)").media).toBe("not all and (monochrome)");
   });
 
-  test.fails('an invalid query serializes as "not all" (TODO(window): see above)', () => {
+  test('an invalid query serializes as "not all"', () => {
     expect((createWindow() as any).matchMedia("(min-width: ").media).toBe("not all");
   });
 

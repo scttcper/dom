@@ -3,6 +3,7 @@ import type { ExternalNames } from "../html/forms/past-names.ts";
 // https://html.spec.whatwg.org/#the-document-object
 
 import { argumentsRequired, defineHidden, hideProperty } from "../webidl-runtime.ts";
+import { checkPointArguments } from "../webidl-convert.ts";
 import { installEventHandlers } from "../events/handlers.ts";
 import {
   DOCUMENT_NODE,
@@ -610,12 +611,14 @@ export class Document extends Node {
    * the result is null, as for a point outside the viewport. jsdom has neither method, and
    * axe-core depends on that, so only the "modern" profile exposes them (window/compat.ts).
    */
-  elementFromPoint(_x: number, _y: number): Element | null {
+  elementFromPoint(x: number, y: number): Element | null {
+    checkPointArguments("elementFromPoint", "Document", arguments.length, x, y);
     return null;
   }
 
   /** https://drafts.csswg.org/cssom-view/#dom-document-elementsfrompoint — an empty sequence, as above. */
-  elementsFromPoint(_x: number, _y: number): Element[] {
+  elementsFromPoint(x: number, y: number): Element[] {
+    checkPointArguments("elementsFromPoint", "Document", arguments.length, x, y);
     return [];
   }
 

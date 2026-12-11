@@ -1,8 +1,7 @@
 // Shorthand expansion and serialization for the shorthands this implementation expands
-// into longhands (the same set jsdom expands: margin, padding, border*, flex, background,
-// font). Other shorthands (overflow, gap, inset, transition, animation, grid-*, ...) are
-// stored as single declarations, which is what jsdom does and keeps `toHaveStyle`
-// comparisons exact.
+// into longhands (margin, padding, border*, flex, background, font, overflow, as jsdom does).
+// Other shorthands (gap, inset, outline, transition, animation, grid-*, ...) are stored as
+// single declarations, which keeps `toHaveStyle` comparisons exact.
 // https://drafts.csswg.org/cssom/#concept-shorthands-preferred-order
 // https://drafts.csswg.org/cssom/#serialize-a-css-value (shorthand serialization)
 
@@ -35,6 +34,16 @@ function box(prefix: string, suffix: string): string[] {
 const BORDER_WIDTHS = box("border-", "-width");
 const BORDER_STYLES = box("border-", "-style");
 const BORDER_COLORS = box("border-", "-color");
+/** https://drafts.csswg.org/css-fonts-4/#font-variant-prop longhands, in serialization order. */
+const FONT_VARIANT_LONGHANDS = [
+  "font-variant-ligatures",
+  "font-variant-caps",
+  "font-variant-alternates",
+  "font-variant-numeric",
+  "font-variant-east-asian",
+  "font-variant-position",
+  "font-variant-emoji",
+];
 
 /** Expanded shorthand → longhands (in serialization order). */
 export const SHORTHANDS = new Map<string, string[]>([
@@ -64,7 +73,9 @@ export const SHORTHANDS = new Map<string, string[]>([
     ],
   ],
   ["background-position", ["background-position-x", "background-position-y"]],
-  ["font", ["font-style", "font-variant", "font-weight", "font-size", "line-height", "font-family"]],
+  ["font", ["font-style", ...FONT_VARIANT_LONGHANDS, "font-weight", "font-size", "line-height", "font-family"]],
+  ["font-variant", FONT_VARIANT_LONGHANDS],
+  ["overflow", ["overflow-x", "overflow-y"]],
 ]);
 
 /** Longhand → expanded shorthands containing it, largest first (preferred order). */
@@ -423,9 +434,20 @@ const FONT_STRETCH = new Set([
   "ultra-expanded",
 ]);
 
-/** https://drafts.csswg.org/css-fonts-4/#font-prop → [style, variant, weight, size, line-height, family]. */
+/** https://drafts.csswg.org/css-fonts-4/#valdef-font-caption */
+const SYSTEM_FONTS = new Set(["caption", "icon", "menu", "message-box", "small-caption", "status-bar"]);
+
+/**
+ * https://drafts.csswg.org/css-fonts-4/#font-prop → [style, ...font-variant longhands, weight,
+ * size, line-height, family]: the shorthand resets every font-variant longhand and sets
+ * font-variant-caps. A system font keyword (`font: menu`) is valid but stands for values only a
+ * UA knows, so it is kept as one declaration (MULTI_LAYER), as a var() value would be.
+ */
 function expandFont(value: string): string[] | null {
   const parts = items(value);
+  if (parts !== null && parts.length === 1 && parts[0].type === TK_IDENT && SYSTEM_FONTS.has(parts[0].lower)) {
+    return MULTI_LAYER;
+  }
   if (parts === null || parts.length < 2) return null;
   let style = "";
   let variant = "";
@@ -478,7 +500,108 @@ function expandFont(value: string): string[] | null {
   const family = serializeFamilyList(parts.slice(i));
   if (family === null) return null;
   if (normals > 3) return null;
-  return [style || "normal", variant || "normal", weight || "normal", size, lineHeight, family];
+  return [
+    style || "normal",
+    "normal",
+    variant || "normal",
+    "normal",
+    "normal",
+    "normal",
+    "normal",
+    "normal",
+    weight || "normal",
+    size,
+    lineHeight,
+    family,
+  ];
+}
+
+/**
+ * Keywords of https://drafts.csswg.org/css-fonts-4/#font-variant-prop: the index of the
+ * font-variant longhand each sets (FONT_VARIANT_LONGHANDS order) times 16, plus its exclusive
+ * group within that longhand (a longhand takes one value from each group, serialized in group
+ * order).
+ */
+const FONT_VARIANT_KEYWORDS = new Map<string, number>([
+  ["common-ligatures", 0],
+  ["no-common-ligatures", 0],
+  ["discretionary-ligatures", 1],
+  ["no-discretionary-ligatures", 1],
+  ["historical-ligatures", 2],
+  ["no-historical-ligatures", 2],
+  ["contextual", 3],
+  ["no-contextual", 3],
+  ["small-caps", 16],
+  ["all-small-caps", 16],
+  ["petite-caps", 16],
+  ["all-petite-caps", 16],
+  ["unicase", 16],
+  ["titling-caps", 16],
+  ["historical-forms", 33],
+  ["lining-nums", 48],
+  ["oldstyle-nums", 48],
+  ["proportional-nums", 49],
+  ["tabular-nums", 49],
+  ["diagonal-fractions", 50],
+  ["stacked-fractions", 50],
+  ["ordinal", 51],
+  ["slashed-zero", 52],
+  ["jis78", 64],
+  ["jis83", 64],
+  ["jis90", 64],
+  ["jis04", 64],
+  ["simplified", 64],
+  ["traditional", 64],
+  ["full-width", 65],
+  ["proportional-width", 65],
+  ["ruby", 66],
+  ["sub", 80],
+  ["super", 80],
+  ["text", 96],
+  ["emoji", 96],
+  ["unicode", 96],
+]);
+/**
+ * font-variant-alternates functions (https://drafts.csswg.org/css-fonts-4/#font-variant-alternates-prop),
+ * in grammar order: stylistic() before historical-forms, the rest after it.
+ */
+const FONT_VARIANT_ALTERNATES = ["stylistic", "styleset", "character-variant", "swash", "ornaments", "annotation"];
+
+/** https://drafts.csswg.org/css-fonts-4/#font-variant-prop → the font-variant longhands' values. */
+function expandFontVariant(value: string): string[] | null {
+  const parts = items(value);
+  if (parts === null || parts.length === 0) return null;
+  if (parts.length === 1 && parts[0].type === TK_IDENT && (parts[0].lower === "normal" || parts[0].lower === "none")) {
+    const vals = ["normal", "normal", "normal", "normal", "normal", "normal", "normal"];
+    vals[0] = parts[0].lower;
+    return vals;
+  }
+  // Slot per group (longhand * 16 + group): each group takes at most one value.
+  const slots = new Map<number, string>();
+  for (const p of parts) {
+    let slot: number | undefined;
+    let text: string;
+    if (p.type === TK_IDENT) {
+      slot = FONT_VARIANT_KEYWORDS.get(p.lower);
+      text = p.lower;
+    } else if (p.type === TK_FUNCTION) {
+      const k = FONT_VARIANT_ALTERNATES.indexOf(p.lower);
+      slot = k === -1 ? undefined : k === 0 ? 32 : 33 + k;
+      text = p.text;
+    } else return null;
+    if (slot === undefined || slots.has(slot)) return null;
+    slots.set(slot, text);
+  }
+  const vals: string[] = [];
+  for (let l = 0; l < 7; l++) {
+    let v = "";
+    for (let g = l * 16; g < l * 16 + 16; g++) {
+      const t = slots.get(g);
+      if (t !== undefined) v = v === "" ? t : v + " " + t;
+    }
+    vals.push(v === "" ? "normal" : v);
+  }
+  return vals;
 }
 
 const expandCache = new Map<string, Map<string, string[] | null>>();
@@ -563,6 +686,20 @@ function expandShorthandUncached(name: string, value: string): string[] | null {
     }
     case "font":
       return expandFont(value);
+    case "font-variant":
+      return expandFontVariant(value);
+    case "overflow": {
+      // https://drafts.csswg.org/css-overflow-3/#propdef-overflow: <'overflow-block'>{1,2}, the
+      // second value defaulting to the first.
+      const parts = items(value);
+      if (parts === null || parts.length < 1 || parts.length > 2) return null;
+      const g = grammarFor("overflow-x");
+      const x = normalizeComponent(parts[0], g);
+      if (x === null) return null;
+      if (parts.length === 1) return [x, x];
+      const y = normalizeComponent(parts[1], g);
+      return y === null ? null : [x, y];
+    }
   }
   return null;
 }
@@ -570,14 +707,12 @@ function expandShorthandUncached(name: string, value: string): string[] | null {
 // --- cascade-only shorthands ----------------------------------------------------------------
 
 /**
- * Shorthands that declaration blocks keep as one declaration (jsdom-compatible `cssText` /
- * `style.overflow` behavior, see the module comment) but that the cascade expands so computed
- * longhands are right (`outline: solid green` → `outline-color: rgb(0, 128, 0)`,
- * `overflow: hidden` → `overflow-x: hidden`). https://drafts.csswg.org/css-cascade-5/#shorthand
+ * Shorthands that declaration blocks keep as one declaration (see the module comment) but that
+ * the cascade expands so computed longhands are right (`outline: solid green` →
+ * `outline-color: rgb(0, 128, 0)`). https://drafts.csswg.org/css-cascade-5/#shorthand
  */
 const CASCADE_SHORTHANDS = new Map<string, string[]>([
   ["outline", ["outline-color", "outline-style", "outline-width"]],
-  ["overflow", ["overflow-x", "overflow-y"]],
   ["gap", ["row-gap", "column-gap"]],
   ["inset", ["top", "right", "bottom", "left"]],
   ["list-style", ["list-style-position", "list-style-image", "list-style-type"]],
@@ -598,7 +733,6 @@ export function isCascadeOnlyShorthand(name: string): boolean {
   return CASCADE_SHORTHANDS.has(name);
 }
 
-const OVERFLOW_KEYWORDS = new Set(["visible", "hidden", "clip", "scroll", "auto", "overlay"]);
 const FLEX_DIRECTIONS = new Set(["row", "row-reverse", "column", "column-reverse"]);
 const FLEX_WRAPS = new Set(["nowrap", "wrap", "wrap-reverse"]);
 
@@ -625,17 +759,11 @@ function expandCascadeShorthandUncached(name: string, value: string): string[] |
       const side = parseBorderSide(value, true);
       return side === null ? null : [side[2], side[1], side[0]];
     }
-    case "overflow":
     case "flex-flow": {
-      // https://drafts.csswg.org/css-overflow-3/#propdef-overflow: <'overflow-block'>{1,2}
       // https://drafts.csswg.org/css-flexbox-1/#flex-flow-property: <'flex-direction'> || <'flex-wrap'>
       const parts = items(value);
       if (parts === null || parts.length < 1 || parts.length > 2) return null;
       for (const p of parts) if (p.type !== TK_IDENT) return null;
-      if (name === "overflow") {
-        for (const p of parts) if (!OVERFLOW_KEYWORDS.has(p.lower)) return null;
-        return [parts[0].lower, (parts[1] ?? parts[0]).lower];
-      }
       let dir = "";
       let wrap = "";
       for (const p of parts) {
@@ -698,7 +826,6 @@ function expandCascadeShorthandUncached(name: string, value: string): string[] |
 /** Computed-value serialization of a cascade-only shorthand from its computed longhands (Blink's order). */
 export function serializeCascadeShorthand(name: string, v: string[]): string {
   switch (name) {
-    case "overflow":
     case "gap":
       return v[0] === v[1] ? v[0] : v[0] + " " + v[1];
     case "inset":
@@ -769,6 +896,9 @@ export function serializeShorthand(name: string, v: string[], computed: boolean)
       return serializeSide(v[0], v[4], v[8], computed);
     case "flex":
       return v[0] + " " + v[1] + " " + v[2];
+    case "overflow":
+      // https://drafts.csswg.org/css-overflow-3/#propdef-overflow: one value when both axes agree.
+      return v[0] === v[1] ? v[0] : v[0] + " " + v[1];
     case "background-position":
       return v[0] + " " + v[1];
     case "background": {
@@ -790,13 +920,31 @@ export function serializeShorthand(name: string, v: string[], computed: boolean)
       return parts.length === 0 ? "none" : parts.join(" ");
     }
     case "font": {
+      // The font-variant longhands other than font-variant-caps can only hold their initial
+      // value, and font-variant-caps only a <font-variant-css2> value.
+      if (v[1] !== "normal" || (v[2] !== "normal" && v[2] !== "small-caps")) return "";
+      for (let k = 3; k < 8; k++) if (v[k] !== "normal") return "";
       const parts: string[] = [];
       if (v[0] !== "normal") parts.push(v[0]);
-      if (v[1] !== "normal") parts.push(v[1]);
-      if (v[2] !== "normal" && !(computed && v[2] === "400")) parts.push(v[2]);
-      parts.push(v[3] + (v[4] !== "normal" ? " / " + v[4] : ""));
-      parts.push(v[5]);
+      if (v[2] !== "normal") parts.push(v[2]);
+      if (v[8] !== "normal" && !(computed && v[8] === "400")) parts.push(v[8]);
+      parts.push(v[9] + (v[10] !== "normal" ? " / " + v[10] : ""));
+      parts.push(v[11]);
       return parts.join(" ");
+    }
+    case "font-variant": {
+      // `normal` when every longhand is initial, `none` for no ligatures and nothing else;
+      // otherwise the non-initial values in longhand order (`none` combines with nothing).
+      let out = "";
+      for (let k = 0; k < 7; k++) {
+        if (v[k] === "normal") continue;
+        if (v[k] === "none" && k === 0) {
+          for (let j = 1; j < 7; j++) if (v[j] !== "normal") return "";
+          return "none";
+        }
+        out = out === "" ? v[k] : out + " " + v[k];
+      }
+      return out === "" ? "normal" : out;
     }
   }
   return "";

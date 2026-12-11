@@ -42,6 +42,10 @@ import { $block, $impl, $indexed, $observed, $owner, $parentRule, $readonly, $up
 export interface DeclarationOwnerRule {
   /** Called after the declarations changed (bumps the style version). */
   _declarationsChanged(): void;
+  /** Whether a declaration of `name` (with this importance) is allowed in the rule's block. */
+  _accepts(name: string, important: boolean): boolean;
+  /** Drops the declarations the rule does not allow; true if any were dropped. */
+  _restrict(block: DeclBlock): boolean;
 }
 
 export class CSSStyleDeclaration {
@@ -151,7 +155,9 @@ export class CSSStyleDeclaration {
         this[$updating] = false;
       }
     } else if (this[$parentRule] !== null) {
-      this[$parentRule]._declarationsChanged();
+      const rule = this[$parentRule];
+      if (rule._restrict(this[$block])) this._syncIndices();
+      rule._declarationsChanged();
     }
   }
 
@@ -235,6 +241,9 @@ export class CSSStyleDeclaration {
         important = true;
       }
     }
+    // Step 4: a property the owning rule does not accept (@page, @keyframes) is not supported there.
+    const rule = this[$parentRule];
+    if (rule !== null && !rule._accepts(p, important)) return;
     // https://drafts.csswg.org/cssom/#dom-cssstyledeclaration-setproperty step 9: only an
     // actual change updates the style attribute (no mutation record for the same value).
     const block = this[$block];
@@ -266,10 +275,15 @@ export class CSSStyleDeclaration {
       if (block.remove(name)) this._changed();
       return;
     }
-    const v = serializeComponents(text);
+    const v = this._descriptorValue(name, text);
     if (v === null || block.getPropertyValue(name) === v) return;
     block.putParsed(name, v, false);
     this._changed();
+  }
+
+  /** A descriptor value checked against the descriptor's grammar and serialized; null if invalid. */
+  _descriptorValue(_name: string, text: string): string | null {
+    return serializeComponents(text);
   }
 
   /** https://drafts.csswg.org/cssom/#dom-cssstyledeclaration-removeproperty */
@@ -322,7 +336,9 @@ export class CSSStyleDeclaration {
 
   /** Fast `_setNamed` for non-expanded-shorthand properties with closure-cached metadata and norm cache. */
   _setLonghand(canonical: string, value: unknown, family: number, bit: number, norm: PropNormCache): void {
-    if (this[$readonly]) return;
+    // The attribute setter invokes setProperty (https://drafts.csswg.org/cssom/#dom-cssstyledeclaration-camel-cased-attribute),
+    // whose step 1 throws on a computed declaration.
+    if (this[$readonly]) this._checkWritable();
     const v = typeof value === "string" ? value : value === null ? "" : idlString(value);
     if (v === "") {
       if (activeObservers !== 0) this._syncBeforeObservedMutation();
@@ -341,7 +357,7 @@ export class CSSStyleDeclaration {
 
   /** Fast `_setNamed` for expanded shorthands with closure-cached longhands list and expansion memo. */
   _setShorthand(canonical: string, value: unknown, longhands: string[], cache: ShorthandCache): void {
-    if (this[$readonly]) return;
+    if (this[$readonly]) this._checkWritable();
     const v = typeof value === "string" ? value : value === null ? "" : idlString(value);
     if (v === "") {
       if (activeObservers !== 0) this._syncBeforeObservedMutation();
@@ -395,7 +411,19 @@ function installAccessors(): void {
     const longhands = longhandsOf(canonical);
     // One getter/setter pair per property, shared by its dashed, camel-cased and webkit-cased names.
     let descriptor: PropertyDescriptor;
-    if (longhands !== undefined) {
+    if (canonical === "all") {
+      // Covers every longhand (declarations.ts setAll): setProperty's own steps.
+      descriptor = {
+        get(this: CSSStyleDeclaration): string {
+          return this._getNamed(name, canonical);
+        },
+        set(this: CSSStyleDeclaration, value: unknown) {
+          this.setProperty(canonical, value === null ? "" : idlString(value));
+        },
+        enumerable: true,
+        configurable: true,
+      };
+    } else if (longhands !== undefined) {
       let shCache: ShorthandCache | null = null;
       descriptor = {
         get(this: CSSStyleDeclaration): string {

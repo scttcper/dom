@@ -330,11 +330,15 @@ still work; navigation is still a no-op). `modern` and standalone `createWindow(
     `@ctrl/dom/jest-dom` compares colors canonically).
   - Blockifies `display` only for `::before`/`::after` inside flex/grid containers (not flex/grid
     items, floats, or positioned elements, matching jsdom).
-  - Property assignment on a read-only computed declaration is silently ignored (`setProperty` still
-    throws `NoModificationAllowedError`).
 - **Shorthands:** Logical shorthands (`margin-inline`, `padding-block`) are stored unexpanded.
-  `overflow`, `outline`, `gap`, `inset`, `list-style`, and `flex-flow` are stored as single
-  declarations (matching jsdom `cssText`) and expanded during cascade.
+  `outline`, `gap`, `inset`, `list-style`, and `flex-flow` are stored as single declarations
+  and expanded during cascade (jsdom 31 expands them into longhands, so `length`, the longhand
+  getters and longhands recombining into the shorthand in `cssText` differ). `font` sets
+  `font-style`, the `font-variant` longhands, `font-weight`, `font-size`, `line-height`, and
+  `font-family` (jsdom 31 also resets `font-width`, `font-feature-settings`, `font-kerning`, and the
+  other font longhands). A shorthand whose value uses `var()`, `all` included, is one declaration
+  (jsdom 31 adds each longhand with a pending-substitution value, so `length` differs). `all`
+  covers every longhand @ctrl/dom supports, a different list than jsdom's.
 - **`CSS.registerProperty()`:** Registers on the *current* window's document (cleared on
   `window.close()`) because `CSS` is a shared object across windows.
 - **Unsupported at-rules & volatile UA rules:** `@container` and `@scope` parse into CSSOM but do

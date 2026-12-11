@@ -651,12 +651,7 @@
   "@import: imported sheet cssRules is a CSSRuleList with rules"
  ],
  "css/cssom/computed-style-001.html": [
-  "read_only",
   "relative_property_values"
- ],
- "css/cssom/computed-style-set-property.html": [
-  "Exception thrown when trying to change a computed style declaration via property",
-  "Exception thrown when trying to change a computed style alias via property"
  ],
  "css/cssom/css-style-attr-decl-block.html": [
   "Changes to CSS declaration block after a base URL change"
@@ -678,14 +673,6 @@
   "Cannot set cssText to two pseudos, whitespace between - return default @page { }",
   "Cannot set selectorText to invalid pseudo page",
   "Cannot set cssText to invalid pseudo page - return default @page { }"
- ],
- "css/cssom/cssstyledeclaration-csstext-all-shorthand.html": [
-  "'all' shorthand with 'width' and 'height'",
-  "'all' shorthand with 'width', 'height' and custom properties",
-  "'all' shorthand with all longhands"
- ],
- "css/cssom/cssstyledeclaration-removeProperty-all.html": [
-  "(unnamed test)"
  ],
  "css/cssom/getComputedStyle-basic.html": [
   "Sanity check"
@@ -732,9 +719,6 @@
  "css/cssom/serialize-custom-props.html": [
   "z-index can take a custom property set to a 25-digit integer"
  ],
- "css/cssom/serialize-media-rule.html": [
-  "type - omission of all"
- ],
  "css/cssom/serialize-values.html": [
   "baseline-shift: .5%",
   "baseline-shift: .1em",
@@ -743,8 +727,6 @@
   "outline-color: invert"
  ],
  "css/cssom/shorthand-values.html": [
-  "The serialization of overflow-x: scroll; overflow-y: hidden; should be canonical.",
-  "The serialization of overflow-x: scroll; overflow-y: scroll; should be canonical.",
   "The serialization of outline-width: 2px; outline-style: dotted; outline-color: blue; should be canonical.",
   "The serialization of list-style-type: circle; list-style-position: inside; list-style-image: none; should be canonical.",
   "The serialization of -webkit-line-clamp: none; should be canonical."
@@ -781,6 +763,12 @@
  "css/cssom/variable-names.html": [
   "custom property '--a;b'",
   "custom property '--\\'"
+ ],
+ "css/cssom/CSSKeyframesRule.html": [
+  "indexed getter, length"
+ ],
+ "css/cssom/page-descriptors.html": [
+  "CSSPageDescriptors does not expose properties that are not @page descriptors"
  ],
  "css/css-backgrounds/parsing/background-image-invalid.html": [
   "e.style['background-image'] = \"radial-gradient(circle -10px at center, red, blue)\" should not set the property value",
@@ -868,5 +856,8 @@
   "CSSPositionTryDescriptors[writingMode] (set)",
   "CSSPositionTryDescriptors[direction] (set)",
   "CSSPositionTryDescriptors[direction] (get)"
+ ],
+ "css/cssom-view/matchMedia.html": [
+  "iframe.matchMedia(\"(width: 200px)\") matches"
  ]
 }

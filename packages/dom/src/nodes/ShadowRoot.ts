@@ -11,6 +11,7 @@ import type { NodeImpl } from "./NodeImpl.ts";
 import { DocumentFragment } from "./DocumentFragment.ts";
 import { treeRoot } from "./traverse.ts";
 import { setToStringTag } from "../webidl-runtime.ts";
+import { checkPointArguments } from "../webidl-convert.ts";
 import { parseFragment, setHTMLUnsafe } from "../parser/index.ts";
 import { getHTML, serializeChildren, type GetHTMLOptions } from "../serializer/index.ts";
 import {
@@ -140,11 +141,13 @@ export class ShadowRoot extends DocumentFragment {
   }
 
   /** CSSOM View hit testing: no layout. */
-  elementFromPoint(_x: number, _y: number): Element | null {
+  elementFromPoint(x: number, y: number): Element | null {
+    checkPointArguments("elementFromPoint", "ShadowRoot", arguments.length, x, y);
     return null;
   }
 
-  elementsFromPoint(_x: number, _y: number): Element[] {
+  elementsFromPoint(x: number, y: number): Element[] {
+    checkPointArguments("elementsFromPoint", "ShadowRoot", arguments.length, x, y);
     return [];
   }
 }

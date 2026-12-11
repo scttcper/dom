@@ -25,20 +25,23 @@ import {
 } from "./parser.ts";
 import { DeclBlock } from "./declarations.ts";
 import { cssPropertyToIDLAttribute, isCustomPropertyName } from "./properties.ts";
+import { longhandsOf } from "./shorthands.ts";
 import { asciiLowercase } from "../nodes/attributes.ts";
 import { isAbsoluteColorKeyword, normalizeColor } from "./colors.ts";
 import { CSSStyleDeclaration, type DeclarationOwnerRule } from "./CSSStyleDeclaration.ts";
 import { type MediaQuery, parseMediaQueryList, serializeMediaQueryList } from "./media.ts";
 import { compileSelectorList, serializeSelector, type CompiledSelectorList } from "../selectors/internal.ts";
-import { serializeString } from "../selectors/serialize.ts";
+import { serializeIdentifier, serializeString } from "../selectors/serialize.ts";
 import { containsNesting, resolveNested, splitSelectorList } from "./selector-info.ts";
 import {
   type Comp,
   isCSSWideKeyword,
+  lengthComp,
   serializeComponents,
   serializeUrl,
   splitComponents,
   TK_COMMA,
+  TK_DIMENSION,
   TK_FUNCTION,
   TK_IDENT,
   TK_NUMBER,
@@ -607,6 +610,23 @@ export class CSSStyleSheet extends StyleSheet {
     if (arguments.length === 0) argumentsRequired("deleteRule", "CSSStyleSheet", 1, 0);
     checkModifiable(this, "deleteRule");
     const i = ruleIndex(index, this[$rules], true, "deleteRule", "CSSStyleSheet");
+    // https://drafts.csswg.org/cssom/#remove-a-css-rule step 4: an @namespace rule stays while the
+    // list holds anything but @import and @namespace rules (and @layer statements, which may
+    // precede them, as in insertRule).
+    if (this[$rules][i] instanceof CSSNamespaceRule) {
+      for (const r of this[$rules]) {
+        if (
+          !(r instanceof CSSImportRule) &&
+          !(r instanceof CSSNamespaceRule) &&
+          !(r instanceof CSSLayerStatementRule)
+        ) {
+          throw new DOMException(
+            "Failed to execute 'deleteRule' on 'CSSStyleSheet': Failed to delete an @namespace rule when there are other rules.",
+            "InvalidStateError",
+          );
+        }
+      }
+    }
     const [removed] = this[$rules].splice(i, 1);
     discardSheetRuleIndexes(this);
     removed[$sheet] = null;
@@ -721,6 +741,14 @@ export class CSSRule {
 
   _declarationsChanged(): void {
     this._changed();
+  }
+
+  _accepts(_name: string, _important: boolean): boolean {
+    return true;
+  }
+
+  _restrict(_block: DeclBlock): boolean {
+    return false;
   }
 }
 
@@ -1421,6 +1449,14 @@ export class CSSPageRule extends CSSGroupingRule implements DeclarationOwnerRule
     return (this[$style] ??= new CSSPageDescriptors(null, this[$block], this));
   }
 
+  override _accepts(name: string, _important: boolean): boolean {
+    return pageAccepts(name);
+  }
+
+  override _restrict(block: DeclBlock): boolean {
+    return restrictBlock(block, pageAccepts);
+  }
+
   /** Only margin rules nest in a page rule. */
   override insertRule(rule: string, index: number = 0): number {
     if (arguments.length === 0) argumentsRequired("insertRule", "CSSPageRule", 1, 0);
@@ -1472,6 +1508,14 @@ export class CSSMarginRule extends DescriptorRule {
 
   override _descriptors(): typeof CSSStyleDeclaration {
     return CSSMarginDescriptors;
+  }
+
+  override _accepts(name: string, _important: boolean): boolean {
+    return marginAccepts(name);
+  }
+
+  override _restrict(block: DeclBlock): boolean {
+    return restrictBlock(block, marginAccepts);
   }
 
   override get cssText(): string {
@@ -2134,9 +2178,17 @@ export class CSSFunctionDeclarations extends DescriptorRule {
 /** https://drafts.csswg.org/css-fonts-4/#cssfontfacedescriptors */
 export class CSSFontFaceDescriptors extends CSSStyleDeclaration {}
 /** https://drafts.csswg.org/cssom/#csspagedescriptors */
-export class CSSPageDescriptors extends CSSStyleDeclaration {}
+export class CSSPageDescriptors extends CSSStyleDeclaration {
+  override _descriptorValue(name: string, text: string): string | null {
+    return pageDescriptor(name, text);
+  }
+}
 /** https://drafts.csswg.org/cssom/#cssmargindescriptors */
-export class CSSMarginDescriptors extends CSSStyleDeclaration {}
+export class CSSMarginDescriptors extends CSSStyleDeclaration {
+  override _descriptorValue(name: string, text: string): string | null {
+    return pageDescriptor(name, text);
+  }
+}
 /** https://drafts.csswg.org/css-anchor-position-1/#csspositiontrydescriptors */
 export class CSSPositionTryDescriptors extends CSSStyleDeclaration {
   /** Only the accepted @position-try properties, never `!important`. */
@@ -2178,10 +2230,11 @@ const FONT_FACE_ONLY = [
 ];
 const FUNCTION_DESCRIPTORS = ["result"];
 const PAGE_ONLY = ["bleed", "marks", "page-margin-safety", "page-orientation", "size"];
+const MARGIN_ONLY = ["page-margin-safety"];
 const DESCRIPTOR_SETS: ReadonlyArray<readonly [{ prototype: object }, readonly string[]]> = [
   [CSSFontFaceDescriptors, FONT_FACE_ONLY],
   [CSSPageDescriptors, PAGE_ONLY],
-  [CSSMarginDescriptors, ["page-margin-safety"]],
+  [CSSMarginDescriptors, MARGIN_ONLY],
   [CSSPositionTryDescriptors, ["position-anchor", "position-area"]],
   [CSSFunctionDescriptors, FUNCTION_DESCRIPTORS],
 ];
@@ -2201,18 +2254,206 @@ for (const [C, names] of DESCRIPTOR_SETS) {
     Object.defineProperty(C.prototype, cssPropertyToIDLAttribute(name, false), descriptor);
   }
 }
+// https://drafts.csswg.org/cssom/#csspagedescriptors also declares the margin descriptors, which
+// are properties too: own accessors with CSSStyleDeclaration's setProperty steps.
+for (const name of ["margin", "margin-top", "margin-right", "margin-bottom", "margin-left"]) {
+  const descriptor: PropertyDescriptor = {
+    get(this: CSSStyleDeclaration): string {
+      return this.getPropertyValue(name);
+    },
+    set(this: CSSStyleDeclaration, value: unknown) {
+      this.setProperty(name, value === null ? "" : String(value));
+    },
+    enumerable: true,
+    configurable: true,
+  };
+  Object.defineProperty(CSSPageDescriptors.prototype, name, descriptor);
+  Object.defineProperty(CSSPageDescriptors.prototype, cssPropertyToIDLAttribute(name, false), descriptor);
+}
 
-/** A descriptor block: names in `descriptors` kept as written, other declarations validated as properties. */
-function descriptorBlock(decls: RawDecl[], descriptors: readonly string[], block = new DeclBlock()): DeclBlock {
+/**
+ * A descriptor block: names in `descriptors` checked by `validate` (kept as written without one),
+ * other declarations validated as properties.
+ */
+function descriptorBlock(
+  decls: RawDecl[],
+  descriptors: readonly string[],
+  validate: ((name: string, value: string) => string | null) | null = null,
+  block = new DeclBlock(),
+): DeclBlock {
   for (const d of decls) {
     const name = isCustomPropertyName(d.name) ? d.name : asciiLowercase(d.name);
     if (!descriptors.includes(name)) block.setValue(name, d.value, d.important, true);
     else {
-      const value = serializeComponents(d.value);
+      const value = validate === null ? serializeComponents(d.value) : validate(name, d.value);
       if (value !== null) block.putParsed(name, value, d.important);
     }
   }
   return block;
+}
+
+/** Removes the declarations `accepts` rejects; true if any were removed. */
+function restrictBlock(block: DeclBlock, accepts: (name: string, important: boolean) => boolean): boolean {
+  let removed = false;
+  const names = block.names;
+  for (let i = names.length - 1; i >= 0; i--) {
+    if (i < names.length && !accepts(names[i], block.isImportant(i)) && block.remove(names[i])) removed = true;
+  }
+  return removed;
+}
+
+/**
+ * https://drafts.csswg.org/css-page-3/#page-property-list: the properties that apply in a page
+ * context (as jsdom 31 lists them), with the longhands of the shorthands among them.
+ */
+const PAGE_PROPERTIES: ReadonlySet<string> = /* @__PURE__ */ (() => {
+  const set = new Set<string>(PAGE_ONLY);
+  for (const name of [
+    "background",
+    "background-attachment",
+    "background-color",
+    "background-image",
+    "background-position",
+    "background-repeat",
+    "border",
+    "border-bottom",
+    "border-color",
+    "border-left",
+    "border-right",
+    "border-style",
+    "border-top",
+    "border-width",
+    "color",
+    "counter-increment",
+    "counter-reset",
+    "direction",
+    "font",
+    "font-family",
+    "font-size",
+    "font-style",
+    "font-variant",
+    "font-weight",
+    "height",
+    "letter-spacing",
+    "line-height",
+    "margin",
+    "max-height",
+    "max-width",
+    "min-height",
+    "min-width",
+    "outline",
+    "padding",
+    "quotes",
+    "text-align",
+    "text-decoration",
+    "text-indent",
+    "text-transform",
+    "visibility",
+    "white-space",
+    "width",
+    "word-spacing",
+  ]) {
+    set.add(name);
+    const longhands = longhandsOf(name);
+    if (longhands !== undefined) for (const l of longhands) set.add(l);
+  }
+  return set;
+})();
+
+function pageAccepts(name: string): boolean {
+  return isCustomPropertyName(name) || PAGE_PROPERTIES.has(name);
+}
+
+/** https://drafts.csswg.org/css-page-3/#page-margin-property-list: the page context's properties and these. */
+const MARGIN_PROPERTIES = new Set([
+  "content",
+  "overflow",
+  "overflow-x",
+  "overflow-y",
+  "unicode-bidi",
+  "vertical-align",
+  "z-index",
+]);
+
+function marginAccepts(name: string): boolean {
+  return pageAccepts(name) || MARGIN_PROPERTIES.has(name);
+}
+
+/**
+ * https://drafts.csswg.org/css-animations-1/#keyframes: a keyframe block accepts any property but
+ * the animation properties (save animation-timing-function), and ignores `!important` ones.
+ */
+function keyframeAccepts(name: string, important: boolean): boolean {
+  if (important) return false;
+  const unprefixed = name.startsWith("-webkit-") ? name.slice(8) : name;
+  return !unprefixed.startsWith("animation") || unprefixed === "animation-timing-function";
+}
+
+/** https://drafts.csswg.org/css-page-3/#typedef-page-size-page-size */
+const PAGE_SIZES = new Set(["a5", "a4", "a3", "b5", "b4", "jis-b5", "jis-b4", "letter", "legal", "ledger"]);
+
+/** An @page or margin-rule descriptor checked against its grammar and serialized; null if invalid. */
+function pageDescriptor(name: string, value: string): string | null {
+  const comps = splitComponents(value.trim());
+  if (comps === null) return null;
+  const parts: Comp[] = [];
+  for (const c of comps) if (c.type !== COMP_SPACE) parts.push(c);
+  if (parts.length === 0) return null;
+  const first = parts[0];
+  const keyword = parts.length === 1 && first.type === TK_IDENT ? first.lower : null;
+  switch (name) {
+    case "size":
+      return pageSize(parts);
+    case "page-orientation":
+      // https://drafts.csswg.org/css-page-3/#page-orientation-prop
+      return keyword === "upright" || keyword === "rotate-left" || keyword === "rotate-right" ? keyword : null;
+    case "page-margin-safety":
+      // https://drafts.csswg.org/css-page-3/#descdef-page-page-margin-safety
+      return keyword === "none" || keyword === "auto" || keyword === "clamp" || keyword === "add" ? keyword : null;
+    case "bleed":
+      // https://drafts.csswg.org/css-page-3/#bleed: `auto | <length>`.
+      return keyword === "auto" ? keyword : parts.length === 1 ? lengthComp(first) : null;
+    case "marks": {
+      // https://drafts.csswg.org/css-page-3/#marks: `none | [ crop || cross ]`.
+      if (keyword === "none") return keyword;
+      let crop = false;
+      let cross = false;
+      for (const c of parts) {
+        if (c.type === TK_IDENT && c.lower === "crop" && !crop) crop = true;
+        else if (c.type === TK_IDENT && c.lower === "cross" && !cross) cross = true;
+        else return null;
+      }
+      return crop && cross ? "crop cross" : crop ? "crop" : "cross";
+    }
+  }
+  return null;
+}
+
+/**
+ * https://drafts.csswg.org/css-page-3/#page-size-prop: `<length [0,∞]>{1,2} | auto |
+ * [ <page-size> || [ portrait | landscape ] ]`, the size before the orientation.
+ */
+function pageSize(parts: Comp[]): string | null {
+  if (parts.length > 2) return null;
+  if (parts[0].type !== TK_IDENT) {
+    const out: string[] = [];
+    for (const c of parts) {
+      const length = c.type === TK_DIMENSION && c.num < 0 ? null : lengthComp(c);
+      if (length === null) return null;
+      out.push(length);
+    }
+    return out.join(" ");
+  }
+  if (parts.length === 1 && parts[0].lower === "auto") return "auto";
+  let size: string | null = null;
+  let orientation: string | null = null;
+  for (const c of parts) {
+    if (c.type !== TK_IDENT) return null;
+    if (size === null && PAGE_SIZES.has(c.lower)) size = c.lower;
+    else if (orientation === null && (c.lower === "portrait" || c.lower === "landscape")) orientation = c.lower;
+    else return null;
+  }
+  return size === null ? orientation : orientation === null ? size : `${size} ${orientation}`;
 }
 
 /** https://drafts.csswg.org/css-page-3/#margin-at-rules */
@@ -2243,7 +2484,7 @@ const MARGIN_RULES = new Set([
 function positionTryBlock(decls: RawDecl[], block = new DeclBlock()): DeclBlock {
   const accepted: RawDecl[] = [];
   for (const d of decls) if (!d.important && isPositionTryProperty(asciiLowercase(d.name))) accepted.push(d);
-  return descriptorBlock(accepted, ["position-anchor", "position-area"], block);
+  return descriptorBlock(accepted, ["position-anchor", "position-area"], null, block);
 }
 
 function isPositionTryProperty(name: string): boolean {
@@ -2270,7 +2511,9 @@ const POSITION_TRY_PROPERTIES = new Set([
 function marginRule(raw: RawRule): CSSMarginRule | null {
   const name = asciiLowercase(raw.name);
   if (raw.kind !== RULE_AT || !raw.hasBlock || !MARGIN_RULES.has(name)) return null;
-  return new CSSMarginRule(name, descriptorBlock(rawDecls(raw), ["page-margin-safety"]));
+  const block = descriptorBlock(rawDecls(raw), MARGIN_ONLY, pageDescriptor);
+  restrictBlock(block, marginAccepts);
+  return new CSSMarginRule(name, block);
 }
 
 function isDashedIdent(text: string): boolean {
@@ -2382,6 +2625,14 @@ export class CSSKeyframeRule extends DescriptorRule {
   override get cssText(): string {
     return declBlockText(this[$keyText], this[$block]);
   }
+
+  override _accepts(name: string, important: boolean): boolean {
+    return keyframeAccepts(name, important);
+  }
+
+  override _restrict(block: DeclBlock): boolean {
+    return restrictBlock(block, keyframeAccepts);
+  }
 }
 
 /** https://drafts.csswg.org/css-animations-1/#interface-csskeyframesrule */
@@ -2447,8 +2698,27 @@ export class CSSKeyframesRule extends CSSRule {
   }
 
   override get cssText(): string {
-    return blockText("@keyframes " + this[$name], this[$rules]);
+    return blockText("@keyframes " + serializeKeyframesName(this[$name]), this[$rules]);
   }
+}
+
+/**
+ * Whether a lowercased keyframes name can be a <custom-ident>: not a CSS-wide keyword, `default`
+ * (https://drafts.csswg.org/css-values-4/#custom-idents) or `none`
+ * (https://drafts.csswg.org/css-animations-1/#typedef-keyframes-name).
+ */
+function isKeyframesCustomIdent(lower: string): boolean {
+  return !isCSSWideKeyword(lower) && lower !== "default" && lower !== "none";
+}
+
+/**
+ * https://drafts.csswg.org/css-animations-1/#dom-csskeyframesrule-name: the name serializes as an
+ * identifier when it is a valid <custom-ident>, else as a string (`@keyframes "initial"`).
+ */
+function serializeKeyframesName(name: string): string {
+  return name !== "" && isKeyframesCustomIdent(asciiLowercase(name))
+    ? serializeIdentifier(name)
+    : serializeString(name);
 }
 
 // --- rule creation -----------------------------------------------------------------------------
@@ -2499,6 +2769,7 @@ function createKeyframe(raw: RawRule): CSSKeyframeRule | null {
   if (key === null) return null;
   const block = new DeclBlock();
   block.addRaw(rawDecls(raw));
+  restrictBlock(block, keyframeAccepts);
   return new CSSKeyframeRule(key, block);
 }
 
@@ -2705,8 +2976,10 @@ export function createRule(
       const comps = splitComponents(prelude);
       if (comps === null || comps.length !== 1 || (comps[0].type !== TK_IDENT && comps[0].type !== TK_STRING))
         return null;
-      const kname = comps[0].type === TK_STRING ? serializeString(comps[0].value) : comps[0].text;
-      const r = new CSSKeyframesRule(kname);
+      // https://drafts.csswg.org/css-animations-1/#typedef-keyframes-name: a <custom-ident>
+      // (not `none`) or a <string>; the rule's name is the ident's or string's value.
+      if (comps[0].type === TK_IDENT && !isKeyframesCustomIdent(comps[0].lower)) return null;
+      const r = new CSSKeyframesRule(comps[0].value);
       for (const child of raw.rules) {
         if (child.kind !== RULE_QUALIFIED) continue;
         const k = createKeyframe(child);
@@ -2729,7 +3002,9 @@ export function createRule(
     }
     case "page": {
       if (!raw.hasBlock || nested) return null;
-      const r = new CSSPageRule(prelude, descriptorBlock(leadingDecls(raw), PAGE_ONLY));
+      const block = descriptorBlock(leadingDecls(raw), PAGE_ONLY, pageDescriptor);
+      restrictBlock(block, pageAccepts);
+      const r = new CSSPageRule(prelude, block);
       for (const child of raw.rules) {
         const m = marginRule(child);
         if (m === null) continue;

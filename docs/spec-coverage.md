@@ -24,21 +24,21 @@ spec, `wai-aria-1.2` is `aria`), and links without a fragment are ignored. Secti
 | --- | --: | --: | --: | --: |
 | [HTML Standard](#html-standard) | 791 | 615 | 53 | 123 |
 | [DOM Standard](#dom-standard) | 275 | 246 | 22 | 7 |
-| [CSS: cssom](#css-cssom) | 81 | 49 | 19 | 13 |
+| [CSS: cssom](#css-cssom) | 81 | 51 | 18 | 12 |
 | [CSS: geometry](#css-geometry) | 61 | 54 | 3 | 4 |
 | [Web IDL](#web-idl) | 40 | 31 | 1 | 8 |
-| [CSS: cssom-view](#css-cssom-view) | 35 | 23 | 2 | 10 |
+| [CSS: cssom-view](#css-cssom-view) | 36 | 23 | 3 | 10 |
 | [XMLHttpRequest Standard](#xmlhttprequest-standard) | 34 | 4 | 0 | 30 |
 | [CSS: css-syntax](#css-css-syntax) | 33 | 14 | 0 | 19 |
 | [CSS: selectors](#css-selectors) | 29 | 14 | 4 | 11 |
-| [CSS: css-values](#css-css-values) | 27 | 12 | 0 | 15 |
+| [CSS: css-values](#css-css-values) | 28 | 12 | 0 | 16 |
 | [SVG 2](#svg-2) | 26 | 10 | 0 | 16 |
 | [W3C: selection-api](#w3c-selection-api) | 21 | 7 | 1 | 13 |
 | [CSS: css-color](#css-css-color) | 20 | 15 | 1 | 4 |
 | [W3C: aria](#w3c-aria) | 20 | 15 | 0 | 5 |
+| [CSS: css-fonts](#css-css-fonts) | 19 | 8 | 2 | 9 |
 | [W3C: uievents](#w3c-uievents) | 17 | 7 | 0 | 10 |
-| [CSS: css-fonts](#css-css-fonts) | 16 | 7 | 2 | 7 |
-| [CSS: css-cascade](#css-css-cascade) | 14 | 12 | 0 | 2 |
+| [CSS: css-cascade](#css-css-cascade) | 15 | 13 | 0 | 2 |
 | [W3C: html-aam](#w3c-html-aam) | 14 | 8 | 0 | 6 |
 | [CSS: css-conditional](#css-css-conditional) | 13 | 9 | 1 | 3 |
 | [Infra Standard](#infra-standard) | 12 | 3 | 0 | 9 |
@@ -46,7 +46,9 @@ spec, `wai-aria-1.2` is `aria`), and links without a fragment are ignored. Secti
 | [W3C: accname](#w3c-accname) | 11 | 7 | 0 | 4 |
 | [CSS: resize-observer](#css-resize-observer) | 10 | 2 | 0 | 8 |
 | [W3C: pointerevents](#w3c-pointerevents) | 10 | 6 | 0 | 4 |
+| [CSS: css-page](#css-css-page) | 9 | 3 | 0 | 6 |
 | [W3C: DOM-Parsing](#w3c-dom-parsing) | 9 | 2 | 0 | 7 |
+| [CSS: css-animations](#css-css-animations) | 8 | 3 | 2 | 3 |
 | [CSS: css](#css-css) | 7 | 1 | 0 | 6 |
 | [RFC6265](#rfc6265) | 7 | 5 | 0 | 2 |
 | [ECMAScript](#ecmascript) | 7 | 6 | 0 | 1 |
@@ -54,7 +56,6 @@ spec, `wai-aria-1.2` is `aria`), and links without a fragment are ignored. Secti
 | [CSS: css-mixins](#css-css-mixins) | 6 | 1 | 0 | 5 |
 | [CSS: css-typed-om](#css-css-typed-om) | 6 | 0 | 0 | 6 |
 | [W3C: clipboard-apis](#w3c-clipboard-apis) | 6 | 3 | 0 | 3 |
-| [CSS: css-animations](#css-css-animations) | 5 | 0 | 2 | 3 |
 | [CSS: css-display](#css-css-display) | 5 | 3 | 0 | 2 |
 | [CSS: css-variables](#css-css-variables) | 5 | 4 | 0 | 1 |
 | [Fetch Standard](#fetch-standard) | 5 | 3 | 0 | 2 |
@@ -83,8 +84,8 @@ spec, `wai-aria-1.2` is `aria`), and links without a fragment are ignored. Secti
 | [CSS: css-easing](#css-css-easing) | 1 | 0 | 0 | 1 |
 | [CSS: css-inline](#css-css-inline) | 1 | 0 | 0 | 1 |
 | [CSS: css-lists](#css-css-lists) | 1 | 1 | 0 | 0 |
+| [CSS: css-logical](#css-css-logical) | 1 | 1 | 0 | 0 |
 | [CSS: css-overflow](#css-css-overflow) | 1 | 1 | 0 | 0 |
-| [CSS: css-page](#css-css-page) | 1 | 0 | 0 | 1 |
 | [CSS: css-sizing](#css-css-sizing) | 1 | 0 | 0 | 1 |
 | [CSS: css-ui](#css-css-ui) | 1 | 1 | 0 | 0 |
 | [CSS: filter-effects](#css-filter-effects) | 1 | 0 | 0 | 1 |
@@ -103,7 +104,7 @@ spec, `wai-aria-1.2` is `aria`), and links without a fragment are ignored. Secti
 | [W3C: webappsec-secure-contexts](#w3c-webappsec-secure-contexts) | 1 | 1 | 0 | 0 |
 | [W3C: webdriver](#w3c-webdriver) | 1 | 0 | 0 | 1 |
 | [WebSockets Standard](#websockets-standard) | 1 | 0 | 0 | 1 |
-| **All** | 1783 | 1237 | 116 | 430 |
+| **All** | 1801 | 1248 | 116 | 437 |
 
 ## Web-platform-tests fixtures
 
@@ -122,8 +123,8 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | `css/css-fonts` | 2 | 2 | 0 |  |
 | `css/css-transitions` | 2 | 2 | 0 |  |
 | `css/css-ui` | 4 | 4 | 0 |  |
-| `css/cssom` | 153 | 153 | 83 | `expectations/css.json` |
-| `css/cssom-view` | 30 | 30 | 0 |  |
+| `css/cssom` | 162 | 162 | 75 | `expectations/css.json` |
+| `css/cssom-view` | 32 | 32 | 1 | `expectations/css.json` |
 | `css/geometry` | 25 | 25 | 2 | `expectations/geometry.json` |
 | `css/selectors` | 127 | 127 | 605 | `expectations/css.json` |
 | `custom-elements` | 33 | 33 | 37 | `expectations/components.json` |
@@ -1252,7 +1253,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 
 ## CSS: cssom
 
-<https://drafts.csswg.org/cssom/> — 81 sections implemented, 49 tested, 19 by WPT only, 13 untested.
+<https://drafts.csswg.org/cssom/> — 81 sections implemented, 51 tested, 18 by WPT only, 12 untested.
 
 | Section | Implemented in | Tests |
 | --- | --- | --- |
@@ -1265,7 +1266,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [css-property-to-idl-attribute](https://drafts.csswg.org/cssom/#css-property-to-idl-attribute) | `dom/css/properties.ts` | `dom/css/cssom-declaration.test.ts`, `dom/css/properties.test.ts` |
 | [css-style-sheet-collections](https://drafts.csswg.org/cssom/#css-style-sheet-collections) | `dom/css/stylesheets.ts` | WPT: `css/cssom/StyleSheetList-constructable-shadow-with-style-recalc.html`, `css/cssom/StyleSheetList-constructable-shadow.html` +2 |
 | [cssmargindescriptors](https://drafts.csswg.org/cssom/#cssmargindescriptors) | `dom/css/cssom.ts` | **untested** |
-| [csspagedescriptors](https://drafts.csswg.org/cssom/#csspagedescriptors) | `dom/css/cssom.ts` | **untested** |
+| [csspagedescriptors](https://drafts.csswg.org/cssom/#csspagedescriptors) | `dom/css/cssom.ts` | `compat/css/rules.test.ts` |
 | [dom-cssgroupingrule-deleterule](https://drafts.csswg.org/cssom/#dom-cssgroupingrule-deleterule) | `dom/css/cssom.ts` | `dom/css/cssom-stylesheet.test.ts` |
 | [dom-cssgroupingrule-insertrule](https://drafts.csswg.org/cssom/#dom-cssgroupingrule-insertrule) | `dom/css/cssom.ts` | WPT: `css/cssom/CSSGroupingRule-insertRule-computed.html` |
 | [dom-cssrule-csstext](https://drafts.csswg.org/cssom/#dom-cssrule-csstext) | `dom/css/cssom.ts` | `dom/css/cssom-stylesheet.test.ts` |
@@ -1277,8 +1278,8 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [dom-cssstyledeclaration-item](https://drafts.csswg.org/cssom/#dom-cssstyledeclaration-item) | `dom/css/CSSStyleDeclaration.ts` | `dom/css/cssom-declaration.test.ts` |
 | [dom-cssstyledeclaration-length](https://drafts.csswg.org/cssom/#dom-cssstyledeclaration-length) | `dom/css/CSSStyleDeclaration.ts` | **untested** |
 | [dom-cssstyledeclaration-parentrule](https://drafts.csswg.org/cssom/#dom-cssstyledeclaration-parentrule) | `dom/css/CSSStyleDeclaration.ts` | `dom/css/cssom-declaration.test.ts` |
-| [dom-cssstyledeclaration-removeproperty](https://drafts.csswg.org/cssom/#dom-cssstyledeclaration-removeproperty) | `dom/css/CSSStyleDeclaration.ts` | `dom/css/cssom-declaration.test.ts`, `dom/css/declaration.test.ts`; WPT: `css/cssom/cssstyledeclaration-removeProperty-all.html` |
-| [dom-cssstyledeclaration-setproperty](https://drafts.csswg.org/cssom/#dom-cssstyledeclaration-setproperty) | `dom/css/CSSStyleDeclaration.ts` | `dom/css/cssom-declaration.test.ts`, `dom/css/declaration.test.ts`, `dom/jest-dom/to-have-style-memo.test.ts`; WPT: `css/cssom/MutationObserver-style.html`, `css/cssom/cssstyledeclaration-mutationrecord-002.html` +6 |
+| [dom-cssstyledeclaration-removeproperty](https://drafts.csswg.org/cssom/#dom-cssstyledeclaration-removeproperty) | `dom/css/CSSStyleDeclaration.ts` | `dom/css/cssom-declaration.test.ts`, `dom/css/declaration.test.ts`; WPT: `css/cssom/cssstyledeclaration-all-shorthand.html`, `css/cssom/cssstyledeclaration-removeProperty-all.html` |
+| [dom-cssstyledeclaration-setproperty](https://drafts.csswg.org/cssom/#dom-cssstyledeclaration-setproperty) | `dom/css/CSSStyleDeclaration.ts`, `dom/css/declarations.ts` | `dom/css/cssom-declaration.test.ts`, `dom/css/declaration.test.ts`, `dom/jest-dom/to-have-style-memo.test.ts`, `compat/css/declarations.test.ts`; WPT: `css/cssom/MutationObserver-style.html`, `css/cssom/cssstyledeclaration-mutationrecord-002.html` +6 |
 | [dom-cssstyledeclaration-webkit-cased-attribute](https://drafts.csswg.org/cssom/#dom-cssstyledeclaration-webkit-cased-attribute) | `dom/jest-dom/matchers/style.ts` | WPT: `css/cssom/style-attr-update-across-documents.html` |
 | [dom-cssstylerule-selectortext](https://drafts.csswg.org/cssom/#dom-cssstylerule-selectortext) | `dom/css/cssom.ts` | WPT: `css/cssom/CSSStyleRule-selectorText-setter.html`, `css/cssom/CSSStyleRule-set-selectorText-namespace.html` +2 |
 | [dom-cssstylesheet-addrule](https://drafts.csswg.org/cssom/#dom-cssstylesheet-addrule) | `dom/css/cssom.ts` | `dom/css/cssom-stylesheet.test.ts` |
@@ -1305,22 +1306,22 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [parse-a-media-query-list](https://drafts.csswg.org/cssom/#parse-a-media-query-list) | `dom/css/media.ts` | **untested** |
 | [parse-a-selector](https://drafts.csswg.org/cssom/#parse-a-selector) | `dom/selectors/parser.ts` | **untested** |
 | [ref-for-concept-element-attributes-change-ext](https://drafts.csswg.org/cssom/#ref-for-concept-element-attributes-change-ext) | `dom/css/CSSStyleDeclaration.ts` | **untested** |
-| [remove-a-css-rule](https://drafts.csswg.org/cssom/#remove-a-css-rule) | `dom/css/cssom.ts` | `dom/css/cssom-stylesheet.test.ts` |
+| [remove-a-css-rule](https://drafts.csswg.org/cssom/#remove-a-css-rule) | `dom/css/cssom.ts` | `dom/css/cssom-stylesheet.test.ts`, `compat/css/rules.test.ts`; WPT: `css/cssom/delete-namespace-rule-when-child-rule-exists.html` |
 | [resolved-values](https://drafts.csswg.org/cssom/#resolved-values) | `dom/css/cascade.ts`, `dom/css/computed.ts` | `dom/css/computed-fast-paths.test.ts`; WPT: `css/cssom/computed-style-001.html`, `css/cssom/getComputedStyle-line-height.html` +4 |
 | [serialize-a-css-component-value](https://drafts.csswg.org/cssom/#serialize-a-css-component-value) | `dom/css/values.ts` | WPT: `css/cssom/serialize-custom-props.html` |
 | [serialize-a-css-declaration](https://drafts.csswg.org/cssom/#serialize-a-css-declaration) | `dom/css/declarations.ts` | `dom/css/declaration.test.ts`; WPT: `css/cssom/serialization-CSSDeclaration-with-important.html` |
-| [serialize-a-css-declaration-block](https://drafts.csswg.org/cssom/#serialize-a-css-declaration-block) | `dom/css/declarations.ts` | `dom/css/cssom-declaration.test.ts`, `dom/css/declaration.test.ts`, `compat/css/math-functions.test.ts`; WPT: `css/cssom/font-shorthand-serialization.html`, `css/cssom/shorthand-serialization.html` +1 |
-| [serialize-a-css-value](https://drafts.csswg.org/cssom/#serialize-a-css-value) | `dom/css/shorthands.ts`, `dom/css/values.ts` | `dom/css/declaration.test.ts`, `dom/css/wpt-css-parsing.test.ts` |
+| [serialize-a-css-declaration-block](https://drafts.csswg.org/cssom/#serialize-a-css-declaration-block) | `dom/css/declarations.ts` | `dom/css/cssom-declaration.test.ts`, `dom/css/declaration.test.ts`, `compat/css/declarations.test.ts`, `compat/css/math-functions.test.ts`; WPT: `css/cssom/font-shorthand-serialization.html`, `css/cssom/font-variant-shorthand-serialization.html` +2 |
+| [serialize-a-css-value](https://drafts.csswg.org/cssom/#serialize-a-css-value) | `dom/css/shorthands.ts`, `dom/css/values.ts` | `dom/css/declaration.test.ts`, `dom/css/wpt-css-parsing.test.ts`; WPT: `css/cssom/overflow-serialization.html` |
 | [serialize-a-group-of-selectors](https://drafts.csswg.org/cssom/#serialize-a-group-of-selectors) | `dom/selectors/internal.ts`, `dom/selectors/serialize.ts` | **untested** |
 | [serialize-a-media-query](https://drafts.csswg.org/cssom/#serialize-a-media-query) | `dom/css/media.ts` | **untested** |
-| [serialize-a-media-query-list](https://drafts.csswg.org/cssom/#serialize-a-media-query-list) | `dom/css/media.ts` | `dom/css/media-queries.test.ts` |
+| [serialize-a-media-query-list](https://drafts.csswg.org/cssom/#serialize-a-media-query-list) | `dom/css/media.ts` | `dom/css/media-queries.test.ts`, `compat/css/rules.test.ts` |
 | [serialize-a-selector](https://drafts.csswg.org/cssom/#serialize-a-selector) | `dom/selectors/serialize.ts` | `dom/selectors/matching.test.ts` |
 | [serialize-a-simple-selector](https://drafts.csswg.org/cssom/#serialize-a-simple-selector) | `dom/selectors/serialize.ts` | `dom/css/serializing-idioms.test.ts` |
 | [serialize-a-string](https://drafts.csswg.org/cssom/#serialize-a-string) | `dom/selectors/serialize.ts` | `dom/css/serializing-idioms.test.ts` |
 | [serialize-a-url](https://drafts.csswg.org/cssom/#serialize-a-url) | `dom/css/values.ts` | `dom/css/serializing-idioms.test.ts` |
 | [serialize-an-identifier](https://drafts.csswg.org/cssom/#serialize-an-identifier) | `dom/css/CSS.ts`, `dom/css/values.ts`, `dom/selectors/serialize.ts` +1 | `dom/css/serializing-idioms.test.ts`, `dom/selectors/parser.test.ts` |
-| [serializing-media-queries](https://drafts.csswg.org/cssom/#serializing-media-queries) | `dom/css/media.ts` | WPT: `css/cssom/mediaquery-sort-dedup.html` |
-| [set-a-css-declaration](https://drafts.csswg.org/cssom/#set-a-css-declaration) | `dom/css/declarations.ts` | WPT: `css/cssom/setproperty-custom-property-override-important.html` |
+| [serializing-media-queries](https://drafts.csswg.org/cssom/#serializing-media-queries) | `dom/css/media.ts` | WPT: `css/cssom-view/matchMedia.html`, `css/cssom/mediaquery-sort-dedup.html` |
+| [set-a-css-declaration](https://drafts.csswg.org/cssom/#set-a-css-declaration) | `dom/css/declarations.ts` | `compat/css/declarations.test.ts`; WPT: `css/cssom/setproperty-custom-property-override-important.html` |
 | [synchronously-replace-the-rules-of-a-cssstylesheet](https://drafts.csswg.org/cssom/#synchronously-replace-the-rules-of-a-cssstylesheet) | `dom/css/cssom.ts` | `dom/css/cssom-stylesheet.test.ts` |
 | [the-cssgroupingrule-interface](https://drafts.csswg.org/cssom/#the-cssgroupingrule-interface) | `dom/css/cssom.ts` | `dom/css/cssom-stylesheet.test.ts` |
 | [the-cssimportrule-interface](https://drafts.csswg.org/cssom/#the-cssimportrule-interface) | `dom/css/cssom.ts` | `dom/css/cssom-stylesheet.test.ts`; WPT: `css/cssom/cssimportrule.html`, `css/cssom/style-sheet-interfaces-001.html` |
@@ -1329,10 +1330,10 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [the-csspagerule-interface](https://drafts.csswg.org/cssom/#the-csspagerule-interface) | `dom/css/cssom.ts` | `compat/css/at-rules.test.ts`; WPT: `css/cssom/cssom-pagerule.html` |
 | [the-cssrule-interface](https://drafts.csswg.org/cssom/#the-cssrule-interface) | `dom/css/cssom.ts` | WPT: `css/cssom/CSSRule-type.html`, `css/cssom/CSSStyleRule.html` +4 |
 | [the-cssrulelist-interface](https://drafts.csswg.org/cssom/#the-cssrulelist-interface) | `dom/css/cssom.ts` | **untested** |
-| [the-cssstyledeclaration-interface](https://drafts.csswg.org/cssom/#the-cssstyledeclaration-interface) | `dom/css/CSSStyleDeclaration.ts` | `dom/css/cssom-declaration.test.ts`, `dom/css/declaration.test.ts`, `dom/css/wpt-cssom.test.ts`, `dom/css/wpt.test.ts`; WPT: `css/cssom/CSSStyleDeclaration-indexed-properties.html`, `css/cssom/computed-style-001.html` +2 |
+| [the-cssstyledeclaration-interface](https://drafts.csswg.org/cssom/#the-cssstyledeclaration-interface) | `dom/css/CSSStyleDeclaration.ts` | `dom/css/cssom-declaration.test.ts`, `dom/css/declaration.test.ts`, `dom/css/wpt-cssom.test.ts`, `dom/css/wpt.test.ts`; WPT: `css/cssom/CSSStyleDeclaration-indexed-properties.html`, `css/cssom/computed-style-001.html` +3 |
 | [the-cssstylerule-interface](https://drafts.csswg.org/cssom/#the-cssstylerule-interface) | `dom/css/cssom.ts` | `dom/css/declaration.test.ts`; WPT: `css/cssom/CSSStyleRule.html`, `css/cssom/style-set-property.html` |
 | [the-cssstylesheet-interface](https://drafts.csswg.org/cssom/#the-cssstylesheet-interface) | `dom/css/cssom.ts` | `dom/css/cascade.test.ts`, `dom/css/cssom-stylesheet.test.ts`, `dom/css/wpt-cssom.test.ts`, `dom/css/wpt.test.ts`; WPT: `css/cssom/StyleSheet-properties.html`, `css/cssom/shadow-dom-style-sheet.html` +1 |
-| [the-elementcssinlinestyle-mixin](https://drafts.csswg.org/cssom/#the-elementcssinlinestyle-mixin) | `dom/css/CSSStyleDeclaration.ts` | `dom/css/declaration.test.ts`, `dom/css/lazy-style-attribute.test.ts`; WPT: `css/cssom/style-backgroundcolor-table-row.html`, `css/cssom/style-backgroundimage-lineargradient.html` +5 |
+| [the-elementcssinlinestyle-mixin](https://drafts.csswg.org/cssom/#the-elementcssinlinestyle-mixin) | `dom/css/CSSStyleDeclaration.ts` | `dom/css/declaration.test.ts`, `dom/css/lazy-style-attribute.test.ts`; WPT: `css/cssom/style-backgroundcolor-table-row.html`, `css/cssom/style-backgroundimage-lineargradient.html` +6 |
 | [the-medialist-interface](https://drafts.csswg.org/cssom/#the-medialist-interface) | `dom/css/cssom.ts` | WPT: `css/cssom/MediaList-parsing.html`, `css/cssom/MediaList.html` +2 |
 | [the-stylesheet-interface](https://drafts.csswg.org/cssom/#the-stylesheet-interface) | `dom/css/cssom.ts` | `dom/css/cssom-stylesheet.test.ts`; WPT: `css/cssom/StyleSheet-properties.html` |
 | [the-stylesheetlist-interface](https://drafts.csswg.org/cssom/#the-stylesheetlist-interface) | `dom/css/cssom.ts` | WPT: `css/cssom/StyleSheetList.html`, `css/cssom/ttwf-cssom-doc-ext-load-tree-order.html` +1 |
@@ -1455,7 +1456,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 
 ## CSS: cssom-view
 
-<https://drafts.csswg.org/cssom-view/> — 35 sections implemented, 23 tested, 2 by WPT only, 10 untested.
+<https://drafts.csswg.org/cssom-view/> — 36 sections implemented, 23 tested, 3 by WPT only, 10 untested.
 
 | Section | Implemented in | Tests |
 | --- | --- | --- |
@@ -1479,18 +1480,19 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [dom-mouseevent-offsetx](https://drafts.csswg.org/cssom-view/#dom-mouseevent-offsetx) | `dom/events/UIEvents.ts` | **untested** |
 | [dom-mouseevent-pagex](https://drafts.csswg.org/cssom-view/#dom-mouseevent-pagex) | `dom/events/UIEvents.ts` | **untested** |
 | [dom-mouseevent-x](https://drafts.csswg.org/cssom-view/#dom-mouseevent-x) | `dom/events/UIEvents.ts` | **untested** |
-| [dom-window-matchmedia](https://drafts.csswg.org/cssom-view/#dom-window-matchmedia) | `dom/css/media.ts`, `dom/window/Window.ts` | `dom/css/media-queries.test.ts`, `dom/window/matchMedia.test.ts`, `compat/window/match-media.test.ts` |
+| [dom-window-matchmedia](https://drafts.csswg.org/cssom-view/#dom-window-matchmedia) | `dom/css/media.ts`, `dom/window/Window.ts`, `dom/window/media.ts` | `dom/css/media-queries.test.ts`, `dom/window/matchMedia.test.ts`, `compat/css/rules.test.ts`, `compat/window/match-media.test.ts`; WPT: `css/cssom-view/matchMedia.html` |
 | [dom-window-screen](https://drafts.csswg.org/cssom-view/#dom-window-screen) | `dom/window/Window.ts` | **untested** |
 | [dom-window-scroll](https://drafts.csswg.org/cssom-view/#dom-window-scroll) | `dom/window/Window.ts` | `dom/window/window.test.ts` |
 | [dom-window-scrollby](https://drafts.csswg.org/cssom-view/#dom-window-scrollby) | `dom/window/Window.ts` | **untested** |
 | [dom-window-visualviewport](https://drafts.csswg.org/cssom-view/#dom-window-visualviewport) | `dom/window/Window.ts` | **untested** |
 | [evaluate-media-queries-and-report-changes](https://drafts.csswg.org/cssom-view/#evaluate-media-queries-and-report-changes) | `dom/window/Window.ts`, `dom/window/media.ts` | `dom/css/media-queries.test.ts`, `dom/window/matchMedia.test.ts` |
 | [extension-to-the-element-interface](https://drafts.csswg.org/cssom-view/#extension-to-the-element-interface) | `dom/nodes/Element.ts` | WPT: `css/cssom-view/scroll-offsets-fractional-zoom.html` |
+| [extensions-to-the-document-interface](https://drafts.csswg.org/cssom-view/#extensions-to-the-document-interface) | `dom/webidl-convert.ts` | WPT: `css/cssom-view/elementFromPoint-parameters.html` |
 | [extensions-to-the-htmlelement-interface](https://drafts.csswg.org/cssom-view/#extensions-to-the-htmlelement-interface) | `dom/css/view.ts`, `dom/html/HTMLElement.ts` | `dom/css/layout.test.ts` |
 | [extensions-to-the-mouseevent-interface](https://drafts.csswg.org/cssom-view/#extensions-to-the-mouseevent-interface) | `dom/events/UIEvents.ts` | `dom/events/uievents.test.ts` |
 | [extensions-to-the-window-interface](https://drafts.csswg.org/cssom-view/#extensions-to-the-window-interface) | `dom/window/Window.ts` | `dom/window/globals.test.ts`, `dom/window/window.test.ts` |
 | [scrolling-area](https://drafts.csswg.org/cssom-view/#scrolling-area) | `dom/css/view.ts` | **untested** |
-| [the-mediaquerylist-interface](https://drafts.csswg.org/cssom-view/#the-mediaquerylist-interface) | `dom/window/media.ts` | `dom/css/media-queries.test.ts`, `dom/window/matchMedia.test.ts`, `compat/window/match-media.test.ts` |
+| [the-mediaquerylist-interface](https://drafts.csswg.org/cssom-view/#the-mediaquerylist-interface) | `dom/window/media.ts` | `dom/css/media-queries.test.ts`, `dom/window/matchMedia.test.ts`, `compat/window/match-media.test.ts`; WPT: `css/cssom-view/matchMedia.html` |
 | [the-mediaquerylistevent-interface](https://drafts.csswg.org/cssom-view/#the-mediaquerylistevent-interface) | `dom/window/events.ts` | `compat/window/match-media.test.ts` |
 | [the-screen-interface](https://drafts.csswg.org/cssom-view/#the-screen-interface) | `dom/window/Screen.ts` | `dom/window/window.test.ts`; WPT: `css/cssom-view/cssom-view-window-screen-interface.html`, `css/cssom-view/window-screen-height-immutable.html` +3 |
 | [the-visualviewport-interface](https://drafts.csswg.org/cssom-view/#the-visualviewport-interface) | `dom/window/Screen.ts` | `dom/window/window.test.ts` |
@@ -1614,7 +1616,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 
 ## CSS: css-values
 
-<https://drafts.csswg.org/css-values/> — 27 sections implemented, 12 tested, 0 by WPT only, 15 untested.
+<https://drafts.csswg.org/css-values/> — 28 sections implemented, 12 tested, 0 by WPT only, 16 untested.
 
 | Section | Implemented in | Tests |
 | --- | --- | --- |
@@ -1628,6 +1630,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [calculation-tree](https://drafts.csswg.org/css-values/#calculation-tree) | `dom/css/math.ts` | **untested** |
 | [canonical-unit](https://drafts.csswg.org/css-values/#canonical-unit) | `dom/css/math.ts` | `compat/css/math-functions.test.ts` |
 | [comp-func](https://drafts.csswg.org/css-values/#comp-func) | `dom/css/math.ts` | `compat/css/math-functions.test.ts` |
+| [custom-idents](https://drafts.csswg.org/css-values/#custom-idents) | `dom/css/cssom.ts` | **untested** |
 | [exponent-funcs](https://drafts.csswg.org/css-values/#exponent-funcs) | `dom/css/math.ts` | **untested** |
 | [funcdef-clamp](https://drafts.csswg.org/css-values/#funcdef-clamp) | `dom/css/math.ts` | **untested** |
 | [funcdef-mod](https://drafts.csswg.org/css-values/#funcdef-mod) | `dom/css/math.ts` | **untested** |
@@ -1761,6 +1764,32 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [tree_exclusion](https://w3c.github.io/aria/#tree_exclusion) | `dom/aria/hidden.ts`, `dom/aria/roles-list.ts`, `dom/testing-library/aria-snapshot.ts` | `dom/aria/differential.test.ts`, `dom/aria/internal.test.ts`, `dom/aria/is-inaccessible.test.ts`, `dom/aria/replaced-getcomputedstyle.test.ts` +3 |
 | [valuetype_idref_list](https://w3c.github.io/aria/#valuetype_idref_list) | `dom/aria/tree.ts` | **untested** |
 
+## CSS: css-fonts
+
+<https://drafts.csswg.org/css-fonts/> — 19 sections implemented, 8 tested, 2 by WPT only, 9 untested.
+
+| Section | Implemented in | Tests |
+| --- | --- | --- |
+| [absolute-size-mapping](https://drafts.csswg.org/css-fonts/#absolute-size-mapping) | `dom/css/cascade.ts` | `dom/css/computed-values.test.ts` |
+| [cssfontfacedescriptors](https://drafts.csswg.org/css-fonts/#cssfontfacedescriptors) | `dom/css/cssom.ts` | `compat/css/at-rules.test.ts` |
+| [cssfontfacerule](https://drafts.csswg.org/css-fonts/#cssfontfacerule) | `dom/css/cssom.ts` | WPT: `css/cssom/CSSFontFaceRule.html` |
+| [cssfontpalettevaluesrule](https://drafts.csswg.org/css-fonts/#cssfontpalettevaluesrule) | `dom/css/cssom.ts` | **untested** |
+| [descdef-font-palette-values-base-palette](https://drafts.csswg.org/css-fonts/#descdef-font-palette-values-base-palette) | `dom/css/cssom.ts` | **untested** |
+| [descdef-font-palette-values-override-colors](https://drafts.csswg.org/css-fonts/#descdef-font-palette-values-override-colors) | `dom/css/cssom.ts` | **untested** |
+| [dom-cssfontfeaturevaluesrule-fontfamily](https://drafts.csswg.org/css-fonts/#dom-cssfontfeaturevaluesrule-fontfamily) | `dom/css/cssom.ts` | **untested** |
+| [font-family-name-syntax](https://drafts.csswg.org/css-fonts/#font-family-name-syntax) | `dom/css/cssom.ts` | `compat/css/at-rules.test.ts` |
+| [font-family-prop](https://drafts.csswg.org/css-fonts/#font-family-prop) | `dom/css/shorthands.ts`, `dom/css/values.ts` | `dom/css/serializing-idioms.test.ts`, `dom/css/wpt-css-parsing.test.ts`; WPT: `css/css-fonts/parsing/font-family-invalid.html`, `css/css-fonts/parsing/font-family-valid.html` |
+| [font-feature-values-syntax](https://drafts.csswg.org/css-fonts/#font-feature-values-syntax) | `dom/css/cssom.ts` | **untested** |
+| [font-palette-values](https://drafts.csswg.org/css-fonts/#font-palette-values) | `dom/css/cssom.ts` | `compat/css/at-rules.test.ts` |
+| [font-prop](https://drafts.csswg.org/css-fonts/#font-prop) | `dom/css/shorthands.ts` | WPT: `css/cssom/style-font-shorthand.html` |
+| [font-variant-alternates-prop](https://drafts.csswg.org/css-fonts/#font-variant-alternates-prop) | `dom/css/shorthands.ts` | **untested** |
+| [font-variant-prop](https://drafts.csswg.org/css-fonts/#font-variant-prop) | `dom/css/shorthands.ts` | `compat/css/declarations.test.ts` |
+| [generic-family-name-syntax](https://drafts.csswg.org/css-fonts/#generic-family-name-syntax) | `dom/css/cssom.ts` | **untested** |
+| [generic-font-families](https://drafts.csswg.org/css-fonts/#generic-font-families) | `dom/css/values.ts` | **untested** |
+| [om-fontfeaturevalues](https://drafts.csswg.org/css-fonts/#om-fontfeaturevalues) | `dom/css/cssom.ts` | `compat/css/at-rules.test.ts` |
+| [om-fontpalettevalues](https://drafts.csswg.org/css-fonts/#om-fontpalettevalues) | `dom/css/cssom.ts` | `compat/css/at-rules.test.ts` |
+| [valdef-font-caption](https://drafts.csswg.org/css-fonts/#valdef-font-caption) | `dom/css/shorthands.ts` | **untested** |
+
 ## W3C: uievents
 
 <https://w3c.github.io/uievents/> — 17 sections implemented, 7 tested, 0 by WPT only, 10 untested.
@@ -1785,35 +1814,13 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [interface-wheelevent](https://w3c.github.io/uievents/#interface-wheelevent) | `dom/events/UIEvents.ts` | `dom/events/uievents.test.ts` |
 | [legacy-textevent-interface](https://w3c.github.io/uievents/#legacy-textevent-interface) | `dom/events/UIEvents.ts` | **untested** |
 
-## CSS: css-fonts
-
-<https://drafts.csswg.org/css-fonts/> — 16 sections implemented, 7 tested, 2 by WPT only, 7 untested.
-
-| Section | Implemented in | Tests |
-| --- | --- | --- |
-| [absolute-size-mapping](https://drafts.csswg.org/css-fonts/#absolute-size-mapping) | `dom/css/cascade.ts` | `dom/css/computed-values.test.ts` |
-| [cssfontfacedescriptors](https://drafts.csswg.org/css-fonts/#cssfontfacedescriptors) | `dom/css/cssom.ts` | `compat/css/at-rules.test.ts` |
-| [cssfontfacerule](https://drafts.csswg.org/css-fonts/#cssfontfacerule) | `dom/css/cssom.ts` | WPT: `css/cssom/CSSFontFaceRule.html` |
-| [cssfontpalettevaluesrule](https://drafts.csswg.org/css-fonts/#cssfontpalettevaluesrule) | `dom/css/cssom.ts` | **untested** |
-| [descdef-font-palette-values-base-palette](https://drafts.csswg.org/css-fonts/#descdef-font-palette-values-base-palette) | `dom/css/cssom.ts` | **untested** |
-| [descdef-font-palette-values-override-colors](https://drafts.csswg.org/css-fonts/#descdef-font-palette-values-override-colors) | `dom/css/cssom.ts` | **untested** |
-| [dom-cssfontfeaturevaluesrule-fontfamily](https://drafts.csswg.org/css-fonts/#dom-cssfontfeaturevaluesrule-fontfamily) | `dom/css/cssom.ts` | **untested** |
-| [font-family-name-syntax](https://drafts.csswg.org/css-fonts/#font-family-name-syntax) | `dom/css/cssom.ts` | `compat/css/at-rules.test.ts` |
-| [font-family-prop](https://drafts.csswg.org/css-fonts/#font-family-prop) | `dom/css/shorthands.ts`, `dom/css/values.ts` | `dom/css/serializing-idioms.test.ts`, `dom/css/wpt-css-parsing.test.ts`; WPT: `css/css-fonts/parsing/font-family-invalid.html`, `css/css-fonts/parsing/font-family-valid.html` |
-| [font-feature-values-syntax](https://drafts.csswg.org/css-fonts/#font-feature-values-syntax) | `dom/css/cssom.ts` | **untested** |
-| [font-palette-values](https://drafts.csswg.org/css-fonts/#font-palette-values) | `dom/css/cssom.ts` | `compat/css/at-rules.test.ts` |
-| [font-prop](https://drafts.csswg.org/css-fonts/#font-prop) | `dom/css/shorthands.ts` | WPT: `css/cssom/style-font-shorthand.html` |
-| [generic-family-name-syntax](https://drafts.csswg.org/css-fonts/#generic-family-name-syntax) | `dom/css/cssom.ts` | **untested** |
-| [generic-font-families](https://drafts.csswg.org/css-fonts/#generic-font-families) | `dom/css/values.ts` | **untested** |
-| [om-fontfeaturevalues](https://drafts.csswg.org/css-fonts/#om-fontfeaturevalues) | `dom/css/cssom.ts` | `compat/css/at-rules.test.ts` |
-| [om-fontpalettevalues](https://drafts.csswg.org/css-fonts/#om-fontpalettevalues) | `dom/css/cssom.ts` | `compat/css/at-rules.test.ts` |
-
 ## CSS: css-cascade
 
-<https://drafts.csswg.org/css-cascade/> — 14 sections implemented, 12 tested, 0 by WPT only, 2 untested.
+<https://drafts.csswg.org/css-cascade/> — 15 sections implemented, 13 tested, 0 by WPT only, 2 untested.
 
 | Section | Implemented in | Tests |
 | --- | --- | --- |
+| [all-shorthand](https://drafts.csswg.org/css-cascade/#all-shorthand) | `dom/css/declarations.ts` | `compat/css/declarations.test.ts`; WPT: `css/cssom/cssstyledeclaration-all-shorthand.html` |
 | [cascade-sort](https://drafts.csswg.org/css-cascade/#cascade-sort) | `dom/css/cascade.ts` | `dom/css/cascade.test.ts`, `dom/css/computed-values.test.ts`, `dom/css/lazy-blocks.test.ts`, `dom/css/style-invalidation.test.ts` |
 | [cascading](https://drafts.csswg.org/css-cascade/#cascading) | `dom/css/cascade.ts` | `dom/css/cascade-matching-caches.test.ts`, `dom/css/cascade.test.ts`, `dom/css/computed-fast-paths.test.ts` |
 | [computed](https://drafts.csswg.org/css-cascade/#computed) | `dom/css/cascade.ts` | `dom/css/computed-values.test.ts` |
@@ -1959,6 +1966,22 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [extensions-to-the-navigator-interface](https://w3c.github.io/pointerevents/#extensions-to-the-navigator-interface) | `dom/window/Navigator.ts` | **untested** |
 | [pointerevent-interface](https://w3c.github.io/pointerevents/#pointerevent-interface) | `dom/events/UIEvents.ts` | `dom/events/uievents.test.ts`, `dom/user-event/event/fallback-constructors.test.ts` |
 
+## CSS: css-page
+
+<https://drafts.csswg.org/css-page/> — 9 sections implemented, 3 tested, 0 by WPT only, 6 untested.
+
+| Section | Implemented in | Tests |
+| --- | --- | --- |
+| [bleed](https://drafts.csswg.org/css-page/#bleed) | `dom/css/cssom.ts` | **untested** |
+| [descdef-page-page-margin-safety](https://drafts.csswg.org/css-page/#descdef-page-page-margin-safety) | `dom/css/cssom.ts` | **untested** |
+| [margin-at-rules](https://drafts.csswg.org/css-page/#margin-at-rules) | `dom/css/cssom.ts` | **untested** |
+| [marks](https://drafts.csswg.org/css-page/#marks) | `dom/css/cssom.ts` | **untested** |
+| [page-margin-property-list](https://drafts.csswg.org/css-page/#page-margin-property-list) | `dom/css/cssom.ts` | **untested** |
+| [page-orientation-prop](https://drafts.csswg.org/css-page/#page-orientation-prop) | `dom/css/cssom.ts` | `compat/css/rules.test.ts` |
+| [page-property-list](https://drafts.csswg.org/css-page/#page-property-list) | `dom/css/cssom.ts` | `compat/css/rules.test.ts` |
+| [page-size-prop](https://drafts.csswg.org/css-page/#page-size-prop) | `dom/css/cssom.ts` | `compat/css/rules.test.ts` |
+| [typedef-page-size-page-size](https://drafts.csswg.org/css-page/#typedef-page-size-page-size) | `dom/css/cssom.ts` | **untested** |
+
 ## W3C: DOM-Parsing
 
 <https://w3c.github.io/DOM-Parsing/> — 9 sections implemented, 2 tested, 0 by WPT only, 7 untested.
@@ -1974,6 +1997,21 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [dfn-xml-serialization](https://w3c.github.io/DOM-Parsing/#dfn-xml-serialization) | `dom/serializer/index.ts` | `dom/parser/wpt-domparsing.test.ts`, `dom/serializer/serializer.test.ts`, `dom/window/window.test.ts` |
 | [dfn-xml-serialization-algorithm](https://w3c.github.io/DOM-Parsing/#dfn-xml-serialization-algorithm) | `dom/serializer/index.ts` | **untested** |
 | [the-xmlserializer-interface](https://w3c.github.io/DOM-Parsing/#the-xmlserializer-interface) | `dom/window/fallbacks.ts` | `dom/window/window.test.ts` |
+
+## CSS: css-animations
+
+<https://drafts.csswg.org/css-animations/> — 8 sections implemented, 3 tested, 2 by WPT only, 3 untested.
+
+| Section | Implemented in | Tests |
+| --- | --- | --- |
+| [dom-csskeyframesrule-name](https://drafts.csswg.org/css-animations/#dom-csskeyframesrule-name) | `dom/css/cssom.ts` | `compat/css/rules.test.ts` |
+| [interface-animationevent](https://drafts.csswg.org/css-animations/#interface-animationevent) | `dom/events/events.ts` | **untested** |
+| [interface-csskeyframerule](https://drafts.csswg.org/css-animations/#interface-csskeyframerule) | `dom/css/cssom.ts` | WPT: `css/cssom/CSSKeyframeRule.html` |
+| [interface-csskeyframesrule](https://drafts.csswg.org/css-animations/#interface-csskeyframesrule) | `dom/css/cssom.ts` | WPT: `css/cssom/CSSKeyframesRule-indexed-getter.html`, `css/cssom/CSSKeyframesRule.html` |
+| [interface-globaleventhandlers-idl](https://drafts.csswg.org/css-animations/#interface-globaleventhandlers-idl) | `dom/events/handler-names.ts` | **untested** |
+| [keyframes](https://drafts.csswg.org/css-animations/#keyframes) | `dom/css/cssom.ts` | `compat/css/rules.test.ts`; WPT: `css/cssom/rule-restrictions.html` |
+| [typedef-keyframe-selector](https://drafts.csswg.org/css-animations/#typedef-keyframe-selector) | `dom/css/cssom.ts` | **untested** |
+| [typedef-keyframes-name](https://drafts.csswg.org/css-animations/#typedef-keyframes-name) | `dom/css/cssom.ts` | `compat/css/rules.test.ts` |
 
 ## CSS: css
 
@@ -2069,18 +2107,6 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [clipboardevent](https://w3c.github.io/clipboard-apis/#clipboardevent) | `dom/events/UIEvents.ts` | **untested** |
 | [clipboarditem](https://w3c.github.io/clipboard-apis/#clipboarditem) | `dom/window/Navigator.ts` | **untested** |
 | [navigator-interface](https://w3c.github.io/clipboard-apis/#navigator-interface) | `dom/window/Navigator.ts` | `dom/window/window.test.ts` |
-
-## CSS: css-animations
-
-<https://drafts.csswg.org/css-animations/> — 5 sections implemented, 0 tested, 2 by WPT only, 3 untested.
-
-| Section | Implemented in | Tests |
-| --- | --- | --- |
-| [interface-animationevent](https://drafts.csswg.org/css-animations/#interface-animationevent) | `dom/events/events.ts` | **untested** |
-| [interface-csskeyframerule](https://drafts.csswg.org/css-animations/#interface-csskeyframerule) | `dom/css/cssom.ts` | WPT: `css/cssom/CSSKeyframeRule.html` |
-| [interface-csskeyframesrule](https://drafts.csswg.org/css-animations/#interface-csskeyframesrule) | `dom/css/cssom.ts` | WPT: `css/cssom/CSSKeyframesRule-indexed-getter.html` |
-| [interface-globaleventhandlers-idl](https://drafts.csswg.org/css-animations/#interface-globaleventhandlers-idl) | `dom/events/handler-names.ts` | **untested** |
-| [typedef-keyframe-selector](https://drafts.csswg.org/css-animations/#typedef-keyframe-selector) | `dom/css/cssom.ts` | **untested** |
 
 ## CSS: css-display
 
@@ -2360,21 +2386,21 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | --- | --- | --- |
 | [list-style-property](https://drafts.csswg.org/css-lists/#list-style-property) | `dom/css/shorthands.ts` | `dom/css/cssom-declaration.test.ts` |
 
+## CSS: css-logical
+
+<https://drafts.csswg.org/css-logical/> — 1 sections implemented, 1 tested, 0 by WPT only, 0 untested.
+
+| Section | Implemented in | Tests |
+| --- | --- | --- |
+| [logical-property-group](https://drafts.csswg.org/css-logical/#logical-property-group) | `dom/css/declarations.ts` | `compat/css/declarations.test.ts` |
+
 ## CSS: css-overflow
 
 <https://drafts.csswg.org/css-overflow/> — 1 sections implemented, 1 tested, 0 by WPT only, 0 untested.
 
 | Section | Implemented in | Tests |
 | --- | --- | --- |
-| [propdef-overflow](https://drafts.csswg.org/css-overflow/#propdef-overflow) | `dom/css/shorthands.ts` | `dom/css/cssom-declaration.test.ts` |
-
-## CSS: css-page
-
-<https://drafts.csswg.org/css-page/> — 1 sections implemented, 0 tested, 0 by WPT only, 1 untested.
-
-| Section | Implemented in | Tests |
-| --- | --- | --- |
-| [margin-at-rules](https://drafts.csswg.org/css-page/#margin-at-rules) | `dom/css/cssom.ts` | **untested** |
+| [propdef-overflow](https://drafts.csswg.org/css-overflow/#propdef-overflow) | `dom/css/shorthands.ts` | `dom/css/cssom-declaration.test.ts`, `compat/css/declarations.test.ts` |
 
 ## CSS: css-sizing
 
