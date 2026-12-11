@@ -4,7 +4,10 @@
  *
  * Spec: Vitest plugin API — `configureVitest({ project })`, https://vitest.dev/api/advanced/plugin.
  */
+import { mkdirSync, mkdtempDisposableSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import { basename, dirname, join, posix, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 import { ctrlDom } from "../../src/vitest-environment/plugin.ts";
@@ -71,7 +74,7 @@ describe("ctrlDom({ jsxRuntime }) — React's JSX runtime as an ES module withou
     id: string,
     importer: string | undefined,
     options: object,
-  ) => Promise<string | null>;
+  ) => string | null | Promise<string | null>;
   type Hook = (context: {
     project: { config: Record<string, unknown> };
     defineCacheKeyGenerator: (generate: () => string) => void;
@@ -106,23 +109,48 @@ describe("ctrlDom({ jsxRuntime }) — React's JSX runtime as an ES module withou
     expect(await resolve("react-dom/server")).toBeNull();
   });
 
-  test("the inlined CJS wrapper strips `/@fs/` in resolveId and load() for Vitest fsModuleCache re-validation", async () => {
-    const plugin = ctrlDom({});
-    (plugin.configureVitest as unknown as Hook)({
-      project: { config: { pool: "forks", setupFiles: [], sequence: { hooks: "stack" } } },
-      defineCacheKeyGenerator() {},
-    });
+  test.each(["/project/node_modules/react/index.js", "C:/project/node_modules/react/index.js"])(
+    "resolveId and load strip Vite's /@fs/ prefix for %s",
+    (reactPath) => {
+      const plugin = ctrlDom({});
+      (plugin.configureVitest as unknown as Hook)({
+        project: { config: { pool: "forks", setupFiles: [], sequence: { hooks: "stack" } } },
+        defineCacheKeyGenerator() {},
+      });
+      const wrapped = `${reactPath}?ctrl-dom-cjs`;
+      const fsWrapped = posix.join("/@fs/", wrapped);
+      const resolve = plugin.resolveId as unknown as Resolve;
+      const load = plugin.load as unknown as (id: string) => string | null;
+      const ctx = { resolve: async () => null };
+      // Non-React imports and fsModuleCache re-validation return synchronously (no Promise on the fast path).
+      expect(resolve.call(ctx, "./component.tsx", "/project/app.tsx", {})).toBeNull();
+      expect(resolve.call(ctx, fsWrapped, "/project/app.tsx", {})).toBe(wrapped);
+      expect(resolve.call(ctx, wrapped, "/project/app.tsx", {})).toBe(wrapped);
+      const code = load(fsWrapped);
+      expect(code).toContain(JSON.stringify(reactPath));
+      expect(code).toContain("__vite_ssr_exports__");
+      expect(load(reactPath)).toBeNull();
+    },
+  );
+
+  test("the wrapper preserves Vite's symlink path and rechecks its target on each resolution", async () => {
+    using dir = mkdtempDisposableSync(join(tmpdir(), "ctrl-dom-plugin-test-"));
     const reactPath = react("react");
-    const wrapped = `${reactPath}?ctrl-dom-cjs`;
-    const resolve = plugin.resolveId as unknown as Resolve;
-    const load = plugin.load as unknown as (id: string) => string | null;
-    const ctx = { resolve: async () => null };
-    expect(await resolve.call(ctx, `/@fs${wrapped}`, "/project/app.tsx", {})).toBe(wrapped);
-    expect(await resolve.call(ctx, wrapped, "/project/app.tsx", {})).toBe(wrapped);
-    const code = load(`/@fs${wrapped}`);
-    expect(code).toContain(JSON.stringify(reactPath));
-    expect(code).toContain("__vite_ssr_exports__");
-    expect(load(reactPath)).toBeNull();
+    const link = join(dir.path, "linked-react");
+    const entry = basename(reactPath);
+    const vitePath = join(link, entry).replaceAll(sep, "/");
+    const { resolve } = resolver({}, () => posix.join("/@fs/", vitePath) + "?v=1");
+    expect(await resolve("react")).toBeNull();
+
+    symlinkSync(dirname(reactPath), link, "junction");
+    expect(await resolve("react")).toBe(`${vitePath}?ctrl-dom-cjs`);
+
+    const other = join(dir.path, "other-react");
+    mkdirSync(other);
+    writeFileSync(join(other, entry), "module.exports = {};");
+    unlinkSync(link);
+    symlinkSync(other, link, "junction");
+    expect(await resolve("react")).toBeNull();
   });
 
   test("the copies export what React's runtimes export, and nothing as default (Vitest wraps a module with a default in a Proxy)", async () => {
