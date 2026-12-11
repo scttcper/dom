@@ -193,10 +193,13 @@ export function ctrlDom(options: CtrlDomPluginOptions = {}): Plugin {
       // The project's environment unless it names another one (`environment: "node"` with
       // per-file docblocks for ctrl-dom): "ctrl-dom" becomes the path, since Vitest checks a run's
       // environment is an installed package before plugins resolve it.
-      const configured = (config as { test?: { environment?: string } }).test?.environment;
+      const configured = config.test?.environment;
       const inline: RegExp[] = [];
-      if (jsxRuntime) inline.push(CJS_WRAP_INLINE);
-      if (sharedWorkers) inline.push(SHARED_WORKERS_INLINE);
+      // Vite would merge true with an array into [true, ...patterns]. Vitest already inlines everything.
+      if (config.test?.server?.deps?.inline !== true) {
+        if (jsxRuntime) inline.push(CJS_WRAP_INLINE);
+        if (sharedWorkers) inline.push(SHARED_WORKERS_INLINE);
+      }
       return {
         ...(testingLibrary ? { resolve: { alias: TESTING_LIBRARY } } : {}),
         test: {

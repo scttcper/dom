@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join, posix, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
+import { mergeConfig } from "vitest/config";
 import { ctrlDom } from "../../src/vitest-environment/plugin.ts";
 
 describe("ctrlDom({ sharedWorkers }) — Vitest `isolate: false` with the plugin's setup file first, https://vitest.dev/config/#isolate", () => {
@@ -18,8 +19,8 @@ describe("ctrlDom({ sharedWorkers }) — Vitest `isolate: false` with the plugin
     project: { config: Record<string, unknown> };
     defineCacheKeyGenerator: (generate: () => string) => void;
   }) => void;
-  const config = (options: Parameters<typeof ctrlDom>[0]) =>
-    (ctrlDom(options).config as unknown as (config: object) => Config)({});
+  const config = (options: Parameters<typeof ctrlDom>[0], projectConfig = {}) =>
+    (ctrlDom(options).config as unknown as (config: object) => Config)(projectConfig);
   const configured = (options: Parameters<typeof ctrlDom>[0], project: Record<string, unknown>) => {
     (ctrlDom(options).configureVitest as unknown as Hook)({
       project: { config: project },
@@ -49,6 +50,12 @@ describe("ctrlDom({ sharedWorkers }) — Vitest `isolate: false` with the plugin
     expect(setupFiles[0]).toMatch(/[\\/]shared-workers\.[jt]s$/);
     expect(setupFiles[1]).toBe("/project/setup.ts");
     expect(options.server.deps.inline!.some((pattern) => pattern.test(setupFiles[0]))).toBe(true);
+  });
+
+  test("preserves inline: true when Vite merges the plugin's dependency settings", () => {
+    const projectConfig = { test: { server: { deps: { inline: true } } } };
+    const merged = mergeConfig(projectConfig, config({ sharedWorkers: true }, projectConfig));
+    expect(merged.test.server.deps.inline).toBe(true);
   });
 
   test("the VM pools give each file a context of its own already: no setup file", () => {
