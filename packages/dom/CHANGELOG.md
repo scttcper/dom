@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0](https://github.com/scttcper/dom/compare/@ctrl/dom@0.4.12...@ctrl/dom@0.5.0) (2026-12-11)
+
+
+### Features
+
+* **dom:** Track jsdom 31.2 with one moving jsdom profile ([#45](https://github.com/scttcper/dom/issues/45)) ([cd285bb](https://github.com/scttcper/dom/commit/cd285bb534cb27a377ccf3e7d014905874bbafd0))
+
 ## [0.4.12](https://github.com/scttcper/dom/compare/@ctrl/dom@0.4.11...@ctrl/dom@0.4.12) (2026-12-09)
 
 
