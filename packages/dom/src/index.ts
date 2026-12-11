@@ -34,6 +34,7 @@ export { Location } from "./window/Location.ts";
 export { History } from "./window/History.ts";
 export { Navigator, Clipboard, ClipboardItem } from "./window/Navigator.ts";
 export { Screen, VisualViewport } from "./window/Screen.ts";
+export { External } from "./window/External.ts";
 export { Storage } from "./window/Storage.ts";
 export { MediaQueryList } from "./window/media.ts";
 export { XMLHttpRequest, XMLHttpRequestEventTarget, XMLHttpRequestUpload } from "./window/xhr.ts";

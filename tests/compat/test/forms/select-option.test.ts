@@ -5,6 +5,7 @@
  * Spec: HTML Standard
  *   - the select element:                 https://html.spec.whatwg.org/#the-select-element
  *   - selectedness setting algorithm:     https://html.spec.whatwg.org/#selectedness-setting-algorithm
+ *   - when it runs:                       https://html.spec.whatwg.org/#the-select-element:selectedness-setting-algorithm
  *   - display size:                       https://html.spec.whatwg.org/#concept-select-size
  *   - HTMLOptionsCollection:              https://html.spec.whatwg.org/#the-htmloptionscollection-interface
  *   - the option element:                 https://html.spec.whatwg.org/#the-option-element
@@ -92,6 +93,45 @@ describe("selectedness setting algorithm — https://html.spec.whatwg.org/#selec
   differential("option.selected = false on the only selected option of a single select", (w) => {
     const s = sel(w, "<select><option>a<option>b</select>");
     s.options[0].selected = false;
+    return state(s);
+  });
+  // Only a change to the list of options runs the algorithm: an empty <span>, <optgroup> or text
+  // node going in or out of a select (or its optgroup) leaves selectedIndex = -1 alone.
+  type Change = (w: AnyWindow, parent: AnyWindow) => void;
+  const insert = (make: (w: AnyWindow) => AnyWindow): [Change, Change] => [
+    () => {},
+    (w, parent) => parent.append(make(w)),
+  ];
+  const remove = (tag: string): [Change, Change] => [
+    (w, parent) => parent.append(w.document.createElement(tag)),
+    (_w, parent) => parent.lastChild.remove(),
+  ];
+  const select = (s: AnyWindow): AnyWindow => s;
+  const optgroup = (s: AnyWindow): AnyWindow => s.firstElementChild;
+  const NO_OPTION_CHANGES: [string, (s: AnyWindow) => AnyWindow, [Change, Change]][] = [
+    ["insert an empty span within select", select, insert((w) => w.document.createElement("span"))],
+    ["remove an empty optgroup within select", select, remove("optgroup")],
+    ["insert an empty span within optgroup", optgroup, insert((w) => w.document.createElement("span"))],
+    ["remove an empty optgroup within optgroup", optgroup, remove("optgroup")],
+    ["insert a text node within select", select, insert((w) => w.document.createTextNode("x"))],
+  ];
+  for (const [name, parentOf, [before, change]] of NO_OPTION_CHANGES) {
+    differential(`${name} keeps selectedIndex -1`, (w) => {
+      const s = sel(w, "<select><optgroup><option>a<option>b</optgroup></select>");
+      const parent = parentOf(s);
+      before(w, parent);
+      s.selectedIndex = -1;
+      change(w, parent);
+      return state(s);
+    });
+  }
+
+  differential("inserting an optgroup with an option still runs the algorithm", (w) => {
+    const s = sel(w, "<select><option>a</select>");
+    s.selectedIndex = -1;
+    const g = w.document.createElement("optgroup");
+    g.innerHTML = "<option>b";
+    s.append(g);
     return state(s);
   });
 });
@@ -192,6 +232,19 @@ describe("select IDL attributes — https://html.spec.whatwg.org/#the-select-ele
 });
 
 describe("HTMLOptionsCollection — https://html.spec.whatwg.org/#the-htmloptionscollection-interface", () => {
+  differential(
+    "setting length above 100,000 does nothing; shrinking still works (https://html.spec.whatwg.org/#dom-htmloptionscollection-length)",
+    (w) => {
+      const s = sel(w, "<select><option>a<option>b<option>c</select>");
+      s.options.length = 100001;
+      const grown = s.options.length;
+      s.options.length = Number.MAX_SAFE_INTEGER;
+      const huge = s.options.length;
+      s.options.length = 1;
+      return { grown, huge, shrunk: s.options.length };
+    },
+  );
+
   differential("add(option), add(option, index), add(option, beforeElement)", (w) => {
     const s = sel(w, "<select><option>a</select>");
     const mk = (t: string) => {

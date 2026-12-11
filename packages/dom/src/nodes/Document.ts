@@ -665,6 +665,15 @@ export class Document extends Node {
     this[$writeBuffer] = null;
   }
 
+  /** https://html.spec.whatwg.org/#dom-document-clear: must do nothing. */
+  clear(): void {}
+
+  /** https://html.spec.whatwg.org/#dom-document-captureevents: must do nothing. */
+  captureEvents(): void {}
+
+  /** https://html.spec.whatwg.org/#dom-document-releaseevents: must do nothing. */
+  releaseEvents(): void {}
+
   /** @internal Clone steps for Document nodes (cloneNode on a document). */
   _cloneDocument(): Document {
     // https://dom.spec.whatwg.org/#concept-node-clone step 2.1: same interface (XMLDocument stays XMLDocument).

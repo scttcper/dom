@@ -23,11 +23,14 @@ import {
   XML_NS,
 } from "../nodes/constants.ts";
 import type { NodeImpl } from "../nodes/NodeImpl.ts";
+import type { Element } from "../nodes/Element.ts";
 import { isXMLName } from "../nodes/names.ts";
-import { syncStyleAttribute } from "../nodes/attributes.ts";
+import { findAttributeByLocalName, syncStyleAttribute } from "../nodes/attributes.ts";
+import { isValueOf } from "../html/custom-elements.ts";
 import { T } from "../nodes/tags.ts";
 import {
   $clonable,
+  $customSeen,
   $delegatesFocus,
   $impl,
   $isHTML,
@@ -196,7 +199,12 @@ function htmlElement(el: NodeImpl): void {
   const tagName =
     ns === HTML_NS || ns === SVG_NS || ns === MATHML_NS || el.prefix === null ? el.name : el.prefix + ":" + el.name;
   let s = "<" + tagName;
-  // TODO(html): customized built-in "is" value without an is attribute (custom-elements.ts isValueOf).
+  // https://html.spec.whatwg.org/#serialising-html-fragments: a customized built-in's "is" value
+  // is written when the element has no is attribute.
+  if (el.doc[$customSeen]) {
+    const is = isValueOf(el.node as Element);
+    if (is !== null && findAttributeByLocalName(el, "is") === null) s += ' is="' + escapeAttribute(is) + '"';
+  }
   const attrs = el.attrs;
   if (attrs !== null) {
     if ((el.flags & F_STYLE_DIRTY) !== 0) syncStyleAttribute(el);

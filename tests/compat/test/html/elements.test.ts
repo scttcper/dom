@@ -11,7 +11,9 @@
  *   - base:           https://html.spec.whatwg.org/#dom-base-href
  *   - image maps:     https://html.spec.whatwg.org/#dom-map-areas
  *   - tables:         https://html.spec.whatwg.org/#dom-table-rows, https://html.spec.whatwg.org/#dom-table-insertrow,
- *                     https://html.spec.whatwg.org/#dom-tr-rowindex
+ *                     https://html.spec.whatwg.org/#dom-tr-rowindex, https://html.spec.whatwg.org/#dom-tr-sectionrowindex,
+ *                     https://html.spec.whatwg.org/#dom-table-thead, https://html.spec.whatwg.org/#dom-table-tfoot,
+ *                     https://html.spec.whatwg.org/#dom-table-caption
  *   - images:         https://html.spec.whatwg.org/#htmlimageelement, https://html.spec.whatwg.org/#dom-img-width,
  *                     https://html.spec.whatwg.org/#dom-image
  *   - metadata:       https://html.spec.whatwg.org/#the-title-element-2, https://html.spec.whatwg.org/#dom-title-text,
@@ -25,7 +27,7 @@
  *   - media:          https://html.spec.whatwg.org/#htmlmediaelement, https://html.spec.whatwg.org/#dom-media-load,
  *                     https://html.spec.whatwg.org/#dom-media-pause, https://html.spec.whatwg.org/#dom-media-muted,
  *                     https://html.spec.whatwg.org/#dom-navigator-canplaytype, https://html.spec.whatwg.org/#dom-audio,
- *                     https://html.spec.whatwg.org/#timeranges
+ *                     https://html.spec.whatwg.org/#timeranges, https://html.spec.whatwg.org/#dom-media-texttracks
  *   - other:          https://html.spec.whatwg.org/#htmlunknownelement, https://html.spec.whatwg.org/#element-interface,
  *                     https://html.spec.whatwg.org/#dom-document-fgcolor, https://html.spec.whatwg.org/#semantics
  *   - slots:          https://html.spec.whatwg.org/#dom-slot-assignednodes, https://html.spec.whatwg.org/#dom-slot-assignedelements
@@ -422,4 +424,43 @@ describe("slots — https://html.spec.whatwg.org/#dom-slot-assignednodes", () =>
       };
     },
   );
+});
+
+describe("table sections — https://html.spec.whatwg.org/#dom-table-thead", () => {
+  const SETTERS: [string, string, string][] = [
+    ["caption", "div", "a non-caption element is a TypeError"],
+    ["tHead", "div", "a non-section element is a TypeError"],
+    ["tHead", "tbody", "a section of the wrong kind is a HierarchyRequestError"],
+    ["tFoot", "span", "a non-section element is a TypeError"],
+    ["tFoot", "thead", "a section of the wrong kind is a HierarchyRequestError"],
+  ];
+  for (const [property, tag, behavior] of SETTERS) {
+    differential(`table.${property} = <${tag}>: ${behavior}`, (w) => {
+      const table = w.document.createElement("table");
+      table[property] = w.document.createElement(tag);
+      return table.outerHTML;
+    });
+  }
+
+  differential(
+    "sectionRowIndex is -1 unless the parent is a table, thead, tbody, or tfoot (https://html.spec.whatwg.org/#dom-tr-sectionrowindex)",
+    (w) => {
+      w.document.body.innerHTML = "<table><tbody><tr id=a></tr><tr id=b></tr></tbody></table>";
+      const orphan = w.document.createElement("tr");
+      const div = w.document.createElement("div");
+      const inDiv = div.appendChild(w.document.createElement("tr"));
+      return {
+        inBody: ["a", "b"].map((id) => w.document.getElementById(id).sectionRowIndex),
+        orphan: orphan.sectionRowIndex,
+        inDiv: inDiv.sectionRowIndex,
+      };
+    },
+  );
+});
+
+describe("media track lists — https://html.spec.whatwg.org/#dom-media-texttracks", () => {
+  differential("textTracks, audioTracks and videoTracks are [SameObject] and empty", (w) => {
+    const v = w.document.createElement("video");
+    return ["textTracks", "audioTracks", "videoTracks"].map((k) => [v[k] === v[k], v[k].length]);
+  });
 });

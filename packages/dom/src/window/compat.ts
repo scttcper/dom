@@ -143,6 +143,8 @@ export const COMPAT: readonly CompatEntry[] = [
       ...on("Element", ["ariaBrailleLabel", "ariaBrailleRoleDescription", "part"]),
       ...on("ElementInternals", ["ariaBrailleLabel", "ariaBrailleRoleDescription"]),
       ...on("HTMLElement", ["headingOffset", "headingReset"]),
+      ...on("CSSMediaRule", ["matches"]),
+      ...on("CSSSupportsRule", ["matches"]),
       "Document.adoptedStyleSheets",
       ...on("ShadowRoot", ["adoptedStyleSheets", "styleSheets"]),
       "HTMLScriptElement.async",

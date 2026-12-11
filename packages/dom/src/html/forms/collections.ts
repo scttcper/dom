@@ -365,6 +365,20 @@ export function scanOptions<T>(
   }
 }
 
+/**
+ * Whether inserting or removing `changed` (null: more than one node) can change a select's list
+ * of options: https://html.spec.whatwg.org/#the-select-element:selectedness-setting-algorithm
+ * runs only when it gains or loses an option, so an empty `<span>` or `<optgroup>` changes nothing.
+ */
+export function mayChangeOptions(changed: NodeImpl | null): boolean {
+  if (changed === null) return true;
+  if (changed.type !== 1) return false;
+  for (let n: NodeImpl | null = changed; n !== null; n = nextElementInTree(n, changed)) {
+    if (n.tag === T.option && n.ns === HTML_NS) return true;
+  }
+  return false;
+}
+
 export function listOfOptions(select: NodeImpl, out: NodeImpl[]): NodeImpl[] {
   scanOptions(select, (option) => {
     out.push(option);
@@ -426,7 +440,8 @@ export class HTMLOptionsCollection extends HTMLCollection {
     const items = this._snapshot();
     const current = items.length;
     if (n > current) {
-      if (n - current > 100000) return; // UAs may limit; browsers cap at 100000 new options.
+      // Step 2.1: a value greater than 100,000 does nothing.
+      if (n > 100000) return;
       const doc = this._s.root.doc;
       const frag = doc.createDocumentFragment();
       for (let i = current; i < n; i++) frag.appendChild(doc.createElement("option"));

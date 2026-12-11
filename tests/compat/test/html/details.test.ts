@@ -9,6 +9,7 @@
  *   - insertion steps:                     https://html.spec.whatwg.org/#the-details-element:html-element-insertion-steps
  *   - ensure exclusivity by closing given: https://html.spec.whatwg.org/#ensure-details-exclusivity-by-closing-the-given-element-if-needed
  *   - summary activation behavior:         https://html.spec.whatwg.org/#the-summary-element:activation-behaviour
+ *   - create an element for a token:       https://html.spec.whatwg.org/#create-an-element-for-the-token (step 25)
  */
 import { describe } from "vitest";
 import { differential, differentialAsync, type AnyWindow } from "../../src/harness.ts";
@@ -104,4 +105,57 @@ describe("the details element — https://html.spec.whatwg.org/#the-details-elem
     await new Promise((resolve) => w.setTimeout(resolve, 0));
     return log.toSorted();
   });
+
+  // The attribute change steps "also run when an attribute or element is inserted via the parser":
+  // a parsed `open` queues a toggle event like `details.open = true` does.
+  const PARSED: [string, (w: AnyWindow) => AnyWindow][] = [
+    [
+      "innerHTML on a connected element",
+      (w) => {
+        w.document.body.innerHTML = "<details id=d open></details>";
+        return w.document.getElementById("d");
+      },
+    ],
+    [
+      "innerHTML on a detached element",
+      (w) => {
+        const div = w.document.createElement("div");
+        div.innerHTML = "<details id=d open></details>";
+        return div.firstChild;
+      },
+    ],
+    [
+      "insertAdjacentHTML",
+      (w) => {
+        w.document.body.insertAdjacentHTML("beforeend", "<details id=d open></details>");
+        return w.document.getElementById("d");
+      },
+    ],
+    [
+      "template content appended to the document",
+      (w) => {
+        const t = w.document.createElement("template");
+        t.innerHTML = "<details id=d open></details>";
+        const d = t.content.firstChild;
+        w.document.body.append(t.content);
+        return d;
+      },
+    ],
+    [
+      "a parsed group keeps the first open and toggles the rest closed",
+      (w) => {
+        w.document.body.innerHTML = "<details id=a name=g open></details><details id=d name=g open></details>";
+        return w.document.getElementById("d");
+      },
+    ],
+  ];
+  for (const [how, parse] of PARSED) {
+    differentialAsync(`parser-created open details queue a toggle event: ${how}`, async (w) => {
+      const d = parse(w);
+      const log: string[] = [];
+      d.addEventListener("toggle", (e: AnyWindow) => log.push(`${e.oldState}->${e.newState}`));
+      await new Promise((resolve) => w.setTimeout(resolve, 0));
+      return { open: d.open, log };
+    });
+  }
 });

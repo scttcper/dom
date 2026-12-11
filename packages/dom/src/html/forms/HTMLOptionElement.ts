@@ -9,7 +9,7 @@ import type { Document } from "../../nodes/Document.ts";
 import type { Element } from "../../nodes/Element.ts";
 import type { NodeImpl } from "../../nodes/NodeImpl.ts";
 import { F_ATTR_HOOK, F_CHILDREN_HOOK, TEXT_NODE, CDATA_SECTION_NODE, SVG_NS, HTML_NS } from "../../nodes/constants.ts";
-import { scanOptions } from "./collections.ts";
+import { mayChangeOptions, scanOptions } from "./collections.ts";
 import { T } from "../../nodes/tags.ts";
 import { nextInTree, nextSkippingChildren } from "../../nodes/traverse.ts";
 import { bool, contentAttr, str } from "../reflect.ts";
@@ -241,9 +241,10 @@ export class HTMLOptGroupElement extends HTMLElement {
   declare label: string;
 
   /** Options added to / removed from an optgroup change the select's list of options. */
-  override _childrenChangedSteps(): void {
+  override _childrenChangedSteps(changed: NodeImpl | null): void {
     const p = this[$impl].parent;
-    if (p !== null && p.tag === T.select) (p.node as HTMLSelectElement)._selectednessSettingAlgorithm();
+    if (p !== null && p.tag === T.select && mayChangeOptions(changed))
+      (p.node as HTMLSelectElement)._selectednessSettingAlgorithm();
   }
 }
 

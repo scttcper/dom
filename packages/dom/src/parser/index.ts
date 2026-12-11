@@ -28,6 +28,7 @@ import { ceParserCreated, createElementImpl, createHtmlElementByTag } from "../n
 import { append, appendDetached, insertDetached, remove, replaceAll, adopt } from "../nodes/tree.ts";
 import {
   appendAttributeDetached,
+  parsedAttributeSteps,
   setAttributesDetached,
   setParsedAttributesDetached,
   findAttributeByName,
@@ -119,7 +120,7 @@ class DomSink extends TreeSink {
   /** Run children-changed hooks and drop references. */
   finish(): void {
     const hooked = this.hooked;
-    for (let i = 0; i < hooked.length; i++) (hooked[i].node as Element)._childrenChangedSteps();
+    for (let i = 0; i < hooked.length; i++) (hooked[i].node as Element)._childrenChangedSteps(null);
     hooked.length = 0;
     this.nodes.length = 0;
     this.modeTarget = null;
@@ -163,6 +164,7 @@ class DomSink extends TreeSink {
         setAttributesDetached(el, names, values, count);
       }
     }
+    if (el.tag === T.details && count !== 0) parsedAttributeSteps(el, "open");
     // Custom elements: "is" value and upgrade reaction (html/custom-elements.ts).
     if (doc[$customSeen] && ns === NS_HTML) ceParserCreated(el);
     if ((el.flags & F_CHILDREN_HOOK) !== 0) this.hooked.push(el);
@@ -195,6 +197,7 @@ class DomSink extends TreeSink {
         DISABLED_ATTR_ID,
         count,
       );
+      if (domTag === T.details) parsedAttributeSteps(el, "open");
     }
     if (p.doc[$customSeen]) ceParserCreated(el);
     if ((el.flags & F_CHILDREN_HOOK) !== 0) this.hooked.push(el);

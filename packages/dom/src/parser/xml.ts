@@ -17,7 +17,8 @@ import { normalizeNewlines } from "./tokenizer.ts";
 import type { NodeImpl } from "../nodes/NodeImpl.ts";
 import { createElementImpl } from "../nodes/create.ts";
 import { append, appendDetached } from "../nodes/tree.ts";
-import { appendAttributeDetached } from "../nodes/attributes.ts";
+import { appendAttributeDetached, parsedAttributeSteps } from "../nodes/attributes.ts";
+import { T } from "../nodes/tags.ts";
 import { CDATASection, Comment, ProcessingInstruction, Text } from "../nodes/CharacterData.ts";
 import { DocumentFragment } from "../nodes/DocumentFragment.ts";
 import { DocumentType } from "../nodes/DocumentType.ts";
@@ -390,6 +391,7 @@ class XMLParser {
       seen.add(key);
       appendAttributeDetached(el, aLocal, values[i], aNs, aPrefix);
     }
+    if (el.tag === T.details) parsedAttributeSteps(el, "open");
     appendDetached(el, parent);
     if (selfClosing) return;
     this.content(el, scope);

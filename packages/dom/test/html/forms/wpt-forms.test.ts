@@ -328,6 +328,7 @@ describe("the-select-element — https://github.com/web-platform-tests/wpt/tree/
   defineWPT("html/semantics/forms/the-select-element/common-HTMLOptionsCollection-add.html");
   defineWPT("html/semantics/forms/the-select-element/common-HTMLOptionsCollection-namedItem.html");
   defineWPT("html/semantics/forms/the-select-element/common-HTMLOptionsCollection.html");
+  defineWPT("html/semantics/forms/the-select-element/options-length-too-large.html");
   defineWPT("html/semantics/forms/the-select-element/inserted-or-removed.html", INSERTED_SELECTED);
   defineWPT("html/semantics/forms/the-select-element/option-selectedness-script-mutation.html");
   defineWPT("html/semantics/forms/the-select-element/select-add-optgroup.html");

@@ -425,6 +425,20 @@ function pushRows(section: NodeImpl, out: Element[]): void {
     if (r.type === ELEMENT_NODE && r.tag === T.tr && r.ns === HTML_NS) out.push(r.node as Element);
 }
 
+/** The setters' `HTMLTableSectionElement?` argument: any other value is a TypeError (WebIDL conversion). */
+function tableSection(value: Element, property: string): NodeImpl {
+  const impl = typeof value === "object" ? (value as Partial<Element>)[$impl] : undefined;
+  if (
+    impl === undefined ||
+    impl.ns !== HTML_NS ||
+    (impl.tag !== T.thead && impl.tag !== T.tbody && impl.tag !== T.tfoot)
+  )
+    throw new TypeError(
+      `Failed to set the '${property}' property on 'HTMLTableElement': The provided value is not of type 'HTMLTableSectionElement'.`,
+    );
+  return impl;
+}
+
 export class HTMLTableElement extends HTMLElement {
   get caption(): Element | null {
     const c = childOfType(this[$impl], T.caption);
@@ -434,7 +448,16 @@ export class HTMLTableElement extends HTMLElement {
    * https://html.spec.whatwg.org/#dom-table-caption — these `Element?` setters, like tHead and
    * tFoot, take undefined as null (https://webidl.spec.whatwg.org/#js-to-nullable step 3).
    */
+  /** https://html.spec.whatwg.org/#dom-table-caption */
   set caption(value: Element | null) {
+    if (value != null) {
+      // The `HTMLTableCaptionElement?` argument: any other value is a TypeError (WebIDL conversion).
+      const impl = typeof value === "object" ? (value as Partial<Element>)[$impl] : undefined;
+      if (impl === undefined || impl.ns !== HTML_NS || impl.tag !== T.caption)
+        throw new TypeError(
+          "Failed to set the 'caption' property on 'HTMLTableElement': The provided value is not of type 'HTMLTableCaptionElement'.",
+        );
+    }
     const old = childOfType(this[$impl], T.caption);
     if (old !== null) this.removeChild(old.node);
     if (value != null) this.insertBefore(value, this.firstChild);
@@ -454,8 +477,9 @@ export class HTMLTableElement extends HTMLElement {
     const c = childOfType(this[$impl], T.thead);
     return c === null ? null : (c.node as Element);
   }
+  /** https://html.spec.whatwg.org/#dom-table-thead */
   set tHead(value: Element | null) {
-    if (value != null && value[$impl].tag !== T.thead) throw hierarchyError("Not a thead element.");
+    if (value != null && tableSection(value, "tHead").tag !== T.thead) throw hierarchyError("Not a thead element.");
     const old = childOfType(this[$impl], T.thead);
     if (old !== null) this.removeChild(old.node);
     if (value != null) this.insertBefore(value, this._afterCaptionAndColgroups());
@@ -475,8 +499,9 @@ export class HTMLTableElement extends HTMLElement {
     const c = childOfType(this[$impl], T.tfoot);
     return c === null ? null : (c.node as Element);
   }
+  /** https://html.spec.whatwg.org/#dom-table-tfoot */
   set tFoot(value: Element | null) {
-    if (value != null && value[$impl].tag !== T.tfoot) throw hierarchyError("Not a tfoot element.");
+    if (value != null && tableSection(value, "tFoot").tag !== T.tfoot) throw hierarchyError("Not a tfoot element.");
     const old = childOfType(this[$impl], T.tfoot);
     if (old !== null) this.removeChild(old.node);
     if (value != null) this.appendChild(value);
@@ -608,9 +633,16 @@ export class HTMLTableRowElement extends HTMLElement {
     fillTableRows(table, rows);
     return rows.indexOf(this);
   }
+  /** https://html.spec.whatwg.org/#dom-tr-sectionrowindex */
   get sectionRowIndex(): number {
     const p = this[$impl].parent;
-    if (p === null) return -1;
+    // A parent that is not a table, thead, tbody, or tfoot element: -1.
+    if (
+      p === null ||
+      p.ns !== HTML_NS ||
+      (p.tag !== T.table && p.tag !== T.thead && p.tag !== T.tbody && p.tag !== T.tfoot)
+    )
+      return -1;
     const rows: Element[] = [];
     if (p.tag === T.table) fillTableRows(p, rows);
     else pushRows(p, rows);

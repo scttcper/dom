@@ -29,7 +29,8 @@ import { longhandsOf } from "./shorthands.ts";
 import { asciiLowercase } from "../nodes/attributes.ts";
 import { isAbsoluteColorKeyword, normalizeColor } from "./colors.ts";
 import { CSSStyleDeclaration, type DeclarationOwnerRule } from "./CSSStyleDeclaration.ts";
-import { type MediaQuery, parseMediaQueryList, serializeMediaQueryList } from "./media.ts";
+import { evaluateMediaQueryList, type MediaQuery, parseMediaQueryList, serializeMediaQueryList } from "./media.ts";
+import { mediaEnvironment } from "../window/media.ts";
 import { compileSelectorList, serializeSelector, type CompiledSelectorList } from "../selectors/internal.ts";
 import { serializeIdentifier, serializeString } from "../selectors/serialize.ts";
 import { containsNesting, resolveNested, splitSelectorList } from "./selector-info.ts";
@@ -85,6 +86,7 @@ import {
   $prefix,
   $prelude,
   $queries,
+  $window,
   $rebuildVersion,
   $rules,
   $selector,
@@ -1124,6 +1126,19 @@ export class CSSMediaRule extends CSSConditionRule {
     return this[$media].mediaText;
   }
 
+  /**
+   * https://drafts.csswg.org/css-conditional-3/#dom-cssmediarule-matches: the media query list
+   * against the window of the document whose element owns the rule's top-level style sheet; false
+   * for a sheet no element owns.
+   */
+  get matches(): boolean {
+    let sheet = this.parentStyleSheet;
+    if (sheet === null) return false;
+    while (sheet.parentStyleSheet !== null) sheet = sheet.parentStyleSheet;
+    const window = sheet[$ownerNode]?.[$impl].doc[$window] ?? null;
+    return window !== null && evaluateMediaQueryList(this[$media][$queries], mediaEnvironment(window));
+  }
+
   override get cssText(): string {
     return blockText("@media " + this[$media].mediaText, this[$rules]);
   }
@@ -1146,6 +1161,11 @@ export class CSSSupportsRule extends CSSConditionRule {
 
   override get conditionText(): string {
     return this[$condition];
+  }
+
+  /** https://drafts.csswg.org/css-conditional-3/#dom-csssupportsrule-matches */
+  get matches(): boolean {
+    return this[$matches];
   }
 
   override get cssText(): string {

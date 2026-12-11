@@ -14,6 +14,8 @@
  *   - CSSOM, CSSPageDescriptors: https://drafts.csswg.org/cssom/#csspagedescriptors
  *   - CSSOM View, matchMedia(): https://drafts.csswg.org/cssom-view/#dom-window-matchmedia
  *   - CSSOM, serialize a media query list: https://drafts.csswg.org/cssom/#serialize-a-media-query-list
+ *   - CSS Conditional 3, matches: https://drafts.csswg.org/css-conditional-3/#dom-cssmediarule-matches,
+ *     https://drafts.csswg.org/css-conditional-3/#dom-csssupportsrule-matches
  */
 import { describe } from "vitest";
 import { differential, type AnyWindow } from "../../src/harness.ts";
@@ -118,5 +120,22 @@ const MEDIA: string[] = ["::", "all", "ALL and (color)", "screen and (min-width:
 describe("matchMedia — https://drafts.csswg.org/cssom-view/#dom-window-matchmedia", () => {
   describe.each(MEDIA)("matchMedia(%j)", (query) => {
     differential("media is the serialized media query list", (w) => w.matchMedia(query).media);
+  });
+});
+
+describe("conditional rule matches — https://drafts.csswg.org/css-conditional-3/#dom-cssmediarule-matches", () => {
+  differential("@media and @supports rules report whether their condition holds", (w) => {
+    const rules = sheet(
+      w,
+      "@media all { a {} } @media print { a {} } @media (min-width: 1px) { a {} } @supports (color: red) { a {} } @supports (nonsense: 1) { a {} }",
+    ).cssRules;
+    return Array.from(rules, (r: AnyWindow) => r.matches);
+  });
+
+  differential("a rule removed from its sheet does not match", (w) => {
+    const s = sheet(w, "@media all { a {} }");
+    const rule = s.cssRules[0];
+    s.deleteRule(0);
+    return rule.matches;
   });
 });

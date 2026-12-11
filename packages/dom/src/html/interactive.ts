@@ -53,8 +53,12 @@ function queueDetailsToggle(el: NodeImpl, oldState: string, newState: string): v
   detailsTrackers.set(el, tracker);
 }
 
-/** https://html.spec.whatwg.org/#details-name-group — other details in the same tree with the same name. */
-function nameGroupOthers(el: NodeImpl, name: string, out: NodeImpl[]): NodeImpl[] {
+/**
+ * The first element of `el`'s details name group (https://html.spec.whatwg.org/#details-name-group),
+ * other than `el`, in tree order, that has an `open` attribute: both exclusivity algorithms stop
+ * at it.
+ */
+function firstOpenInGroup(el: NodeImpl, name: string): NodeImpl | null {
   const root = treeRoot(el);
   for (let n = root.first; n !== null; n = nextInTree(n, root)) {
     if (
@@ -62,11 +66,12 @@ function nameGroupOthers(el: NodeImpl, name: string, out: NodeImpl[]): NodeImpl[
       n.type === ELEMENT_NODE &&
       n.tag === T.details &&
       n.ns === HTML_NS &&
-      contentAttr(n, "name") === name
+      contentAttr(n, "name") === name &&
+      contentAttr(n, "open") !== null
     )
-      out.push(n);
+      return n;
   }
-  return out;
+  return null;
 }
 
 /** https://html.spec.whatwg.org/#the-details-element */
@@ -94,12 +99,12 @@ export class HTMLDetailsElement extends HTMLElement {
     // https://html.spec.whatwg.org/#the-details-element:concept-element-attributes-change-ext
     if (oldValue === null && value !== null) {
       queueDetailsToggle(impl, "closed", "open");
-      // Ensure details exclusivity by closing other elements if needed.
+      // https://html.spec.whatwg.org/#ensure-details-exclusivity-by-closing-other-elements-if-needed
+      // Step 4: close the first open member of the group and stop.
       const name = contentAttr(impl, "name");
       if (name !== null && name !== "") {
-        for (const other of nameGroupOthers(impl, name, [])) {
-          if (contentAttr(other, "open") !== null) removeAttribute(other, "open");
-        }
+        const other = firstOpenInGroup(impl, name);
+        if (other !== null) removeAttribute(other, "open");
       }
     } else if (oldValue !== null && value === null) {
       queueDetailsToggle(impl, "open", "closed");
@@ -118,12 +123,7 @@ function ensureClosingGiven(impl: NodeImpl): void {
   if (contentAttr(impl, "open") === null) return;
   const name = contentAttr(impl, "name");
   if (name === null || name === "") return;
-  for (const other of nameGroupOthers(impl, name, [])) {
-    if (contentAttr(other, "open") !== null) {
-      removeAttribute(impl, "open");
-      return;
-    }
-  }
+  if (firstOpenInGroup(impl, name) !== null) removeAttribute(impl, "open");
 }
 bool(HTMLDetailsElement, "open");
 str(HTMLDetailsElement, "name");

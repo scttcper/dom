@@ -486,8 +486,12 @@ export class Element extends Node {
     _value: string | null,
     _namespace: string | null,
   ): void {}
-  /** https://dom.spec.whatwg.org/#concept-node-children-changed-ext — only when F_CHILDREN_HOOK is set. */
-  _childrenChangedSteps(): void {}
+  /**
+   * https://dom.spec.whatwg.org/#concept-node-children-changed-ext — only when F_CHILDREN_HOOK is set.
+   * `changed` is the one child inserted, removed or whose data changed, or null when it was more
+   * than one (or unknown).
+   */
+  _childrenChangedSteps(_changed: NodeImpl | null): void {}
   /** https://dom.spec.whatwg.org/#concept-node-adopt-ext — only when F_ADOPT_HOOK is set. */
   _adoptingSteps(_oldDocument: Document): void {}
   /**

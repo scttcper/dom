@@ -26,6 +26,7 @@ import { Location } from "./Location.ts";
 import { History } from "./History.ts";
 import { Navigator } from "./Navigator.ts";
 import { Screen, VisualViewport } from "./Screen.ts";
+import { External, external } from "./External.ts";
 import { type StorageShed, type Storage, StoragePeer, createLocalStorage, createSessionStorage } from "./Storage.ts";
 import { MediaQueryList, reportMediaQueryChanges } from "./media.ts";
 import { CookieJar } from "./cookies.ts";
@@ -455,6 +456,10 @@ export class Window extends EventTarget {
   get event(): Event | undefined {
     return getCurrentEvent();
   }
+  /** [Replaceable] (https://webidl.spec.whatwg.org/#Replaceable): assigning shadows the accessor with an own data property. */
+  set event(value: unknown) {
+    Object.defineProperty(this, "event", { value, writable: true, enumerable: true, configurable: true });
+  }
 
   // --- lazily created subsystems ------------------------------------------------------------
 
@@ -477,6 +482,14 @@ export class Window extends EventTarget {
   }
   get clientInformation(): Navigator {
     return this.navigator;
+  }
+
+  /** https://html.spec.whatwg.org/#dom-external ([SameObject, Replaceable]) */
+  get external(): External {
+    return external;
+  }
+  set external(value: unknown) {
+    Object.defineProperty(this, "external", { value, writable: true, enumerable: true, configurable: true });
   }
 
   /** https://drafts.csswg.org/cssom-view/#dom-window-screen */
