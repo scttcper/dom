@@ -33,7 +33,8 @@ describe("ctrlDom({ sharedWorkers }) — Vitest `isolate: false` with the plugin
 
   test("off by default: `isolate` and the setup files are the project's", () => {
     expect(config({}).test.isolate).toBeUndefined();
-    expect(config({}).test.server.deps.inline).toBeUndefined();
+    expect(config({ jsxRuntime: false }).test.server.deps.inline).toBeUndefined();
+    expect(config({}).test.server.deps.inline?.some((p) => p.test("/shared-workers.ts"))).toBe(false);
     expect(configured({}, project()).setupFiles).toEqual(["/project/setup.ts"]);
   });
 
@@ -91,7 +92,7 @@ describe("ctrlDom({ jsxRuntime }) — React's JSX runtime as an ES module withou
   };
   const react = (id: string) => require.resolve(id);
 
-  test("the project's react/jsx-runtime and react/jsx-dev-runtime resolve to the copies next to the plugin", async () => {
+  test("the project's react/jsx-runtime, react/jsx-dev-runtime, react, react-dom and react-dom/client are unproxied", async () => {
     const { resolve } = resolver({}, react);
     expect(await resolve("react/jsx-runtime")).toBe(
       fileURLToPath(new URL("../../src/vitest-environment/jsx-runtime.ts", import.meta.url)),
@@ -99,8 +100,29 @@ describe("ctrlDom({ jsxRuntime }) — React's JSX runtime as an ES module withou
     expect(await resolve("react/jsx-dev-runtime")).toBe(
       fileURLToPath(new URL("../../src/vitest-environment/jsx-dev-runtime.ts", import.meta.url)),
     );
-    expect(await resolve("react")).toBeNull();
-    expect(await resolve("react-dom/client")).toBeNull();
+    expect(await resolve("react")).toBe(`${react("react")}?ctrl-dom-cjs`);
+    expect(await resolve("react-dom")).toBe(`${react("react-dom")}?ctrl-dom-cjs`);
+    expect(await resolve("react-dom/client")).toBe(`${react("react-dom/client")}?ctrl-dom-cjs`);
+    expect(await resolve("react-dom/server")).toBeNull();
+  });
+
+  test("the inlined CJS wrapper strips `/@fs/` in resolveId and load() for Vitest fsModuleCache re-validation", async () => {
+    const plugin = ctrlDom({});
+    (plugin.configureVitest as unknown as Hook)({
+      project: { config: { pool: "forks", setupFiles: [], sequence: { hooks: "stack" } } },
+      defineCacheKeyGenerator() {},
+    });
+    const reactPath = react("react");
+    const wrapped = `${reactPath}?ctrl-dom-cjs`;
+    const resolve = plugin.resolveId as unknown as Resolve;
+    const load = plugin.load as unknown as (id: string) => string | null;
+    const ctx = { resolve: async () => null };
+    expect(await resolve.call(ctx, `/@fs${wrapped}`, "/project/app.tsx", {})).toBe(wrapped);
+    expect(await resolve.call(ctx, wrapped, "/project/app.tsx", {})).toBe(wrapped);
+    const code = load(`/@fs${wrapped}`);
+    expect(code).toContain(JSON.stringify(reactPath));
+    expect(code).toContain("__vite_ssr_exports__");
+    expect(load(reactPath)).toBeNull();
   });
 
   test("the copies export what React's runtimes export, and nothing as default (Vitest wraps a module with a default in a Proxy)", async () => {
@@ -124,14 +146,18 @@ describe("ctrlDom({ jsxRuntime }) — React's JSX runtime as an ES module withou
   test("left alone when the project resolves the runtime to something else (an alias to another JSX runtime, a second React)", async () => {
     const { resolve } = resolver({}, () => fileURLToPath(import.meta.url));
     expect(await resolve("react/jsx-runtime")).toBeNull();
+    expect(await resolve("react")).toBeNull();
     expect(await resolver({}, () => null).resolve("react/jsx-dev-runtime")).toBeNull();
+    expect(await resolver({}, () => null).resolve("react-dom")).toBeNull();
   });
 
   test("`jsxRuntime: false`, and a Vite build or dev server that shares the plugins, resolve nothing", async () => {
     expect(await resolver({ jsxRuntime: false }, react).resolve("react/jsx-runtime")).toBeNull();
+    expect(await resolver({ jsxRuntime: false }, react).resolve("react")).toBeNull();
     const outsideVitest = ctrlDom({}).resolveId as unknown as Resolve;
     const context = { resolve: async (id: string) => ({ id: react(id) }) };
     expect(await outsideVitest.call(context, "react/jsx-runtime", "/project/app.tsx", {})).toBeNull();
+    expect(await outsideVitest.call(context, "react", "/project/app.tsx", {})).toBeNull();
   });
 
   test("the options that change what imports resolve to are in the key of Vitest's on-disk module cache — https://vitest.dev/api/advanced/plugin", () => {

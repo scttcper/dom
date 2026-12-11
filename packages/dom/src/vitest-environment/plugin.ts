@@ -31,11 +31,12 @@ export interface CtrlDomPluginOptions extends CtrlDomEnvironmentOptions {
    */
   debug?: "aria" | "compact";
   /**
-   * Resolve `react/jsx-runtime` and `react/jsx-dev-runtime` to ES module copies of them (default
-   * true). Vitest hands the code it transforms a Proxy over a CommonJS dependency, so every
-   * element a test or component creates otherwise calls `jsx` through the Proxy's `get` trap; a
-   * hooks-heavy render is 8% faster without it. Left alone when the project's React is not the
-   * one @ctrl/dom resolves (an alias to another JSX runtime, a second copy of React).
+   * Unproxy React's CommonJS packages in Vitest (default true): resolves `react/jsx-runtime` and
+   * `react/jsx-dev-runtime` to ES module copies without a default export, and loads `react`,
+   * `react-dom` and `react-dom/client` through a tiny inlined CommonJS wrapper. Vitest otherwise
+   * hands transformed code a Proxy over CommonJS dependencies (so every `jsxDEV` and `React.use*`
+   * call hits the Proxy's `get` trap) and runs Node's `cjs-module-lexer` over them on every
+   * worker. Left alone when the project resolves React to another copy or alias.
    */
   jsxRuntime?: boolean;
   /**
@@ -63,6 +64,16 @@ const JSX_RUNTIMES: Record<string, string> = {
   "react/jsx-runtime": fileURLToPath(new URL(`./jsx-runtime${extension}`, import.meta.url)),
   "react/jsx-dev-runtime": fileURLToPath(new URL(`./jsx-dev-runtime${extension}`, import.meta.url)),
 };
+/**
+ * CommonJS React entries loaded through an inlined wrapper to skip Node's cjs-module-lexer and
+ * Vitest's CJS-interop Proxy (module-evaluator `shouldInterop`). Unlike an external ESM copy, an
+ * inlined module's `__vite_ssr_exports__` is a plain object whose copied descriptors stay writable
+ * and configurable, so `vi.spyOn(React, "useState")` still works on both namespace and default
+ * imports while `React.use*` calls become direct property loads.
+ */
+const UNPROXIED_CJS = new Set(["react", "react-dom", "react-dom/client"]);
+const CJS_WRAP_QUERY = "?ctrl-dom-cjs";
+const CJS_WRAP_INLINE = /\?ctrl-dom-cjs$/;
 const DEBUG_FORMATS = new Set(["aria", "compact", "html"]);
 const ENVIRONMENT_NAME = "ctrl-dom";
 const ENVIRONMENT_PACKAGE = `vitest-environment-${ENVIRONMENT_NAME}`;
@@ -115,27 +126,54 @@ export function ctrlDom(options: CtrlDomPluginOptions = {}): Plugin {
     // `vitest-environment-<name>`, through Vite's resolver.
     async resolveId(id, importer, resolveOptions) {
       if (id === ENVIRONMENT_PACKAGE) return environment;
-      const copy = jsxRuntime && underVitest ? JSX_RUNTIMES[id] : undefined;
+      if (!jsxRuntime || !underVitest) return null;
+      if (id.endsWith(CJS_WRAP_QUERY)) {
+        // Vitest's fsModuleCache re-validates cached `/@fs/...` imports through resolveId: return
+        // the canonical filesystem id without `/@fs/` so it matches the cached module graph entry.
+        return id.startsWith("/@fs/") ? id.slice(process.platform === "win32" ? 5 : 4) : id;
+      }
+      const copy = JSX_RUNTIMES[id];
+      const unproxy = copy === undefined && UNPROXIED_CJS.has(id);
+      if (copy === undefined && !unproxy) return null;
       // The copy's own import of the runtime is React's.
-      if (copy === undefined || importer === copy) return null;
+      if (copy !== undefined && importer === copy) return null;
       let react = reactRuntime.get(id);
-      if (react === undefined) reactRuntime.set(id, (react = resolvedFrom(copy, id)));
+      if (react === undefined) reactRuntime.set(id, (react = resolvedFrom(copy ?? environment, id)));
       if (react === null) return null;
       const resolved = await this.resolve(id, importer, { ...resolveOptions, skipSelf: true });
       if (resolved === null) return null;
+      const clean = resolved.id.split("?")[0];
+      if (unproxy && !clean.endsWith(".js") && !clean.endsWith(".cjs")) return null;
       let file: string;
       try {
-        file = realpathSync(resolved.id.split("?")[0]);
+        file = realpathSync(clean);
       } catch {
         return null;
       }
-      return file === react ? copy : null;
+      if (file !== react) return null;
+      return copy !== undefined ? copy : `${clean}${CJS_WRAP_QUERY}`;
+    },
+    load(id) {
+      if (!jsxRuntime || !underVitest || !id.endsWith(CJS_WRAP_QUERY)) return null;
+      let file = id.slice(0, -CJS_WRAP_QUERY.length);
+      if (file.startsWith("/@fs/")) file = file.slice(process.platform === "win32" ? 5 : 4);
+      const target = JSON.stringify(file);
+      return [
+        `const _req = typeof require === "function" ? require : process.getBuiltinModule("node:module").createRequire(${target});`,
+        `const _mod = _req(${target});`,
+        `Object.defineProperties(__vite_ssr_exports__, Object.getOwnPropertyDescriptors(_mod));`,
+        `Object.defineProperty(__vite_ssr_exports__, "default", { value: _mod, enumerable: true, configurable: true, writable: true });`,
+      ].join("\n");
     },
     config(config) {
       // The project's environment unless it names another one (`environment: "node"` with
       // per-file docblocks for ctrl-dom): "ctrl-dom" becomes the path, since Vitest checks a run's
       // environment is an installed package before plugins resolve it.
       const configured = (config as { test?: { environment?: string } }).test?.environment;
+      const inline: RegExp[] = [
+        ...(jsxRuntime ? [CJS_WRAP_INLINE] : []),
+        ...(sharedWorkers ? [new RegExp(`^${RegExp.escape(sharedWorkersSetup)}$`)] : []),
+      ];
       return {
         ...(testingLibrary ? { resolve: { alias: TESTING_LIBRARY } } : {}),
         test: {
@@ -147,10 +185,7 @@ export function ctrlDom(options: CtrlDomPluginOptions = {}): Plugin {
               ...(jsxRuntime
                 ? { external: Object.values(JSX_RUNTIMES).map((f) => new RegExp(`^${RegExp.escape(f)}$`)) }
                 : {}),
-              // Transformed by Vitest, unlike the rest of this package in node_modules: Vitest runs
-              // a setup file again for each test file only when it evaluates the module itself
-              // (Node would cache it after the worker's first file).
-              ...(sharedWorkers ? { inline: [new RegExp(`^${RegExp.escape(sharedWorkersSetup)}$`)] } : {}),
+              ...(inline.length > 0 ? { inline } : {}),
             },
           },
           ...(sharedWorkers ? { isolate: false } : {}),
@@ -171,7 +206,9 @@ export function ctrlDom(options: CtrlDomPluginOptions = {}): Plugin {
       // per combination, or a file transformed under one would be reused under another.
       // The extension too: in this workspace the plugin runs from sources and from its bundle, and
       // each resolves JSX to its own copy of the runtime.
-      defineCacheKeyGenerator(() => `@ctrl/dom testingLibrary=${testingLibrary} jsxRuntime=${jsxRuntime}${extension}`);
+      defineCacheKeyGenerator(
+        () => `@ctrl/dom testingLibrary=${testingLibrary} jsxRuntime=${jsxRuntime} reactCjs=1${extension}`,
+      );
       // First, so each file starts from the reset: before the project's setup files import anything.
       if (sharedWorkers && config.pool !== "vmThreads" && config.pool !== "vmForks") {
         config.setupFiles = [sharedWorkersSetup, ...config.setupFiles];
