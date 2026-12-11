@@ -35,7 +35,7 @@ describe("@ctrl/dom-jest-environment testEnvironmentOptions.layout", () => {
     expect(await offsetHeightUnder({ layout: "lite" })).toBe(42);
   });
 
-  for (const compat of ["jsdom-26", "jsdom-30", "modern"]) {
+  for (const compat of ["jsdom-26", "jsdom", "modern"]) {
     test(`off by default under the ${compat} profile`, async () => {
       expect(await offsetHeightUnder({ compat })).toBe(0);
     });

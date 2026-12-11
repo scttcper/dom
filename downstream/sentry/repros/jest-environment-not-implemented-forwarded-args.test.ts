@@ -9,7 +9,7 @@
  * jest-environment-jsdom(-abstract) 30 on jsdom 27+ calls `virtualConsole.forwardTo(console)`,
  * whose jsdomError forwarder prints `console.error(e.message)`, then its own "jsdomError"
  * listener prints `console.error(e)`. So a navigation diagnostic reaches the test's console as
- * two calls, ["Not implemented: …"] and [Error]. @ctrl/dom-jest-environment under the "jsdom-30"
+ * two calls, ["Not implemented: …"] and [Error]. @ctrl/dom-jest-environment under the "jsdom"
  * profile forwards jsdom 26's `sendTo` shape for the first call instead,
  * `console.error(error.stack, error.detail)`: the extra `undefined` argument stringifies to
  * "undefined" and the `.every(...)` check fails. (The Vitest environment already prints
@@ -38,7 +38,7 @@ function jsdomAsJestBuildsIt(calls: unknown[][]): any {
   return new JSDOM("<!doctype html>", { url: "http://localhost/", virtualConsole }).window;
 }
 
-differential("jsdom 'Not implemented' diagnostics on the test's console (jsdom-30 profile)", (_make, engine) => {
+differential("jsdom 'Not implemented' diagnostics on the test's console (jsdom profile)", (_make, engine) => {
   test("a cross-document link click logs only arguments that contain the message", async () => {
     const calls: unknown[][] = [];
     let window: any;
@@ -50,7 +50,7 @@ differential("jsdom 'Not implemented' diagnostics on the test's console (jsdom-3
         {
           globalConfig: {},
           projectConfig: {
-            testEnvironmentOptions: { compat: "jsdom-30", timeSkip: false },
+            testEnvironmentOptions: { compat: "jsdom", timeSkip: false },
             globals: {},
             fakeTimers: {},
             testPath: "x.test.js",

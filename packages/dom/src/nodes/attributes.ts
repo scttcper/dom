@@ -754,6 +754,17 @@ export function appendAttributeDetached(
 }
 
 /**
+ * The attribute change steps for a null-namespace attribute the parser set through a bulk path
+ * above, which skips them. The parser appends attributes with the DOM's "append an attribute"
+ * (https://html.spec.whatwg.org/#create-an-element-for-the-token step 25), so element hooks
+ * that act on a parsed value (`<details open>` queues its toggle event) run here.
+ */
+export function parsedAttributeSteps(el: NodeImpl, localName: string): void {
+  const a = findAttributeByLocalName(el, localName);
+  if (a !== null) (el.node as Element)._attributeChangedSteps(localName, null, a.value, null);
+}
+
+/**
  * Parser bulk fast path with precomputed tokenizer attribute ids & prefix flags: avoids
  * `prefixFlag()` and string comparisons for interned HTML attributes.
  */

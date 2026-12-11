@@ -44,6 +44,7 @@ describe("Custom elements — custom-elements (https://github.com/web-platform-t
     "custom-elements/builtin-coverage.html",
     "<html>/<body> customized built-ins need the document parser to run scripts first; <summary> interface is an internal HTMLElement subclass",
   );
+  defineWPT("custom-elements/connected-callback-before-insertion-steps.html");
   defineWPT("custom-elements/connected-callbacks-html-fragment-parsing.html", "XMLHttpRequest documents (no network)");
   defineWPT("custom-elements/connected-callbacks-template.html");
   defineWPT("custom-elements/connected-callbacks.html", "XMLHttpRequest documents (no network)");
@@ -104,6 +105,7 @@ describe("Custom elements — custom-elements/parser (https://github.com/web-pla
   defineWPT("custom-elements/parser/parser-constructs-custom-elements-with-is.html");
   defineWPT("custom-elements/parser/parser-constructs-custom-elements.html");
   defineWPT("custom-elements/parser/parser-custom-element-in-foreign-content.html");
+  defineWPT("custom-elements/parser/serializing-html-fragments-customized-builtins.html");
   defineWPT(
     "custom-elements/parser/parser-uses-registry-of-owner-document.html",
     "needs scripts interleaved with document parsing",

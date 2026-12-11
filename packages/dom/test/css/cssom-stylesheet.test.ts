@@ -9,6 +9,8 @@
  *   CSSOM CSSImportRule — https://drafts.csswg.org/cssom/#the-cssimportrule-interface
  *   CSS Conditional 3 §7 CSSMediaRule / CSSSupportsRule — https://drafts.csswg.org/css-conditional-3/#the-cssmediarule-interface
  *   CSS Containment 3 CSSContainerRule — https://drafts.csswg.org/css-contain-3/#the-csscontainerrule-interface
+ *   CSS Conditional 5 CSSContainerRule.conditions — https://drafts.csswg.org/css-conditional-5/#dom-csscontainerrule-conditions
+ *   CSS Properties and Values API CSSPropertyRule — https://drafts.css-houdini.org/css-properties-values-api/#the-css-property-rule-interface
  *   CSS Cascade 5 §7.4 layer APIs — https://drafts.csswg.org/css-cascade-5/#layer-apis
  *   CSS Cascade 6 CSSScopeRule — https://drafts.csswg.org/css-cascade-6/#the-cssscoperule-interface
  *   CSS Transitions 2 CSSStartingStyleRule — https://drafts.csswg.org/css-transitions-2/#the-cssstartingstylerule-interface
@@ -388,6 +390,36 @@ describe("conditional rules — https://drafts.csswg.org/css-conditional-3/#the-
       "card (min-width: 400px)",
     ]);
     expect([anonymous.containerName, anonymous.containerQuery]).toEqual(["", "(width > 1px)"]);
+  });
+
+  test("CSSContainerRule.conditions: one frozen {name, query} per condition; a list leaves containerName and containerQuery empty (https://drafts.csswg.org/css-conditional-5/#dom-csscontainerrule-conditions)", () => {
+    const [single, list, negated] = [
+      ...sheet(
+        "@container card (min-width: 400px) {} @container a (width > 1px), b style(--x: 1) {} @container not (width > 1px) {}",
+      ).cssRules,
+    ];
+    expect(single.conditions).toEqual([{ name: "card", query: "(min-width: 400px)" }]);
+    expect(list.conditions).toEqual([
+      { name: "a", query: "(width > 1px)" },
+      { name: "b", query: "style(--x: 1)" },
+    ]);
+    expect([list.containerName, list.containerQuery]).toEqual(["", ""]);
+    expect(negated.conditions).toEqual([{ name: "", query: "not (width > 1px)" }]);
+    expect(list.conditions).toBe(list.conditions);
+    expect(Object.isFrozen(list.conditions) && Object.isFrozen(list.conditions[0])).toBe(true);
+  });
+});
+
+describe("CSSPropertyRule — https://drafts.css-houdini.org/css-properties-values-api/#the-css-property-rule-interface", () => {
+  test("names lists every custom property the rule registers; name is empty for more than one (as jsdom 31)", () => {
+    const [list, single] = [
+      ...sheet(
+        "@property --a, --b { syntax: '<length>'; inherits: false; initial-value: 0px } @property --c { syntax: '*'; inherits: true }",
+      ).cssRules,
+    ];
+    expect([list.names, list.name]).toEqual([["--a", "--b"], ""]);
+    expect([single.names, single.name]).toEqual([["--c"], "--c"]);
+    expect(list.names).toBe(list.names);
   });
 });
 

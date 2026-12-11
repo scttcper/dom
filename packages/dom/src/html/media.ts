@@ -92,6 +92,8 @@ defineConstants(MediaError, {
   MEDIA_ERR_SRC_NOT_SUPPORTED: 4,
 });
 
+const NO_TRACKS: readonly unknown[] = Object.freeze([]);
+
 export class HTMLMediaElement extends HTMLElement {
   static readonly NETWORK_EMPTY = 0;
   static readonly NETWORK_IDLE = 1;
@@ -257,14 +259,16 @@ export class HTMLMediaElement extends HTMLElement {
       });
     }
   }
-  get textTracks(): unknown[] {
-    return [];
+  // [SameObject] track lists (https://html.spec.whatwg.org/#dom-media-texttracks): without media
+  // tracks they are one shared, frozen empty list.
+  get textTracks(): readonly unknown[] {
+    return NO_TRACKS;
   }
-  get audioTracks(): unknown[] {
-    return [];
+  get audioTracks(): readonly unknown[] {
+    return NO_TRACKS;
   }
-  get videoTracks(): unknown[] {
-    return [];
+  get videoTracks(): readonly unknown[] {
+    return NO_TRACKS;
   }
   addTextTrack(): never {
     reportNotImplemented(windowOf(this), NOT_IMPLEMENTED.addTextTrack);

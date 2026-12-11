@@ -12,6 +12,7 @@
  *   - enqueue a custom element callback reaction:
  *                                         https://html.spec.whatwg.org/#enqueue-a-custom-element-callback-reaction
  *   - CEReactions:                        https://html.spec.whatwg.org/#cereactions
+ *   - serializing an "is" value:          https://html.spec.whatwg.org/#serialising-html-fragments
  *
  * Web-component libraries (Lit, Shoelace, Stencil output) and React 19's custom element
  * support are tested on exactly these callback orders.
@@ -298,4 +299,17 @@ describe("custom element reactions — https://html.spec.whatwg.org/#custom-elem
       },
     },
   );
+});
+
+describe("serializing customized built-ins — https://html.spec.whatwg.org/#serialising-html-fragments", () => {
+  differential("an is value without an is attribute is serialized first; an is attribute wins", (w) => {
+    class MyP extends w.HTMLParagraphElement {}
+    w.customElements.define("my-p", MyP, { extends: "p" });
+    const created = w.document.createElement("p", { is: "my-p" });
+    created.className = "foo";
+    const constructed = new MyP();
+    const attr = w.document.createElement("p", { is: "my-p" });
+    attr.setAttribute("is", "other");
+    return [created.outerHTML, constructed.outerHTML, attr.outerHTML];
+  });
 });

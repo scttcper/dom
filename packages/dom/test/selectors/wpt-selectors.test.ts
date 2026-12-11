@@ -93,10 +93,7 @@ describe("Selectors 4 \u00a714 :has() and dynamic style invalidation through get
   defineWPT("css/selectors/invalidation/has-with-not.html");
   defineWPT("css/selectors/invalidation/has-with-nth-child.html");
   defineWPT("css/selectors/invalidation/has-with-pseudo-class.html");
-  defineWPT(
-    "css/selectors/invalidation/heading-pseudo-class-in-has-with-headingoffset.html",
-    "headingOffset/headingReset IDL attributes are not reflected yet (html area); the attributes themselves work",
-  );
+  defineWPT("css/selectors/invalidation/heading-pseudo-class-in-has-with-headingoffset.html");
   defineWPT("css/selectors/invalidation/heading-pseudo-class-in-has.html");
   defineWPT("css/selectors/invalidation/host-context-pseudo-class-in-has.html");
   defineWPT("css/selectors/invalidation/host-pseudo-class-in-has.html");

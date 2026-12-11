@@ -27,8 +27,7 @@
  * event-global-extra, event-global-is-still-set-*, event-listener-not-fully-active-*,
  * abort-signal-timeout, reason-constructor), inline event handler content attributes
  * (Event-dispatch-single-activation-behavior), layout (mouse-event-retarget), XMLHttpRequest
- * (relatedTarget.window.js), window.event as an own [Replaceable] property
- * (event-global-replaceable), coarsened timestamps (Event-timestamp-safe-resolution) and the
+ * (relatedTarget.window.js), coarsened timestamps (Event-timestamp-safe-resolution) and the
  * 2 s AbortSignal.any.js wait.
  */
 import { readdirSync } from "node:fs";

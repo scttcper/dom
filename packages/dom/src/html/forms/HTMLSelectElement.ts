@@ -21,6 +21,7 @@ import {
   HTMLOptionsCollection,
   labelsMember,
   listOfOptions,
+  mayChangeOptions,
   scanOptions,
   type LabelsNodeList,
 } from "./collections.ts";
@@ -385,9 +386,9 @@ export class HTMLSelectElement extends HTMLElement {
    * after the first: that case returns here. The select knows it without a walk while no
    * option's selectedness has changed anywhere since the algorithm last left it with one
    * (`selectedness.epoch`), its children are all options, and the new child follows the last
-   * one it saw. Anything else runs the algorithm as before.
+   * one it saw. A change that adds or removes no option does not run it at all.
    */
-  override _childrenChangedSteps(): void {
+  override _childrenChangedSteps(changed: NodeImpl | null): void {
     const impl = this[$impl];
     const last = impl.last;
     const appended =
@@ -399,8 +400,10 @@ export class HTMLSelectElement extends HTMLElement {
       last.ns === HTML_NS;
     this[$optionsTail] = last;
     this[$optionsCount] = impl.childCount;
-    if (!appended) this[$optionsOnly] = onlyOptions(impl);
-    else if (
+    if (!appended) {
+      this[$optionsOnly] = onlyOptions(impl);
+      if (this[$settled] && !mayChangeOptions(changed)) return;
+    } else if (
       this[$selectionEpoch] === selectedness.epoch &&
       this._isSingle() &&
       this._displaySize() === 1 &&
@@ -422,12 +425,23 @@ export class HTMLSelectElement extends HTMLElement {
     namespace: string | null,
   ): void {
     super._attributeChangedSteps(localName, oldValue, value, namespace);
-    // Browsers re-run the algorithm when the display mode changes (multiple / size).
+    // https://html.spec.whatwg.org/#the-select-element (multiple added or removed, size changed):
+    // reset the select's selectedness.
     if (namespace === null && (localName === "multiple" || localName === "size")) {
-      // Leaving multiple mode keeps the LAST selected option (selectedness setting algorithm,
-      // as jsdom; WPT select-attribute-change-reset.html expects Chromium's first).
+      // Step 1 for multiple: removing it keeps the FIRST selected option.
+      if (localName === "multiple" && value === null) this._deselectAllButFirstSelected();
       this._selectednessSettingAlgorithm();
     }
+  }
+
+  private _deselectAllButFirstSelected(): void {
+    let first = true;
+    scanOptions(this[$impl], (node) => {
+      const option = opt(node);
+      if (!option._selectednessNow()) return;
+      if (first) first = false;
+      else option._setSelectedness(false);
+    });
   }
 
   // --- constraint validation -------------------------------------------------------------------

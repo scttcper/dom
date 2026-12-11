@@ -473,13 +473,20 @@ describe("window creation cost", () => {
 });
 
 describe("compat profiles — src/window/compat.ts (jsdom parity, docs/deviations.md)", () => {
-  test("jsdom-30 (the default) leaves out matchMedia, MediaQueryList, ResizeObserver and the inert IDL attribute", () => {
+  test("jsdom (the default) leaves out ResizeObserver, visualViewport and the inert IDL attribute, and has what the latest jsdom has", () => {
     const { target } = installOn();
-    for (const name of ["matchMedia", "MediaQueryList", "MediaQueryListEvent", "ResizeObserver", "visualViewport"])
+    for (const name of ["ResizeObserver", "ResizeObserverEntry", "visualViewport"])
       expect(name in target, name).toBe(false);
-    expect(typeof target.PointerEvent).toBe("function");
+    for (const name of ["PointerEvent", "matchMedia", "MediaQueryList", "MediaQueryListEvent", "WebKitCSSMatrix"])
+      expect(name in target, name).toBe(true);
     expect("onpointerdown" in target).toBe(true);
     expect("inert" in (target.HTMLElement as { prototype: object }).prototype).toBe(false);
+  });
+
+  test('"jsdom-30", the jsdom profile\'s earlier name, resolves to it', () => {
+    const { target } = installOn({}, createWindow({ compat: "jsdom-30" }));
+    expect(typeof target.matchMedia).toBe("function");
+    expect("ResizeObserver" in target).toBe(false);
   });
 
   test("modern installs everything, and uninstall() takes the modern-only members off the shared prototypes again", () => {
@@ -499,7 +506,7 @@ describe("compat profiles — src/window/compat.ts (jsdom parity, docs/deviation
   test("the Document hit-test methods are modern only: axe-core's isModalOpen must find none under the jsdom profiles (downstream/radix)", () => {
     // jest-axe's aria-hidden-focus on Radix's Dialog: with `document.elementsFromPoint` missing
     // the check throws and is incomplete, as on jsdom; an empty result made it a violation.
-    for (const compat of ["jsdom-30", "jsdom-26"] as const) {
+    for (const compat of ["jsdom", "jsdom-26"] as const) {
       const window = createWindow({ compat });
       const uninstall = installGlobals(window, {});
       try {
@@ -522,6 +529,7 @@ describe("compat profiles — src/window/compat.ts (jsdom parity, docs/deviation
     expect("PointerEvent" in target).toBe(false);
     expect("onpointerdown" in target).toBe(false);
     expect("ongotpointercapture" in target).toBe(false);
+    for (const name of ["matchMedia", "MediaQueryList", "WebKitCSSMatrix"]) expect(name in target, name).toBe(false);
     for (const iface of ["HTMLElement", "SVGElement", "Document"]) {
       expect("onpointerup" in (target[iface] as { prototype: object }).prototype, iface).toBe(false);
     }
@@ -532,7 +540,7 @@ describe("compat profiles — src/window/compat.ts (jsdom parity, docs/deviation
 
   test("an unknown profile is a TypeError naming the valid ones", () => {
     expect(() => createWindow({ compat: "jsdom-99" as never })).toThrow(
-      new TypeError('Unknown compat profile "jsdom-99": expected "jsdom-26", "jsdom-30", "modern".'),
+      new TypeError('Unknown compat profile "jsdom-99": expected "jsdom-26", "jsdom", "modern".'),
     );
   });
 });

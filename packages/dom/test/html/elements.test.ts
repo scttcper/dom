@@ -592,7 +592,10 @@ describe("tables — https://html.spec.whatwg.org/#the-table-element", () => {
     expect(t.tBodies.length).toBe(1);
     // createTBody inserts after the last tbody, or at the end of the table.
     expect(t.innerHTML).toBe("<caption></caption><thead></thead><tfoot></tfoot><tbody></tbody>");
-    expect(() => (t.tHead = document.createElement("div"))).toThrow(
+    // https://html.spec.whatwg.org/#dom-table-thead: a non-section is a TypeError (WebIDL), a
+    // section of the wrong kind a HierarchyRequestError.
+    expect(() => (t.tHead = document.createElement("div"))).toThrow(TypeError);
+    expect(() => (t.tHead = document.createElement("tbody"))).toThrow(
       expect.objectContaining({ name: "HierarchyRequestError" }),
     );
   });

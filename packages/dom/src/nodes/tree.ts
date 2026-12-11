@@ -400,7 +400,7 @@ export function insert(node: NodeImpl, parent: NodeImpl, child: NodeImpl | null,
       }
       resumeChildList(parent, bit);
     }
-    childrenChanged(parent);
+    childrenChanged(parent, first === last ? first : null);
     doc[$version]++;
     doc[$treeVersion]++;
     if (ceReactionsPending) flushCEReactions();
@@ -444,7 +444,7 @@ export function insert(node: NodeImpl, parent: NodeImpl, child: NodeImpl | null,
     queueTreeMutationRecord(parent, nodes ?? node, null, previousSibling, child);
   }
   // Step 9: children changed steps.
-  childrenChanged(parent);
+  childrenChanged(parent, nodes === null ? node : nodes.length === 1 ? nodes[0] : null);
   doc[$version]++;
   doc[$treeVersion]++;
   const external = doc[$externalFormNames];
@@ -539,8 +539,8 @@ function disconnectSubtree(root: NodeImpl, doc: Document): void {
   }
 }
 
-function childrenChanged(parent: NodeImpl): void {
-  if ((parent.flags & F_CHILDREN_HOOK) !== 0) (parent.node as Element)._childrenChangedSteps();
+function childrenChanged(parent: NodeImpl, changed: NodeImpl | null): void {
+  if ((parent.flags & F_CHILDREN_HOOK) !== 0) (parent.node as Element)._childrenChangedSteps(changed);
 }
 
 /** https://dom.spec.whatwg.org/#concept-node-pre-remove */
@@ -593,7 +593,7 @@ export function remove(node: NodeImpl, suppressObservers: boolean): void {
     if (!suppressObservers) queueTreeMutationRecord(parent, null, node, oldPrevious, oldNext);
   }
   // Step 18.
-  childrenChanged(parent);
+  childrenChanged(parent, node);
   doc[$version]++;
   doc[$treeVersion]++;
   if (doc[$externalFormNames]?.groups.size) checkExternalSubtree(node, doc[$externalFormNames]);
@@ -666,8 +666,8 @@ export function move(node: NodeImpl, newParent: NodeImpl, child: NodeImpl | null
     queueTreeMutationRecord(newParent, node, null, newPreviousSibling, child);
   }
   // This implementation's state that depends on child lists (<option>, <style>, <title>, ...).
-  childrenChanged(oldParent);
-  if (newParent !== oldParent) childrenChanged(newParent);
+  childrenChanged(oldParent, node);
+  if (newParent !== oldParent) childrenChanged(newParent, node);
   doc[$version]++;
   doc[$treeVersion]++;
   if (doc[$externalFormNames]?.groups.size) checkExternalSubtree(node, doc[$externalFormNames]);
@@ -914,7 +914,7 @@ export function tryAppendElements(nodes: readonly unknown[], parent: NodeImpl): 
       }
     }
   }
-  childrenChanged(parent);
+  childrenChanged(parent, n === 1 ? (nodes[0] as { [$impl]: NodeImpl })[$impl] : null);
   doc[$version]++;
   doc[$treeVersion]++;
   if (ceReactionsPending) flushCEReactions();

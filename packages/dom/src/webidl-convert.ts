@@ -18,6 +18,20 @@ export function toDouble(v: unknown, what: string): number {
   return n;
 }
 
+/**
+ * The `(double x, double y)` arguments of the DocumentOrShadowRoot hit tests
+ * (https://drafts.csswg.org/cssom-view/#extensions-to-the-document-interface): both required, both finite.
+ */
+export function checkPointArguments(method: string, iface: string, given: number, x: unknown, y: unknown): void {
+  if (given < 2) {
+    throw new TypeError(
+      `Failed to execute '${method}' on '${iface}': 2 arguments required, but only ${given} present.`,
+    );
+  }
+  toDouble(x, `Failed to execute '${method}' on '${iface}': The provided double value`);
+  toDouble(y, `Failed to execute '${method}' on '${iface}': The provided double value`);
+}
+
 /** https://webidl.spec.whatwg.org/#es-float */
 export function toFloat(v: unknown, what: string): number {
   const f = Math.fround(toDouble(v, what));

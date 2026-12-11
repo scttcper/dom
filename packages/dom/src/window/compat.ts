@@ -6,12 +6,13 @@
 // So the environments install a profile:
 //
 //   jsdom-26  what jest-environment-jsdom 30 exposes (it ships jsdom 26.1): the Jest default
-//   jsdom-30  what jsdom 30 exposes (Vitest's jsdom environment): the Vitest and createWindow default
+//   jsdom     what the latest jsdom exposes (the repo's catalog version): the Vitest and
+//             createWindow default. It moves with jsdom releases; "jsdom-30" is its earlier name.
 //   modern    everything @ctrl/dom implements
 //
-// COMPAT lists every API we expose that jsdom 30 or jsdom 26 lacks, with the profiles that get it
-// and why. tests/compat/test/surface/ diffs each jsdom profile's installed surface against the
-// real jsdom version, so exposing a new API fails until it is listed here: a new entry is a
+// COMPAT lists every API we expose that the latest jsdom or jsdom 26 lacks, with the profiles that
+// get it and why. tests/compat/test/surface/ diffs each jsdom profile's installed surface against
+// the real jsdom version, so exposing a new API fails until it is listed here: a new entry is a
 // decision about which profiles get it. docs/deviations.md groups the differences by profile.
 //
 // A profile applies where a window is installed as the global (installGlobals: the environments),
@@ -20,14 +21,17 @@
 // or removed from their shared prototype for the installation's lifetime (installCompatMembers),
 // and environments that capture an interface baseline (window/isolation.ts) do so before
 // installing, so restoreInterfaces() also puts members back between test files. Members are
-// defined at module load when jsdom-30 exposes them (the common default needs no prototype
+// defined at module load when the jsdom profile exposes them (the common default needs no prototype
 // changes); members only `modern` exposes are moved aside at load (deferCompatMember).
 
-export type CompatProfile = "jsdom-26" | "jsdom-30" | "modern";
+export type CompatProfile = "jsdom-26" | "jsdom" | "modern";
 
-export const COMPAT_PROFILES: readonly CompatProfile[] = ["jsdom-26", "jsdom-30", "modern"];
+/** What `compat` options accept: a profile, or "jsdom-30", the jsdom profile's earlier name. */
+export type CompatOption = CompatProfile | "jsdom-30";
 
-export const DEFAULT_COMPAT: CompatProfile = "jsdom-30";
+export const COMPAT_PROFILES: readonly CompatProfile[] = ["jsdom-26", "jsdom", "modern"];
+
+export const DEFAULT_COMPAT: CompatProfile = "jsdom";
 
 export interface CompatEntry {
   /** Window globals: interface objects and window members. */
@@ -40,7 +44,7 @@ export interface CompatEntry {
 }
 
 const ALL = COMPAT_PROFILES;
-const JSDOM_30_UP: readonly CompatProfile[] = ["jsdom-30", "modern"];
+const JSDOM_UP: readonly CompatProfile[] = ["jsdom", "modern"];
 const MODERN: readonly CompatProfile[] = ["modern"];
 
 const handlers = (events: readonly string[]) => events.map((e) => `on${e}`);
@@ -59,20 +63,31 @@ const HANDLER_OWNERS = ["Document", "HTMLElement", "SVGElement", "MathMLElement"
 
 // oxfmt-ignore
 export const COMPAT: readonly CompatEntry[] = [
-  // ── Hidden from jsdom profiles: libraries feature-detect these ────────────────────────────────
+  // ── Hidden from jsdom-26: newer jsdoms added them, and libraries feature-detect them ──────────
   {
     globals: ["PointerEvent", ...POINTER_HANDLERS],
-    members: HANDLER_OWNERS.flatMap((iface) => on(iface, POINTER_HANDLERS)),
-    profiles: JSDOM_30_UP,
+    members: [
+      ...HANDLER_OWNERS.flatMap((iface) => on(iface, POINTER_HANDLERS)),
+      ...on("Element", ["hasPointerCapture", "releasePointerCapture", "setPointerCapture"]),
+    ],
+    profiles: JSDOM_UP,
     reason:
-      "jsdom 27 added pointer events. Libraries pick pointer or mouse/touch code paths by detecting `PointerEvent` or `onpointerdown` (React Aria caches the choice at import), so suites written for jsdom 26 break when they exist, and again when they `delete global.PointerEvent` after installing a fake.",
+      "jsdom 27 added pointer events and jsdom 31.1 pointer capture. Libraries pick pointer or mouse/touch code paths by detecting `PointerEvent` or `onpointerdown` (React Aria caches the choice at import), so suites written for jsdom 26 break when they exist, and again when they `delete global.PointerEvent` after installing a fake. Setup files stub `setPointerCapture ??=`, which keeps ours (it throws NotFoundError for any pointerId but the mouse's, 1, as jsdom does).",
   },
   {
     globals: ["matchMedia", "MediaQueryList", "MediaQueryListEvent"],
-    profiles: MODERN,
+    profiles: JSDOM_UP,
     reason:
-      "No jsdom has matchMedia. Suites install their own (mock-match-media only polyfills it when it is missing: React Aria's `setMedia({pointer: 'coarse'})` did nothing with ours present) and components feature-detect it.",
+      "jsdom 31.1 added matchMedia. Suites written for jsdom 26 install their own (mock-match-media only polyfills it when it is missing: React Aria's `setMedia({pointer: 'coarse'})` did nothing with ours present) and components feature-detect it.",
   },
+  {
+    globals: ["WebKitCSSMatrix"],
+    profiles: JSDOM_UP,
+    reason:
+      "The geometry spec's legacy alias of DOMMatrix, which jsdom 31.1 added. Libraries that find it parse computed `transform` strings with it (Swiper's getTranslate) instead of their string fallback, and the parser throws SyntaxError on values jsdom 26-era suites never exercised.",
+  },
+
+  // ── Hidden from both jsdom profiles: no jsdom has them, and libraries feature-detect them ─────
   {
     globals: ["ResizeObserver", "ResizeObserverEntry", "ResizeObserverSize"],
     profiles: MODERN,
@@ -84,12 +99,6 @@ export const COMPAT: readonly CompatEntry[] = [
     profiles: MODERN,
     reason:
       "No jsdom has the `inert` IDL attribute. Libraries that find it mark content outside a modal `inert` instead of `aria-hidden` (React Aria's ariaHideOutside, Radix's hideOthers), which stock Testing Library's queries do not treat as inaccessible. The content attribute makes subtrees inert in every profile.",
-  },
-  {
-    globals: ["WebKitCSSMatrix"],
-    profiles: MODERN,
-    reason:
-      "The geometry spec's legacy alias of DOMMatrix, which no jsdom has. Libraries that find it parse computed `transform` strings with it (Swiper's getTranslate) instead of their string fallback, and our parser throws SyntaxError on values jsdom-era suites never exercised.",
   },
   {
     members: on("Document", ["elementFromPoint", "elementsFromPoint"]),
@@ -104,12 +113,15 @@ export const COMPAT: readonly CompatEntry[] = [
       "Without layout its numbers mislead positioning libraries (Floating UI), which fall back to the document element when it is absent, as under jsdom. `createWindow({ visualViewport })` overrides the profile.",
   },
 
-  // ── jsdom 27–30 additions, kept in jsdom-26 ───────────────────────────────────────────────────
+  // ── jsdom 27–31 additions, kept in jsdom-26 ───────────────────────────────────────────────────
   {
     globals: [
-      "CSS", "CSSConditionRule", "CSSContainerRule", "CSSFontFaceRule", "CSSGroupingRule", "CSSKeyframeRule",
-      "CSSKeyframesRule", "CSSLayerBlockRule", "CSSLayerStatementRule", "CSSNamespaceRule", "CSSNestedDeclarations",
-      "CSSPageRule", "CSSRuleList", "CSSScopeRule", "CSSSupportsRule",
+      "CSS", "CSSConditionRule", "CSSContainerRule", "CSSCounterStyleRule", "CSSFontFaceDescriptors", "CSSFontFaceRule",
+      "CSSFontFeatureValuesRule", "CSSFontPaletteValuesRule", "CSSFunctionDeclarations", "CSSFunctionDescriptors",
+      "CSSFunctionRule", "CSSGroupingRule", "CSSKeyframeRule", "CSSKeyframesRule", "CSSLayerBlockRule",
+      "CSSLayerStatementRule", "CSSMarginDescriptors", "CSSMarginRule", "CSSNamespaceRule", "CSSNestedDeclarations",
+      "CSSPageDescriptors", "CSSPageRule", "CSSPositionTryDescriptors", "CSSPositionTryRule", "CSSPropertyRule",
+      "CSSRuleList", "CSSScopeRule", "CSSStartingStyleRule", "CSSSupportsRule", "CSSViewTransitionRule",
     ],
     members: ["HTMLStyleElement.disabled"],
     profiles: ALL,
@@ -122,11 +134,30 @@ export const COMPAT: readonly CompatEntry[] = [
     profiles: ALL,
     reason: "Event classes and members nothing feature-detects; our own dispatch creates these events.",
   },
+  {
+    globals: [
+      "DOMMatrix", "DOMMatrixReadOnly", "DOMPoint", "DOMPointReadOnly", "DOMQuad", "DOMRectList", "ToggleEvent",
+      "reportError",
+    ],
+    members: [
+      ...on("Element", ["ariaBrailleLabel", "ariaBrailleRoleDescription", "part"]),
+      ...on("ElementInternals", ["ariaBrailleLabel", "ariaBrailleRoleDescription"]),
+      ...on("HTMLElement", ["headingOffset", "headingReset"]),
+      ...on("CSSMediaRule", ["matches"]),
+      ...on("CSSSupportsRule", ["matches"]),
+      "Document.adoptedStyleSheets",
+      ...on("ShadowRoot", ["adoptedStyleSheets", "styleSheets"]),
+      "HTMLScriptElement.async",
+    ],
+    profiles: ALL,
+    reason:
+      "Geometry values (zeros without layout), the popover and details toggle event, ARIA and heading-offset reflection, adopted style sheets and reportError: nothing switches code paths on their presence.",
+  },
 
   // ── Beyond jsdom, kept in every profile ───────────────────────────────────────────────────────
   {
     globals: [
-      "AnimationEvent", "ClipboardEvent", "CommandEvent", "DragEvent", "FormDataEvent", "TextEvent", "ToggleEvent",
+      "AnimationEvent", "ClipboardEvent", "CommandEvent", "DragEvent", "FormDataEvent", "TextEvent",
       "Touch", "TouchList", ...NEWER_HANDLERS, "onpagereveal", "onpageswap",
     ],
     members: [
@@ -177,23 +208,20 @@ export const COMPAT: readonly CompatEntry[] = [
       "Element classes for markup jsdom creates as plain SVGElement/Element (instanceof checks only), and SVG geometry that returns zeros without layout; suites that need numbers assign their own getBBox.",
   },
   {
-    globals: ["DOMMatrix", "DOMMatrixReadOnly", "DOMPoint", "DOMPointReadOnly", "DOMQuad", "DOMRectList"],
     members: ["Range.getBoundingClientRect", "Range.getClientRects"],
     profiles: ALL,
     reason:
-      "Geometry values (zeros without layout). Editors call `range.getBoundingClientRect()`, which jsdom lacks; suites mock it by assignment.",
+      "Range geometry (zeros without layout). Editors call `range.getBoundingClientRect()`, which jsdom lacks; suites mock it by assignment.",
   },
   {
     globals: [
-      "CSSPropertyRule", "CSSStartingStyleRule", "CustomStateSet", "DOMStringList", "MediaError", "TimeRanges",
-      "VisualViewport",
+      "CustomStateSet", "DOMStringList", "MediaError", "TimeRanges", "VisualViewport",
     ],
     members: [
       ...on("CSSRule", ["DOCUMENT_RULE", "REGION_STYLE_RULE", "VIEWPORT_RULE"]),
       ...on("CSSRule.static", ["DOCUMENT_RULE", "REGION_STYLE_RULE", "VIEWPORT_RULE"]),
-      "CSSStyleDeclaration.cssFloat",
       ...on("ElementInternals", [
-        "ariaActiveDescendantElement", "ariaBrailleLabel", "ariaBrailleRoleDescription", "ariaControlsElements",
+        "ariaActiveDescendantElement", "ariaControlsElements",
         "ariaDescribedByElements", "ariaDetailsElements", "ariaErrorMessageElements", "ariaFlowToElements",
         "ariaLabelledByElements", "ariaOwnsElements", "checkValidity", "form", "reportValidity", "setFormValue",
         "setValidity", "states", "validationMessage", "validity", "willValidate",
@@ -203,7 +231,7 @@ export const COMPAT: readonly CompatEntry[] = [
     reason: "Interfaces reached only through objects that create them (style sheets, form-associated custom elements, media elements).",
   },
   {
-    globals: ["cancelIdleCallback", "requestIdleCallback", "clientInformation", "closed", "crossOriginIsolated", "isSecureContext", "opener", "reportError"],
+    globals: ["cancelIdleCallback", "requestIdleCallback", "clientInformation", "closed", "crossOriginIsolated", "isSecureContext", "opener"],
     members: [
       "History.scrollRestoration",
       ...on("Screen", ["availLeft", "availTop", "isExtended"]),
@@ -219,20 +247,20 @@ export const COMPAT: readonly CompatEntry[] = [
   {
     members: [
       ...on("Document", [
-        "adoptedStyleSheets", "alinkColor", "bgColor", "designMode", "domain", "fgColor", "linkColor", "moveBefore",
+        "alinkColor", "bgColor", "designMode", "domain", "fgColor", "linkColor", "moveBefore",
         "scrollingElement", "vlinkColor",
       ]),
       "Document.static.parseHTMLUnsafe",
       "DocumentFragment.moveBefore",
       ...on("Element", [
-        "ariaActiveDescendantElement", "ariaBrailleLabel", "ariaBrailleRoleDescription", "ariaControlsElements",
+        "ariaActiveDescendantElement", "ariaControlsElements",
         "ariaDescribedByElements", "ariaDetailsElements", "ariaErrorMessageElements", "ariaFlowToElements",
-        "ariaLabelledByElements", "ariaOwnsElements", "checkVisibility", "dataset", "getHTML", "moveBefore", "part",
+        "ariaLabelledByElements", "ariaOwnsElements", "checkVisibility", "dataset", "getHTML", "moveBefore",
         "scroll", "scrollBy", "scrollIntoView", "scrollTo", "setHTMLUnsafe",
       ]),
       ...on("ShadowRoot", [
-        "adoptedStyleSheets", "clonable", "delegatesFocus", "elementFromPoint", "elementsFromPoint", "getHTML",
-        "serializable", "setHTMLUnsafe", "slotAssignment", "styleSheets",
+        "clonable", "delegatesFocus", "elementFromPoint", "elementsFromPoint", "getHTML", "serializable",
+        "setHTMLUnsafe", "slotAssignment",
       ]),
       ...on("Selection", ["direction", "getComposedRanges", "modify"]),
     ],
@@ -265,7 +293,7 @@ export const COMPAT: readonly CompatEntry[] = [
       ]),
       "HTMLMetaElement.media",
       ...on("HTMLObjectElement", ["contentWindow", "getSVGDocument"]),
-      ...on("HTMLScriptElement", ["async", "blocking", "fetchPriority", "integrity", "noModule", "referrerPolicy"]),
+      ...on("HTMLScriptElement", ["blocking", "fetchPriority", "integrity", "noModule", "referrerPolicy"]),
       "HTMLScriptElement.static.supports",
       ...on("HTMLSelectElement", ["autocomplete", "showPicker"]),
       "HTMLSlotElement.assign",
@@ -284,6 +312,7 @@ export const COMPAT: readonly CompatEntry[] = [
 /** `value` as a profile, or a TypeError naming the valid ones. */
 export function resolveCompat(value: unknown): CompatProfile {
   if (value === undefined) return DEFAULT_COMPAT;
+  if (value === "jsdom-30") return "jsdom";
   if (COMPAT_PROFILES.includes(value as CompatProfile)) return value as CompatProfile;
   throw new TypeError(
     `Unknown compat profile ${JSON.stringify(value)}: expected ${COMPAT_PROFILES.map((p) => JSON.stringify(p)).join(", ")}.`,
@@ -314,7 +343,7 @@ export function compatExposes(profile: CompatProfile, name: string): boolean {
   return true;
 }
 
-/** Members moved aside at load because jsdom-30 does not expose them: "Interface.member" → owner + descriptor. */
+/** Members moved aside at load because the jsdom profile does not expose them: "Interface.member" → owner + descriptor. */
 const deferred = new Map<string, { owner: object; descriptor: PropertyDescriptor }>();
 
 /**

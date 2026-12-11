@@ -68,7 +68,7 @@ describe("hidden — https://html.spec.whatwg.org/#dom-hidden", () => {
 });
 
 describe("inert — https://html.spec.whatwg.org/#the-inert-attribute", () => {
-  test.each(["jsdom-26", "jsdom-30", "modern"] as const)(
+  test.each(["jsdom-26", "jsdom", "modern"] as const)(
     "the inert content attribute blocks focus until removed in %s",
     (compat) => {
       const window = createWindow({ compat });
@@ -285,12 +285,12 @@ describe("blur and hasFocus — https://html.spec.whatwg.org/#dom-blur", () => {
     expect([kept, doc.activeElement]).toEqual(["a", doc.body]);
   });
 
-  test("document.hasFocus() is true once an element of the document is focused (as jsdom: no system focus to report otherwise) (https://html.spec.whatwg.org/#dom-document-hasfocus)", () => {
+  test("document.hasFocus() is true for the top-level document, focused element or not, and false without a browsing context (as jsdom 27+: the top-level window has system focus) (https://html.spec.whatwg.org/#has-focus-steps)", () => {
     doc.body.innerHTML = `<input id=a>`;
     const before = doc.hasFocus();
     $("a").focus();
     const other = doc.implementation.createHTMLDocument("");
-    expect([before, doc.hasFocus(), other.hasFocus()]).toEqual([false, true, false]);
+    expect([before, doc.hasFocus(), other.hasFocus()]).toEqual([true, true, false]);
   });
 });
 

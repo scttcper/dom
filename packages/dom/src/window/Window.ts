@@ -26,6 +26,7 @@ import { Location } from "./Location.ts";
 import { History } from "./History.ts";
 import { Navigator } from "./Navigator.ts";
 import { Screen, VisualViewport } from "./Screen.ts";
+import { External, external } from "./External.ts";
 import { type StorageShed, type Storage, StoragePeer, createLocalStorage, createSessionStorage } from "./Storage.ts";
 import { MediaQueryList, reportMediaQueryChanges } from "./media.ts";
 import { CookieJar } from "./cookies.ts";
@@ -37,7 +38,7 @@ import { setNestedWindowFactory } from "./browsing-context.ts";
 import { windowOrigin } from "./origin.ts";
 import { type TimerList, clearTimers, startTimer } from "./timers.ts";
 import { clockSkipping, userAgentTimers } from "./clock.ts";
-import { type CompatProfile, compatExposes, resolveCompat } from "./compat.ts";
+import { type CompatOption, type CompatProfile, compatExposes, resolveCompat } from "./compat.ts";
 import { type LayoutMode, enableLayout } from "../css/layout-mode.ts";
 import { COMPUTED_STYLE_PSEUDO, notImplementedActive, reportNotImplemented, stubbedMethod } from "./not-implemented.ts";
 import {
@@ -108,10 +109,10 @@ export interface WindowOptions {
   cssComputedColors?: "specified" | "rgb";
   /**
    * Which APIs beyond jsdom's the window exposes once installed as the global (installGlobals):
-   * "jsdom-26" (jest-environment-jsdom 30), "jsdom-30" (default) or "modern" (everything). See
-   * window/compat.ts and docs/deviations.md.
+   * "jsdom-26" (jest-environment-jsdom 30), "jsdom" (default: the latest jsdom; "jsdom-30" is its
+   * earlier name) or "modern" (everything). See window/compat.ts and docs/deviations.md.
    */
-  compat?: CompatProfile;
+  compat?: CompatOption;
   /**
    * Expose `window.visualViewport`. Defaults to the `compat` profile (only "modern"): without
    * layout its numbers mislead positioning libraries (Floating UI), which fall back to the
@@ -455,6 +456,10 @@ export class Window extends EventTarget {
   get event(): Event | undefined {
     return getCurrentEvent();
   }
+  /** [Replaceable] (https://webidl.spec.whatwg.org/#Replaceable): assigning shadows the accessor with an own data property. */
+  set event(value: unknown) {
+    Object.defineProperty(this, "event", { value, writable: true, enumerable: true, configurable: true });
+  }
 
   // --- lazily created subsystems ------------------------------------------------------------
 
@@ -477,6 +482,14 @@ export class Window extends EventTarget {
   }
   get clientInformation(): Navigator {
     return this.navigator;
+  }
+
+  /** https://html.spec.whatwg.org/#dom-external ([SameObject, Replaceable]) */
+  get external(): External {
+    return external;
+  }
+  set external(value: unknown) {
+    Object.defineProperty(this, "external", { value, writable: true, enumerable: true, configurable: true });
   }
 
   /** https://drafts.csswg.org/cssom-view/#dom-window-screen */
@@ -623,7 +636,7 @@ export class Window extends EventTarget {
     if (element === null || typeof element !== "object" || !($impl in element) || element[$impl].type !== 1) {
       throw new TypeError("Failed to execute 'getComputedStyle' on 'Window': parameter 1 is not of type 'Element'.");
     }
-    // jsdom ignores a pseudo-element and reports it (we compute it).
+    // jsdom 26 ignores a pseudo-element and reports it (we compute it, as jsdom 31.1 does).
     if (pseudoElement !== undefined && pseudoElement !== null && String(pseudoElement) !== "") {
       reportNotImplemented(receiver(this, "getComputedStyle"), COMPUTED_STYLE_PSEUDO);
     }

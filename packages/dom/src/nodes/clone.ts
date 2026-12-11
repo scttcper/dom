@@ -148,7 +148,13 @@ function cloneOne(node: NodeImpl, doc: Document, deep: boolean): NodeImpl {
     case COMMENT_NODE:
       return doc.createComment(node.data)[$impl];
     case PROCESSING_INSTRUCTION_NODE:
-      return doc.createProcessingInstruction(node.name, node.data)[$impl];
+      // https://dom.spec.whatwg.org/#concept-node-clone: copy target and data as they are; not via
+      // createProcessingInstruction, whose name and "?>" checks would reject parsed data.
+      return new (node.node.constructor as new (target: string, data: string, doc: Document) => { [$impl]: NodeImpl })(
+        node.name,
+        node.data,
+        doc,
+      )[$impl];
     case DOCUMENT_FRAGMENT_NODE:
       return doc.createDocumentFragment()[$impl];
     case DOCUMENT_TYPE_NODE: {

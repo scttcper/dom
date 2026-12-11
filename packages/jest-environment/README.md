@@ -37,8 +37,8 @@ See [deviations.md](https://github.com/scttcper/dom/blob/main/docs/deviations.md
 - `testEnvironmentOptions` accepts `createWindow` options (`url`, `width`, `platform`, etc.),
   `timeSkip` (default `true`; disable with `false` or `CTRL_DOM_TIME_SKIP=0`), and `nodeFetch: true`
   to keep Node's `fetch`/`Request`/`Response` (omitted by default to match `jest-environment-jsdom`).
-  `compat` defaults to `"jsdom-26"` (matches `jest-environment-jsdom` 30, no `PointerEvent`);
-  `"jsdom-30"` matches newer jsdom and `"modern"` enables `matchMedia`, `ResizeObserver`, and
+  `compat` defaults to `"jsdom-26"` (matches `jest-environment-jsdom` 30, no `PointerEvent` or
+  `matchMedia`); `"jsdom"` matches the latest jsdom and `"modern"` enables `ResizeObserver` and
   `inert`.
 - `environment.dom` provides a minimal stand-in for jsdom's `JSDOM` (`window` and
   `reconfigure({ url })`).

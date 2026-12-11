@@ -8,7 +8,7 @@ import { EventTarget } from "../events/EventTarget.ts";
 import { hasListeners } from "../events/listeners.ts";
 import type { EventListenerOrEventListenerObject } from "../webidl.ts";
 import type { MediaFeatureEnvironment } from "./hooks.ts";
-import { matchMediaText } from "../css/media.ts";
+import { matchMediaText, parseMediaQueryList, serializeMediaQueryList } from "../css/media.ts";
 import { MediaQueryListEvent } from "./events.ts";
 import type { Window } from "./Window.ts";
 import { $listenerTypesChanged, $matches, $media, $mediaQueryLists, $onchange, $options, $window } from "../keys.ts";
@@ -23,7 +23,10 @@ export class MediaQueryList extends EventTarget {
   constructor(window: Window, media: string) {
     super();
     this[$window] = window;
-    this[$media] = media;
+    // https://drafts.csswg.org/cssom-view/#dom-window-matchmedia step 1 parses the query, and
+    // `media` is that list serialized (https://drafts.csswg.org/cssom-view/#dom-mediaquerylist-media):
+    // a query with a syntax error reads back as `not all`.
+    this[$media] = serializeMediaQueryList(parseMediaQueryList(media));
     this[$matches] = false;
     this[$onchange] = null;
   }

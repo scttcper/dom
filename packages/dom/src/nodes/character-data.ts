@@ -30,7 +30,7 @@ export function replaceData(node: NodeImpl, offset: number, count: number, data:
   }
   // Step 12: children changed steps of the parent.
   const parent = node.parent;
-  if (parent !== null && (parent.flags & F_CHILDREN_HOOK) !== 0) (parent.node as Element)._childrenChangedSteps();
+  if (parent !== null && (parent.flags & F_CHILDREN_HOOK) !== 0) (parent.node as Element)._childrenChangedSteps(node);
   const doc = node.doc;
   doc[$version]++;
   // Text changing between two non-empty strings changes no computed style (css/style-deps.ts);

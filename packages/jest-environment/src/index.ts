@@ -27,7 +27,7 @@ import { ModuleMocker } from "jest-mock";
 import { installCommonGlobals } from "jest-util";
 import * as dom from "@ctrl/dom";
 import * as internal from "@ctrl/dom/internal";
-import type { CompatProfile, Window, WindowOptions } from "@ctrl/dom";
+import type { CompatOption, Window, WindowOptions } from "@ctrl/dom";
 import { failureSnapshotHandler } from "./failure-snapshot.ts";
 
 /** The vm-global key the bridges and shims read. */
@@ -53,11 +53,11 @@ export interface CtrlDomTestEnvironmentOptions extends Omit<WindowOptions, "shar
   timeSkip?: boolean;
   /**
    * APIs beyond jsdom's (@ctrl/dom window/compat.ts): "jsdom-26" (default: jest-environment-jsdom
-   * 30 ships jsdom 26, so no PointerEvent), "jsdom-30" (for suites written for an environment built
-   * on jsdom >= 27, which has PointerEvent) or "modern" (everything, including matchMedia,
-   * ResizeObserver and the `inert` IDL attribute).
+   * 30 ships jsdom 26, so no PointerEvent or matchMedia), "jsdom" (the latest jsdom, for suites
+   * written for an environment built on a newer jsdom; "jsdom-30" is its earlier name) or "modern"
+   * (everything, including ResizeObserver and the `inert` IDL attribute).
    */
-  compat?: CompatProfile;
+  compat?: CompatOption;
 }
 
 /**
@@ -296,8 +296,8 @@ export default class CtrlDomEnvironment implements JestEnvironment<number> {
     // Baseline for undoing interface prototype patches at teardown (they are shared per worker),
     // taken once the compat profile has adjusted the prototypes' members. Files with the same
     // profile then leave those members alone instead of deleting them at setup and restoring them
-    // at teardown (44 under jsdom-26): 0.81 → 0.55 ms of prototype work per test file. A file with
-    // another profile changes them, and its teardown puts them back.
+    // at teardown (the pointer members under jsdom-26): 0.81 → 0.55 ms of prototype work per test
+    // file. A file with another profile changes them, and its teardown puts them back.
     internal.captureInterfaceBaseline();
     internal.publishDomModules(global, { dom, internal });
     internal.bridgeErrorRealms(global as Record<string, unknown>);

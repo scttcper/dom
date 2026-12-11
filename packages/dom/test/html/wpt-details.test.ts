@@ -12,6 +12,14 @@ import { defineWPT } from "../wpt/harness.ts";
 defineWPT("html/semantics/interactive-elements/contextmenu-historical.html");
 defineWPT("html/semantics/interactive-elements/the-details-element/details-name-exclusivity-fragment-insertion.html");
 defineWPT("html/semantics/interactive-elements/the-details-element/details.html");
+defineWPT(
+  "html/semantics/interactive-elements/the-details-element/name-attribute.html",
+  "XMLHttpRequest documents (no network)",
+);
+defineWPT(
+  "html/semantics/interactive-elements/the-details-element/toggleEvent.html",
+  "inline event handler content attributes are not compiled (no script execution)",
+);
 defineWPT("html/semantics/interactive-elements/the-summary-element/activation-behavior.html");
 defineWPT("html/semantics/interactive-elements/the-summary-element/anchor-without-link.html");
 defineWPT("html/semantics/interactive-elements/the-summary-element/summary-untrusted-key-event.html");

@@ -12,6 +12,8 @@
  *     §9 getComputedStyle: https://drafts.csswg.org/cssom/#extensions-to-the-window-interface
  *   CSSOM View §4 MediaQueryList / scrolling arguments: https://drafts.csswg.org/cssom-view/
  *   CSS Cascade 5 (shorthands in the cascade): https://drafts.csswg.org/css-cascade-5/#shorthand
+ *   CSS Anchor Positioning §5.1 @position-try, CSSPositionTryRule: https://drafts.csswg.org/css-anchor-position-1/#fallback-rule
+ *   CSS Counter Styles §9 CSSCounterStyleRule setters: https://drafts.csswg.org/css-counter-styles-3/#the-csscounterstylerule-interface
  *
  * Original tests: https://github.com/web-platform-tests/wpt/tree/master/css/cssom and
  * https://github.com/web-platform-tests/wpt/tree/master/css/cssom-view (3-clause BSD).
@@ -43,8 +45,10 @@ describe("CSSOM (https://drafts.csswg.org/cssom/)", () => {
     "css/cssom/CSSKeyframesRule-indexed-getter.html",
     "CSSKeyframesRule has no indexed getter (would need a Proxy)",
   );
+  defineWPT("css/cssom/CSSKeyframesRule.html", "CSSKeyframesRule has no indexed getter (would need a Proxy)");
   defineWPT("css/cssom/CSSNamespaceRule.html");
-  defineWPT("css/cssom/CSSRule-type.html", "@counter-style (CSSCounterStyleRule) is not implemented");
+  defineWPT("css/cssom/CSSRule-type.html");
+  defineWPT("css/cssom/CSSCounterStyleRule.html");
   defineWPT("css/cssom/CSSStyleDeclaration-indexed-properties.html");
   defineWPT("css/cssom/CSSStyleDeclaration-iterator.html");
   defineWPT("css/cssom/CSSStyleRule-selectorText-setter.html");
@@ -97,14 +101,8 @@ describe("CSSOM (https://drafts.csswg.org/cssom/)", () => {
   defineWPT("css/cssom/adoptedstylesheets-modify-array-and-sheet.html");
   defineWPT("css/cssom/adoptedstylesheets-observablearray-removal.html");
   defineWPT("css/cssom/at-namespace.html");
-  defineWPT(
-    "css/cssom/computed-style-001.html",
-    "needs layout (percentages are not resolved); assigning on computed declarations is ignored (docs/deviations.md)",
-  );
-  defineWPT(
-    "css/cssom/computed-style-set-property.html",
-    "assigning on computed declarations is ignored instead of throwing (docs/deviations.md)",
-  );
+  defineWPT("css/cssom/computed-style-001.html", "needs layout (percentages are not resolved)");
+  defineWPT("css/cssom/computed-style-set-property.html");
   defineWPT("css/cssom/css-rule-selector-text.html");
   defineWPT("css/cssom/css-style-attr-decl-block.html", "url() values are not resolved against the document base URL");
   defineWPT("css/cssom/css-style-attribute-modifications.html");
@@ -120,24 +118,22 @@ describe("CSSOM (https://drafts.csswg.org/cssom/)", () => {
     "@page selector validation is lenient (pseudo-page names / whitespace accepted)",
   );
   defineWPT("css/cssom/cssom-ruleTypeAndOrder.html");
-  defineWPT(
-    "css/cssom/cssstyledeclaration-csstext-all-shorthand.html",
-    "the `all` shorthand is stored as one declaration (not expanded into every longhand)",
-  );
+  defineWPT("css/cssom/cssstyledeclaration-all-shorthand.html");
+  defineWPT("css/cssom/cssstyledeclaration-csstext-all-shorthand.html");
   defineWPT("css/cssom/cssstyledeclaration-csstext-setter.window.js");
   defineWPT("css/cssom/cssstyledeclaration-mutationrecord-001.html");
   defineWPT("css/cssom/cssstyledeclaration-mutationrecord-002.html");
   defineWPT("css/cssom/cssstyledeclaration-mutationrecord-003.html");
   defineWPT("css/cssom/cssstyledeclaration-mutationrecord-004.html");
   defineWPT("css/cssom/cssstyledeclaration-mutationrecord-005.html");
-  defineWPT(
-    "css/cssom/cssstyledeclaration-removeProperty-all.html",
-    "the `all` shorthand is stored as one declaration (not expanded into every longhand)",
-  );
+  defineWPT("css/cssom/cssstyledeclaration-removeProperty-all.html");
   defineWPT("css/cssom/cssstyledeclaration-setter-attr.html");
   defineWPT("css/cssom/cssstyledeclaration-setter-declarations.html");
   defineWPT("css/cssom/cssstyledeclaration-setter-form-controls.html");
+  defineWPT("css/cssom/cssstyledeclaration-setter-logical.html");
+  defineWPT("css/cssom/delete-namespace-rule-when-child-rule-exists.html");
   defineWPT("css/cssom/font-shorthand-serialization.html");
+  defineWPT("css/cssom/font-variant-shorthand-serialization.html");
   defineWPT(
     "css/cssom/getComputedStyle-basic.html",
     "getComputedStyle() reuses one live object per element (docs/deviations.md)",
@@ -198,9 +194,15 @@ describe("CSSOM (https://drafts.csswg.org/cssom/)", () => {
   defineWPT("css/cssom/medialist-interfaces-004.html");
   defineWPT("css/cssom/mediaquery-sort-dedup.html");
   defineWPT("css/cssom/nested-import-namespace-invalid.html");
+  defineWPT("css/cssom/overflow-serialization.html");
+  defineWPT(
+    "css/cssom/page-descriptors.html",
+    "CSSPageDescriptors keeps CSSStyleDeclaration's property accessors (cssFloat), with no separate CSSStyleProperties interface",
+  );
   defineWPT("css/cssom/preferred-stylesheet-reversed-order.html");
   defineWPT("css/cssom/property-accessors.html");
   defineWPT("css/cssom/resolved-border-width.html");
+  defineWPT("css/cssom/rule-restrictions.html");
   defineWPT(
     "css/cssom/selectorSerialize.html",
     "escaped characters in namespace prefixes are not supported by the selector parser",
@@ -215,10 +217,7 @@ describe("CSSOM (https://drafts.csswg.org/cssom/)", () => {
     "css/cssom/serialize-custom-props.html",
     "jsdom-compatible specified-value serialization edge case (author text kept closer to as written)",
   );
-  defineWPT(
-    "css/cssom/serialize-media-rule.html",
-    "jsdom-compatible specified-value serialization edge case (author text kept closer to as written)",
-  );
+  defineWPT("css/cssom/serialize-media-rule.html");
   defineWPT("css/cssom/serialize-namespaced-type-selectors.html");
   defineWPT(
     "css/cssom/serialize-values.html",
@@ -233,7 +232,7 @@ describe("CSSOM (https://drafts.csswg.org/cssom/)", () => {
   defineWPT("css/cssom/shorthand-serialization.html");
   defineWPT(
     "css/cssom/shorthand-values.html",
-    "overflow/outline/list-style longhands are not recombined into the shorthand in cssText (stored unexpanded, docs/deviations.md); line-clamp alias",
+    "outline/list-style longhands are not recombined into the shorthand in cssText (stored unexpanded, docs/deviations.md); line-clamp alias",
   );
   defineWPT("css/cssom/style-attr-update-across-documents.html");
   defineWPT("css/cssom/style-background-position-longhands.html");
@@ -251,6 +250,7 @@ describe("CSSOM (https://drafts.csswg.org/cssom/)", () => {
   );
   defineWPT("css/cssom/style-backgroundcolor-table-row.html");
   defineWPT("css/cssom/style-backgroundimage-lineargradient.html");
+  defineWPT("css/cssom/style-border-shorthand-var.html");
   defineWPT("css/cssom/style-color-values.html");
   defineWPT(
     "css/cssom/style-color.html",
@@ -290,6 +290,11 @@ describe("CSSOM (https://drafts.csswg.org/cssom/)", () => {
 describe("CSSOM View: MediaQueryList, screen, scrolling arguments (https://drafts.csswg.org/cssom-view/)", () => {
   defineWPT("css/cssom-view/background-change-during-smooth-scroll.html");
   defineWPT("css/cssom-view/cssom-view-window-screen-interface.html");
+  defineWPT("css/cssom-view/elementFromPoint-parameters.html");
+  defineWPT(
+    "css/cssom-view/matchMedia.html",
+    "an iframe's window does not take its viewport size from the iframe's width and height",
+  );
   defineWPT("css/cssom-view/parsing/scroll-behavior-computed.html");
   defineWPT("css/cssom-view/parsing/scroll-behavior-invalid.html");
   defineWPT("css/cssom-view/parsing/scroll-behavior-valid.html");
@@ -321,4 +326,19 @@ describe("CSSOM View: MediaQueryList, screen, scrolling arguments (https://draft
   defineWPT("css/cssom-view/window-screen-height.html");
   defineWPT("css/cssom-view/window-screen-width-immutable.html");
   defineWPT("css/cssom-view/window-screen-width.html");
+});
+
+describe("CSS Counter Styles CSSCounterStyleRule (https://drafts.csswg.org/css-counter-styles-3/#the-csscounterstylerule-interface)", () => {
+  defineWPT("css/css-counter-styles/cssom/cssom-name-setter-case.html");
+  defineWPT("css/css-counter-styles/cssom/cssom-name-setter-getter.html");
+  defineWPT("css/css-counter-styles/cssom/cssom-system-setter-getter.html");
+});
+
+describe("CSS Anchor Positioning @position-try (https://drafts.csswg.org/css-anchor-position-1/#fallback-rule)", () => {
+  defineWPT("css/css-anchor-position/at-position-try-parse.html");
+  defineWPT("css/css-anchor-position/at-position-try-allowed-declarations.html");
+  defineWPT(
+    "css/css-anchor-position/at-position-try-cssom.html",
+    "CSSPositionTryDescriptors inherits every property accessor from CSSStyleDeclaration (there is no CSSStyleProperties interface), and fallback positions need layout",
+  );
 });

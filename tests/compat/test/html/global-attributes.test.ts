@@ -12,6 +12,8 @@
  *   - document.title:                     https://html.spec.whatwg.org/#document.title
  *   - the title element:                  https://html.spec.whatwg.org/#the-title-element
  *   - accessKey:                          https://html.spec.whatwg.org/#the-accesskey-attribute
+ *   - headingoffset / headingreset:       https://html.spec.whatwg.org/#dom-headingoffset,
+ *                                         https://html.spec.whatwg.org/#dom-headingreset
  *
  * Components read and write these constantly (`data-*` state hooks in Radix/Headless UI,
  * `document.title` in route components, `dir` for RTL layouts); Testing Library's
@@ -215,5 +217,35 @@ describe("document.title — https://html.spec.whatwg.org/#document.title", () =
     const before = t.text;
     t.text = "set";
     return { before, after: d.title };
+  });
+});
+
+describe("headingOffset and headingReset — https://html.spec.whatwg.org/#dom-headingoffset", () => {
+  differential("headingOffset reflects headingoffset as a non-negative integer clamped to [0, 8]", (w) => {
+    const el = w.document.createElement("section");
+    const read = (value: string | null) => {
+      if (value === null) el.removeAttribute("headingoffset");
+      else el.setAttribute("headingoffset", value);
+      return el.headingOffset;
+    };
+    return [null, "0", "3", "8", "9", "100", "-1", " 2", "2px", "x", ""].map(read);
+  });
+
+  differential("setting headingOffset writes the value; past 2^31 - 1 writes 0", (w) => {
+    const el = w.document.createElement("section");
+    const write = (value: number) => {
+      el.headingOffset = value;
+      return [el.getAttribute("headingoffset"), el.headingOffset];
+    };
+    return [4, 12, -1, 2 ** 31].map(write);
+  });
+
+  differential("headingReset reflects the headingreset boolean attribute", (w) => {
+    const el = w.document.createElement("hgroup");
+    const before = el.headingReset;
+    el.headingReset = true;
+    const set = [el.headingReset, el.getAttribute("headingreset")];
+    el.headingReset = false;
+    return { before, set, removed: el.hasAttribute("headingreset") };
   });
 });

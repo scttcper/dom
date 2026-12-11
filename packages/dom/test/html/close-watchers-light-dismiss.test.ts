@@ -158,7 +158,7 @@ describe("method=dialog — https://html.spec.whatwg.org/#concept-fs-method", ()
   });
 
   test("a method=dialog form outside any dialog fires submit and aborts before ordinary submission", () => {
-    const compatWindow = createWindow({ compat: "jsdom-30" });
+    const compatWindow = createWindow({ compat: "jsdom" });
     const compatDocument = compatWindow.document;
     const diagnostics: string[] = [];
     setNotImplementedHandler((error) => diagnostics.push(error.message));

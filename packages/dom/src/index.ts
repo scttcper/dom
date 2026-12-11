@@ -6,7 +6,7 @@ import "./nodes/Node.ts";
 import "./html/registry.ts";
 
 export { createWindow, Window, type WindowOptions } from "./window/Window.ts";
-export type { CompatProfile } from "./window/compat.ts";
+export type { CompatOption, CompatProfile } from "./window/compat.ts";
 export { setCurrentWindow, currentWindow, currentDocument } from "./window/current.ts";
 export { EventTarget } from "./events/EventTarget.ts";
 export { Node } from "./nodes/Node.ts";
@@ -34,6 +34,7 @@ export { Location } from "./window/Location.ts";
 export { History } from "./window/History.ts";
 export { Navigator, Clipboard, ClipboardItem } from "./window/Navigator.ts";
 export { Screen, VisualViewport } from "./window/Screen.ts";
+export { External } from "./window/External.ts";
 export { Storage } from "./window/Storage.ts";
 export { MediaQueryList } from "./window/media.ts";
 export { XMLHttpRequest, XMLHttpRequestEventTarget, XMLHttpRequestUpload } from "./window/xhr.ts";
@@ -152,6 +153,19 @@ export {
   CSSNamespaceRule,
   CSSFontFaceRule,
   CSSPageRule,
+  CSSCounterStyleRule,
+  CSSFontFeatureValuesRule,
+  CSSFontPaletteValuesRule,
+  CSSFunctionRule,
+  CSSFunctionDeclarations,
+  CSSMarginRule,
+  CSSPositionTryRule,
+  CSSViewTransitionRule,
+  CSSFontFaceDescriptors,
+  CSSPageDescriptors,
+  CSSMarginDescriptors,
+  CSSPositionTryDescriptors,
+  CSSFunctionDescriptors,
   CSSPropertyRule,
   CSSKeyframesRule,
   CSSKeyframeRule,

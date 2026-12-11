@@ -22,11 +22,9 @@
 import { describe } from "vitest";
 import { defineWPT } from "../wpt/harness.ts";
 
-const CALC = "math functions are kept as written, not simplified (calc(25% * 2) stays, not calc(50%))";
-
 describe("CSS property parsing (https://drafts.csswg.org/cssom/#serialize-a-css-value)", () => {
   defineWPT("css/css-backgrounds/parsing/box-shadow-valid.html");
-  defineWPT("css/css-backgrounds/parsing/box-shadow-invalid.html", `${CALC}; calc() lengths are not type-checked`);
+  defineWPT("css/css-backgrounds/parsing/box-shadow-invalid.html");
   defineWPT(
     "css/css-backgrounds/parsing/background-image-valid.html",
     "gradient positions and sizes are not reordered or simplified (to top left, circle 10px), cross-fade() and light-dark() images are kept as written or rejected",
@@ -43,11 +41,11 @@ describe("CSS property parsing (https://drafts.csswg.org/cssom/#serialize-a-css-
   defineWPT("css/css-ui/parsing/outline-color-invalid.html");
   defineWPT("css/css-fonts/parsing/font-family-valid.html");
   defineWPT("css/css-fonts/parsing/font-family-invalid.html");
-  defineWPT("css/css-color/parsing/opacity-valid.html", CALC);
+  defineWPT("css/css-color/parsing/opacity-valid.html");
   defineWPT("css/css-color/parsing/opacity-invalid.html");
   defineWPT(
     "css/css-color/parsing/color-valid-color-mix-function.html",
-    `${CALC}; legacy colors with \`none\` components (hsl(none …)) serialize as rgb()`,
+    `color-mix() with a math function argument is kept as written, whitespace included; legacy colors with \`none\` components (hsl(none …)) serialize as rgb()`,
   );
   defineWPT("css/css-color/parsing/color-invalid-color-mix-function.html");
 });

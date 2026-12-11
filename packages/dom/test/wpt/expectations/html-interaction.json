@@ -2,6 +2,12 @@
  "html/semantics/interactive-elements/the-details-element/details-toggle-source.html": [
   "ToggleEvent.source on <details> elements: click details."
  ],
+ "html/semantics/interactive-elements/the-details-element/name-attribute.html": [
+  "exclusivity enforcement with attachment scenario connected-in-xhr-response"
+ ],
+ "html/semantics/interactive-elements/the-details-element/toggleEvent.html": [
+  "Setting open=true on an opened 'details' element should not fire a toggle event at the 'details' element"
+ ],
  "html/semantics/interactive-elements/the-dialog-element/dialog-closedby-show-stacked.html": [
   "With an inner closedby=none, the outer & inner dialogs stays open when clicked outside",
   "With an inner closedby=any, the outer dialog stays open but the inner dialogs should close, when clicked outside"

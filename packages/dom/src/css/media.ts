@@ -366,8 +366,12 @@ function serializeTokens(toks: Tok[]): string {
         out += t.lower;
         break;
       case TK_COLON:
-        out = out.trimEnd() + ": ";
-        while (i + 1 < toks.length && toks[i + 1].type === TK_WHITESPACE) i++;
+        // A feature's colon; a colon after a colon (`(min-width: ::)`) is kept as written.
+        if (out.endsWith(":") || out.endsWith(": ")) out += ":";
+        else {
+          out = out.trimEnd() + ": ";
+          while (i + 1 < toks.length && toks[i + 1].type === TK_WHITESPACE) i++;
+        }
         break;
       case TK_RPAREN:
         out = out.trimEnd() + ")";
@@ -409,12 +413,19 @@ function parseQuery(toks: Tok[]): MediaQuery {
     const type = first.lower;
     p.i++;
     let cond: MQNode | null = null;
+    let condStart = 0;
     if (p.ident("and")) {
+      condStart = p.i;
       cond = p.condition(false);
       if (cond === null) return invalid;
     }
     if (!p.atEnd()) return invalid;
     if (type === "layer") return invalid;
+    // https://drafts.csswg.org/cssom/#serialize-a-media-query step 3: `all` is left out when a
+    // condition follows it and no `not`/`only` precedes it.
+    if (type === "all" && cond !== null) {
+      return new MediaQuery(serializeTokens(toks.slice(condStart)), false, type, cond, false);
+    }
     return new MediaQuery(text, false, type, cond, false);
   }
   if (first.type === TK_IDENT && (first.lower === "not" || first.lower === "only")) {

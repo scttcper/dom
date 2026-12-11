@@ -609,13 +609,6 @@
   "Visible again after inserting text into empty #child",
   "Visible after inserting non-empty element into #child"
  ],
- "css/selectors/invalidation/heading-pseudo-class-in-has-with-headingoffset.html": [
-  "h1.headingOffset = 1: #has_heading_1",
-  "h1.headingOffset = 1: #has_heading_2",
-  "h1.headingReset = true: #has_heading_1",
-  "h1.headingReset = true: #has_heading_3",
-  "h1.headingReset = true: #has_heading_1_2"
- ],
  "css/selectors/invalidation/open-pseudo-class-in-has.html": [
   ":open pseudo-class invalidation with select.showPicker()"
  ],
@@ -645,9 +638,6 @@
   "indexed getter returns the rule at the given index",
   "indexed getter returns the last rule"
  ],
- "css/cssom/CSSRule-type.html": [
-  "CSSCounterStyleRule.type is COUNTER_STYLE_RULE (11)"
- ],
  "css/cssom/StyleSheet-properties.html": [
   "<link>: cssRules is a CSSRuleList with rules",
   "@import: imported sheet type is 'text/css'",
@@ -661,12 +651,7 @@
   "@import: imported sheet cssRules is a CSSRuleList with rules"
  ],
  "css/cssom/computed-style-001.html": [
-  "read_only",
   "relative_property_values"
- ],
- "css/cssom/computed-style-set-property.html": [
-  "Exception thrown when trying to change a computed style declaration via property",
-  "Exception thrown when trying to change a computed style alias via property"
  ],
  "css/cssom/css-style-attr-decl-block.html": [
   "Changes to CSS declaration block after a base URL change"
@@ -688,14 +673,6 @@
   "Cannot set cssText to two pseudos, whitespace between - return default @page { }",
   "Cannot set selectorText to invalid pseudo page",
   "Cannot set cssText to invalid pseudo page - return default @page { }"
- ],
- "css/cssom/cssstyledeclaration-csstext-all-shorthand.html": [
-  "'all' shorthand with 'width' and 'height'",
-  "'all' shorthand with 'width', 'height' and custom properties",
-  "'all' shorthand with all longhands"
- ],
- "css/cssom/cssstyledeclaration-removeProperty-all.html": [
-  "(unnamed test)"
  ],
  "css/cssom/getComputedStyle-basic.html": [
   "Sanity check"
@@ -742,9 +719,6 @@
  "css/cssom/serialize-custom-props.html": [
   "z-index can take a custom property set to a 25-digit integer"
  ],
- "css/cssom/serialize-media-rule.html": [
-  "type - omission of all"
- ],
  "css/cssom/serialize-values.html": [
   "baseline-shift: .5%",
   "baseline-shift: .1em",
@@ -753,8 +727,6 @@
   "outline-color: invert"
  ],
  "css/cssom/shorthand-values.html": [
-  "The serialization of overflow-x: scroll; overflow-y: hidden; should be canonical.",
-  "The serialization of overflow-x: scroll; overflow-y: scroll; should be canonical.",
   "The serialization of outline-width: 2px; outline-style: dotted; outline-color: blue; should be canonical.",
   "The serialization of list-style-type: circle; list-style-position: inside; list-style-image: none; should be canonical.",
   "The serialization of -webkit-line-clamp: none; should be canonical."
@@ -791,6 +763,12 @@
  "css/cssom/variable-names.html": [
   "custom property '--a;b'",
   "custom property '--\\'"
+ ],
+ "css/cssom/CSSKeyframesRule.html": [
+  "indexed getter, length"
+ ],
+ "css/cssom/page-descriptors.html": [
+  "CSSPageDescriptors does not expose properties that are not @page descriptors"
  ],
  "css/css-backgrounds/parsing/background-image-invalid.html": [
   "e.style['background-image'] = \"radial-gradient(circle -10px at center, red, blue)\" should not set the property value",
@@ -832,9 +810,6 @@
   "e.style['background-image'] = \"cross-fade(1% red , green)\" should set the property value",
   "e.style['background-image'] = \"cross-fade(1% red, green )\" should set the property value"
  ],
- "css/css-backgrounds/parsing/box-shadow-invalid.html": [
-  "e.style['box-shadow'] = \"1px calc(2px + 2%)\" should not set the property value"
- ],
  "css/css-color/parsing/color-valid-color-mix-function.html": [
   "e.style['color'] = \"color-mix(in hsl, hsl(none none none), hsl(none none none))\" should set the property value",
   "e.style['color'] = \"color-mix(in hsl, hsl(none none none), hsl(30deg 40% 80%))\" should set the property value",
@@ -857,28 +832,32 @@
   "e.style['color'] = \"color-mix(in srgb, red 50%,       blue calc(10%))\" should set the property value",
   "e.style['color'] = \"color-mix(in srgb, red,           blue calc(50%))\" should set the property value"
  ],
- "css/css-color/parsing/opacity-valid.html": [
-  "e.style['opacity'] = \"calc(-50% - 50%)\" should set the property value",
-  "e.style['opacity'] = \"calc(25% * 2)\" should set the property value",
-  "e.style['opacity'] = \"calc(100% + 100%)\" should set the property value",
-  "e.style['opacity'] = \"calc(-0.5 - 0.5)\" should set the property value",
-  "e.style['opacity'] = \"calc(0.25 * 2)\" should set the property value",
-  "e.style['opacity'] = \"calc(1 + 1)\" should set the property value",
-  "e.style['opacity'] = \"clamp(50%, 0%, 70%)\" should set the property value",
-  "e.style['opacity'] = \"clamp(50%, 80%, 70%)\" should set the property value",
-  "e.style['opacity'] = \"clamp(50%, 60%, 70%)\" should set the property value",
-  "e.style['opacity'] = \"min(50%, 0%)\" should set the property value",
-  "e.style['opacity'] = \"min(0%, 50%)\" should set the property value",
-  "e.style['opacity'] = \"max(50%, 0%)\" should set the property value",
-  "e.style['opacity'] = \"max(0%, 50%)\" should set the property value",
-  "e.style['opacity'] = \"min(-40%, 50%)\" should set the property value",
-  "e.style['opacity'] = \"clamp(0.5, 0, 0.7)\" should set the property value",
-  "e.style['opacity'] = \"clamp(0.5, 0.8, 0.7)\" should set the property value",
-  "e.style['opacity'] = \"clamp(0.5, 0.6, 0.7)\" should set the property value",
-  "e.style['opacity'] = \"min(0.5, 0)\" should set the property value",
-  "e.style['opacity'] = \"min(0, 0.5)\" should set the property value",
-  "e.style['opacity'] = \"max(0.5, 0)\" should set the property value",
-  "e.style['opacity'] = \"max(0, 0.5)\" should set the property value",
-  "e.style['opacity'] = \"min(-0.4, 0.5)\" should set the property value"
+ "css/css-anchor-position/at-position-try-cssom.html": [
+  "CSSPositionTryRule.style.setProperty setting allowed and disallowed properties",
+  "CSSPositionTryDescriptors[color] (set)",
+  "CSSPositionTryDescriptors[color] (get)",
+  "CSSPositionTryDescriptors[align-items] (set)",
+  "CSSPositionTryDescriptors[align-items] (get)",
+  "CSSPositionTryDescriptors[alignItems] (get)",
+  "CSSPositionTryDescriptors[alignItems] (set)",
+  "CSSPositionTryDescriptors[align-content] (set)",
+  "CSSPositionTryDescriptors[align-content] (get)",
+  "CSSPositionTryDescriptors[alignContent] (get)",
+  "CSSPositionTryDescriptors[alignContent] (set)",
+  "CSSPositionTryDescriptors[background] (set)",
+  "CSSPositionTryDescriptors[background] (get)",
+  "CSSPositionTryDescriptors[display] (set)",
+  "CSSPositionTryDescriptors[display] (get)",
+  "CSSPositionTryDescriptors[position] (set)",
+  "CSSPositionTryDescriptors[position] (get)",
+  "CSSPositionTryDescriptors[writing-mode] (set)",
+  "CSSPositionTryDescriptors[writing-mode] (get)",
+  "CSSPositionTryDescriptors[writingMode] (get)",
+  "CSSPositionTryDescriptors[writingMode] (set)",
+  "CSSPositionTryDescriptors[direction] (set)",
+  "CSSPositionTryDescriptors[direction] (get)"
+ ],
+ "css/cssom-view/matchMedia.html": [
+  "iframe.matchMedia(\"(width: 200px)\") matches"
  ]
 }

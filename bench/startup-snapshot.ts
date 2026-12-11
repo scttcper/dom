@@ -95,7 +95,7 @@ writeFileSync(
 const boot = now();
 const [dom, internal] = await Promise.all([import(${JSON.stringify(distIndex)}), import(${JSON.stringify(distInternal)})]);
 const imported = now();
-const window = dom.createWindow({ compat: "jsdom-30", url: "http://localhost:3000/" });
+const window = dom.createWindow({ compat: "jsdom", url: "http://localhost:3000/" });
 const created = now();
 dom.installGlobals(window, globalThis);
 const installed = now();

@@ -27,7 +27,7 @@ import {
 import type { ValidityState } from "./forms/validation.ts";
 import { T } from "../nodes/tags.ts";
 import { CSSStyleDeclaration } from "../css/CSSStyleDeclaration.ts";
-import { bool, contentAttr, defineAccessor, enumerated, str } from "./reflect.ts";
+import { bool, clampedUlong, contentAttr, defineAccessor, enumerated, str } from "./reflect.ts";
 import { deferCompatMember } from "../window/compat.ts";
 import {
   ceAdopted,
@@ -496,6 +496,12 @@ str(HTMLElement, "title lang accessKey=accesskey");
 // `inert` content attribute keeps its effects in every profile (focus/hit testing, html/focus.ts).
 bool(HTMLElement, "inert");
 deferCompatMember(HTMLElement.prototype, "HTMLElement", "inert");
+// https://html.spec.whatwg.org/#dom-headingoffset (clamped to [0, 8]) and
+// https://html.spec.whatwg.org/#dom-headingreset. The :heading() selectors apply the offset
+// (selectors/compile.ts); role queries' `level` comes from the tag and aria-level, as under jsdom
+// and stock Testing Library.
+clampedUlong(HTMLElement, "headingOffset", "headingoffset", 0, 0, 8);
+bool(HTMLElement, "headingReset=headingreset");
 enumerated(HTMLElement, "dir", { keywords: ["ltr", "rtl", "auto"] });
 defineAccessor(
   HTMLElement,

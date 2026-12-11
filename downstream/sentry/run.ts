@@ -202,9 +202,9 @@ export default {
   transformIgnorePatterns: [...base.transformIgnorePatterns${ctx.ctrlDom ? ", '/node_modules/\\\\.ctrl-dom/'" : ""}],
   testEnvironmentOptions: {
     ...base.testEnvironmentOptions,
-    // Sentry's environment is built on jsdom 30 (@ctrl/dom-jest-environment otherwise defaults to
-    // the jsdom 26 profile of jest-environment-jsdom 30, which has no PointerEvent).
-    compat: 'jsdom-30',
+    // Sentry's environment is built on a newer jsdom than jest-environment-jsdom 30's (which
+    // @ctrl/dom-jest-environment otherwise defaults to: jsdom 26, no PointerEvent).
+    compat: 'jsdom',
     // Local harness: never send telemetry.
     sentryConfig: { ...base.testEnvironmentOptions?.sentryConfig, init: { ...base.testEnvironmentOptions?.sentryConfig?.init, dsn: false } },
   },

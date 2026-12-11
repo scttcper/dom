@@ -85,7 +85,7 @@ Pass to `ctrlDom({ ... })` in Vitest, `testEnvironmentOptions` in Jest, or `regi
 | `url` | `http://localhost:3000/` (Vitest), `http://localhost/` (Jest) | Document URL |
 | `width`, `height` | `1024` × `768` | Viewport size (`innerWidth`/`innerHeight`, `matchMedia`) |
 | `timeSkip` | `true` | Skip idle timer waits on a virtual clock (`false` for real time) |
-| `compat` | `"jsdom-30"` (Vitest), `"jsdom-26"` (Jest) | Global API surface (`"jsdom-26"`, `"jsdom-30"`, or `"modern"`) |
+| `compat` | `"jsdom"` (Vitest), `"jsdom-26"` (Jest) | Global API surface (`"jsdom-26"`, `"jsdom"` for the latest jsdom, or `"modern"`) |
 | `layout` | off | `"lite"` enables an approximate box model ([docs/layout.md](https://github.com/scttcper/dom/blob/main/docs/layout.md)) |
 | `testingLibrary` (Vitest) | `true` | Alias `@testing-library/*` to `@ctrl/dom` |
 | `sharedWorkers` (Vitest) | `false` | Reuse workers across files with window/module resets |

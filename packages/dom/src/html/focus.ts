@@ -366,9 +366,17 @@ export function activeElement(root: NodeImpl): Element | null {
   return candidate.node as Element;
 }
 
-/** https://html.spec.whatwg.org/#dom-document-hasfocus (no system focus model: true while an element is focused, as jsdom). */
+/**
+ * https://html.spec.whatwg.org/#has-focus-steps — with no system focus model the top-level
+ * window is taken to have it, as in jsdom 27+: a top-level document has focus, a nested one while
+ * its container is the focused area of a document that has focus, and one without a browsing
+ * context never does.
+ */
 export function documentHasFocus(doc: Document): boolean {
-  return doc[$focused] !== null;
+  if (doc[$window] == null) return false;
+  const frame = containerOf(doc);
+  if (frame === null) return true;
+  return (frame.flags & F_CONNECTED) !== 0 && frame.doc[$focused] === frame && documentHasFocus(frame.doc);
 }
 
 // --- selector predicates ------------------------------------------------------------------

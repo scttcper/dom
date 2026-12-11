@@ -24,12 +24,32 @@ import {
   type RawRule,
 } from "./parser.ts";
 import { DeclBlock } from "./declarations.ts";
+import { cssPropertyToIDLAttribute, isCustomPropertyName } from "./properties.ts";
+import { longhandsOf } from "./shorthands.ts";
+import { asciiLowercase } from "../nodes/attributes.ts";
+import { isAbsoluteColorKeyword, normalizeColor } from "./colors.ts";
 import { CSSStyleDeclaration, type DeclarationOwnerRule } from "./CSSStyleDeclaration.ts";
-import { type MediaQuery, parseMediaQueryList, serializeMediaQueryList } from "./media.ts";
+import { evaluateMediaQueryList, type MediaQuery, parseMediaQueryList, serializeMediaQueryList } from "./media.ts";
+import { mediaEnvironment } from "../window/media.ts";
 import { compileSelectorList, serializeSelector, type CompiledSelectorList } from "../selectors/internal.ts";
-import { serializeString } from "../selectors/serialize.ts";
-import { containsNesting, resolveNested } from "./selector-info.ts";
-import { serializeUrl, splitComponents, TK_FUNCTION, TK_IDENT, TK_STRING, TK_URL, COMP_SPACE } from "./values.ts";
+import { serializeIdentifier, serializeString } from "../selectors/serialize.ts";
+import { containsNesting, resolveNested, splitSelectorList } from "./selector-info.ts";
+import {
+  type Comp,
+  isCSSWideKeyword,
+  lengthComp,
+  serializeComponents,
+  serializeUrl,
+  splitComponents,
+  TK_COMMA,
+  TK_DIMENSION,
+  TK_FUNCTION,
+  TK_IDENT,
+  TK_NUMBER,
+  TK_STRING,
+  TK_URL,
+  COMP_SPACE,
+} from "./values.ts";
 import { discardSheetRuleIndexes, sheetChanged } from "./stylesheets.ts";
 import { evaluateSupportsCondition } from "./supports.ts";
 import { currentWindowOrNull } from "../window/current.ts";
@@ -66,6 +86,7 @@ import {
   $prefix,
   $prelude,
   $queries,
+  $window,
   $rebuildVersion,
   $rules,
   $selector,
@@ -591,6 +612,23 @@ export class CSSStyleSheet extends StyleSheet {
     if (arguments.length === 0) argumentsRequired("deleteRule", "CSSStyleSheet", 1, 0);
     checkModifiable(this, "deleteRule");
     const i = ruleIndex(index, this[$rules], true, "deleteRule", "CSSStyleSheet");
+    // https://drafts.csswg.org/cssom/#remove-a-css-rule step 4: an @namespace rule stays while the
+    // list holds anything but @import and @namespace rules (and @layer statements, which may
+    // precede them, as in insertRule).
+    if (this[$rules][i] instanceof CSSNamespaceRule) {
+      for (const r of this[$rules]) {
+        if (
+          !(r instanceof CSSImportRule) &&
+          !(r instanceof CSSNamespaceRule) &&
+          !(r instanceof CSSLayerStatementRule)
+        ) {
+          throw new DOMException(
+            "Failed to execute 'deleteRule' on 'CSSStyleSheet': Failed to delete an @namespace rule when there are other rules.",
+            "InvalidStateError",
+          );
+        }
+      }
+    }
     const [removed] = this[$rules].splice(i, 1);
     discardSheetRuleIndexes(this);
     removed[$sheet] = null;
@@ -705,6 +743,14 @@ export class CSSRule {
 
   _declarationsChanged(): void {
     this._changed();
+  }
+
+  _accepts(_name: string, _important: boolean): boolean {
+    return true;
+  }
+
+  _restrict(_block: DeclBlock): boolean {
+    return false;
   }
 }
 
@@ -1080,6 +1126,19 @@ export class CSSMediaRule extends CSSConditionRule {
     return this[$media].mediaText;
   }
 
+  /**
+   * https://drafts.csswg.org/css-conditional-3/#dom-cssmediarule-matches: the media query list
+   * against the window of the document whose element owns the rule's top-level style sheet; false
+   * for a sheet no element owns.
+   */
+  get matches(): boolean {
+    let sheet = this.parentStyleSheet;
+    if (sheet === null) return false;
+    while (sheet.parentStyleSheet !== null) sheet = sheet.parentStyleSheet;
+    const window = sheet[$ownerNode]?.[$impl].doc[$window] ?? null;
+    return window !== null && evaluateMediaQueryList(this[$media][$queries], mediaEnvironment(window));
+  }
+
   override get cssText(): string {
     return blockText("@media " + this[$media].mediaText, this[$rules]);
   }
@@ -1104,6 +1163,11 @@ export class CSSSupportsRule extends CSSConditionRule {
     return this[$condition];
   }
 
+  /** https://drafts.csswg.org/css-conditional-3/#dom-csssupportsrule-matches */
+  get matches(): boolean {
+    return this[$matches];
+  }
+
   override get cssText(): string {
     return blockText("@supports " + this[$condition], this[$rules]);
   }
@@ -1112,6 +1176,7 @@ export class CSSSupportsRule extends CSSConditionRule {
 /** https://drafts.csswg.org/css-contain-3/#the-csscontainerrule-interface — stored, never matches (no layout). */
 export class CSSContainerRule extends CSSConditionRule {
   declare [$condition]: string;
+  #conditions: readonly CSSContainerCondition[] | null = null;
 
   constructor(condition: string) {
     super();
@@ -1122,19 +1187,45 @@ export class CSSContainerRule extends CSSConditionRule {
     return this[$condition];
   }
 
-  get containerName(): string {
-    const m = /^([^\s(]+)\s/.exec(this[$condition]);
-    return m !== null && m[1].toLowerCase() !== "not" ? m[1] : "";
+  /** https://drafts.csswg.org/css-conditional-5/#dom-csscontainerrule-conditions (a FrozenArray: the same object each time) */
+  get conditions(): readonly CSSContainerCondition[] {
+    if (this.#conditions === null) {
+      const parts = splitSelectorList(this[$condition]);
+      const conditions: CSSContainerCondition[] = [];
+      for (let i = 0; i < parts.length; i++) conditions.push(Object.freeze(containerCondition(parts[i])));
+      this.#conditions = Object.freeze(conditions);
+    }
+    return this.#conditions;
   }
 
+  /** https://drafts.csswg.org/css-conditional-5/#dom-csscontainerrule-containername: "" for a list of conditions. */
+  get containerName(): string {
+    const conditions = this.conditions;
+    return conditions.length === 1 ? conditions[0].name : "";
+  }
+
+  /** https://drafts.csswg.org/css-conditional-5/#dom-csscontainerrule-containerquery: "" for a list of conditions. */
   get containerQuery(): string {
-    const name = this.containerName;
-    return name === "" ? this[$condition] : this[$condition].slice(name.length).trim();
+    const conditions = this.conditions;
+    return conditions.length === 1 ? conditions[0].query : "";
   }
 
   override get cssText(): string {
     return blockText("@container " + this[$condition], this[$rules]);
   }
+}
+
+/** https://drafts.csswg.org/css-conditional-5/#dictdef-csscontainercondition */
+export interface CSSContainerCondition {
+  name: string;
+  query: string;
+}
+
+/** One `<container-condition>`: an optional `<container-name>` (not `not`), then its query. */
+function containerCondition(text: string): CSSContainerCondition {
+  const m = /^([^\s(]+)\s/.exec(text);
+  const name = m !== null && m[1].toLowerCase() !== "not" ? m[1] : "";
+  return { name, query: name === "" ? text : text.slice(name.length).trim() };
 }
 
 /** https://drafts.csswg.org/css-cascade-5/#the-csslayerblockrule-interface */
@@ -1322,7 +1413,12 @@ class DescriptorRule extends CSSRule implements DeclarationOwnerRule {
   }
 
   get style(): CSSStyleDeclaration {
-    return (this[$style] ??= new CSSStyleDeclaration(null, this[$block], this));
+    return (this[$style] ??= new (this._descriptors())(null, this[$block], this));
+  }
+
+  /** The CSSStyleDeclaration interface `style` is: a descriptors interface for at-rules. */
+  _descriptors(): typeof CSSStyleDeclaration {
+    return CSSStyleDeclaration;
   }
 }
 
@@ -1332,18 +1428,29 @@ export class CSSFontFaceRule extends DescriptorRule {
     return 5;
   }
 
+  override _descriptors(): typeof CSSStyleDeclaration {
+    return CSSFontFaceDescriptors;
+  }
+
   override get cssText(): string {
     return declBlockText("@font-face", this[$block]);
   }
 }
 
-/** https://drafts.csswg.org/cssom/#the-csspagerule-interface */
-export class CSSPageRule extends DescriptorRule {
+/**
+ * https://drafts.csswg.org/cssom/#the-csspagerule-interface — a grouping rule since margin rules
+ * (https://drafts.csswg.org/cssom/#the-cssmarginrule-interface) nest in it, as in jsdom 31.
+ */
+export class CSSPageRule extends CSSGroupingRule implements DeclarationOwnerRule {
   declare [$selector]: string;
+  declare [$block]: DeclBlock;
+  declare [$style]: CSSStyleDeclaration | null;
 
   constructor(selector: string, block: DeclBlock) {
-    super(block);
+    super();
     this[$selector] = selector;
+    this[$block] = block;
+    this[$style] = null;
   }
 
   override get type(): number {
@@ -1358,15 +1465,1112 @@ export class CSSPageRule extends DescriptorRule {
     this[$selector] = String(v).trim();
   }
 
-  override get cssText(): string {
-    return declBlockText(this[$selector] === "" ? "@page" : "@page " + this[$selector], this[$block]);
+  get style(): CSSStyleDeclaration {
+    return (this[$style] ??= new CSSPageDescriptors(null, this[$block], this));
   }
+
+  override _accepts(name: string, _important: boolean): boolean {
+    return pageAccepts(name);
+  }
+
+  override _restrict(block: DeclBlock): boolean {
+    return restrictBlock(block, pageAccepts);
+  }
+
+  /** Only margin rules nest in a page rule. */
+  override insertRule(rule: string, index: number = 0): number {
+    if (arguments.length === 0) argumentsRequired("insertRule", "CSSPageRule", 1, 0);
+    const text = String(rule);
+    const i = ruleIndex(index, this[$rules], false, "insertRule", "CSSPageRule");
+    const raw = parseRule(text);
+    if (raw === null) throw syntaxError("insertRule", "CSSPageRule", text);
+    const created = marginRule(raw);
+    if (created === null) {
+      throw new DOMException(
+        `Failed to execute 'insertRule' on 'CSSPageRule': '${text}' is not allowed here.`,
+        "HierarchyRequestError",
+      );
+    }
+    created[$parent] = this;
+    this[$rules].splice(i, 0, created);
+    this[$list]?._sync(i);
+    this._changed();
+    return i;
+  }
+
+  /** `@page <selector> { <descriptors> <margin rules> }` on one line, as jsdom serializes it. */
+  override get cssText(): string {
+    const parts: string[] = [];
+    const d = this[$block].serialize();
+    if (d !== "") parts.push(d);
+    for (const r of this[$rules]) parts.push(r.cssText);
+    const prefix = this[$selector] === "" ? "@page" : "@page " + this[$selector];
+    return parts.length === 0 ? prefix + " { }" : `${prefix} { ${parts.join(" ")} }`;
+  }
+}
+
+/** https://drafts.csswg.org/cssom/#the-cssmarginrule-interface */
+export class CSSMarginRule extends DescriptorRule {
+  declare [$name]: string;
+
+  constructor(name: string, block: DeclBlock) {
+    super(block);
+    this[$name] = name;
+  }
+
+  override get type(): number {
+    return 9;
+  }
+
+  get name(): string {
+    return this[$name];
+  }
+
+  override _descriptors(): typeof CSSStyleDeclaration {
+    return CSSMarginDescriptors;
+  }
+
+  override _accepts(name: string, _important: boolean): boolean {
+    return marginAccepts(name);
+  }
+
+  override _restrict(block: DeclBlock): boolean {
+    return restrictBlock(block, marginAccepts);
+  }
+
+  override get cssText(): string {
+    return declBlockText("@" + this[$name], this[$block]);
+  }
+}
+
+/** https://drafts.csswg.org/css-anchor-position-1/#interfaces */
+export class CSSPositionTryRule extends DescriptorRule {
+  declare [$name]: string;
+
+  constructor(name: string, block: DeclBlock) {
+    super(block);
+    this[$name] = name;
+  }
+
+  get name(): string {
+    return this[$name];
+  }
+
+  override _descriptors(): typeof CSSStyleDeclaration {
+    return CSSPositionTryDescriptors;
+  }
+
+  override get cssText(): string {
+    return declBlockText("@position-try " + this[$name], this[$block]);
+  }
+}
+
+/**
+ * A rule whose block is a fixed set of descriptors exposed as attributes (@counter-style,
+ * @font-palette-values, @view-transition): values as written, `cssText` lists the ones present
+ * in the descriptor table's order, as jsdom 31 serializes them.
+ */
+class DescriptorAttributesRule extends CSSRule {
+  declare [$names]: Map<string, string>;
+
+  constructor(values: Map<string, string>) {
+    super();
+    this[$names] = values;
+  }
+
+  _descriptor(name: string): string {
+    return this[$names].get(name) ?? "";
+  }
+
+  _descriptorsText(order: readonly string[]): string {
+    const parts: string[] = [];
+    for (const name of order) {
+      const v = this[$names].get(name);
+      if (v !== undefined && v !== "") parts.push(`${name}: ${v};`);
+    }
+    return parts.length === 0 ? "{ }" : `{ ${parts.join(" ")} }`;
+  }
+}
+
+/**
+ * Every declaration of `raw`'s block whose name is in `names` (the last valid one wins);
+ * `valid` maps a value to its serialization, or null to ignore the declaration.
+ */
+function descriptorValues(
+  raw: RawRule,
+  names: readonly string[],
+  valid?: (name: string, value: string) => string | null,
+): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const d of rawDecls(raw)) {
+    const name = asciiLowercase(d.name);
+    if (!names.includes(name)) continue;
+    let value = serializeComponents(d.value);
+    if (value !== null && valid !== undefined) value = valid(name, value);
+    if (value !== null) out.set(name, value);
+  }
+  return out;
+}
+
+/**
+ * https://drafts.csswg.org/css-view-transitions-2/#descdef-view-transition-navigation
+ * (`auto | none`) and https://drafts.csswg.org/css-view-transitions-2/#descdef-view-transition-types
+ * (`none | <view-transition-type>+`, a `<custom-ident>` other than none and not starting with
+ * `-ua-`).
+ */
+function viewTransitionDescriptor(name: string, value: string): string | null {
+  const groups = commaGroups(value);
+  if (groups === null || groups.length !== 1) return null;
+  const comps = groups[0];
+  for (const c of comps) if (c.type !== TK_IDENT) return null;
+  if (comps.length === 1 && (comps[0].lower === "none" || (name === "navigation" && comps[0].lower === "auto"))) {
+    return comps[0].lower;
+  }
+  if (name === "navigation") return null;
+  for (const c of comps) {
+    const lower = c.lower;
+    if (lower === "none" || lower === "default" || isCSSWideKeyword(lower) || lower.startsWith("-ua-")) return null;
+  }
+  return value;
+}
+
+// https://drafts.csswg.org/css-counter-styles-3/#the-csscounterstylerule-interface
+const COUNTER_STYLE_DESCRIPTORS = [
+  "additive-symbols",
+  "fallback",
+  "negative",
+  "pad",
+  "prefix",
+  "range",
+  "speak-as",
+  "suffix",
+  "symbols",
+  "system",
+] as const;
+
+/** https://drafts.csswg.org/css-counter-styles-3/#the-csscounterstylerule-interface */
+export class CSSCounterStyleRule extends DescriptorAttributesRule {
+  declare [$name]: string;
+
+  constructor(name: string, values: Map<string, string>) {
+    super(values);
+    this[$name] = name;
+  }
+
+  override get type(): number {
+    return 11;
+  }
+
+  /** https://drafts.csswg.org/css-counter-styles-3/#dom-csscounterstylerule-name: ignored unless a valid `<counter-style-name>`. */
+  get name(): string {
+    return this[$name];
+  }
+
+  set name(value: string) {
+    const name = counterStyleName(String(value));
+    if (name === null) return;
+    this[$name] = name;
+    this._changed();
+  }
+
+  override get cssText(): string {
+    return `@counter-style ${this[$name]} ${this._descriptorsText(COUNTER_STYLE_DESCRIPTORS)}`;
+  }
+}
+
+for (const name of COUNTER_STYLE_DESCRIPTORS) {
+  // https://drafts.csswg.org/css-counter-styles-3/#dom-csscounterstylerule-system and the others:
+  // a value that does not match the descriptor's grammar is ignored.
+  Object.defineProperty(CSSCounterStyleRule.prototype, cssPropertyToIDLAttribute(name, false), {
+    get(this: CSSCounterStyleRule): string {
+      return this._descriptor(name);
+    },
+    set(this: CSSCounterStyleRule, value: unknown) {
+      const v = counterStyleDescriptor(name, String(value));
+      if (v === null) return;
+      const values = this[$names];
+      // https://drafts.csswg.org/css-counter-styles-3/#the-csscounterstylerule-interface: ignored
+      // when it would change the system's algorithm or leave the rule defining no counter style.
+      if (name === "system" && counterAlgorithm(v) !== counterAlgorithm(values.get("system"))) return;
+      const previous = values.get(name);
+      values.set(name, v);
+      if (DEFINING_DESCRIPTORS.has(name) && !definesCounterStyle(values)) {
+        if (previous === undefined) values.delete(name);
+        else values.set(name, previous);
+        return;
+      }
+      this._changed();
+    },
+    enumerable: true,
+    configurable: true,
+  });
+}
+
+/**
+ * The name of a @counter-style rule: a `<counter-style-name>` other than the styles that cannot
+ * be overridden (https://drafts.csswg.org/css-counter-styles-3/#the-counter-style-rule).
+ */
+function counterStyleName(text: string): string | null {
+  const comps = splitComponents(text.trim());
+  if (comps === null || comps.length !== 1) return null;
+  const name = counterStyleNameComp(comps[0]);
+  return name === null || NON_OVERRIDABLE_COUNTER_STYLES.has(name) ? null : name;
+}
+
+/**
+ * https://drafts.csswg.org/css-counter-styles-3/#typedef-counter-style-name: a `<custom-ident>`
+ * other than `none`; the predefined names are ASCII lowercased on parse.
+ */
+function counterStyleNameComp(c: Comp): string | null {
+  if (c.type !== TK_IDENT || c.lower === "none" || !isCustomIdent(c.lower)) return null;
+  return PREDEFINED_COUNTER_STYLES.has(c.lower) ? c.lower : c.text;
+}
+
+/** https://drafts.csswg.org/css-values-4/#identifier-value: not a CSS-wide keyword or `default`. */
+function isCustomIdent(lower: string): boolean {
+  return lower !== "default" && !isCSSWideKeyword(lower);
+}
+
+// https://drafts.csswg.org/css-counter-styles-3/#non-overridable-counter-styles
+const NON_OVERRIDABLE_COUNTER_STYLES = new Set([
+  "decimal",
+  "disc",
+  "square",
+  "circle",
+  "disclosure-open",
+  "disclosure-closed",
+]);
+
+// https://drafts.csswg.org/css-counter-styles-3/#predefined-counters and
+// https://drafts.csswg.org/css-counter-styles-3/#complex-predefined-counters
+// oxfmt-ignore
+const PREDEFINED_COUNTER_STYLES = new Set([
+  ...NON_OVERRIDABLE_COUNTER_STYLES,
+  "arabic-indic", "armenian", "bengali", "cambodian", "cjk-decimal", "decimal-leading-zero",
+  "devanagari", "georgian", "gujarati", "gurmukhi", "hebrew", "kannada", "khmer", "lao",
+  "lower-armenian", "lower-roman", "malayalam", "mongolian", "myanmar", "oriya", "persian",
+  "tamil", "telugu", "thai", "tibetan", "upper-armenian", "upper-roman",
+  "hiragana", "hiragana-iroha", "katakana", "katakana-iroha", "lower-alpha", "lower-greek",
+  "lower-latin", "upper-alpha", "upper-latin",
+  "cjk-earthly-branch", "cjk-heavenly-stem", "japanese", "japanese-formal", "korean-hangul",
+  "korean-hanja", "korean-hanja-formal", "simp-chinese", "simp-chinese-formal", "trad-chinese",
+  "trad-chinese-formal", "ethiopic-numeric", "nko-ordinal",
+  // Legacy aliases of the East Asian styles (https://drafts.csswg.org/css-counter-styles-3/#limited-chinese).
+  "japanese-informal", "korean-hangul-formal", "korean-hanja-informal", "simp-chinese-informal",
+  "trad-chinese-informal", "cjk-ideographic",
+]);
+
+/** `value`'s components without whitespace, split on top-level commas; null if it does not tokenize. */
+function commaGroups(value: string): Comp[][] | null {
+  const comps = splitComponents(value.trim());
+  if (comps === null || comps.length === 0) return null;
+  const groups: Comp[][] = [[]];
+  for (const c of comps) {
+    if (c.type === COMP_SPACE) continue;
+    if (c.type === TK_COMMA) groups.push([]);
+    else groups[groups.length - 1].push(c);
+  }
+  for (const g of groups) if (g.length === 0) return null;
+  return groups;
+}
+
+function isNonNegativeInteger(c: Comp): boolean {
+  return c.type === TK_NUMBER && c.isInteger && c.num >= 0;
+}
+
+/**
+ * https://drafts.csswg.org/css-counter-styles-3/#typedef-symbol: `<string> | <image> |
+ * <custom-ident>`, serialized; null otherwise.
+ */
+function counterSymbol(c: Comp): string | null {
+  if (c.type === TK_STRING || c.type === TK_URL) return serializeComponents(c.text);
+  if (c.type === TK_IDENT) return isCustomIdent(c.lower) ? c.text : null;
+  if (c.type === TK_FUNCTION && (IMAGE_FUNCTIONS.has(c.lower) || c.lower.endsWith("gradient")))
+    return serializeComponents(c.text);
+  return null;
+}
+
+// https://drafts.csswg.org/css-images-4/#typedef-image
+const IMAGE_FUNCTIONS = new Set(["url", "src", "image", "image-set", "-webkit-image-set", "cross-fade", "element"]);
+
+const COUNTER_SYSTEMS = new Set(["cyclic", "numeric", "alphabetic", "symbolic", "additive"]);
+const SPEAK_AS = new Set(["auto", "bullets", "numbers", "words", "spell-out"]);
+
+/**
+ * A @counter-style descriptor's value checked against its grammar
+ * (https://drafts.csswg.org/css-counter-styles-3/#counter-style-system and the sections after it)
+ * and serialized; null when invalid.
+ */
+function counterStyleDescriptor(name: string, value: string): string | null {
+  const groups = commaGroups(value);
+  if (groups === null) return null;
+  const list = name === "range" || name === "additive-symbols";
+  if (!list && groups.length !== 1) return null;
+  const comps = groups[0];
+  const first = comps[0];
+  switch (name) {
+    case "system": {
+      if (first.type !== TK_IDENT) return null;
+      if (comps.length === 1 && (COUNTER_SYSTEMS.has(first.lower) || first.lower === "fixed")) return first.lower;
+      if (comps.length !== 2) return null;
+      if (first.lower === "fixed") {
+        return comps[1].type === TK_NUMBER && comps[1].isInteger ? `fixed ${comps[1].num}` : null;
+      }
+      const base = first.lower === "extends" ? counterStyleNameComp(comps[1]) : null;
+      return base === null ? null : `extends ${base}`;
+    }
+    case "negative":
+    case "prefix":
+    case "suffix":
+    case "symbols": {
+      const max = name === "symbols" ? Infinity : name === "negative" ? 2 : 1;
+      if (comps.length > max) return null;
+      const out: string[] = [];
+      for (const c of comps) {
+        const symbol = counterSymbol(c);
+        if (symbol === null) return null;
+        out.push(symbol);
+      }
+      return out.join(" ");
+    }
+    case "pad": {
+      // `<integer [0,∞]> && <symbol>`, serialized integer first.
+      if (comps.length !== 2) return null;
+      const n = isNonNegativeInteger(comps[0]) ? 0 : isNonNegativeInteger(comps[1]) ? 1 : -1;
+      const symbol = n === -1 ? null : counterSymbol(comps[1 - n]);
+      return symbol === null ? null : `${comps[n].num} ${symbol}`;
+    }
+    case "fallback":
+      return comps.length === 1 ? counterStyleNameComp(first) : null;
+    case "speak-as":
+      if (comps.length !== 1) return null;
+      if (first.type === TK_IDENT && SPEAK_AS.has(first.lower)) return first.lower;
+      return counterStyleNameComp(first);
+    case "range": {
+      // `[ [ <integer> | infinite ]{2} ]# | auto`; a range whose lower bound is above its upper
+      // bound makes the descriptor invalid.
+      if (groups.length === 1 && comps.length === 1 && first.type === TK_IDENT && first.lower === "auto") return "auto";
+      const out: string[] = [];
+      for (const g of groups) {
+        if (g.length !== 2) return null;
+        const lower = rangeBound(g[0], -Infinity);
+        const upper = rangeBound(g[1], Infinity);
+        if (Number.isNaN(lower) || Number.isNaN(upper) || lower > upper) return null;
+        out.push(`${lower === -Infinity ? "infinite" : lower} ${upper === Infinity ? "infinite" : upper}`);
+      }
+      return out.join(", ");
+    }
+    case "additive-symbols": {
+      // `[ <integer [0,∞]> && <symbol> ]#`, weights strictly descending.
+      const out: string[] = [];
+      let previous = Infinity;
+      for (const g of groups) {
+        if (g.length !== 2) return null;
+        const n = isNonNegativeInteger(g[0]) ? 0 : isNonNegativeInteger(g[1]) ? 1 : -1;
+        const symbol = n === -1 ? null : counterSymbol(g[1 - n]);
+        if (symbol === null || g[n].num >= previous) return null;
+        previous = g[n].num;
+        out.push(`${previous} ${symbol}`);
+      }
+      return out.join(", ");
+    }
+  }
+  return null;
+}
+
+// The descriptors that decide whether a @counter-style rule defines a counter style.
+const DEFINING_DESCRIPTORS = new Set(["system", "symbols", "additive-symbols"]);
+
+/** The algorithm a `system` value names (its first keyword; `symbolic` when absent). */
+function counterAlgorithm(system: string | undefined): string {
+  if (system === undefined) return "symbolic";
+  const space = system.indexOf(" ");
+  return space === -1 ? system : system.slice(0, space);
+}
+
+/**
+ * Whether a @counter-style rule's descriptors define a counter style
+ * (https://drafts.csswg.org/css-counter-styles-3/#counter-style-system): enough symbols or
+ * additive symbols for its system, and neither with `extends`.
+ */
+function definesCounterStyle(values: Map<string, string>): boolean {
+  const symbols = values.get("symbols");
+  const additive = values.get("additive-symbols");
+  switch (counterAlgorithm(values.get("system"))) {
+    case "extends":
+      return symbols === undefined && additive === undefined;
+    case "additive":
+      return additive !== undefined;
+    case "alphabetic":
+    case "numeric":
+      return symbols !== undefined && significantCount(symbols) >= 2;
+    default:
+      return symbols !== undefined;
+  }
+}
+
+function significantCount(value: string): number {
+  let n = 0;
+  for (const c of splitComponents(value) ?? []) if (c.type !== COMP_SPACE) n++;
+  return n;
+}
+
+/** One `<integer> | infinite` range bound (`infinite` is `whenInfinite`); NaN when invalid. */
+function rangeBound(c: Comp, whenInfinite: number): number {
+  if (c.type === TK_IDENT) return c.lower === "infinite" ? whenInfinite : NaN;
+  return c.type === TK_NUMBER && c.isInteger ? c.num : NaN;
+}
+
+export interface CSSCounterStyleRule {
+  additiveSymbols: string;
+  fallback: string;
+  negative: string;
+  pad: string;
+  prefix: string;
+  range: string;
+  speakAs: string;
+  suffix: string;
+  symbols: string;
+  system: string;
+}
+
+// https://drafts.csswg.org/css-fonts-4/#cssfontpalettevaluesrule
+const FONT_PALETTE_DESCRIPTORS = ["base-palette", "font-family", "override-colors"] as const;
+
+/** https://drafts.csswg.org/css-fonts-4/#om-fontpalettevalues */
+export class CSSFontPaletteValuesRule extends DescriptorAttributesRule {
+  declare [$name]: string;
+
+  constructor(name: string, values: Map<string, string>) {
+    super(values);
+    this[$name] = name;
+  }
+
+  get name(): string {
+    return this[$name];
+  }
+
+  get fontFamily(): string {
+    return this._descriptor("font-family");
+  }
+
+  get basePalette(): string {
+    return this._descriptor("base-palette");
+  }
+
+  get overrideColors(): string {
+    return this._descriptor("override-colors");
+  }
+
+  override get cssText(): string {
+    return `@font-palette-values ${this[$name]} ${this._descriptorsText(FONT_PALETTE_DESCRIPTORS)}`;
+  }
+}
+
+/** https://drafts.csswg.org/css-view-transitions-2/#cssviewtransitionrule */
+export class CSSViewTransitionRule extends DescriptorAttributesRule {
+  #types: readonly string[] | null = null;
+
+  get navigation(): string {
+    return this._descriptor("navigation");
+  }
+
+  /** https://drafts.csswg.org/css-view-transitions-2/#dom-cssviewtransitionrule-types (a FrozenArray) */
+  get types(): readonly string[] {
+    if (this.#types === null) {
+      const comps = splitComponents(this._descriptor("types")) ?? [];
+      const types: string[] = [];
+      // Validated on parse (viewTransitionDescriptor): `none` or the types.
+      for (const c of comps) if (c.type === TK_IDENT && c.lower !== "none") types.push(c.text);
+      this.#types = Object.freeze(types);
+    }
+    return this.#types;
+  }
+
+  override get cssText(): string {
+    return `@view-transition ${this._descriptorsText(["navigation", "types"])}`;
+  }
+}
+
+// https://drafts.csswg.org/css-fonts-4/#font-feature-values-syntax, in jsdom 31's serialization order.
+const FEATURE_VALUE_BLOCKS = [
+  "annotation",
+  "character-variant",
+  "historical-forms",
+  "ornaments",
+  "styleset",
+  "stylistic",
+  "swash",
+] as const;
+
+/** https://drafts.csswg.org/css-fonts-4/#om-fontfeaturevalues */
+export class CSSFontFeatureValuesRule extends CSSRule {
+  #fontFamily: string;
+  #fontDisplay: string;
+  /** Feature block name (without "@") → its feature value names and values, as written. */
+  #blocks: Map<string, Map<string, string>>;
+
+  constructor(fontFamily: string, fontDisplay: string, blocks: Map<string, Map<string, string>>) {
+    super();
+    this.#fontFamily = fontFamily;
+    this.#fontDisplay = fontDisplay;
+    this.#blocks = blocks;
+  }
+
+  override get type(): number {
+    return 14;
+  }
+
+  /** https://drafts.csswg.org/css-fonts-4/#dom-cssfontfeaturevaluesrule-fontfamily */
+  get fontFamily(): string {
+    return this.#fontFamily;
+  }
+
+  set fontFamily(value: string) {
+    const family = fontFamilyList(String(value));
+    if (family !== null) {
+      this.#fontFamily = family;
+      this._changed();
+    }
+  }
+
+  override get cssText(): string {
+    const parts: string[] = [];
+    if (this.#fontDisplay !== "") parts.push(`font-display: ${this.#fontDisplay};`);
+    for (const name of FEATURE_VALUE_BLOCKS) {
+      const values = this.#blocks.get(name);
+      if (values === undefined || values.size === 0) continue;
+      const decls: string[] = [];
+      for (const [key, value] of values) decls.push(`${key}: ${value}`);
+      parts.push(`@${name} { ${decls.join("; ")}; }`);
+    }
+    const body = parts.length === 0 ? "{ }" : `{ ${parts.join(" ")} }`;
+    return `@font-feature-values ${this.#fontFamily} ${body}`;
+  }
+}
+
+/**
+ * `<family-name>#` serialized as jsdom 31 does (quoted names unquoted, separated by ", "); null
+ * if invalid. Per https://drafts.csswg.org/css-fonts-4/#font-family-name-syntax an unquoted name cannot
+ * start with a generic family keyword nor use a CSS-wide keyword or `default`.
+ */
+function fontFamilyList(text: string): string | null {
+  const names = splitSelectorList(text);
+  const out: string[] = [];
+  for (const name of names) {
+    const comps = splitComponents(name);
+    if (comps === null || comps.length === 0) return null;
+    if (comps.length === 1 && comps[0].type === TK_STRING) out.push(comps[0].value);
+    else {
+      let words = "";
+      for (const c of comps) {
+        if (c.type === COMP_SPACE) continue;
+        if (c.type !== TK_IDENT || !isCustomIdent(c.lower)) return null;
+        if (words === "" && GENERIC_FAMILIES.has(c.lower)) return null;
+        words += words === "" ? c.text : " " + c.text;
+      }
+      out.push(words);
+    }
+  }
+  return out.join(", ");
+}
+
+// https://drafts.csswg.org/css-fonts-4/#generic-family-name-syntax
+// oxfmt-ignore
+const GENERIC_FAMILIES = new Set([
+  "serif", "sans-serif", "cursive", "fantasy", "monospace", "system-ui", "emoji", "math",
+  "fangsong", "ui-serif", "ui-sans-serif", "ui-monospace", "ui-rounded",
+]);
+
+/**
+ * A @font-palette-values descriptor's value checked against its grammar
+ * (https://drafts.csswg.org/css-fonts-4/#font-palette-values) and serialized; null when invalid.
+ */
+function fontPaletteDescriptor(name: string, value: string): string | null {
+  if (name === "font-family") return fontFamilyList(value);
+  const groups = commaGroups(value);
+  if (groups === null) return null;
+  if (name === "base-palette") {
+    // https://drafts.csswg.org/css-fonts-4/#descdef-font-palette-values-base-palette
+    const c = groups[0][0];
+    if (groups.length !== 1 || groups[0].length !== 1) return null;
+    if (c.type === TK_IDENT) return c.lower === "light" || c.lower === "dark" ? c.lower : null;
+    return isNonNegativeInteger(c) ? String(c.num) : null;
+  }
+  // https://drafts.csswg.org/css-fonts-4/#descdef-font-palette-values-override-colors:
+  // `[ <integer [0,∞]> <absolute-color-base> ]#`.
+  const out: string[] = [];
+  for (const g of groups) {
+    if (g.length !== 2 || !isNonNegativeInteger(g[0])) return null;
+    const color = g[1].type === TK_IDENT && !isAbsoluteColorKeyword(g[1].lower) ? null : normalizeColor(g[1].text);
+    if (color === null) return null;
+    out.push(`${g[0].num} ${color}`);
+  }
+  return out.join(", ");
+}
+
+/** https://drafts.csswg.org/css-mixins-1/#cssfunctionrule */
+export interface FunctionParameter {
+  name: string;
+  type: string;
+  defaultValue?: string;
+}
+
+/** https://drafts.csswg.org/css-mixins-1/#cssfunctionrule */
+export class CSSFunctionRule extends CSSGroupingRule {
+  declare [$name]: string;
+  #parameters: string;
+  #returnType: string;
+
+  constructor(name: string, parameters: string, returnType: string) {
+    super();
+    this[$name] = name;
+    this.#parameters = parameters;
+    this.#returnType = returnType;
+  }
+
+  get name(): string {
+    return this[$name];
+  }
+
+  /** https://drafts.csswg.org/css-mixins-1/#dom-cssfunctionrule-returntype: "*" when omitted. */
+  get returnType(): string {
+    return this.#returnType === "" ? "*" : syntaxType(this.#returnType);
+  }
+
+  /** https://drafts.csswg.org/css-mixins-1/#dom-cssfunctionrule-getparameters */
+  getParameters(): FunctionParameter[] {
+    const out: FunctionParameter[] = [];
+    if (this.#parameters === "") return out;
+    for (const text of splitSelectorList(this.#parameters)) {
+      const colon = topLevelColon(text);
+      const head = (colon === -1 ? text : text.slice(0, colon)).trim();
+      const space = head.search(/\s/);
+      const name = space === -1 ? head : head.slice(0, space);
+      const type = space === -1 ? "*" : syntaxType(head.slice(space).trim());
+      const parameter: FunctionParameter = { name, type };
+      if (colon !== -1) parameter.defaultValue = text.slice(colon + 1).trim();
+      out.push(parameter);
+    }
+    return out;
+  }
+
+  override get cssText(): string {
+    let text = `@function ${this[$name]}(${this.#parameters}) `;
+    if (this.#returnType !== "") text += `returns ${this.#returnType} `;
+    const rules: string[] = [];
+    for (const r of this[$rules]) rules.push(r.cssText);
+    return text + (rules.length === 0 ? "{ }" : `{ ${rules.join(" ")} }`);
+  }
+}
+
+/** A `<css-type>`: `type(<syntax>)` exposes its syntax. */
+function syntaxType(text: string): string {
+  return /^type\(/i.test(text) && text.endsWith(")") ? text.slice(5, -1).trim() : text;
+}
+
+function topLevelColon(text: string): number {
+  let depth = 0;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (c === "(" || c === "[") depth++;
+    else if (c === ")" || c === "]") depth--;
+    else if (c === ":" && depth === 0) return i;
+  }
+  return -1;
+}
+
+/** https://drafts.csswg.org/css-mixins-1/#cssfunctiondeclarations */
+export class CSSFunctionDeclarations extends DescriptorRule {
+  override _descriptors(): typeof CSSStyleDeclaration {
+    return CSSFunctionDescriptors;
+  }
+
+  override get cssText(): string {
+    return this[$block].serialize();
+  }
+}
+
+// --- descriptor interfaces -------------------------------------------------------------------
+// CSSStyleDeclaration subclasses for at-rule blocks, with an accessor (dashed and camel-cased)
+// for each descriptor that is not also a property (those keep CSSStyleDeclaration's own).
+
+/** https://drafts.csswg.org/css-fonts-4/#cssfontfacedescriptors */
+export class CSSFontFaceDescriptors extends CSSStyleDeclaration {}
+/** https://drafts.csswg.org/cssom/#csspagedescriptors */
+export class CSSPageDescriptors extends CSSStyleDeclaration {
+  override _descriptorValue(name: string, text: string): string | null {
+    return pageDescriptor(name, text);
+  }
+}
+/** https://drafts.csswg.org/cssom/#cssmargindescriptors */
+export class CSSMarginDescriptors extends CSSStyleDeclaration {
+  override _descriptorValue(name: string, text: string): string | null {
+    return pageDescriptor(name, text);
+  }
+}
+/** https://drafts.csswg.org/css-anchor-position-1/#csspositiontrydescriptors */
+export class CSSPositionTryDescriptors extends CSSStyleDeclaration {
+  /** Only the accepted @position-try properties, never `!important`. */
+  override setProperty(property: string, value: string | null, priority: string = ""): void {
+    if (priority !== "" && priority !== null) return;
+    if (isPositionTryProperty(asciiLowercase(String(property)))) super.setProperty(property, value);
+  }
+
+  override get cssText(): string {
+    return super.cssText;
+  }
+
+  override set cssText(text: string) {
+    this._checkWritable();
+    const block = this[$block];
+    block.parse("");
+    positionTryBlock(parseDeclarationList(text === null ? "" : String(text)), block);
+    this._changed();
+  }
+}
+/** https://drafts.csswg.org/css-mixins-1/#cssfunctiondescriptors */
+export class CSSFunctionDescriptors extends CSSStyleDeclaration {}
+
+// Descriptor names that are not properties, per interface.
+const FONT_FACE_ONLY = [
+  "ascent-override",
+  "descent-override",
+  "font-display",
+  "font-named-instance",
+  "font-width",
+  "line-gap-override",
+  "size-adjust",
+  "src",
+  "subscript-position-override",
+  "subscript-size-override",
+  "superscript-position-override",
+  "superscript-size-override",
+  "unicode-range",
+];
+const FUNCTION_DESCRIPTORS = ["result"];
+const PAGE_ONLY = ["bleed", "marks", "page-margin-safety", "page-orientation", "size"];
+const MARGIN_ONLY = ["page-margin-safety"];
+const DESCRIPTOR_SETS: ReadonlyArray<readonly [{ prototype: object }, readonly string[]]> = [
+  [CSSFontFaceDescriptors, FONT_FACE_ONLY],
+  [CSSPageDescriptors, PAGE_ONLY],
+  [CSSMarginDescriptors, MARGIN_ONLY],
+  [CSSPositionTryDescriptors, ["position-anchor", "position-area"]],
+  [CSSFunctionDescriptors, FUNCTION_DESCRIPTORS],
+];
+for (const [C, names] of DESCRIPTOR_SETS) {
+  for (const name of names) {
+    const descriptor: PropertyDescriptor = {
+      get(this: CSSStyleDeclaration): string {
+        return this[$block].getPropertyValue(name);
+      },
+      set(this: CSSStyleDeclaration, value: unknown) {
+        this._setDescriptor(name, value);
+      },
+      enumerable: true,
+      configurable: true,
+    };
+    Object.defineProperty(C.prototype, name, descriptor);
+    Object.defineProperty(C.prototype, cssPropertyToIDLAttribute(name, false), descriptor);
+  }
+}
+// https://drafts.csswg.org/cssom/#csspagedescriptors also declares the margin descriptors, which
+// are properties too: own accessors with CSSStyleDeclaration's setProperty steps.
+for (const name of ["margin", "margin-top", "margin-right", "margin-bottom", "margin-left"]) {
+  const descriptor: PropertyDescriptor = {
+    get(this: CSSStyleDeclaration): string {
+      return this.getPropertyValue(name);
+    },
+    set(this: CSSStyleDeclaration, value: unknown) {
+      this.setProperty(name, value === null ? "" : String(value));
+    },
+    enumerable: true,
+    configurable: true,
+  };
+  Object.defineProperty(CSSPageDescriptors.prototype, name, descriptor);
+  Object.defineProperty(CSSPageDescriptors.prototype, cssPropertyToIDLAttribute(name, false), descriptor);
+}
+
+/**
+ * A descriptor block: names in `descriptors` checked by `validate` (kept as written without one),
+ * other declarations validated as properties.
+ */
+function descriptorBlock(
+  decls: RawDecl[],
+  descriptors: readonly string[],
+  validate: ((name: string, value: string) => string | null) | null = null,
+  block = new DeclBlock(),
+): DeclBlock {
+  for (const d of decls) {
+    const name = isCustomPropertyName(d.name) ? d.name : asciiLowercase(d.name);
+    if (!descriptors.includes(name)) block.setValue(name, d.value, d.important, true);
+    else {
+      const value = validate === null ? serializeComponents(d.value) : validate(name, d.value);
+      if (value !== null) block.putParsed(name, value, d.important);
+    }
+  }
+  return block;
+}
+
+/** Removes the declarations `accepts` rejects; true if any were removed. */
+function restrictBlock(block: DeclBlock, accepts: (name: string, important: boolean) => boolean): boolean {
+  let removed = false;
+  const names = block.names;
+  for (let i = names.length - 1; i >= 0; i--) {
+    if (i < names.length && !accepts(names[i], block.isImportant(i)) && block.remove(names[i])) removed = true;
+  }
+  return removed;
+}
+
+/**
+ * https://drafts.csswg.org/css-page-3/#page-property-list: the properties that apply in a page
+ * context (as jsdom 31 lists them), with the longhands of the shorthands among them.
+ */
+const PAGE_PROPERTIES: ReadonlySet<string> = /* @__PURE__ */ (() => {
+  const set = new Set<string>(PAGE_ONLY);
+  for (const name of [
+    "background",
+    "background-attachment",
+    "background-color",
+    "background-image",
+    "background-position",
+    "background-repeat",
+    "border",
+    "border-bottom",
+    "border-color",
+    "border-left",
+    "border-right",
+    "border-style",
+    "border-top",
+    "border-width",
+    "color",
+    "counter-increment",
+    "counter-reset",
+    "direction",
+    "font",
+    "font-family",
+    "font-size",
+    "font-style",
+    "font-variant",
+    "font-weight",
+    "height",
+    "letter-spacing",
+    "line-height",
+    "margin",
+    "max-height",
+    "max-width",
+    "min-height",
+    "min-width",
+    "outline",
+    "padding",
+    "quotes",
+    "text-align",
+    "text-decoration",
+    "text-indent",
+    "text-transform",
+    "visibility",
+    "white-space",
+    "width",
+    "word-spacing",
+  ]) {
+    set.add(name);
+    const longhands = longhandsOf(name);
+    if (longhands !== undefined) for (const l of longhands) set.add(l);
+  }
+  return set;
+})();
+
+function pageAccepts(name: string): boolean {
+  return isCustomPropertyName(name) || PAGE_PROPERTIES.has(name);
+}
+
+/** https://drafts.csswg.org/css-page-3/#page-margin-property-list: the page context's properties and these. */
+const MARGIN_PROPERTIES = new Set([
+  "content",
+  "overflow",
+  "overflow-x",
+  "overflow-y",
+  "unicode-bidi",
+  "vertical-align",
+  "z-index",
+]);
+
+function marginAccepts(name: string): boolean {
+  return pageAccepts(name) || MARGIN_PROPERTIES.has(name);
+}
+
+/**
+ * https://drafts.csswg.org/css-animations-1/#keyframes: a keyframe block accepts any property but
+ * the animation properties (save animation-timing-function), and ignores `!important` ones.
+ */
+function keyframeAccepts(name: string, important: boolean): boolean {
+  if (important) return false;
+  const unprefixed = name.startsWith("-webkit-") ? name.slice(8) : name;
+  return !unprefixed.startsWith("animation") || unprefixed === "animation-timing-function";
+}
+
+/** https://drafts.csswg.org/css-page-3/#typedef-page-size-page-size */
+const PAGE_SIZES = new Set(["a5", "a4", "a3", "b5", "b4", "jis-b5", "jis-b4", "letter", "legal", "ledger"]);
+
+/** An @page or margin-rule descriptor checked against its grammar and serialized; null if invalid. */
+function pageDescriptor(name: string, value: string): string | null {
+  const comps = splitComponents(value.trim());
+  if (comps === null) return null;
+  const parts: Comp[] = [];
+  for (const c of comps) if (c.type !== COMP_SPACE) parts.push(c);
+  if (parts.length === 0) return null;
+  const first = parts[0];
+  const keyword = parts.length === 1 && first.type === TK_IDENT ? first.lower : null;
+  switch (name) {
+    case "size":
+      return pageSize(parts);
+    case "page-orientation":
+      // https://drafts.csswg.org/css-page-3/#page-orientation-prop
+      return keyword === "upright" || keyword === "rotate-left" || keyword === "rotate-right" ? keyword : null;
+    case "page-margin-safety":
+      // https://drafts.csswg.org/css-page-3/#descdef-page-page-margin-safety
+      return keyword === "none" || keyword === "auto" || keyword === "clamp" || keyword === "add" ? keyword : null;
+    case "bleed":
+      // https://drafts.csswg.org/css-page-3/#bleed: `auto | <length>`.
+      return keyword === "auto" ? keyword : parts.length === 1 ? lengthComp(first) : null;
+    case "marks": {
+      // https://drafts.csswg.org/css-page-3/#marks: `none | [ crop || cross ]`.
+      if (keyword === "none") return keyword;
+      let crop = false;
+      let cross = false;
+      for (const c of parts) {
+        if (c.type === TK_IDENT && c.lower === "crop" && !crop) crop = true;
+        else if (c.type === TK_IDENT && c.lower === "cross" && !cross) cross = true;
+        else return null;
+      }
+      return crop && cross ? "crop cross" : crop ? "crop" : "cross";
+    }
+  }
+  return null;
+}
+
+/**
+ * https://drafts.csswg.org/css-page-3/#page-size-prop: `<length [0,∞]>{1,2} | auto |
+ * [ <page-size> || [ portrait | landscape ] ]`, the size before the orientation.
+ */
+function pageSize(parts: Comp[]): string | null {
+  if (parts.length > 2) return null;
+  if (parts[0].type !== TK_IDENT) {
+    const out: string[] = [];
+    for (const c of parts) {
+      const length = c.type === TK_DIMENSION && c.num < 0 ? null : lengthComp(c);
+      if (length === null) return null;
+      out.push(length);
+    }
+    return out.join(" ");
+  }
+  if (parts.length === 1 && parts[0].lower === "auto") return "auto";
+  let size: string | null = null;
+  let orientation: string | null = null;
+  for (const c of parts) {
+    if (c.type !== TK_IDENT) return null;
+    if (size === null && PAGE_SIZES.has(c.lower)) size = c.lower;
+    else if (orientation === null && (c.lower === "portrait" || c.lower === "landscape")) orientation = c.lower;
+    else return null;
+  }
+  return size === null ? orientation : orientation === null ? size : `${size} ${orientation}`;
+}
+
+/** https://drafts.csswg.org/css-page-3/#margin-at-rules */
+const MARGIN_RULES = new Set([
+  "top-left-corner",
+  "top-left",
+  "top-center",
+  "top-right",
+  "top-right-corner",
+  "bottom-left-corner",
+  "bottom-left",
+  "bottom-center",
+  "bottom-right",
+  "bottom-right-corner",
+  "left-top",
+  "left-middle",
+  "left-bottom",
+  "right-top",
+  "right-middle",
+  "right-bottom",
+]);
+
+/**
+ * https://drafts.csswg.org/css-anchor-position-1/#accepted-position-try-properties: inset, margin,
+ * sizing and self-alignment properties with position-anchor and position-area; `!important`
+ * declarations are invalid.
+ */
+function positionTryBlock(decls: RawDecl[], block = new DeclBlock()): DeclBlock {
+  const accepted: RawDecl[] = [];
+  for (const d of decls) if (!d.important && isPositionTryProperty(asciiLowercase(d.name))) accepted.push(d);
+  return descriptorBlock(accepted, ["position-anchor", "position-area"], null, block);
+}
+
+function isPositionTryProperty(name: string): boolean {
+  return (
+    POSITION_TRY_PROPERTIES.has(name) ||
+    name.startsWith("inset") ||
+    name.startsWith("margin") ||
+    /^(?:min-|max-)?(?:width|height|block-size|inline-size)$/.test(name)
+  );
+}
+
+const POSITION_TRY_PROPERTIES = new Set([
+  "top",
+  "right",
+  "bottom",
+  "left",
+  "align-self",
+  "justify-self",
+  "place-self",
+  "position-anchor",
+  "position-area",
+]);
+
+function marginRule(raw: RawRule): CSSMarginRule | null {
+  const name = asciiLowercase(raw.name);
+  if (raw.kind !== RULE_AT || !raw.hasBlock || !MARGIN_RULES.has(name)) return null;
+  const block = descriptorBlock(rawDecls(raw), MARGIN_ONLY, pageDescriptor);
+  restrictBlock(block, marginAccepts);
+  return new CSSMarginRule(name, block);
+}
+
+function isDashedIdent(text: string): boolean {
+  const comps = splitComponents(text);
+  return comps !== null && comps.length === 1 && comps[0].type === TK_IDENT && comps[0].text.startsWith("--");
+}
+
+/** `<dashed-function> <function-parameter>#? ) [returns <css-type>]?` (https://drafts.csswg.org/css-mixins-1/#function-rule). */
+function parseFunctionPrelude(text: string): { name: string; parameters: string; returnType: string } | null {
+  const open = text.indexOf("(");
+  if (open === -1 || !isDashedIdent(text.slice(0, open))) return null;
+  let depth = 0;
+  let close = -1;
+  for (let i = open; i < text.length; i++) {
+    const c = text[i];
+    if (c === "(") depth++;
+    else if (c === ")" && --depth === 0) {
+      close = i;
+      break;
+    }
+  }
+  if (close === -1) return null;
+  const rest = text.slice(close + 1).trim();
+  let returnType = "";
+  if (rest !== "") {
+    const m = /^returns\s+(.+)$/i.exec(rest);
+    if (m === null) return null;
+    returnType = m[1].trim();
+  }
+  return { name: text.slice(0, open), parameters: text.slice(open + 1, close).trim(), returnType };
 }
 
 /** https://drafts.css-houdini.org/css-properties-values-api/#the-css-property-rule-interface */
 export class CSSPropertyRule extends CSSRule {
   declare [$name]: string;
   declare [$block]: DeclBlock;
+  #names: readonly string[] | null = null;
 
   constructor(name: string, block: DeclBlock) {
     super();
@@ -1374,8 +2578,18 @@ export class CSSPropertyRule extends CSSRule {
     this[$block] = block;
   }
 
+  /**
+   * The rule's names, as jsdom 31 exposes them for `@property --a, --b` (a frozen array, the same
+   * object each time). Not in the spec yet: https://github.com/w3c/csswg-drafts/issues/12258
+   */
+  get names(): readonly string[] {
+    return (this.#names ??= Object.freeze(splitSelectorList(this[$name])));
+  }
+
+  /** https://drafts.css-houdini.org/css-properties-values-api/#dom-csspropertyrule-name: "" for a list of names. */
   get name(): string {
-    return this[$name];
+    const names = this.names;
+    return names.length === 1 ? names[0] : "";
   }
 
   get syntax(): string {
@@ -1430,6 +2644,14 @@ export class CSSKeyframeRule extends DescriptorRule {
 
   override get cssText(): string {
     return declBlockText(this[$keyText], this[$block]);
+  }
+
+  override _accepts(name: string, important: boolean): boolean {
+    return keyframeAccepts(name, important);
+  }
+
+  override _restrict(block: DeclBlock): boolean {
+    return restrictBlock(block, keyframeAccepts);
   }
 }
 
@@ -1496,8 +2718,27 @@ export class CSSKeyframesRule extends CSSRule {
   }
 
   override get cssText(): string {
-    return blockText("@keyframes " + this[$name], this[$rules]);
+    return blockText("@keyframes " + serializeKeyframesName(this[$name]), this[$rules]);
   }
+}
+
+/**
+ * Whether a lowercased keyframes name can be a <custom-ident>: not a CSS-wide keyword, `default`
+ * (https://drafts.csswg.org/css-values-4/#custom-idents) or `none`
+ * (https://drafts.csswg.org/css-animations-1/#typedef-keyframes-name).
+ */
+function isKeyframesCustomIdent(lower: string): boolean {
+  return !isCSSWideKeyword(lower) && lower !== "default" && lower !== "none";
+}
+
+/**
+ * https://drafts.csswg.org/css-animations-1/#dom-csskeyframesrule-name: the name serializes as an
+ * identifier when it is a valid <custom-ident>, else as a string (`@keyframes "initial"`).
+ */
+function serializeKeyframesName(name: string): string {
+  return name !== "" && isKeyframesCustomIdent(asciiLowercase(name))
+    ? serializeIdentifier(name)
+    : serializeString(name);
 }
 
 // --- rule creation -----------------------------------------------------------------------------
@@ -1548,6 +2789,7 @@ function createKeyframe(raw: RawRule): CSSKeyframeRule | null {
   if (key === null) return null;
   const block = new DeclBlock();
   block.addRaw(rawDecls(raw));
+  restrictBlock(block, keyframeAccepts);
   return new CSSKeyframeRule(key, block);
 }
 
@@ -1557,7 +2799,16 @@ function leadingDecls(raw: RawRule): RawDecl[] {
   return raw.leading === decls.length ? decls : decls.slice(0, raw.leading);
 }
 
-function nestedDeclarations(parent: CSSGroupingRule, decls: RawDecl[]): CSSNestedDeclarations {
+function nestedDeclarations(parent: CSSGroupingRule, decls: RawDecl[]): CSSRule {
+  // https://drafts.csswg.org/css-mixins-1/#cssfunctiondeclarations: in a @function body (or a
+  // conditional rule in one) declarations are custom properties and the `result` descriptor.
+  for (let r: CSSRule | null = parent; r !== null; r = r[$parent]) {
+    if (r instanceof CSSFunctionRule) {
+      const fd = new CSSFunctionDeclarations(descriptorBlock(decls, FUNCTION_DESCRIPTORS));
+      fd[$parent] = parent;
+      return fd;
+    }
+  }
   const block = new DeclBlock();
   block.addRaw(decls);
   const nd = new CSSNestedDeclarations(block);
@@ -1745,8 +2996,10 @@ export function createRule(
       const comps = splitComponents(prelude);
       if (comps === null || comps.length !== 1 || (comps[0].type !== TK_IDENT && comps[0].type !== TK_STRING))
         return null;
-      const kname = comps[0].type === TK_STRING ? serializeString(comps[0].value) : comps[0].text;
-      const r = new CSSKeyframesRule(kname);
+      // https://drafts.csswg.org/css-animations-1/#typedef-keyframes-name: a <custom-ident>
+      // (not `none`) or a <string>; the rule's name is the ident's or string's value.
+      if (comps[0].type === TK_IDENT && !isKeyframesCustomIdent(comps[0].lower)) return null;
+      const r = new CSSKeyframesRule(comps[0].value);
       for (const child of raw.rules) {
         if (child.kind !== RULE_QUALIFIED) continue;
         const k = createKeyframe(child);
@@ -1760,15 +3013,88 @@ export function createRule(
     case "font-face": {
       if (!raw.hasBlock || prelude !== "") return null;
       const block = new DeclBlock();
-      for (const d of rawDecls(raw)) block.putParsed(d.name.toLowerCase(), d.value, d.important);
+      for (const d of rawDecls(raw)) {
+        const value = serializeComponents(d.value);
+        if (value !== null) block.putParsed(asciiLowercase(d.name), value, d.important);
+      }
       rule = new CSSFontFaceRule(block);
       break;
     }
     case "page": {
-      if (!raw.hasBlock) return null;
-      const block = new DeclBlock();
-      block.addRaw(rawDecls(raw));
-      rule = new CSSPageRule(prelude, block);
+      if (!raw.hasBlock || nested) return null;
+      const block = descriptorBlock(leadingDecls(raw), PAGE_ONLY, pageDescriptor);
+      restrictBlock(block, pageAccepts);
+      const r = new CSSPageRule(prelude, block);
+      for (const child of raw.rules) {
+        const m = marginRule(child);
+        if (m === null) continue;
+        m[$parent] = r;
+        r[$rules].push(m);
+      }
+      rule = r;
+      break;
+    }
+    case "counter-style": {
+      if (!raw.hasBlock || nested) return null;
+      const name = counterStyleName(prelude);
+      if (name === null) return null;
+      rule = new CSSCounterStyleRule(name, descriptorValues(raw, COUNTER_STYLE_DESCRIPTORS, counterStyleDescriptor));
+      break;
+    }
+    case "font-palette-values": {
+      if (!raw.hasBlock || nested || !isDashedIdent(prelude)) return null;
+      // https://drafts.csswg.org/css-fonts-4/#font-palette-values: invalid without font-family.
+      const values = descriptorValues(raw, FONT_PALETTE_DESCRIPTORS, fontPaletteDescriptor);
+      if (!values.has("font-family")) return null;
+      rule = new CSSFontPaletteValuesRule(prelude, values);
+      break;
+    }
+    case "position-try": {
+      if (!raw.hasBlock || nested || !isDashedIdent(prelude)) return null;
+      rule = new CSSPositionTryRule(prelude, positionTryBlock(rawDecls(raw)));
+      break;
+    }
+    case "view-transition": {
+      if (!raw.hasBlock || nested || prelude !== "") return null;
+      rule = new CSSViewTransitionRule(descriptorValues(raw, ["navigation", "types"], viewTransitionDescriptor));
+      break;
+    }
+    case "font-feature-values": {
+      if (!raw.hasBlock || nested) return null;
+      const family = fontFamilyList(prelude);
+      if (family === null) return null;
+      let display = "";
+      for (const d of leadingDecls(raw)) if (asciiLowercase(d.name) === "font-display") display = d.value.trim();
+      const blocks = new Map<string, Map<string, string>>();
+      for (const child of raw.rules) {
+        const name = asciiLowercase(child.name);
+        if (child.kind !== RULE_AT || !child.hasBlock || !(FEATURE_VALUE_BLOCKS as readonly string[]).includes(name))
+          continue;
+        let values = blocks.get(name);
+        if (values === undefined) blocks.set(name, (values = new Map()));
+        for (const d of rawDecls(child)) values.set(d.name, d.value.trim());
+      }
+      rule = new CSSFontFeatureValuesRule(family, display, blocks);
+      break;
+    }
+    case "function": {
+      if (!raw.hasBlock || nested) return null;
+      const head = parseFunctionPrelude(prelude);
+      if (head === null) return null;
+      const r = new CSSFunctionRule(head.name, head.parameters, head.returnType);
+      r[$parent] = parent;
+      if (raw.leading !== 0) r[$rules].push(nestedDeclarations(r, leadingDecls(raw)));
+      for (const child of raw.rules) {
+        if (child.kind === RULE_DECLS) {
+          r[$rules].push(nestedDeclarations(r, rawDecls(child)));
+          continue;
+        }
+        const name = asciiLowercase(child.name);
+        if (child.kind !== RULE_AT || (name !== "media" && name !== "supports" && name !== "container")) continue;
+        const c = createRule(child, r, sheet, true, false);
+        if (c !== null) r[$rules].push(c);
+      }
+      rule = r;
       break;
     }
     case "property": {
@@ -1835,6 +3161,15 @@ export function createRule(
     DescriptorRule,
     CSSFontFaceRule,
     CSSPageRule,
+    CSSMarginRule,
+    CSSPositionTryRule,
+    DescriptorAttributesRule,
+    CSSCounterStyleRule,
+    CSSFontPaletteValuesRule,
+    CSSViewTransitionRule,
+    CSSFontFeatureValuesRule,
+    CSSFunctionRule,
+    CSSFunctionDeclarations,
     CSSPropertyRule,
     CSSKeyframeRule,
     CSSKeyframesRule,

@@ -29,8 +29,8 @@ describe("register(options) / unregister() — https://html.spec.whatwg.org/#the
     expect(host.window).toBe(globalThis);
     expect(host.document).toBe(window.document);
     expect((host.location as { href: string }).href).toBe("http://localhost:3000/");
-    // jsdom-30 profile: no matchMedia.
-    expect(host.matchMedia).toBeUndefined();
+    // jsdom profile: no ResizeObserver.
+    expect(host.ResizeObserver).toBeUndefined();
     expect(globalThis.setTimeout).not.toBe(hostSetTimeout);
     expect(globalThis.Date).not.toBe(hostDate);
     expect(host[Symbol.for("ctrl-dom.dom.modules")]).toMatchObject({ dom: { createWindow: dom.createWindow } });
