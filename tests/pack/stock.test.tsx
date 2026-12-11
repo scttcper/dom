@@ -3,9 +3,17 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import "@testing-library/jest-dom/vitest";
-import { expect, test } from "vitest";
+import ReactDOMClient from "react-dom/client";
+import { expect, test, vi } from "vitest";
 import { Signup } from "./app.tsx";
 import { expectSingleDom } from "./single-dom.ts";
+
+test("a spy on the react-dom/client default import sees render() create the root", () => {
+  using createRoot = vi.spyOn(ReactDOMClient, "createRoot");
+  const { container } = render(<div />);
+  expect(createRoot).toHaveBeenCalledTimes(1);
+  expect(createRoot.mock.calls[0]?.[0]).toBe(container);
+});
 
 test("render, type, click, assert", async () => {
   expectSingleDom();

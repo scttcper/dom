@@ -4,9 +4,13 @@
  *
  * Spec: Vitest plugin API — `configureVitest({ project })`, https://vitest.dev/api/advanced/plugin.
  */
+import { mkdirSync, mkdtempDisposableSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import { basename, dirname, join, posix, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
+import { mergeConfig } from "vitest/config";
 import { ctrlDom } from "../../src/vitest-environment/plugin.ts";
 
 describe("ctrlDom({ sharedWorkers }) — Vitest `isolate: false` with the plugin's setup file first, https://vitest.dev/config/#isolate", () => {
@@ -15,8 +19,8 @@ describe("ctrlDom({ sharedWorkers }) — Vitest `isolate: false` with the plugin
     project: { config: Record<string, unknown> };
     defineCacheKeyGenerator: (generate: () => string) => void;
   }) => void;
-  const config = (options: Parameters<typeof ctrlDom>[0]) =>
-    (ctrlDom(options).config as unknown as (config: object) => Config)({});
+  const config = (options: Parameters<typeof ctrlDom>[0], projectConfig = {}) =>
+    (ctrlDom(options).config as unknown as (config: object) => Config)(projectConfig);
   const configured = (options: Parameters<typeof ctrlDom>[0], project: Record<string, unknown>) => {
     (ctrlDom(options).configureVitest as unknown as Hook)({
       project: { config: project },
@@ -33,7 +37,8 @@ describe("ctrlDom({ sharedWorkers }) — Vitest `isolate: false` with the plugin
 
   test("off by default: `isolate` and the setup files are the project's", () => {
     expect(config({}).test.isolate).toBeUndefined();
-    expect(config({}).test.server.deps.inline).toBeUndefined();
+    expect(config({ jsxRuntime: false }).test.server.deps.inline).toBeUndefined();
+    expect(config({}).test.server.deps.inline?.some((p) => p.test("/shared-workers.ts"))).toBe(false);
     expect(configured({}, project()).setupFiles).toEqual(["/project/setup.ts"]);
   });
 
@@ -45,6 +50,12 @@ describe("ctrlDom({ sharedWorkers }) — Vitest `isolate: false` with the plugin
     expect(setupFiles[0]).toMatch(/[\\/]shared-workers\.[jt]s$/);
     expect(setupFiles[1]).toBe("/project/setup.ts");
     expect(options.server.deps.inline!.some((pattern) => pattern.test(setupFiles[0]))).toBe(true);
+  });
+
+  test("preserves inline: true when Vite merges the plugin's dependency settings", () => {
+    const projectConfig = { test: { server: { deps: { inline: true } } } };
+    const merged = mergeConfig(projectConfig, config({ sharedWorkers: true }, projectConfig));
+    expect(merged.test.server.deps.inline).toBe(true);
   });
 
   test("the VM pools give each file a context of its own already: no setup file", () => {
@@ -70,7 +81,7 @@ describe("ctrlDom({ jsxRuntime }) — React's JSX runtime as an ES module withou
     id: string,
     importer: string | undefined,
     options: object,
-  ) => Promise<string | null>;
+  ) => string | null | Promise<string | null>;
   type Hook = (context: {
     project: { config: Record<string, unknown> };
     defineCacheKeyGenerator: (generate: () => string) => void;
@@ -91,7 +102,7 @@ describe("ctrlDom({ jsxRuntime }) — React's JSX runtime as an ES module withou
   };
   const react = (id: string) => require.resolve(id);
 
-  test("the project's react/jsx-runtime and react/jsx-dev-runtime resolve to the copies next to the plugin", async () => {
+  test("the project's react/jsx-runtime, react/jsx-dev-runtime, react, react-dom and react-dom/client are unproxied", async () => {
     const { resolve } = resolver({}, react);
     expect(await resolve("react/jsx-runtime")).toBe(
       fileURLToPath(new URL("../../src/vitest-environment/jsx-runtime.ts", import.meta.url)),
@@ -99,8 +110,54 @@ describe("ctrlDom({ jsxRuntime }) — React's JSX runtime as an ES module withou
     expect(await resolve("react/jsx-dev-runtime")).toBe(
       fileURLToPath(new URL("../../src/vitest-environment/jsx-dev-runtime.ts", import.meta.url)),
     );
+    expect(await resolve("react")).toBe(`${react("react")}?ctrl-dom-cjs`);
+    expect(await resolve("react-dom")).toBe(`${react("react-dom")}?ctrl-dom-cjs`);
+    expect(await resolve("react-dom/client")).toBe(`${react("react-dom/client")}?ctrl-dom-cjs`);
+    expect(await resolve("react-dom/server")).toBeNull();
+  });
+
+  test.each(["/project/node_modules/react/index.js", "C:/project/node_modules/react/index.js"])(
+    "resolveId and load strip Vite's /@fs/ prefix for %s",
+    (reactPath) => {
+      const plugin = ctrlDom({});
+      (plugin.configureVitest as unknown as Hook)({
+        project: { config: { pool: "forks", setupFiles: [], sequence: { hooks: "stack" } } },
+        defineCacheKeyGenerator() {},
+      });
+      const wrapped = `${reactPath}?ctrl-dom-cjs`;
+      const fsWrapped = posix.join("/@fs/", wrapped);
+      const resolve = plugin.resolveId as unknown as Resolve;
+      const load = plugin.load as unknown as (id: string) => string | null;
+      const ctx = { resolve: async () => null };
+      // Non-React imports and fsModuleCache re-validation return synchronously (no Promise on the fast path).
+      expect(resolve.call(ctx, "./component.tsx", "/project/app.tsx", {})).toBeNull();
+      expect(resolve.call(ctx, fsWrapped, "/project/app.tsx", {})).toBe(wrapped);
+      expect(resolve.call(ctx, wrapped, "/project/app.tsx", {})).toBe(wrapped);
+      const code = load(fsWrapped);
+      expect(code).toContain(JSON.stringify(reactPath));
+      expect(code).toContain("__vite_ssr_exports__");
+      expect(load(reactPath)).toBeNull();
+    },
+  );
+
+  test("the wrapper preserves Vite's symlink path and rechecks its target on each resolution", async () => {
+    using dir = mkdtempDisposableSync(join(tmpdir(), "ctrl-dom-plugin-test-"));
+    const reactPath = react("react");
+    const link = join(dir.path, "linked-react");
+    const entry = basename(reactPath);
+    const vitePath = join(link, entry).replaceAll(sep, "/");
+    const { resolve } = resolver({}, () => posix.join("/@fs/", vitePath) + "?v=1");
     expect(await resolve("react")).toBeNull();
-    expect(await resolve("react-dom/client")).toBeNull();
+
+    symlinkSync(dirname(reactPath), link, "junction");
+    expect(await resolve("react")).toBe(`${vitePath}?ctrl-dom-cjs`);
+
+    const other = join(dir.path, "other-react");
+    mkdirSync(other);
+    writeFileSync(join(other, entry), "module.exports = {};");
+    unlinkSync(link);
+    symlinkSync(other, link, "junction");
+    expect(await resolve("react")).toBeNull();
   });
 
   test("the copies export what React's runtimes export, and nothing as default (Vitest wraps a module with a default in a Proxy)", async () => {
@@ -124,14 +181,18 @@ describe("ctrlDom({ jsxRuntime }) — React's JSX runtime as an ES module withou
   test("left alone when the project resolves the runtime to something else (an alias to another JSX runtime, a second React)", async () => {
     const { resolve } = resolver({}, () => fileURLToPath(import.meta.url));
     expect(await resolve("react/jsx-runtime")).toBeNull();
+    expect(await resolve("react")).toBeNull();
     expect(await resolver({}, () => null).resolve("react/jsx-dev-runtime")).toBeNull();
+    expect(await resolver({}, () => null).resolve("react-dom")).toBeNull();
   });
 
   test("`jsxRuntime: false`, and a Vite build or dev server that shares the plugins, resolve nothing", async () => {
     expect(await resolver({ jsxRuntime: false }, react).resolve("react/jsx-runtime")).toBeNull();
+    expect(await resolver({ jsxRuntime: false }, react).resolve("react")).toBeNull();
     const outsideVitest = ctrlDom({}).resolveId as unknown as Resolve;
     const context = { resolve: async (id: string) => ({ id: react(id) }) };
     expect(await outsideVitest.call(context, "react/jsx-runtime", "/project/app.tsx", {})).toBeNull();
+    expect(await outsideVitest.call(context, "react", "/project/app.tsx", {})).toBeNull();
   });
 
   test("the options that change what imports resolve to are in the key of Vitest's on-disk module cache — https://vitest.dev/api/advanced/plugin", () => {

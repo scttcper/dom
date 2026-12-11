@@ -3,7 +3,7 @@
 // existing tests run on the whole stack unchanged. Only @ctrl/dom needs to be installed: the
 // environment is referenced by path, and the plugin answers for the name "ctrl-dom" too (per-file
 // docblocks). Works in every pool: under VM pools, `@ctrl/dom` itself resolves to a bridge
-// returning the environment's DOM instance (scripts/release.ts, writeBridges), so nothing here
+// returning the environment's DOM instance (scripts/postbuild.ts, writeBridges), so nothing here
 // needs to be inlined.
 
 import { realpathSync } from "node:fs";
@@ -31,11 +31,12 @@ export interface CtrlDomPluginOptions extends CtrlDomEnvironmentOptions {
    */
   debug?: "aria" | "compact";
   /**
-   * Resolve `react/jsx-runtime` and `react/jsx-dev-runtime` to ES module copies of them (default
-   * true). Vitest hands the code it transforms a Proxy over a CommonJS dependency, so every
-   * element a test or component creates otherwise calls `jsx` through the Proxy's `get` trap; a
-   * hooks-heavy render is 8% faster without it. Left alone when the project's React is not the
-   * one @ctrl/dom resolves (an alias to another JSX runtime, a second copy of React).
+   * Unproxy React's CommonJS packages in Vitest (default true): resolves `react/jsx-runtime` and
+   * `react/jsx-dev-runtime` to ES module copies without a default export, and loads `react`,
+   * `react-dom` and `react-dom/client` through a tiny inlined CommonJS wrapper. Vitest otherwise
+   * hands transformed code a Proxy over CommonJS dependencies (so every `jsxDEV` and `React.use*`
+   * call hits the Proxy's `get` trap) and runs Node's `cjs-module-lexer` over them on every
+   * worker. Left alone when the project resolves React to another copy or alias.
    */
   jsxRuntime?: boolean;
   /**
@@ -55,14 +56,34 @@ export interface CtrlDomPluginOptions extends CtrlDomEnvironmentOptions {
 // that appends an aria snapshot of document.body to every failing test's error), next to this
 // module and in its form: the TypeScript sources in the workspace, the bundles once published.
 const extension = import.meta.url.endsWith(".ts") ? ".ts" : ".js";
-const environment = fileURLToPath(new URL(`./index${extension}`, import.meta.url));
-const failureSnapshot = fileURLToPath(new URL(`./failure-snapshot${extension}`, import.meta.url));
-const sharedWorkersSetup = fileURLToPath(new URL(`./shared-workers${extension}`, import.meta.url));
+const sibling = (name: string) => fileURLToPath(new URL(`./${name}${extension}`, import.meta.url));
+const environment = sibling("index");
+const failureSnapshot = sibling("failure-snapshot");
+const sharedWorkersSetup = sibling("shared-workers");
 /** React's JSX runtimes as ES modules without a default export (./jsx-runtime.ts has the reason). */
-const JSX_RUNTIMES: Record<string, string> = {
-  "react/jsx-runtime": fileURLToPath(new URL(`./jsx-runtime${extension}`, import.meta.url)),
-  "react/jsx-dev-runtime": fileURLToPath(new URL(`./jsx-dev-runtime${extension}`, import.meta.url)),
-};
+const JSX_RUNTIMES = new Map<string, string>([
+  ["react/jsx-runtime", sibling("jsx-runtime")],
+  ["react/jsx-dev-runtime", sibling("jsx-dev-runtime")],
+]);
+/**
+ * React specifiers unproxied in Vitest: JSX runtimes map to their external ESM copy; CommonJS
+ * entries (`react`, `react-dom`, `react-dom/client`) map to `null` and load through an inlined
+ * wrapper to skip Node's cjs-module-lexer and Vitest's CJS-interop Proxy (module-evaluator
+ * `shouldInterop`). Named and namespace imports read copied properties on `__vite_ssr_exports__`.
+ * The default import is the original `module.exports`, so a spy on that object also sees calls
+ * from CommonJS consumers.
+ */
+const REACT_TARGETS = new Map<string, string | null>([
+  ...JSX_RUNTIMES,
+  ["react", null],
+  ["react-dom", null],
+  ["react-dom/client", null],
+]);
+const CJS_WRAP_QUERY = "?ctrl-dom-cjs";
+const CJS_WRAP_INLINE = /\?ctrl-dom-cjs$/;
+const JSX_RUNTIME_EXTERNAL = [...JSX_RUNTIMES.values()].map((f) => new RegExp(`^${RegExp.escape(f)}$`));
+const SHARED_WORKERS_INLINE = new RegExp(`^${RegExp.escape(sharedWorkersSetup)}$`);
+const FS_PREFIX = "/@fs/";
 const DEBUG_FORMATS = new Set(["aria", "compact", "html"]);
 const ENVIRONMENT_NAME = "ctrl-dom";
 const ENVIRONMENT_PACKAGE = `vitest-environment-${ENVIRONMENT_NAME}`;
@@ -74,22 +95,53 @@ const TESTING_LIBRARY = [
   { find: /^@testing-library\/jest-dom(\/.*)?$/, replacement: "@ctrl/dom/jest-dom$1" },
 ];
 
+const ownRequire = createRequire(import.meta.url);
+
+function stripFsPrefix(id: string): string {
+  if (!id.startsWith(FS_PREFIX)) return id;
+  const path = id.slice(FS_PREFIX.length);
+  return path.startsWith("/") || /^[a-z]:\//i.test(path) ? path : `/${path}`;
+}
+
+function isCjsFile(file: string): boolean {
+  return file.endsWith(".js") || file.endsWith(".cjs");
+}
+
 /**
- * The file Node loads for `specifier` from `from`, symlinks resolved, or null. The JSX runtime
- * copies import React from where they are, so they stand in for the project's only when both
- * resolve to one file.
+ * The canonical file Node loads for `specifier` from this package, or null. Unproxying applies
+ * only when the project's Vite resolver points at the same file (leaving aliases or a second copy
+ * of React alone).
  */
-function resolvedFrom(from: string, specifier: string): string | null {
+function resolveOwn(specifier: string, cjsOnly: boolean): string | null {
   try {
-    return realpathSync(createRequire(from).resolve(specifier));
+    const file = realpathSync(ownRequire.resolve(specifier));
+    return cjsOnly && !isCjsFile(file) ? null : file;
   } catch {
     return null;
   }
 }
 
+function matchesReactFile(file: string, canonicalReactPath: string): boolean {
+  if (file === canonicalReactPath) return true;
+  try {
+    return realpathSync(file) === canonicalReactPath;
+  } catch {
+    return false;
+  }
+}
+
+function cjsWrapper(file: string): string {
+  const target = JSON.stringify(file);
+  return [
+    `const _mod = (typeof require === "function" ? require : process.getBuiltinModule("node:module").createRequire(${target}))(${target});`,
+    `Object.defineProperties(__vite_ssr_exports__, Object.getOwnPropertyDescriptors(_mod));`,
+    `Object.defineProperty(__vite_ssr_exports__, "default", { value: _mod, enumerable: true, configurable: true, writable: true });`,
+  ].join("\n");
+}
+
 /** @ctrl/dom's Vitest environment plus (by default) the Testing Library aliases. */
 export function ctrlDom(options: CtrlDomPluginOptions = {}): Plugin {
-  const { testingLibrary = true, debug, jsxRuntime = true, sharedWorkers = false, ...rest } = options;
+  const { testingLibrary = true, debug, jsxRuntime = true, sharedWorkers = false, ...environmentOptions } = options;
   if (sharedWorkers && !testingLibrary) {
     throw new Error(
       "@ctrl/dom: `sharedWorkers` needs `testingLibrary` (the default): stock @testing-library/react registers its cleanup for the first test file of a worker only.",
@@ -97,45 +149,57 @@ export function ctrlDom(options: CtrlDomPluginOptions = {}): Plugin {
   }
   // Set once Vitest configures a project: the same plugins may serve a Vite build or dev server.
   let underVitest = false;
-  /** What React's own runtime resolves to from a JSX runtime copy, per specifier (null: not installed). */
-  const reactRuntime = new Map<string, string | null>();
-  const environmentOptions: CtrlDomEnvironmentOptions = rest;
+  /** Canonical path @ctrl/dom resolves for each React specifier (null: not installed or not CJS). */
+  const reactPaths = new Map<string, string | null>();
   // Agent debug output (docs/agent-debugging.md); a CTRL_DOM_DEBUG set in the shell wins.
   const shellDebug = process.env.CTRL_DOM_DEBUG;
-  const agentMode = DEBUG_FORMATS.has(
-    String(shellDebug ?? debug ?? "")
-      .trim()
-      .toLowerCase(),
-  );
+  const agentMode = DEBUG_FORMATS.has((shellDebug ?? debug ?? "").trim().toLowerCase());
   return {
     name: "@ctrl/dom",
     // Before Vite's own resolver, which would look for the package in node_modules.
     enforce: "pre",
     // `// @vitest-environment ctrl-dom`: Vitest looks a custom environment name up as the package
     // `vitest-environment-<name>`, through Vite's resolver.
-    async resolveId(id, importer, resolveOptions) {
+    // Synchronous on the non-matching fast path to avoid a Promise + microtask on every import.
+    resolveId(id, importer, resolveOptions) {
       if (id === ENVIRONMENT_PACKAGE) return environment;
-      const copy = jsxRuntime && underVitest ? JSX_RUNTIMES[id] : undefined;
-      // The copy's own import of the runtime is React's.
-      if (copy === undefined || importer === copy) return null;
-      let react = reactRuntime.get(id);
-      if (react === undefined) reactRuntime.set(id, (react = resolvedFrom(copy, id)));
-      if (react === null) return null;
-      const resolved = await this.resolve(id, importer, { ...resolveOptions, skipSelf: true });
-      if (resolved === null) return null;
-      let file: string;
-      try {
-        file = realpathSync(resolved.id.split("?")[0]);
-      } catch {
-        return null;
+      if (!jsxRuntime || !underVitest) return null;
+      const copy = REACT_TARGETS.get(id);
+      if (copy === undefined) {
+        // Vitest's fsModuleCache re-validates cached `/@fs/...` imports through resolveId: return
+        // the canonical filesystem id without `/@fs/` so it matches the cached module graph entry.
+        return id.endsWith(CJS_WRAP_QUERY) ? stripFsPrefix(id) : null;
       }
-      return file === react ? copy : null;
+      // The copy's own import of the runtime is React's.
+      if (copy !== null && importer === copy) return null;
+      let react = reactPaths.get(id);
+      if (react === undefined) reactPaths.set(id, (react = resolveOwn(id, copy === null)));
+      if (react === null) return null;
+      return this.resolve(id, importer, { ...resolveOptions, skipSelf: true }).then((resolved) => {
+        if (resolved === null) return null;
+        const q = resolved.id.indexOf("?");
+        const clean = stripFsPrefix(q === -1 ? resolved.id : resolved.id.slice(0, q));
+        if (copy === null && !isCjsFile(clean)) return null;
+        if (!matchesReactFile(clean, react)) return null;
+        // Node's --preserve-symlinks keys require.cache by the path through the link.
+        return copy ?? `${clean}${CJS_WRAP_QUERY}`;
+      });
+    },
+    load(id) {
+      if (!jsxRuntime || !underVitest || !id.endsWith(CJS_WRAP_QUERY)) return null;
+      return cjsWrapper(stripFsPrefix(id.slice(0, -CJS_WRAP_QUERY.length)));
     },
     config(config) {
       // The project's environment unless it names another one (`environment: "node"` with
       // per-file docblocks for ctrl-dom): "ctrl-dom" becomes the path, since Vitest checks a run's
       // environment is an installed package before plugins resolve it.
-      const configured = (config as { test?: { environment?: string } }).test?.environment;
+      const configured = config.test?.environment;
+      const inline: RegExp[] = [];
+      // Vite would merge true with an array into [true, ...patterns]. Vitest already inlines everything.
+      if (config.test?.server?.deps?.inline !== true) {
+        if (jsxRuntime) inline.push(CJS_WRAP_INLINE);
+        if (sharedWorkers) inline.push(SHARED_WORKERS_INLINE);
+      }
       return {
         ...(testingLibrary ? { resolve: { alias: TESTING_LIBRARY } } : {}),
         test: {
@@ -144,13 +208,8 @@ export function ctrlDom(options: CtrlDomPluginOptions = {}): Plugin {
               // Loaded by Node, like a dependency, wherever this package is (a workspace's sources
               // too): an ES module without a default export gets no Proxy only when Vitest does
               // not transform it.
-              ...(jsxRuntime
-                ? { external: Object.values(JSX_RUNTIMES).map((f) => new RegExp(`^${RegExp.escape(f)}$`)) }
-                : {}),
-              // Transformed by Vitest, unlike the rest of this package in node_modules: Vitest runs
-              // a setup file again for each test file only when it evaluates the module itself
-              // (Node would cache it after the worker's first file).
-              ...(sharedWorkers ? { inline: [new RegExp(`^${RegExp.escape(sharedWorkersSetup)}$`)] } : {}),
+              ...(jsxRuntime ? { external: [...JSX_RUNTIME_EXTERNAL] } : {}),
+              ...(inline.length > 0 ? { inline } : {}),
             },
           },
           ...(sharedWorkers ? { isolate: false } : {}),
@@ -171,7 +230,9 @@ export function ctrlDom(options: CtrlDomPluginOptions = {}): Plugin {
       // per combination, or a file transformed under one would be reused under another.
       // The extension too: in this workspace the plugin runs from sources and from its bundle, and
       // each resolves JSX to its own copy of the runtime.
-      defineCacheKeyGenerator(() => `@ctrl/dom testingLibrary=${testingLibrary} jsxRuntime=${jsxRuntime}${extension}`);
+      defineCacheKeyGenerator(
+        () => `@ctrl/dom testingLibrary=${testingLibrary} jsxRuntime=${jsxRuntime} reactCjs=1${extension}`,
+      );
       // First, so each file starts from the reset: before the project's setup files import anything.
       if (sharedWorkers && config.pool !== "vmThreads" && config.pool !== "vmForks") {
         config.setupFiles = [sharedWorkersSetup, ...config.setupFiles];
