@@ -21,7 +21,13 @@ import { Text, Comment, CDATASection, ProcessingInstruction } from "./CharacterD
 import { DocumentFragment } from "./DocumentFragment.ts";
 import { DocumentType } from "./DocumentType.ts";
 import { Attr } from "./Attr.ts";
-import { ceReactionsPending, createElementImplSync, createHtmlWrapperByTag, flushCEReactions } from "./create.ts";
+import {
+  ceReactionsPending,
+  createElementImplSync,
+  createHtmlWrapperByTag,
+  flushCEReactions,
+  svgElementClasses,
+} from "./create.ts";
 import {
   addToElementIndex,
   removeFromElementIndex,
@@ -451,6 +457,12 @@ export class Document extends Node {
     qualifiedName: string,
     _options?: string | ElementCreationOptions,
   ): Element {
+    // The SVG registry contains only valid unprefixed names, matched case-sensitively.
+    // Only HTML elements can have a custom element definition.
+    if (namespace === SVG_NS && _options === undefined && typeof qualifiedName === "string") {
+      const Ctor = svgElementClasses.get(qualifiedName);
+      if (Ctor !== undefined) return new Ctor(this, qualifiedName, SVG_NS, null);
+    }
     const {
       namespace: ns,
       prefix,

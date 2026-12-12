@@ -23,6 +23,9 @@ import {
   DOMPoint,
   DOMRect,
   DOMRectReadOnly,
+  SVGElement,
+  SVGLinearGradientElement,
+  SVGPathElement,
   SVGPreserveAspectRatio,
   SVGRect,
   type Document,
@@ -39,6 +42,37 @@ function svg(markup: string): any {
   document.body!.innerHTML = markup;
   return document.body!.firstElementChild!;
 }
+
+describe("createElementNS — https://dom.spec.whatwg.org/#dom-document-createelementns", () => {
+  test("SVG names select the right interface and preserve case in HTML and XML documents", () => {
+    const xml = document.implementation.createDocument(null, "root", null);
+    for (const doc of [document, xml]) {
+      const gradient = doc.createElementNS(SVG_NS, "linearGradient");
+      expect(gradient).toBeInstanceOf(SVGLinearGradientElement);
+      expect(gradient.ownerDocument).toBe(doc);
+      expect(gradient.localName).toBe("linearGradient");
+      expect(gradient.prefix).toBeNull();
+      expect(doc.createElementNS(SVG_NS, "lineargradient").constructor).toBe(SVGElement);
+      const path = doc.createElementNS(SVG_NS, "s:path");
+      expect(path).toBeInstanceOf(SVGPathElement);
+      expect(path.prefix).toBe("s");
+      expect(doc.createElementNS("urn:other", "path")).not.toBeInstanceOf(SVGPathElement);
+    }
+  });
+
+  test("SVG creation validates prefixes and reads options even for known local names", () => {
+    expect(() => document.createElementNS(SVG_NS, "xml:path")).toThrow(
+      expect.objectContaining({ name: "NamespaceError" }),
+    );
+    expect(() =>
+      document.createElementNS(SVG_NS, "path", {
+        get is(): string {
+          throw new Error("reading is");
+        },
+      }),
+    ).toThrow("reading is");
+  });
+});
 
 describe("geometry without layout — https://svgwg.org/svg2-draft/types.html#InterfaceSVGGraphicsElement", () => {
   test("getBBox() is an empty DOMRect; getCTM()/getScreenCTM() the identity DOMMatrix; getPointAtLength() a DOMPoint", () => {

@@ -23,7 +23,7 @@ spec, `wai-aria-1.2` is `aria`), and links without a fragment are ignored. Secti
 | Spec | Implemented | Tested | WPT only | Untested |
 | --- | --: | --: | --: | --: |
 | [HTML Standard](#html-standard) | 803 | 621 | 53 | 129 |
-| [DOM Standard](#dom-standard) | 275 | 247 | 21 | 7 |
+| [DOM Standard](#dom-standard) | 275 | 248 | 20 | 7 |
 | [CSS: cssom](#css-cssom) | 81 | 51 | 18 | 12 |
 | [CSS: geometry](#css-geometry) | 61 | 54 | 3 | 4 |
 | [Web IDL](#web-idl) | 40 | 31 | 1 | 8 |
@@ -104,7 +104,7 @@ spec, `wai-aria-1.2` is `aria`), and links without a fragment are ignored. Secti
 | [W3C: webappsec-secure-contexts](#w3c-webappsec-secure-contexts) | 1 | 1 | 0 | 0 |
 | [W3C: webdriver](#w3c-webdriver) | 1 | 0 | 0 | 1 |
 | [WebSockets Standard](#websockets-standard) | 1 | 0 | 0 | 1 |
-| **All** | 1815 | 1258 | 115 | 442 |
+| **All** | 1815 | 1259 | 114 | 442 |
 
 ## Web-platform-tests fixtures
 
@@ -983,7 +983,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 
 ## DOM Standard
 
-<https://dom.spec.whatwg.org/> — 275 sections implemented, 247 tested, 21 by WPT only, 7 untested.
+<https://dom.spec.whatwg.org/> — 275 sections implemented, 248 tested, 20 by WPT only, 7 untested.
 
 | Section | Implemented in | Tests |
 | --- | --- | --- |
@@ -1072,7 +1072,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [dom-customevent-initcustomevent](https://dom.spec.whatwg.org/#dom-customevent-initcustomevent) | `dom/events/events.ts` | `dom/events/event-path.test.ts` |
 | [dom-document-adoptnode](https://dom.spec.whatwg.org/#dom-document-adoptnode) | `dom/nodes/Document.ts` | WPT: `dom/nodes/Document-adoptNode.html`, `shadow-dom/Document-prototype-adoptNode.html` |
 | [dom-document-createelement](https://dom.spec.whatwg.org/#dom-document-createelement) | `dom/nodes/Document.ts` | WPT: `dom/nodes/Document-createElement.html`, `dom/nodes/case.html` |
-| [dom-document-createelementns](https://dom.spec.whatwg.org/#dom-document-createelementns) | `dom/nodes/Document.ts` | WPT: `dom/nodes/DOMImplementation-createDocument.html`, `dom/nodes/Document-createElementNS.html` +1 |
+| [dom-document-createelementns](https://dom.spec.whatwg.org/#dom-document-createelementns) | `dom/nodes/Document.ts` | `dom/html/svg.test.ts`; WPT: `dom/nodes/DOMImplementation-createDocument.html`, `dom/nodes/Document-createElementNS.html` +1 |
 | [dom-document-createevent](https://dom.spec.whatwg.org/#dom-document-createevent) | `dom/events/createEvent.ts`, `dom/nodes/Document.ts` | `dom/events/Event.test.ts`; WPT: `dom/nodes/Document-createEvent.https.html` |
 | [dom-document-createnodeiterator](https://dom.spec.whatwg.org/#dom-document-createnodeiterator) | `dom/nodes/Document.ts` | `dom/traversal/tree-walker.test.ts` |
 | [dom-document-createprocessinginstruction](https://dom.spec.whatwg.org/#dom-document-createprocessinginstruction) | `dom/nodes/Document.ts` | WPT: `dom/nodes/Document-createProcessingInstruction.html` |
