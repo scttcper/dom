@@ -618,6 +618,22 @@ missed the event factory problem.
   wrapper and attribute copies. Event listeners can retain events. Dispatch now
   shares its wrapper and skips the no-op callback for suppressed defaults. Each
   dispatch still gets a distinct event and React still owns the flush.
+- Direct `userEvent.click(button)` and `userEvent.keyboard("a")` no longer bind
+  all 16 methods for one call. With `delay: null` and a mounted DOM button,
+  each saved about 3.3 kB of allocation against 3c03a55c in both module formats.
+  ESM medians fell from 17.16 to 14.31 µs per click and 5.82 to 3.69 µs per
+  keyboard call. For each build and format, take the median of three fresh
+  processes, each measuring seven batches of 1,200 awaited calls after three
+  warmup batches. Collect garbage before each batch and read
+  `getHeapStatistics().total_allocated_bytes` before and after. These figures
+  exclude React and timer delays. Reusing a session from `setup()` already
+  avoids binding methods on each call.
+- With `CTRL_DOM_DEBUG=aria`, a failed `getByText("Order placed")` looks for
+  text split across children. Repeating `<section> <p>Order <b>placed</b></p></section>`
+  2,000 times took 18.20 ms per failure at 3c03a55c and 2.36 ms with the new
+  scan (three processes, eight warmups and 15 measured calls each). Checking
+  just the next match in tree order keeps the deepest matches without comparing
+  every pair of siblings.
 
 The attribute list now remembers two freed slots. Toggling `disabled` and
 `aria-busy` on 1,000 buttons previously copied 500 lists on every rerender.

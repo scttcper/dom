@@ -2064,7 +2064,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [array-index](https://tc39.es/ecma262/#array-index) | `dom/collections/indexed.ts` | **untested** |
 | [sec-%arrayiteratorprototype%.next](https://tc39.es/ecma262/#sec-%25arrayiteratorprototype%25.next) | `dom/collections/iterator.ts` | `dom/collections/collections.test.ts` |
 | [sec-array.prototype.foreach](https://tc39.es/ecma262/#sec-array.prototype.foreach) | `dom/collections/iterator.ts` | `dom/collections/collections.test.ts` |
-| [sec-compiletocharset](https://tc39.es/ecma262/#sec-compiletocharset) | `dom/jest-dom/matchers/content.ts`, `dom/testing-library/matches.ts` | `dom/jest-dom/matcher-shortcuts.test.ts`, `dom/testing-library/unit/default-normalizer.test.ts` |
+| [sec-compiletocharset](https://tc39.es/ecma262/#sec-compiletocharset) | `dom/jest-dom/matchers/content.ts`, `dom/text-whitespace.ts` | `dom/jest-dom/matcher-shortcuts.test.ts`, `dom/testing-library/unit/default-normalizer.test.ts` |
 | [sec-date-constructor](https://tc39.es/ecma262/#sec-date-constructor) | `dom/window/clock.ts` | `dom/window/clock.test.ts` |
 | [sec-string.prototype.tolowercase](https://tc39.es/ecma262/#sec-string.prototype.tolowercase) | `dom/testing-library/matches.ts` | `dom/testing-library/differential/matching.test.ts` |
 | [sec-todatestring](https://tc39.es/ecma262/#sec-todatestring) | `dom/window/clock.ts` | `dom/window/clock.test.ts` |

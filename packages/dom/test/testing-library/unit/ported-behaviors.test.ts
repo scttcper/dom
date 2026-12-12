@@ -78,6 +78,33 @@ describe("ByRole API — https://testing-library.com/docs/queries/byrole/#api", 
   });
 });
 
+test("a wrapping label calls the matcher twice but returns its control once", () => {
+  const container = document.createElement("div");
+  container.innerHTML = "<label>City<input /></label>";
+  const input = container.querySelector("input")!;
+  const seen: unknown[] = [];
+  const { queryAllByLabelText } = within(container);
+  expect(
+    queryAllByLabelText((_text: string, node: unknown) => {
+      seen.push(node);
+      return true;
+    }),
+  ).toEqual([input]);
+  expect(seen).toEqual([input, input]);
+  let calls = 0;
+  expect(queryAllByLabelText(() => ++calls === 2)).toEqual([input]);
+});
+
+test("detached labels use the first matching ID, including the root", () => {
+  const root = document.createElement("div");
+  root.id = "city";
+  root.innerHTML = '<label for="city">City</label><input id="city"><input id="city">';
+  const { queryByLabelText } = within(root);
+  expect(queryByLabelText("City")).toBeNull();
+  root.removeAttribute("id");
+  expect(queryByLabelText("City")).toBe(root.querySelector("input"));
+});
+
 test("ByTitle reads SVG title text from mixed-case elements matched by the title attribute", () => {
   const container = document.createElement("div");
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "SVG");

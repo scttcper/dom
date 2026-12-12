@@ -108,8 +108,13 @@ function collectLabelled(
       const label = labels[0];
       const content = getLabelContentImpl(label);
       const control = labelledFormControl(label, selector);
-      if (control && match(content, control.node)) labelledElements.push(control.node);
-      if (match(content, labelledElement.node)) labelledElements.push(labelledElement.node);
+      // A wrapping label usually points to this very control. Keep both
+      // matcher calls observable but avoid a duplicate result and a Set.
+      const matched = control && match(content, control.node);
+      if (matched) labelledElements.push(control.node);
+      if (match(content, labelledElement.node) && !(matched && control === labelledElement)) {
+        labelledElements.push(labelledElement.node);
+      }
       return;
     }
   } else if (!labelledBy.includes(" ")) {
