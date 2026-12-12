@@ -93,8 +93,7 @@ export class Element extends Node {
     super(ELEMENT_NODE, doc);
     const impl = this[$impl];
     impl.name = localName;
-    impl.ns = ns;
-    impl.prefix = prefix;
+    impl.setNamespace(ns, prefix);
     if (ns === HTML_NS) {
       if (doc[$isHTML]) impl.flags |= F_HTML;
       const tag = consumePendingTag(localName);

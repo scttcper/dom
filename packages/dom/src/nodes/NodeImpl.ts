@@ -1,6 +1,7 @@
 import type { Attr } from "./Attr.ts";
 import type { Document } from "./Document.ts";
 import type { Node } from "./Node.ts";
+import { ELEMENT_NODE, HTML_NS, MATHML_NS, SVG_NS } from "./constants.ts";
 
 /** The rarely present parts of an attribute: a namespace/prefix, or a materialized `Attr` node. */
 export class AttrRare {
@@ -77,6 +78,18 @@ export class AttrRecord {
   }
 }
 
+// Every unprefixed HTML, SVG and MathML node can use the same pair for its namespace.
+// Keep user-supplied namespaces and prefixes on the node that owns them.
+interface Namespace {
+  readonly ns: string | null;
+  readonly prefix: string | null;
+}
+
+const noNamespace: Namespace = Object.freeze({ ns: null, prefix: null });
+const htmlNamespace: Namespace = Object.freeze({ ns: HTML_NS, prefix: null });
+const svgNamespace: Namespace = Object.freeze({ ns: SVG_NS, prefix: null });
+const mathNamespace: Namespace = Object.freeze({ ns: MATHML_NS, prefix: null });
+
 /**
  * The internal, monomorphic record behind every DOM node.
  *
@@ -114,16 +127,11 @@ export class NodeImpl {
   declare tag: number;
   /** Element local name (lowercase for HTML) / doctype name / PI target / attr local name; "" otherwise. */
   declare name: string;
-  /** Element namespace. */
-  declare ns: string | null;
-  /** Element namespace prefix. */
-  declare prefix: string | null;
+  declare private namespace: Namespace;
   /** Element attribute list, null until the first attribute is set. */
   declare attrs: AttrRecord[] | null;
-  /** CharacterData data / attr value; "" for other nodes. */
-  declare data: string;
-  /** Element id attribute value ("" when absent) — mirrored for the id index and `#id` selectors. */
-  declare id: string;
+  /** Only elements mirror an id. Character data, attributes and doctypes use this slot for data. */
+  declare private idOrData: string;
   /** Lazily split class attribute tokens (null = not computed / invalidated). */
   declare classes: readonly string[] | null;
   /**
@@ -145,12 +153,38 @@ export class NodeImpl {
     this.flags = 0;
     this.tag = 0;
     this.name = "";
-    this.ns = null;
-    this.prefix = null;
+    this.namespace = noNamespace;
     this.attrs = null;
-    this.data = "";
-    this.id = "";
+    this.idOrData = "";
     this.classes = null;
     this.cache = null;
+  }
+
+  setNamespace(ns: string | null, prefix: string | null): void {
+    if (prefix !== null) this.namespace = { ns, prefix };
+    else if (ns === HTML_NS) this.namespace = htmlNamespace;
+    else if (ns === SVG_NS) this.namespace = svgNamespace;
+    else if (ns === null) this.namespace = noNamespace;
+    else if (ns === MATHML_NS) this.namespace = mathNamespace;
+    else this.namespace = { ns, prefix };
+  }
+
+  get ns(): string | null {
+    return this.namespace.ns;
+  }
+  get prefix(): string | null {
+    return this.namespace.prefix;
+  }
+  get id(): string {
+    return this.type === ELEMENT_NODE ? this.idOrData : "";
+  }
+  set id(id: string) {
+    this.idOrData = id;
+  }
+  get data(): string {
+    return this.type === ELEMENT_NODE ? "" : this.idOrData;
+  }
+  set data(data: string) {
+    this.idOrData = data;
   }
 }
