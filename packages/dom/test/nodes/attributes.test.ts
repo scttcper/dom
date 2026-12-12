@@ -60,6 +60,25 @@ const tryName = (f: () => unknown) => {
 };
 
 describe("attribute list algorithms — https://dom.spec.whatwg.org/#concept-element-attributes-change", () => {
+  differential("growing a long attribute list keeps order, live Attr identities and mutation records", (w) => {
+    const el = w.document.createElement("li");
+    const attributes = el.attributes;
+    const mo = watch(w, el);
+    el.setAttribute("role", "option");
+    const role = attributes.item(0);
+    const steps = [];
+    for (let i = 1; i <= 18; i++) {
+      el.setAttribute(`data-${i}`, String(i));
+      steps.push([attributes.length, attributes.item(i).name, attributes.item(i + 1)]);
+      if (i === 4 || i === 9 || i === 15) {
+        el.removeAttribute(`data-${i - 1}`);
+        el.setAttributeNS("urn:tag", `t:key${i}`, "x");
+      }
+    }
+    el.setAttribute("role", "menuitem");
+    return [steps, attributes.item(0) === role, role.value, list(el), list(el.cloneNode()), attrRecords(mo)];
+  });
+
   differential("reusing a qualified name respects each element's namespace and its document after adoption", (w) => {
     const d = w.document;
     const html = d.createElement("div");

@@ -467,12 +467,13 @@ export function changeAttribute(el: NodeImpl, a: AttrRecord, value: string): voi
 }
 
 /**
- * New attribute lists are allocated at their exact size. V8 gives a growing array ~16 slots
+ * Small attribute lists are allocated at their exact size. V8 gives a growing array ~16 slots
  * of slack (a one-attribute list cost 184 B instead of 56 B, two attributes 200 B instead of
  * 64 B), and most elements carry 1–4 attributes, so appending copies into a new exact-length
  * array (~7 ns; `concat` was ~48 ns). Every list is created with `new Array(n)` (as cloning
- * does) so all of them share one elements kind and the read loops stay monomorphic. After
- * a removal, allow one push into the vacated space. Long lists (rare) always use push.
+ * does) so all of them share one elements kind and the read loops stay monomorphic. For
+ * larger controls, reserve one slot per copy. A removal also frees one slot for a push.
+ * At 16 attributes switch to push for all further appends.
  */
 function addRecord(el: NodeImpl, a: AttrRecord, flag = prefixFlag(a.localName)): void {
   if (flag !== 0) {
@@ -495,9 +496,23 @@ function addRecord(el: NodeImpl, a: AttrRecord, flag = prefixFlag(a.localName)):
     attrs.push(a);
     return;
   }
+  if (n >= 6) return growAttributeList(el, attrs, a);
   const next: AttrRecord[] = new Array(n + 1);
   for (let i = 0; i < n; i++) next[i] = attrs[i];
   next[n] = a;
+  el.attrs = next;
+}
+
+// Leave small lists exact-sized, including buttons toggling optional attributes.
+// Populate the extra slot before pop so it cannot read through Array.prototype.
+function growAttributeList(el: NodeImpl, attrs: AttrRecord[], a: AttrRecord): void {
+  const n = attrs.length;
+  const next: AttrRecord[] = new Array(n + 2);
+  for (let i = 0; i < n; i++) next[i] = attrs[i];
+  next[n] = a;
+  next[n + 1] = a;
+  next.pop();
+  el.flags |= F_ATTR_SPARE;
   el.attrs = next;
 }
 
