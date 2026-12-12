@@ -656,6 +656,41 @@ on clicks, typing and rerenders. Filter options were 2.2% slower in this sample.
 The performance evidence supports fewer copies and more stable feedback, with
 no consistent end-to-end speedup.
 
+**Repeated queries and form lookups** (Node 26.15.0, compared with 9004f726).
+`react/text-queries` took 0.359 → 0.172 ms per 30 queries across 200 rows.
+All nine alternating process pairs improved (150 warmups, 330 measured iterations
+per process, median of process medians). Allocation was 23.8 → 24.6 KiB per batch.
+The first query walks the tree. The second nonempty string query of the same kind
+on an unchanged container saves the raw candidates. Callbacks keep the live walk.
+
+The second call costs extra. In a separate 200-row fixture with a paragraph,
+label, input and button per row, append and remove a marker before each burst to
+invalidate the snapshot. Two text queries took 38 → 45 µs, three took 59 → 56 µs
+and ten took 187 → 126 µs. Ten test-ID queries took 90 → 29 µs. The crossover
+depends on the tree and the strings.
+
+On a 200-input form React probes two property names longer than any control ID
+or name. The initial scan records the longest name so the second probe can skip
+building a map. Invalidating the snapshot and reading both properties took
+8.42 → 4.34 µs and 19.4 → 4.5 kB per pair (three processes, nine batches of 700
+after four warmup batches). The control array keeps its shape across lookups.
+The first switch to a large form still caused a Maglev bailout during warmup.
+The lookup reached TurboFan and stayed optimized across the mixed rounds in all
+three runs.
+
+For a single ESM click on a mounted button, using the same direct-action
+measurement above, bypassing pointer parsing and sharing the dispatch functions
+reduced allocations from 18.1 to 17.4 kB. Session setup allocated about 130 B
+less in both formats. Whole React interaction timings moved less than query
+timings in nine alternating pairs.
+
+| React workload | Warmup / measured | KiB per iteration | Median ms | Faster pairs |
+| --- | ---: | ---: | ---: | ---: |
+| `edit-labelled-fields` | 150 / 330 | 430.1 → 426.8 | 0.522 → 0.506 | 7/9 |
+| `validate-named-fields` | 150 / 330 | 126.7 → 126.1 | 0.116 → 0.115 | 5/9 |
+| `click-remove` | 50 / 110 | 867.4 → 862.2 | 1.020 → 1.024 | 2/9 |
+| `fill-10-submit` | 32 / 65 | 3,924 → 3,962 | 5.445 → 5.407 | 7/9 |
+
 **Accessible names and label queries** (2026-12-11). Inspector allocation sampling with
 collected objects included showed two costs on repeated queries. Clearing the visited set
 after each accessible name replaced its backing store. A short reusable list now handles

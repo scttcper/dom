@@ -802,6 +802,21 @@ describe("labels — https://html.spec.whatwg.org/#dom-lfe-labels", () => {
 // namedControl), and the index is kept across attribute changes that are not names. Whatever
 // edits come between two lookups, each lookup has to return what a scan of the controls returns.
 describe("named lookups in a large form, against a scan — https://html.spec.whatwg.org/#dom-form-nameditem", () => {
+  test("a partial scan or a rename cannot hide a longer field name", () => {
+    document.body!.innerHTML = '<form id="f">' + '<input name="x">'.repeat(40) + '<input id="last"></form>';
+    const fields = $("f").elements;
+    expect(fields.namedItem("x")).toHaveLength(40);
+    expect(fields.namedItem("last")).toBe($("last"));
+    const last = $("last");
+    last.name = "city";
+    expect(fields.namedItem("longer-than-any-field")).toBeNull();
+    expect(fields.namedItem("another-missing-name")).toBeNull();
+    last.name = "shipping-address";
+    expect(fields.namedItem("shipping-address")).toBe(last);
+    last.id = "shipping-address-street";
+    expect(fields.namedItem("shipping-address-street")).toBe(last);
+  });
+
   function mulberry32(seed: number): (n: number) => number {
     let a = seed >>> 0;
     return (n) => {
