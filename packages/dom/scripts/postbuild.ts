@@ -3,14 +3,14 @@
 //
 //   - dist/bridge/: `@ctrl/dom` and `@ctrl/dom/internal` resolve to these, which return the running
 //     environment's DOM instance (or load dist/dom/ when none is running).
-//   - `.d.cts` mirrors for dual-format exports whose declarations tsdown emitted as `.d.ts` only.
+//   - Declaration entry points for dual-format exports.
 //   - `@ctrl/dom/*` self-imports (ES bundles) and self-requires (CommonJS bundles) in dist/
 //     rewritten to relative paths.
 //   - The DOM chunk's registerDomNamespace argument rewritten from rolldown's getter namespace to a
 //     plain object.
 
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { dirname, join, relative, sep } from "node:path";
+import { basename, dirname, join, relative, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 
 const pkgDir = join(import.meta.dirname, "..");
@@ -173,7 +173,15 @@ const exportsMap = JSON.parse(readFileSync(join(pkgDir, "package.json"), "utf8")
 for (const value of Object.values(exportsMap)) {
   const dts = value?.import?.types;
   const cts = value?.require?.types;
-  if (typeof dts === "string" && typeof cts === "string" && dts.endsWith(".d.ts")) ensureCtsDeclaration(dts);
+  if (!dts || !cts) continue;
+  // DOM and ARIA emit .d.cts only. Re-exporting those from ESM gives both
+  // formats the same unique symbols and classes, even under node16 resolution.
+  if (!existsSync(join(pkgDir, dts))) {
+    const target = basename(cts, ".d.cts");
+    writeFileSync(join(pkgDir, dts), `export * from "./${target}.cjs";\n`);
+  } else {
+    ensureCtsDeclaration(dts);
+  }
 }
 
 relativizeSelfReferences(exportsMap);

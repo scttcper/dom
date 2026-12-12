@@ -55,6 +55,11 @@ The build emits small ESM wrappers with static exports so both formats share con
 caches within a module registry. React and jest-dom setup files retain native framework imports.
 User-event keeps its ESM build to avoid a V8 bailout when switching from clicks to typing.
 
+DOM and ARIA emit one declaration graph in `.d.cts` files. Their ESM `.d.ts` entry points
+re-export that graph so TypeScript sees the same classes and unique symbols through both
+`import` and `require`. The direction matters because Node16 resolution permits ESM to
+reference CommonJS declarations.
+
 `pnpm test:pack` validates all three packages with `publint --strict` and
 `@arethetypeswrong/cli`, then `pnpm deploy`s the `tests/pack` workspace to a temporary directory
 outside the repository, so its smoke suite sees only packed files: the README setups (Vitest plugin

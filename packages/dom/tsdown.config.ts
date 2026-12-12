@@ -118,6 +118,7 @@ export default defineConfig([
       "dom/index": "src/index.ts",
       "dom/internal": "src/internal.ts",
     },
+    outExtensions: () => ({ dts: ".cjs" }),
     dts: { generator: "tsrs", tsconfig: buildTsconfig },
   },
   await minified({
@@ -125,8 +126,6 @@ export default defineConfig([
       "aria/index": "src/aria/index.ts",
       "aria/internal": "src/aria/internal.ts",
     },
-    // Start with .d.ts so postbuild can mirror the declaration graph to .d.cts.
-    outExtensions: () => ({ dts: ".js" }),
     format: "cjs",
     plugins: sharedImplementation,
   }),
