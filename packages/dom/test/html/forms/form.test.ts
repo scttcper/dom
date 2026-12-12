@@ -707,6 +707,26 @@ describe("labels — https://html.spec.whatwg.org/#dom-lfe-labels", () => {
     expect(labels[0]).toBe($("l2"));
   });
 
+  test("removing the first of several labels or same-id controls preserves tree order", () => {
+    document.body!.innerHTML =
+      '<label for="x">a</label><label for="x">b</label><label for="x">c</label>' +
+      '<input id="x"><input id="x"><input id="x">';
+    const [a, b, c] = document.querySelectorAll("label");
+    const [first, second, third] = document.querySelectorAll("input");
+    const labels = $("x").labels;
+    expect([...labels]).toEqual([a, b, c]);
+    a.remove();
+    expect([...labels]).toEqual([b, c]);
+    first.remove();
+    expect($("x")).toBe(second);
+    expect([...labels]).toEqual([]);
+    expect([...$("x").labels]).toEqual([b, c]);
+    second.remove();
+    b.remove();
+    expect($("x")).toBe(third);
+    expect([...$("x").labels]).toEqual([c]);
+  });
+
   test("hidden inputs have no labels; for= pointing at a non-labelable element gives no control", () => {
     document.body!.innerHTML = "<label id=l for=d></label><div id=d></div><input type=hidden id=h>";
     expect($("h").labels).toBeNull();

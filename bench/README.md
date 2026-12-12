@@ -592,9 +592,18 @@ missed the event factory problem.
   by family and reading coordinates only on mouse and pointer events took these
   ten megamorphic loads to zero. The main function went from 1,462 to 845 bytecode
   bytes, excluding helpers. It reached TurboFan and stayed optimized through the
-  switch. In the final 150 rounds the only library bailout was in the document
-  ID index on `new Map`. Some earlier runs also had invalidations when GC cleared
-  weak references.
+  switch.
+- In three paired runs of those 150 rounds, the first document ID index rebuild
+  after warmup deoptimized `indexedDescendantById` on the inlined `new Map` in
+  all three baseline runs (7141340e). Moving the rebuild out of the lookup kept
+  both the selector and the event factory optimized in all three reruns. Other
+  functions still saw occasional bailouts and invalidations during GC.
+- The ID and label indexes resolve duplicates in tree order on read. On removal
+  they can fill the gap with the last entry and pop it. With three labels for
+  input `f`, changing the first label's `htmlFor` to `g` and back to `f` used
+  about 65 B per pair of writes, down from 119 B. Each of three processes per
+  build measured `getHeapStatistics().total_allocated_bytes` over seven sets of
+  30,000 pairs after three warmup sets and reported the median.
 - The behavior plugin lookup still has a generic call and the returned default
   action has polymorphic feedback. Both depend on event type. The native constructor
   and modifier metadata now share one event table lookup. The window constructor

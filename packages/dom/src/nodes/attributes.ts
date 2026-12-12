@@ -49,9 +49,30 @@ import {
   $version,
 } from "../keys.ts";
 import { T } from "./tags.ts";
+import { nextElementInTree, shadowRootImpl } from "./traverse.ts";
 
 /** Connected elements keyed by an attribute value. Allocate a list only when a key is shared. */
 export type ElementIndex = Map<string, NodeImpl | NodeImpl[]>;
+
+// Index connected descendants, including shadow trees. During insertion a
+// lookup can run before a later sibling connects and indexes itself.
+export function indexConnectedElements(root: NodeImpl, map: ElementIndex, key: "id" | "for"): number {
+  let count = 0;
+  for (let n = nextElementInTree(root, root); n !== null; n = nextElementInTree(n, root)) {
+    if ((n.flags & F_CONNECTED) !== 0) {
+      count++;
+      if (key === "id") {
+        if (n.id !== "") addToElementIndex(map, n.id, n);
+      } else if (n.tag === T.label) {
+        const value = attr(n, "for");
+        if (value !== null) addToElementIndex(map, value, n);
+      }
+    }
+    const shadow = shadowRootImpl(n);
+    if (shadow !== null) count += indexConnectedElements(shadow, map, key);
+  }
+  return count;
+}
 
 export function addToElementIndex(index: ElementIndex, key: string, el: NodeImpl): void {
   const entry = index.get(key);
@@ -65,7 +86,11 @@ export function removeFromElementIndex(index: ElementIndex, key: string, el: Nod
   if (entry === el) index.delete(key);
   else if (Array.isArray(entry)) {
     const i = entry.indexOf(el);
-    if (i !== -1) entry.splice(i, 1);
+    if (i === -1) return;
+    // Both consumers resolve tree order on lookup. Swap out the removed
+    // entry without shifting the tail or allocating a splice result.
+    entry[i] = entry[entry.length - 1];
+    entry.pop();
     if (entry.length === 1) index.set(key, entry[0]);
   }
 }
