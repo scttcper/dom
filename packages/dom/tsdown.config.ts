@@ -37,6 +37,37 @@ const sharedImplementation: UserConfig["plugins"] = [
   baseConfig.plugins,
   {
     name: "shared-implementation",
+    // Rolldown ends private CommonJS chunks with a getter per binding.
+    // These helpers never reassign functions. Keep live getters for variables
+    // that can change and leave public entry points alone.
+    renderChunk(code, chunk) {
+      if (chunk.isEntry) return;
+      const stable = new Set<string>();
+      const getter =
+        /^Object\.defineProperty\(exports, "(\w+)", \{\s+enumerable: true,\s+get: function \(\) \{\s+return ([\w$]+);\s+\}\s+\}\);$/;
+      let result = "";
+      let offset = 0;
+      for (const node of this.parse(code).body) {
+        if (node.type === "FunctionDeclaration" && node.id) stable.add(node.id.name);
+        if (node.type === "VariableDeclaration" && node.kind === "const") {
+          for (const { id } of node.declarations) {
+            if (id.type === "Identifier") stable.add(id.name);
+            if (id.type === "ObjectPattern") {
+              for (const p of id.properties) {
+                if (p.type === "Property" && p.value.type === "Identifier") stable.add(p.value.name);
+              }
+            }
+          }
+        }
+        if (node.type !== "ExpressionStatement") continue;
+        const match = getter.exec(code.slice(node.start, node.end));
+        if (match && stable.has(match[2])) {
+          result += code.slice(offset, node.start) + `exports["${match[1]}"] = ${match[2]};`;
+          offset = node.end;
+        }
+      }
+      if (offset) return result + code.slice(offset);
+    },
     generateBundle(_, bundle) {
       for (const chunk of Object.values(bundle)) {
         if (chunk.type !== "chunk" || !chunk.isEntry || !chunk.exports.length) continue;
@@ -161,11 +192,6 @@ export default defineConfig([
       "testing-library/agent": "src/testing-library/agent.ts",
     },
     dts: false,
-    copy: ["jest-dom", "testing-library"].map((sub) => ({
-      from: `types/${sub}`,
-      to: `dist/${sub}`,
-      rename: "types",
-    })),
     format: "cjs",
     plugins: sharedImplementation,
   }),
@@ -174,7 +200,6 @@ export default defineConfig([
     entry: { "user-event/index": "src/user-event/index.ts" },
     format: ["esm", "cjs"],
     dts: false,
-    copy: [{ from: "types/user-event", to: "dist/user-event", rename: "types" }],
     outputOptions: {
       exports: "named",
       // Direct actions share names with the instance methods. Preserve both when

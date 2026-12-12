@@ -10,7 +10,7 @@
 //     plain object.
 
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { basename, dirname, join, relative, sep } from "node:path";
+import { basename, join, relative, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 
 const pkgDir = join(import.meta.dirname, "..");
@@ -25,23 +25,25 @@ const LOADS_THE_DOM = new Set(["vitest-environment", "register"]);
 const NAMESPACE_CALL_RE = /registerDomNamespace\(\/\* @__PURE__ \*\/ [\w$]+\(\{([^{}]*)\}\)\)/g;
 const NAMESPACE_ENTRY_RE = /^([\w$]+):\(\)=>([\w$]+)$/;
 
-/** Mirror a `.d.ts` declaration graph to `.d.cts` with `.cjs` relative imports for node16 CJS. */
-function ensureCtsDeclaration(dtsRel: string): void {
-  const ctsPath = join(pkgDir, dtsRel.replace(/\.d\.ts$/, ".d.cts"));
-  if (existsSync(ctsPath)) return;
-  const dtsPath = join(pkgDir, dtsRel);
-  const src = readFileSync(dtsPath, "utf8");
-  const deps: string[] = [];
-  const rewritten = src.replace(RELATIVE_DTS_IMPORT_RE, (_m, quote: string, spec: string) => {
-    const depDts = relative(pkgDir, join(dirname(dtsPath), `${spec}.d.ts`)).replaceAll("\\", "/");
-    if (existsSync(join(pkgDir, depDts))) {
-      deps.push(depDts);
-      return `${quote}${spec}.cjs${quote}`;
+/** The hand-written types are flat directories. Keep one copy of each
+ * declaration and let each public ESM entry re-export its .d.cts counterpart.
+ * Jest and Vitest augment their hosts, so keep their native imports too. */
+function writeDeclarations(): void {
+  for (const sub of ["testing-library", "jest-dom", "user-event"]) {
+    const src = join(pkgDir, "types", sub);
+    const out = join(distDir, sub, "types");
+    mkdirSync(out, { recursive: true });
+    for (const file of readdirSync(src)) {
+      if (!file.endsWith(".d.ts")) continue;
+      const types = readFileSync(join(src, file), "utf8").replace(RELATIVE_DTS_IMPORT_RE, "$1$2.cjs$1");
+      if (sub === "jest-dom" && !file.startsWith("matchers")) {
+        writeFileSync(join(out, file), types);
+        // The Jest setup references jest.d.ts directly. Bun has no package entry.
+        if (file === "jest.d.ts" || file === "bun.d.ts") continue;
+      }
+      writeFileSync(join(out, file.replace(/\.d\.ts$/, ".d.cts")), types);
     }
-    return `${quote}${spec}.js${quote}`;
-  });
-  writeFileSync(ctsPath, rewritten);
-  for (const dep of deps) ensureCtsDeclaration(dep);
+  }
 }
 
 /** Generate the `.` and `./internal` bridges that share the running environment's DOM instance. */
@@ -168,20 +170,18 @@ function relativizeSelfReferences(exportsMap: Record<string, any>): void {
 // Before writeBridges, whose import of dist/dom/ then evaluates the rewritten chunk.
 plainDomNamespace();
 await writeBridges();
+writeDeclarations();
 
 const exportsMap = JSON.parse(readFileSync(join(pkgDir, "package.json"), "utf8")).exports as Record<string, any>;
-for (const value of Object.values(exportsMap)) {
+for (const [subpath, value] of Object.entries(exportsMap)) {
   const dts = value?.import?.types;
   const cts = value?.require?.types;
   if (!dts || !cts) continue;
-  // DOM and ARIA emit .d.cts only. Re-exporting those from ESM gives both
-  // formats the same unique symbols and classes, even under node16 resolution.
-  if (!existsSync(join(pkgDir, dts))) {
-    const target = basename(cts, ".d.cts");
-    writeFileSync(join(pkgDir, dts), `export * from "./${target}.cjs";\n`);
-  } else {
-    ensureCtsDeclaration(dts);
-  }
+  if (existsSync(join(pkgDir, dts))) continue;
+  // A single graph preserves unique symbols and class identity across formats.
+  const target = `./${basename(cts, ".d.cts")}.cjs`;
+  const extra = subpath === "./user-event" ? `export { userEvent as default } from "${target}";\n` : "";
+  writeFileSync(join(pkgDir, dts), `export * from "${target}";\n${extra}`);
 }
 
 relativizeSelfReferences(exportsMap);
