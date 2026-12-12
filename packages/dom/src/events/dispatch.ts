@@ -68,6 +68,7 @@ import {
   LISTENER_PASSIVE,
   LISTENER_REMOVED,
   firstListener,
+  mayHaveCaptureListener,
   idForType,
   listenerSeqLimit,
   listenerAborted,
@@ -529,6 +530,9 @@ export function dispatchWithState(
             headsWritten++;
             onlyHeadOffset = o;
             onlyHead = head;
+            // Save the head for bubbling even when capture has no work. Legacy
+            // events still need innerInvoke's "found" check for the alias.
+            if (legacy === null && !mayHaveCaptureListener(slots!, head)) continue;
           } else if (legacy === null) {
             continue;
           }
