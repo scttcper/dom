@@ -568,6 +568,69 @@ Remaining loops:
 - Unmatched `.a ~ .b`, `:has()` and descendant selectors rescan siblings, subtrees or ancestors
   per candidate, as browser query paths do.
 
+**Mixed React interactions and V8** (2026-12-11, Node 26.15.0, React 19.3.1).
+The isolated runs used the built `ctrl-dom-full` stack, 40 warmups and 75 verified
+iterations each. They covered click removal, form submission, labelled edits, styled
+rerenders, keyed lists, optional props, filter options, text and role queries, and
+mount/unmount churn. No library function repeatedly bailed out after warmup. In a
+longer churn check (100 warmups, 400 iterations), the benchmark's forced collections
+coincided with 13 invalidations for cleared weak references. Without `--expose-gc`
+there were none in that run.
+
+To expose transitions across tests, run `click-remove`, `fill-10-submit`,
+`edit-labelled-fields` and `pointer-release` in one environment, first 85 iterations
+of each and then 150 rounds alternating the four, setting up and closing each fixture.
+Use `--trace-opt --trace-deopt-verbose --log-ic --log-deopt` on the build. Inspect
+call feedback separately with `%DebugPrint` and match slots to `--print-bytecode`.
+A megamorphic feedback slot can hit the stub cache. Counting logged misses alone
+missed the event factory problem.
+
+- The first keyboard event after clicks deoptimized `createNativeEvent`. Six named
+  loads shared feedback across init dictionaries (`view`, `detail`, `which`,
+  `isComposing`, `modifierHyper`, `modifierSuper`). Four more in `setLayoutMembers`
+  read coordinates even for keyboard and input events. Splitting the dictionaries
+  by family and reading coordinates only on mouse and pointer events took these
+  ten megamorphic loads to zero. The main function went from 1,462 to 845 bytecode
+  bytes, excluding helpers. It reached TurboFan and stayed optimized through the
+  switch. In the final 150 rounds the only library bailout was in the document
+  ID index on `new Map`. Some earlier runs also had invalidations when GC cleared
+  weak references.
+- The behavior plugin lookup still has a generic call and the returned default
+  action has polymorphic feedback. Both depend on event type. The native constructor
+  and modifier metadata now share one event table lookup. The window constructor
+  and target's `dispatchEvent` are still read live so tests can override them.
+- `%HaveSameMap` and `%HasFastProperties` showed one fast shape per tag for the
+  ten mounted rows, buttons and spans. React cleanup moved the wrappers to dictionary
+  mode, while their internal records stayed fast. The 100 keyed inputs, their records
+  and keyed props each shared one fast shape within their group. Miss counts for
+  `target.dispatchEvent` varied widely across identical runs.
+- Inspector allocation sampling (4 KiB interval, including collected objects,
+  30 warmups and 45 complete cycles) pointed to event construction, React's `act`
+  wrapper and attribute copies. Event listeners can retain events. Dispatch now
+  shares its wrapper and skips the no-op callback for suppressed defaults. Each
+  dispatch still gets a distinct event and React still owns the flush.
+
+The attribute list now remembers two freed slots. Toggling `disabled` and
+`aria-busy` on 1,000 buttons previously copied 500 lists on every rerender.
+Reserving two slots on initial growth also reduced allocation on ten-attribute
+options, but slowed construction on smaller lists. New lists keep the prior
+growth policy.
+
+Seven alternating pairs of fresh workers against the build immediately before
+this investigation. React used 25 warmups and 55 measured iterations, DOM used
+35 and 110. These allocation estimates cover the timed portion only.
+
+| Workload | KiB per iteration | Median ms | Faster pairs |
+| --- | ---: | ---: | ---: |
+| `dom/attr-toggle` | 91 → 48 | 0.060 → 0.059 | 4/7 |
+| `react/optional-props` | 1,848 → 1,805 | 2.039 → 1.964 | 2/7 |
+| `react/filter-options` | 901 → 899 | 0.955 → 0.976 | 2/7 |
+
+The allocation reduction repeated across runs. Timings varied in both directions
+on clicks, typing and rerenders. Filter options were 2.2% slower in this sample.
+The performance evidence supports fewer copies and more stable feedback, with
+no consistent end-to-end speedup.
+
 **Accessible names and label queries** (2026-12-11). Inspector allocation sampling with
 collected objects included showed two costs on repeated queries. Clearing the visited set
 after each accessible name replaced its backing store. A short reusable list now handles

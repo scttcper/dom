@@ -1,4 +1,4 @@
-// Runs after `tsdown` (package.json `build`), once all four builds in tsdown.config.ts have written
+// Runs after `tsdown` (package.json `build`), once all builds in tsdown.config.ts have written
 // dist/: the steps below read across them.
 //
 //   - dist/bridge/: `@ctrl/dom` and `@ctrl/dom/internal` resolve to these, which return the running

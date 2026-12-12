@@ -8,7 +8,13 @@ import { ariaAttr, F_ARIA_ATTRS, firstElementChild, nextElementInTree, type Node
 import { isLabelable } from "@ctrl/dom/aria/internal";
 import { getConfig } from "../config.ts";
 import { checkContainerType, implOf, NO_OPTIONS } from "../helpers.ts";
-import { getLabelContentImpl, getLabelsImpl, LabelContext, labelledFormControl } from "../label-helpers.ts";
+import {
+  getLabelContentImpl,
+  getLabelsImpl,
+  LabelContext,
+  type LabelEntry,
+  labelledFormControl,
+} from "../label-helpers.ts";
 import { makeNormalizer, resolveNormalizer, textMatcher, type Matcher, type NormalizerFn } from "../matches.ts";
 import {
   makeFindQuery,
@@ -92,7 +98,7 @@ function collectLabelled(
   labelledElement: NodeImpl,
   labelledBy: string | null,
   selector: string,
-  match: (textToMatch: string | null, node: any) => boolean,
+  match: ReturnType<typeof textMatcher>,
   labelledElements: any[],
 ): void {
   if (!labelledBy) {
@@ -113,18 +119,24 @@ function collectLabelled(
     if (match(`${content || ""}`, labelledElement.node)) labelledElements.push(labelledElement.node);
     return;
   }
-  const labelList = getLabelsImpl(ctx, labelledElement, selector);
-  for (const label of labelList) {
-    if (!label.formControl) continue;
-    const formControl = label.formControl.node;
-    if (match(label.content, formControl)) labelledElements.push(formControl);
+  matchLabels(getLabelsImpl(ctx, labelledElement, selector), labelledElement.node, match, labelledElements);
+}
+
+function matchLabels(
+  labels: LabelEntry[],
+  node: NodeImpl["node"],
+  match: ReturnType<typeof textMatcher>,
+  labelledElements: any[],
+): void {
+  const labelsValue: string[] = [];
+  for (let i = 0; i < labels.length; i++) {
+    const { content, formControl } = labels[i];
+    if (formControl && match(content, formControl.node)) labelledElements.push(formControl.node);
+    if (content) labelsValue.push(content);
   }
-  const labelsValue = labelList.filter((label) => Boolean(label.content)).map((label) => label.content as string);
-  const node = labelledElement.node;
   if (match(labelsValue.join(" "), node)) {
     labelledElements.push(node);
   }
-  // A callback capturing these locals allocates a closure context even on the single-label path.
   if (labelsValue.length < 2) return;
   for (let index = 0; index < labelsValue.length; index++) {
     if (match(labelsValue[index], node)) labelledElements.push(node);

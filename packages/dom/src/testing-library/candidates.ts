@@ -11,7 +11,7 @@
 // https://w3c.github.io/accname/#mapping_additional_nd_name).
 
 import { ELEMENT_NODE, attr, isInclusiveAncestor, nextInTree, type NodeImpl } from "@ctrl/dom/internal";
-import { computeAccessibleNameImpl, isInaccessibleImpl, tlRole, tlRoleMatches } from "@ctrl/dom/aria/internal";
+import { computeAccessibleNameImpl, isInaccessibleImpl, tlRole, tlRoleMatcher } from "@ctrl/dom/aria/internal";
 import {
   describeElement,
   hiddenReason,
@@ -104,11 +104,12 @@ export function roleCandidates(container: any, q: RoleCandidateQuery): string {
   const root = implOf(container);
   const out: Candidate[] = [];
   const name = q.name as Matcher | undefined;
+  const matchesRole = tlRoleMatcher(q.role, q.queryFallbacks);
   for (let el = root.first; el !== null; el = nextInTree(el, root)) {
     if (el.type !== ELEMENT_NODE) continue;
     const inaccessible = isInaccessibleImpl(el);
     const role = tlRole(el);
-    if (tlRoleMatches(el, q.role, q.queryFallbacks)) {
+    if (matchesRole(el)) {
       const elName = nameOf(el);
       const nameRank = name === undefined ? 0 : closeness(elName, el.node, name, identity);
       const stateOk = q.matchesState(el);

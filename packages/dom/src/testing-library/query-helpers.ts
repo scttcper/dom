@@ -237,3 +237,15 @@ export function buildQueries(
     findBy,
   ];
 }
+
+/** Built-in queries whose missing and multiple-match errors use the same description. */
+export function buildSimpleQueries(queryAllBy: AnyQuery, describe: (value: unknown) => string): AnyQuery[] {
+  const queries = buildQueries(
+    queryAllBy,
+    (_, value) => `Found multiple elements ${describe(value)}`,
+    (_, value) => `Unable to find an element ${describe(value)}`,
+  );
+  // The public buildQueries API returns only the five derived queries.
+  queries.push(wrapAllByQueryWithSuggestion(queryAllBy, queryAllBy.name, "queryAll"));
+  return queries;
+}
