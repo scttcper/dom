@@ -33,6 +33,36 @@ test("ESM and CommonJS retain the public user-event action names", () => {
   }
 });
 
+test("direct user-event actions preserve the async wrapper and shared input state", async () => {
+  const { configure, getConfig } = await import("@ctrl/dom/testing-library");
+  const { asyncWrapper } = getConfig();
+  const require = createRequire(import.meta.url);
+  const button = document.body.appendChild(document.createElement("button"));
+  const shifts: boolean[] = [];
+  button.addEventListener("click", (event) => shifts.push(event.shiftKey));
+  let calls = 0;
+  try {
+    configure({
+      asyncWrapper: async (fn) => {
+        calls++;
+        return fn();
+      },
+    });
+    for (const api of [userEvent, require("@ctrl/dom/user-event").userEvent]) {
+      const keyboardState = await api.keyboard("{Shift>}", { delay: null });
+      const options = { delay: null, keyboardState };
+      await api.click(button, options);
+      assert.equal(await api.keyboard("{/Shift}", options), keyboardState);
+      await api.click(button, options);
+    }
+    assert.deepEqual(shifts, [true, false, true, false]);
+    assert.equal(calls, 8);
+  } finally {
+    configure({ asyncWrapper });
+    button.remove();
+  }
+});
+
 test("import and require share Testing Library configuration, ARIA and matchers", async () => {
   const require = createRequire(import.meta.url);
   const esm = await import("@ctrl/dom/testing-library");
