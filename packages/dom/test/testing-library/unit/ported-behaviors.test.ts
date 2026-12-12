@@ -78,6 +78,43 @@ describe("ByRole API — https://testing-library.com/docs/queries/byrole/#api", 
   });
 });
 
+test("repeated queries use current text, test IDs, tree order and normalization", () => {
+  const root = document.createElement("section");
+  root.innerHTML = '<i data-testid=" A "> A </i><i data-testid="A">A</i><script>A</script>';
+  const q = within(root);
+  const first = root.firstElementChild!;
+  const second = first.nextElementSibling!;
+  for (let i = 0; i < 3; i++) {
+    expect(q.queryAllByText("A")).toEqual([first, second]);
+    expect(q.queryAllByTestId("A")).toEqual([first, second]);
+  }
+  expect(q.getByText(" A ", { trim: false })).toBe(first);
+  expect(q.getByTestId(" A ", { trim: false })).toBe(first);
+  expect(q.queryAllByText("a", { exact: false })).toEqual([first, second]);
+  expect(q.queryAllByText("A", { ignore: false })).toHaveLength(3);
+  expect(q.getByText("A", { normalizer: (s: string) => s })).toBe(second);
+  first.firstChild!.nodeValue = "B";
+  expect(q.getByText("B")).toBe(first);
+  expect(q.getByText("A")).toBe(second);
+  first.setAttribute("data-testid", "B");
+  expect(q.getByTestId("B")).toBe(first);
+  expect(q.getByTestId("A")).toBe(second);
+  first.remove();
+  expect(q.queryByText("B")).toBeNull();
+  expect(q.queryByTestId("B")).toBeNull();
+});
+
+test("repeated text queries still read button input values on every call", () => {
+  const root = document.createElement("section");
+  root.innerHTML = '<input type="submit">';
+  const input = root.firstElementChild!;
+  let count = 0;
+  Object.defineProperty(input, "value", { get: () => String(++count) });
+  const q = within(root);
+  for (let i = 1; i <= 4; i++) expect(q.getByText(String(i))).toBe(input);
+  expect(count).toBe(4);
+});
+
 test("a wrapping label calls the matcher twice but returns its control once", () => {
   const container = document.createElement("div");
   container.innerHTML = "<label>City<input /></label>";

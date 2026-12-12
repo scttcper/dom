@@ -65,6 +65,7 @@ function queryAllByLabelText(
   const match = textMatcher(exact, text, matchNormalizer);
   const root = implOf(container);
   const ctx = new LabelContext(root, true);
+  const matchOnce = selector === "*" && !normalizer && (typeof text === "string" || typeof text === "number");
   const labelledElements: any[] = [];
 
   // `queryAllByAttribute('aria-label', container, …)` in the same walk: its elements are found
@@ -79,7 +80,8 @@ function queryAllByLabelText(
     }
     // `getRealLabels(element).length || element.hasAttribute('aria-labelledby')`
     // Only labelable elements have labels (the label map's keys): the rest skip the lookup.
-    if (labelledBy !== null || isLabelable(n)) collectLabelled(ctx, n, labelledBy, selector, match, labelledElements);
+    if (labelledBy !== null || isLabelable(n))
+      collectLabelled(ctx, n, labelledBy, selector, match, labelledElements, matchOnce);
   }
 
   if (ariaLabelled !== null) {
@@ -100,6 +102,7 @@ function collectLabelled(
   selector: string,
   match: ReturnType<typeof textMatcher>,
   labelledElements: any[],
+  matchOnce: boolean,
 ): void {
   if (!labelledBy) {
     const labels = ctx.labelsOf(labelledElement);
@@ -107,12 +110,13 @@ function collectLabelled(
     if (labels.length === 1) {
       const label = labels[0];
       const content = getLabelContentImpl(label);
+      // With a built-in string matcher, skip the descendant search on a miss.
+      // Otherwise both matcher calls are observable even for the same control.
+      if (matchOnce && !match(content, labelledElement.node)) return;
       const control = labelledFormControl(label, selector);
-      // A wrapping label usually points to this very control. Keep both
-      // matcher calls observable but avoid a duplicate result and a Set.
-      const matched = control && match(content, control.node);
+      const matched = control && (matchOnce || match(content, control.node));
       if (matched) labelledElements.push(control.node);
-      if (match(content, labelledElement.node) && !(matched && control === labelledElement)) {
+      if ((matchOnce || match(content, labelledElement.node)) && !(matched && control === labelledElement)) {
         labelledElements.push(labelledElement.node);
       }
       return;
