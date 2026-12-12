@@ -73,8 +73,8 @@ export type UserEvent = {
 
 export type Instance = UserEventApi & {
   config: Config
-  dispatchEvent: OmitThisParameter<typeof dispatchEvent>
-  dispatchUIEvent: OmitThisParameter<typeof dispatchUIEvent>
+  dispatchEvent: typeof dispatchEvent
+  dispatchUIEvent: typeof dispatchUIEvent
   system: System
   levelRefs: LevelRefs
 }
@@ -206,6 +206,9 @@ const $system = Symbol('system')
  * interact.
  */
 const instanceProto: object = Object.create(userEventApi, {
+  // Only called as instance methods. Share the call targets across sessions.
+  dispatchEvent: {value: dispatchEvent, writable: true},
+  dispatchUIEvent: {value: dispatchUIEvent, writable: true},
   system: {
     get(this: {[$system]: System | undefined}): System {
       return (this[$system] ??= new System())
@@ -222,8 +225,6 @@ function createSession(config: Config, system?: System): Instance {
     [$system]: System | undefined
   }
   instance.config = config
-  instance.dispatchEvent = dispatchEvent.bind(instance)
-  instance.dispatchUIEvent = dispatchUIEvent.bind(instance)
   instance[$system] = system
   instance.levelRefs = {call: 0, trigger: 0}
 
