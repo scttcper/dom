@@ -927,6 +927,49 @@ describe("addEventListener() on a chain past the index threshold — https://dom
     expect(calls).toEqual([...odd.map((i) => `${i}@1`), ...even.map((i) => `${i}@3`)]);
   });
 
+  test("capture listeners behind a bubble listener survive indexing and removal of a once listener", () => {
+    const parent = document.createElement("div");
+    const child = parent.appendChild(document.createElement("span"));
+    const calls: string[] = [];
+    parent.addEventListener("ping", () => calls.push("bubble"));
+    parent.addEventListener("ping", () => calls.push("once"), { capture: true, once: true });
+    parent.addEventListener("ping", () => calls.push("capture"), true);
+    for (const callback of recorders(calls, "bubble", LONG)) parent.addEventListener("ping", callback);
+    expect(indexedTypes(parent)).toEqual([typeIdOf("ping")]);
+    child.dispatchEvent(new Event("ping"));
+    child.dispatchEvent(new Event("ping"));
+    expect(calls).toEqual(["once", "capture", "capture"]);
+  });
+
+  test.each([1, 3, LONG])("a chain of %i bubble listeners gains and loses capture listeners during dispatch", (n) => {
+    const root = document.createElement("div");
+    const parent = root.appendChild(document.createElement("div"));
+    const child = parent.appendChild(document.createElement("span"));
+    const calls: string[] = [];
+    for (const callback of recorders(calls, "bubble", n)) parent.addEventListener("ping", callback);
+    const bubbles = labels("bubble", range(0, n));
+    const capture = () => {
+      parent.addEventListener("ping", () => calls.push("capture"), { capture: true, once: true });
+    };
+    // The ancestor adds a listener before parent capture, the target adds one after it.
+    root.addEventListener("ping", capture, { capture: true, once: true });
+    child.addEventListener(
+      "ping",
+      () => {
+        calls.push("target");
+        capture();
+      },
+      { once: true },
+    );
+    const event = new Event("ping", { bubbles: true });
+    child.dispatchEvent(event);
+    expect(calls.splice(0)).toEqual(["capture", "target", ...bubbles]);
+    child.dispatchEvent(event);
+    expect(calls.splice(0)).toEqual(["capture", ...bubbles]);
+    child.dispatchEvent(event);
+    expect(calls).toEqual(bubbles);
+  });
+
   // Adding a second type replaces a one-type target's slot array, and the fifth switches it to the
   // indexed layout: the chain's index moves to the new array, and is dropped from it.
   test.each([

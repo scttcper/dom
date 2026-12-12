@@ -581,6 +581,89 @@ describe("tables — https://html.spec.whatwg.org/#the-table-element", () => {
     expect(() => t.insertRow(10)).toThrow(expect.objectContaining({ name: "IndexSizeError" }));
   });
 
+  test("row positions stay live across moves, detachment and adoption", () => {
+    const table = document.createElement("table");
+    table.createTHead().insertRow();
+    const first = table.createTBody();
+    const second = table.createTBody();
+    const rows = Array.from({ length: 48 }, () => first.insertRow());
+    const all = table.rows;
+    const section = first.rows;
+    for (const i of [...rows.keys(), ...Array.from(rows.keys()).reverse(), 31, 9, 45, 45]) {
+      expect(rows[i].rowIndex).toBe(i + 1);
+      expect(rows[i].sectionRowIndex).toBe(i);
+    }
+    second.append(rows[2]);
+    expect(rows[2].rowIndex).toBe(48);
+    expect(rows[2].sectionRowIndex).toBe(0);
+    expect(table.rows).toBe(all);
+    expect(first.rows).toBe(section);
+    expect(section.item(2)).toBe(rows[3]);
+    expect(all.item(3)).toBe(rows[3]);
+    table.prepend(rows[2]);
+    expect(rows[2].rowIndex).toBe(1);
+    expect(rows[2].sectionRowIndex).toBe(1);
+    rows[2].remove();
+    expect(rows[2].rowIndex).toBe(-1);
+    expect(rows[2].sectionRowIndex).toBe(-1);
+    const other = document.implementation.createHTMLDocument();
+    other.body.append(table);
+    first.prepend(rows[2]);
+    expect(rows[2].rowIndex).toBe(1);
+    expect(section.item(0)).toBe(rows[2]);
+    expect(all.item(1)).toBe(rows[2]);
+  });
+
+  test("append and delete respect table order, empty sections and non-row children", () => {
+    const table = document.createElement("table");
+    const foot = document.createElement("tfoot");
+    const head = document.createElement("thead");
+    const body = document.createElement("tbody");
+    table.append(foot, document.createElement("tbody"), body, head);
+    body.append("text", document.createElementNS("urn:other", "tr"));
+    const middle = table.insertRow();
+    expect(middle.parentNode).toBe(body);
+    const first = head.insertRow();
+    const last = foot.insertRow();
+    foot.append(document.createComment("end"), document.createElementNS("urn:other", "tr"));
+    const appended = table.insertRow(-1);
+    expect(appended.parentNode).toBe(foot);
+    table.deleteRow(-1);
+    expect(appended.parentNode).toBeNull();
+    table.deleteRow(0);
+    expect(first.parentNode).toBeNull();
+    const direct = document.createElement("tr");
+    table.append(direct);
+    foot.deleteRow(-1);
+    expect(last.parentNode).toBeNull();
+    expect(table.insertRow().parentNode).toBe(table);
+    table.deleteRow(0);
+    expect(middle.parentNode).toBeNull();
+    table.deleteRow(1);
+    expect(table.rows.item(0)).toBe(direct);
+    table.deleteRow(-1);
+    table.deleteRow(-1);
+    expect(() => table.deleteRow(0)).toThrow(expect.objectContaining({ name: "IndexSizeError" }));
+    expect(() => body.deleteRow(0)).toThrow(expect.objectContaining({ name: "IndexSizeError" }));
+    expect(table.insertRow(0).parentNode).toBe(body);
+  });
+
+  test("section and cell insertion at length appends after unrelated siblings", () => {
+    const table = document.createElement("table");
+    const row = table.insertRow();
+    const body = row.parentNode;
+    body.append("tail");
+    const next = body.insertRow(1);
+    expect(body.lastChild).toBe(next);
+    const first = row.insertCell();
+    row.append("tail");
+    const last = row.insertCell(1);
+    expect(row.lastChild).toBe(last);
+    expect(row.insertCell(0).nextSibling).toBe(first);
+    expect(() => row.insertCell(-2)).toThrow(expect.objectContaining({ name: "IndexSizeError" }));
+    expect(() => body.insertRow(3)).toThrow(expect.objectContaining({ name: "IndexSizeError" }));
+  });
+
   test("caption/tHead/tFoot helpers", () => {
     const t = document.createElement("table");
     const cap = t.createCaption();

@@ -29,8 +29,7 @@ export class Attr extends Node {
     const impl = this[$impl];
     impl.name = localName;
     impl.data = value;
-    impl.ns = ns;
-    impl.prefix = prefix;
+    impl.setNamespace(ns, prefix);
     this[$record] = record;
     this[$owner] = owner;
   }

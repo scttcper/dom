@@ -5,14 +5,34 @@
 
 import { evaluateSupportsCondition, supportsDeclaration } from "./supports.ts";
 import { argumentsRequired } from "../webidl-runtime.ts";
-import { serializeIdentifier } from "../selectors/serialize.ts";
+import { firstIdentifierEscape, serializeIdentifierFrom } from "../selectors/serialize.ts";
 import { currentWindowOrNull } from "../window/current.ts";
+import type { Window } from "../window/Window.ts";
 import { docCSS } from "./stylesheets.ts";
+
+// Filter menus repeatedly escape the same option keys on each keystroke. Keep
+// short, changed results for this window only, so closing a test environment
+// releases its keys (including slices of longer strings).
+const escapedKeys = new WeakMap<Window, Map<string, string>>();
 
 /** https://drafts.csswg.org/cssom/#serialize-an-identifier */
 export function escape(ident: string): string {
   if (arguments.length === 0) argumentsRequired("escape", "CSS", 1, 0);
-  return serializeIdentifier(String(ident));
+  const key = String(ident);
+  const first = firstIdentifierEscape(key);
+  if (first === key.length) return key;
+  if (key.length < 2 || key.length > 64) return serializeIdentifierFrom(key, first);
+  const win = currentWindowOrNull();
+  if (win === null) return serializeIdentifierFrom(key, first);
+  let cache = escapedKeys.get(win);
+  const hit = cache?.get(key);
+  if (hit !== undefined) return hit;
+  const result = serializeIdentifierFrom(key, first);
+  if (cache === undefined) escapedKeys.set(win, (cache = new Map()));
+  // Keep the first working set. Clearing and refilling on unique keys creates
+  // more garbage than escaping them directly.
+  if (cache.size < 256) cache.set(key, result);
+  return result;
 }
 
 /** https://drafts.csswg.org/css-conditional-3/#dom-css-supports */

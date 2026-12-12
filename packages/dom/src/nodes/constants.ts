@@ -105,3 +105,7 @@ export const F_STYLE_DIRTY = 1 << 25;
 export const F_HIDDEN_OR_POPOVER = 1 << 26;
 /** Element has a `class` attribute (any namespace); skips class token / attribute scans when unset. */
 export const F_CLASS_ATTR = 1 << 27;
+/** A removal or growth of the attribute array left a slot for the next append. */
+export const F_ATTR_SPARE = 1 << 28;
+/** A materialized ParentNode.children snapshot needs direct child updates. */
+export const F_CHILD_ELEMENTS = 1 << 29;

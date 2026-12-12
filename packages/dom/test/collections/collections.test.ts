@@ -41,6 +41,25 @@ describe("NodeList — https://dom.spec.whatwg.org/#interface-nodelist", () => {
     expect(list[0]).toBeUndefined();
   });
 
+  test("a held childNodes list keeps its own indices across moves and edits before a fixed last child", () => {
+    const root = document.createElement("div");
+    const a = document.createTextNode("a");
+    const b = document.createElement("b");
+    const c = document.createComment("c");
+    const end = document.createElement("footer");
+    root.append(a, b, end);
+    const list = root.childNodes;
+    root.insertBefore(c, end);
+    expect([...list]).toEqual([a, b, c, end]);
+    root.moveBefore(b, end);
+    expect([...list]).toEqual([a, c, b, end]);
+    root.removeChild(b);
+    expect(list.item(2)).toBe(end);
+    expect(Object.keys(list)).toEqual(["0", "1", "2"]);
+    root.moveBefore(end, a);
+    expect([...list]).toEqual([end, a, c]);
+  });
+
   test("iteration: keys/entries are Array.prototype's (WebIDL indexed iterable), forEach, values and @@iterator our fast versions, and it sees live changes", () => {
     const div = document.createElement("div");
     div.append("a", "b");
@@ -139,6 +158,61 @@ describe("NodeList — https://dom.spec.whatwg.org/#interface-nodelist", () => {
 });
 
 describe("HTMLCollection — https://dom.spec.whatwg.org/#interface-htmlcollection", () => {
+  test("children stays live across mixed nodes, a moving iterator and middle edits", () => {
+    const root = document.createElement("div");
+    const children = root.children;
+    expect(children.length).toBe(0);
+    const a = document.createElement("a");
+    const b = document.createElement("b");
+    const c = document.createElement("i");
+    root.append("start", a, document.createComment("gap"), b, "end");
+    const it = children[Symbol.iterator]();
+    expect(it.next().value).toBe(a);
+    a.remove();
+    root.appendChild(c);
+    expect(it.next().value).toBe(c);
+    expect(root.childElementCount).toBe(2);
+    root.insertBefore(a, c);
+    expect([...children]).toEqual([b, a, c]);
+    // Web IDL converts the index before the lookup, and conversion can edit the list.
+    const index = {
+      valueOf() {
+        a.remove();
+        return 1;
+      },
+    };
+    expect(children.item(index as unknown as number)).toBe(c);
+    c.remove();
+    expect(children[0]).toBe(b);
+    expect(children[1]).toBeUndefined();
+    expect(root.childElementCount).toBe(1);
+  });
+
+  test("both children collections follow a fragment splice and bulk replacement", () => {
+    const root = document.createElement("div");
+    const fragment = document.createDocumentFragment();
+    const source = fragment.children;
+    const destination = root.children;
+    const first = document.createElement("i");
+    const last = document.createElement("b");
+    fragment.append(first, "text", last);
+    expect(source.length).toBe(2);
+    expect(destination.length).toBe(0);
+    root.appendChild(fragment);
+    expect(source.length).toBe(0);
+    expect([...destination]).toEqual([first, last]);
+    fragment.append(first);
+    expect(source[0]).toBe(first);
+    expect(destination[0]).toBe(last);
+    root.insertBefore(fragment, last);
+    expect(source[0]).toBeUndefined();
+    expect([...destination]).toEqual([first, last]);
+    root.replaceChildren("text");
+    expect(destination.length).toBe(0);
+    root.innerHTML = "<span></span> <p></p>";
+    expect([...destination].map((el) => el.localName)).toEqual(["span", "p"]);
+  });
+
   test("children / getElementsByTagName are live and support item(), namedItem(), indices and iteration", () => {
     document.body!.innerHTML = '<div id="a"></div><span name="n"></span>';
     const children = document.body!.children;
@@ -194,8 +268,8 @@ describe("HTMLCollection — https://dom.spec.whatwg.org/#interface-htmlcollecti
     expect(div.children[599]).toBe(div.lastElementChild);
   });
 
-  // Tree-only collections are stamped with Document[$treeVersion], the rest with the full document
-  // version: each must still see every change that can alter its members.
+  // Direct children have a parent-local array. Descendant collections use either the tree
+  // or full document version. Each must still see every change that can alter its members.
   test("tree-only collections follow tree changes; attribute- and state-dependent ones also attribute and state changes", () => {
     document.body!.innerHTML =
       '<div id="box"><p class="x"></p><a href="#">l</a><a>no</a></div>' +

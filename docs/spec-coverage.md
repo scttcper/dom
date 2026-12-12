@@ -23,7 +23,7 @@ spec, `wai-aria-1.2` is `aria`), and links without a fragment are ignored. Secti
 | Spec | Implemented | Tested | WPT only | Untested |
 | --- | --: | --: | --: | --: |
 | [HTML Standard](#html-standard) | 803 | 621 | 53 | 129 |
-| [DOM Standard](#dom-standard) | 275 | 247 | 21 | 7 |
+| [DOM Standard](#dom-standard) | 275 | 248 | 20 | 7 |
 | [CSS: cssom](#css-cssom) | 81 | 51 | 18 | 12 |
 | [CSS: geometry](#css-geometry) | 61 | 54 | 3 | 4 |
 | [Web IDL](#web-idl) | 40 | 31 | 1 | 8 |
@@ -41,7 +41,7 @@ spec, `wai-aria-1.2` is `aria`), and links without a fragment are ignored. Secti
 | [CSS: css-cascade](#css-css-cascade) | 15 | 13 | 0 | 2 |
 | [CSS: css-conditional](#css-css-conditional) | 15 | 11 | 1 | 3 |
 | [W3C: html-aam](#w3c-html-aam) | 14 | 8 | 0 | 6 |
-| [Infra Standard](#infra-standard) | 12 | 3 | 0 | 9 |
+| [Infra Standard](#infra-standard) | 12 | 4 | 0 | 8 |
 | [CSS: css-counter-styles](#css-css-counter-styles) | 11 | 2 | 1 | 8 |
 | [W3C: accname](#w3c-accname) | 11 | 7 | 0 | 4 |
 | [CSS: resize-observer](#css-resize-observer) | 10 | 2 | 0 | 8 |
@@ -104,7 +104,7 @@ spec, `wai-aria-1.2` is `aria`), and links without a fragment are ignored. Secti
 | [W3C: webappsec-secure-contexts](#w3c-webappsec-secure-contexts) | 1 | 1 | 0 | 0 |
 | [W3C: webdriver](#w3c-webdriver) | 1 | 0 | 0 | 1 |
 | [WebSockets Standard](#websockets-standard) | 1 | 0 | 0 | 1 |
-| **All** | 1815 | 1257 | 115 | 443 |
+| **All** | 1815 | 1259 | 114 | 442 |
 
 ## Web-platform-tests fixtures
 
@@ -983,7 +983,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 
 ## DOM Standard
 
-<https://dom.spec.whatwg.org/> — 275 sections implemented, 247 tested, 21 by WPT only, 7 untested.
+<https://dom.spec.whatwg.org/> — 275 sections implemented, 248 tested, 20 by WPT only, 7 untested.
 
 | Section | Implemented in | Tests |
 | --- | --- | --- |
@@ -1072,7 +1072,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [dom-customevent-initcustomevent](https://dom.spec.whatwg.org/#dom-customevent-initcustomevent) | `dom/events/events.ts` | `dom/events/event-path.test.ts` |
 | [dom-document-adoptnode](https://dom.spec.whatwg.org/#dom-document-adoptnode) | `dom/nodes/Document.ts` | WPT: `dom/nodes/Document-adoptNode.html`, `shadow-dom/Document-prototype-adoptNode.html` |
 | [dom-document-createelement](https://dom.spec.whatwg.org/#dom-document-createelement) | `dom/nodes/Document.ts` | WPT: `dom/nodes/Document-createElement.html`, `dom/nodes/case.html` |
-| [dom-document-createelementns](https://dom.spec.whatwg.org/#dom-document-createelementns) | `dom/nodes/Document.ts` | WPT: `dom/nodes/DOMImplementation-createDocument.html`, `dom/nodes/Document-createElementNS.html` +1 |
+| [dom-document-createelementns](https://dom.spec.whatwg.org/#dom-document-createelementns) | `dom/nodes/Document.ts` | `dom/html/svg.test.ts`; WPT: `dom/nodes/DOMImplementation-createDocument.html`, `dom/nodes/Document-createElementNS.html` +1 |
 | [dom-document-createevent](https://dom.spec.whatwg.org/#dom-document-createevent) | `dom/events/createEvent.ts`, `dom/nodes/Document.ts` | `dom/events/Event.test.ts`; WPT: `dom/nodes/Document-createEvent.https.html` |
 | [dom-document-createnodeiterator](https://dom.spec.whatwg.org/#dom-document-createnodeiterator) | `dom/nodes/Document.ts` | `dom/traversal/tree-walker.test.ts` |
 | [dom-document-createprocessinginstruction](https://dom.spec.whatwg.org/#dom-document-createprocessinginstruction) | `dom/nodes/Document.ts` | WPT: `dom/nodes/Document-createProcessingInstruction.html` |
@@ -1893,7 +1893,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 
 ## Infra Standard
 
-<https://infra.spec.whatwg.org/> — 12 sections implemented, 3 tested, 0 by WPT only, 9 untested.
+<https://infra.spec.whatwg.org/> — 12 sections implemented, 4 tested, 0 by WPT only, 8 untested.
 
 | Section | Implemented in | Tests |
 | --- | --- | --- |
@@ -1902,7 +1902,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [ascii-uppercase](https://infra.spec.whatwg.org/#ascii-uppercase) | `dom/nodes/Node.ts` | **untested** |
 | [ascii-whitespace](https://infra.spec.whatwg.org/#ascii-whitespace) | `dom/aria/internal.ts`, `dom/jest-dom/matchers/content.ts` | **untested** |
 | [namespaces](https://infra.spec.whatwg.org/#namespaces) | `dom/nodes/constants.ts` | **untested** |
-| [normalize-newlines](https://infra.spec.whatwg.org/#normalize-newlines) | `dom/html/forms/HTMLTextAreaElement.ts`, `dom/html/forms/common.ts` | **untested** |
+| [normalize-newlines](https://infra.spec.whatwg.org/#normalize-newlines) | `dom/html/forms/HTMLTextAreaElement.ts`, `dom/html/forms/common.ts` | `dom/user-event/event/interaction-regressions.test.ts` |
 | [ordered-set](https://infra.spec.whatwg.org/#ordered-set) | `dom/collections/DOMTokenList.ts` | **untested** |
 | [set-replace](https://infra.spec.whatwg.org/#set-replace) | `dom/collections/DOMTokenList.ts` | **untested** |
 | [split-on-ascii-whitespace](https://infra.spec.whatwg.org/#split-on-ascii-whitespace) | `dom/nodes/attributes.ts` | `dom/jest-dom/matcher-shortcuts.test.ts` |

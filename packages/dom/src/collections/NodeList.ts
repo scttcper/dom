@@ -13,8 +13,8 @@
 //    read-only properties would cost a defineProperty per eager update.
 //    - live `childNodes` lists are kept up to date EAGERLY by the mutation algorithms: a
 //      parent whose `childNodes` was materialized carries F_CHILD_LIST, and tree.ts calls
-//      `_appended` / `_popped` / `_rebuild` from link/unlink. Appending is O(1); other changes
-//      rebuild the list (O(children)); batch operations rebuild once. Parents without a
+//      `_appended` / `_popped` / `_syncAfter` from link/unlink. Single changes update only
+//      the affected suffix. Batch operations rebuild once. Parents without a
 //      materialized list pay one flag test per mutation.
 //
 // 2. SUBCLASSES (html agent: `labels`, RadioNodeList) are lazy: they override `_snapshot()`
@@ -128,7 +128,20 @@ export class NodeList {
     delete (list as unknown as Node[])[--list.#length];
   }
 
-  /** @internal Called by tree.ts after any other change to a flagged parent's children. */
+  /**
+   * @internal After one insertion/removal, indices through `previous` are unchanged.
+   * Walk backwards from the known new length to avoid finding the insertion index.
+   */
+  static _syncAfter(list: NodeList, previous: NodeImpl | null): void {
+    const parent = list.#parent!;
+    const n = parent.childCount;
+    if (n < list.#length) delete list[n];
+    let i = n;
+    for (let c = parent.last; c !== null && c !== previous; c = c.prev) list[--i] = c.node;
+    list.#length = n;
+  }
+
+  /** @internal Called by tree.ts after a batch of changes to a flagged parent's children. */
   static _rebuild(list: NodeList): void {
     if (list.#parent !== null) list.#rebuild();
   }

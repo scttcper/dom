@@ -60,9 +60,33 @@ export interface ComputeTextAlternativeOptions {
 const COMPUTE_NAME = 0;
 const COMPUTE_DESCRIPTION = 1;
 
+type Consulted = NodeImpl | AttrRecord;
+
+// Most names visit only a control, a label and its text. Set.clear() allocates a new
+// backing store each time. Reuse a short list and switch to a Set for larger subtrees.
+class ConsultedNodes {
+  private readonly nodes: Consulted[] = [];
+  private large: Set<Consulted> | null = null;
+
+  has(node: Consulted): boolean {
+    return this.large === null ? this.nodes.includes(node) : this.large.has(node);
+  }
+
+  add(node: Consulted): void {
+    if (this.large !== null) this.large.add(node);
+    else if (this.nodes.length < 8) this.nodes.push(node);
+    else this.large = new Set(this.nodes).add(node);
+  }
+
+  clear(): void {
+    while (this.nodes.length) this.nodes.pop();
+    this.large = null;
+  }
+}
+
 /** Per-computation state (one per top-level call). */
 class Ctx {
-  consulted: Set<NodeImpl | AttrRecord>;
+  readonly consulted = new ConsultedNodes();
   compute!: number;
   hidden!: boolean;
   pseudo!: boolean;
@@ -71,7 +95,6 @@ class Ctx {
   /** Set when a dynamic form-control state (value, selectedness) was read: the result must not be cached. */
   usedState!: boolean;
   constructor(compute: number, options: ComputeTextAlternativeOptions | undefined, flavor: Flavor) {
-    this.consulted = new Set();
     this.reset(compute, options, flavor);
   }
 
@@ -667,8 +690,18 @@ function isDefaultOptions(options: ComputeTextAlternativeOptions | undefined): b
  */
 export function directAriaLabelMayMatch(root: NodeImpl, name: string): boolean | null {
   if ((root.flags & F_ARIA_ATTRS) === 0) return null;
-  const label = ariaAttr(root, "aria-label");
-  if (label === null || findAttr(root, "aria-labelledby") !== null) return null;
+  // Check both names in one walk. As in computeTextAlternative, labelledby is
+  // looked up by qualified name, while the label must be in the null namespace.
+  const attrs = root.attrs!;
+  let label: string | null = null;
+  for (let i = 0; i < attrs.length; i++) {
+    const a = attrs[i];
+    const r = a.rare;
+    const key = r === null ? a.localName : r.name;
+    if (key === "aria-labelledby") return null;
+    if (key === "aria-label" && (r === null || r.ns === null)) label = a.value;
+  }
+  if (label === null) return null;
   if (label === name) return true;
   // Flattening only removes characters, so a different label no longer than `name` cannot
   // flatten to it; one that starts with a non-whitespace character is not blank.
@@ -782,17 +815,13 @@ export function computeAccessibleNameImpl(
   const doc = root.doc;
   if (cacheable) {
     const c = root.cache as NodeCache | null;
-    if (c !== null && c.nameVersion === doc[$version] && c.ariaNameStyleVersion === doc[$styleVersion]) return c.name;
+    const cached = c?.forQuery(doc[$version], doc[$styleVersion]).name;
+    if (cached != null) return cached;
   }
   if (defaultOpts) {
     const fast = fastLeafTextName(root, rootRole, knownVisible);
     if (fast !== null) {
-      if (cacheable) {
-        const c = nodeCache(root);
-        c.nameVersion = doc[$version];
-        c.ariaNameStyleVersion = doc[$styleVersion];
-        c.name = fast;
-      }
+      if (cacheable) nodeCache(root).forQuery(doc[$version], doc[$styleVersion]).name = fast;
       return fast;
     }
   }
@@ -805,12 +834,7 @@ export function computeAccessibleNameImpl(
   } finally {
     releaseCtx(ctx);
   }
-  if (cacheable && !usedState) {
-    const c = nodeCache(root);
-    c.nameVersion = doc[$version];
-    c.ariaNameStyleVersion = doc[$styleVersion];
-    c.name = name;
-  }
+  if (cacheable && !usedState) nodeCache(root).forQuery(doc[$version], doc[$styleVersion]).name = name;
   return name;
 }
 

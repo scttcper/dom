@@ -13,7 +13,8 @@ import {
   ariaAttr,
   attr,
   nodeCache,
-  type NodeCache,
+  Q_CHAIN_CHECKED,
+  Q_CHAIN_HIDDEN,
   type NodeImpl,
 } from "@ctrl/dom/internal";
 import type { Element } from "@ctrl/dom";
@@ -32,8 +33,6 @@ export function isSubtreeInaccessibleImpl(impl: NodeImpl): boolean {
   return isDisplayNone(impl);
 }
 
-const CHAIN_HIDDEN = 1;
-
 /**
  * Whether `impl` or any ancestor element (`parentElement` chain) is subtree-inaccessible.
  * Memoized per element, stamped with `Document._version` + `_styleVersion`, so one query
@@ -41,19 +40,14 @@ const CHAIN_HIDDEN = 1;
  * unchanged document are O(1) per element.
  */
 function chainInaccessible(impl: NodeImpl, version: number, styleVersion: number): boolean {
-  const c = impl.cache as NodeCache | null;
-  if (c !== null && c.ariaHiddenVersion === version && c.ariaHiddenStyleVersion === styleVersion) {
-    return (c.ariaHiddenBits & CHAIN_HIDDEN) !== 0;
-  }
+  const cache = nodeCache(impl).forQuery(version, styleVersion);
+  if ((cache.queryFlags & Q_CHAIN_CHECKED) !== 0) return (cache.queryFlags & Q_CHAIN_HIDDEN) !== 0;
   let hidden = isSubtreeInaccessibleImpl(impl);
   if (!hidden) {
     const p = impl.parent;
     if (p !== null && p.type === ELEMENT_NODE) hidden = chainInaccessible(p, version, styleVersion);
   }
-  const cache = c ?? nodeCache(impl);
-  cache.ariaHiddenVersion = version;
-  cache.ariaHiddenStyleVersion = styleVersion;
-  cache.ariaHiddenBits = hidden ? CHAIN_HIDDEN : 0;
+  cache.queryFlags |= hidden ? Q_CHAIN_CHECKED | Q_CHAIN_HIDDEN : Q_CHAIN_CHECKED;
   return hidden;
 }
 

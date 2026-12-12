@@ -18,6 +18,7 @@ import { bool, contentAttr, parseNonNegativeInteger, str, ulong } from "../refle
 import { hasDatalistAncestor, isActuallyDisabled } from "./form-associated.ts";
 import {
   addOptionIndexHost,
+  cachedOptions,
   HTMLOptionsCollection,
   labelsMember,
   listOfOptions,
@@ -54,6 +55,14 @@ import {
 
 function opt(o: NodeImpl): HTMLOptionElement {
   return o.node as HTMLOptionElement;
+}
+
+function countOptions(select: NodeImpl): number {
+  let count = 0;
+  scanOptions(select, () => {
+    count++;
+  });
+  return count;
 }
 
 function firstSelectedOption(select: NodeImpl): NodeImpl | undefined {
@@ -180,11 +189,11 @@ export class HTMLSelectElement extends HTMLElement {
   }
 
   get length(): number {
-    let count = 0;
-    scanOptions(this[$impl], () => {
-      count++;
-    });
-    return count;
+    const root = this[$impl];
+    // The parser and clone paths can append children before the first children-changed step.
+    if (this[$optionsOnly] && this[$optionsCount] === root.childCount && this[$optionsTail] === root.last)
+      return root.childCount;
+    return cachedOptions(root)?.length ?? countOptions(root);
   }
 
   set length(value: number) {

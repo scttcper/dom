@@ -61,39 +61,34 @@ for (let c = 0; c < 128; c++) {
   else ESCAPED_ASCII[c] = "\\" + String.fromCharCode(c);
 }
 
+/** First code unit requiring an escape, or the length for an unchanged identifier. */
+export function firstIdentifierEscape(s: string): number {
+  const first = s.charCodeAt(0);
+  if (first >= 0x30 && first <= 0x39) return 0;
+  if (first === 0x2d) {
+    if (s.length === 1) return 0;
+    const second = s.charCodeAt(1);
+    if (second >= 0x30 && second <= 0x39) return 1;
+  }
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    if (c < 128 && IDENT_SAFE[c] === 0) return i;
+  }
+  return s.length;
+}
+
 /** https://drafts.csswg.org/cssom/#serialize-an-identifier */
 export function serializeIdentifier(s: string): string {
+  return serializeIdentifierFrom(s, firstIdentifierEscape(s));
+}
+
+/** CSS.escape already found the first escape before looking in its cache. */
+export function serializeIdentifierFrom(s: string, first: number): string {
   const len = s.length;
-  if (len === 0) return "";
-  const first = s.charCodeAt(0);
-  // Most identifiers (keys, class names) need no escaping: find the first character that does
-  // and return the string itself when there is none.
-  let out = "";
-  let chunkStart = 0;
-  let start = 0;
-  if (first === 0x2d) {
-    if (len === 1) return "\\-";
-    const second = s.charCodeAt(1);
-    if (second >= 0x30 && second <= 0x39) {
-      out = "-" + ESCAPED_ASCII[second];
-      chunkStart = 2;
-      start = 2;
-    } else {
-      start = 1;
-    }
-  } else if (first >= 0x30 && first <= 0x39) {
-    out = ESCAPED_ASCII[first];
-    chunkStart = 1;
-    start = 1;
-  }
-  if (chunkStart === 0) {
-    for (; start < len; start++) {
-      const c = s.charCodeAt(start);
-      if (c < 128 && IDENT_SAFE[c] === 0) break;
-    }
-    if (start === len) return s;
-  }
-  for (let i = start; i < len; i++) {
+  if (first === len) return s;
+  let out = s.slice(0, first) + ESCAPED_ASCII[s.charCodeAt(first)];
+  let chunkStart = first + 1;
+  for (let i = chunkStart; i < len; i++) {
     const c = s.charCodeAt(i);
     if (c >= 128 || IDENT_SAFE[c] === 1) continue;
     if (i > chunkStart) out += s.slice(chunkStart, i);

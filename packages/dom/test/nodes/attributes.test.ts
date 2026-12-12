@@ -60,6 +60,25 @@ const tryName = (f: () => unknown) => {
 };
 
 describe("attribute list algorithms — https://dom.spec.whatwg.org/#concept-element-attributes-change", () => {
+  differential("growing a long attribute list keeps order, live Attr identities and mutation records", (w) => {
+    const el = w.document.createElement("li");
+    const attributes = el.attributes;
+    const mo = watch(w, el);
+    el.setAttribute("role", "option");
+    const role = attributes.item(0);
+    const steps = [];
+    for (let i = 1; i <= 18; i++) {
+      el.setAttribute(`data-${i}`, String(i));
+      steps.push([attributes.length, attributes.item(i).name, attributes.item(i + 1)]);
+      if (i === 4 || i === 9 || i === 15) {
+        el.removeAttribute(`data-${i - 1}`);
+        el.setAttributeNS("urn:tag", `t:key${i}`, "x");
+      }
+    }
+    el.setAttribute("role", "menuitem");
+    return [steps, attributes.item(0) === role, role.value, list(el), list(el.cloneNode()), attrRecords(mo)];
+  });
+
   differential("reusing a qualified name respects each element's namespace and its document after adoption", (w) => {
     const d = w.document;
     const html = d.createElement("div");
@@ -704,6 +723,30 @@ describe("set an attribute value — https://dom.spec.whatwg.org/#concept-elemen
 });
 
 describe("remove an attribute — https://dom.spec.whatwg.org/#concept-element-attributes-remove", () => {
+  differential("toggling attributes preserves the live map, surviving Attr nodes and mutation order", (w) => {
+    const el = w.document.createElement("button");
+    el.setAttribute("aria-busy", "true");
+    el.setAttributeNS("urn:x", "x:key", "one");
+    el.setAttribute("aria-label", "Save");
+    const map = el.attributes;
+    const busy = map[0];
+    const key = map[1];
+    const label = map[2];
+    const mo = watch(w, el);
+    el.removeAttributeNode(busy);
+    const shifted = [map[0] === key, map[1] === label, map.length];
+    el.setAttribute("aria-busy", "false");
+    el.removeAttributeNS("urn:x", "key");
+    el.setAttributeNodeNS(key);
+    return {
+      shifted,
+      detached: [busy.ownerElement === null, busy.value, map[1] !== busy],
+      live: [el.attributes === map, map[0] === label, map[2] === key, key.ownerElement === el],
+      attributes: list(el),
+      records: attrRecords(mo),
+    };
+  });
+
   differential("removing the first, middle, last and only attribute keeps order, names and records", (w) => {
     const el = w.document.createElement("div");
     const mo = watch(w, el);

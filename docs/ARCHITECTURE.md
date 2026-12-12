@@ -90,10 +90,9 @@ serialization) operate on `NodeImpl`.
 | `flags` | `F_*` bitmask (`constants.ts`: connected, HTML, active hooks, etc.) |
 | `tag` | Integer ID for known HTML tags (`tags.ts`), `0` otherwise |
 | `name` | Local name / doctype name / PI target / attr local name |
-| `ns`, `prefix` | Namespace and prefix |
+| `namespace` | Shared namespace and prefix pair for unprefixed HTML, SVG, MathML and null namespaces. Other pairs belong to their own node. Read via `ns` and `prefix`. |
 | `attrs` | `AttrRecord[]` in attribute order, or `null` |
-| `data` | `CharacterData` data or `Attr` value |
-| `id` | Mirrored `id` attribute (`""` if absent) for the ID index and `#id` selectors |
+| `idOrData` | Elements mirror their `id` for the ID index and selectors. Other nodes use `data` for character data, detached attribute values or a doctype's public ID. The inapplicable getter returns `""`. |
 | `classes` | Cached split class tokens (`null` when invalidated) |
 | `cache` | Per-node `NodeCache` (`nodes/cache.ts`) for ARIA/CSS, or `null` |
 
@@ -114,12 +113,20 @@ Per-node allocation rules:
 - **Lazy wrapper objects:** rarely used fields (`childNodes`, `children`, `shadowRoot`, `style`,
   `classList`, `dataset`, `attributes`, listener storage) are `declare`d and assigned on first use
   rather than initialized to `null` in constructors.
-- **Exact-size small lists:** attribute arrays and fragment child lists are allocated at exact size
-  (`new Array(n)`) to avoid `push` backing-store slack. `AttrRecord` stores `localName`, `value`,
-  and a `rare` slot for namespace/prefix/`Attr` wrapper.
+- **Live child collections:** single edits update the affected suffix of a materialized
+  `childNodes` list. A read of `children` caches its elements on the parent. Tree mutations
+  update that array for appends and removals at either end, and discard it for other edits.
+  A removed element must be released even if the collection is never read again.
+- **Exact-size small lists:** fragment child lists and the first six attributes use exact-size
+  arrays (`new Array(n)`). For larger attribute lists, each copy reserves one additional slot
+  until the list reaches 16 entries and switches to `push`. Removing an attribute compacts the
+  list in place and lets the next append reuse the vacant slot. `AttrRecord` stores `localName`,
+  `value`, and a `rare` slot for namespace/prefix/`Attr` wrapper.
 - **Compact event listeners (`events/listeners.ts`):** targets with one event type store the
   listener list head directly; 2–4 types use a small array of pairs; larger targets index a single
-  array by process-wide event type ID.
+  array by process-wide event type ID. Long lists also index callbacks by phase and count
+  capture listeners. Dispatch can skip an empty capture pass while keeping the list head
+  for bubbling. A single bubble listener needs no index for the same shortcut.
 - **React-tracked form controls (`html/forms/control-state.ts`, `window/shared-accessors.ts`):**
   React defines own `value`/`checked` accessors on mounted `<input>`/`<textarea>` elements and a
   dev-mode `key` getter on props. Form control state is consolidated into a single `ControlState`

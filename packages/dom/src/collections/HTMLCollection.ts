@@ -2,13 +2,14 @@
 //
 // OWNER: dom-core.
 //
-// Live collection over a root and a filter. The matching elements are computed lazily into a
-// snapshot array stamped with the root's node document and `Document._version` (bumped by every
-// mutation), so repeated reads between mutations are O(1) and mutations themselves pay nothing.
-// A collection whose members depend only on the tree and tag names (children,
-// getElementsByTagName, select.options, table.rows, ...) is `structural`: stamped with
-// `Document[$treeVersion]` instead, so attribute and form state changes (setting a class or
-// `selected` on each member while iterating it) do not make every read rebuild it.
+// Live collection over a root and a filter. ParentNode.children keeps a local array after
+// the first read. tree.ts updates it for appends and removals at either end, and drops it
+// for other edits. Unrelated mutations leave it alone.
+//
+// Descendant collections store their snapshots in the document, stamped with its version.
+// Collections depending only on tree structure and tag names (getElementsByTagName,
+// select.options, table.rows, ...) use `Document[$treeVersion]` so setting a class or
+// `selected` on each member while iterating does not make every read rebuild the list.
 //
 // Indexed access (`coll[0]`) is Proxy-free: accessor properties on HTMLCollection.prototype
 // (collections/indexed.ts). Named access (`coll.foo`) needs a Proxy, which costs every property
@@ -28,29 +29,29 @@
 // `_snapshot()`.
 
 import { cachedSnapshot, storeSnapshot } from "../nodes/derived.ts";
-import { ELEMENT_NODE, HTML_NS } from "../nodes/constants.ts";
+import { ELEMENT_NODE, F_CHILD_ELEMENTS, HTML_NS } from "../nodes/constants.ts";
 import type { Element } from "../nodes/Element.ts";
 import type { NodeImpl } from "../nodes/NodeImpl.ts";
 import { attr } from "../nodes/attributes.ts";
 import { nextElementInTree } from "../nodes/traverse.ts";
 import { ensureIndexGetters, indexGetterTable, isArrayIndex, type IndexGetterTable } from "./indexed.ts";
 import { CollectionIterator, defineCollectionIterator, iterableTarget } from "./iterator.ts";
-import { $coll, $impl, $items, $treeVersion, $version } from "../keys.ts";
+import { $children, $coll, $impl, $items, $treeVersion, $version } from "../keys.ts";
 
 export type ElementFilter = (el: NodeImpl) => boolean;
 
 /** @internal Monomorphic state record of an HTMLCollection. */
 export class CollectionState {
   declare root: NodeImpl;
-  /** true: only element children of root; false: descendants matching `filter`. */
-  declare childrenOnly: boolean;
+  /** ParentNode.children: null until read. Undefined for descendant collections. */
+  declare children: Element[] | null | undefined;
   declare filter: ElementFilter | null;
   /** Members depend only on the tree and tag names: stamped with Document[$treeVersion]. */
   declare structural: boolean;
 
   constructor(root: NodeImpl, childrenOnly: boolean, filter: ElementFilter | null, structural: boolean) {
     this.root = root;
-    this.childrenOnly = childrenOnly;
+    this.children = childrenOnly ? null : undefined;
     this.filter = filter;
     this.structural = structural;
   }
@@ -101,10 +102,6 @@ export class HTMLCollection {
   _collect(out: Element[]): void {
     const s = this[$coll];
     const root = s.root;
-    if (s.childrenOnly) {
-      for (let c = root.first; c !== null; c = c.next) if (c.type === ELEMENT_NODE) out.push(c.node as Element);
-      return;
-    }
     const filter = s.filter;
     if (filter === null) {
       for (let n = nextElementInTree(root, root); n !== null; n = nextElementInTree(n, root))
@@ -119,13 +116,19 @@ export class HTMLCollection {
   /** @internal Current members (shared array: do not mutate). */
   _snapshot(): Element[] {
     const s = this[$coll];
-    const doc = s.root.doc;
-    const version = s.structural ? doc[$treeVersion] : doc[$version];
-    const cached = cachedSnapshot<Element>(doc, s, version);
-    if (cached !== undefined) return cached;
-    const items: Element[] = [];
-    this._collect(items);
-    storeSnapshot(doc, s, version, items);
+    let children = s.children;
+    if (children !== undefined) {
+      if (children === null) {
+        children = [];
+        for (let c = s.root.first; c !== null; c = c.next)
+          if (c.type === ELEMENT_NODE) children.push(c.node as Element);
+        s.children = children;
+        s.root.flags |= F_CHILD_ELEMENTS;
+      }
+      if (children.length > table!.count) ensureIndexGetters(table!, children.length);
+      return children;
+    }
+    const items = descendantMembers(this);
     if (items.length > table!.count) ensureIndexGetters(table!, items.length);
     return items;
   }
@@ -138,8 +141,8 @@ export class HTMLCollection {
 
   /** https://dom.spec.whatwg.org/#dom-htmlcollection-item */
   item(index: number): Element | null {
-    const items = this._snapshot();
     const i = Number(index) >>> 0;
+    const items = this._snapshot();
     return i < items.length ? items[i] : null;
   }
 
@@ -173,6 +176,40 @@ export class HTMLCollection {
 
   [index: number]: Element;
   declare [Symbol.iterator]: () => ArrayIterator<Element>;
+}
+
+/** Read a descendant collection internally without installing a prototype accessor
+ * for every index (e.g. a lone rowIndex read on a large table). */
+export function descendantMembers(collection: HTMLCollection): Element[] {
+  const s = collection[$coll];
+  const doc = s.root.doc;
+  const version = s.structural ? doc[$treeVersion] : doc[$version];
+  const cached = cachedSnapshot<Element>(doc, s, version);
+  if (cached !== undefined) return cached;
+  const items: Element[] = [];
+  collection._collect(items);
+  storeSnapshot(doc, s, version, items);
+  return items;
+}
+
+/** Release obsolete members immediately, even if the collection is never read again. */
+export function dropChildElements(parent: NodeImpl): void {
+  parent.node[$children]![$coll].children = null;
+  parent.flags &= ~F_CHILD_ELEMENTS;
+}
+
+export function childElementInserted(parent: NodeImpl, node: NodeImpl, child: NodeImpl | null): void {
+  if (node.type !== ELEMENT_NODE) return;
+  if (child === null) parent.node[$children]![$coll].children!.push(node.node as Element);
+  else dropChildElements(parent);
+}
+
+export function childElementRemoved(parent: NodeImpl, node: NodeImpl): void {
+  if (node.type !== ELEMENT_NODE) return;
+  const items = parent.node[$children]![$coll].children!;
+  if (items[items.length - 1] === node.node) items.pop();
+  else if (items[0] === node.node) items.shift();
+  else dropChildElements(parent);
 }
 
 /** @@iterator (collections/iterator.ts): items come from the snapshot, not the index accessors. */

@@ -9,7 +9,8 @@ import type { Document } from "../../nodes/Document.ts";
 import type { Element } from "../../nodes/Element.ts";
 import type { NodeImpl } from "../../nodes/NodeImpl.ts";
 import { F_ATTR_HOOK, F_CHILDREN_HOOK, TEXT_NODE, CDATA_SECTION_NODE, SVG_NS, HTML_NS } from "../../nodes/constants.ts";
-import { mayChangeOptions, scanOptions } from "./collections.ts";
+import { indexInSnapshot } from "../collection.ts";
+import { cachedOptions, mayChangeOptions, scanOptions } from "./collections.ts";
 import { T } from "../../nodes/tags.ts";
 import { nextInTree, nextSkippingChildren } from "../../nodes/traverse.ts";
 import { bool, contentAttr, str } from "../reflect.ts";
@@ -42,6 +43,11 @@ export function optionSelect(option: NodeImpl): NodeImpl | null {
     }
   }
   return null;
+}
+
+// Isolate the visitor so a hit on the options snapshot needs no closure context.
+function scanOptionIndex(select: NodeImpl, target: NodeImpl): number {
+  return scanOptions(select, (option, index) => (option === target ? index : undefined)) ?? 0;
 }
 
 export class HTMLOptionElement extends HTMLElement {
@@ -138,9 +144,12 @@ export class HTMLOptionElement extends HTMLElement {
 
   /** https://html.spec.whatwg.org/#dom-option-index */
   get index(): number {
-    const select = optionSelect(this[$impl]);
+    const option = this[$impl];
+    const select = optionSelect(option);
     if (select === null) return 0;
-    return scanOptions(select, (option, index) => (option === this[$impl] ? index : undefined)) ?? 0;
+    const items = cachedOptions(select);
+    if (items !== undefined) return Math.max(0, indexInSnapshot(items, option));
+    return scanOptionIndex(select, option);
   }
 
   /** https://html.spec.whatwg.org/#dom-option-form */

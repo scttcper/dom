@@ -137,6 +137,20 @@ describe("2B LabelledBy [step2B] — https://w3c.github.io/accname/#comp_labelle
   test("oracle: a node referenced twice contributes once (visited nodes are not revisited)", () => {
     expectName(`<span id="a">Alpha</span><button data-test aria-labelledby="a a">x</button>`, "Alpha");
   });
+
+  test("a long reference list remembers both early and late visits across repeated queries", () => {
+    const ids = Array.from({ length: 16 }, (_, i) => `item${i}`);
+    const labels = ids.map((id) => `<span id="${id}">${id}</span>`).join("");
+    const name = ids.join(" ");
+    const result = both(`${labels}<button data-test aria-labelledby="${name} item0 item15"></button>`, (api, doc) => {
+      const button = testNode(doc);
+      const first = api.name(button);
+      button.setAttribute("aria-labelledby", "item15 item0");
+      return [first, api.name(button)];
+    });
+    const expected = [name, "item15 item0"];
+    expect(result).toEqual({ "ctrl-dom": expected, upstream: expected });
+  });
 });
 
 describe("2C Embedded Control [step2E in dom-accessibility-api] — https://w3c.github.io/accname/#comp_embedded_control", () => {

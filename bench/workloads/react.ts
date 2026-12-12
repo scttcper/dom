@@ -569,6 +569,246 @@ const tabRadioGroups: Workload = {
   },
 };
 
+const stackTrace: Workload = {
+  id: "react/stack-trace",
+  title: "Mount a stack trace with 200 frames, source locations and SVG icons",
+  kind: "react",
+  iterations: 15,
+  warmup: 5,
+  setup({ React, rtl, document }) {
+    const h = React.createElement;
+    const frames = Array.from({ length: 200 }, (_, i) => ({
+      id: `frame-${i}`,
+      fn: `render${i}`,
+      file: `app/view${i % 10}.tsx`,
+      line: i + 1,
+    }));
+    function Trace() {
+      return h(
+        "ol",
+        { "aria-label": "Stack trace" },
+        frames.map(({ id, fn, file, line }) =>
+          h(
+            "li",
+            { key: id, id },
+            h(
+              "button",
+              { type: "button", "aria-expanded": false },
+              h("svg", { "aria-hidden": true, viewBox: "0 0 16 16" }, h("path", { d: "M6 3l5 5-5 5" })),
+              h("code", null, fn),
+              h("span", null, file, ":", line),
+            ),
+          ),
+        ),
+      );
+    }
+    return {
+      run() {
+        return rtl.render(h(Trace));
+      },
+      verify(view: any) {
+        const list = view.container.firstChild;
+        eq(list.children.length, frames.length, "frame count");
+        const frame = document.getElementById("frame-199");
+        eq(frame, list.lastChild, "frame ID");
+        eq(frame.textContent, "render199app/view9.tsx:200", "source location");
+        const path = frame.querySelector("path");
+        eq(path.namespaceURI, "http://www.w3.org/2000/svg", "icon namespace");
+        eq(path.parentNode.getAttribute("viewBox"), "0 0 16 16", "SVG attribute case");
+      },
+      afterEach() {
+        rtl.cleanup();
+      },
+    };
+  },
+};
+
+const filterOptions: Workload = {
+  id: "react/filter-options",
+  title: "Mount a listbox with 200 keyed filter options",
+  kind: "react",
+  iterations: 25,
+  warmup: 8,
+  setup({ React, rtl, window }) {
+    const h = React.createElement;
+    const keys = Array.from({ length: 200 }, (_, i) => `project:tag.${i}`);
+    function FilterOptions() {
+      return h(
+        "ul",
+        { role: "listbox", "aria-label": "Filter by" },
+        keys.map((key, i) =>
+          h(
+            "li",
+            {
+              key: window.CSS.escape(key),
+              id: `filter-${i}`,
+              role: "option",
+              className: "option",
+              tabIndex: i === 0 ? 0 : -1,
+              "data-key": key,
+              "data-group": "project",
+              "aria-selected": i === 0,
+              "aria-disabled": false,
+              "aria-posinset": i + 1,
+              "aria-setsize": keys.length,
+            },
+            key,
+          ),
+        ),
+      );
+    }
+    return {
+      run() {
+        return rtl.render(h(FilterOptions));
+      },
+      verify(view: any) {
+        const options = view.container.firstChild.children;
+        eq(options.length, keys.length, "options");
+        eq(options[0].getAttribute("aria-selected"), "true", "selected option");
+        const last = options[keys.length - 1];
+        eq(last.getAttribute("aria-posinset"), "200", "last position");
+        eq(last.getAttribute("data-key"), keys.at(-1), "last key");
+        eq(last.textContent, keys.at(-1), "last label");
+      },
+      afterEach() {
+        rtl.cleanup();
+      },
+    };
+  },
+};
+
+const articleLinks: Workload = {
+  id: "react/article-links",
+  title: "Render an article and mark external links in a layout effect",
+  kind: "react",
+  iterations: 12,
+  warmup: 3,
+  setup({ React, rtl, window }) {
+    const html = Array.from(
+      { length: 250 },
+      (_, i) =>
+        `<p>See <a href="/guide/${i}">Section ${i}</a> or <a href="https://example.org/${i}">reference ${i}</a>.</p>`,
+    ).join("");
+    function Article() {
+      const ref = React.useRef<HTMLElement>(null);
+      React.useLayoutEffect(() => {
+        for (const link of ref.current!.querySelectorAll<HTMLAnchorElement>("a[href]")) {
+          if (link.origin !== window.location.origin) {
+            link.target = "_blank";
+            link.rel = "noopener noreferrer";
+          }
+        }
+      }, []);
+      return React.createElement("article", { ref, dangerouslySetInnerHTML: { __html: html } });
+    }
+    return {
+      run() {
+        return rtl.render(React.createElement(Article));
+      },
+      verify(view: any) {
+        const links = view.container.querySelectorAll("a");
+        eq(links.length, 500, "links");
+        for (let i = 0; i < links.length; i++) {
+          eq(links[i].target, i % 2 ? "_blank" : "", "link target");
+          eq(links[i].rel, i % 2 ? "noopener noreferrer" : "", "link relation");
+        }
+      },
+      afterEach() {
+        rtl.cleanup();
+      },
+    };
+  },
+};
+
+const gridIndices: Workload = {
+  id: "react/grid-indices",
+  title: "Sort a 500-row React table and read table and section positions",
+  kind: "react",
+  iterations: 14,
+  warmup: 4,
+  setup({ React, rtl }) {
+    const h = React.createElement;
+    const rows = Array.from({ length: 500 }, (_, i) =>
+      h("tr", { key: i }, h("th", { scope: "row" }, "User " + i), h("td", null, i)),
+    );
+    const header = h("thead", null, h("tr", null, h("th", null, "User"), h("th", null, "Score")));
+    const footer = h("tfoot", null, h("tr", null, h("td", { colSpan: 2 }, "Summary")));
+    const descending = rows.toReversed();
+    const table = (desc: boolean) => h("table", null, header, h("tbody", null, desc ? descending : rows), footer);
+    let desc = false;
+    const view = rtl.render(table(desc));
+    const body = view.container.querySelector("tbody");
+    const positions = new Int32Array(rows.length * 2);
+    return {
+      run() {
+        desc = !desc;
+        view.rerender(table(desc));
+        const items = body.children;
+        for (let i = 0; i < items.length; i++) {
+          const row = items[i];
+          positions[i * 2] = row.rowIndex;
+          positions[i * 2 + 1] = row.sectionRowIndex;
+        }
+      },
+      verify() {
+        eq(body.children.length, rows.length, "rows");
+        eq(body.children[0].cells[0].textContent, desc ? "User " + (rows.length - 1) : "User 0", "first row");
+        for (let i = 0; i < rows.length; i++) {
+          eq(positions[i * 2], i + 1, "table position");
+          eq(positions[i * 2 + 1], i, "section position");
+        }
+      },
+      close() {
+        rtl.cleanup();
+      },
+    };
+  },
+};
+
+const groupedPicker: Workload = {
+  id: "react/grouped-picker",
+  title: "Change selection in a grouped React picker and read option positions",
+  kind: "react",
+  iterations: 20,
+  warmup: 5,
+  setup({ React, rtl }) {
+    const h = React.createElement;
+    const groups = Array.from({ length: 12 }, (_, g) =>
+      h(
+        "optgroup",
+        { key: g, label: "Team " + g },
+        Array.from({ length: 50 }, (_, j) => {
+          const i = g * 50 + j;
+          return h("option", { key: i, value: String(i) }, "Project " + i);
+        }),
+      ),
+    );
+    const onChange = () => {};
+    const picker = (index: number) => h("select", { value: String(index), onChange }, groups);
+    let index = 0;
+    const view = rtl.render(picker(index));
+    const select = view.container.querySelector("select");
+    const options = select.options;
+    const positions = new Int32Array(600);
+    return {
+      run() {
+        index = (index + 137) % positions.length;
+        view.rerender(picker(index));
+        for (let i = 0; i < select.length; i++) positions[i] = options[i].index;
+      },
+      verify() {
+        eq(select.length, 600, "length");
+        eq(select.selectedIndex, index, "selection");
+        eq(select.value, String(index), "value");
+        for (let i = 0; i < positions.length; i++) eq(positions[i], i, "option index");
+      },
+      close() {
+        rtl.cleanup();
+      },
+    };
+  },
+};
+
 const chooseProject: Workload = {
   id: "react/select-project",
   title: "Render a 250-option project picker and change the selection",
@@ -625,6 +865,92 @@ const chooseProject: Workload = {
 };
 
 const listSize = 1000;
+
+const listPage: Workload = {
+  id: "react/list-page",
+  title: "Toggle 100 rows before a fixed footer with a live childNodes list",
+  kind: "react",
+  iterations: 24,
+  warmup: 6,
+  setup({ React, rtl }) {
+    const h = React.createElement;
+    const rows = Array.from({ length: listSize + 100 }, (_, i) => h("li", { key: i }, `Row ${i}`));
+    const footer = h("li", { key: "footer" }, "Load more");
+    const page = (count: number) => h("ul", null, ...rows.slice(0, count), footer);
+    let count = listSize;
+    const view = rtl.render(page(count));
+    const list = view.container.firstChild.childNodes;
+    const end = list[count];
+    return {
+      run() {
+        count = count === listSize ? listSize + 100 : listSize;
+        view.rerender(page(count));
+      },
+      verify() {
+        eq(list.length, count + 1, "row count including footer");
+        eq(list[count], end, "footer identity");
+        eq(list[count - 1].textContent, `Row ${count - 1}`, "last row");
+      },
+      close() {
+        rtl.cleanup();
+      },
+    };
+  },
+};
+
+// React counterpart of dom/attr-toggle. Keep every button mounted across rerenders.
+const optionalProps: Workload = {
+  id: "react/optional-props",
+  title: "Toggle disabled and aria-busy on 1,000 keyed buttons",
+  kind: "react",
+  iterations: 30,
+  warmup: 10,
+  setup({ React, rtl }) {
+    const h = React.createElement;
+    const rows = (parity: number) =>
+      h(
+        "div",
+        null,
+        Array.from({ length: listSize }, (_, i) => {
+          const busy = i % 2 === parity;
+          return h(
+            "button",
+            {
+              key: i,
+              type: "button",
+              className: "action",
+              "aria-label": "Save",
+              disabled: busy,
+              "aria-busy": busy ? "true" : undefined,
+            },
+            "Save",
+          );
+        }),
+      );
+    let parity = 0;
+    const view = rtl.render(rows(parity));
+    const buttons = [...view.container.querySelectorAll("button")];
+    return {
+      run() {
+        parity = 1 - parity;
+        view.rerender(rows(parity));
+      },
+      verify() {
+        eq(buttons.length, listSize, "button count");
+        for (let i = 0; i < buttons.length; i++) {
+          const el = buttons[i];
+          const busy = i % 2 === parity;
+          eq(el.disabled, busy, "disabled");
+          eq(el.getAttribute("aria-busy"), busy ? "true" : null, "aria-busy");
+          check(el.isConnected, "original button still connected");
+        }
+      },
+      close() {
+        rtl.cleanup();
+      },
+    };
+  },
+};
 
 const keyedList: Workload = {
   id: "react/keyed-list-1000",
@@ -1180,6 +1506,8 @@ export const reactWorkloads: Workload[] = [
   bigFormWorkload(100),
   styledFormWorkload(),
   keyedList,
+  listPage,
+  optionalProps,
   clickRemove,
   pointerRelease,
   dragTextSelection,
@@ -1187,6 +1515,11 @@ export const reactWorkloads: Workload[] = [
   validateNamedFields,
   tabRadioGroups,
   chooseProject,
+  articleLinks,
+  stackTrace,
+  filterOptions,
+  gridIndices,
+  groupedPicker,
   textQueries,
   iconButtonQueries,
   iconTextButtonQueries,

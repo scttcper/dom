@@ -230,7 +230,7 @@ function createHtmlByTag(doc: Document, localName: string, tag: number): Element
   }
 }
 
-setElementClassLookup(elementClassFor);
+setElementClassLookup(elementClassFor, svgElements);
 setHtmlTagFactory(createHtmlByTag);
 
 // --- interface queries for the custom element constructor steps -----------------------------

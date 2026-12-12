@@ -23,9 +23,14 @@ export type HtmlTagFactory = (doc: Document, localName: string, tag: number) => 
 
 let lookup: ((localName: string, ns: string | null) => ElementConstructor) | null = null;
 let htmlFactory: HtmlTagFactory | null = null;
+export let svgElementClasses: ReadonlyMap<string, ElementConstructor>;
 
-export function setElementClassLookup(fn: (localName: string, ns: string | null) => ElementConstructor): void {
+export function setElementClassLookup(
+  fn: (localName: string, ns: string | null) => ElementConstructor,
+  svg: ReadonlyMap<string, ElementConstructor>,
+): void {
   lookup = fn;
+  svgElementClasses = svg;
 }
 
 export function setHtmlTagFactory(fn: HtmlTagFactory): void {

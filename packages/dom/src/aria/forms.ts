@@ -58,7 +58,7 @@ export function selectedOptions(select: NodeImpl): NodeImpl[] {
  * `element.labels` as jsdom computes it: null for non-labelable elements, otherwise the label
  * elements (tree order, same tree) whose labeled control is the element (@ctrl/dom's labelsFor).
  */
-export function labelsOf(impl: NodeImpl): NodeImpl[] | null {
+export function labelsOf(impl: NodeImpl): readonly NodeImpl[] | null {
   return isLabelable(impl) ? labelsFor(impl) : null;
 }
 

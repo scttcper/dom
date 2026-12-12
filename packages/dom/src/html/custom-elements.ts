@@ -667,7 +667,7 @@ function createElementSync(
       if (r.doc !== doc) throw new DOMException("The result must be in the same document", "NotSupportedError");
       if (r.name !== localName) throw new DOMException("The result must have the same localName", "NotSupportedError");
       // 6.1.11–6.1.12.
-      r.prefix = prefix;
+      if (r.prefix !== prefix) r.setNamespace(r.ns, prefix);
       return r;
     } catch (e) {
       reportException(e);

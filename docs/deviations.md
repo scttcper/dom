@@ -206,8 +206,8 @@ still work; navigation is still a no-op). `modern` and standalone `createWindow(
     `NamedNodeMap` does support named properties (`el.attributes.value`) via a Proxy, but has no
     own index properties.
   - `childNodes` and static `NodeList`s (`querySelectorAll`, `MutationRecord.addedNodes`) store
-    items as writable own data properties, so `list[0] = x` mutates the slot until the next rebuild
-    instead of throwing in strict mode.
+    items as writable own data properties, so `list[0] = x` mutates the slot instead of throwing
+    in strict mode. A live list updates only the affected indices on a single insert or removal.
   - `NodeList.prototype.values` / `[Symbol.iterator]`, `HTMLCollection.prototype[Symbol.iterator]`,
     `NamedNodeMap.prototype[Symbol.iterator]`, and `NodeList`/`DOMTokenList` `.forEach` are custom
     implementations with matching semantics rather than `%Array.prototype.values%` / `forEach`.

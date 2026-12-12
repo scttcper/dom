@@ -62,6 +62,8 @@ interface ChainIndex {
   tail: Listener;
   /** Listeners in the chain. */
   count: number;
+  /** Capture listeners in the chain. WeakMap has no size. */
+  captureCount: number;
   /** Bubble listeners by callback (step 5's duplicate check, removeEventListener). */
   bubble: WeakMap<object, Listener>;
   /** Capture listeners by callback. */
@@ -89,19 +91,28 @@ function buildChainIndex(
   const prev = new Map<Listener, Listener>();
   let p: Listener | null = null;
   let count = 0;
+  let captureCount = 0;
   for (let l: Listener | null = head; l !== null; p = l, l = l.next) {
     count++;
     if (p !== null) prev.set(l, p);
-    if ((l.flags & LISTENER_CAPTURE) !== 0) capture.set(l.callback, l);
-    else bubble.set(l.callback, l);
+    if ((l.flags & LISTENER_CAPTURE) !== 0) {
+      capture.set(l.callback, l);
+      captureCount++;
+    } else bubble.set(l.callback, l);
   }
-  const idx: ChainIndex = { tail, count, bubble, capture, prev };
+  const idx: ChainIndex = { tail, count, captureCount, bubble, capture, prev };
   (arr.chains ??= new Map()).set(id, idx);
   return idx;
 }
 
 function chainIndexOf(slots: ListenerSlots, id: ListenerType): ChainIndex | undefined {
   return Array.isArray(slots) && slots.chains !== undefined ? slots.chains.get(id) : undefined;
+}
+
+/** Short chains without an index still need the ordinary walk past the head. */
+export function mayHaveCaptureListener(slots: ListenerSlots, head: Listener): boolean {
+  if ((head.flags & LISTENER_CAPTURE) !== 0) return true;
+  return head.next !== null && chainIndexOf(slots, head.id)?.captureCount !== 0;
 }
 
 /**
@@ -553,6 +564,7 @@ function addFlattened(
       idx.prev.set(listener, tail);
       idx.tail = listener;
       idx.count++;
+      if (capture) idx.captureCount++;
       (capture ? idx.capture : idx.bubble).set(callback, listener);
     }
   } else if (slots == null) target[$listeners] = listener;
@@ -629,7 +641,9 @@ function unlinkIndexed(
   idx: ChainIndex,
   listener: Listener,
 ): void {
-  ((listener.flags & LISTENER_CAPTURE) !== 0 ? idx.capture : idx.bubble).delete(listener.callback);
+  const capture = (listener.flags & LISTENER_CAPTURE) !== 0;
+  (capture ? idx.capture : idx.bubble).delete(listener.callback);
+  if (capture) idx.captureCount--;
   idx.count--;
   const prev = idx.prev.get(listener);
   // An indexed chain has more than CHAIN_INDEX_DOWNGRADE listeners, so a removed head has a next.

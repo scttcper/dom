@@ -177,7 +177,7 @@ function editInputElement(
     return
   }
 
-  setUIValue(element, newValue)
+  setUIValue(element, newValue, oldValue, dataToInsert)
   setSelection({
     focusNode: element,
     anchorOffset: newOffset,

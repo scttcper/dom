@@ -26,3 +26,20 @@ const FnCollection = class HTMLCollection extends Base {
 export function fnCollection(root: NodeImpl, fill: Fill): Base {
   return new FnCollection(root, fill);
 }
+
+// A row or option walk usually asks for adjacent positions. The hint holds only a
+// number and is always checked against the current snapshot before use.
+const previousIndex = new WeakMap<Element[], number>();
+
+export function indexInSnapshot(items: Element[], target: NodeImpl): number {
+  const element = target.node as Element;
+  if (items.length < 32) return items.indexOf(element);
+  const last = previousIndex.get(items) ?? 0;
+  if (items[last] === element) return last;
+  let index: number;
+  if (last + 1 < items.length && items[last + 1] === element) index = last + 1;
+  else if (last > 0 && items[last - 1] === element) index = last - 1;
+  else index = items.indexOf(element);
+  if (index >= 0) previousIndex.set(items, index);
+  return index;
+}

@@ -136,9 +136,53 @@ describe("nodeName — https://dom.spec.whatwg.org/#dom-node-nodename", () => {
     expect(custom.nodeName).toBe(custom.tagName);
     expect(document.createElementNS("http://www.w3.org/1999/xhtml", "x:Div").nodeName).toBe("X:DIV");
   });
+
+  test("prefixes stay local to their element and attribute across cloning and adoption", () => {
+    const svg = "http://www.w3.org/2000/svg";
+    const plain = document.createElementNS(svg, "path");
+    const path = document.createElementNS(svg, "s:path");
+    path.setAttributeNS("urn:source", "a:line", "42");
+    const copy = path.cloneNode();
+    const other = document.implementation.createDocument(null, "root");
+    other.adoptNode(copy);
+    const line = copy.getAttributeNodeNS("urn:source", "line");
+    copy.removeAttributeNode(line);
+    expect([line.prefix, line.namespaceURI, line.name, line.value]).toEqual(["a", "urn:source", "a:line", "42"]);
+    expect([copy.prefix, copy.namespaceURI, copy.nodeName]).toEqual(["s", svg, "s:path"]);
+    expect([plain.prefix, plain.namespaceURI, plain.nodeName]).toEqual([null, svg, "path"]);
+    expect(path.getAttributeNS("urn:source", "line")).toBe("42");
+  });
+
+  test("constructing a prefixed custom element leaves unprefixed instances alone", () => {
+    class Frame extends window.HTMLElement {}
+    window.customElements.define("x-frame", Frame);
+    const first = document.createElement("x-frame");
+    const second = document.createElementNS("http://www.w3.org/1999/xhtml", "p:x-frame");
+    expect(second).toBeInstanceOf(Frame);
+    expect(second.prefix).toBe("p");
+    expect(first.prefix).toBeNull();
+    expect(document.createElement("x-frame").prefix).toBeNull();
+  });
 });
 
 describe("nodeValue — https://dom.spec.whatwg.org/#dom-node-nodevalue", () => {
+  test("text, comments and attribute values matching an id stay out of the document id index", () => {
+    const el = document.createElement("div");
+    el.id = "frame";
+    el.append("frame", document.createComment("frame"));
+    document.body.append(el);
+    const copy = el.cloneNode(true);
+    el.removeAttributeNode(el.getAttributeNode("id"));
+    expect(document.getElementById("frame")).toBeNull();
+    expect(el.textContent).toBe("frame");
+    document.body.append(copy);
+    copy.firstChild.data = "changed";
+    expect(document.getElementById("frame")).toBe(copy);
+    expect(copy.id).toBe("frame");
+    expect(copy.textContent).toBe("changed");
+    expect(copy.lastChild.data).toBe("frame");
+  });
+
   test("getter: Attr value, CharacterData data, null otherwise", () => {
     const get = lookupGetter(window.Node.prototype, "nodeValue");
     const n = everyNodeType();

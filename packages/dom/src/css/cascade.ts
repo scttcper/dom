@@ -16,7 +16,7 @@
 import type { Document } from "../nodes/Document.ts";
 import type { Element } from "../nodes/Element.ts";
 import type { NodeImpl } from "../nodes/NodeImpl.ts";
-import { nodeCache, type NodeCache } from "../nodes/cache.ts";
+import { nodeCache, Q_VISIBLE, Q_POINTER_AUTO, type NodeCache } from "../nodes/cache.ts";
 import {
   DOCUMENT_NODE,
   ELEMENT_NODE,
@@ -2482,14 +2482,14 @@ export function computedVisibility(el: NodeImpl): string {
     const sv = canMemo ? (idx === null ? doc[$styleVersion] : idx.styleVersion) : -1;
     if (canMemo && el.cache !== null) {
       const ec = el.cache as NodeCache;
-      if (ec.fastVisVersion === ver && ec.fastVisStyleVersion === sv) return "visible";
+      if ((ec.forQuery(ver, sv).queryFlags & Q_VISIBLE) !== 0) return "visible";
     }
     const hasInline = inlineStyleCount(doc) > 0;
     let stop: NodeImpl | null = null;
     for (let n: NodeImpl | null = el; n !== null; n = inheritanceParent(n)) {
       if (canMemo && n !== el && n.cache !== null) {
         const nc = n.cache as NodeCache;
-        if (nc.fastVisVersion === ver && nc.fastVisStyleVersion === sv) {
+        if ((nc.forQuery(ver, sv).queryFlags & Q_VISIBLE) !== 0) {
           stop = n;
           break;
         }
@@ -2506,9 +2506,7 @@ export function computedVisibility(el: NodeImpl): string {
     }
     if (canMemo) {
       for (let m: NodeImpl | null = el; m !== null && m !== stop; m = inheritanceParent(m)) {
-        const mc = nodeCache(m);
-        mc.fastVisVersion = ver;
-        mc.fastVisStyleVersion = sv;
+        nodeCache(m).forQuery(ver, sv).queryFlags |= Q_VISIBLE;
       }
     }
     return "visible";
@@ -2534,13 +2532,13 @@ export function pointerEvents(el: NodeImpl): string {
     const sv = canMemo ? (idx === null ? doc[$styleVersion] : idx.styleVersion) : -1;
     if (canMemo && el.cache !== null) {
       const ec = el.cache as NodeCache;
-      if (ec.fastPeVersion === ver && ec.fastPeStyleVersion === sv) return "auto";
+      if ((ec.forQuery(ver, sv).queryFlags & Q_POINTER_AUTO) !== 0) return "auto";
     }
     let stop: NodeImpl | null = null;
     for (let n: NodeImpl | null = el; n !== null; n = inheritanceParent(n)) {
       if (canMemo && n !== el && n.cache !== null) {
         const nc = n.cache as NodeCache;
-        if (nc.fastPeVersion === ver && nc.fastPeStyleVersion === sv) {
+        if ((nc.forQuery(ver, sv).queryFlags & Q_POINTER_AUTO) !== 0) {
           stop = n;
           break;
         }
@@ -2554,9 +2552,7 @@ export function pointerEvents(el: NodeImpl): string {
     }
     if (canMemo) {
       for (let m: NodeImpl | null = el; m !== null && m !== stop; m = inheritanceParent(m)) {
-        const mc = nodeCache(m);
-        mc.fastPeVersion = ver;
-        mc.fastPeStyleVersion = sv;
+        nodeCache(m).forQuery(ver, sv).queryFlags |= Q_POINTER_AUTO;
       }
     }
     return "auto";

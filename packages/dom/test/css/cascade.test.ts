@@ -507,6 +507,26 @@ describe("CSS namespace — https://drafts.csswg.org/cssom/#the-css-namespace", 
     expect(CSS.escape("a.b")).toBe("a\\.b");
   });
 
+  test("CSS.escape converts each input and preserves identifier rules across repeated lookups", () => {
+    let reads = 0;
+    const key = { toString: () => (++reads < 3 ? "tags:app.name" : "-2d") } as unknown as string;
+    expect(CSS.escape(key)).toBe("tags\\:app\\.name");
+    expect(CSS.escape(key)).toBe("tags\\:app\\.name");
+    expect(CSS.escape(key)).toBe("-\\32 d");
+    expect(reads).toBe(3);
+    for (let i = 0; i < 300; i++) {
+      expect(CSS.escape(`key:${i}.name`)).toBe(`key\\:${i}\\.name`);
+    }
+    for (const n of [63, 64, 65]) {
+      const prefix = "a".repeat(n - 1);
+      expect(CSS.escape(prefix + ".")).toBe(prefix + "\\.");
+    }
+    expect(CSS.escape("tags:app.name")).toBe("tags\\:app\\.name");
+    expect(CSS.escape("-")).toBe("\\-");
+    expect(CSS.escape("--2")).toBe("--2");
+    expect(CSS.escape("é\0.中")).toBe("é�\\.中");
+  });
+
   test("matchMedia evaluates through the css media query engine", () => {
     const mm = (q: string) =>
       (window as unknown as { matchMedia(q: string): { matches: boolean } }).matchMedia(q).matches;

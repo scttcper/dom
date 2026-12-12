@@ -2,6 +2,7 @@
 // ~/gh/vibedom/bench/dom-bench/render-workloads.mjs. Same operations and verification, adapted
 // to this harness (fixture creation, resets and verification are untimed).
 
+import { runInNewContext } from "node:vm";
 import type { Workload } from "./types.ts";
 import { check, eq } from "./types.ts";
 
@@ -67,6 +68,41 @@ export const domWorkloads: Workload[] = [
             eq(el.localName, tags[i % tags.length], "localName");
             check(el.ownerDocument === document, "ownerDocument");
             check(el.parentNode === null && el.isConnected === false, "detached");
+          }
+        },
+      };
+    },
+  },
+  {
+    id: "dom/svg-icons",
+    title: "Create 1,000 SVG icons with a group and two paths",
+    kind: "dom",
+    iterations: 50,
+    warmup: 15,
+    setup({ document }) {
+      const svg = "http://www.w3.org/2000/svg";
+      return {
+        run() {
+          const icons = new Array(size);
+          for (let i = 0; i < size; i++) {
+            const icon = document.createElementNS(svg, "svg");
+            const group = document.createElementNS(svg, "g");
+            group.appendChild(document.createElementNS(svg, "path"));
+            group.appendChild(document.createElementNS(svg, "path"));
+            icon.appendChild(group);
+            icons[i] = icon;
+          }
+          return icons;
+        },
+        verify(icons: any) {
+          eq(icons.length, size, "icon count");
+          for (const icon of icons) {
+            const group = icon.firstChild;
+            eq(icon.localName, "svg", "icon name");
+            eq(group.localName, "g", "group name");
+            eq(group.childNodes.length, 2, "path count");
+            eq(group.lastChild.namespaceURI, svg, "path namespace");
+            eq(group.lastChild.localName, "path", "path name");
           }
         },
       };
@@ -168,6 +204,141 @@ export const domWorkloads: Workload[] = [
         },
         close() {
           container.remove();
+        },
+      };
+    },
+  },
+  {
+    id: "dom/filter-keys",
+    title: "Escape 200 filter option keys across 30 list rebuilds",
+    kind: "dom",
+    iterations: 35,
+    warmup: 8,
+    setup({ window }) {
+      const keys = Array.from({ length: 200 }, (_, i) => `project:tag.${i}`);
+      const expected = keys.map((_, i) => `project\\:tag\\.${i}`);
+      const output = new Array<string>(keys.length);
+      return {
+        run() {
+          for (let pass = 0; pass < 30; pass++) {
+            for (let i = 0; i < keys.length; i++) output[i] = window.CSS.escape(keys[i]);
+          }
+        },
+        verify() {
+          for (let i = 0; i < keys.length; i++) eq(output[i], expected[i], "escaped key");
+        },
+      };
+    },
+  },
+  {
+    id: "dom/attr-toggle",
+    title: "Toggle optional props on 1,000 buttons with stable attributes",
+    kind: "dom",
+    iterations: 30,
+    warmup: 6,
+    setup({ document }) {
+      const container = document.createElement("main");
+      const buttons = Array.from({ length: size }, (_, i) => {
+        const el = document.createElement("button");
+        el.setAttribute("type", "button");
+        el.setAttribute("class", "action");
+        el.setAttribute("aria-label", "Save");
+        if (i % 2 === 0) {
+          el.setAttribute("disabled", "");
+          el.setAttribute("aria-busy", "true");
+        }
+        container.append(el);
+        return el;
+      });
+      document.body.append(container);
+      // Every iteration measures the same mix of removals and appends.
+      let busyParity = 0;
+      return {
+        run() {
+          busyParity = 1 - busyParity;
+          for (let i = 0; i < buttons.length; i++) {
+            const el = buttons[i];
+            if (i % 2 === busyParity) {
+              el.setAttribute("disabled", "");
+              el.setAttribute("aria-busy", "true");
+            } else {
+              el.removeAttribute("disabled");
+              el.removeAttribute("aria-busy");
+            }
+          }
+        },
+        verify() {
+          for (let i = 0; i < buttons.length; i++) {
+            const el = buttons[i];
+            const busy = i % 2 === busyParity;
+            eq(el.disabled, busy, "disabled");
+            eq(el.getAttribute("aria-busy"), busy ? "true" : null, "aria-busy");
+            eq(el.getAttribute("aria-label"), "Save", "aria-label");
+            eq(el.attributes.length, busy ? 5 : 3, "attribute count");
+          }
+        },
+        close() {
+          container.remove();
+        },
+      };
+    },
+  },
+  {
+    id: "dom/table-append",
+    title: "Append 500 rows of five cells with the table editing APIs",
+    kind: "dom",
+    iterations: 10,
+    warmup: 3,
+    setup({ document }) {
+      const table = document.createElement("table");
+      const body = table.createTBody();
+      document.body.append(table);
+      return {
+        beforeEach() {
+          body.textContent = "";
+        },
+        run() {
+          for (let i = 0; i < 500; i++) {
+            const row = table.insertRow();
+            for (let j = 0; j < 5; j++) row.insertCell().textContent = `C${j}`;
+          }
+        },
+        verify() {
+          eq(table.rows.length, 500, "rows");
+          eq(table.rows[499].cells.length, 5, "cells");
+          eq(table.rows[499].cells[4].textContent, "C4", "last cell");
+        },
+        close() {
+          table.remove();
+        },
+      };
+    },
+  },
+  {
+    id: "dom/live-children",
+    title: "Remove 1,000 elements through a live children collection, leaving text siblings",
+    kind: "dom",
+    iterations: 16,
+    warmup: 4,
+    setup({ document }) {
+      const host = document.createElement("div");
+      document.body.append(host);
+      const children = host.children;
+      const html = "<i></i> ".repeat(size);
+      return {
+        beforeEach() {
+          host.innerHTML = html;
+          eq(children.length, size, "initial length");
+        },
+        run() {
+          for (let i = 0; i < size; i++) children[0].remove();
+        },
+        verify() {
+          eq(children.length, 0, "remaining elements");
+          eq(host.textContent.length, size, "remaining spaces");
+        },
+        close() {
+          host.remove();
         },
       };
     },
@@ -607,6 +778,36 @@ export const domWorkloads: Workload[] = [
     },
   },
   {
+    id: "dom/performance-now",
+    title: "100,000 performance.now() reads across a Jest-like VM boundary",
+    kind: "dom",
+    iterations: 80,
+    warmup: 20,
+    setup({ window }) {
+      // React's scheduler holds a reference to performance inside Jest's VM.
+      // A same-realm loop can inline now() and hide the boxed return values.
+      const read = runInNewContext(
+        `(clock => () => {
+          const start = clock.now();
+          let last = start;
+          for (let i = 1; i < 100000; i++) {
+            const next = clock.now();
+            if (next < last) return -1;
+            last = next;
+          }
+          return last - start;
+        })(performance)`,
+        { performance: window.performance },
+      ) as () => number;
+      return {
+        run: read,
+        verify(elapsed) {
+          check(typeof elapsed === "number" && elapsed > 0, "monotonic, advancing timestamps");
+        },
+      };
+    },
+  },
+  {
     id: "dom/event-propagation-30",
     title: "Event propagation, capture + bubble, 30 levels (10 dispatches)",
     kind: "dom",
@@ -652,6 +853,41 @@ export const domWorkloads: Workload[] = [
         },
         close() {
           container.remove();
+        },
+      };
+    },
+  },
+  {
+    id: "dom/document-listeners",
+    title: "Document mouseup, 2,500 bubble listeners (10 dispatches)",
+    kind: "dom",
+    iterations: 100,
+    warmup: 20,
+    setup({ document, window }) {
+      const target = document.createElement("button");
+      document.body.append(target);
+      let calls = 0;
+      const callbacks = Array.from({ length: 2500 }, (_, i) => () => {
+        calls = calls === i ? calls + 1 : -1;
+      });
+      for (const callback of callbacks) document.addEventListener("mouseup", callback);
+      const event = new window.MouseEvent("mouseup", { bubbles: true });
+      return {
+        run() {
+          let total = 0;
+          for (let i = 0; i < 10; i++) {
+            calls = 0;
+            target.dispatchEvent(event);
+            total += calls;
+          }
+          return total;
+        },
+        verify(n) {
+          eq(n, 25000, "ordered document listener calls");
+        },
+        close() {
+          for (const callback of callbacks) document.removeEventListener("mouseup", callback);
+          target.remove();
         },
       };
     },
