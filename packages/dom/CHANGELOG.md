@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.2](https://github.com/scttcper/dom/compare/@ctrl/dom@0.5.1...@ctrl/dom@0.5.2) (2026-12-12)
+
+
+### Performance
+
+* **dom:** Reduce allocations and repeated tree scans in React tests ([#50](https://github.com/scttcper/dom/issues/50)) ([148c937](https://github.com/scttcper/dom/commit/148c937a7340d9155640112a57484be018007819))
+
 ## [0.5.1](https://github.com/scttcper/dom/compare/@ctrl/dom@0.5.0...@ctrl/dom@0.5.1) (2026-12-11)
 
 
