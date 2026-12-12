@@ -569,6 +569,114 @@ const tabRadioGroups: Workload = {
   },
 };
 
+const stackTrace: Workload = {
+  id: "react/stack-trace",
+  title: "Mount a stack trace with 200 frames, source locations and SVG icons",
+  kind: "react",
+  iterations: 15,
+  warmup: 5,
+  setup({ React, rtl, document }) {
+    const h = React.createElement;
+    const frames = Array.from({ length: 200 }, (_, i) => ({
+      id: `frame-${i}`,
+      fn: `render${i}`,
+      file: `app/view${i % 10}.tsx`,
+      line: i + 1,
+    }));
+    function Trace() {
+      return h(
+        "ol",
+        { "aria-label": "Stack trace" },
+        frames.map(({ id, fn, file, line }) =>
+          h(
+            "li",
+            { key: id, id },
+            h(
+              "button",
+              { type: "button", "aria-expanded": false },
+              h("svg", { "aria-hidden": true, viewBox: "0 0 16 16" }, h("path", { d: "M6 3l5 5-5 5" })),
+              h("code", null, fn),
+              h("span", null, file, ":", line),
+            ),
+          ),
+        ),
+      );
+    }
+    return {
+      run() {
+        return rtl.render(h(Trace));
+      },
+      verify(view: any) {
+        const list = view.container.firstChild;
+        eq(list.children.length, frames.length, "frame count");
+        const frame = document.getElementById("frame-199");
+        eq(frame, list.lastChild, "frame ID");
+        eq(frame.textContent, "render199app/view9.tsx:200", "source location");
+        const path = frame.querySelector("path");
+        eq(path.namespaceURI, "http://www.w3.org/2000/svg", "icon namespace");
+        eq(path.parentNode.getAttribute("viewBox"), "0 0 16 16", "SVG attribute case");
+      },
+      afterEach() {
+        rtl.cleanup();
+      },
+    };
+  },
+};
+
+const filterOptions: Workload = {
+  id: "react/filter-options",
+  title: "Mount a listbox with 200 keyed filter options",
+  kind: "react",
+  iterations: 25,
+  warmup: 8,
+  setup({ React, rtl, window }) {
+    const h = React.createElement;
+    const keys = Array.from({ length: 200 }, (_, i) => `project:tag.${i}`);
+    function FilterOptions() {
+      return h(
+        "ul",
+        { role: "listbox", "aria-label": "Filter by" },
+        keys.map((key, i) =>
+          h(
+            "li",
+            {
+              key: window.CSS.escape(key),
+              id: `filter-${i}`,
+              role: "option",
+              className: "option",
+              tabIndex: i === 0 ? 0 : -1,
+              "data-key": key,
+              "data-group": "project",
+              "aria-selected": i === 0,
+              "aria-disabled": false,
+              "aria-posinset": i + 1,
+              "aria-setsize": keys.length,
+            },
+            key,
+          ),
+        ),
+      );
+    }
+    return {
+      run() {
+        return rtl.render(h(FilterOptions));
+      },
+      verify(view: any) {
+        const options = view.container.firstChild.children;
+        eq(options.length, keys.length, "options");
+        eq(options[0].getAttribute("aria-selected"), "true", "selected option");
+        const last = options[keys.length - 1];
+        eq(last.getAttribute("aria-posinset"), "200", "last position");
+        eq(last.getAttribute("data-key"), keys.at(-1), "last key");
+        eq(last.textContent, keys.at(-1), "last label");
+      },
+      afterEach() {
+        rtl.cleanup();
+      },
+    };
+  },
+};
+
 const articleLinks: Workload = {
   id: "react/article-links",
   title: "Render an article and mark external links in a layout effect",
@@ -1408,6 +1516,8 @@ export const reactWorkloads: Workload[] = [
   tabRadioGroups,
   chooseProject,
   articleLinks,
+  stackTrace,
+  filterOptions,
   gridIndices,
   groupedPicker,
   textQueries,

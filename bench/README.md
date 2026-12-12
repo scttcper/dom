@@ -65,6 +65,10 @@ React + testing-library (unmodified development React 19; unmount and resets unt
   in both the table and its section.
 - `react/grouped-picker` rerenders a controlled select with a new value and reads the
   indices of 600 options across 12 groups.
+- `react/filter-options` mounts a listbox with 200 options, each with an escaped
+  React key and ten attributes including selection, position and group information.
+- `react/stack-trace` mounts 200 frames with function names, source locations
+  and SVG icons. It checks the last frame by ID and verifies SVG case and namespace.
 - `react/article-links` renders HTML with 500 links. A layout effect checks each
   link's origin and sets `target` and `rel` on the external links.
 - `react/optional-props` toggles `disabled` and `aria-busy` on 1,000 mounted buttons,
@@ -88,6 +92,12 @@ DOM micro workloads from `~/gh/dom-bench` and `~/gh/vibedom/bench/dom-bench`:
 
 - Create 4,000 elements, build 1,000 attributed rows, make 4×4 attribute revisions on
   1,000 elements, deep-clone 1,000 rows and parse 250 rows with `innerHTML`.
+- `dom/filter-keys` escapes the same 200 filter keys across 30 list rebuilds.
+- `dom/svg-icons` builds 1,000 SVG icons, each with one group and two paths.
+- `dom/performance-now` reads the environment clock 100,000 times from a separate
+  Node VM context, matching how React's scheduler calls it in Jest.
+- `dom/document-listeners` dispatches ten bubbling `mouseup` events from a button
+  and checks delivery to 2,500 document listeners in registration order.
 - `dom/attr-toggle` adds `disabled` and `aria-busy` to 500 buttons and removes them from
   another 500. The two groups switch each iteration. All buttons keep three other attributes.
 - `dom/live-children` removes 1,000 elements through `children[0]` and checks that their
@@ -551,7 +561,8 @@ Remaining loops:
 - After a `childNodes` read, non-tail removals update the indices following the gap
   (collections/NodeList.ts). Repeatedly removing the first child is still quadratic.
 - Checking each radio in one huge group visits the group each time.
-- Adding attributes one at a time copies the exact-size array.
+- Adding attributes one at a time copies the first six lists, then reserves one slot
+  per copy until 16 attributes.
 - `addEventListener` scans that type for duplicates (10k listeners of one type on one target:
   9 µs per add).
 - Unmatched `.a ~ .b`, `:has()` and descendant selectors rescan siblings, subtrees or ancestors
@@ -701,6 +712,131 @@ The grid and picker exercise full position walks. In `react/select-project`, whi
 chooses a single option, the final seven pairs slowed from 1.061 to 1.114 ms.
 With 40 warmups and 150 measured iterations across 13 pairs, medians were 0.773
 and 0.764 ms. Heap size after GC barely moved across these React workloads.
+
+**Sentry filter options** (2026-12-11). Sentry's search query builder and compact
+select call `CSS.escape` for keys containing punctuation. Eight Jest files made
+190,183 calls. Detector settings alone made 63,008 calls for 224 distinct keys.
+The CSS namespace now remembers up to 256 changed results per active window for
+keys of 2–64 code units. Unchanged identifiers skip the cache. When it fills,
+new keys go through the serializer without evicting the earlier entries.
+
+The same files often gave a list option ten attributes. The first six still
+use exact-size arrays so a button toggling its fourth and fifth attributes
+doesn't pay for spare capacity. Starting at the seventh, each copy reserves
+one extra slot for the next append. This can retain one extra array slot on
+a mounted element. At 16 attributes the existing `push` path takes over.
+
+Seven alternating pairs of fresh Node 26.15.0 processes against `da145f69`,
+20 warmups and 55 measured iterations per sample. The React row uses
+`ctrl-dom-full`. Values are medians per iteration.
+
+| Workload | Estimated allocation | Time | Faster pairs |
+| --- | ---: | ---: | ---: |
+| `dom/filter-keys` | 1,166 → 1.2 KiB | 0.303 → 0.180 ms | 7/7 |
+| `react/filter-options` | 1,101 → 1,012 KiB | 0.912 → 0.880 ms | 7/7 |
+| `dom/attr-toggle` | 91 → 91 KiB | 0.065 → 0.064 ms | 3/7 |
+| `dom/build-1000-rows` | 1,712 → 1,712 KiB | 0.389 → 0.375 ms | 5/7 |
+
+Replaying the eight files' key sequences with a fresh window per file took
+9.37 → 6.17 ms and allocated 27.25 → 1.36 MiB after warmup (five pairs).
+The cache favors repeated keys. In a separate loop of 200,000 distinct keys
+containing punctuation, the misses increased time from 10.89 to 14.45 ms.
+For 200,000 plain identifiers the time went from 2.75 to 3.20 ms.
+
+The Sentry check combined `perf` with seven more files covering search query
+builder, detector settings, widget visualization, spans, Discover, desktop
+navigation and compact select. At the pinned `a1d17d5`, all six runs passed
+1,474 tests with one skip across 44 files. Three alternating pairs used four
+Jest workers and `ctrl-dom-full`. The medians were 25.34 → 24.75 s wall,
+125.16 → 122.66 s CPU and 5,492 → 5,381 MiB peak process-tree RSS.
+Summing V8's `total_allocated_bytes` deltas from environment setup through
+teardown gave 66,087 → 65,554 MiB per run. All three pairs ran faster,
+but the ranges overlapped and SearchQueryBuilder alone was flat. These
+numbers cover a component-heavy sample of Sentry's frontend suite.
+
+**Sentry SearchQueryBuilder** (2026-12-11). In the pinned
+[drag selection hook](https://github.com/getsentry/sentry/blob/a1d17d5dab5f9a488790951e06ea924a6745d9f3/static/app/components/searchQueryBuilder/hooks/useSelectOnDrag.tsx#L204-L211),
+cleanup removes `onMouseUp` under `mousedown`. The document's `mouseup` list grew
+to 2,508 listeners in the 403-test file. A counter in the capture walk recorded
+743,767 visits to long lists with no capture listeners. The existing index now
+counts capture listeners so dispatch can skip that walk. The bubble phase
+still invokes every registered callback. The upstream tests and hook are unchanged.
+
+Seven alternating pairs against the filter-options build above, with 20
+warmups and 55 measured iterations per process. Values are medians.
+
+| Workload | Estimated allocation | Time | Faster pairs |
+| --- | ---: | ---: | ---: |
+| `dom/document-listeners` | 1.2 → 1.2 KiB | 0.247 → 0.192 ms | 6/7 |
+| `dom/event-propagation-30` | 1.2 → 1.2 KiB | 0.015 → 0.016 ms | 1/7 |
+| `dom/react-root-listeners` | 1,002 → 1,002 KiB | 0.165 → 0.165 ms | 3/7 |
+| `react/pointer-release` | 139 → 140 KiB | 0.156 → 0.153 ms | 3/7 |
+
+Across the same 44 Sentry files, all six runs passed 1,474 tests with one
+skip. The three alternating pairs ran in 30.60 → 30.95, 26.23 → 27.93
+and 25.96 → 25.82 s. Median CPU was 132.12 → 138.97 s, peak process-tree
+RSS 5,296 → 5,453 MiB and cumulative allocation 66,123 → 65,135 MiB.
+The long-list dispatch improvement didn't translate to a suite speedup.
+
+**Clock experiment, dropped** (2026-12-11). React read the virtual clock
+millions of times across Jest's VM boundary in SearchQueryBuilder. V8 allocated
+about 206 MiB of boxed numbers returning timestamps. Reusing each timestamp
+for 125 µs reduced `dom/performance-now` from 2.194 to 1.765 ms and 1,564 to
+1.2 KiB per 100,000 reads (seven pairs). Timer deadlines retained full precision.
+
+Five alternating pairs on the same 44 Sentry files compared that experiment
+plus the listener shortcut with the filter-options build. Total allocation
+fell in all five pairs (median 65,736 → 64,314 MiB), but median wall time
+rose from 25.09 to 26.94 s, CPU from 126.09 to 126.75 s and peak process-tree
+RSS from 5,469 to 5,675 MiB. The experiment won two of five wall-time pairs.
+Kept the VM benchmark and the original clock precision.
+
+**Sentry stack traces and grids** (2026-12-11). A profile of 12 Sentry files
+covering stack frames, variable trees, grids, Markdown, breadcrumbs and tags
+attributed about 14 MiB to `Node` construction. Each node now uses one string
+slot for its element ID or character data and one reference for the namespace
+and prefix. Unprefixed HTML, SVG, MathML and null namespaces share fixed pairs.
+For SVG names in the interface registry, `createElementNS` can use that lookup
+for both validation and construction when no options are supplied.
+
+Holding 100,000 detached nodes of one kind across forced GCs on Node 26.15.0
+gave 208 → 192 B per div, text node, SVG path or custom element and
+224 → 208 B per unprefixed attribute. A prefixed HTML element went from
+232 to 256 B because it needs its own namespace pair. No document-provided
+names are cached. A prototype using a weak map for prefixes nearly doubled
+HTML `nodeName` read time after the first prefixed element in the worker.
+
+Seven alternating pairs against the local build with the listener change
+above, 20 warmups and 55 measured iterations per sample. The React workloads
+use `ctrl-dom-full`. The first three rows include the SVG shortcut. The
+remaining rows isolate the node layout change.
+
+| Workload | Estimated allocation | Time | Faster pairs |
+| --- | ---: | ---: | ---: |
+| `dom/svg-icons` | 822 → 759 KiB | 0.248 → 0.151 ms | 7/7 |
+| `react/stack-trace` | 2,838 → 2,797 KiB | 1.834 → 1.806 ms | 4/7 |
+| `react/icon-button-queries` | 11.6 → 11.6 KiB | 0.126 → 0.130 ms | 3/7 |
+| `dom/create-4k` | 1,087 → 1,024 KiB | 0.104 → 0.110 ms | 3/7 |
+| `dom/build-1000-rows` | 1,712 → 1,649 KiB | 0.377 → 0.377 ms | 2/7 |
+| `dom/deep-clone` | 1,455 → 1,393 KiB | 0.189 → 0.188 ms | 4/7 |
+| `dom/innerhtml-250` | 224 → 212 KiB | 0.125 → 0.124 ms | 4/7 |
+| `dom/mutation-query` | 148 → 148 KiB | 0.140 → 0.151 ms | 2/7 |
+
+All six runs passed 301 tests at Sentry `a1d17d5` with two Jest workers and
+`ctrl-dom-full`. Three alternating pairs gave medians of 4.45 → 4.04 s wall,
+11.01 → 10.40 s CPU, 1,453 → 1,441 MiB peak process-tree RSS and
+5,786 → 5,732 MiB cumulative V8 allocation. Wall time improved in two of
+three pairs and the ranges overlapped. A separate four-worker check of the
+44 files above passed 1,474 tests with one skip.
+
+Three fresh processes per configuration with the default workload settings
+gave these median times on Node 26.15.0 and React 19.3.1. The React row uses
+`ctrl-dom-full`, the DOM row uses `ctrl-dom`.
+
+| Workload | @ctrl/dom | jsdom 31.2.0 | happy-dom 21.0.4 |
+| --- | ---: | ---: | ---: |
+| `react/stack-trace` | 2.23 ms | 6.81 ms | 10.0 ms |
+| `dom/svg-icons` | 0.145 ms | 1.90 ms | 3.09 ms |
 
 **What React does to our objects** (2026-11-09). Inspector heap sampling including collected
 objects (`bench/worker.ts`, `ctrl-dom-full` React workloads): DOM 14% of mount allocation,

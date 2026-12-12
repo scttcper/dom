@@ -2,6 +2,7 @@
 // ~/gh/vibedom/bench/dom-bench/render-workloads.mjs. Same operations and verification, adapted
 // to this harness (fixture creation, resets and verification are untimed).
 
+import { runInNewContext } from "node:vm";
 import type { Workload } from "./types.ts";
 import { check, eq } from "./types.ts";
 
@@ -67,6 +68,41 @@ export const domWorkloads: Workload[] = [
             eq(el.localName, tags[i % tags.length], "localName");
             check(el.ownerDocument === document, "ownerDocument");
             check(el.parentNode === null && el.isConnected === false, "detached");
+          }
+        },
+      };
+    },
+  },
+  {
+    id: "dom/svg-icons",
+    title: "Create 1,000 SVG icons with a group and two paths",
+    kind: "dom",
+    iterations: 50,
+    warmup: 15,
+    setup({ document }) {
+      const svg = "http://www.w3.org/2000/svg";
+      return {
+        run() {
+          const icons = new Array(size);
+          for (let i = 0; i < size; i++) {
+            const icon = document.createElementNS(svg, "svg");
+            const group = document.createElementNS(svg, "g");
+            group.appendChild(document.createElementNS(svg, "path"));
+            group.appendChild(document.createElementNS(svg, "path"));
+            icon.appendChild(group);
+            icons[i] = icon;
+          }
+          return icons;
+        },
+        verify(icons: any) {
+          eq(icons.length, size, "icon count");
+          for (const icon of icons) {
+            const group = icon.firstChild;
+            eq(icon.localName, "svg", "icon name");
+            eq(group.localName, "g", "group name");
+            eq(group.childNodes.length, 2, "path count");
+            eq(group.lastChild.namespaceURI, svg, "path namespace");
+            eq(group.lastChild.localName, "path", "path name");
           }
         },
       };
@@ -168,6 +204,28 @@ export const domWorkloads: Workload[] = [
         },
         close() {
           container.remove();
+        },
+      };
+    },
+  },
+  {
+    id: "dom/filter-keys",
+    title: "Escape 200 filter option keys across 30 list rebuilds",
+    kind: "dom",
+    iterations: 35,
+    warmup: 8,
+    setup({ window }) {
+      const keys = Array.from({ length: 200 }, (_, i) => `project:tag.${i}`);
+      const expected = keys.map((_, i) => `project\\:tag\\.${i}`);
+      const output = new Array<string>(keys.length);
+      return {
+        run() {
+          for (let pass = 0; pass < 30; pass++) {
+            for (let i = 0; i < keys.length; i++) output[i] = window.CSS.escape(keys[i]);
+          }
+        },
+        verify() {
+          for (let i = 0; i < keys.length; i++) eq(output[i], expected[i], "escaped key");
         },
       };
     },
@@ -720,6 +778,36 @@ export const domWorkloads: Workload[] = [
     },
   },
   {
+    id: "dom/performance-now",
+    title: "100,000 performance.now() reads across a Jest-like VM boundary",
+    kind: "dom",
+    iterations: 80,
+    warmup: 20,
+    setup({ window }) {
+      // React's scheduler holds a reference to performance inside Jest's VM.
+      // A same-realm loop can inline now() and hide the boxed return values.
+      const read = runInNewContext(
+        `(clock => () => {
+          const start = clock.now();
+          let last = start;
+          for (let i = 1; i < 100000; i++) {
+            const next = clock.now();
+            if (next < last) return -1;
+            last = next;
+          }
+          return last - start;
+        })(performance)`,
+        { performance: window.performance },
+      ) as () => number;
+      return {
+        run: read,
+        verify(elapsed) {
+          check(typeof elapsed === "number" && elapsed > 0, "monotonic, advancing timestamps");
+        },
+      };
+    },
+  },
+  {
     id: "dom/event-propagation-30",
     title: "Event propagation, capture + bubble, 30 levels (10 dispatches)",
     kind: "dom",
@@ -765,6 +853,41 @@ export const domWorkloads: Workload[] = [
         },
         close() {
           container.remove();
+        },
+      };
+    },
+  },
+  {
+    id: "dom/document-listeners",
+    title: "Document mouseup, 2,500 bubble listeners (10 dispatches)",
+    kind: "dom",
+    iterations: 100,
+    warmup: 20,
+    setup({ document, window }) {
+      const target = document.createElement("button");
+      document.body.append(target);
+      let calls = 0;
+      const callbacks = Array.from({ length: 2500 }, (_, i) => () => {
+        calls = calls === i ? calls + 1 : -1;
+      });
+      for (const callback of callbacks) document.addEventListener("mouseup", callback);
+      const event = new window.MouseEvent("mouseup", { bubbles: true });
+      return {
+        run() {
+          let total = 0;
+          for (let i = 0; i < 10; i++) {
+            calls = 0;
+            target.dispatchEvent(event);
+            total += calls;
+          }
+          return total;
+        },
+        verify(n) {
+          eq(n, 25000, "ordered document listener calls");
+        },
+        close() {
+          for (const callback of callbacks) document.removeEventListener("mouseup", callback);
+          target.remove();
         },
       };
     },
