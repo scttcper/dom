@@ -49,6 +49,12 @@ environment's DOM instance from the test global (`packages/dom/scripts/postbuild
 loading the DOM directly when no environment is active). The same script hands the DOM chunk's
 `registerDomNamespace` call a plain object in place of the getter namespace rolldown builds for
 `src/index.ts`'s import of itself (one closure per export, compiled in every fresh process).
+
+ARIA, Testing Library and jest-dom matchers each ship one CommonJS implementation.
+The build emits small ESM wrappers with static exports so both formats share configuration and
+caches within a module registry. React and jest-dom setup files retain native framework imports.
+User-event keeps its ESM build to avoid a V8 bailout when switching from clicks to typing.
+
 `pnpm test:pack` validates all three packages with `publint --strict` and
 `@arethetypeswrong/cli`, then `pnpm deploy`s the `tests/pack` workspace to a temporary directory
 outside the repository, so its smoke suite sees only packed files: the README setups (Vitest plugin

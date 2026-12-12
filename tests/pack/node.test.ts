@@ -33,6 +33,23 @@ test("ESM and CommonJS retain the public user-event action names", () => {
   }
 });
 
+test("import and require share Testing Library configuration, ARIA and matchers", async () => {
+  const require = createRequire(import.meta.url);
+  const esm = await import("@ctrl/dom/testing-library");
+  const cjs = require("@ctrl/dom/testing-library");
+  const { testIdAttribute } = esm.getConfig();
+  const container = document.createElement("div");
+  container.innerHTML = '<button data-qa="save">Save</button>';
+  try {
+    cjs.configure({ testIdAttribute: "data-qa" });
+    assert.equal(esm.getByTestId(container, "save"), container.firstChild);
+  } finally {
+    cjs.configure({ testIdAttribute });
+  }
+  assert.equal((await import("@ctrl/dom/aria")).roles, require("@ctrl/dom/aria").roles);
+  assert.equal(matchers.toHaveRole, require("@ctrl/dom/jest-dom/matchers").toHaveRole);
+});
+
 test("both formats retain matcher names in errors and query names in suggestions", async () => {
   const require = createRequire(import.meta.url);
   const container = document.createElement("div");
