@@ -169,18 +169,18 @@ export class HTMLCollection {
 
   /** https://dom.spec.whatwg.org/#ref-for-dfn-supported-property-names */
   _supportedPropertyNames(): string[] {
-    const names: string[] = [];
+    const names = new Set<string>();
     const s = this[$coll];
     const items = s.children ?? this._snapshot();
     for (let i = s.childStart; i < items.length; i++) {
       const impl = items[i][$impl];
-      if (impl.id !== "" && !names.includes(impl.id)) names.push(impl.id);
+      if (impl.id !== "") names.add(impl.id);
       if (impl.ns === HTML_NS) {
         const n = attr(impl, "name");
-        if (n !== null && n !== "" && !names.includes(n)) names.push(n);
+        if (n !== null && n !== "") names.add(n);
       }
     }
-    return names;
+    return [...names];
   }
 
   [index: number]: Element;
