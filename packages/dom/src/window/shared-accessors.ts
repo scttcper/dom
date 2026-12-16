@@ -27,29 +27,24 @@ import type { ControlState } from "../html/forms/control-state.ts";
 
 type KeyWarningGetter = (() => unknown) & { isReactWarning?: boolean };
 
-// Returns the object it is given, so `new KeyWarning(props, get)` adds the private field to props.
-const ReturnTarget = function (this: unknown, o: object) {
-  return o;
-} as unknown as new (o: object) => object;
+// Returning props from super() puts the private field on the original object.
+// React can freeze props and enumerate their keys without exposing the getter.
+class ReturnTarget {
+  constructor(target: object) {
+    return target;
+  }
+}
 
-/**
- * The getter React defined on a props object, kept in a private field of the props object (fields
- * are not properties: own keys, freezing and equality never see them). One field per keyed element
- * instead of a WeakMap entry: React defines one on every keyed element of every render, and each
- * WeakMap insertion and the ephemeron table behind it cost more than the rest of keyDescriptor.
- */
 class KeyWarning extends ReturnTarget {
-  #get: KeyWarningGetter;
-  constructor(o: object, get: KeyWarningGetter) {
-    super(o);
-    this.#get = get;
+  #get!: KeyWarningGetter;
+
+  static set(props: object, get: KeyWarningGetter): void {
+    const target = #get in props ? props : new KeyWarning(props);
+    target.#get = get;
   }
-  static of(o: unknown): KeyWarningGetter | undefined {
-    return typeof o === "object" && o !== null && #get in o ? (o as KeyWarning).#get : undefined;
-  }
-  static set(o: object, get: KeyWarningGetter): void {
-    if (#get in o) (o as KeyWarning).#get = get;
-    else new KeyWarning(o, get);
+
+  static of(props: unknown): KeyWarningGetter | undefined {
+    return typeof props === "object" && props !== null && #get in props ? props.#get : undefined;
   }
 }
 
@@ -60,16 +55,6 @@ function keyWarningGetter(this: object): unknown {
 keyWarningGetter.isReactWarning = true;
 
 const KEY_WARNING: PropertyDescriptor = { get: keyWarningGetter, configurable: true };
-
-function keyDescriptor(o: unknown, desc: PropertyDescriptor): PropertyDescriptor {
-  const get = desc.get as KeyWarningGetter | undefined;
-  if (get === undefined || get.isReactWarning !== true || get === keyWarningGetter) return desc;
-  if (desc.set !== undefined || desc.configurable !== true || desc.enumerable !== undefined) return desc;
-  // A non-extensible object takes no field: let defineProperty reject it as it would React's pair.
-  if (typeof o !== "object" || o === null || !Object.isExtensible(o)) return desc;
-  KeyWarning.set(o, get);
-  return KEY_WARNING;
-}
 
 type Control = { [$control]?: ControlState };
 
@@ -101,11 +86,30 @@ function trackerDescriptor(o: Control, desc: PropertyDescriptor): PropertyDescri
   return TRACKER;
 }
 
-/** The descriptor to define for `key` on `o`: `desc`, or a shared pair standing for it. */
-export function sharedAccessor(o: unknown, key: PropertyKey, desc: PropertyDescriptor): PropertyDescriptor {
-  if (key !== "key" && key !== "value" && key !== "checked") return desc;
-  if (desc === null || typeof desc !== "object") return desc;
-  return key === "key" ? keyDescriptor(o, desc) : trackerDescriptor(o as Control, desc);
+/** Install the shared getter before recording its warning. A rejected redefinition must keep the old one. */
+export function defineSharedAccessor<T>(
+  define: ObjectConstructor["defineProperty"],
+  o: T,
+  key: PropertyKey,
+  desc: PropertyDescriptor,
+): T {
+  if (desc === null || typeof desc !== "object") return define(o, key, desc);
+  if (key === "value" || key === "checked") return define(o, key, trackerDescriptor(o as Control, desc));
+  if (key !== "key" || typeof o !== "object" || o === null) return define(o, key, desc);
+  const get = desc.get as KeyWarningGetter | undefined;
+  if (
+    typeof get !== "function" ||
+    get.isReactWarning !== true ||
+    get === keyWarningGetter ||
+    desc.set !== undefined ||
+    desc.configurable !== true ||
+    desc.enumerable !== undefined
+  )
+    return define(o, key, desc);
+
+  const result = define(o, key, KEY_WARNING);
+  KeyWarning.set(o, get);
+  return result;
 }
 
 interface Installed {
@@ -132,7 +136,8 @@ export function shareAccessors(O: ObjectConstructor): () => void {
     // its own per call.
     const wrapper = {
       defineProperty<T>(o: T, key: PropertyKey, desc: PropertyDescriptor & ThisType<unknown>): T {
-        if (key === "key" || key === "value" || key === "checked") desc = sharedAccessor(o, key, desc);
+        if (key === "key" || key === "value" || key === "checked")
+          return defineSharedAccessor(defineProperty, o, key, desc);
         return defineProperty(o, key, desc);
       },
     }.defineProperty;
@@ -151,7 +156,7 @@ export function shareAccessors(O: ObjectConstructor): () => void {
   };
 }
 
-/** `O.defineProperty` without this file's wrapper, for a wrapper that calls `sharedAccessor` itself. */
+/** `O.defineProperty` without this file's wrapper, for a wrapper that calls `defineSharedAccessor` itself. */
 export function unsharedDefineProperty(O: ObjectConstructor): ObjectConstructor["defineProperty"] {
   const entry = installed.get(O);
   return entry !== undefined && O.defineProperty === entry.wrapper

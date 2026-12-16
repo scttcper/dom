@@ -110,6 +110,37 @@ describe.each([
     window.close();
   });
 
+  test("a rejected redefinition leaves the original warning intact", () => {
+    const { realm, window, uninstall } = realmWithWindow(guard);
+    const warnings: string[] = [];
+    const props: { key?: unknown } = {};
+    defineKeyWarning(realm, props, "first", warnings);
+    Object.defineProperty(props, "key", { configurable: false });
+    expect(() => defineKeyWarning(realm, props, "second", warnings)).toThrow();
+    expect(props.key).toBeUndefined();
+    expect(warnings).toEqual(["first: `key` is not a prop."]);
+    uninstall();
+    window.close();
+  });
+
+  test("defining a warning on a proxy does not probe extensibility", () => {
+    const { realm, window, uninstall } = realmWithWindow(guard);
+    const warnings: string[] = [];
+    const props = new Proxy<{ key?: unknown }>(
+      {},
+      {
+        isExtensible() {
+          throw new Error("unexpected isExtensible trap");
+        },
+      },
+    );
+    defineKeyWarning(realm, props, "li", warnings);
+    expect(props.key).toBeUndefined();
+    expect(warnings).toEqual(["li: `key` is not a prop."]);
+    uninstall();
+    window.close();
+  });
+
   test("a non-extensible object rejects React's getter as Object.defineProperty does", () => {
     const { realm, window, uninstall } = realmWithWindow(guard);
     const props = Object.preventExtensions({ className: "row" });
