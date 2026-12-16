@@ -2120,7 +2120,8 @@ export function computedPosition(el: NodeImpl): string {
 /**
  * Whether the hot-property checks below should run `bucket` through the ancestor filter: it has
  * more rules the filter can reject than the matcher's own ancestor walks cost (see FILTER_AFTER).
- * Builds the filter for `el`; the caller resets it before returning (see computeRecord).
+ * Builds the filter for `el` once per bucketsMayMatch / bucketsSingleMatch call: their buckets
+ * share it, and those calls reset it before returning (see computeRecord).
  */
 function filterBucket(bucket: Bucket, el: NodeImpl, filter: boolean): boolean {
   if (!filter || bucket.hashed <= FILTER_AFTER) return false;
@@ -2146,36 +2147,32 @@ function bucketMayMatch(
   }
   const list = entry.rules;
   const filtered = filterBucket(entry, el, filter);
-  let found = false;
   for (let i = 0; i < list.length; i++) {
     const r = list[i];
     const sel = r.sel;
     if (keyed) {
-      if (sel.trivial) {
-        found = true;
-        break;
-      }
+      if (sel.trivial) return true;
       if (sel.keyedFn !== null) {
-        if (sel.keyedFn(el)) {
-          found = true;
-          break;
-        }
+        if (sel.keyedFn(el)) return true;
         continue;
       }
     }
     // WebKit SelectorFilter fast reject, as in testRules.
     if (filtered && r.h0 >= 0 && !mayMatchAncestors(r.h0, r.h1, r.h2, r.h3)) continue;
-    if (sel.direct ? matchesSelectorDirect(sel, el, "") : matchesSelector(sel, el, "")) {
-      found = true;
-      break;
-    }
+    if (sel.direct ? matchesSelectorDirect(sel, el, "") : matchesSelector(sel, el, "")) return true;
   }
-  if (filtered) resetFilter();
-  return found;
+  return false;
 }
 
 /** True when any rule in `buckets` matches `el` (for hot-property fast paths: display, visibility, pointer-events, opacity). */
 function bucketsMayMatch(buckets: RuleBuckets, el: NodeImpl): boolean {
+  const found = anyBucketMatches(buckets, el);
+  // Module state must not keep the element (see computeRecord).
+  resetFilter();
+  return found;
+}
+
+function anyBucketMatches(buckets: RuleBuckets, el: NodeImpl): boolean {
   const quirks = buckets.quirks;
   // The ancestor filter is not for quirks-mode documents (selectors/filter.ts).
   const filter = !quirks;
@@ -2259,14 +2256,10 @@ function singleMatchIn(
     else if (filtered && r.h0 >= 0 && !mayMatchAncestors(r.h0, r.h1, r.h2, r.h3)) continue;
     else matched = sel.direct ? matchesSelectorDirect(sel, el, "") : matchesSelector(sel, el, "");
     if (matched) {
-      if (hit !== null && hit !== r) {
-        if (filtered) resetFilter();
-        return undefined;
-      }
+      if (hit !== null && hit !== r) return undefined;
       hit = r;
     }
   }
-  if (filtered) resetFilter();
   return hit;
 }
 
@@ -2275,6 +2268,13 @@ function singleMatchIn(
  * returns `null` if none match, the `IndexedRule` if exactly one matches, or `undefined` if 2+ match.
  */
 function bucketsSingleMatch(buckets: RuleBuckets, el: NodeImpl): IndexedRule | null | undefined {
+  const hit = uniqueBucketMatch(buckets, el);
+  // Module state must not keep the element (see computeRecord).
+  resetFilter();
+  return hit;
+}
+
+function uniqueBucketMatch(buckets: RuleBuckets, el: NodeImpl): IndexedRule | null | undefined {
   let hit: IndexedRule | null | undefined = null;
   const quirks = buckets.quirks;
   // The ancestor filter is not for quirks-mode documents (selectors/filter.ts).
