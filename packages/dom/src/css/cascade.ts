@@ -2117,8 +2117,24 @@ export function computedPosition(el: NodeImpl): string {
   return computedValueOf(styleRecord(el), "position");
 }
 
+/**
+ * Whether the hot-property checks below should run `bucket` through the ancestor filter: it has
+ * more rules the filter can reject than the matcher's own ancestor walks cost (see FILTER_AFTER).
+ * Builds the filter for `el`; the caller resets it before returning (see computeRecord).
+ */
+function filterBucket(bucket: Bucket, el: NodeImpl, filter: boolean): boolean {
+  if (!filter || bucket.hashed <= FILTER_AFTER) return false;
+  if (filterFor !== el) buildFilter(el);
+  return true;
+}
+
 /** True when any rule in `entry` matches `el` (allocation-free early-exit check for hot properties). */
-function bucketMayMatch(entry: IndexedRule | Bucket | undefined, el: NodeImpl, keyed = false): boolean {
+function bucketMayMatch(
+  entry: IndexedRule | Bucket | undefined,
+  el: NodeImpl,
+  filter: boolean,
+  keyed = false,
+): boolean {
   if (entry === undefined) return false;
   if (!(entry instanceof Bucket)) {
     const sel = entry.sel;
@@ -2129,41 +2145,58 @@ function bucketMayMatch(entry: IndexedRule | Bucket | undefined, el: NodeImpl, k
     return sel.direct ? matchesSelectorDirect(sel, el, "") : matchesSelector(sel, el, "");
   }
   const list = entry.rules;
+  const filtered = filterBucket(entry, el, filter);
+  let found = false;
   for (let i = 0; i < list.length; i++) {
-    const sel = list[i].sel;
+    const r = list[i];
+    const sel = r.sel;
     if (keyed) {
-      if (sel.trivial) return true;
+      if (sel.trivial) {
+        found = true;
+        break;
+      }
       if (sel.keyedFn !== null) {
-        if (sel.keyedFn(el)) return true;
+        if (sel.keyedFn(el)) {
+          found = true;
+          break;
+        }
         continue;
       }
     }
-    if (sel.direct ? matchesSelectorDirect(sel, el, "") : matchesSelector(sel, el, "")) return true;
+    // WebKit SelectorFilter fast reject, as in testRules.
+    if (filtered && r.h0 >= 0 && !mayMatchAncestors(r.h0, r.h1, r.h2, r.h3)) continue;
+    if (sel.direct ? matchesSelectorDirect(sel, el, "") : matchesSelector(sel, el, "")) {
+      found = true;
+      break;
+    }
   }
-  return false;
+  if (filtered) resetFilter();
+  return found;
 }
 
 /** True when any rule in `buckets` matches `el` (for hot-property fast paths: display, visibility, pointer-events, opacity). */
 function bucketsMayMatch(buckets: RuleBuckets, el: NodeImpl): boolean {
   const quirks = buckets.quirks;
+  // The ancestor filter is not for quirks-mode documents (selectors/filter.ts).
+  const filter = !quirks;
   if (
     el.id !== "" &&
     buckets.ids.size !== 0 &&
-    bucketMayMatch(buckets.ids.get(quirks ? asciiLowercase(el.id) : el.id), el, true)
+    bucketMayMatch(buckets.ids.get(quirks ? asciiLowercase(el.id) : el.id), el, filter, true)
   )
     return true;
   if (buckets.classes.size !== 0 && el.attrs !== null) {
     const cls = classTokens(el);
     for (let i = 0; i < cls.length; i++) {
-      if (bucketMayMatch(buckets.classes.get(quirks ? asciiLowercase(cls[i]) : cls[i]), el, true)) return true;
+      if (bucketMayMatch(buckets.classes.get(quirks ? asciiLowercase(cls[i]) : cls[i]), el, filter, true)) return true;
     }
   }
   if (
     buckets.tags.size !== 0 &&
-    bucketMayMatch(buckets.tags.get((el.flags & F_HTML) !== 0 ? el.name : asciiLowercase(el.name)), el)
+    bucketMayMatch(buckets.tags.get((el.flags & F_HTML) !== 0 ? el.name : asciiLowercase(el.name)), el, filter)
   )
     return true;
-  if (buckets.universal.rules.length !== 0 && bucketMayMatch(buckets.universal, el)) return true;
+  if (buckets.universal.rules.length !== 0 && bucketMayMatch(buckets.universal, el, filter)) return true;
   return false;
 }
 
@@ -2193,6 +2226,7 @@ function singleMatchIn(
   entry: IndexedRule | Bucket | undefined,
   el: NodeImpl,
   keyed: boolean,
+  filter: boolean,
   hit: IndexedRule | null,
 ): IndexedRule | null | undefined {
   if (entry === undefined) return hit;
@@ -2215,24 +2249,24 @@ function singleMatchIn(
     return hit;
   }
   const list = entry.rules;
+  const filtered = filterBucket(entry, el, filter);
   for (let i = 0; i < list.length; i++) {
     const r = list[i];
     const sel = r.sel;
-    const matched = keyed
-      ? sel.trivial ||
-        (sel.keyedFn !== null
-          ? sel.keyedFn(el)
-          : sel.direct
-            ? matchesSelectorDirect(sel, el, "")
-            : matchesSelector(sel, el, ""))
-      : sel.direct
-        ? matchesSelectorDirect(sel, el, "")
-        : matchesSelector(sel, el, "");
+    let matched: boolean;
+    if (keyed && (sel.trivial || sel.keyedFn !== null)) matched = sel.trivial || sel.keyedFn!(el);
+    // WebKit SelectorFilter fast reject, as in testRules.
+    else if (filtered && r.h0 >= 0 && !mayMatchAncestors(r.h0, r.h1, r.h2, r.h3)) continue;
+    else matched = sel.direct ? matchesSelectorDirect(sel, el, "") : matchesSelector(sel, el, "");
     if (matched) {
-      if (hit !== null && hit !== r) return undefined;
+      if (hit !== null && hit !== r) {
+        if (filtered) resetFilter();
+        return undefined;
+      }
       hit = r;
     }
   }
+  if (filtered) resetFilter();
   return hit;
 }
 
@@ -2243,14 +2277,16 @@ function singleMatchIn(
 function bucketsSingleMatch(buckets: RuleBuckets, el: NodeImpl): IndexedRule | null | undefined {
   let hit: IndexedRule | null | undefined = null;
   const quirks = buckets.quirks;
+  // The ancestor filter is not for quirks-mode documents (selectors/filter.ts).
+  const filter = !quirks;
   if (el.id !== "" && buckets.ids.size !== 0) {
-    hit = singleMatchIn(buckets.ids.get(quirks ? asciiLowercase(el.id) : el.id), el, true, hit);
+    hit = singleMatchIn(buckets.ids.get(quirks ? asciiLowercase(el.id) : el.id), el, true, filter, hit);
     if (hit === undefined) return undefined;
   }
   if (buckets.classes.size !== 0 && el.attrs !== null) {
     const cls = classTokens(el);
     for (let i = 0; i < cls.length; i++) {
-      hit = singleMatchIn(buckets.classes.get(quirks ? asciiLowercase(cls[i]) : cls[i]), el, true, hit);
+      hit = singleMatchIn(buckets.classes.get(quirks ? asciiLowercase(cls[i]) : cls[i]), el, true, filter, hit);
       if (hit === undefined) return undefined;
     }
   }
@@ -2259,12 +2295,13 @@ function bucketsSingleMatch(buckets: RuleBuckets, el: NodeImpl): IndexedRule | n
       buckets.tags.get((el.flags & F_HTML) !== 0 ? el.name : asciiLowercase(el.name)),
       el,
       false,
+      filter,
       hit,
     );
     if (hit === undefined) return undefined;
   }
   if (buckets.universal.rules.length !== 0) {
-    hit = singleMatchIn(buckets.universal, el, false, hit);
+    hit = singleMatchIn(buckets.universal, el, false, filter, hit);
   }
   return hit;
 }

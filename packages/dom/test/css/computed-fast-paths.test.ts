@@ -147,6 +147,10 @@ describe("answers without a style record equal the full cascade's — https://dr
     "a string that looks like a declaration": ".hide { content: 'a;display:none'; display: flex }",
     "custom properties": ":root { --x: 1px } .p { --x: 2px } .hide { width: var(--x) }",
     "more display: none rules than are listed": `${Array.from({ length: 40 }, (_, i) => `.n${i} { display: none }`).join("")} .hide { display: none }`,
+    // Enough rules with ancestor parts in one bucket that the shortcuts run the ancestor filter.
+    "many rules behind ancestor selectors": `${Array.from({ length: 20 }, (_, i) => `.other-${i} span, #other-${i} > a { display: none; visibility: hidden; pointer-events: none; opacity: 0 }`).join("")}
+      .p > .hide { visibility: hidden } div.p span b { pointer-events: none } #parent .hide { opacity: 0.5 }
+      .p span { display: block } body div:not(.q) > a { display: none } .p .p span { display: none }`,
   };
 
   // Elements whose UA styles, attributes or ancestors the shortcuts special-case.
