@@ -1,5 +1,5 @@
 /**
- * Proxy-free collections: NodeList, HTMLCollection, DOMTokenList, DOMStringMap, NamedNodeMap.
+ * DOM collections: NodeList, HTMLCollection, DOMTokenList, DOMStringMap, NamedNodeMap.
  *
  * Spec:
  *   - NodeList — https://dom.spec.whatwg.org/#interface-nodelist
@@ -371,6 +371,31 @@ describe("HTMLCollection — https://dom.spec.whatwg.org/#interface-htmlcollecti
     while (Object.hasOwn(HTMLCollection.prototype, i)) i++;
     return i;
   }
+
+  test("a descendant index can be the first read after a nested insertion", () => {
+    const root = document.createElement("div");
+    const items = root.getElementsByTagName("i");
+    const index = firstUncoveredIndex();
+    root.innerHTML = `<section>${"<i></i>".repeat(index + 1)}</section>`;
+    const last = root.firstElementChild!.lastElementChild!;
+    expect(items[index]).toBe(last);
+    last.remove();
+    expect(items[index]).toBeUndefined();
+  });
+
+  test("a held class collection gains an uncovered index on an attribute change", () => {
+    const root = document.createElement("div");
+    const index = firstUncoveredIndex();
+    root.innerHTML = '<i class="x"></i>'.repeat(index) + "<b></b>";
+    const items = root.getElementsByClassName("x");
+    expect(items[index]).toBeUndefined();
+    expect(Reflect.set(items, index, root)).toBe(false);
+    const last = root.lastElementChild!;
+    last.className = "x";
+    expect(items[index]).toBe(last);
+    expect(Object.hasOwn(items, index)).toBe(false);
+    expect(items[4294967294]).toBeUndefined();
+  });
 
   test("children[i] works on first access and repeated reads don't compact a partially drained list", () => {
     const root = document.createElement("div");
