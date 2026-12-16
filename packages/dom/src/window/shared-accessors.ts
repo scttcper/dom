@@ -27,10 +27,34 @@ import type { ControlState } from "../html/forms/control-state.ts";
 
 type KeyWarningGetter = (() => unknown) & { isReactWarning?: boolean };
 
-const keyWarnings = new WeakMap<object, KeyWarningGetter>();
+// Returns the object it is given, so `new KeyWarning(props, get)` adds the private field to props.
+const ReturnTarget = function (this: unknown, o: object) {
+  return o;
+} as unknown as new (o: object) => object;
+
+/**
+ * The getter React defined on a props object, kept in a private field of the props object (fields
+ * are not properties: own keys, freezing and equality never see them). One field per keyed element
+ * instead of a WeakMap entry: React defines one on every keyed element of every render, and each
+ * WeakMap insertion and the ephemeron table behind it cost more than the rest of keyDescriptor.
+ */
+class KeyWarning extends ReturnTarget {
+  #get: KeyWarningGetter;
+  constructor(o: object, get: KeyWarningGetter) {
+    super(o);
+    this.#get = get;
+  }
+  static of(o: unknown): KeyWarningGetter | undefined {
+    return typeof o === "object" && o !== null && #get in o ? (o as KeyWarning).#get : undefined;
+  }
+  static set(o: object, get: KeyWarningGetter): void {
+    if (#get in o) (o as KeyWarning).#get = get;
+    else new KeyWarning(o, get);
+  }
+}
 
 function keyWarningGetter(this: object): unknown {
-  return keyWarnings.get(this)?.call(this);
+  return KeyWarning.of(this)?.call(this);
 }
 // React's hasValidKey() tells its warning getter from a real `key` prop by this mark.
 keyWarningGetter.isReactWarning = true;
@@ -41,7 +65,9 @@ function keyDescriptor(o: unknown, desc: PropertyDescriptor): PropertyDescriptor
   const get = desc.get as KeyWarningGetter | undefined;
   if (get === undefined || get.isReactWarning !== true || get === keyWarningGetter) return desc;
   if (desc.set !== undefined || desc.configurable !== true || desc.enumerable !== undefined) return desc;
-  keyWarnings.set(o as object, get);
+  // A non-extensible object takes no field: let defineProperty reject it as it would React's pair.
+  if (typeof o !== "object" || o === null || !Object.isExtensible(o)) return desc;
+  KeyWarning.set(o, get);
   return KEY_WARNING;
 }
 
