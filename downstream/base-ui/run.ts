@@ -67,9 +67,10 @@ await runSuite({
     profile: { type: "string" },
   },
   usage: "[--cold] [--shared-workers] [--profile DIR]",
-  // Shared workers and profiling are experiments: never written over the tracked output.
   label: (flags, preset) =>
-    [preset, ...(flags["shared-workers"] ? ["shared-workers"] : []), ...(flags.profile ? ["profile"] : [])].join("-"),
+    [preset, flags.cold && "cold", flags["shared-workers"] && "shared-workers", flags.profile && "profile"]
+      .filter(Boolean)
+      .join("-"),
   install: (ctx) =>
     pnpmInstall(ctx, [
       "--filter",

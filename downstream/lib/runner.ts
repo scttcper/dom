@@ -245,7 +245,6 @@ export async function runSuite(suite: Suite): Promise<void> {
     if (!(SHIMS as readonly string[]).includes(shim)) throw new Error(`Unknown shim ${shim}; use ${SHIMS.join(", ")}`);
   const workers = positive("--workers", flags.workers);
   const rounds = positive("--rounds", flags.rounds);
-  const label = suite.label?.(flags, preset) ?? preset;
 
   // 1. Mirror upstream.
   const checkout = resolve(flags.checkout);
@@ -297,6 +296,15 @@ export async function runSuite(suite: Suite): Promise<void> {
   rmSync(harness, { recursive: true, force: true });
   mkdirSync(harness, { recursive: true });
   suite.prepare?.(ctx);
+  // track.ts reads output/<preset> directly. Keep diagnostic runs out of that directory.
+  const label = [
+    suite.label?.(flags, preset) ?? preset,
+    flags.latest && "latest",
+    flags.grep && "grep",
+    !ctx.allShims && "shims",
+  ]
+    .filter(Boolean)
+    .join("-");
   const output = join(suite.dir, "output", label);
   const runs: ModeRun[] = [];
   try {

@@ -17,7 +17,7 @@ node downstream/base-ui/run.ts --files packages/react/src/tabs/list/TabsList.tes
 | option | purpose |
 | --- | --- |
 | `--workers N` | default: half the cores, at least 2 |
-| `--cold` | disable Vitest's on-disk module cache: slower, but every resolution is recorded |
+| `--cold` | disable Vitest's on-disk module cache, record every resolution and write to `output/<preset>-cold/` |
 | `--shared-workers` | ctrl-dom-full with `ctrlDom({ sharedWorkers: true })` (`isolate: false`): an experiment, written to `output/<preset>-shared-workers/` |
 | `--profile DIR` | a CPU profile of each ctrl-dom worker, from environment setup to teardown, in `DIR` (`profile-environment.ts`; Vitest ends its workers before `--cpu-prof` would write one); written to `output/<preset>-profile/` |
 

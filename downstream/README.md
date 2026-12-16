@@ -116,6 +116,10 @@ root Vitest projects.
 
 ## Output
 
+`--latest`, `--grep` and a partial `--shims` list add suffixes to the output directory and
+report name. For example, `--preset all --grep Dialog` writes to `output/all-grep/` and
+leaves `output/all/` intact for the next baseline comparison.
+
 - `output/<label>/<mode>/` (gitignored; the label is the preset plus any suite flags that change
   what is measured): `report.json` (the runner's JSON report), `run.log`, `summary.json`
   (counts, wall, CPU, RSS, versions, commit), `environments.jsonl`, `modules.jsonl`.
