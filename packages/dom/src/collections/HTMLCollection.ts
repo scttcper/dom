@@ -12,9 +12,8 @@
 // select.options, table.rows, ...) use `Document[$treeVersion]` so setting a class or
 // `selected` on each member while iterating does not make every read rebuild the list.
 //
-// Indexed reads use getters on HTMLCollection.prototype. A shared fallback handles indices
-// beyond the installed getters. Only collections with named access (form.elements and
-// document.forms) need a Proxy around each instance.
+// Indexed reads use getters on HTMLCollection.prototype. Only collections with named access
+// (form.elements and document.forms) need a Proxy, which also handles new indices.
 //
 // State is kept in ONE non-enumerable own symbol-keyed property (`[$coll]`, keys.ts) so that
 // (a) `Object.keys(coll)` / `Object.getOwnPropertyNames(coll)` stay clean for jest/pretty-format
@@ -27,6 +26,7 @@
 // Everything else (length, item, namedItem, indexed access, iteration) goes through
 // `_snapshot()`.
 
+import { nodeCache, type NodeCache } from "../nodes/cache.ts";
 import { cachedSnapshot, storeSnapshot } from "../nodes/derived.ts";
 import { ELEMENT_NODE, F_CHILD_ELEMENTS, HTML_NS } from "../nodes/constants.ts";
 import type { Element } from "../nodes/Element.ts";
@@ -35,7 +35,7 @@ import { attr } from "../nodes/attributes.ts";
 import { nextElementInTree } from "../nodes/traverse.ts";
 import { arrayIndex, ensureIndexGetters, lazyIndexGetterTable, isArrayIndex } from "./indexed.ts";
 import { CollectionIterator, defineCollectionIterator, iterableTarget } from "./iterator.ts";
-import { $children, $coll, $impl, $items, $treeVersion, $version } from "../keys.ts";
+import { $children, $coll, $descendantCollections, $impl, $items, $treeVersion, $version } from "../keys.ts";
 
 export type ElementFilter = (el: NodeImpl) => boolean;
 
@@ -97,7 +97,7 @@ export class HTMLCollection {
    * `filter` reads only tag names and namespaces.
    */
   static _descendants(root: NodeImpl, structural: boolean, filter: ElementFilter | null): HTMLCollection {
-    return new HTMLCollection(root, false, filter, structural);
+    return indexDescendants(new HTMLCollection(root, false, filter, structural));
   }
 
   /**
@@ -265,23 +265,51 @@ defineCollectionIterator(HTMLCollection, values, false);
 
 const table = lazyIndexGetterTable(HTMLCollection.prototype, tableItem);
 
-// A descendant collection can grow after any subtree or attribute change. An index
-// read can be the first observation of that change, before length grows the table.
-// Keep the proxy behind the shared getters so ordinary reads never hit the trap.
-const indexFallback = new Proxy(
-  {},
-  {
-    get(target, key, receiver) {
-      const i = arrayIndex(key);
-      if (i >= 0 && Object.hasOwn(receiver, $coll)) return indexedMember(receiver, i);
-      return Reflect.get(target, key, receiver);
-    },
-    set(target, key, value, receiver) {
-      return !isArrayIndex(key) && Reflect.set(target, key, value, receiver);
-    },
-  },
-);
-Object.setPrototypeOf(HTMLCollection.prototype, indexFallback);
+// All filters on a root share one upper bound. Even an attribute change can make
+// every descendant match, without giving length or item() a chance to run first.
+function countDescendants(root: NodeImpl): number {
+  let count = 0;
+  for (let n = nextElementInTree(root, root); n !== null; n = nextElementInTree(n, root)) count++;
+  return count;
+}
+
+/** Register a publicly exposed collection once per root. Internal snapshots need no getters. */
+export function indexDescendants<C extends HTMLCollection>(collection: C): C {
+  const root = collection[$coll].root;
+  const cache = nodeCache(root);
+  if (cache.descendantBound === -1) {
+    root.doc[$descendantCollections] = true;
+    const count = countDescendants(root);
+    cache.descendantBound = count;
+    ensureIndexGetters(table, count);
+  }
+  return collection;
+}
+
+/** Charge an inserted subtree or a whole fragment to each collection root above it. */
+export function descendantsInserted(parent: NodeImpl, first: NodeImpl, last = first): void {
+  if (first === last && first.type !== ELEMENT_NODE) return;
+  let added = first === last && first.first === null ? 1 : 0;
+  for (let root: NodeImpl | null = parent; root !== null; root = root.parent) {
+    const cache = root.cache as NodeCache | null;
+    if (cache === null || cache.descendantBound === -1) continue;
+    if (added === 0) {
+      for (let n = first; ; n = n.next!) {
+        if (n.type === ELEMENT_NODE) added += 1 + countDescendants(n);
+        if (n === last) break;
+      }
+      if (added === 0) return;
+    }
+    let count = cache.descendantBound + added;
+    if (count > table.count) {
+      // Removals make the bound conservative. Recount before growing so repeated
+      // moves or replacements can't keep installing more getters.
+      count = countDescendants(root);
+      if (count > table.count / 2) ensureIndexGetters(table, Math.max(count, table.count + 1));
+    }
+    cache.descendantBound = count;
+  }
+}
 
 function tableItem(self: object, i: number): unknown {
   return indexedMember(self as HTMLCollection, i);
@@ -320,7 +348,9 @@ const namedProperties: ProxyHandler<HTMLCollection> = {
     // One chain walk for members and index getters (the common reads); only an undefined
     // result needs `in` to tell an absent key, which may be a name, from a member that is undefined.
     const value = key === "length" ? target.length : target[key as keyof HTMLCollection];
-    if (value !== undefined || typeof key === "symbol" || isArrayIndex(key) || key in target) return value;
+    if (value !== undefined || typeof key === "symbol" || key in target) return value;
+    // Form controls can live outside the form, so a subtree bound cannot cover them.
+    if (isArrayIndex(key)) return target.item(Number(key)) ?? undefined;
     return target.namedItem(key) ?? undefined;
   },
   has(target, key) {

@@ -11,7 +11,7 @@
  *   - indexed iterable interfaces — https://webidl.spec.whatwg.org/#es-iterable
  */
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { NodeList, HTMLCollection, type Document, type HTMLInputElement } from "@ctrl/dom";
+import { NodeList, HTMLCollection, type Document, type HTMLFormElement, type HTMLInputElement } from "@ctrl/dom";
 import { createTestWindow } from "../create-test-window.ts";
 import { $mode } from "../../src/keys.ts";
 
@@ -372,18 +372,46 @@ describe("HTMLCollection — https://dom.spec.whatwg.org/#interface-htmlcollecti
     return i;
   }
 
-  test("a descendant index can be the first read after a nested insertion", () => {
+  test("plain collections inherit directly from HTMLCollection.prototype and Object.prototype", () => {
+    const items = document.getElementsByTagName("i");
+    expect(Object.getPrototypeOf(items)).toBe(HTMLCollection.prototype);
+    expect(Object.getPrototypeOf(HTMLCollection.prototype)).toBe(Object.prototype);
+  });
+
+  test("moving the same descendants repeatedly does not grow the getter table", () => {
+    const root = document.createElement("div");
+    root.innerHTML = "<section><i></i></section><section><i></i></section>";
+    const items = root.getElementsByTagName("i");
+    const count = firstUncoveredIndex();
+    for (let i = 0; i < count; i++) root.append(root.firstChild!);
+    expect(firstUncoveredIndex()).toBe(count);
+    expect(items[0]).toBe(root.firstChild!.firstChild);
+  });
+
+  test("form.elements handles new indices for controls outside the form before length is read", () => {
+    document.body!.innerHTML = '<form id="login"></form>';
+    const controls = (document.forms[0] as HTMLFormElement).elements;
+    const index = firstUncoveredIndex();
+    const fields = document.body!.appendChild(document.createElement("section"));
+    fields.innerHTML = '<input form="login">'.repeat(index + 1);
+    expect(controls[index]).toBe(fields.lastElementChild);
+    expect(controls[index + 1]).toBeUndefined();
+  });
+
+  test("a descendant index can be the first read after adoption and nested fragment insertion", () => {
     const root = document.createElement("div");
     const items = root.getElementsByTagName("i");
+    const other = document.implementation.createHTMLDocument();
+    other.adoptNode(root);
     const index = firstUncoveredIndex();
-    root.innerHTML = `<section>${"<i></i>".repeat(index + 1)}</section>`;
+    root.innerHTML = `text<section>${"<i></i>".repeat(index + 1)}</section>`;
     const last = root.firstElementChild!.lastElementChild!;
     expect(items[index]).toBe(last);
     last.remove();
     expect(items[index]).toBeUndefined();
   });
 
-  test("a held class collection gains an uncovered index on an attribute change", () => {
+  test("a held class collection gains an index on an attribute change", () => {
     const root = document.createElement("div");
     const index = firstUncoveredIndex();
     root.innerHTML = '<i class="x"></i>'.repeat(index) + "<b></b>";
