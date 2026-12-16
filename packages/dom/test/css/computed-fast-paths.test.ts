@@ -512,4 +512,28 @@ describe("answers without a style record equal the full cascade's — https://dr
     expect(isDisplayNone(upper[$impl])).toBe(false);
     expect(doc.getElementById("ub").checkVisibility()).toBe(true);
   });
+
+  test.each(["flex", "none"])("a nested style read preserves the outer ancestor filter for display: %s", (display) => {
+    const win = createWindow();
+    onTestFinished(() => win.close());
+    const doc = win.document;
+    doc.head!.innerHTML = `<style>
+      .outer video:paused { display: none }
+      .outer video { display: ${display} }
+      .other video, .missing video { display: none }
+      .inner span { display: grid }
+      .other span, .missing span { display: none }
+    </style>`;
+    doc.body!.innerHTML = '<section class="outer"><video></video></section><aside class="inner"><span></span></aside>';
+    const video = doc.querySelector("video")!;
+    const span = doc.querySelector("span")!;
+    Object.defineProperty(video, "paused", {
+      get() {
+        expect(win.getComputedStyle(span).display).toBe("grid");
+        return false;
+      },
+    });
+    if (display === "none") expect(isDisplayNone(video[$impl])).toBe(true);
+    else expect(computedDisplay(video[$impl])).toBe("flex");
+  });
 });
