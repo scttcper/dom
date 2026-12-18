@@ -53,6 +53,64 @@ describe("token set — https://dom.spec.whatwg.org/#concept-dtl-tokens", () => 
     return { before, after: [...el.classList], value: el.className, length: el.classList.length };
   });
 
+  differential("classList edits do not mutate shared class tokens or hide later attribute changes", (w) => {
+    const a = classed(w, "a b c");
+    const b = classed(w, "a b c");
+    const list = a.classList;
+    const original = [...b.classList];
+    list.replace("a", "c");
+    const replaced = [...list];
+    list.add("x", "y", "x");
+    list.remove("b", "z");
+    list.toggle("c", false);
+    const edited = [a.className, ...list, a.matches(".x.y")];
+    a.setAttribute("class", "a b c");
+    list.replace("a", "a");
+    return { original, replaced, edited, other: [...b.classList], restored: [...list] };
+  });
+
+  differential("classList writes target the class attribute in no namespace", (w) => {
+    const el = classed(w, null);
+    el.setAttributeNS("urn:test", "class", "untouched");
+    const list = el.classList;
+    list.add("a");
+    const added = [...list];
+    list.value = "b c";
+    return [added, [...list], el.getAttributeNS("urn:test", "class"), el.getAttributeNS(null, "class")];
+  });
+
+  differential("a custom element can change the class synchronously during a token update", (w) => {
+    class StateElement extends w.HTMLElement {
+      static observedAttributes = ["class"];
+      attributeChangedCallback(_name: string, _old: string | null, value: string | null) {
+        if (value === "pending") this.className = "ready";
+      }
+    }
+    w.customElements.define("x-list-state", StateElement);
+    const el = w.document.createElement("x-list-state");
+    const list = el.classList;
+    list.add("pending");
+    const ready = el.matches(".ready");
+    list.add("active");
+    return [ready, el.className, [...list]];
+  });
+
+  differential("all arguments are converted before validation and before reading the current set", (w) => {
+    const el = classed(w, "a");
+    const list = el.classList;
+    const sideEffect = {
+      toString() {
+        el.className = "b c";
+        return "c";
+      },
+    };
+    const error = tryName(() => list.add("", sideEffect));
+    const after = el.className;
+    el.className = "d";
+    list.remove(sideEffect);
+    return [error, after, el.className];
+  });
+
   differential(
     "attribute change steps: setting, removing and changing the attribute re-parses the live token set",
     (w) => {

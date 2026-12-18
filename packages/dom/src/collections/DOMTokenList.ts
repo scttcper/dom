@@ -8,9 +8,15 @@
 // (string identity/equality check, no version stamps needed). For `class` the cache reuses the
 // element's `NodeImpl.classes` split when it has no duplicates.
 
-import { isAsciiWhitespace } from "../ascii.ts";
+import { hasAsciiWhitespace } from "../ascii.ts";
 import type { NodeImpl } from "../nodes/NodeImpl.ts";
-import { attr, classTokens, removeAttribute, setAttribute, splitOnAsciiWhitespace } from "../nodes/attributes.ts";
+import {
+  attr,
+  classTokens,
+  removeAttributeByLocalName,
+  setAttributeValue,
+  splitOnAsciiWhitespace,
+} from "../nodes/attributes.ts";
 import { ensureIndexGetters, lazyIndexGetterTable } from "./indexed.ts";
 import { defineCollectionIterator } from "./iterator.ts";
 
@@ -19,35 +25,31 @@ const EMPTY: string[] = [];
 /** https://infra.spec.whatwg.org/#ordered-set (dedupe, keeping first occurrences). */
 function orderedSet(tokens: readonly string[]): readonly string[] {
   const n = tokens.length;
-  if (n < 2) return tokens;
-  // Every add() re-parses the attribute; past a few tokens a pairwise scan would be O(tokens²).
-  if (n > 16) {
-    const seen = new Set(tokens);
-    return seen.size === n ? tokens : [...seen];
-  }
-  for (let i = 1; i < n; i++) {
-    const t = tokens[i];
-    for (let j = 0; j < i; j++) {
-      if (tokens[j] === t) {
-        const out: string[] = [];
-        for (const tok of tokens) if (!out.includes(tok)) out.push(tok);
-        return out;
-      }
+  // Short class lists usually have no duplicates. Keep the shared array in that case.
+  if (n <= 16) {
+    for (let i = 1; i < n; i++) {
+      if (tokens.indexOf(tokens[i]) !== i) return [...new Set(tokens)];
     }
+    return tokens;
   }
-  return tokens;
+  const seen = new Set(tokens);
+  return seen.size === n ? tokens : [...seen];
 }
 
 function validateToken(token: string): void {
   if (token === "") throw new DOMException("The token provided must not be empty.", "SyntaxError");
-  for (let i = 0; i < token.length; i++) {
-    if (isAsciiWhitespace(token.charCodeAt(i))) {
-      throw new DOMException(
-        `The token provided ('${token}') contains HTML space characters, which are not valid in tokens.`,
-        "InvalidCharacterError",
-      );
-    }
+  if (hasAsciiWhitespace(token)) {
+    throw new DOMException(
+      `The token provided ('${token}') contains HTML space characters, which are not valid in tokens.`,
+      "InvalidCharacterError",
+    );
   }
+}
+
+// Web IDL converts all arguments before validating any of them. Reuse the private rest array.
+function validateTokens(tokens: string[]): void {
+  for (let i = 0; i < tokens.length; i++) tokens[i] = String(tokens[i]);
+  for (let i = 0; i < tokens.length; i++) validateToken(tokens[i]);
 }
 
 export class DOMTokenList {
@@ -88,10 +90,20 @@ export class DOMTokenList {
   }
 
   /** https://dom.spec.whatwg.org/#concept-dtl-update */
-  #update(tokens: string[]): void {
+  #update(tokens: readonly string[]): void {
     const el = this.#el;
     if (tokens.length === 0 && attr(el, this.#attr) === null) return;
-    setAttribute(el, this.#attr, tokens.join(" "));
+    const value = tokens.join(" ");
+    setAttributeValue(el, this.#attr, value);
+    // The serialized set is already unique. Share it with class selectors unless
+    // a synchronous custom element reaction replaced the attribute during the write.
+    if (this.#attr === "class") {
+      if (el.classes !== null || attr(el, "class") !== value) return;
+      this.#source = el.classes = tokens;
+    } else {
+      this.#source = value;
+    }
+    this.#tokens = tokens;
   }
 
   get length(): number {
@@ -114,19 +126,28 @@ export class DOMTokenList {
 
   /** https://dom.spec.whatwg.org/#dom-domtokenlist-add */
   add(...tokens: string[]): void {
-    const strs = tokens.map(String);
-    for (const t of strs) validateToken(t);
-    const set = this.#set().slice();
-    for (const t of strs) if (!set.includes(t)) set.push(t);
-    this.#update(set);
+    validateTokens(tokens);
+    const set = this.#set();
+    let added: string[] | undefined;
+    for (let i = 0; i < tokens.length; i++) {
+      const token = tokens[i];
+      if ((added ?? set).includes(token)) continue;
+      if (added === undefined) added = set.toSpliced(set.length, 0, token);
+      else added.push(token);
+    }
+    this.#update(added ?? set);
   }
 
   /** https://dom.spec.whatwg.org/#dom-domtokenlist-remove */
   remove(...tokens: string[]): void {
-    const strs = tokens.map(String);
-    for (const t of strs) validateToken(t);
-    const set = this.#set().filter((t) => !strs.includes(t));
-    this.#update(set);
+    validateTokens(tokens);
+    const set = this.#set();
+    if (tokens.length === 1) {
+      const index = set.indexOf(tokens[0]);
+      this.#update(index < 0 ? set : set.toSpliced(index, 1));
+    } else {
+      this.#update(set.filter((token) => !tokens.includes(token)));
+    }
   }
 
   /** https://dom.spec.whatwg.org/#dom-domtokenlist-toggle */
@@ -134,18 +155,11 @@ export class DOMTokenList {
     const t = String(token);
     validateToken(t);
     const set = this.#set();
-    if (set.includes(t)) {
-      if (force === undefined || !force) {
-        this.#update(set.filter((x) => x !== t));
-        return false;
-      }
-      return true;
-    }
-    if (force === undefined || force) {
-      this.#update([...set, t]);
-      return true;
-    }
-    return false;
+    const index = set.indexOf(t);
+    const present = index >= 0;
+    if (force !== undefined && Boolean(force) === present) return present;
+    this.#update(present ? set.toSpliced(index, 1) : set.toSpliced(set.length, 0, t));
+    return !present;
   }
 
   /** https://dom.spec.whatwg.org/#dom-domtokenlist-replace */
@@ -156,20 +170,13 @@ export class DOMTokenList {
     validateToken(t);
     validateToken(n);
     const set = this.#set();
-    if (!set.includes(t)) return false;
+    const index = set.indexOf(t);
+    if (index < 0) return false;
     // https://infra.spec.whatwg.org/#set-replace
-    const out: string[] = [];
-    let placed = false;
-    for (const x of set) {
-      if (x === t || x === n) {
-        if (!placed) {
-          out.push(n);
-          placed = true;
-        }
-      } else {
-        out.push(x);
-      }
-    }
+    // Keep the earlier position if both tokens are present.
+    const other = set.indexOf(n);
+    const out = other < 0 || other === index ? set.slice() : set.toSpliced(Math.max(index, other), 1);
+    if (other < 0 || index < other) out[index] = n;
     this.#update(out);
     return true;
   }
@@ -189,7 +196,7 @@ export class DOMTokenList {
   }
 
   set value(value: string) {
-    setAttribute(this.#el, this.#attr, String(value));
+    setAttributeValue(this.#el, this.#attr, String(value));
   }
 
   toString(): string {
@@ -198,7 +205,7 @@ export class DOMTokenList {
 
   /** @internal Remove the associated attribute entirely (used by some reflecting setters). */
   _clear(): void {
-    removeAttribute(this.#el, this.#attr);
+    removeAttributeByLocalName(this.#el, this.#attr);
   }
 
   [index: number]: string;

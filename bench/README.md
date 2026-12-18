@@ -115,6 +115,9 @@ DOM micro workloads from `~/gh/dom-bench` and `~/gh/vibedom/bench/dom-bench`:
 
 - Create 4,000 elements, build 1,000 attributed rows, make 4×4 attribute revisions on
   1,000 elements, deep-clone 1,000 rows and parse 250 rows with `innerHTML`.
+- `dom/class-list` adds, toggles, removes and reads state classes on 500 rows.
+- `dom/detached-labels` retargets one label and reads all 100 inputs' labels before
+  attaching a form. It runs on jsdom and ctrl-dom because happy-dom returns no labels here.
 - `dom/filter-keys` escapes the same 200 filter keys across 30 list rebuilds.
 - `dom/svg-icons` builds 1,000 SVG icons, each with one group and two paths.
 - `dom/innerhtml-article` parses 250 paragraphs with links, emphasis and inline code.
@@ -139,6 +142,8 @@ DOM micro workloads from `~/gh/dom-bench` and `~/gh/vibedom/bench/dom-bench`:
   and without reading either collection after removal; setup, cleanup and forced GC
   are untimed. See the [row position performance report](./row-position-index.md).
 - `dom/selector-siblings` checks `:first-child`, `:last-child` and `:only-of-type` on 500 spans.
+- `dom/selector-positions` rotates the first child, then selects odd positions from the end
+  of 500 paragraphs interleaved with 250 horizontal rules.
 - `dom/selector-nth-of-type` checks forward and reverse type indices on 2,000 interleaved
   siblings after a move. Wide queries count siblings directly at first, then build a temporary
   index by namespace and local name if repeated scans would do more work.

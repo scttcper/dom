@@ -29,7 +29,7 @@ import {
   isValidAttributeLocalName,
   type ElementIndex,
 } from "./attributes.ts";
-import { firstElementChild, nextElementInTree, treeRoot } from "./traverse.ts";
+import { firstDescendantById, firstElementChild, nextElementInTree, treeRoot } from "./traverse.ts";
 import { cloneNode } from "./clone.ts";
 import { adopt, connectingRoot } from "./tree.ts";
 import {
@@ -300,11 +300,7 @@ export class Document extends Node {
       return !this[$shadowSeen] || treeRoot(found) === this[$impl] ? found : null;
     }
     // Duplicate ids: resolve document tree order by walking (rare).
-    const root = this[$impl];
-    for (let n = nextElementInTree(root, root); n !== null; n = nextElementInTree(n, root)) {
-      if (n.id === id) return n;
-    }
-    return null;
+    return firstDescendantById(this[$impl], id);
   }
 
   // --- properties -------------------------------------------------------------------------

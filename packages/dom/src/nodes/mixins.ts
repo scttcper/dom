@@ -13,9 +13,9 @@ import type { Element } from "./Element.ts";
 import type { Node } from "./Node.ts";
 import type { NodeImpl } from "./NodeImpl.ts";
 import {
+  elementByIdInRoot,
   firstElementChild,
   lastElementChild,
-  nextElementInTree,
   nextElementSibling,
   previousElementSibling,
 } from "./traverse.ts";
@@ -225,14 +225,7 @@ const nonDocumentTypeChildNode = {
 
 const nonElementParentNode = {
   getElementById(this: Node, elementId: string): Element | null {
-    const impl = this[$impl];
-    const id = String(elementId);
-    if (id === "") return null;
-    if (impl.type !== DOCUMENT_FRAGMENT_NODE) return wrap((this as unknown as Document)._idLookup(id));
-    for (let n = nextElementInTree(impl, impl); n !== null; n = nextElementInTree(n, impl)) {
-      if (n.id === id) return n.node as Element;
-    }
-    return null;
+    return wrap(elementByIdInRoot(this[$impl], String(elementId)));
   },
 };
 

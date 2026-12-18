@@ -15,10 +15,9 @@
 // - Activation behavior: `_hasActivationBehavior` is read only on elements whose tag can have
 //   it (activation.ts `mayHaveActivationBehavior`), so a click never does string-keyed reads
 //   through a <form> Proxy or prototype-chain misses on <div>/<body>/Document/Window.
-// - The spec updates event.target/relatedTarget/touch targets and eventPhase at *every* struct;
-//   those values are only observable from listeners and after dispatch, so `invoke` runs (and
-//   writes them) only for items with a matching chain or a possible legacy alias. Final values are applied
-//   once at the end from the last struct the bubbling pass would have visited.
+// - Light paths set event.target once. On paths that can retarget, `invoke` applies the
+//   target, related target and touches only for a matching listener chain or legacy alias.
+//   After propagation the last struct the bubbling pass would have visited determines them.
 // - A platform event type nobody has ever listened for (`typeIdOf` is -1) has no listener to run on any
 //   item: both passes are skipped (activation behavior and legacy webkit* types still apply).
 // - Root tracking: computing "the root of X" for every path entry would be O(depth²). Walking
@@ -78,7 +77,7 @@ import {
   type ListenerType,
 } from "./listeners.ts";
 import { noteChangeDispatch } from "../html/forms/user-validity.ts";
-import { $globalObject, $impl, $listeners, $window } from "../keys.ts";
+import { $globalObject, $impl, $listeners, $shadowSeen, $window } from "../keys.ts";
 
 type NodeLike = EventTarget & { [$impl]: NodeImpl };
 type MaybeNode = EventTarget & { [$impl]?: NodeImpl };
@@ -130,19 +129,6 @@ function listenerHead(target: EventTarget, id: ListenerType): Listener | undefin
   return slots == null ? undefined : firstListener(slots, id);
 }
 
-/** Only children of shadow hosts (F_HAS_SHADOW) can be assigned to a slot: gate the lookup on it. */
-function assignedSlot(impl: NodeImpl): EventTarget | null {
-  if (assignedSlotLookup === null) return null;
-  const parent = impl.parent;
-  if (parent === null || (parent.flags & F_HAS_SHADOW) === 0) return null;
-  if (impl.type !== ELEMENT_NODE && impl.type !== TEXT_NODE) return null;
-  return assignedSlotLookup(impl);
-}
-
-function isAssigned(impl: NodeImpl): boolean {
-  return assignedSlot(impl) !== null;
-}
-
 // --- get the parent -------------------------------------------------------------------------
 
 /**
@@ -154,9 +140,16 @@ function isAssigned(impl: NodeImpl): boolean {
  */
 function nodeParentOf(impl: NodeImpl, event: Event): EventTarget | null {
   const parent = impl.parent;
-  if (parent !== null && (parent.flags & F_HAS_SHADOW) !== 0) {
-    const slot = assignedSlot(impl);
-    if (slot !== null) return slot;
+  if (parent !== null) {
+    if (
+      (parent.flags & F_HAS_SHADOW) !== 0 &&
+      assignedSlotLookup !== null &&
+      (impl.type === ELEMENT_NODE || impl.type === TEXT_NODE)
+    ) {
+      const slot = assignedSlotLookup(impl);
+      if (slot !== null) return slot;
+    }
+    return parent.node;
   }
   if ((impl.flags & F_SHADOW_ROOT) !== 0) {
     const s = event._s;
@@ -166,7 +159,7 @@ function nodeParentOf(impl: NodeImpl, event: Event): EventTarget | null {
     }
     return impl.fragmentHost!.node;
   }
-  return parent?.node ?? null;
+  return null;
 }
 
 /** `Node._getTheParent` delegates here (the dispatch algorithm itself inlines it). */
@@ -223,47 +216,152 @@ function appendToEventPath(
   shadowAdjustedTarget: EventTarget | null,
   relatedTarget: EventTarget | null,
   touchTargets: EventTarget[] | null,
-  slotInClosedTree: boolean,
   root: NodeImpl | null,
+  flags: number,
 ): void {
   const o = pathStack.top;
-  let f = 0;
   if (root !== null && (root.flags & F_SHADOW_ROOT) !== 0) {
-    f |= PF_IN_SHADOW_TREE;
-    const impl = (item as MaybeNode)[$impl];
-    if (impl === root && (item as unknown as ShadowRootLike).mode === "closed") f |= PF_ROOT_OF_CLOSED_TREE;
+    flags |= PF_IN_SHADOW_TREE;
+    if (item === root.node && (item as unknown as ShadowRootLike).mode === "closed") flags |= PF_ROOT_OF_CLOSED_TREE;
   }
-  if (slotInClosedTree) f |= PF_SLOT_IN_CLOSED_TREE;
   PATH[o] = item;
   if (shadowAdjustedTarget !== null) {
-    f |= PF_HAS_SHADOW_ADJUSTED_TARGET;
+    flags |= PF_HAS_SHADOW_ADJUSTED_TARGET;
     PATH[o + 1] = shadowAdjustedTarget;
   } else {
     PATH[o + 1] = PATH[o + 1 - STRIDE];
   }
   PATH[o + 2] = relatedTarget;
   PATH[o + 3] = touchTargets;
-  PATH[o + 4] = f;
+  PATH[o + 4] = flags;
   pathStack.top = o + STRIDE;
 }
 
-/**
- * `appendToEventPath` for a struct of a `plain` dispatch (see `dispatch`) whose item is outside
- * any shadow tree: no flags, the effective target carried over, and +2/+3 (relatedTarget, touch
- * targets) left as the null the last clear or `growPath` put there.
- */
-function appendLight(item: EventTarget): void {
-  const o = pathStack.top;
-  if (PATH.length < o + STRIDE) growPath(o + STRIDE);
-  PATH[o] = item;
-  PATH[o + 1] = PATH[o + 1 - STRIDE];
-  PATH[o + 4] = 0;
-  pathStack.top = o + STRIDE;
+/** Steps 6.3–6.9 for paths that may cross shadow boundaries, touches and non-node targets. */
+function buildRetargetedPath(
+  event: Event,
+  s: EventState,
+  item: EventTarget,
+  impl: NodeImpl | undefined,
+  targetOverride: EventTarget,
+  related: EventTarget | null,
+  retargetRelated: boolean,
+  touches: EventTarget[] | null,
+  findActivation: boolean,
+): EventTarget | null {
+  let root = impl === undefined ? null : treeRoot(impl);
+  let targetRoot = root;
+  const windowTarget = impl === undefined && isWindowInstance(item);
+  let touchTargets = touches === null ? null : retargetList(touches, item);
+  appendToEventPath(
+    item,
+    windowTarget ? exposedWindow(item) : targetOverride,
+    related,
+    touchTargets,
+    root,
+    windowTarget ? PF_WINDOW : 0,
+  );
+  s.pathLength = 1; // nodeParentOf checks for a non-empty path at a shadow root.
+  const bubbles = (s.flags & EF_BUBBLES) !== 0;
+  let activation: EventTarget | null = null;
+  for (;;) {
+    // Ordinary parent links preserve the root, effective target and all retargeted values.
+    const parent = impl?.parent;
+    let next: EventTarget;
+    let nextImpl: NodeImpl | undefined;
+    let flags = 0;
+    let adjusted: EventTarget | null = null;
+    if (parent != null && (parent.flags & F_HAS_SHADOW) === 0) {
+      nextImpl = parent;
+      next = parent.node;
+    } else {
+      const candidate =
+        impl === undefined || impl.type === DOCUMENT_NODE ? item._getTheParent(event) : nodeParentOf(impl, event);
+      if (candidate === null) break;
+      next = candidate;
+      nextImpl = (next as MaybeNode)[$impl];
+      if (nextImpl === undefined || nextImpl !== parent) {
+        root = nextImpl === undefined ? null : treeRoot(nextImpl);
+        // A jump from a host's child to its assigned slot is the only way into a closed tree.
+        if (
+          parent != null &&
+          root !== null &&
+          (root.flags & F_SHADOW_ROOT) !== 0 &&
+          (root.node as unknown as ShadowRootLike).mode === "closed"
+        )
+          flags |= PF_SLOT_IN_CLOSED_TREE;
+        if (nextImpl === undefined && isWindowInstance(next)) flags |= PF_WINDOW;
+        if (retargetRelated) related = retarget(s.relatedTarget, next);
+        if (touches !== null) touchTargets = retargetList(touches, next);
+        // Steps 6.9.5–6.9.7. A light root stays an ancestor throughout the walk.
+        if (
+          nextImpl !== undefined &&
+          targetRoot !== root &&
+          (targetRoot === null ||
+            ((targetRoot.flags & F_SHADOW_ROOT) !== 0 && !isShadowIncludingInclusiveAncestor(targetRoot, nextImpl)))
+        ) {
+          if (next === related) break;
+          adjusted = next;
+          targetRoot = root;
+        }
+      }
+    }
+    if (
+      findActivation &&
+      activation === null &&
+      (bubbles || adjusted !== null) &&
+      hasActivationBehavior(next, nextImpl)
+    )
+      activation = next;
+    appendToEventPath(next, adjusted, related, touchTargets, root, flags);
+    item = next;
+    impl = nextImpl;
+  }
+  return activation;
+}
+
+/** Steps 6.3 and 6.8–6.9 without shadow roots. Only invocation targets and flags
+ * vary along the path. Leave the three retargeting slots null throughout. */
+function buildLightPath(
+  node: NodeImpl,
+  target: EventTarget,
+  type: string,
+  findActivation: boolean,
+): EventTarget | null {
+  let top = pathStack.top;
+  let capacity = PATH.length;
+  if (top === capacity) capacity = growPath(top);
+  PATH[top] = target;
+  PATH[top + 4] = PF_HAS_SHADOW_ADJUSTED_TARGET;
+  top += STRIDE;
+  let activation: EventTarget | null = null;
+  while (node.parent !== null) {
+    node = node.parent;
+    const item = node.node;
+    if (findActivation && activation === null && hasActivationBehavior(item, node)) activation = item;
+    if (top === capacity) capacity = growPath(top);
+    PATH[top] = item;
+    PATH[top + 4] = 0;
+    top += STRIDE;
+  }
+  if (node.type === DOCUMENT_NODE && type !== "load") {
+    const win = (node.node as unknown as { [$window]: EventTarget | null })[$window];
+    if (win !== null) {
+      if (top === capacity) growPath(top);
+      PATH[top] = win;
+      PATH[top + 4] = PF_WINDOW;
+      top += STRIDE;
+    }
+  }
+  pathStack.top = top;
+  return activation;
 }
 
 /** Extends `PATH` with nulls, so slots a light struct does not write read as null. */
-function growPath(length: number): void {
+function growPath(top: number): number {
+  const length = Math.max(16 * STRIDE, top * 2);
   while (PATH.length < length) PATH.push(null);
+  return length;
 }
 
 /**
@@ -282,7 +380,6 @@ export function dispatchWithState(
   target: EventTarget,
   legacyTargetOverride: boolean,
 ): boolean {
-  const originalTarget = target;
   // Step 1.
   s.flags |= EF_DISPATCH;
   // Step 2.
@@ -296,16 +393,11 @@ export function dispatchWithState(
   const noShadow = assignedSlotLookup === null;
   const eventRelatedTarget = s.relatedTarget;
   const relatedSlow = !noShadow && inShadowTree(eventRelatedTarget);
-  let relatedTarget = relatedSlow ? retarget(eventRelatedTarget, target) : eventRelatedTarget;
+  const relatedTarget = relatedSlow ? retarget(eventRelatedTarget, target) : eventRelatedTarget;
   // Step 5.
   let clearTargets = false;
   const base = pathStack.top;
-  // No relatedTarget and no touch targets (every event but mouse/focus/touch ones with a
-  // relatedTarget): every struct's +2/+3 slots are null, so light-DOM structs leave them as the
-  // last clear left them (`appendLight`) and the clear below skips them.
-  let plain = false;
-  let headsWritten = 0;
-  let onlyHeadOffset = -1;
+  let light = false;
   try {
     // Step 6.
     if (target !== relatedTarget || target === eventRelatedTarget) {
@@ -313,7 +405,6 @@ export function dispatchWithState(
         (s.flags & EF_TOUCH_EVENT) !== 0
           ? (event as unknown as { _touchTargetList(): EventTarget[] })._touchTargetList()
           : null;
-      plain = eventRelatedTarget === null && touchList === null;
       s.pathStart = base;
       s.pathLength = 0;
       const targetImpl = (target as MaybeNode)[$impl];
@@ -327,283 +418,55 @@ export function dispatchWithState(
       if (targetImpl !== undefined && s.type === "change") noteChangeDispatch(targetImpl);
       // Offset of the last struct with a shadow-adjusted target (clearTargetsStruct, step 6.10).
       let lastShadowAdjusted = base;
-      let targetRootIsShadow = false;
-      if (noShadow && plain) {
-        // Fast path: no shadow roots exist anywhere and no relatedTarget/touchTargets.
-        // Zero treeRoot() calls, zero slot lookups, local `top` cursor, direct parent climb.
-        const windowTarget = targetImpl === undefined && isWindowInstance(target);
-        const effectiveTarget = windowTarget ? exposedWindow(target) : targetOverride;
-        let top = base;
-        let cap = PATH.length;
-        if (top + STRIDE > cap) {
-          growPath(top + STRIDE);
-          cap = PATH.length;
-        }
-        PATH[top] = target;
-        PATH[top + 1] = effectiveTarget;
-        PATH[top + 4] = windowTarget ? PF_HAS_SHADOW_ADJUSTED_TARGET | PF_WINDOW : PF_HAS_SHADOW_ADJUSTED_TARGET;
-        top += STRIDE;
-        if (targetImpl !== undefined) {
-          let cur = targetImpl;
-          let p = cur.parent;
-          while (p !== null) {
-            const node = p.node;
-            if (isActivationEvent && bubbles && activationTarget === null && hasActivationBehavior(node, p))
-              activationTarget = node;
-            if (top + STRIDE > cap) {
-              growPath(top + STRIDE);
-              cap = PATH.length;
-            }
-            PATH[top] = node;
-            PATH[top + 1] = effectiveTarget;
-            PATH[top + 4] = 0;
-            top += STRIDE;
-            cur = p;
-            p = cur.parent;
-          }
-          if (cur.type === DOCUMENT_NODE && s.type !== "load") {
-            const win = (cur.node as unknown as { [$window]: EventTarget | null })[$window];
-            if (win !== null) {
-              if (top + STRIDE > cap) {
-                growPath(top + STRIDE);
-                cap = PATH.length;
-              }
-              PATH[top] = win;
-              PATH[top + 1] = effectiveTarget;
-              PATH[top + 4] = PF_WINDOW;
-              top += STRIDE;
-            }
-          }
-        } else {
-          // Non-node EventTarget (Window, AbortSignal, XMLHttpRequest, ...).
-          let item: EventTarget | null = target._getTheParent(event);
-          while (item !== null) {
-            const pi = (item as MaybeNode)[$impl];
-            if (isActivationEvent && bubbles && activationTarget === null && hasActivationBehavior(item, pi))
-              activationTarget = item;
-            if (top + STRIDE > cap) {
-              growPath(top + STRIDE);
-              cap = PATH.length;
-            }
-            PATH[top] = item;
-            PATH[top + 1] = effectiveTarget;
-            PATH[top + 4] = pi === undefined && isWindowInstance(item) ? PF_WINDOW : 0;
-            top += STRIDE;
-            item = item._getTheParent(event);
-          }
-        }
-        pathStack.top = top;
+      const findActivation = isActivationEvent && activationTarget === null;
+      // A shadow root in a different window need not slow this document down.
+      // A related target can belong to another tree, so check it independently.
+      if (
+        targetImpl !== undefined &&
+        (noShadow || !targetImpl.doc[$shadowSeen]) &&
+        !relatedSlow &&
+        touchList === null
+      ) {
+        light = true;
+        const ancestor = buildLightPath(targetImpl, target, s.type, findActivation && bubbles);
+        activationTarget ??= ancestor;
       } else {
-        let curRoot: NodeImpl | null = noShadow || targetImpl === undefined ? null : treeRoot(targetImpl);
-        let targetRoot = curRoot;
-        targetRootIsShadow = targetRoot !== null && (targetRoot.flags & F_SHADOW_ROOT) !== 0;
-        // Step 6.3. A Window target is exposed as its installed global (PF_WINDOW).
-        const windowTarget = targetImpl === undefined && isWindowInstance(target);
-        appendToEventPath(
+        const ancestor = buildRetargetedPath(
+          event,
+          s,
           target,
-          windowTarget ? exposedWindow(target) : targetOverride,
+          targetImpl,
+          targetOverride,
           relatedTarget,
-          touchList === null ? null : retargetList(touchList, target),
-          false,
-          curRoot,
+          relatedSlow,
+          touchList,
+          findActivation,
         );
-        if (windowTarget) PATH[base + 4] = (PATH[base + 4] as number) | PF_WINDOW;
-        s.pathLength = 1;
-        // Steps 6.6-6.7.
-        let slottable = targetImpl !== undefined && isAssigned(targetImpl);
-        let slotInClosedTree = false;
-        // Steps 6.8-6.9: `item`/`itemImpl` is the struct appended last; each iteration gets its
-        // parent (6.8 for the target, 6.9.9 afterwards) and appends it.
-        let item = target;
-        let itemImpl = targetImpl;
-        for (;;) {
-          let parent: EventTarget | null;
-          let pi: NodeImpl | undefined;
-          // True when `parent` is `item`'s plain parent: same tree, same root.
-          let sameRoot: boolean;
-          if (itemImpl === undefined || itemImpl.type === DOCUMENT_NODE) {
-            // Document (its Window), Window (null) or a non-node EventTarget (null).
-            parent = item._getTheParent(event);
-            pi = parent === null ? undefined : (parent as MaybeNode)[$impl];
-            sameRoot = false;
-          } else {
-            const p = itemImpl.parent;
-            if (p !== null && (p.flags & F_HAS_SHADOW) === 0) {
-              // Light DOM: no slot to be assigned to; not a shadow root (those have no parent).
-              parent = p.node;
-              pi = p;
-              sameRoot = true;
-            } else {
-              parent = nodeParentOf(itemImpl, event);
-              pi = parent === null ? undefined : (parent as MaybeNode)[$impl];
-              sameRoot = pi !== undefined && pi === p;
-            }
-          }
-          if (parent === null) break;
-          const parentRoot: NodeImpl | null = noShadow || pi === undefined ? null : sameRoot ? curRoot : treeRoot(pi);
-          // 6.9.1.
-          if (slottable) {
-            slottable = false;
-            if (
-              parentRoot !== null &&
-              (parentRoot.flags & F_SHADOW_ROOT) !== 0 &&
-              (parentRoot.node as unknown as ShadowRootLike).mode === "closed"
-            ) {
-              slotInClosedTree = true;
-            }
-          }
-          // 6.9.2.
-          if (pi !== undefined && isAssigned(pi)) slottable = true;
-          // 6.9.3-6.9.4.
-          relatedTarget = relatedSlow ? retarget(eventRelatedTarget, parent) : eventRelatedTarget;
-          const touchTargets = touchList === null ? null : retargetList(touchList, parent);
-          // 6.9.5.
-          if (
-            noShadow ||
-            pi === undefined ||
-            (targetRoot !== null && (!targetRootIsShadow || isShadowIncludingInclusiveAncestor(targetRoot, pi)))
-          ) {
-            if (isActivationEvent && bubbles && activationTarget === null && hasActivationBehavior(parent, pi))
-              activationTarget = parent;
-            // Outside a shadow tree slotInClosedTree is false (6.9.1 sets it only under one).
-            if (plain && (parentRoot === null || (parentRoot.flags & F_SHADOW_ROOT) === 0)) appendLight(parent);
-            else appendToEventPath(parent, null, relatedTarget, touchTargets, slotInClosedTree, parentRoot);
-            // The only non-node parent is a document's Window.
-            if (pi === undefined && isWindowInstance(parent))
-              PATH[pathStack.top - STRIDE + 4] = (PATH[pathStack.top - STRIDE + 4] as number) | PF_WINDOW;
-          } else if (parent === relatedTarget) {
-            // 6.9.6.
-            break;
-          } else {
-            // 6.9.7.
-            target = parent;
-            targetRoot = parentRoot;
-            targetRootIsShadow = targetRoot !== null && (targetRoot.flags & F_SHADOW_ROOT) !== 0;
-            if (isActivationEvent && activationTarget === null && hasActivationBehavior(target, pi))
-              activationTarget = target;
-            lastShadowAdjusted = pathStack.top;
-            appendToEventPath(parent, target, relatedTarget, touchTargets, slotInClosedTree, parentRoot);
-          }
-          // 6.9.8-6.9.9.
-          item = parent;
-          itemImpl = pi;
-          curRoot = parentRoot;
-          slotInClosedTree = false;
-        }
+        activationTarget ??= ancestor;
+        // Steps 6.10–6.11. Only a boundary crossing can change the effective target.
+        lastShadowAdjusted = lastTargetOffset(base, pathStack.top);
+        clearTargets = !noShadow && shouldClearTargets(lastShadowAdjusted);
       }
       const end = pathStack.top;
       // Nothing reads the count while the path is built (`pathLength` stays 1, non-empty, for
       // the shadow-root check in nodeParentOf); composedPath() needs it right from here on.
       s.pathLength = (end - base) / STRIDE;
-      // Steps 6.10-6.11.
-      if (!noShadow) {
-        const o = lastShadowAdjusted;
-        if (targetRootIsShadow || (!plain && inShadowTree(PATH[o + 2] as EventTarget | null))) clearTargets = true;
-        else if (!plain) {
-          const touches = PATH[o + 3] as EventTarget[] | null;
-          if (touches !== null)
-            for (let i = 0; i < touches.length; i++) if (inShadowTree(touches[i])) clearTargets = true;
-        }
-      }
       // Step 6.12.
       if (activationTarget !== null)
         activationState = (activationTarget as ActivationTarget)._legacyPreActivationBehavior?.();
-      // Resolved once for the whole path (listeners.ts: slots are indexed by type id). -1 means
-      // no target anywhere listens for the type: nothing to invoke unless a legacy webkit* alias
-      // of a trusted event's type is listened for.
-      let id = typeIdOf(s.type);
-      const legacy = (s.flags & EF_TRUSTED) === 0 ? null : legacyType(s.type);
-      // A legacy handler can register the unprefixed type during capture.
-      if (id === -1 && legacy !== null && typeIdOf(legacy) !== -1) id = idForType(s.type);
-      if (id !== -1) {
-        // Removals mark the chain and preserve its links. Only an addition can require a
-        // fresh lookup in the bubbling pass. Each nested dispatch has its own path offsets.
-        const seq = listenerSeqLimit();
-        // Step 6.13: capturing.
-        let stopped = false;
-        let onlyHead: Listener | undefined = undefined;
-        for (let o = end - STRIDE; o >= base; o -= STRIDE) {
-          const slots = (PATH[o] as EventTarget)[$listeners];
-          const head = slots == null ? undefined : firstListener(slots, id);
-          if (head !== undefined) {
-            HEADS[o] = head;
-            headsWritten++;
-            onlyHeadOffset = o;
-            onlyHead = head;
-            // Save the head for bubbling even when capture has no work. Legacy
-            // events still need innerInvoke's "found" check for the alias.
-            if (legacy === null && !mayHaveCaptureListener(slots!, head)) continue;
-          } else if (legacy === null) {
-            continue;
-          }
-          s.eventPhase = ((PATH[o + 4] as number) & PF_HAS_SHADOW_ADJUSTED_TARGET) !== 0 ? AT_TARGET : CAPTURING_PHASE;
-          invoke(event, s, o, head, CAPTURING_PHASE, legacy);
-          // Once stopped, the remaining invokes only write target/relatedTarget (applied below).
-          if ((s.flags & EF_STOP_PROPAGATION) !== 0) {
-            stopped = true;
-            break;
-          }
-        }
-        // Step 6.14: bubbling.
-        if (!stopped && (headsWritten > 0 || listenerSeqLimit() !== seq || legacy !== null)) {
-          if (headsWritten === 1 && listenerSeqLimit() === seq && legacy === null) {
-            // Common React case: only one target on the path (the root container) listens for `id`.
-            const f = PATH[onlyHeadOffset + 4] as number;
-            if ((f & PF_HAS_SHADOW_ADJUSTED_TARGET) !== 0 || bubbles) {
-              s.eventPhase = (f & PF_HAS_SHADOW_ADJUSTED_TARGET) !== 0 ? AT_TARGET : BUBBLING_PHASE;
-              invoke(event, s, onlyHeadOffset, onlyHead, BUBBLING_PHASE, null);
-              if (
-                listenerSeqLimit() !== seq &&
-                (s.flags & EF_STOP_PROPAGATION) === 0 &&
-                (bubbles || lastShadowAdjusted > onlyHeadOffset)
-              ) {
-                for (let o = onlyHeadOffset + STRIDE; o < end; o += STRIDE) {
-                  const f2 = PATH[o + 4] as number;
-                  if ((f2 & PF_HAS_SHADOW_ADJUSTED_TARGET) === 0 && !bubbles) continue;
-                  const head = listenerHead(PATH[o] as EventTarget, id);
-                  if (head === undefined) continue;
-                  s.eventPhase = (f2 & PF_HAS_SHADOW_ADJUSTED_TARGET) !== 0 ? AT_TARGET : BUBBLING_PHASE;
-                  invoke(event, s, o, head, BUBBLING_PHASE, null);
-                  if ((s.flags & EF_STOP_PROPAGATION) !== 0) break;
-                }
-              }
-            }
-          } else if (!bubbles && lastShadowAdjusted === base) {
-            const head = listenerSeqLimit() === seq ? HEADS[base] : listenerHead(PATH[base] as EventTarget, id);
-            if (head !== undefined || legacy !== null) {
-              s.eventPhase = AT_TARGET;
-              invoke(event, s, base, head, BUBBLING_PHASE, legacy);
-            }
-          } else {
-            for (let o = base; o < end; o += STRIDE) {
-              const f = PATH[o + 4] as number;
-              if ((f & PF_HAS_SHADOW_ADJUSTED_TARGET) === 0 && !bubbles) continue;
-              const head = listenerSeqLimit() === seq ? HEADS[o] : listenerHead(PATH[o] as EventTarget, id);
-              if (head === undefined && legacy === null) continue;
-              s.eventPhase = (f & PF_HAS_SHADOW_ADJUSTED_TARGET) !== 0 ? AT_TARGET : BUBBLING_PHASE;
-              invoke(event, s, o, head, BUBBLING_PHASE, legacy);
-              if ((s.flags & EF_STOP_PROPAGATION) !== 0) break;
-            }
-          }
-        }
-      }
+      if (light) s.target = targetOverride;
+      propagate(event, s, base, end, lastShadowAdjusted, bubbles);
       // The last struct the bubbling pass visits (invoke steps 1-3, applied lazily — see the
       // header): the top of the path when the event bubbles, else the last struct with a
       // shadow-adjusted target.
-      const last = bubbles ? end - STRIDE : lastShadowAdjusted;
-      s.target = PATH[last + 1] as EventTarget;
-      s.relatedTarget = PATH[last + 2] as EventTarget | null;
-      s.touchTargets = PATH[last + 3] as EventTarget[] | null;
+      if (!light) applyTargets(s, bubbles ? end - STRIDE : lastShadowAdjusted);
     }
   } finally {
-    // Pop this dispatch's structs and drop the references they hold (+4 is a number; a plain
-    // dispatch's +2/+3 are already null, see `plain`).
-    if (headsWritten === 1) HEADS[onlyHeadOffset] = undefined;
+    // Pop this dispatch's structs, clearing only the references we wrote.
     for (let o = base, end = pathStack.top; o < end; o += STRIDE) {
       PATH[o] = null;
-      PATH[o + 1] = null;
-      if (headsWritten > 1) HEADS[o] = undefined;
-      if (!plain) {
+      if (!light) {
+        PATH[o + 1] = null;
         PATH[o + 2] = null;
         PATH[o + 3] = null;
       }
@@ -628,9 +491,87 @@ export function dispatchWithState(
     if ((s.flags & EF_CANCELED) === 0) at._activationBehavior?.(event, activationState);
     else at._legacyCanceledActivationBehavior?.(activationState);
   }
-  if (postDispatchHook !== null) postDispatchHook(event, originalTarget);
+  if (postDispatchHook !== null) postDispatchHook(event, target);
   // Step 13.
   return (s.flags & EF_CANCELED) === 0;
+}
+
+/** The last path entry with a shadow-adjusted target (dispatch step 6.10). */
+function lastTargetOffset(base: number, end: number): number {
+  if (PATH[base + 1] === PATH[end - STRIDE + 1]) return base;
+  let o = end - STRIDE;
+  while (((PATH[o + 4] as number) & PF_HAS_SHADOW_ADJUSTED_TARGET) === 0) o -= STRIDE;
+  return o;
+}
+
+function shouldClearTargets(o: number): boolean {
+  if (((PATH[o + 4] as number) & PF_IN_SHADOW_TREE) !== 0) return true;
+  if (inShadowTree(PATH[o + 2] as EventTarget | null)) return true;
+  const touches = PATH[o + 3] as EventTarget[] | null;
+  if (touches !== null) {
+    for (let i = 0; i < touches.length; i++) if (inShadowTree(touches[i])) return true;
+  }
+  return false;
+}
+
+/** Invoke steps 1–3. A light path sets the same targets once before propagation. */
+function applyTargets(s: EventState, o: number): void {
+  const target = PATH[o + 1] as EventTarget | null;
+  if (target === null) return;
+  s.target = target;
+  s.relatedTarget = PATH[o + 2] as EventTarget | null;
+  s.touchTargets = PATH[o + 3] as EventTarget[] | null;
+}
+
+/** Dispatch steps 6.13–6.14. Nested dispatches have disjoint path offsets. */
+function propagate(event: Event, s: EventState, base: number, end: number, lastTarget: number, bubbles: boolean): void {
+  // Resolved once for the whole path (listeners.ts: slots are indexed by type id). -1 means
+  // no target anywhere listens for the type: nothing to invoke unless a legacy webkit* alias
+  // of a trusted event's type is listened for.
+  let id = typeIdOf(s.type);
+  const legacy = (s.flags & EF_TRUSTED) === 0 ? null : legacyType(s.type);
+  // A legacy handler can register the unprefixed type during capture.
+  if (id === -1 && legacy !== null && typeIdOf(legacy) !== -1) id = idForType(s.type);
+  if (id === -1) return;
+
+  // Removals mark the existing chain. Only an addition can require a fresh
+  // lookup during bubbling, including additions by earlier bubble listeners.
+  const seq = listenerSeqLimit();
+  let first = end;
+  let last = -1;
+  try {
+    for (let o = end - STRIDE; o >= base; o -= STRIDE) {
+      const slots = (PATH[o] as EventTarget)[$listeners];
+      const head = slots == null ? undefined : firstListener(slots, id);
+      if (head !== undefined) {
+        HEADS[o] = head;
+        first = o;
+        if (last === -1) last = o;
+        // Legacy events need innerInvoke's "found" check for the alias.
+        if (legacy === null && !mayHaveCaptureListener(slots!, head)) continue;
+      } else if (legacy === null) {
+        continue;
+      }
+      invoke(event, s, o, head, CAPTURING_PHASE, legacy);
+      if ((s.flags & EF_STOP_PROPAGATION) !== 0) return;
+    }
+
+    // The usual React event has a single listener chain on the root container.
+    // Start there and stop after it unless a listener registered another chain.
+    const limit = bubbles ? end : lastTarget + STRIDE;
+    const start = legacy === null && listenerSeqLimit() === seq ? first : base;
+    for (let o = start; o < limit; o += STRIDE) {
+      const reuse = listenerSeqLimit() === seq;
+      if (reuse && legacy === null && o > last) break;
+      if (!bubbles && ((PATH[o + 4] as number) & PF_HAS_SHADOW_ADJUSTED_TARGET) === 0) continue;
+      const head = reuse ? HEADS[o] : listenerHead(PATH[o] as EventTarget, id);
+      if (head === undefined && legacy === null) continue;
+      invoke(event, s, o, head, BUBBLING_PHASE, legacy);
+      if ((s.flags & EF_STOP_PROPAGATION) !== 0) return;
+    }
+  } finally {
+    for (let o = first; o <= last; o += STRIDE) HEADS[o] = undefined;
+  }
 }
 
 // https://dom.spec.whatwg.org/#concept-event-listener-invoke step 8 (legacy pre-fixed types).
@@ -660,13 +601,12 @@ function invoke(
 ): void {
   const item = PATH[o] as EventTarget;
   // Steps 1-3.
-  s.target = PATH[o + 1] as EventTarget;
-  s.relatedTarget = PATH[o + 2] as EventTarget | null;
-  s.touchTargets = PATH[o + 3] as EventTarget[] | null;
+  applyTargets(s, o);
   // Step 4.
   if ((s.flags & EF_STOP_PROPAGATION) !== 0) return;
   // Step 5.
   const f = PATH[o + 4] as number;
+  s.eventPhase = (f & PF_HAS_SHADOW_ADJUSTED_TARGET) !== 0 ? AT_TARGET : phase;
   const currentTarget = (f & PF_WINDOW) !== 0 ? exposedWindow(item) : item;
   s.currentTarget = currentTarget;
   const inShadow = (f & PF_IN_SHADOW_TREE) !== 0;

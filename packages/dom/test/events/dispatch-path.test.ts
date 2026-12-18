@@ -108,6 +108,39 @@ describe("listener lists are read per invoke — https://dom.spec.whatwg.org/#co
     });
   });
 
+  test("nested dispatch preserves the outer path and picks up new ancestor listeners", () => {
+    differential((w, d) => {
+      const log: string[] = [];
+      const outer = d.body!.appendChild(d.createElement("div"));
+      const inner = outer.appendChild(d.createElement("span"));
+      const sibling = outer.appendChild(d.createElement("button"));
+      const record = (e: Event) => log.push(`${(e.target as Element).localName}:${e.eventPhase}`);
+      outer.addEventListener("x", record, true);
+      inner.addEventListener("x", (e) => {
+        sibling.dispatchEvent(new w.Event("x", { bubbles: true }));
+        record(e);
+      });
+      sibling.addEventListener("x", () => d.addEventListener("x", record), { once: true });
+      outer.addEventListener("x", record);
+      inner.dispatchEvent(new w.Event("x", { bubbles: true }));
+      return log;
+    });
+  });
+
+  test("a non-bubbling composed event invokes each shadow host at target", () => {
+    differential((w, d) => {
+      const log: string[] = [];
+      const outer = d.body!.appendChild(d.createElement("div"));
+      const inner = outer.attachShadow({ mode: "closed" }).appendChild(d.createElement("section"));
+      const leaf = inner.attachShadow({ mode: "open" }).appendChild(d.createElement("span"));
+      for (const el of [d.body!, outer, inner, leaf]) {
+        el.addEventListener("x", (e) => log.push(`${el.localName}:${(e.target as Element).localName}:${e.eventPhase}`));
+      }
+      leaf.dispatchEvent(new w.Event("x", { composed: true }));
+      return log;
+    });
+  });
+
   test("unsubscribed platform event types still set target and run click activation", async () => {
     // The platform type IDs are module state, and other tests register click listeners.
     vi.resetModules();
@@ -161,6 +194,21 @@ describe("per-struct relatedTarget — https://dom.spec.whatwg.org/#concept-even
     });
   });
 
+  test("a related target inside a different document's shadow tree retargets to its host", () => {
+    differential((w, d) => {
+      const other = d.implementation.createHTMLDocument();
+      const host = other.body!.appendChild(other.createElement("div"));
+      const relatedTarget = host.attachShadow({ mode: "closed" }).appendChild(other.createElement("span"));
+      const leaf = d.body!.appendChild(d.createElement("input"));
+      const seen: boolean[] = [];
+      d.addEventListener("mouseout", (e) => seen.push((e as MouseEvent).relatedTarget === host));
+      const event = new w.MouseEvent("mouseout", { relatedTarget, bubbles: true });
+      leaf.dispatchEvent(event);
+      seen.push(event.relatedTarget === host);
+      return seen;
+    });
+  });
+
   test("steps 1-3: deep paths expose the correct relatedTarget and null touch targets in listeners", () => {
     let leaf: Element = document.body!;
     const deepen = (n: number) => {
@@ -174,7 +222,7 @@ describe("per-struct relatedTarget — https://dom.spec.whatwg.org/#concept-even
     const plain = new MouseEvent("x", { bubbles: true });
     leaf.dispatchEvent(plain);
     expect(plain.relatedTarget).toBeNull();
-    // A non-null relatedTarget makes dispatch write every slot while growing the path.
+    // Grow the stack again with a non-null relatedTarget.
     deepen(100);
     const other = document.body!.appendChild(document.createElement("p"));
     const withRelatedTarget = new MouseEvent("x", { bubbles: true, relatedTarget: other });

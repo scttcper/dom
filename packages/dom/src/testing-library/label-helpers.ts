@@ -11,6 +11,7 @@ import {
   ELEMENT_NODE,
   HTML_NS,
   indexedDescendantById,
+  indexIds,
   nextInTree,
   T,
   TEXT_NODE,
@@ -25,15 +26,6 @@ const FORM_CONTROL_TAGS = new Set(["button", "input", "meter", "output", "progre
 /** Upstream excludes these node names and their descendants from a label's text. */
 function isLabelledNodeName(impl: NodeImpl): boolean {
   return impl.prefix === null && FORM_CONTROL_TAGS.has(impl.tag === 0 ? asciiLowercase(impl.name) : impl.name);
-}
-
-/** First descendant in tree order per nonempty id. */
-function buildIdMap(root: NodeImpl): Map<string, NodeImpl> {
-  const ids = new Map<string, NodeImpl>();
-  for (let n = root.first; n !== null; n = nextInTree(n, root)) {
-    if (n.type === ELEMENT_NODE && n.id !== "" && !ids.has(n.id)) ids.set(n.id, n);
-  }
-  return ids;
 }
 
 /** Per-query container-scoped id lookups; label associations share aria's tree index. */
@@ -68,7 +60,7 @@ export class LabelContext {
     if (this.containerIds === null) {
       const found = indexedDescendantById(this.container, id);
       if (found !== undefined) return found;
-      this.containerIds = buildIdMap(this.container);
+      this.containerIds = indexIds(this.container, false);
     }
     return this.containerIds.get(id) ?? null;
   }

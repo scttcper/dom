@@ -76,7 +76,7 @@ export class EventState {
 // PATH[start + i*STRIDE ... start + i*STRIDE + STRIDE - 1]:
 //   +0 invocation target (EventTarget)
 //   +1 effective target: shadow-adjusted target of this struct or the nearest preceding struct
-//      that has one (what `event.target` is set to when this struct is invoked)
+//      that has one. Null on light paths, where +1 through +3 live on the event itself.
 //   +2 relatedTarget (EventTarget | null)
 //   +3 touch target list (EventTarget[] | null)
 //   +4 PF_* flags

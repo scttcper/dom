@@ -88,6 +88,21 @@ describe("geometry without layout — https://svgwg.org/svg2-draft/types.html#In
     expect(root.lastElementChild.getPointAtLength(1)).toBeInstanceOf(DOMPoint);
   });
 
+  test("getElementById converts the ID once and finds only descendants with a nonempty ID", () => {
+    const root = svg('<svg id="root"><g><circle id="mark"/></g><path id="mark"/></svg>') as any;
+    let reads = 0;
+    const id = {
+      toString() {
+        reads++;
+        return "mark";
+      },
+    };
+    expect(root.getElementById(id)).toBe(root.querySelector("circle"));
+    expect(reads).toBe(1);
+    expect(root.getElementById("root")).toBeNull();
+    expect(root.getElementById("")).toBeNull();
+  });
+
   test("createSVGPoint/Matrix/Rect return DOMPoint/DOMMatrix/DOMRect (https://svgwg.org/svg2-draft/struct.html#InterfaceSVGSVGElement)", () => {
     const root = svg(`<svg/>`) as any;
     expect(root.createSVGPoint()).toBeInstanceOf(DOMPoint);

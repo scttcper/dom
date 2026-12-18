@@ -13,6 +13,7 @@
 
 import { Element } from "../nodes/Element.ts";
 import type { NodeImpl } from "../nodes/NodeImpl.ts";
+import { elementByIdInRoot } from "../nodes/traverse.ts";
 import type { CSSStyleDeclaration } from "../css/CSSStyleDeclaration.ts";
 import { setAttribute } from "../nodes/attributes.ts";
 import { ELEMENT_NODE, SVG_NS, XLINK_NS } from "../nodes/constants.ts";
@@ -190,20 +191,12 @@ export class SVGSVGElement extends SVGGraphicsElement {
   }
   setCurrentTime(): void {}
   getElementById(id: string): Element | null {
-    const root = this[$impl];
-    for (let n = root.first; n !== null; n = nextEl(n, root))
-      if (n.type === ELEMENT_NODE && n.id === String(id)) return n.node as Element;
-    return null;
+    const found = elementByIdInRoot(this[$impl], String(id));
+    return found === null ? null : (found.node as Element);
   }
 }
 
 installFitToViewBox(SVGSVGElement);
-
-function nextEl(n: NodeImpl, root: NodeImpl): NodeImpl | null {
-  if (n.first !== null) return n.first;
-  for (let c: NodeImpl | null = n; c !== null && c !== root; c = c.parent) if (c.next !== null) return c.next;
-  return null;
-}
 
 export class SVGGElement extends SVGGraphicsElement {}
 export class SVGDefsElement extends SVGGraphicsElement {}

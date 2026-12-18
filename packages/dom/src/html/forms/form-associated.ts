@@ -22,9 +22,25 @@ import type { Document } from "../../nodes/Document.ts";
 import type { NodeImpl } from "../../nodes/NodeImpl.ts";
 import { T } from "../../nodes/tags.ts";
 import { attr, indexConnectedElements, type ElementIndex } from "../../nodes/attributes.ts";
-import { compareTreeOrder, nextElementInTree, treeRoot } from "../../nodes/traverse.ts";
+import { derivedCache } from "../../nodes/derived.ts";
+import {
+  compareTreeOrder,
+  elementByIdInRoot,
+  firstElementChild,
+  indexIds,
+  nextElementInTree,
+  treeRoot,
+} from "../../nodes/traverse.ts";
 import { I_HIDDEN, I_IMAGE, inputType } from "./input-type.ts";
-import { $disabledFieldsetSeen, $forLabels, $formControlsVersion, $formAttrSeen, $impl } from "../../keys.ts";
+import {
+  $disabledFieldsetSeen,
+  $forLabels,
+  $formControlsVersion,
+  $formAttrSeen,
+  $impl,
+  $labelsVersion,
+  $treeVersion,
+} from "../../keys.ts";
 
 // --- categories ---------------------------------------------------------------------------
 
@@ -76,17 +92,7 @@ export function isLabelable(el: NodeImpl): boolean {
 /** First element in `el`'s tree (shadow-root aware) whose id is `id`, or null. */
 export function elementByIdInTree(el: NodeImpl, id: string): NodeImpl | null {
   if (id === "") return null;
-  const root = treeRoot(el);
-  // Connected and in the document tree (not a shadow tree): use the document's id index.
-  if (root.type === DOCUMENT_NODE) return el.doc._idLookup(id);
-  return walkForId(root, id);
-}
-
-function walkForId(root: NodeImpl, id: string): NodeImpl | null {
-  for (let n = nextElementInTree(root, root); n !== null; n = nextElementInTree(n, root)) {
-    if (n.id === id) return n;
-  }
-  return null;
+  return elementByIdInRoot(treeRoot(el), id);
 }
 
 // --- form owner -----------------------------------------------------------------------------
@@ -251,15 +257,60 @@ export function hasDatalistAncestor(el: NodeImpl): boolean {
 
 /** https://html.spec.whatwg.org/#labeled-control */
 export function labeledControl(label: NodeImpl): NodeImpl | null {
-  const forId = attr(label, "for");
-  if (forId !== null) {
-    const target = elementByIdInTree(label, forId);
-    return target !== null && isLabelable(target) ? target : null;
-  }
-  for (let n = nextElementInTree(label, label); n !== null; n = nextElementInTree(n, label)) {
+  const id = attr(label, "for");
+  if (id === null) return firstLabelableDescendant(label);
+  if (id === "") return null;
+  const root = treeRoot(label);
+  // The first ID wins even if the tree root itself shadows a labelable descendant.
+  const target = root.type === ELEMENT_NODE && root.id === id ? root : elementByIdInRoot(root, id);
+  return target !== null && isLabelable(target) ? target : null;
+}
+
+function firstLabelableDescendant(label: NodeImpl): NodeImpl | null {
+  for (let n = firstElementChild(label); n !== null; n = nextElementInTree(n, label)) {
     if (isLabelable(n)) return n;
   }
   return null;
+}
+
+type LabelMap = Map<NodeImpl, NodeImpl[]>;
+const newLabelMaps = () => new WeakMap<NodeImpl, { version: number; map: LabelMap }>();
+
+/**
+ * Batch associations for Testing Library and detached controls. Tree edits, ID and
+ * label-for changes, hidden input transitions and custom element upgrades invalidate
+ * the map. Removal drops the document's derived caches, releasing removed controls.
+ */
+export function labelMapForTree(el: NodeImpl): LabelMap {
+  const root = treeRoot(el);
+  const doc = root.doc;
+  const version = doc[$treeVersion] + doc[$labelsVersion];
+  const maps = derivedCache(doc, labelMapForTree, newLabelMaps);
+  const cached = maps.get(root);
+  if (cached?.version === version) return cached.map;
+
+  const map: LabelMap = new Map();
+  let ids: Map<string, NodeImpl> | undefined;
+  const first = root.type === ELEMENT_NODE ? root : firstElementChild(root);
+  for (let label = first; label !== null; label = nextElementInTree(label, root)) {
+    if (label.tag !== T.label) continue;
+    const id = attr(label, "for");
+    if (id === "") continue;
+    let control: NodeImpl | null;
+    if (id === null) {
+      control = firstLabelableDescendant(label);
+      if (control === null) continue;
+    } else {
+      const target = root.type === DOCUMENT_NODE ? doc._idLookup(id) : (ids ??= indexIds(root, true)).get(id);
+      if (target == null || !isLabelable(target)) continue;
+      control = target;
+    }
+    const labels = map.get(control);
+    if (labels === undefined) map.set(control, [label]);
+    else labels.push(label);
+  }
+  maps.set(root, { version, map });
+  return map;
 }
 
 /** A controlled radio leaves and rejoins its name on each React update. A set keeps removal O(1). */
@@ -295,18 +346,7 @@ const NO_LABELS: readonly NodeImpl[] = Object.freeze([]);
  * its connected labels by `for` on first lookup, so only a detached control with an ID walks its tree.
  */
 export function labelsFor(el: NodeImpl): readonly NodeImpl[] {
-  if (el.id !== "" && (el.flags & F_CONNECTED) === 0) {
-    const out: NodeImpl[] = [];
-    const root = treeRoot(el);
-    for (
-      let n = root.type === ELEMENT_NODE ? root : nextElementInTree(root, root);
-      n !== null;
-      n = nextElementInTree(n, root)
-    ) {
-      if (n.tag === T.label && labeledControl(n) === el) out.push(n);
-    }
-    return out;
-  }
+  if (el.id !== "" && (el.flags & F_CONNECTED) === 0) return labelMapForTree(el).get(el) ?? NO_LABELS;
   // Most controls have no label (buttons) or just one. Avoid growing an array for either case.
   let out: NodeImpl[] | undefined;
   for (let p = el.parent; p !== null; p = p.parent) {

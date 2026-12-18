@@ -16,3 +16,14 @@ export function trimAscii(s: string): string {
   while (end > start && isAsciiWhitespace(s.charCodeAt(end - 1))) end--;
   return start === 0 && end === s.length ? s : s.slice(start, end);
 }
+
+/** Compare against an ASCII-lowercased string without allocating a folded copy. */
+export function equalsAsciiLowercase(value: string, lower: string): boolean {
+  if (value === lower) return true;
+  if (value.length !== lower.length) return false;
+  for (let i = 0; i < value.length; i++) {
+    const c = value.charCodeAt(i);
+    if ((c >= 0x41 && c <= 0x5a ? c + 0x20 : c) !== lower.charCodeAt(i)) return false;
+  }
+  return true;
+}

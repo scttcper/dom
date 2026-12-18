@@ -16,7 +16,7 @@ import { derivedCache } from "../nodes/derived.ts";
 import { DOCUMENT_NODE, ELEMENT_NODE, F_CLASS_ATTR, F_CONNECTED, F_HTML, F_STYLE_DIRTY } from "../nodes/constants.ts";
 import type { NodeImpl } from "../nodes/NodeImpl.ts";
 import { connectingRoot } from "../nodes/tree.ts";
-import { attr, classTokensFromValue, prefixFlag, syncStyleAttribute } from "../nodes/attributes.ts";
+import { attr, classTokensFromValue, syncStyleAttribute } from "../nodes/attributes.ts";
 import { NodeList } from "../collections/NodeList.ts";
 import { hasAsciiWhitespace } from "../ascii.ts";
 import {
@@ -26,7 +26,7 @@ import {
   previousInTree,
   treeRoot,
 } from "../nodes/traverse.ts";
-import { OP_EQUALS, type SelectorList, SelectorParser } from "./parser.ts";
+import { OP_EXISTS, OP_EQUALS, type SelectorList, SelectorParser } from "./parser.ts";
 import {
   type CList,
   type DescendantHasPlan,
@@ -175,14 +175,18 @@ function hasClass(el: NodeImpl, name: string): boolean {
   return false;
 }
 
+// Keep the null-namespace scan in the hot loop (dom/mutation-query).
+// A presence check never needs the serialized style value.
 function attrMatch(el: NodeImpl, t: Test, exists: boolean): boolean {
   const attrs = el.attrs;
   if (attrs === null) return false;
   const name = (el.flags & F_HTML) !== 0 ? t.lower : t.name;
-  if (!exists && (el.flags & F_STYLE_DIRTY) !== 0 && name === "style") syncStyleAttribute(el);
   for (let i = 0; i < attrs.length; i++) {
     const a = attrs[i];
-    if (a.localName === name && (a.rare === null || a.rare.ns === null)) return exists || a.value === t.value;
+    if (a.localName !== name || (a.rare !== null && a.rare.ns !== null)) continue;
+    if (exists) return true;
+    if ((el.flags & F_STYLE_DIRTY) !== 0 && name === "style") syncStyleAttribute(el, a);
+    return a.value === t.value;
   }
   return false;
 }
@@ -245,19 +249,11 @@ function run(root: NodeImpl, q: Query, out: MatchBuffer | null): NodeImpl | null
     }
     case FAST_ATTR: {
       const t = q.fastT!;
-      const exists = t.attrOp === 0;
-      const flag = prefixFlag(t.lower);
-      if (flag !== 0 && t.lower === t.name) {
-        for (let n = firstElementChild(root); n !== null; n = nextElementInTree(n, root)) {
-          if ((n.flags & flag) !== 0 && attrMatch(n, t, exists)) {
-            if (out === null) return n;
-            out.push(n);
-          }
-        }
-        return null;
-      }
+      const exists = t.attrOp === OP_EXISTS;
+      // A zero mask admits every element, including case-sensitive foreign names.
+      const flag = t.lower === t.name ? t.code : 0;
       for (let n = firstElementChild(root); n !== null; n = nextElementInTree(n, root)) {
-        if (attrMatch(n, t, exists)) {
+        if ((n.flags & flag) === flag && attrMatch(n, t, exists)) {
           if (out === null) return n;
           out.push(n);
         }
@@ -265,6 +261,10 @@ function run(root: NodeImpl, q: Query, out: MatchBuffer | null): NodeImpl | null
       return null;
     }
   }
+  return runGeneral(root, q, out);
+}
+
+function runGeneral(root: NodeImpl, q: Query, out: MatchBuffer | null): NodeImpl | null {
   const list = q.list;
   if (list.items.length === 0) return null;
   // Keep the document's type index when available: it can skip the full walk for sparse subjects.
