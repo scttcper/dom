@@ -293,6 +293,72 @@ export const domWorkloads: Workload[] = [
     },
   },
   {
+    id: "dom/class-list",
+    title: "Edit and read state classes on 500 rows",
+    kind: "dom",
+    iterations: 60,
+    warmup: 20,
+    setup({ document }) {
+      const rows = Array.from({ length: 500 }, (_, i) => {
+        const row = document.createElement("div");
+        row.className = `row row-${i} editable`;
+        return row;
+      });
+      let active = false;
+      return {
+        run() {
+          active = !active;
+          let count = 0;
+          for (const row of rows) {
+            const list = row.classList;
+            list.add("busy", "editable");
+            list.toggle("active");
+            list.remove("busy");
+            if (list.contains("active")) count++;
+          }
+          return count;
+        },
+        verify(count) {
+          eq(count, active ? rows.length : 0, "active rows");
+          eq(rows[499].className, active ? "row row-499 editable active" : "row row-499 editable", "class order");
+        },
+      };
+    },
+  },
+  {
+    id: "dom/detached-labels",
+    title: "Read the labels of 100 detached inputs after changing a label target",
+    kind: "dom",
+    // happy-dom does not associate explicit labels in a detached tree.
+    configs: ["jsdom", "ctrl-dom"],
+    iterations: 40,
+    warmup: 10,
+    setup({ document }) {
+      const root = document.createElement("section");
+      root.innerHTML = Array.from(
+        { length: 100 },
+        (_, i) => `<label for="f${i}">Field ${i}</label><input id="f${i}">`,
+      ).join("");
+      const inputs = [...root.querySelectorAll("input")];
+      const label = root.firstElementChild;
+      let moved = false;
+      return {
+        run() {
+          moved = !moved;
+          label.htmlFor = moved ? "f99" : "f0";
+          let count = 0;
+          for (const input of inputs) count += input.labels.length;
+          return count;
+        },
+        verify(count) {
+          eq(count, inputs.length, "total labels");
+          eq(inputs[0].labels.length, moved ? 0 : 1, "first input");
+          check(inputs[moved ? 99 : 0].labels[0] === label, "first label in tree order");
+        },
+      };
+    },
+  },
+  {
     id: "dom/filter-keys",
     title: "Escape 200 filter option keys across 30 list rebuilds",
     kind: "dom",
@@ -550,6 +616,32 @@ export const domWorkloads: Workload[] = [
         verify(matches: any[]) {
           eq(matches.length, 2, "match count");
           check(matches[0] === nodes[0] && matches[1] === nodes.at(-1), "first and last siblings");
+        },
+        close() {
+          parent.remove();
+        },
+      };
+    },
+  },
+  {
+    id: "dom/selector-positions",
+    title: "Reverse sibling positions on 500 rows after an edit",
+    kind: "dom",
+    iterations: 60,
+    warmup: 20,
+    setup({ document }) {
+      const parent = document.createElement("section");
+      parent.innerHTML = "<p></p><p></p><hr>".repeat(250);
+      document.body.append(parent);
+      return {
+        run() {
+          parent.append(parent.firstElementChild);
+          return parent.querySelectorAll("p:nth-last-of-type(odd)");
+        },
+        verify(matches: ArrayLike<unknown>) {
+          eq(matches.length, 250, "match count");
+          const last = parent.lastElementChild;
+          check(matches[249] === (last.localName === "p" ? last : last.previousElementSibling), "last matching row");
         },
         close() {
           parent.remove();
