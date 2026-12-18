@@ -805,6 +805,41 @@ describe("labels — https://html.spec.whatwg.org/#dom-lfe-labels", () => {
     expect([...$("x").labels]).toEqual([]);
     expect([...shadow.getElementById("x").labels]).toEqual([shadow.querySelector("label")]);
   });
+
+  test("detached label associations follow the first ID, including the root, across edits and attachment", () => {
+    const box = document.createElement("div");
+    box.id = "x";
+    box.innerHTML = '<label for="x">Name</label><label>Wrap<input id="x"></label><input id="x">';
+    const [label, wrap] = box.querySelectorAll("label") as any;
+    const [first, second] = box.querySelectorAll("input") as any;
+    const labels = first.labels;
+    expect(label.control).toBeNull();
+    expect([...labels]).toEqual([wrap]);
+    box.id = "container";
+    expect(label.control).toBe(first);
+    expect([...labels]).toEqual([label, wrap]);
+    first.type = "hidden";
+    expect([...labels]).toEqual([]);
+    expect([...second.labels]).toEqual([]);
+    first.id = "other";
+    expect([...second.labels]).toEqual([label]);
+    document.body!.append(box);
+    first.type = "text";
+    label.htmlFor = "other";
+    expect([...labels]).toEqual([label, wrap]);
+    box.remove();
+    label.htmlFor = "x";
+    expect([...labels]).toEqual([wrap]);
+    expect([...second.labels]).toEqual([label]);
+  });
+
+  test("a detached button can be the target of a label in its own subtree", () => {
+    const button = document.createElement("button") as any;
+    button.id = "go";
+    button.innerHTML = '<label for="go">Go</label>';
+    expect(button.firstChild.control).toBe(button);
+    expect([...button.labels]).toEqual([button.firstChild]);
+  });
 });
 
 // A large form's controls are indexed by ID and name after a second lookup (collections.ts

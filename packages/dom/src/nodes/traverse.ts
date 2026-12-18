@@ -1,4 +1,5 @@
 import {
+  DOCUMENT_NODE,
   DOCUMENT_POSITION_CONTAINED_BY,
   DOCUMENT_POSITION_CONTAINS,
   DOCUMENT_POSITION_DISCONNECTED,
@@ -61,6 +62,30 @@ export function firstElementChild(n: NodeImpl): NodeImpl | null {
   let c = n.first;
   while (c !== null && c.type !== ELEMENT_NODE) c = c.next;
   return c;
+}
+
+/** https://dom.spec.whatwg.org/#dom-nonelementparentnode-getelementbyid */
+export function elementByIdInRoot(root: NodeImpl, id: string): NodeImpl | null {
+  if (id === "") return null;
+  return root.type === DOCUMENT_NODE ? root.doc._idLookup(id) : firstDescendantById(root, id);
+}
+
+/** Resolve a nonempty ID in tree order, including the case of duplicate document IDs. */
+export function firstDescendantById(root: NodeImpl, id: string): NodeImpl | null {
+  for (let n = firstElementChild(root); n !== null; n = nextElementInTree(n, root)) {
+    if (n.id === id) return n;
+  }
+  return null;
+}
+
+/** Resolve a batch of IDs in tree order. A label's tree includes its root, a container query excludes it. */
+export function indexIds(root: NodeImpl, includeRoot: boolean): Map<string, NodeImpl> {
+  const ids = new Map<string, NodeImpl>();
+  if (includeRoot && root.type === ELEMENT_NODE && root.id !== "") ids.set(root.id, root);
+  for (let n = firstElementChild(root); n !== null; n = nextElementInTree(n, root)) {
+    if (n.id !== "" && !ids.has(n.id)) ids.set(n.id, n);
+  }
+  return ids;
 }
 
 export function lastElementChild(n: NodeImpl): NodeImpl | null {

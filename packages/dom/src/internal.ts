@@ -18,6 +18,8 @@ export {
   nextSkippingChildren,
   previousInTree,
   nextElementInTree,
+  elementByIdInRoot,
+  indexIds,
   firstElementChild,
   lastElementChild,
   nextElementSibling,
@@ -216,6 +218,7 @@ export {
 export {
   formOwner,
   labeledControl,
+  labelMapForTree,
   labelsFor,
   isLabelable,
   isListed,

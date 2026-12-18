@@ -1,7 +1,7 @@
 // Small NodeImpl helpers shared by the role, name and state computations.
 
 import {
-  DOCUMENT_NODE,
+  elementByIdInRoot,
   ELEMENT_NODE,
   TEXT_NODE,
   CDATA_SECTION_NODE,
@@ -17,21 +17,6 @@ export function implOf(node: Node | Element): NodeImpl {
   const impl = (node as unknown as { [$impl]?: NodeImpl })[$impl];
   if (impl === undefined) throw new TypeError("Expected a node created by @ctrl/dom.");
   return impl;
-}
-
-/**
- * `root.getElementById(id)` for a Document or DocumentFragment/ShadowRoot root.
- * https://dom.spec.whatwg.org/#dom-nonelementparentnode-getelementbyid
- */
-export function elementByIdInRoot(root: NodeImpl, id: string): NodeImpl | null {
-  if (id === "") return null;
-  if (root.type === DOCUMENT_NODE) {
-    return root.doc._idLookup(id);
-  }
-  for (let n = root.first; n !== null; n = nextInTree(n, root)) {
-    if (n.type === ELEMENT_NODE && n.id === id) return n;
-  }
-  return null;
 }
 
 /**
