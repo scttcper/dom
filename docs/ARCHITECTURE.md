@@ -141,6 +141,10 @@ Per-node allocation rules:
   that bound on collection roots along the ancestor chain. Removals need no update.
   When the bound exceeds the getter table, recount before growing it. Named collections
   use their existing proxy for uncovered indices, including controls outside a form.
+- **DOM row and option positions:** large row/option snapshots check the last-hit index and
+  its neighbors first. When nonlocal reads spend several scans' worth of work, build a reverse
+  index so a shuffled walk is linear too. The snapshot is the weak key; there is no index to
+  maintain on tree edits and an obsolete index cannot keep its members alive.
 - **Exact-size small lists:** fragment child lists and the first six attributes use exact-size
   arrays (`new Array(n)`). For larger attribute lists, each copy reserves one additional slot
   until the list reaches 16 entries and switches to `push`. Removing an attribute compacts the
@@ -217,6 +221,14 @@ Allocation-free preorder walk: `for (let n = root.first; n !== null; n = nextInT
 5. **Fast startup:** keep bundled `@ctrl/dom` import and `createWindow()` minimal (worker startup
    profiling is documented in `bench/README.md`).
 6. **No `Proxy` on hot paths** (especially indexed collection access).
+
+`querySelectorAll` can evaluate `subject:has(witness)` in one pass when both compounds use only
+element-local tests (type, namespace, ID, class and attributes). A forward walk finds the
+outermost subjects. Inside each disjoint subject subtree, a reverse walk passes a witness
+match from child to parent, then reverses that segment of the results to restore tree order.
+This avoids rescanning nested subtrees without adding an index or per-node state and skips
+witness tests outside subject subtrees. First-match lookups, queries using the document's type
+index, and other relational selectors keep their regular forward matcher.
 
 ## Memory lifecycle
 

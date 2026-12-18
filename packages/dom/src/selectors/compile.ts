@@ -195,6 +195,10 @@ export class NthMemo {
   el: NodeImpl | null = null;
   index = 0;
   version = -1;
+  parent: NodeImpl | null = null;
+  remaining = 0;
+  /** Only the current wide parent, cleared after each query. */
+  typeIndices: Map<NodeImpl, number> | null = null;
 
   constructor(a: number, b: number) {
     this.a = a;
@@ -738,6 +742,8 @@ export function resetMemos(memos: NthMemo[]): void {
   for (let i = 0; i < memos.length; i++) {
     const memo = memos[i];
     memo.el = null;
+    memo.parent = null;
+    memo.typeIndices = null;
     memo.version = -1;
   }
 }
@@ -1499,27 +1505,72 @@ function siblingPosition(t: Test, el: NodeImpl, previous: NodeImpl | null, previ
   const ofType = t.op === O_NTH_OF_TYPE || t.op === O_NTH_LAST_OF_TYPE;
   const fromEnd = t.op === O_NTH_LAST_CHILD || t.op === O_NTH_LAST_OF_TYPE;
   const list = t.list;
+  const memo = t.nth!;
+  const parent = el.parent;
+  const wide = ofType && parent !== null && parent.childCount >= 64;
+  if (wide) {
+    if (previous === null || memo.parent !== parent) {
+      memo.parent = parent;
+      // Allow two full walks before indexing mixed types. A reverse scan followed
+      // by the gaps between same-type candidates fits within this budget.
+      memo.remaining = parent.childCount * 2;
+      memo.typeIndices = null;
+    } else if (memo.typeIndices !== null) {
+      return memo.typeIndices.get(el)!;
+    }
+  }
+  // For :nth-of-type(2) or :nth-last-of-type(-n+3), stop once a match is
+  // impossible. A position past the limit may be partial, so never reuse it.
+  const limit = ofType && memo.a <= 0 ? memo.b : Infinity;
+  const reusable =
+    previous !== null && previousIndex <= limit && previous.parent === parent && (!ofType || sameType(previous, el));
   // Tree-order queries advance even when counting from the end. Only count
   // the gap since the last candidate, including siblings skipped by other tests.
-  const reusable = previous !== null && previous.parent === el.parent && (!ofType || sameType(previous, el));
   if (!fromEnd || reusable) {
     let distance = 1;
     for (let p = el.prev; p !== null; p = p.prev) {
+      if (wide && --memo.remaining < 0) return indexedType(memo, el, fromEnd);
       if (reusable && p === previous) return fromEnd ? previousIndex - distance : previousIndex + distance;
-      if (countsSibling(p, el, ofType, list)) distance++;
+      if (countsSibling(p, el, ofType, list) && ++distance > limit && !fromEnd) break;
     }
     if (!fromEnd) return distance;
   }
   // First reverse lookup, or a combinator visited siblings out of order.
   let index = 1;
   for (let p = el.next; p !== null; p = p.next) {
-    if (countsSibling(p, el, ofType, list)) index++;
+    if (wide && --memo.remaining < 0) return indexedType(memo, el, fromEnd);
+    if (countsSibling(p, el, ofType, list) && ++index > limit) break;
   }
   return index;
 }
 
 function countsSibling(sibling: NodeImpl, el: NodeImpl, ofType: boolean, list: CList | null): boolean {
   return sibling.type === ELEMENT_NODE && (ofType ? sameType(sibling, el) : list === null || matchList(list, sibling));
+}
+
+function indexedType(memo: NthMemo, el: NodeImpl, fromEnd: boolean): number {
+  memo.typeIndices = indexSiblingTypes(el.parent!, fromEnd);
+  return memo.typeIndices.get(el)!;
+}
+
+function indexSiblingTypes(parent: NodeImpl, fromEnd: boolean): Map<NodeImpl, number> {
+  const indices = new Map<NodeImpl, number>();
+  // Use expanded names: prefixes don't distinguish types, but namespaces do.
+  const byNamespace = new Map<string | null, Map<string, number>>();
+  let p = fromEnd ? parent.last : parent.first;
+  while (p !== null) {
+    if (p.type === ELEMENT_NODE) {
+      const ns = p.ns;
+      let counts = byNamespace.get(ns);
+      if (counts === undefined) byNamespace.set(ns, (counts = new Map()));
+      const name = p.name;
+      const index = (counts.get(name) ?? 0) + 1;
+      counts.set(name, index);
+      indices.set(p, index);
+    }
+    p = fromEnd ? p.prev : p.next;
+  }
+  return indices;
 }
 
 /** https://drafts.csswg.org/selectors-4/#relational */
@@ -1564,6 +1615,35 @@ function matchRelative(cx: CComplex, anchor: NodeImpl): boolean {
 }
 
 // --- analysis for fast paths and rule bucketing ------------------------------------------
+
+export interface DescendantHasPlan {
+  subject: Matcher;
+  witness: Matcher;
+}
+
+function isLocalTest(t: Test): boolean {
+  return t.op === O_TYPE || t.op === O_UNIVERSAL_NS || t.op === O_ID || t.op === O_CLASS || t.op === O_ATTR;
+}
+
+/** Split `subject:has(witness)` when both compounds can be tested independently of traversal order. */
+export function descendantHasPlan(list: CList): DescendantHasPlan | null {
+  if (list.items.length !== 1 || list.items[0].last !== 0) return null;
+  const tests = list.items[0].comps[0];
+  let has: Test | null = null;
+  for (let i = 0; i < tests.length; i++) {
+    const t = tests[i];
+    if (t.op === O_HAS && has === null) has = t;
+    else if (!isLocalTest(t)) return null;
+  }
+  if (has === null || has.list!.items.length !== 1) return null;
+  const relative = has.list!.items[0];
+  // A child/sibling relation or a combinator inside the argument could
+  // make the same witness count for one ancestor but not another.
+  if (relative.leading !== C_DESCENDANT || relative.last !== 0) return null;
+  const witness = relative.comps[0];
+  for (let i = 0; i < witness.length; i++) if (!isLocalTest(witness[i])) return null;
+  return { subject: compoundFn(tests.filter((t) => t !== has)), witness: compoundFn(witness) };
+}
 
 /** Rightmost-compound key kinds for rule bucketing / candidate collection. */
 export const KEY_NONE = 0;

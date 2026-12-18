@@ -13,9 +13,9 @@
  * The differential section runs the same selectors on jsdom (its engine is
  * @asamuzakjp/dom-selector) and compares the matched ids.
  */
-import { beforeEach, describe, expect, test } from "vitest";
+import { assert, beforeEach, describe, expect, test } from "vitest";
 import { JSDOM } from "jsdom";
-import { createWindow, type Document } from "@ctrl/dom";
+import { createWindow, type Document, Element, HTMLElement } from "@ctrl/dom";
 import {
   compileSelectorList,
   matchesSelector,
@@ -321,6 +321,114 @@ describe("logical combinations — https://drafts.csswg.org/selectors-4/#logical
     document.getElementById("l3")!.append(document.createElement("b"));
     expect($$("li:has(b)")).toEqual(["l3"]);
   });
+
+  test(":has() finds strict descendant witnesses in tree order after a move or attribute change", () => {
+    const root = document.createElement("section");
+    root.className = "panel";
+    root.innerHTML = `
+      <div id="outer" class="panel"><div id="inner" class="panel"><i data-hit="yes"></i></div></div>
+      <!-- branches do not share witnesses -->
+      <div id="self" class="panel" data-hit="yes"></div>
+      <div id="right" class="panel"><div><b data-hit="yes"></b></div></div>`;
+    const selector = "div.panel:has([data-hit=yes])";
+    const snapshot = root.querySelectorAll(selector);
+    expect(ids(snapshot)).toEqual(["outer", "inner", "right"]);
+    expect(root.querySelector(selector)).toBe(snapshot[0]);
+    expect($$(".panel:has([data-hit=yes])", root)).toEqual(["outer", "inner", "right"]);
+
+    root.querySelector("#self")!.append(root.querySelector("i")!);
+    root.querySelector("b")!.setAttribute("data-hit", "no");
+    expect($$(selector, root)).toEqual(["self"]);
+    expect(root.querySelector(selector)?.id).toBe("self");
+    expect(ids(snapshot)).toEqual(["outer", "inner", "right"]);
+  });
+
+  test(":has() stays inside the queried node tree, including for a shadow root", () => {
+    const host = document.createElement("div");
+    host.className = "panel";
+    document.body!.append(host);
+    const shadow = host.attachShadow({ mode: "open" });
+    shadow.innerHTML = `<div id="shadow" class="panel"><i class="marker"></i></div>`;
+    const selector = ".panel:has(.marker)";
+    expect($$(selector)).toEqual([]);
+    expect($$(selector, shadow)).toEqual(["shadow"]);
+  });
+
+  test(":has() handles a deep detached chain without skipping ancestors or including the root", () => {
+    const root = document.createDocumentFragment();
+    const panels = [];
+    let parent = root.appendChild(document.createElement("div"));
+    for (let i = 0; i < 1500; i++) {
+      parent = parent.appendChild(document.createElement("div"));
+      parent.className = "panel";
+      panels.push(parent);
+    }
+    parent.classList.add("marker");
+    const selector = ".panel:has(.marker)";
+    expect(Array.from(root.querySelectorAll(selector))).toEqual(panels.slice(0, -1));
+    expect(Array.from(panels[0].querySelectorAll(selector))).toEqual(panels.slice(1, -1));
+    parent.classList.remove("marker");
+    expect(root.querySelectorAll(selector)).toHaveLength(0);
+  });
+
+  test(":has() preserves element-local matching in HTML, SVG and quirks mode", () => {
+    const quirks = createWindow({
+      html: `
+      <main>
+        <div id="upper" class="PANEL"><svg><foreignObject data-hit="YES"/></svg></div>
+        <div id="lower" class="panel"><svg><foreignObject data-hit="no"/></svg></div>
+      </main>`,
+    });
+    const root = quirks.document.querySelector("main")!;
+    const svgSelector = ".panel:has(foreignObject[data-hit=yes i])";
+    expect($$(svgSelector, root)).toEqual(["upper"]);
+    expect($$(".panel:has(foreignobject[data-hit=yes i])", root)).toEqual([]);
+    root.querySelector("#upper")!.firstElementChild!.setAttribute("id", "WITNESS");
+    expect($$(".panel:has(#witness)", root)).toEqual(["upper"]);
+    const target = root.querySelector("#lower")!;
+    const span = target.appendChild(quirks.document.createElement("span"));
+    assert(span instanceof HTMLElement);
+    span.style.color = "red";
+    expect($$('.panel:has([style*="color: red"])', root)).toEqual(["lower"]);
+    quirks.close();
+  });
+
+  test(":has() agrees with per-element matching through branching edits", () => {
+    const root = document.createElement("main");
+    const left = root.appendChild(document.createElement("section"));
+    const right = root.appendChild(document.createElement("section"));
+    const nodes = [left, right];
+    let state = 0x4ab1e418;
+    const pick = (n: number) => ((state = (Math.imul(state, 1664525) + 1013904223) >>> 0) >>> 8) % n;
+    for (let i = 0; i < 160; i++) {
+      const parent = pick(4) === 0 ? nodes[pick(2)] : nodes[pick(nodes.length)];
+      const node = document.createElement(pick(3) === 0 ? "span" : "div");
+      node.id = `n${i}`;
+      node.className = pick(3) === 0 ? "marker" : "panel";
+      if (pick(4) === 0) node.setAttribute("data-hit", "YES");
+      parent.append(node, document.createTextNode("text"), document.createComment("comment"));
+      nodes.push(node);
+    }
+    const selectors = [
+      ".panel:has(.marker)",
+      "div.panel:has(span[data-hit=yes i])",
+      "[data-hit]:has(.panel)",
+      ":has(#n35)",
+      ".panel:has(*)",
+    ];
+    for (let step = 0; step < 32; step++) {
+      const changed = nodes[2 + pick(nodes.length - 2)];
+      nodes[pick(2)].append(changed);
+      changed.classList.toggle("marker");
+      changed.toggleAttribute("data-hit");
+      const scope = step % 3 === 0 ? nodes[pick(2)] : root;
+      const candidates = Array.from(scope.querySelectorAll("*")).filter((node) => node instanceof Element);
+      for (const selector of selectors) {
+        const want = candidates.filter((el) => el.matches(selector));
+        expect(ids(scope.querySelectorAll(selector)), `${selector}, edit ${step}`).toEqual(ids(want));
+      }
+    }
+  });
 });
 
 describe("tree-structural pseudo-classes — https://drafts.csswg.org/selectors-4/#structural-pseudos", () => {
@@ -354,6 +462,12 @@ describe("tree-structural pseudo-classes — https://drafts.csswg.org/selectors-
     expect($$("div > :nth-last-child(1)")).toEqual(["c", "e"]);
   });
 
+  test("bounded reverse positions skip earlier siblings without reusing a partial count", () => {
+    table(6);
+    expect($$("tr:nth-last-of-type(2)")).toEqual(["r5"]);
+    expect($$("tr:nth-last-of-type(-n+2)")).toEqual(["r5", "r6"]);
+  });
+
   test("a sibling combinator can visit the same positions repeatedly and in reverse order", () => {
     table(6);
     expect($$("tr:nth-last-child(4) ~ tr")).toEqual(["r4", "r5", "r6"]);
@@ -376,6 +490,98 @@ describe("tree-structural pseudo-classes — https://drafts.csswg.org/selectors-
     expect($$("#d > :first-of-type")).toEqual(["p1", "s1"]);
     expect($$("p:nth-last-of-type(1)")).toEqual(["p3"]);
     expect($$("body > :only-of-type")).toEqual(["d"]);
+  });
+
+  test("wide type-index queries preserve namespaces and recompute after moving siblings", () => {
+    const root = document.createElement("section");
+    const html = Array.from({ length: 70 }, () => document.createElement("a"));
+    const svg = Array.from({ length: 70 }, (_, i) =>
+      document.createElementNS("http://www.w3.org/2000/svg", i % 2 === 0 ? "svg:a" : "a"),
+    );
+    for (let i = 0; i < html.length; i++) root.append(html[i], document.createComment("gap"), svg[i]);
+    const odd = ":nth-of-type(odd)";
+    const lastOdd = ":nth-last-of-type(odd)";
+    const interleave = (a: Element[], b: Element[]) => a.flatMap((node, i) => [node, b[i]]);
+    const evenOffsets = (_: Element, i: number) => i % 2 === 0;
+    const oddOffsets = (_: Element, i: number) => i % 2 !== 0;
+    expect(Array.from(root.querySelectorAll(odd))).toEqual(
+      interleave(html.filter(evenOffsets), svg.filter(evenOffsets)),
+    );
+    expect(Array.from(root.querySelectorAll(lastOdd))).toEqual(
+      interleave(html.filter(oddOffsets), svg.filter(oddOffsets)),
+    );
+
+    root.append(html[0]);
+    expect(Array.from(root.querySelectorAll(odd))).toEqual(
+      interleave(svg.filter(evenOffsets), html.filter(oddOffsets)),
+    );
+    const reverse = svg.filter(oddOffsets).flatMap((node, i) => [node, html[(2 * i + 2) % html.length]]);
+    expect(Array.from(root.querySelectorAll(lastOdd))).toEqual(reverse);
+    expect(root.querySelector(":nth-last-of-type(1)")).toBe(svg.at(-1));
+    expect(html[0].matches(":nth-last-of-type(1)")).toBe(true);
+  });
+
+  test("wide sibling queries agree with jsdom across two parents, removals and insertions", () => {
+    const markup = [0, 1]
+      .map(
+        (group) =>
+          `<section>${Array.from({ length: 155 }, (_, i) => {
+            const tag = i % 3 === 0 ? "div" : "span";
+            return `text<!--gap--><${tag} id="n${group}-${i}"><b></b></${tag}>`;
+          }).join("")}</section>`,
+      )
+      .join("");
+    const reference = new JSDOM(`<body>${markup}</body>`);
+    try {
+      const oracle = reference.window.document;
+      document.body!.innerHTML = markup;
+      const selectors = [
+        "section > :nth-of-type(3n-2)",
+        "section > :nth-last-of-type(4n+3)",
+        "section > :nth-of-type(-2n+48)",
+        "section > :nth-last-of-type(-3n+71)",
+        "section > :nth-of-type(52)",
+        "section > :nth-last-of-type(85)",
+        "section > :nth-of-type(0), section > :nth-last-of-type(-n-1)",
+        "section > :is(div:nth-of-type(odd), span:nth-last-of-type(even))",
+      ];
+      const compare = () => {
+        for (const selector of selectors) {
+          expect($$(selector), selector).toEqual($$(selector, oracle));
+          expect(document.querySelector(selector)?.id, selector).toBe(oracle.querySelector(selector)?.id);
+          for (const id of ["n0-0", "n0-39", "n0-153", "n1-1", "n1-116", "n1-154"]) {
+            const actual = document.getElementById(id)!.firstElementChild!;
+            const expected = oracle.getElementById(id)!.firstElementChild!;
+            expect(actual.closest(selector)?.id, `${selector} at ${id}`).toBe(expected.closest(selector)?.id);
+            expect(actual.parentElement!.matches(selector), `${selector} at ${id}`).toBe(
+              expected.parentElement!.matches(selector),
+            );
+          }
+        }
+      };
+      compare();
+      for (const doc of [document, oracle]) {
+        doc.getElementById("n0-24")!.remove();
+        doc.getElementById("n1-1")!.insertAdjacentHTML("beforebegin", "<span id=new></span><!--gap-->");
+      }
+      compare();
+    } finally {
+      reference.window.close();
+    }
+  });
+
+  test("a stylesheet with :has() recomputes a wide type-index query after a removal", () => {
+    const root = document.createElement("section");
+    root.id = "rows";
+    root.innerHTML = "<span></span><i></i>".repeat(80);
+    const style = document.createElement("style");
+    style.textContent = "#rows:has(> span:nth-last-of-type(80)) { display: none; }";
+    document.head!.append(style);
+    document.body!.append(root);
+    const view = document.defaultView!;
+    expect(view.getComputedStyle(root).display).toBe("none");
+    root.firstElementChild!.remove();
+    expect(view.getComputedStyle(root).display).toBe("block");
   });
 
   test("elements without a parent match :first-child etc. (Selectors 4)", () => {
