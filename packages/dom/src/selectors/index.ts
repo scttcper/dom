@@ -13,15 +13,10 @@
 // `[attr="v"]`); everything else runs the generic matcher per element.
 
 import { derivedCache } from "../nodes/derived.ts";
-import { DOCUMENT_NODE, ELEMENT_NODE, F_CLASS_ATTR, F_CONNECTED, F_HTML } from "../nodes/constants.ts";
+import { DOCUMENT_NODE, ELEMENT_NODE, F_CLASS_ATTR, F_CONNECTED, F_HTML, F_STYLE_DIRTY } from "../nodes/constants.ts";
 import type { NodeImpl } from "../nodes/NodeImpl.ts";
 import { connectingRoot } from "../nodes/tree.ts";
-import {
-  attr,
-  classTokensFromValue,
-  findAttributeByLocalName,
-  findAttributeByLocalNameRaw,
-} from "../nodes/attributes.ts";
+import { attr, classTokensFromValue, syncStyleAttribute } from "../nodes/attributes.ts";
 import { NodeList } from "../collections/NodeList.ts";
 import { hasAsciiWhitespace } from "../ascii.ts";
 import { firstElementChild, nextElementInTree, treeRoot } from "../nodes/traverse.ts";
@@ -170,11 +165,20 @@ function hasClass(el: NodeImpl, name: string): boolean {
   return false;
 }
 
+// Keep the null-namespace scan in the hot loop (dom/mutation-query).
+// A presence check never needs the serialized style value.
 function attrMatch(el: NodeImpl, t: Test, exists: boolean): boolean {
+  const attrs = el.attrs;
+  if (attrs === null) return false;
   const name = (el.flags & F_HTML) !== 0 ? t.lower : t.name;
-  return exists
-    ? findAttributeByLocalNameRaw(el, name) !== null
-    : findAttributeByLocalName(el, name)?.value === t.value;
+  for (let i = 0; i < attrs.length; i++) {
+    const a = attrs[i];
+    if (a.localName !== name || (a.rare !== null && a.rare.ns !== null)) continue;
+    if (exists) return true;
+    if ((el.flags & F_STYLE_DIRTY) !== 0 && name === "style") syncStyleAttribute(el, a);
+    return a.value === t.value;
+  }
+  return false;
 }
 
 /** Collect (or find the first of, when `out` is null) the matching descendants of `root` in tree order. */
