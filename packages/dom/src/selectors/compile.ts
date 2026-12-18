@@ -28,9 +28,25 @@ import {
 } from "../nodes/constants.ts";
 import type { NodeImpl } from "../nodes/NodeImpl.ts";
 import type { Document } from "../nodes/Document.ts";
-import { nextElementSibling, nextInTree, previousElementSibling, shadowRootImpl } from "../nodes/traverse.ts";
-import { attr, classTokens, asciiLowercase, prefixFlag, syncStyleAttribute } from "../nodes/attributes.ts";
-import { hasAsciiWhitespace, isAsciiWhitespace } from "../ascii.ts";
+import {
+  firstElementChild,
+  nextElementInTree,
+  nextElementSibling,
+  parentOrHost,
+  previousElementSibling,
+  shadowHostImpl,
+  shadowRootImpl,
+} from "../nodes/traverse.ts";
+import {
+  attr,
+  classTokens,
+  asciiLowercase,
+  findAttributeByLocalName,
+  findAttributeByLocalNameRaw,
+  prefixFlag,
+  syncStyleAttribute,
+} from "../nodes/attributes.ts";
+import { equalsAsciiLowercase, hasAsciiWhitespace, isAsciiWhitespace } from "../ascii.ts";
 import { tagId } from "../nodes/tags.ts";
 import {
   type Complex,
@@ -99,16 +115,7 @@ import {
   P_OPEN,
   P_HEADING,
 } from "./parser.ts";
-import {
-  predicates,
-  sameType,
-  type Predicate,
-  matchesLang,
-  directionality,
-  customState,
-  parentOrHost,
-  shadowHost,
-} from "./state.ts";
+import { predicates, sameType, type Predicate, matchesLang, directionality, customState } from "./state.ts";
 import { $mode, $version } from "../keys.ts";
 import { classHash, idHash, tagHash } from "./filter.ts";
 
@@ -188,9 +195,6 @@ export class NthMemo {
   el: NodeImpl | null = null;
   index = 0;
   version = -1;
-  parent: NodeImpl | null = null;
-  count = 0;
-  countVersion = -1;
 
   constructor(a: number, b: number) {
     this.a = a;
@@ -213,7 +217,7 @@ export class Test {
   declare value: string;
   declare valueLower: string;
   declare valueCase: number;
-  /** Tag id, class hash or direction, according to the opcode. */
+  /** Tag id, class hash, attribute flag or direction, according to the opcode. */
   declare code: number;
   declare list: CList | null;
   declare fn: Predicate | null;
@@ -334,6 +338,7 @@ const H_CHILDREN = 2;
 const H_NEXT_SIBLING = 3;
 const H_SIBLINGS = 4;
 const H_SIBLINGS_AND_DESCENDANTS = 5;
+const H_NEXT_SIBLING_DESCENDANTS = 6;
 
 // --- specificity -------------------------------------------------------------------------
 
@@ -456,23 +461,18 @@ export function compileComplex(cx: Complex, info: CompileInfo): CComplex {
   return out;
 }
 
-function hasDomain(cx: Complex): number {
-  let deep = false; // any child/descendant combinator after the leading one
-  for (let i = 0; i < cx.combinators.length; i++) {
-    const c = cx.combinators[i];
-    if (c === C_CHILD || c === C_DESCENDANT) deep = true;
+function hasDomain({ leading, combinators }: Complex): number {
+  if (leading === C_DESCENDANT) return H_DESCENDANTS;
+  if (leading === C_NEXT_SIBLING && combinators.length === 0) return H_NEXT_SIBLING;
+  for (let i = 0; i < combinators.length; i++) {
+    const c = combinators[i];
+    if (c !== C_CHILD && c !== C_DESCENDANT) continue;
+    if (leading === C_CHILD) return H_DESCENDANTS;
+    // Once "+ li > span" descends it cannot leave that li. "+ li ~ li > span" can reach later siblings.
+    if (leading === C_NEXT_SIBLING && i === 0) return H_NEXT_SIBLING_DESCENDANTS;
+    return H_SIBLINGS_AND_DESCENDANTS;
   }
-  switch (cx.leading) {
-    case C_CHILD:
-      return deep ? H_DESCENDANTS : H_CHILDREN;
-    case C_DESCENDANT:
-      return H_DESCENDANTS;
-    case C_NEXT_SIBLING:
-      if (deep) return H_SIBLINGS_AND_DESCENDANTS;
-      return cx.combinators.length === 0 ? H_NEXT_SIBLING : H_SIBLINGS;
-    default:
-      return deep ? H_SIBLINGS_AND_DESCENDANTS : H_SIBLINGS;
-  }
+  return leading === C_CHILD ? H_CHILDREN : H_SIBLINGS;
 }
 
 function compileCompound(c: Compound, info: CompileInfo, owner: CComplex, isSubject: boolean): Test[] {
@@ -622,6 +622,7 @@ function compileAttribute(s: Simple, info: CompileInfo): Test {
       break;
     }
   }
+  t.code = t.nsCheck ? 0 : prefixFlag(t.lower);
   t.attrOp = s.op;
   t.value = s.value;
   t.valueLower = asciiLowercase(s.value);
@@ -737,9 +738,7 @@ export function resetMemos(memos: NthMemo[]): void {
   for (let i = 0; i < memos.length; i++) {
     const memo = memos[i];
     memo.el = null;
-    memo.parent = null;
     memo.version = -1;
-    memo.countVersion = -1;
   }
 }
 
@@ -1040,7 +1039,7 @@ function testFn(t: Test): Matcher {
     case O_ID: {
       const name = t.name;
       const lower = t.lower;
-      return (el) => el.id === name || (el.id !== "" && isQuirks(el.doc) && asciiLowercase(el.id) === lower);
+      return (el) => el.id === name || (el.id !== "" && isQuirks(el.doc) && equalsAsciiLowercase(el.id, lower));
     }
     case O_ATTR:
       return attrTestFn(t);
@@ -1099,109 +1098,44 @@ function includesToken(v: string, want: string): boolean {
 
 function attrTestFn(t: Test): Matcher {
   if (t.nsCheck) return (el) => matchAttribute(t, el);
-  const lower = t.lower;
-  const name = t.name;
-  const flag = prefixFlag(lower);
-  const sameName = lower === name;
-  let fn: Matcher;
-  if (t.attrOp === OP_EXISTS) {
-    fn = sameName
-      ? (el) => {
-          const attrs = el.attrs;
-          if (attrs === null) return false;
-          for (let i = 0; i < attrs.length; i++) {
-            const a = attrs[i];
-            if (a.localName === lower && (a.rare === null || a.rare.ns === null)) return true;
-          }
-          return false;
-        }
-      : (el) => {
-          const attrs = el.attrs;
-          if (attrs === null) return false;
-          const n = (el.flags & F_HTML) !== 0 ? lower : name;
-          for (let i = 0; i < attrs.length; i++) {
-            const a = attrs[i];
-            if (a.localName === n && (a.rare === null || a.rare.ns === null)) return true;
-          }
-          return false;
-        };
-  } else if (t.attrOp === OP_EQUALS) {
-    const value = t.value;
-    const mayBeStyle = lower === "style" || name === "style";
-    if (t.valueCase === VC_SENSITIVE) {
-      fn = (el) => {
-        const attrs = el.attrs;
-        if (attrs === null) return false;
-        const n = (el.flags & F_HTML) !== 0 ? lower : name;
-        if (mayBeStyle && (el.flags & F_STYLE_DIRTY) !== 0 && n === "style") syncStyleAttribute(el);
-        for (let i = 0; i < attrs.length; i++) {
-          const a = attrs[i];
-          if (a.localName === n && (a.rare === null || a.rare.ns === null)) return a.value === value;
-        }
-        return false;
-      };
-    } else if (t.valueCase === VC_HTML) {
-      const valueLower = t.valueLower;
-      const valueLen = valueLower.length;
-      fn = (el) => {
-        const attrs = el.attrs;
-        if (attrs === null) return false;
-        const html = (el.flags & F_HTML) !== 0;
-        const n = html ? lower : name;
-        for (let i = 0; i < attrs.length; i++) {
-          const a = attrs[i];
-          if (a.localName === n && (a.rare === null || a.rare.ns === null)) {
-            const v = a.value;
-            if (!html) return v === value;
-            return v === valueLower || (v.length === valueLen && asciiLowercase(v) === valueLower);
-          }
-        }
-        return false;
-      };
-    } else {
-      const valueLower = t.valueLower;
-      const valueLen = valueLower.length;
-      fn = (el) => {
-        const attrs = el.attrs;
-        if (attrs === null) return false;
-        const n = (el.flags & F_HTML) !== 0 ? lower : name;
-        if (mayBeStyle && (el.flags & F_STYLE_DIRTY) !== 0 && n === "style") syncStyleAttribute(el);
-        for (let i = 0; i < attrs.length; i++) {
-          const a = attrs[i];
-          if (a.localName === n && (a.rare === null || a.rare.ns === null)) {
-            const v = a.value;
-            return v === valueLower || (v.length === valueLen && asciiLowercase(v) === valueLower);
-          }
-        }
-        return false;
-      };
-    }
-  } else if (t.attrOp === OP_INCLUDES && t.valueCase === VC_SENSITIVE) {
-    const value = t.value;
-    const valueLen = value.length;
-    const mayBeStyle = lower === "style" || name === "style";
-    fn = (el) => {
-      const attrs = el.attrs;
-      if (attrs === null) return false;
-      const n = (el.flags & F_HTML) !== 0 ? lower : name;
-      if (mayBeStyle && (el.flags & F_STYLE_DIRTY) !== 0 && n === "style") syncStyleAttribute(el);
-      for (let i = 0; i < attrs.length; i++) {
-        const a = attrs[i];
-        if (a.localName === n && (a.rare === null || a.rare.ns === null)) {
-          const v = a.value;
-          if (v === value) return true;
-          return v.length > valueLen && includesToken(v, value);
-        }
-      }
-      return false;
-    };
-  } else {
-    fn = (el) => matchAttribute(t, el);
-  }
+  const fn = localAttrTest(t);
+  const flag = t.code;
   if (flag === 0) return fn;
-  return sameName
+  // Mixed-case names on foreign elements need an exact lookup even if
+  // the flag for the lowercase HTML name is absent.
+  return t.lower === t.name
     ? (el) => (el.flags & flag) !== 0 && fn(el)
     : (el) => (el.flags & (F_HTML | flag)) !== F_HTML && fn(el);
+}
+
+function localAttrTest(t: Test): Matcher {
+  const { lower, name, value, valueLower, valueCase } = t;
+  if (t.attrOp === OP_EXISTS) {
+    // Presence alone must not force serialization of a pending style attribute.
+    return lower === name
+      ? (el) => findAttributeByLocalNameRaw(el, lower) !== null
+      : (el) => findAttributeByLocalNameRaw(el, (el.flags & F_HTML) !== 0 ? lower : name) !== null;
+  }
+  if (t.attrOp === OP_EQUALS) {
+    if (valueCase === VC_SENSITIVE) {
+      return (el) => findAttributeByLocalName(el, (el.flags & F_HTML) !== 0 ? lower : name)?.value === value;
+    }
+    return (el) => {
+      const html = (el.flags & F_HTML) !== 0;
+      const a = findAttributeByLocalName(el, html ? lower : name);
+      if (a === null) return false;
+      return valueCase === VC_HTML && !html ? a.value === value : equalsAsciiLowercase(a.value, valueLower);
+    };
+  }
+  if (t.attrOp === OP_INCLUDES && valueCase === VC_SENSITIVE) {
+    return (el) => {
+      const a = findAttributeByLocalName(el, (el.flags & F_HTML) !== 0 ? lower : name);
+      if (a === null) return false;
+      const v = a.value;
+      return v === value || (v.length > value.length && includesToken(v, value));
+    };
+  }
+  return (el) => matchAttribute(t, el);
 }
 
 /** Evaluation priority within one compound: cheap O(1) field checks first, nested/volatile tests last. */
@@ -1235,7 +1169,7 @@ function compoundFn(tests: Test[]): Matcher {
   const len = tests.length;
   if (len === 0) return ALWAYS;
   if (len === 1) return testFn(tests[0]);
-  const ordered = tests.slice().sort((a, b) => testOrder(a) - testOrder(b));
+  const ordered = tests.toSorted((a, b) => testOrder(a) - testOrder(b));
   if (len === 2) {
     const a = testFn(ordered[0]);
     const b = testFn(ordered[1]);
@@ -1301,7 +1235,7 @@ function complexFn(cx: CComplex, k: number): Matcher {
 /** Crossing from a shadow tree's top level to its featureless host (`:host > div`). */
 function hostStep(cx: CComplex, left: number, p: NodeImpl): boolean {
   if ((p.flags & F_SHADOW_ROOT) === 0 || left !== cx.last) return false;
-  const host = shadowHost(p);
+  const host = shadowHostImpl(p);
   if (host === null) return false;
   const saved = hostEl;
   hostEl = host;
@@ -1413,7 +1347,7 @@ export function isQuirks(doc: Document): boolean {
 
 /** https://html.spec.whatwg.org/#case-sensitivity-of-selectors — class names in quirks mode match ASCII case-insensitively. */
 function quirksClassMatch(tokens: readonly string[], lower: string): boolean {
-  for (let i = 0; i < tokens.length; i++) if (asciiLowercase(tokens[i]) === lower) return true;
+  for (let i = 0; i < tokens.length; i++) if (equalsAsciiLowercase(tokens[i], lower)) return true;
   return false;
 }
 
@@ -1511,7 +1445,7 @@ function matchAttribute(t: Test, el: NodeImpl): boolean {
       if (t.ns !== "*" && a.ns !== t.ns) continue;
     } else if (a.ns !== null) continue;
     if (t.attrOp === OP_EXISTS) return true;
-    if ((el.flags & F_STYLE_DIRTY) !== 0 && name === "style" && a.ns === null) syncStyleAttribute(el);
+    if ((el.flags & F_STYLE_DIRTY) !== 0) syncStyleAttribute(el, a);
     // https://html.spec.whatwg.org/#case-sensitivity-of-selectors: the HTML list only covers
     // attributes in no namespace (`[*|lang=a]` against xml:lang stays case-sensitive).
     const ci = t.valueCase === VC_INSENSITIVE || (t.valueCase === VC_HTML && html && a.ns === null);
@@ -1552,110 +1486,81 @@ function matchNth(t: Test, el: NodeImpl): boolean {
   if (list !== null && !matchList(list, el)) return false;
   const version = el.doc[$version];
   const memo = t.nth!;
+  const previous = memo.version === version ? memo.el : null;
+  const index = siblingPosition(t, el, previous, memo.index);
+  memo.el = el;
+  memo.index = index;
+  memo.version = version;
+  return anb(memo.a, memo.b, index);
+}
+
+function siblingPosition(t: Test, el: NodeImpl, previous: NodeImpl | null, previousIndex: number): number {
+  if (previous === el) return previousIndex;
   const ofType = t.op === O_NTH_OF_TYPE || t.op === O_NTH_LAST_OF_TYPE;
   const fromEnd = t.op === O_NTH_LAST_CHILD || t.op === O_NTH_LAST_OF_TYPE;
-  // Forward index, with a memo keyed by the previous counted sibling (consecutive siblings in
-  // tree-order scans cost O(1) each instead of O(index)).
-  let idx = 1;
-  let p = el.prev;
-  while (p !== null) {
-    if (p.type === ELEMENT_NODE && (ofType ? sameType(p, el) : list === null || matchList(list, p))) break;
-    p = p.prev;
-  }
-  if (p !== null) {
-    if (p === memo.el && memo.version === version) {
-      idx = memo.index + 1;
-    } else {
-      idx = 2;
-      for (let q = p.prev; q !== null; q = q.prev) {
-        if (q.type === ELEMENT_NODE && (ofType ? sameType(q, el) : list === null || matchList(list, q))) idx++;
-      }
+  const list = t.list;
+  // Tree-order queries advance even when counting from the end. Only count
+  // the gap since the last candidate, including siblings skipped by other tests.
+  const reusable = previous !== null && previous.parent === el.parent && (!ofType || sameType(previous, el));
+  if (!fromEnd || reusable) {
+    let distance = 1;
+    for (let p = el.prev; p !== null; p = p.prev) {
+      if (reusable && p === previous) return fromEnd ? previousIndex - distance : previousIndex + distance;
+      if (countsSibling(p, el, ofType, list)) distance++;
     }
+    if (!fromEnd) return distance;
   }
-  memo.el = el;
-  memo.index = idx;
-  memo.version = version;
-  if (!fromEnd) return anb(memo.a, memo.b, idx);
-  // From the end: total count of counted siblings (memoized per parent; only valid for :nth-last-child without `of`
-  // and without type, since the memo is shared across element types).
-  const parent = el.parent;
-  let total: number;
-  if (!ofType && list === null && parent !== null && parent === memo.parent && memo.countVersion === version) {
-    total = memo.count;
-  } else {
-    total = idx;
-    for (let q = el.next; q !== null; q = q.next) {
-      if (q.type === ELEMENT_NODE && (ofType ? sameType(q, el) : list === null || matchList(list, q))) total++;
-    }
-    if (!ofType && list === null) {
-      memo.parent = parent;
-      memo.count = total;
-      memo.countVersion = version;
-    }
+  // First reverse lookup, or a combinator visited siblings out of order.
+  let index = 1;
+  for (let p = el.next; p !== null; p = p.next) {
+    if (countsSibling(p, el, ofType, list)) index++;
   }
-  return anb(memo.a, memo.b, total - idx + 1);
+  return index;
+}
+
+function countsSibling(sibling: NodeImpl, el: NodeImpl, ofType: boolean, list: CList | null): boolean {
+  return sibling.type === ELEMENT_NODE && (ofType ? sameType(sibling, el) : list === null || matchList(list, sibling));
 }
 
 /** https://drafts.csswg.org/selectors-4/#relational */
 function matchHas(list: CList, anchor: NodeImpl): boolean {
   const saved = hasAnchor;
   hasAnchor = anchor;
-  let r = false;
-  const items = list.items;
-  for (let i = 0; i < items.length && !r; i++) {
-    const cx = items[i];
-    const fn = compiledComplex(cx);
-    switch (cx.hasDomain) {
-      case H_CHILDREN:
-        for (let c = anchor.first; c !== null; c = c.next) {
-          if (c.type === ELEMENT_NODE && fn(c)) {
-            r = true;
-            break;
-          }
-        }
-        break;
-      case H_DESCENDANTS:
-        for (let c = anchor.first; c !== null;) {
-          if (c.type === ELEMENT_NODE && fn(c)) {
-            r = true;
-            break;
-          }
-          c = nextInTree(c, anchor);
-        }
-        break;
-      case H_NEXT_SIBLING: {
-        const c = nextElementSibling(anchor);
-        r = c !== null && fn(c);
-        break;
-      }
-      case H_SIBLINGS:
-        for (let c = anchor.next; c !== null; c = c.next) {
-          if (c.type === ELEMENT_NODE && fn(c)) {
-            r = true;
-            break;
-          }
-        }
-        break;
-      case H_SIBLINGS_AND_DESCENDANTS:
-        for (let s = anchor.next; s !== null && !r; s = s.next) {
-          if (s.type !== ELEMENT_NODE) continue;
-          if (fn(s)) {
-            r = true;
-            break;
-          }
-          for (let c = s.first; c !== null;) {
-            if (c.type === ELEMENT_NODE && fn(c)) {
-              r = true;
-              break;
-            }
-            c = nextInTree(c, s);
-          }
-        }
-        break;
+  try {
+    for (let i = 0; i < list.items.length; i++) {
+      if (matchRelative(list.items[i], anchor)) return true;
     }
+    return false;
+  } finally {
+    hasAnchor = saved;
   }
-  hasAnchor = saved;
-  return r;
+}
+
+function matchRelative(cx: CComplex, anchor: NodeImpl): boolean {
+  const fn = compiledComplex(cx);
+  const domain = cx.hasDomain;
+  if (domain === H_NEXT_SIBLING) {
+    const next = nextElementSibling(anchor);
+    return next !== null && fn(next);
+  }
+  if (domain === H_CHILDREN || domain === H_SIBLINGS) {
+    const first = domain === H_CHILDREN ? firstElementChild(anchor) : nextElementSibling(anchor);
+    for (let n = first; n !== null; n = nextElementSibling(n)) {
+      if (fn(n)) return true;
+    }
+    return false;
+  }
+  // Following siblings and their descendants form one tree-order range,
+  // ending at the boundary of the anchor's parent.
+  let root: NodeImpl | null = anchor;
+  if (domain === H_SIBLINGS_AND_DESCENDANTS) root = anchor.parent;
+  if (domain === H_NEXT_SIBLING_DESCENDANTS) root = nextElementSibling(anchor);
+  if (root === null) return false;
+  const first = domain === H_SIBLINGS_AND_DESCENDANTS ? nextElementSibling(anchor) : firstElementChild(root);
+  for (let n = first; n !== null; n = nextElementInTree(n, root)) {
+    if (fn(n)) return true;
+  }
+  return false;
 }
 
 // --- analysis for fast paths and rule bucketing ------------------------------------------

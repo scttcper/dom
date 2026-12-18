@@ -12,16 +12,7 @@
 // State no other area models (:hover/:active pointer state, links, :target, media, :lang/:dir)
 // is implemented here.
 
-import {
-  DOCUMENT_NODE,
-  ELEMENT_NODE,
-  F_SHADOW_ROOT,
-  HTML_NS,
-  SVG_NS,
-  TEXT_NODE,
-  XLINK_NS,
-  XML_NS,
-} from "../nodes/constants.ts";
+import { ELEMENT_NODE, HTML_NS, SVG_NS, TEXT_NODE, XLINK_NS, XML_NS } from "../nodes/constants.ts";
 import type { NodeImpl } from "../nodes/NodeImpl.ts";
 import { T } from "../nodes/tags.ts";
 import { attr, asciiLowercase, findAttributeByNamespace } from "../nodes/attributes.ts";
@@ -30,7 +21,8 @@ import {
   nextInTree,
   nextSkippingChildren,
   previousElementSibling,
-  shadowHostImpl,
+  isShadowIncludingInclusiveAncestor,
+  parentOrHost,
 } from "../nodes/traverse.ts";
 // The <input type> table only (it imports no element classes, see above).
 import { INPUT_TYPE_NAMES, inputType } from "../html/forms/input-type.ts";
@@ -62,22 +54,6 @@ export function setHoverTarget(el: NodeImpl | null): void {
 
 export function setActiveTarget(el: NodeImpl | null): void {
   interaction.active = el;
-}
-
-/** Host element of a shadow root impl, or null. */
-export const shadowHost = shadowHostImpl;
-
-/** Parent in the flat tree approximation: parent element, or the host of a shadow root. */
-export function parentOrHost(n: NodeImpl): NodeImpl | null {
-  const p = n.parent;
-  if (p === null) return null;
-  if ((p.flags & F_SHADOW_ROOT) !== 0) return shadowHost(p);
-  return p;
-}
-
-function isShadowIncludingInclusiveAncestor(ancestor: NodeImpl, n: NodeImpl | null): boolean {
-  for (; n !== null; n = parentOrHost(n)) if (n === ancestor) return true;
-  return false;
 }
 
 function hover(el: NodeImpl): boolean {
@@ -321,8 +297,8 @@ function autoDirectionality(el: NodeImpl): number {
 
 /** https://html.spec.whatwg.org/#the-directionality — 1 = ltr, 2 = rtl. */
 export function directionality(el: NodeImpl): number {
-  for (let n: NodeImpl | null = el; n !== null;) {
-    if (n.type !== ELEMENT_NODE) break;
+  for (let n: NodeImpl | null = el; n !== null; n = parentOrHost(n)) {
+    if (n.type !== ELEMENT_NODE) continue;
     const raw = isHTML(n) ? attr(n, "dir") : null;
     // Invalid dir values are ignored (https://html.spec.whatwg.org/#the-dir-attribute), except on bdi (auto).
     let dir = raw === null ? null : asciiLowercase(raw);
@@ -343,9 +319,6 @@ export function directionality(el: NodeImpl): number {
     } else if (n.tag === T.input && inputTypeName(n) === "tel") {
       return 1;
     }
-    const p = parentOrHost(n);
-    if (p === null || p.type === DOCUMENT_NODE) break;
-    n = p;
   }
   return 1;
 }

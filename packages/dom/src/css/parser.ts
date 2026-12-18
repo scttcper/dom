@@ -12,8 +12,7 @@
 // block, declarations and nested rules may be interleaved; an item that fails to parse as a
 // declaration is re-parsed as a nested qualified rule.
 
-import { isAsciiWhitespace } from "../ascii.ts";
-import { asciiLowercase } from "../nodes/attributes.ts";
+import { equalsAsciiLowercase, isAsciiWhitespace } from "../ascii.ts";
 import {
   CSSTokenizer,
   TK_AT_KEYWORD,
@@ -235,10 +234,6 @@ function needsSeparator(a: number, b: number): boolean {
     b === 0x5f ||
     b >= 0x80;
   return aWord && bWord;
-}
-
-function isAsciiCaseInsensitive(a: string, lower: string): boolean {
-  return a.length === lower.length && asciiLowercase(a) === lower;
 }
 
 export class CSSParser {
@@ -541,7 +536,7 @@ export class CSSParser {
       if (this.valueStart === -1) this.valueStart = this.t.start;
       let kind = 0;
       if (type === TK_DELIM && this.t.value === "!") kind = 1;
-      else if (type === TK_IDENT && isAsciiCaseInsensitive(this.t.value, "important")) kind = 2;
+      else if (type === TK_IDENT && equalsAsciiLowercase(this.t.value, "important")) kind = 2;
       if (type === TK_LBRACE) this.valueHasBlock = true;
       else this.valueOtherCount++;
       if (type === TK_FUNCTION || type === TK_LPAREN || type === TK_LBRACKET || type === TK_LBRACE)

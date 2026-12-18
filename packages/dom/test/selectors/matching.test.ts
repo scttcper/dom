@@ -249,6 +249,23 @@ describe("attribute selectors — https://drafts.csswg.org/selectors-4/#attribut
     expect($$("[*|href]")).toEqual(["b"]);
     expect(() => document.querySelector("[xlink|href]")).toThrow(expect.objectContaining({ name: "SyntaxError" }));
   });
+
+  test("simple and compound selectors agree on mixed-case foreign attributes and namespaces", () => {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.id = "s";
+    svg.setAttributeNS("urn:test", "x:DATA-ID", "other");
+    svg.setAttribute("DATA-ID", "Row ÉX");
+    document.body!.append(svg);
+    for (const prefix of ["", "svg"]) {
+      expect($$(prefix + "[DATA-ID]")).toEqual(["s"]);
+      expect($$(prefix + '[DATA-ID="Row ÉX"]')).toEqual(["s"]);
+      expect($$(prefix + '[DATA-ID="row Éx" i]')).toEqual(["s"]);
+      expect($$(prefix + '[DATA-ID="row éx" i]')).toEqual([]);
+      expect($$(prefix + "[DATA-ID~=Row]")).toEqual(["s"]);
+      expect($$(prefix + "[DATA-ID=other]")).toEqual([]);
+      expect($$(prefix + "[data-id]")).toEqual([]);
+    }
+  });
 });
 
 describe("logical combinations — https://drafts.csswg.org/selectors-4/#logical-combination", () => {
@@ -290,6 +307,15 @@ describe("logical combinations — https://drafts.csswg.org/selectors-4/#logical
     expect($$("ul:has(li a)")).toEqual(["list"]);
   });
 
+  test(":has() searches following sibling subtrees in order and respects adjacency", () => {
+    expect($$("li:has(+ li > span)")).toEqual(["l1"]);
+    document.getElementById("l3")!.innerHTML = "<div><b></b></div>";
+    expect($$("li:has(+ li b)")).toEqual(["l2"]);
+    expect($$("li:has(+ li ~ li > div)")).toEqual(["l1"]);
+    expect($$("li:has(~ li b)")).toEqual(["l1", "l2"]);
+    expect($$("li:has(+ li b, > a)")).toEqual(["l1", "l2"]);
+  });
+
   test(":has() re-evaluates after mutations (no invalidation state)", () => {
     expect($$("li:has(b)")).toEqual([]);
     document.getElementById("l3")!.append(document.createElement("b"));
@@ -316,6 +342,23 @@ describe("tree-structural pseudo-classes — https://drafts.csswg.org/selectors-
     expect($$("tr:nth-child(2 of .a)")).toEqual(["r4"]);
     expect($$("tr:nth-last-child(1 of .b)")).toEqual(["r9"]);
     expect($$("tr:nth-child(odd of .b)")).toEqual(["r2", "r5", "r8"]);
+  });
+
+  test("reverse positions count skipped candidates and restart for each parent and type", () => {
+    document.body!.innerHTML = `<div><p id=a class=x></p>text<i id=b></i><p></p><!-- gap --><p id=c class=x></p></div>
+      <div><p id=d class=x></p><i id=e></i></div>`;
+    expect($$(".x:nth-last-of-type(3)")).toEqual(["a"]);
+    expect($$(".x:nth-last-child(3 of p)")).toEqual(["a"]);
+    expect($$(".x:nth-last-child(2 of .x)")).toEqual(["a"]);
+    expect($$("div > :nth-last-of-type(1)")).toEqual(["b", "c", "d", "e"]);
+    expect($$("div > :nth-last-child(1)")).toEqual(["c", "e"]);
+  });
+
+  test("a sibling combinator can visit the same positions repeatedly and in reverse order", () => {
+    table(6);
+    expect($$("tr:nth-last-child(4) ~ tr")).toEqual(["r4", "r5", "r6"]);
+    expect($$("tr:nth-last-child(2 of .b) ~ tr")).toEqual(["r6"]);
+    expect($$("tr:nth-child(3) ~ tr")).toEqual(["r4", "r5", "r6"]);
   });
 
   test("index memos are invalidated by mutations between queries", () => {
@@ -426,6 +469,17 @@ describe("element-state pseudo-classes — https://html.spec.whatwg.org/#pseudo-
     document.body!.innerHTML = `<div id=r dir=rtl><p id=rp></p></div><div id=auto dir=auto>שלום</div><div id=l><bdi id=bd>مرحبا</bdi></div>`;
     expect($$("div:dir(rtl), p:dir(rtl), bdi:dir(rtl)")).toEqual(["r", "rp", "auto", "bd"]);
     expect($$("#l:dir(ltr)")).toEqual(["l"]);
+  });
+
+  test(":dir() and :lang() inherit through a shadow root", () => {
+    const host = document.createElement("div");
+    host.setAttribute("dir", "rtl");
+    host.setAttribute("lang", "de");
+    const child = document.createElement("span");
+    host.attachShadow({ mode: "open" }).append(child);
+    expect(child.matches(":dir(rtl):lang(de)")).toBe(true);
+    host.setAttribute("dir", "ltr");
+    expect(child.matches(":dir(ltr)")).toBe(true);
   });
 
   test(":target matches the element indicated by the URL fragment", () => {
