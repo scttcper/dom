@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.5.8](https://github.com/scttcper/dom/compare/@ctrl/dom@0.5.7...@ctrl/dom@0.5.8) (2026-12-18)
+
+
+### Bug Fixes
+
+* **vitest:** Load React from a warm module cache ([9d9fcb9](https://github.com/scttcper/dom/commit/9d9fcb93aa53398bc4344a19c2a00981e473e251))
+
+
+### Performance
+
+* **css:** Skip unnecessary style resolution and serialization ([8911dd4](https://github.com/scttcper/dom/commit/8911dd4ed6ea0ffbb68850ffe2d2fd255019e4ea))
+* **dom:** Avoid repeated tree walks and class parsing ([703897c](https://github.com/scttcper/dom/commit/703897cfeba4407d65d6c88aa393a99b67d9dc04))
+* **dom:** Cut test setup and timer overhead ([68762a2](https://github.com/scttcper/dom/commit/68762a2c7a313f172275af7ded2d8c0961aeda74))
+* **dom:** Evaluate simple descendant :has() queries in linear time ([c226b1c](https://github.com/scttcper/dom/commit/c226b1cccc54272910b9218a95b3cc6dd40c25d6))
+* **dom:** Index shuffled collection position reads ([1c53eb2](https://github.com/scttcper/dom/commit/1c53eb20ba45ff182c18d4ea4ecc76195d904660))
+* **dom:** Index wide nth-of-type queries ([6c98109](https://github.com/scttcper/dom/commit/6c98109d5fd3e1e7c64c09d9c09efaabcb74add1))
+
 ## [0.5.7](https://github.com/scttcper/dom/compare/@ctrl/dom@0.5.6...@ctrl/dom@0.5.7) (2026-12-16)
 
 
