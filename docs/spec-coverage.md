@@ -2094,7 +2094,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | --- | --- | --- |
 | [cssfunctiondeclarations](https://drafts.csswg.org/css-mixins/#cssfunctiondeclarations) | `dom/css/cssom.ts` | **untested** |
 | [cssfunctiondescriptors](https://drafts.csswg.org/css-mixins/#cssfunctiondescriptors) | `dom/css/cssom.ts` | **untested** |
-| [cssfunctionrule](https://drafts.csswg.org/css-mixins/#cssfunctionrule) | `dom/css/cssom.ts` | `compat/css/at-rules.test.ts` |
+| [cssfunctionrule](https://drafts.csswg.org/css-mixins/#cssfunctionrule) | `dom/css/cssom.ts` | `dom/css/cssom-stylesheet.test.ts`, `compat/css/at-rules.test.ts` |
 | [dom-cssfunctionrule-getparameters](https://drafts.csswg.org/css-mixins/#dom-cssfunctionrule-getparameters) | `dom/css/cssom.ts` | **untested** |
 | [dom-cssfunctionrule-returntype](https://drafts.csswg.org/css-mixins/#dom-cssfunctionrule-returntype) | `dom/css/cssom.ts` | **untested** |
 | [function-rule](https://drafts.csswg.org/css-mixins/#function-rule) | `dom/css/cssom.ts` | **untested** |
