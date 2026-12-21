@@ -11,6 +11,7 @@
  *   CSS Containment 3 CSSContainerRule — https://drafts.csswg.org/css-contain-3/#the-csscontainerrule-interface
  *   CSS Conditional 5 CSSContainerRule.conditions — https://drafts.csswg.org/css-conditional-5/#dom-csscontainerrule-conditions
  *   CSS Properties and Values API CSSPropertyRule — https://drafts.css-houdini.org/css-properties-values-api/#the-css-property-rule-interface
+ *   CSS Mixins 1 CSSFunctionRule — https://drafts.csswg.org/css-mixins-1/#cssfunctionrule
  *   CSS Cascade 5 §7.4 layer APIs — https://drafts.csswg.org/css-cascade-5/#layer-apis
  *   CSS Cascade 6 CSSScopeRule — https://drafts.csswg.org/css-cascade-6/#the-cssscoperule-interface
  *   CSS Transitions 2 CSSStartingStyleRule — https://drafts.csswg.org/css-transitions-2/#the-cssstartingstylerule-interface
@@ -420,6 +421,23 @@ describe("CSSPropertyRule — https://drafts.css-houdini.org/css-properties-valu
     expect([list.names, list.name]).toEqual([["--a", "--b"], ""]);
     expect([single.names, single.name]).toEqual([["--c"], "--c"]);
     expect(list.names).toBe(list.names);
+  });
+});
+
+describe("CSSFunctionRule — https://drafts.csswg.org/css-mixins-1/#cssfunctionrule", () => {
+  test.each([
+    ["a string", '")"'],
+    ["an escape", "\\)"],
+    ["a url()", "url(a\\)b)"],
+    ["a nested function", "calc((1 + 2) * 3)"],
+  ])("a parenthesis inside %s does not end the parameter list", (_, defaultValue) => {
+    const [rule] = sheet(`@function --f(--x: ${defaultValue}) returns <number> { result: 1 }`).cssRules;
+    expect(rule.getParameters()).toEqual([{ name: "--x", type: "*", defaultValue }]);
+    expect(rule.returnType).toBe("<number>");
+  });
+
+  test("a parameter list with no closing parenthesis drops the rule", () => {
+    expect(sheet('@function --f(--x: ")" { result: 1 }').cssRules).toHaveLength(0);
   });
 });
 
