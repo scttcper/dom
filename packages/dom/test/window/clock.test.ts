@@ -889,8 +889,8 @@ describe("yieldZeroDelay: a 0 ms timer's wait without the timer — https://html
       g.setTimeout(() => {
         stall(2);
         void wait().then(() => (ended = true));
-        // An immediate queued behind the wait's turn: the wait takes another turn behind it.
-        queueMicrotask(() => process.nextTick(() => setImmediate(() => clock.clearAll())));
+        // Ahead of the wait's turn, so the reset comes first however long the loop takes to get there.
+        setImmediate(() => clock.clearAll());
         setImmediate(() => setImmediate(done));
       }, 5);
     });
