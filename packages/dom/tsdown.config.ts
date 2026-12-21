@@ -71,10 +71,11 @@ const sharedImplementation: UserConfig["plugins"] = [
     generateBundle(_, bundle) {
       for (const chunk of Object.values(bundle)) {
         if (chunk.type !== "chunk" || !chunk.isEntry || !chunk.exports.length) continue;
+        const names = chunk.exports.filter((name) => name !== "default");
         this.emitFile({
           type: "asset",
           fileName: chunk.fileName.replace(/\.cjs$/, ".js"),
-          source: `import {createRequire} from "node:module";export const {${chunk.exports.join(",")}}=createRequire(import.meta.url)("./${basename(chunk.fileName)}");`,
+          source: `import {createRequire} from "node:module";const m=createRequire(import.meta.url)("./${basename(chunk.fileName)}");export const {${names.join(",")}}=m;${names.length === chunk.exports.length ? "" : "export default m.default;"}`,
         });
       }
     },
@@ -198,8 +199,9 @@ export default defineConfig([
   {
     ...baseConfig,
     entry: { "user-event/index": "src/user-event/index.ts" },
-    format: ["esm", "cjs"],
+    format: "cjs",
     dts: false,
+    plugins: sharedImplementation,
     outputOptions: {
       exports: "named",
       // Direct actions share names with the instance methods. Preserve both when
