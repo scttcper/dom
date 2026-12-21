@@ -30,7 +30,7 @@ spec, `wai-aria-1.2` is `aria`), and links without a fragment are ignored. Secti
 | [CSS: cssom-view](#css-cssom-view) | 36 | 23 | 3 | 10 |
 | [XMLHttpRequest Standard](#xmlhttprequest-standard) | 34 | 4 | 0 | 30 |
 | [CSS: css-syntax](#css-css-syntax) | 33 | 14 | 0 | 19 |
-| [CSS: selectors](#css-selectors) | 30 | 15 | 4 | 11 |
+| [CSS: selectors](#css-selectors) | 31 | 16 | 4 | 11 |
 | [CSS: css-values](#css-css-values) | 28 | 12 | 0 | 16 |
 | [SVG 2](#svg-2) | 26 | 10 | 0 | 16 |
 | [W3C: selection-api](#w3c-selection-api) | 21 | 7 | 1 | 13 |
@@ -104,7 +104,7 @@ spec, `wai-aria-1.2` is `aria`), and links without a fragment are ignored. Secti
 | [W3C: webappsec-secure-contexts](#w3c-webappsec-secure-contexts) | 1 | 1 | 0 | 0 |
 | [W3C: webdriver](#w3c-webdriver) | 1 | 0 | 0 | 1 |
 | [WebSockets Standard](#websockets-standard) | 1 | 0 | 0 | 1 |
-| **All** | 1819 | 1267 | 113 | 439 |
+| **All** | 1820 | 1268 | 113 | 439 |
 
 ## Web-platform-tests fixtures
 
@@ -1594,7 +1594,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 
 ## CSS: selectors
 
-<https://drafts.csswg.org/selectors/> — 30 sections implemented, 15 tested, 4 by WPT only, 11 untested.
+<https://drafts.csswg.org/selectors/> — 31 sections implemented, 16 tested, 4 by WPT only, 11 untested.
 
 | Section | Implemented in | Tests |
 | --- | --- | --- |
@@ -1624,6 +1624,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [the-focus-within-pseudo](https://drafts.csswg.org/selectors/#the-focus-within-pseudo) | `dom/html/focus.ts` | `dom/html/focus.test.ts` |
 | [the-hover-pseudo](https://drafts.csswg.org/selectors/#the-hover-pseudo) | `dom/selectors/state.ts` | **untested** |
 | [the-lang-pseudo](https://drafts.csswg.org/selectors/#the-lang-pseudo) | `dom/selectors/state.ts` | `dom/selectors/matching.test.ts` |
+| [time-pseudos](https://drafts.csswg.org/selectors/#time-pseudos) | `dom/selectors/compile.ts` | `dom/selectors/pseudo-classes.test.ts` |
 | [typedef-complex-selector](https://drafts.csswg.org/selectors/#typedef-complex-selector) | `dom/selectors/parser.ts` | **untested** |
 | [typedef-compound-selector](https://drafts.csswg.org/selectors/#typedef-compound-selector) | `dom/selectors/parser.ts` | **untested** |
 | [user-pseudos](https://drafts.csswg.org/selectors/#user-pseudos) | `dom/html/forms/user-validity.ts` | `dom/user-event/event/user-validity.test.ts` |
@@ -2094,7 +2095,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | --- | --- | --- |
 | [cssfunctiondeclarations](https://drafts.csswg.org/css-mixins/#cssfunctiondeclarations) | `dom/css/cssom.ts` | **untested** |
 | [cssfunctiondescriptors](https://drafts.csswg.org/css-mixins/#cssfunctiondescriptors) | `dom/css/cssom.ts` | **untested** |
-| [cssfunctionrule](https://drafts.csswg.org/css-mixins/#cssfunctionrule) | `dom/css/cssom.ts` | `compat/css/at-rules.test.ts` |
+| [cssfunctionrule](https://drafts.csswg.org/css-mixins/#cssfunctionrule) | `dom/css/cssom.ts` | `dom/css/cssom-stylesheet.test.ts`, `compat/css/at-rules.test.ts` |
 | [dom-cssfunctionrule-getparameters](https://drafts.csswg.org/css-mixins/#dom-cssfunctionrule-getparameters) | `dom/css/cssom.ts` | **untested** |
 | [dom-cssfunctionrule-returntype](https://drafts.csswg.org/css-mixins/#dom-cssfunctionrule-returntype) | `dom/css/cssom.ts` | **untested** |
 | [function-rule](https://drafts.csswg.org/css-mixins/#function-rule) | `dom/css/cssom.ts` | **untested** |

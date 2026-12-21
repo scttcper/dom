@@ -58,6 +58,8 @@ import {
   TK_URL,
   COMP_SPACE,
 } from "./values.ts";
+import { skipBlock } from "./math.ts";
+import { CSSTokenizer, TK_RPAREN } from "./tokenizer.ts";
 import { discardSheetRuleIndexes, sheetChanged } from "./stylesheets.ts";
 import { evaluateSupportsCondition } from "./supports.ts";
 import { currentWindowOrNull } from "../window/current.ts";
@@ -2512,25 +2514,18 @@ function isDashedIdent(text: string): boolean {
 function parseFunctionPrelude(text: string): { name: string; parameters: string; returnType: string } | null {
   const open = text.indexOf("(");
   if (open === -1 || !isDashedIdent(text.slice(0, open))) return null;
-  let depth = 0;
-  let close = -1;
-  for (let i = open; i < text.length; i++) {
-    const c = text[i];
-    if (c === "(") depth++;
-    else if (c === ")" && --depth === 0) {
-      close = i;
-      break;
-    }
-  }
-  if (close === -1) return null;
-  const rest = text.slice(close + 1).trim();
+  const t = new CSSTokenizer(text);
+  t.reset(open + 1);
+  skipBlock(t);
+  if (t.type !== TK_RPAREN) return null;
+  const rest = text.slice(t.end).trim();
   let returnType = "";
   if (rest !== "") {
     const m = /^returns\s+(.+)$/i.exec(rest);
     if (m === null) return null;
     returnType = m[1].trim();
   }
-  return { name: text.slice(0, open), parameters: text.slice(open + 1, close).trim(), returnType };
+  return { name: text.slice(0, open), parameters: text.slice(open + 1, t.start).trim(), returnType };
 }
 
 /** https://drafts.css-houdini.org/css-properties-values-api/#the-css-property-rule-interface */

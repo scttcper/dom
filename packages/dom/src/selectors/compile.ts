@@ -642,14 +642,18 @@ function compileAttribute(s: Simple, info: CompileInfo): Test {
 function compilePseudoClass(s: Simple, info: CompileInfo): Test | null {
   switch (s.pseudo) {
     case P_IS:
-    case P_WHERE:
-    case P_CURRENT: {
-      // Bare :current uses its predicate, only :current(...) has a list.
-      if (s.list === null) break;
+    case P_WHERE: {
       const t = new Test(O_IS);
-      t.list = compileList(s.list, info, true);
+      t.list = compileList(s.list!, info, true);
       return t;
     }
+    case P_CURRENT:
+      // Bare :current uses its predicate, only :current(...) has a list.
+      if (s.list === null) break;
+      // Nothing has a timeline to be :current in (https://drafts.csswg.org/selectors-5/#time-pseudos).
+      // The list is compiled only to report its errors.
+      compileList(s.list, info);
+      return new Test(O_NEVER);
     case P_NOT: {
       const t = new Test(O_NOT);
       t.list = compileList(s.list!, info);

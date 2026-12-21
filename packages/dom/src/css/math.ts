@@ -1077,7 +1077,7 @@ export function simplifyMathIn(text: string): string | null {
 }
 
 /** Consumes tokens up to the `)` closing the block just opened. */
-function skipBlock(t: CSSTokenizer): void {
+export function skipBlock(t: CSSTokenizer): void {
   let depth = 1;
   while (depth > 0) {
     const tok = t.next();

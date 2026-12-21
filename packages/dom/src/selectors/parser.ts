@@ -1047,8 +1047,7 @@ export class SelectorParser {
       return this.expectClose(TK_RPAREN);
     }
     // :current()
-    s.list = this.parseForgivingList(ctx | NO_PSEUDO_ELEMENTS);
-    return this.expectClose(TK_RPAREN);
+    return this.parseListArg(s, ctx, false);
   }
 
   /** An unforgiving selector list argument and the closing parenthesis. */
