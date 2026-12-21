@@ -21,6 +21,7 @@
 
 import { entityValue, matchNamedReference, matchedLength, numericReferenceValue } from "./entities.ts";
 import { TAG_NAMES } from "./tags.ts";
+import { asciiLowercase } from "../nodes/attributes.ts";
 
 // --- token types -------------------------------------------------------------------------
 export const TK_NONE = 0;
@@ -165,16 +166,21 @@ function fillTable(table: Int32Array, hashes: Int32Array, names: string[]): void
 fillTable(tagTable, tagHashes, TAG_NAMES);
 fillTable(attrTable, attrHashes, ATTR_NAMES);
 
-/** ASCII lowercase (spec "ASCII lowercase": only A-Z change) with U+0000 → U+FFFD. */
+/** Index in `names` of `name`, or 0 if it is not interned. */
+function internedId(table: Int32Array, names: string[], name: string): number {
+  let slot = hashName(name) & TABLE_MASK;
+  while (table[slot] !== 0 && names[table[slot]] !== name) slot = (slot + 1) & TABLE_MASK;
+  return table[slot];
+}
+
+/** Lowercase tag name → parser tag id, or 0. */
+export function parserTagId(name: string): number {
+  return internedId(tagTable, TAG_NAMES, name);
+}
+
+/** ASCII lowercase with U+0000 → U+FFFD. */
 function fixName(s: string): string {
-  let out = "";
-  for (let i = 0; i < s.length; i++) {
-    const c = s.charCodeAt(i);
-    if (c >= 65 && c <= 90) out += String.fromCharCode(c + 32);
-    else if (c === 0) out += "�";
-    else out += s[i];
-  }
-  return out;
+  return asciiLowercase(s).replaceAll("\0", "\uFFFD");
 }
 
 function isAsciiAlpha(c: number): boolean {
@@ -195,18 +201,7 @@ function lower(c: number): number {
 
 /** CR and CRLF → LF. https://html.spec.whatwg.org/#preprocessing-the-input-stream */
 export function normalizeNewlines(src: string): string {
-  let i = src.indexOf("\r");
-  if (i < 0) return src;
-  let out = "";
-  let last = 0;
-  const len = src.length;
-  while (i >= 0) {
-    out += src.slice(last, i) + "\n";
-    last = i + 1;
-    if (last < len && src.charCodeAt(last) === 10) last++;
-    i = src.indexOf("\r", last);
-  }
-  return out + src.slice(last);
+  return src.indexOf("\r") < 0 ? src : src.replace(/\r\n?/g, "\n");
 }
 
 function ciMatch(src: string, pos: number, word: string): boolean {
@@ -215,6 +210,13 @@ function ciMatch(src: string, pos: number, word: string): boolean {
     if (lower(src.charCodeAt(pos + i)) !== word.charCodeAt(i)) return false;
   }
   return true;
+}
+
+/** The text state that a rejected end tag returns to. Each text state's LT, open and name states are consecutive. */
+function textState(state: number): number {
+  if (state <= S_RCDATA_END_TAG_NAME) return S_RCDATA;
+  if (state <= S_RAWTEXT_END_TAG_NAME) return S_RAWTEXT;
+  return state <= S_SCRIPT_END_TAG_NAME ? S_SCRIPT_DATA : S_SCRIPT_ESCAPED;
 }
 
 export class Tokenizer {
@@ -328,23 +330,8 @@ export class Tokenizer {
    * first, as a separate TK_CHARS token).
    */
   private emit(type: number, textEnd: number): void {
-    const start = this.textStart;
-    if (this.textBuf.length === 0) {
-      this.textStart = -1;
-      if (start >= 0 && textEnd > start) {
-        this.text = this.src.slice(start, textEnd);
-        this.type = TK_CHARS;
-        this.pendingType = type;
-      } else {
-        this.type = type;
-      }
-      return;
-    }
-    this.flushRaw(textEnd);
-    this.text = this.textBuf;
-    this.textBuf = "";
-    this.type = TK_CHARS;
-    this.pendingType = type;
+    if (this.emitTextNow(textEnd)) this.pendingType = type;
+    else this.type = type;
   }
 
   /** Emit the pending character run now (if any). Returns true if a token was emitted. */
@@ -371,42 +358,29 @@ export class Tokenizer {
   private finishTagName(end: number): void {
     const src = this.src;
     const start = this.nameStart;
-    const n = end - start;
-    const h = this.nameHash;
-    let slot = h & TABLE_MASK;
-    if (!this.nameFix) {
-      for (;;) {
-        const id = tagTable[slot];
-        if (id === 0) break;
-        if (tagHashes[id] === h) {
-          const known = TAG_NAMES[id];
-          if (
-            known.length === n &&
-            (n <= 4 || (n === 5 ? src.charCodeAt(start) === known.charCodeAt(0) : src.startsWith(known, start)))
-          ) {
-            this.name = known;
-            this.tagId = id;
-            return;
-          }
-        }
-        slot = (slot + 1) & TABLE_MASK;
-      }
-      this.name = src.slice(start, end);
-      this.tagId = 0;
+    if (this.nameFix) {
+      this.name = fixName(src.slice(start, end));
+      this.tagId = parserTagId(this.name);
       return;
     }
-    const fixed = fixName(src.slice(start, end));
-    for (;;) {
+    // The interned lookup is written out here and in finishAttrName: it runs for every tag and
+    // attribute, and sharing it made `dom/innerhtml-250` 5% slower.
+    const n = end - start;
+    const h = this.nameHash;
+    for (let slot = h & TABLE_MASK; tagTable[slot] !== 0; slot = (slot + 1) & TABLE_MASK) {
       const id = tagTable[slot];
-      if (id === 0) break;
-      if (TAG_NAMES[id] === fixed) {
-        this.name = TAG_NAMES[id];
+      if (tagHashes[id] !== h) continue;
+      const known = TAG_NAMES[id];
+      if (
+        known.length === n &&
+        (n <= 4 || (n === 5 ? src.charCodeAt(start) === known.charCodeAt(0) : src.startsWith(known, start)))
+      ) {
+        this.name = known;
         this.tagId = id;
         return;
       }
-      slot = (slot + 1) & TABLE_MASK;
     }
-    this.name = fixed;
+    this.name = src.slice(start, end);
     this.tagId = 0;
   }
 
@@ -414,41 +388,28 @@ export class Tokenizer {
   private finishAttrName(end: number): void {
     const src = this.src;
     const start = this.nameStart;
-    const n = end - start;
     let name = "";
     let attrId = 0;
-    const h = this.nameHash;
-    let slot = h & TABLE_MASK;
-    if (!this.nameFix) {
-      for (;;) {
-        const id = attrTable[slot];
-        if (id === 0) break;
-        if (attrHashes[id] === h) {
-          const known = ATTR_NAMES[id];
-          if (
-            known.length === n &&
-            (n <= 4 || (n === 5 ? src.charCodeAt(start) === known.charCodeAt(0) : src.startsWith(known, start)))
-          ) {
-            name = known;
-            attrId = id;
-            break;
-          }
-        }
-        slot = (slot + 1) & TABLE_MASK;
-      }
-      if (attrId === 0) name = src.slice(start, end);
-    } else {
+    if (this.nameFix) {
       name = fixName(src.slice(start, end));
-      for (;;) {
+      attrId = internedId(attrTable, ATTR_NAMES, name);
+    } else {
+      const n = end - start;
+      const h = this.nameHash;
+      for (let slot = h & TABLE_MASK; attrTable[slot] !== 0; slot = (slot + 1) & TABLE_MASK) {
         const id = attrTable[slot];
-        if (id === 0) break;
-        if (ATTR_NAMES[id] === name) {
-          name = ATTR_NAMES[id];
+        if (attrHashes[id] !== h) continue;
+        const known = ATTR_NAMES[id];
+        if (
+          known.length === n &&
+          (n <= 4 || (n === 5 ? src.charCodeAt(start) === known.charCodeAt(0) : src.startsWith(known, start)))
+        ) {
+          name = known;
           attrId = id;
           break;
         }
-        slot = (slot + 1) & TABLE_MASK;
       }
+      if (attrId === 0) name = src.slice(start, end);
     }
     const names = this.attrNames;
     const count = this.attrCount;
@@ -496,15 +457,6 @@ export class Tokenizer {
     this.valueStart = this.pos;
   }
 
-  private newTag(isEnd: boolean): void {
-    this.isEndTag = isEnd;
-    this.selfClosing = false;
-    this.attrCount = 0;
-    this.nameStart = this.pos;
-    this.nameHash = 0;
-    this.nameFix = false;
-  }
-
   private emitTag(): void {
     if (this.isEndTag) {
       this.emit(TK_END, this.tagStart);
@@ -521,55 +473,17 @@ export class Tokenizer {
     this.state = S_DATA;
   }
 
-  /** Is src[nameStart, pos) (case-insensitively) the last start tag's name? */
-  private isAppropriateEndTag(): boolean {
-    const want = this.lastStartTag;
-    const start = this.nameStart;
-    if (want.length === 0 || this.pos - start !== want.length) return false;
-    for (let i = 0; i < want.length; i++) {
-      if (lower(this.src.charCodeAt(start + i)) !== want.charCodeAt(i)) return false;
-    }
-    return true;
+  // --- lookahead -------------------------------------------------------------------------
+
+  /** The next character, or -1 at the end of the input. */
+  private peek(): number {
+    return this.pos < this.len ? this.src.charCodeAt(this.pos) : -1;
   }
 
-  /** In a RCDATA/RAWTEXT/script end tag name state: returns the next state, or -1 for "anything else". */
-  private endTagNameStep(): number {
-    const c = this.pos < this.len ? this.src.charCodeAt(this.pos) : -1;
-    if (isAsciiAlpha(c)) {
-      this.pos++;
-      return -2;
-    }
-    if ((isWs(c) || c === 47 || c === 62) && this.isAppropriateEndTag()) {
-      this.name = this.lastStartTag;
-      this.tagId = 0;
-      this.isEndTag = true;
-      this.selfClosing = false;
-      this.attrCount = 0;
-      this.pos++;
-      if (c === 62) {
-        this.finishEndTagId();
-        this.emitTag();
-        return S_DATA;
-      }
-      this.finishEndTagId();
-      return isWs(c) ? S_BEFORE_ATTR_NAME : S_SELF_CLOSING_START_TAG;
-    }
-    return -1;
-  }
-
-  private finishEndTagId(): void {
-    const name = this.name;
-    let slot = hashName(name) & TABLE_MASK;
-    for (;;) {
-      const id = tagTable[slot];
-      if (id === 0) break;
-      if (TAG_NAMES[id] === name) {
-        this.tagId = id;
-        return;
-      }
-      slot = (slot + 1) & TABLE_MASK;
-    }
-    this.tagId = 0;
+  /** Skip whitespace, then `peek`. */
+  private skipWs(): number {
+    while (this.pos < this.len && isWs(this.src.charCodeAt(this.pos))) this.pos++;
+    return this.peek();
   }
 
   // --- character references --------------------------------------------------------------
@@ -589,27 +503,25 @@ export class Tokenizer {
     if (isAsciiAlnum(c)) {
       // Fast path for the most common references; a match ending in ";" is always the
       // longest possible match, so this agrees with the table lookup below.
-      {
-        if (c === 108 && src.charCodeAt(start + 1) === 116 && src.charCodeAt(start + 2) === 59) {
-          this.pos = start + 3;
-          return "<";
-        }
-        if (c === 103 && src.charCodeAt(start + 1) === 116 && src.charCodeAt(start + 2) === 59) {
-          this.pos = start + 3;
-          return ">";
-        }
-        if (c === 97 && src.startsWith("mp;", start + 1)) {
-          this.pos = start + 4;
-          return "&";
-        }
-        if (c === 113 && src.startsWith("uot;", start + 1)) {
-          this.pos = start + 5;
-          return '"';
-        }
-        if (c === 110 && src.startsWith("bsp;", start + 1)) {
-          this.pos = start + 5;
-          return "\u00A0";
-        }
+      if (c === 108 && src.charCodeAt(start + 1) === 116 && src.charCodeAt(start + 2) === 59) {
+        this.pos = start + 3;
+        return "<";
+      }
+      if (c === 103 && src.charCodeAt(start + 1) === 116 && src.charCodeAt(start + 2) === 59) {
+        this.pos = start + 3;
+        return ">";
+      }
+      if (c === 97 && src.startsWith("mp;", start + 1)) {
+        this.pos = start + 4;
+        return "&";
+      }
+      if (c === 113 && src.startsWith("uot;", start + 1)) {
+        this.pos = start + 5;
+        return '"';
+      }
+      if (c === 110 && src.startsWith("bsp;", start + 1)) {
+        this.pos = start + 5;
+        return "\u00A0";
       }
       // https://html.spec.whatwg.org/#named-character-reference-state
       const index = matchNamedReference(src, start);
@@ -685,6 +597,7 @@ export class Tokenizer {
               if (this.textStart < 0) this.textStart = pos;
               this.tagStart = pos;
               const p1 = pos + 1;
+              // Tag starts are written out for each case: a shared method slowed every tag.
               if (p1 < len) {
                 const c1 = src.charCodeAt(p1);
                 if (c1 >= 97 && c1 <= 122) {
@@ -765,18 +678,15 @@ export class Tokenizer {
           break;
         }
 
-        // https://html.spec.whatwg.org/#tag-open-state
+        // https://html.spec.whatwg.org/#tag-open-state (the data state starts tags itself)
         case S_TAG_OPEN: {
-          const c = this.pos < len ? src.charCodeAt(this.pos) : -1;
+          const c = this.peek();
           if (c === 33) {
             this.pos++;
             this.state = S_MARKUP_DECLARATION_OPEN;
           } else if (c === 47) {
             this.pos++;
             this.state = S_END_TAG_OPEN;
-          } else if (isAsciiAlpha(c)) {
-            this.newTag(false);
-            this.state = S_TAG_NAME;
           } else if (c === 63) {
             if (this.processingInstructions) {
               this.tempBuf = "";
@@ -796,11 +706,8 @@ export class Tokenizer {
 
         // https://html.spec.whatwg.org/#end-tag-open-state
         case S_END_TAG_OPEN: {
-          const c = this.pos < len ? src.charCodeAt(this.pos) : -1;
-          if (isAsciiAlpha(c)) {
-            this.newTag(true);
-            this.state = S_TAG_NAME;
-          } else if (c === 62) {
+          const c = this.peek();
+          if (c === 62) {
             // missing-end-tag-name: "</>" is dropped.
             this.flushRaw(this.tagStart);
             this.pos++;
@@ -959,15 +866,10 @@ export class Tokenizer {
 
         // https://html.spec.whatwg.org/#after-attribute-name-state
         case S_AFTER_ATTR_NAME: {
-          let pos = this.pos;
-          while (pos < len && isWs(src.charCodeAt(pos))) pos++;
-          this.pos = pos;
-          if (pos >= len) {
+          const c = this.skipWs();
+          if (c === -1) {
             this.eofInTag();
-            break;
-          }
-          const c = src.charCodeAt(pos);
-          if (c === 47) {
+          } else if (c === 47) {
             this.pos++;
             this.state = S_SELF_CLOSING_START_TAG;
           } else if (c === 61) {
@@ -985,10 +887,7 @@ export class Tokenizer {
 
         // https://html.spec.whatwg.org/#before-attribute-value-state
         case S_BEFORE_ATTR_VALUE: {
-          let pos = this.pos;
-          while (pos < len && isWs(src.charCodeAt(pos))) pos++;
-          this.pos = pos;
-          const c = pos < len ? src.charCodeAt(pos) : -1;
+          const c = this.skipWs();
           if (c === 34) {
             this.pos++;
             this.startValue();
@@ -1091,7 +990,7 @@ export class Tokenizer {
 
         // https://html.spec.whatwg.org/#after-attribute-value-(quoted)-state
         case S_AFTER_ATTR_VALUE_QUOTED: {
-          const c = this.pos < len ? src.charCodeAt(this.pos) : -1;
+          const c = this.peek();
           if (isWs(c)) {
             this.pos++;
             this.state = S_BEFORE_ATTR_NAME;
@@ -1112,7 +1011,7 @@ export class Tokenizer {
 
         // https://html.spec.whatwg.org/#self-closing-start-tag-state
         case S_SELF_CLOSING_START_TAG: {
-          const c = this.pos < len ? src.charCodeAt(this.pos) : -1;
+          const c = this.peek();
           if (c === 62) {
             this.pos++;
             this.selfClosing = true;
@@ -1213,12 +1112,12 @@ export class Tokenizer {
       // https://html.spec.whatwg.org/#rcdata-less-than-sign-state (and RAWTEXT / script data)
       case S_RCDATA_LT:
       case S_RAWTEXT_LT: {
-        const c = this.pos < len ? src.charCodeAt(this.pos) : -1;
+        const c = this.peek();
         if (c === 47) {
           this.pos++;
-          this.state = this.state === S_RCDATA_LT ? S_RCDATA_END_TAG_OPEN : S_RAWTEXT_END_TAG_OPEN;
+          this.state++;
         } else {
-          this.state = this.state === S_RCDATA_LT ? S_RCDATA : S_RAWTEXT;
+          this.state = textState(this.state);
         }
         return;
       }
@@ -1227,27 +1126,11 @@ export class Tokenizer {
       case S_RAWTEXT_END_TAG_OPEN:
       case S_SCRIPT_END_TAG_OPEN:
       case S_SCRIPT_ESCAPED_END_TAG_OPEN: {
-        const c = this.pos < len ? src.charCodeAt(this.pos) : -1;
-        const st = this.state;
-        if (isAsciiAlpha(c)) {
+        if (isAsciiAlpha(this.peek())) {
           this.nameStart = this.pos;
-          this.state =
-            st === S_RCDATA_END_TAG_OPEN
-              ? S_RCDATA_END_TAG_NAME
-              : st === S_RAWTEXT_END_TAG_OPEN
-                ? S_RAWTEXT_END_TAG_NAME
-                : st === S_SCRIPT_END_TAG_OPEN
-                  ? S_SCRIPT_END_TAG_NAME
-                  : S_SCRIPT_ESCAPED_END_TAG_NAME;
+          this.state++;
         } else {
-          this.state =
-            st === S_RCDATA_END_TAG_OPEN
-              ? S_RCDATA
-              : st === S_RAWTEXT_END_TAG_OPEN
-                ? S_RAWTEXT
-                : st === S_SCRIPT_END_TAG_OPEN
-                  ? S_SCRIPT_DATA
-                  : S_SCRIPT_ESCAPED;
+          this.state = textState(this.state);
         }
         return;
       }
@@ -1256,29 +1139,34 @@ export class Tokenizer {
       case S_RAWTEXT_END_TAG_NAME:
       case S_SCRIPT_END_TAG_NAME:
       case S_SCRIPT_ESCAPED_END_TAG_NAME: {
-        const st = this.state;
-        for (;;) {
-          const r = this.endTagNameStep();
-          if (r === -2) continue;
-          if (r === -1) {
-            this.state =
-              st === S_RCDATA_END_TAG_NAME
-                ? S_RCDATA
-                : st === S_RAWTEXT_END_TAG_NAME
-                  ? S_RAWTEXT
-                  : st === S_SCRIPT_END_TAG_NAME
-                    ? S_SCRIPT_DATA
-                    : S_SCRIPT_ESCAPED;
-          } else if (r !== S_DATA) {
-            this.state = r;
-          }
-          return;
+        let pos = this.pos;
+        while (pos < len && isAsciiAlpha(src.charCodeAt(pos))) pos++;
+        this.pos = pos;
+        const c = this.peek();
+        const name = this.lastStartTag;
+        // Only an "appropriate end tag token" ends the text: one named like the last start tag.
+        if (
+          (isWs(c) || c === 47 || c === 62) &&
+          pos - this.nameStart === name.length &&
+          ciMatch(src, this.nameStart, name)
+        ) {
+          this.name = name;
+          this.tagId = parserTagId(name);
+          this.isEndTag = true;
+          this.selfClosing = false;
+          this.attrCount = 0;
+          this.pos++;
+          if (c === 62) this.emitTag();
+          else this.state = c === 47 ? S_SELF_CLOSING_START_TAG : S_BEFORE_ATTR_NAME;
+        } else {
+          this.state = textState(this.state);
         }
+        return;
       }
 
       // https://html.spec.whatwg.org/#script-data-less-than-sign-state
       case S_SCRIPT_LT: {
-        const c = this.pos < len ? src.charCodeAt(this.pos) : -1;
+        const c = this.peek();
         if (c === 47) {
           this.pos++;
           this.state = S_SCRIPT_END_TAG_OPEN;
@@ -1293,7 +1181,7 @@ export class Tokenizer {
 
       case S_SCRIPT_ESCAPE_START:
       case S_SCRIPT_ESCAPE_START_DASH: {
-        const c = this.pos < len ? src.charCodeAt(this.pos) : -1;
+        const c = this.peek();
         if (c === 45) {
           this.startRun(this.pos);
           this.pos++;
@@ -1347,7 +1235,7 @@ export class Tokenizer {
 
       // https://html.spec.whatwg.org/#script-data-escaped-less-than-sign-state
       case S_SCRIPT_ESCAPED_LT: {
-        const c = this.pos < len ? src.charCodeAt(this.pos) : -1;
+        const c = this.peek();
         if (c === 47) {
           this.pos++;
           this.state = S_SCRIPT_ESCAPED_END_TAG_OPEN;
@@ -1364,7 +1252,7 @@ export class Tokenizer {
       case S_SCRIPT_DOUBLE_ESCAPE_START:
       case S_SCRIPT_DOUBLE_ESCAPE_END: {
         const start = this.state === S_SCRIPT_DOUBLE_ESCAPE_START;
-        const c = this.pos < len ? src.charCodeAt(this.pos) : -1;
+        const c = this.peek();
         if (isWs(c) || c === 47 || c === 62) {
           this.startRun(this.pos);
           this.pos++;
@@ -1383,7 +1271,7 @@ export class Tokenizer {
 
       // https://html.spec.whatwg.org/#script-data-double-escaped-less-than-sign-state
       case S_SCRIPT_DOUBLE_ESCAPED_LT: {
-        const c = this.pos < len ? src.charCodeAt(this.pos) : -1;
+        const c = this.peek();
         if (c === 47) {
           this.startRun(this.pos);
           this.pos++;
@@ -1440,7 +1328,7 @@ export class Tokenizer {
 
       // https://html.spec.whatwg.org/#comment-start-state
       case S_COMMENT_START: {
-        const c = this.pos < len ? src.charCodeAt(this.pos) : -1;
+        const c = this.peek();
         if (c === 45) {
           this.pos++;
           this.state = S_COMMENT_START_DASH;
@@ -1454,7 +1342,7 @@ export class Tokenizer {
       }
 
       case S_COMMENT_START_DASH: {
-        const c = this.pos < len ? src.charCodeAt(this.pos) : -1;
+        const c = this.peek();
         if (c === 45) {
           this.pos++;
           this.state = S_COMMENT_END;
@@ -1499,7 +1387,7 @@ export class Tokenizer {
       }
 
       case S_COMMENT_LT: {
-        const c = this.pos < len ? src.charCodeAt(this.pos) : -1;
+        const c = this.peek();
         if (c === 33) {
           this.pos++;
           this.data += "!";
@@ -1514,7 +1402,7 @@ export class Tokenizer {
       }
 
       case S_COMMENT_LT_BANG: {
-        const c = this.pos < len ? src.charCodeAt(this.pos) : -1;
+        const c = this.peek();
         if (c === 45) {
           this.pos++;
           this.state = S_COMMENT_LT_BANG_DASH;
@@ -1525,7 +1413,7 @@ export class Tokenizer {
       }
 
       case S_COMMENT_LT_BANG_DASH: {
-        const c = this.pos < len ? src.charCodeAt(this.pos) : -1;
+        const c = this.peek();
         if (c === 45) {
           this.pos++;
           this.state = S_COMMENT_LT_BANG_DASH_DASH;
@@ -1541,7 +1429,7 @@ export class Tokenizer {
         return;
 
       case S_COMMENT_END_DASH: {
-        const c = this.pos < len ? src.charCodeAt(this.pos) : -1;
+        const c = this.peek();
         if (c === 45) {
           this.pos++;
           this.state = S_COMMENT_END;
@@ -1556,7 +1444,7 @@ export class Tokenizer {
 
       // https://html.spec.whatwg.org/#comment-end-state
       case S_COMMENT_END: {
-        const c = this.pos < len ? src.charCodeAt(this.pos) : -1;
+        const c = this.peek();
         if (c === 62) {
           this.pos++;
           this.emitComment();
@@ -1576,7 +1464,7 @@ export class Tokenizer {
       }
 
       case S_COMMENT_END_BANG: {
-        const c = this.pos < len ? src.charCodeAt(this.pos) : -1;
+        const c = this.peek();
         if (c === 45) {
           this.pos++;
           this.data += "--!";
@@ -1602,7 +1490,7 @@ export class Tokenizer {
         this.systemId = "";
         this.hasSystemId = false;
         this.forceQuirks = false;
-        const c = this.pos < len ? src.charCodeAt(this.pos) : -1;
+        const c = this.peek();
         if (isWs(c)) {
           this.pos++;
           this.state = S_BEFORE_DOCTYPE_NAME;
@@ -1616,10 +1504,7 @@ export class Tokenizer {
       }
 
       case S_BEFORE_DOCTYPE_NAME: {
-        let pos = this.pos;
-        while (pos < len && isWs(src.charCodeAt(pos))) pos++;
-        this.pos = pos;
-        const c = pos < len ? src.charCodeAt(pos) : -1;
+        const c = this.skipWs();
         if (c === -1) {
           this.emitDoctype(true);
         } else if (c === 62) {
@@ -1627,7 +1512,6 @@ export class Tokenizer {
           this.emitDoctype(true);
         } else {
           this.hasName = true;
-          this.name = "";
           this.state = S_DOCTYPE_NAME;
         }
         return;
@@ -1635,44 +1519,26 @@ export class Tokenizer {
 
       case S_DOCTYPE_NAME: {
         let pos = this.pos;
-        for (;;) {
-          if (pos >= len) {
-            this.pos = pos;
-            this.emitDoctype(true);
-            return;
-          }
-          const c = src.charCodeAt(pos);
-          if (isWs(c)) {
-            this.pos = pos + 1;
-            this.state = S_AFTER_DOCTYPE_NAME;
-            return;
-          }
-          if (c === 62) {
-            this.pos = pos + 1;
-            this.emitDoctype();
-            return;
-          }
-          if (c >= 65 && c <= 90) this.name += String.fromCharCode(c + 32);
-          else if (c === 0) this.name += "�";
-          else this.name += src[pos];
-          pos++;
-        }
+        while (pos < len && src.charCodeAt(pos) !== 62 && !isWs(src.charCodeAt(pos))) pos++;
+        this.name = fixName(src.slice(this.pos, pos));
+        this.pos = pos + 1;
+        if (pos >= len) this.emitDoctype(true);
+        else if (src.charCodeAt(pos) === 62) this.emitDoctype();
+        else this.state = S_AFTER_DOCTYPE_NAME;
+        return;
       }
 
       case S_AFTER_DOCTYPE_NAME: {
-        let pos = this.pos;
-        while (pos < len && isWs(src.charCodeAt(pos))) pos++;
-        this.pos = pos;
-        const c = pos < len ? src.charCodeAt(pos) : -1;
+        const c = this.skipWs();
         if (c === -1) {
           this.emitDoctype(true);
         } else if (c === 62) {
           this.pos++;
           this.emitDoctype();
-        } else if (ciMatch(src, pos, "public")) {
+        } else if (ciMatch(src, this.pos, "public")) {
           this.pos += 6;
           this.state = S_AFTER_DOCTYPE_PUBLIC_KEYWORD;
-        } else if (ciMatch(src, pos, "system")) {
+        } else if (ciMatch(src, this.pos, "system")) {
           this.pos += 6;
           this.state = S_AFTER_DOCTYPE_SYSTEM_KEYWORD;
         } else {
@@ -1686,7 +1552,7 @@ export class Tokenizer {
       case S_AFTER_DOCTYPE_PUBLIC_KEYWORD:
       case S_AFTER_DOCTYPE_SYSTEM_KEYWORD: {
         const isPublic = this.state === S_AFTER_DOCTYPE_PUBLIC_KEYWORD;
-        const c = this.pos < len ? src.charCodeAt(this.pos) : -1;
+        const c = this.peek();
         if (isWs(c)) {
           this.pos++;
           this.state = isPublic ? S_BEFORE_DOCTYPE_PUBLIC_ID : S_BEFORE_DOCTYPE_SYSTEM_ID;
@@ -1709,10 +1575,7 @@ export class Tokenizer {
       case S_BEFORE_DOCTYPE_PUBLIC_ID:
       case S_BEFORE_DOCTYPE_SYSTEM_ID: {
         const isPublic = this.state === S_BEFORE_DOCTYPE_PUBLIC_ID;
-        let pos = this.pos;
-        while (pos < len && isWs(src.charCodeAt(pos))) pos++;
-        this.pos = pos;
-        const c = pos < len ? src.charCodeAt(pos) : -1;
+        const c = this.skipWs();
         if (c === 34 || c === 39) {
           this.pos++;
           this.startDoctypeId(isPublic, c);
@@ -1736,42 +1599,21 @@ export class Tokenizer {
         const isPublic = st === S_DOCTYPE_PUBLIC_ID_DQ || st === S_DOCTYPE_PUBLIC_ID_SQ;
         const quote = st === S_DOCTYPE_PUBLIC_ID_DQ || st === S_DOCTYPE_SYSTEM_ID_DQ ? 34 : 39;
         let pos = this.pos;
-        let acc = "";
-        for (;;) {
-          if (pos >= len) {
-            this.pos = pos;
-            this.appendDoctypeId(isPublic, acc);
-            this.emitDoctype(true);
-            return;
-          }
-          const c = src.charCodeAt(pos);
-          if (c === quote) {
-            this.pos = pos + 1;
-            this.appendDoctypeId(isPublic, acc);
-            this.state = isPublic ? S_AFTER_DOCTYPE_PUBLIC_ID : S_AFTER_DOCTYPE_SYSTEM_ID;
-            return;
-          }
-          if (c === 62) {
-            // abrupt-doctype-*-identifier
-            this.pos = pos + 1;
-            this.appendDoctypeId(isPublic, acc);
-            this.emitDoctype(true);
-            return;
-          }
-          acc += c === 0 ? "�" : src[pos];
-          pos++;
-        }
+        while (pos < len && src.charCodeAt(pos) !== quote && src.charCodeAt(pos) !== 62) pos++;
+        const id = src.slice(this.pos, pos).replaceAll("\0", "\uFFFD");
+        if (isPublic) this.publicId = id;
+        else this.systemId = id;
+        this.pos = pos + 1;
+        // Ending at ">" (abrupt-doctype-*-identifier) or EOF forces quirks.
+        if (pos >= len || src.charCodeAt(pos) === 62) this.emitDoctype(true);
+        else this.state = isPublic ? S_AFTER_DOCTYPE_PUBLIC_ID : S_AFTER_DOCTYPE_SYSTEM_ID;
+        return;
       }
 
       case S_AFTER_DOCTYPE_PUBLIC_ID:
       case S_BETWEEN_DOCTYPE_IDS: {
         const between = this.state === S_BETWEEN_DOCTYPE_IDS;
-        let pos = this.pos;
-        if (between) {
-          while (pos < len && isWs(src.charCodeAt(pos))) pos++;
-          this.pos = pos;
-        }
-        const c = pos < len ? src.charCodeAt(pos) : -1;
+        const c = between ? this.skipWs() : this.peek();
         if (!between && isWs(c)) {
           this.pos++;
           this.state = S_BETWEEN_DOCTYPE_IDS;
@@ -1791,10 +1633,7 @@ export class Tokenizer {
       }
 
       case S_AFTER_DOCTYPE_SYSTEM_ID: {
-        let pos = this.pos;
-        while (pos < len && isWs(src.charCodeAt(pos))) pos++;
-        this.pos = pos;
-        const c = pos < len ? src.charCodeAt(pos) : -1;
+        const c = this.skipWs();
         if (c === 62) {
           this.pos++;
           this.emitDoctype();
@@ -1822,7 +1661,7 @@ export class Tokenizer {
         if (end < 0) end = len;
         if (end > pos) {
           this.startRun(pos);
-          if (src.indexOf("\0", pos) >= 0 && src.indexOf("\0", pos) < end) this.textHasNull = true;
+          if (src.slice(pos, end).includes("\0")) this.textHasNull = true;
           this.flushRaw(end);
         }
         if (end >= len) {
@@ -1837,7 +1676,7 @@ export class Tokenizer {
 
       // https://html.spec.whatwg.org/#processing-instruction-open-state
       case S_PI_OPEN: {
-        const c = this.pos < len ? src.charCodeAt(this.pos) : -1;
+        const c = this.peek();
         if (isAsciiAlpha(c) || c === 95) {
           this.state = S_PI_TARGET;
         } else if (c === -1) {
@@ -1851,7 +1690,7 @@ export class Tokenizer {
       }
 
       case S_PI_TARGET: {
-        const c = this.pos < len ? src.charCodeAt(this.pos) : -1;
+        const c = this.peek();
         if (isWs(c) || c === 63 || c === 62) {
           const target = this.tempBuf;
           const lowerTarget = fixName(target);
@@ -1877,16 +1716,14 @@ export class Tokenizer {
       }
 
       case S_AFTER_PI_TARGET: {
-        let pos = this.pos;
-        while (pos < len && isWs(src.charCodeAt(pos))) pos++;
-        this.pos = pos;
+        this.skipWs();
         this.state = S_PI_DATA;
         return;
       }
 
       case S_PI_DATA:
       case S_PI_QUESTIONABLE: {
-        const c = this.pos < len ? src.charCodeAt(this.pos) : -1;
+        const c = this.peek();
         if (c === -1) {
           this.flushRaw(this.tagStart);
           this.state = S_DATA;
@@ -1931,18 +1768,11 @@ export class Tokenizer {
 
   private startDoctypeId(isPublic: boolean, quote: number): void {
     if (isPublic) {
-      this.publicId = "";
       this.hasPublicId = true;
       this.state = quote === 34 ? S_DOCTYPE_PUBLIC_ID_DQ : S_DOCTYPE_PUBLIC_ID_SQ;
     } else {
-      this.systemId = "";
       this.hasSystemId = true;
       this.state = quote === 34 ? S_DOCTYPE_SYSTEM_ID_DQ : S_DOCTYPE_SYSTEM_ID_SQ;
     }
-  }
-
-  private appendDoctypeId(isPublic: boolean, s: string): void {
-    if (isPublic) this.publicId += s;
-    else this.systemId += s;
   }
 }

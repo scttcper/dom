@@ -43,7 +43,7 @@ export function pageHtml(document: unknown, max = 200_000): string | undefined {
   const write = (node: DomNode, depth: number): boolean => {
     const indent = "  ".repeat(depth);
     if (node.nodeType === 3) {
-      const text = (node.data ?? "").replace(/\s+/g, " ").trim();
+      const text = collapsedText(node);
       return text === "" || push(indent + escapeText(text));
     }
     if (node.nodeType !== 1 || node.localName === undefined) return true;
@@ -53,7 +53,7 @@ export function pageHtml(document: unknown, max = 200_000): string | undefined {
     // An element holding only a short text stays on one line: <button>Save</button>.
     if (children.length === 0) return push(`${indent}${open}></${node.localName}>`);
     if (children.length === 1 && children[0].nodeType === 3) {
-      const text = (children[0].data ?? "").replace(/\s+/g, " ").trim();
+      const text = collapsedText(children[0]);
       if (text.length <= 80) return push(`${indent}${open}>${escapeText(text)}</${node.localName}>`);
     }
     if (!push(`${indent}${open}>`)) return false;
@@ -67,6 +67,10 @@ export function pageHtml(document: unknown, max = 200_000): string | undefined {
     return undefined;
   }
   return lines.join("\n");
+}
+
+function collapsedText(node: DomNode): string {
+  return (node.data ?? "").replace(/\s+/g, " ").trim();
 }
 
 function childList(node: DomNode): DomNode[] {

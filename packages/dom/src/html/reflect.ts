@@ -44,7 +44,8 @@ export function contentAttr(el: NodeImpl, localName: string): string | null {
   return findAttributeByLocalNameRaw(el, localName)?.value ?? null;
 }
 
-function names(list: string): [idl: string, content: string][] {
+/** The attributes of a compact list (see the module comment). */
+export function names(list: string): [idl: string, content: string][] {
   const out: [string, string][] = [];
   for (const item of list.split(" ")) {
     if (item === "") continue;
@@ -100,7 +101,7 @@ export function parseInteger(input: string): number {
 /** https://html.spec.whatwg.org/#rules-for-parsing-non-negative-integers — NaN on error. */
 export function parseNonNegativeInteger(input: string): number {
   const v = parseInteger(input);
-  return v >= 0 ? v + 0 : NaN; // `+ 0` normalizes -0
+  return v >= 0 ? v : NaN;
 }
 
 /** https://html.spec.whatwg.org/#rules-for-parsing-floating-point-number-values — NaN on error. */
@@ -306,7 +307,7 @@ export function clampedUlong(C: Ctor, idl: string, content: string, def: number,
 }
 
 export interface EnumSpec {
-  /** Canonical keywords (lowercase). Aliases: "alias:canonical". */
+  /** Canonical keywords (lowercase). */
   keywords: string[];
   /** Missing value default; null for nullable reflection (`DOMString?`). Default "". */
   missing?: string | null;
@@ -319,11 +320,7 @@ export interface EnumSpec {
 /** Enumerated attribute reflection (limited to only known values). */
 export function enumerated(C: Ctor, list: string, spec: EnumSpec): void {
   const map = new Map<string, string>();
-  for (const k of spec.keywords) {
-    const colon = k.indexOf(":");
-    if (colon === -1) map.set(k, k);
-    else map.set(k.slice(0, colon), k.slice(colon + 1));
-  }
+  for (const k of spec.keywords) map.set(k, k);
   const missing = spec.missing === undefined ? "" : spec.missing;
   const invalid = spec.invalid ?? "";
   const empty = spec.empty ?? invalid;
@@ -335,7 +332,7 @@ export function enumerated(C: Ctor, list: string, spec: EnumSpec): void {
       function () {
         const v = contentAttr(this[$impl], content);
         if (v === null) return missing;
-        if (v === "") return map.get("") ?? empty;
+        if (v === "") return empty;
         return map.get(asciiLowercase(v)) ?? invalid;
       },
       function (v) {

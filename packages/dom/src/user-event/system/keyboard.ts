@@ -5,10 +5,7 @@ import type {Element} from '../dom-types.ts'
 import {type Instance} from '../setup/index.ts'
 import {getActiveElementOrBody} from '../utils/index.ts'
 import {type System} from './index.ts'
-
-import {DOM_KEY_LOCATION} from './keyLocation.ts'
-
-export {DOM_KEY_LOCATION}
+import type {DOM_KEY_LOCATION} from './keyLocation.ts'
 
 export interface keyboardKey {
   /** Physical location on a keyboard */
@@ -134,8 +131,7 @@ export class KeyboardHost {
         {
           key,
           code,
-          charCode:
-            keyDef.key === 'Enter' ? 13 : String(keyDef.key).charCodeAt(0),
+          charCode: key === 'Enter' ? 13 : key.charCodeAt(0),
         },
       )
     }

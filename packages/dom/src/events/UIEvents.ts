@@ -27,7 +27,7 @@ import {
   initializeEvent,
   isInternalConstruct,
   setFastEventFlags,
-  withInternalConstruct as withConstruct,
+  setInternalConstruct,
 } from "./Event.ts";
 import type { EventTarget } from "./EventTarget.ts";
 import type { EventInit } from "../webidl.ts";
@@ -40,8 +40,7 @@ type Dict = Record<string, unknown>;
 
 /**
  * The interface a message names: a constructor (`new.target`) whose `name` is read only when an
- * error is actually thrown. `Function.prototype.name` is a native accessor (~8 ns a read), and
- * the subclass constructors used to read it several times per event to pass names down.
+ * error is actually thrown: `Function.prototype.name` is a native accessor (~8 ns a read).
  */
 type Iface = string | { readonly name: string };
 
@@ -67,7 +66,7 @@ function dict(v: unknown, iface: string): Dict | null {
 export function isWindow(v: unknown): v is Window {
   if (v === null || typeof v !== "object") return false;
   const w = v as { document?: { [$window]?: unknown }; window?: unknown };
-  return w.window === v || (w.document != null && w.document[$window] === v);
+  return w.window === v || w.document?.[$window] === v;
 }
 
 function viewMember(v: unknown, iface: Iface): Window | null {
@@ -80,7 +79,7 @@ function viewMember(v: unknown, iface: Iface): Window | null {
 
 function targetMember(v: unknown): EventTarget | null {
   // Lenient: any object (jsdom validates EventTarget; tests occasionally pass plain objects).
-  return v === undefined || v === null ? null : (v as EventTarget);
+  return (v ?? null) as EventTarget | null;
 }
 
 // The constructors read each member with a named load (`d.key`), so every read site keeps an
@@ -152,56 +151,27 @@ function modifiers(d: Dict): number {
   return m;
 }
 
+const MODIFIER_BITS: Record<string, number | undefined> = {
+  __proto__: null as unknown as undefined,
+  Control: M_CTRL,
+  Shift: M_SHIFT,
+  Alt: M_ALT,
+  Meta: M_META,
+  AltGraph: M_ALT_GRAPH,
+  CapsLock: M_CAPS_LOCK,
+  Fn: M_FN,
+  FnLock: M_FN_LOCK,
+  Hyper: M_HYPER,
+  NumLock: M_NUM_LOCK,
+  ScrollLock: M_SCROLL_LOCK,
+  Super: M_SUPER,
+  Symbol: M_SYMBOL,
+  SymbolLock: M_SYMBOL_LOCK,
+};
+
 /** https://w3c.github.io/uievents/#dom-mouseevent-getmodifierstate */
 function modifierState(mods: number, key: string): boolean {
-  let bit: number;
-  switch (key) {
-    case "Control":
-      bit = M_CTRL;
-      break;
-    case "Shift":
-      bit = M_SHIFT;
-      break;
-    case "Alt":
-      bit = M_ALT;
-      break;
-    case "Meta":
-      bit = M_META;
-      break;
-    case "AltGraph":
-      bit = M_ALT_GRAPH;
-      break;
-    case "CapsLock":
-      bit = M_CAPS_LOCK;
-      break;
-    case "Fn":
-      bit = M_FN;
-      break;
-    case "FnLock":
-      bit = M_FN_LOCK;
-      break;
-    case "Hyper":
-      bit = M_HYPER;
-      break;
-    case "NumLock":
-      bit = M_NUM_LOCK;
-      break;
-    case "ScrollLock":
-      bit = M_SCROLL_LOCK;
-      break;
-    case "Super":
-      bit = M_SUPER;
-      break;
-    case "Symbol":
-      bit = M_SYMBOL;
-      break;
-    case "SymbolLock":
-      bit = M_SYMBOL_LOCK;
-      break;
-    default:
-      return false;
-  }
-  return (mods & bit) !== 0;
+  return (mods & (MODIFIER_BITS[key] ?? 0)) !== 0;
 }
 
 function legacyMods(ctrlKey: unknown, altKey: unknown, shiftKey: unknown, metaKey: unknown, keep: number): number {
@@ -1129,8 +1099,9 @@ export class TouchList {
 
   /** @internal */
   static _create(items: Touch[]): TouchList {
-    const prev = isInternalConstruct();
-    const list = prev ? new TouchList() : withConstruct(() => new TouchList());
+    const prev = setInternalConstruct(true);
+    const list = new TouchList();
+    setInternalConstruct(prev);
     list.#items = items;
     for (let i = 0; i < items.length; i++)
       Object.defineProperty(list, i, { value: items[i], enumerable: true, configurable: true });

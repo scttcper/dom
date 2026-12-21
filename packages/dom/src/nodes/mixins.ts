@@ -82,15 +82,18 @@ function isParentNode(impl: NodeImpl | undefined): boolean {
   return type === ELEMENT_NODE || type === DOCUMENT_NODE || type === DOCUMENT_FRAGMENT_NODE;
 }
 
+function isNode(value: unknown): value is Node {
+  return typeof value === "object" && value !== null && $impl in value;
+}
+
 /** WebIDL `(Node or DOMString)`: anything that is not a Node is stringified. */
 function toNode(n: unknown, doc: Document): Node {
-  if (typeof n === "object" && n !== null && $impl in n) return n as Node;
-  return doc.createTextNode(String(n));
+  return isNode(n) ? n : doc.createTextNode(String(n));
 }
 
 /** WebIDL `Node` argument conversion. */
 function nodeArg(value: unknown, method: string, position: number, self: NodeImpl): NodeImpl {
-  if (typeof value === "object" && value !== null && $impl in value) return (value as Node)[$impl];
+  if (isNode(value)) return value[$impl];
   throw new TypeError(
     `Failed to execute '${method}' on '${parentNodeInterface(self)}': parameter ${position} is not of type 'Node'.`,
   );

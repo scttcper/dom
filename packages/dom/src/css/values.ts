@@ -36,7 +36,7 @@ import {
   isIdentStart,
 } from "./tokenizer.ts";
 import { asciiLowercase } from "../nodes/attributes.ts";
-import { normalizeColor } from "./colors.ts";
+import { colorComponent, normalizeColor } from "./colors.ts";
 import { serializeString } from "../selectors/serialize.ts";
 import {
   ANGLE_UNITS,
@@ -152,7 +152,7 @@ export function splitComponents(value: string): Comp[] | null {
   return out;
 }
 
-/** Splits components on COMP_SPACE (top-level whitespace) into groups; commas/slashes stay as their own groups' members. */
+/** The components without the whitespace between them. */
 export function significant(comps: Comp[]): Comp[] {
   const out: Comp[] = [];
   for (let i = 0; i < comps.length; i++) if (comps[i].type !== COMP_SPACE) out.push(comps[i]);
@@ -224,7 +224,7 @@ export class Grammar {
   declare fns: Set<string>;
   /** Maximum number of space-separated components (each matching this grammar). */
   declare max: number;
-  /** For max > 1: collapse repeated values like jsdom (`auto auto` is still invalid for width since max is 1). */
+
   constructor(types: number, keywords: Set<string>, fns: Set<string>, max: number) {
     this.types = types;
     this.keywords = keywords;
@@ -414,7 +414,6 @@ const GRAMMAR_SPECS: Record<string, string> = {
   "background-clip": "# border-box padding-box content-box text border-area",
   "background-repeat": "# repeat-x repeat-y repeat space round no-repeat *2",
   "background-size": "# L+ P+ auto cover contain *2",
-  "list-style-type": "*1",
   "text-transform": "none capitalize uppercase lowercase full-width full-size-kana math-auto",
   "word-break": "normal keep-all break-all break-word auto-phrase",
   "text-overflow": "clip ellipsis",
@@ -447,7 +446,6 @@ const GRAMMAR_SPECS: Record<string, string> = {
   "letter-spacing": "L P normal",
   "word-spacing": "L P normal",
   "text-indent": "L P",
-  "aspect-ratio": "*1",
   inset: "L P auto *4",
   cursor:
     "# U N *3 auto default none context-menu help pointer progress wait cell crosshair text vertical-text alias copy move no-drop not-allowed grab grabbing e-resize n-resize ne-resize nw-resize s-resize se-resize sw-resize w-resize ew-resize ns-resize nesw-resize nwse-resize col-resize row-resize all-scroll zoom-in zoom-out -webkit-grab -webkit-grabbing -webkit-zoom-in -webkit-zoom-out hand",
@@ -456,11 +454,8 @@ const GRAMMAR_SPECS: Record<string, string> = {
   "writing-mode": "horizontal-tb vertical-rl vertical-lr sideways-rl sideways-lr",
   "content-visibility": "visible auto hidden",
   "scroll-behavior": "auto smooth",
-  "touch-action": "*1",
-  "will-change": "*1",
   appearance:
     "none auto menulist-button textfield base-select button checkbox listbox menulist meter progress-bar push-button radio searchfield slider-horizontal square-button textarea",
-  "-webkit-appearance": "*1",
 };
 
 const grammarCache = new Map<string, Grammar>();
@@ -470,7 +465,7 @@ export function grammarFor(name: string): Grammar {
   let g = grammarCache.get(name);
   if (g !== undefined) return g;
   const spec = GRAMMAR_SPECS[name];
-  g = spec === undefined || spec === "*1" ? ANY : grammar(spec);
+  g = spec === undefined ? ANY : grammar(spec);
   grammarCache.set(name, g);
   return g;
 }
@@ -628,7 +623,7 @@ function normalizePaint(comps: Comp[]): string | null {
   // `url(#a) red` → `url("#a") red`.
   if (sig.length === 2 && (sig[0].type === TK_URL || (sig[0].type === TK_FUNCTION && sig[0].lower === "url"))) {
     const url = sig[0].type === TK_URL ? serializeUrl(sig[0].value) : normalizeComponent(sig[0], URL_GRAMMAR);
-    const fallback = sig[1].type === TK_IDENT && sig[1].lower === "none" ? "none" : colorComp(sig[1]);
+    const fallback = sig[1].type === TK_IDENT && sig[1].lower === "none" ? "none" : colorComponent(sig[1]);
     if (url === null || fallback === null) return null;
     return url + " " + fallback;
   }
@@ -671,7 +666,7 @@ function verbatimComps(comps: Comp[]): string {
 
 // https://drafts.csswg.org/css-fonts-4/#generic-font-families
 // oxfmt-ignore
-const GENERIC_FAMILIES = new Set([
+export const GENERIC_FAMILIES = new Set([
   "serif", "sans-serif", "cursive", "fantasy", "monospace", "system-ui", "emoji", "math", "fangsong",
   "ui-serif", "ui-sans-serif", "ui-monospace", "ui-rounded",
 ]);
@@ -788,14 +783,6 @@ export function containsVar(value: string): boolean {
   return false;
 }
 
-/**
- * Collapses the whitespace of a pending-substitution / unvalidated value like jsdom does
- * (trimmed, otherwise verbatim).
- */
-function verbatim(value: string): string {
-  return value.trim();
-}
-
 /** Grammar-specific normalizers for longhands that need more than the generic matcher. */
 type Special = (comps: Comp[]) => string | null;
 
@@ -887,7 +874,6 @@ function normalizeOpacity(comps: Comp[]): string | null {
 
 // Percentages (handled above) and math functions resolving to one (`calc(25% * 2)` → `calc(50%)`).
 const OPACITY_GRAMMAR = grammar("N P");
-const OPACITY_PROPERTIES = new Set(["opacity", "fill-opacity", "stroke-opacity", "flood-opacity", "stop-opacity"]);
 
 /** A component as CSSOM serializes it: canonical numbers and units, lowercase keywords, function arguments likewise. */
 function canonicalComp(c: Comp): string {
@@ -1005,12 +991,6 @@ export function lengthComp(c: Comp): string | null {
   return null;
 }
 
-/** A <color> component, serialized; null otherwise. */
-function colorComp(c: Comp): string | null {
-  if (c.type !== TK_IDENT && c.type !== TK_HASH && c.type !== TK_FUNCTION) return null;
-  return normalizeColor(c.text);
-}
-
 /**
  * `box-shadow` (https://drafts.csswg.org/css-backgrounds-3/#box-shadow): `none | <shadow>#`,
  * <shadow> = <color>? && <length>{2,4} && inset?, the lengths adjacent and the blur radius not
@@ -1048,7 +1028,7 @@ function normalizeBoxShadow(comps: Comp[]): string | null {
         inset = true;
         continue;
       }
-      const col = colorComp(p);
+      const col = colorComponent(p);
       if (col === null || color !== null) return null;
       color = col;
     }
@@ -1078,7 +1058,6 @@ function normalizeOutline(comps: Comp[]): string | null {
   const gs = grammarFor("outline-style");
   const gc = grammarFor("outline-color");
   for (const c of sig) {
-    if (c.type === TK_COMMA || c.type === TK_DELIM) return null;
     let v: string | null;
     if (width === null && (v = normalizeComponent(c, gw)) !== null) width = v;
     else if (style === null && (v = normalizeComponent(c, gs)) !== null) style = v;
@@ -1123,7 +1102,7 @@ export interface PropNormCache {
   keywords: Set<string>;
   /** The property has a SPECIAL normalizer. */
   special: boolean;
-  /** The property is one of OPACITY_PROPERTIES. */
+  /** That normalizer is normalizeOpacity. */
   opacity: boolean;
 }
 
@@ -1138,14 +1117,15 @@ export function propNormCache(name: string): PropNormCache {
   let entry = normalizedValues.get(name);
   if (entry === undefined) {
     const g = grammarFor(name);
+    const special = SPECIAL[name];
     entry = {
       values: new Map(),
       lastIn: "",
       lastOut: null,
       types: g.types,
       keywords: g.keywords,
-      special: SPECIAL[name] !== undefined,
-      opacity: OPACITY_PROPERTIES.has(name),
+      special: special !== undefined,
+      opacity: special === normalizeOpacity,
     };
     normalizedValues.set(name, entry);
   }
@@ -1306,11 +1286,11 @@ export function normalizeLonghandValue(name: string, value: string): string | nu
   const comps = splitComponents(v);
   if (comps === null) return null;
   if (comps.length === 1 && comps[0].type === TK_IDENT && isCSSWideKeyword(comps[0].lower)) return comps[0].lower;
-  if (containsVar(v)) return verbatim(v);
+  if (containsVar(v)) return v;
   const special = SPECIAL[name];
   if (special !== undefined) return special(comps);
   const g = grammarFor(name);
-  if (g.types === G_ANY) return hasMathFunction(v) ? simplifyMathIn(v) : verbatim(v);
+  if (g.types === G_ANY) return hasMathFunction(v) ? simplifyMathIn(v) : v;
   return normalizeComps(comps, g);
 }
 
@@ -1329,7 +1309,6 @@ export function normalizeComps(comps: Comp[], g: Grammar): string | null {
       continue;
     }
     if (++n > g.max) return null;
-    if (c.type === TK_COMMA || c.type === TK_DELIM) return null;
     const s = normalizeComponent(c, g);
     if (s === null) return null;
     out = out === "" ? s : out + (n === 1 ? sep : " ") + s;

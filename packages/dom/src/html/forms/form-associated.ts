@@ -109,15 +109,13 @@ export function formOwner(el: NodeImpl): NodeImpl | null {
       return form;
     clearParserAssociation(el);
   }
-  if (el.tag !== T.img) {
+  if (el.tag !== T.img && (el.flags & F_CONNECTED) !== 0) {
+    // Step 4: a listed element with a form attribute that is connected is associated with
+    // the first element in its tree with that id, if it is a form, and nothing otherwise.
     const formId = attr(el, "form");
     if (formId !== null) {
-      // Step 4: a listed element with a form attribute that is connected is associated with
-      // the first element in its tree with that id, if it is a form, and nothing otherwise.
-      if ((el.flags & F_CONNECTED) !== 0) {
-        const target = elementByIdInTree(el, formId);
-        return target !== null && target.tag === T.form ? target : null;
-      }
+      const target = elementByIdInTree(el, formId);
+      return target !== null && target.tag === T.form ? target : null;
     }
   }
   for (let p = el.parent; p !== null; p = p.parent) {

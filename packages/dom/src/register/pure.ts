@@ -1,6 +1,6 @@
 // Global registration of an @ctrl/dom window for test runners that have no DOM environment of
 // their own (node:test, bun test), published as `@ctrl/dom/register/pure`. `@ctrl/dom/register`
-// (src/index.ts) calls `register()` on import; this entry only exports the API. In the spirit of
+// (./index.ts) calls `register()` on import; this entry only exports the API. In the spirit of
 // happy-dom's `@happy-dom/global-registrator`:
 //
 //   import { register, unregister } from "@ctrl/dom/register/pure";
@@ -8,7 +8,7 @@
 //   ...
 //   unregister();
 //
-// Same defaults as @ctrl/dom/vitest-environment (packages/vitest-environment/src/index.ts): the
+// Same defaults as @ctrl/dom/vitest-environment (../vitest-environment/index.ts): the
 // "jsdom" compat profile, http://localhost:3000/, timers/Date/performance on a skipping virtual
 // clock, unhandled listener exceptions re-emitted as the process's "uncaughtException" (which
 // node:test attributes to the running test), jsdom's "Not implemented" diagnostics on

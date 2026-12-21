@@ -334,8 +334,7 @@ export class CSSParser {
       if (type === TK_EOF) break;
       if (type === TK_WHITESPACE || type === TK_CDO || type === TK_CDC) continue;
       if (type === TK_AT_KEYWORD) {
-        const r = this.consumeAtRule(false);
-        if (r !== null) rules.push(r);
+        rules.push(this.consumeAtRule(false));
       } else {
         this.reconsume();
         const r = this.consumeQualifiedRule(false);
@@ -346,44 +345,19 @@ export class CSSParser {
   }
 
   // https://drafts.csswg.org/css-syntax-3/#consume-at-rule — the at-keyword is the current token.
-  consumeAtRule(nested: boolean): RawRule | null {
+  consumeAtRule(nested: boolean): RawRule {
     const name = this.t.value;
     const commentsBefore = this.t.comments;
     let preludeStart = -1;
     let preludeEnd = -1;
     while (true) {
       const type = this.advance();
-      if (type === TK_SEMICOLON || type === TK_EOF) {
-        if (type === TK_EOF) this.cleanEnd = false;
-        return new RawRule(
-          RULE_AT,
-          name,
-          preludeStart === -1 ? "" : this.text(preludeStart, preludeEnd, commentsBefore),
-          false,
-        );
-      }
-      if (type === TK_RBRACE) {
-        if (nested) {
-          this.reconsume();
-          return new RawRule(
-            RULE_AT,
-            name,
-            preludeStart === -1 ? "" : this.text(preludeStart, preludeEnd, commentsBefore),
-            false,
-          );
-        }
-        if (preludeStart === -1) preludeStart = this.t.start;
-        preludeEnd = this.t.end;
-        continue;
-      }
-      if (type === TK_LBRACE) {
-        const rule = new RawRule(
-          RULE_AT,
-          name,
-          preludeStart === -1 ? "" : this.text(preludeStart, preludeEnd, commentsBefore),
-          true,
-        );
-        this.consumeBlockContents(rule);
+      if (type === TK_SEMICOLON || type === TK_EOF || type === TK_LBRACE || (type === TK_RBRACE && nested)) {
+        const prelude = preludeStart === -1 ? "" : this.text(preludeStart, preludeEnd, commentsBefore);
+        const rule = new RawRule(RULE_AT, name, prelude, type === TK_LBRACE);
+        if (type === TK_LBRACE) this.consumeBlockContents(rule);
+        else if (type === TK_RBRACE) this.reconsume();
+        else if (type === TK_EOF) this.cleanEnd = false;
         return rule;
       }
       if (type === TK_WHITESPACE) continue;
@@ -452,8 +426,7 @@ export class CSSParser {
       }
       if (type === TK_WHITESPACE || type === TK_SEMICOLON) continue;
       if (type === TK_AT_KEYWORD) {
-        const r = this.consumeAtRule(true);
-        if (r !== null) rule.rules.push(r);
+        rule.rules.push(this.consumeAtRule(true));
         continue;
       }
       const markPos = this.mark();

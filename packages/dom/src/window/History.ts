@@ -5,7 +5,7 @@
 // synchronous; traversal (back/forward/go) is queued as a task like in browsers and fires
 // `popstate` (then, in a separate task, `hashchange` when only the fragment changed).
 
-import { eventInterface } from "./interfaces.ts";
+import { HashChangeEvent, PopStateEvent } from "../events/events.ts";
 import { NAVIGATION, reportNotImplemented } from "./not-implemented.ts";
 import type { Window } from "./Window.ts";
 import { $closed, $entries, $index, $scrollRestoration, $url, $window } from "../keys.ts";
@@ -34,6 +34,14 @@ function checkFullyActive(history: History, member: string): void {
 function withoutFragment(href: string): string {
   const i = href.indexOf("#");
   return i === -1 ? href : href.slice(0, i);
+}
+
+/** Replace the current entry, or drop the ones after it and push; then set the document's URL. */
+function setEntry(history: History, url: URL, state: unknown, replace: boolean): void {
+  const entries = history[$entries];
+  if (!replace) entries.length = ++history[$index];
+  entries[history[$index]] = { url: url.href, state };
+  history[$window]._setURL(url);
 }
 
 export class History {
@@ -136,15 +144,7 @@ export class History {
       }
       newURL = parsed;
     }
-    const entry: SessionHistoryEntry = { url: newURL.href, state };
-    if (replace) {
-      this[$entries][this[$index]] = entry;
-    } else {
-      this[$entries].length = this[$index] + 1;
-      this[$entries].push(entry);
-      this[$index]++;
-    }
-    window._setURL(newURL);
+    setEntry(this, newURL, state, replace);
   }
 
   /**
@@ -161,24 +161,14 @@ export class History {
     if (url.protocol !== "javascript:" && withoutFragment(oldURL) !== withoutFragment(newURL))
       reportNotImplemented(window, NAVIGATION);
     // https://html.spec.whatwg.org/#navigate step 12: navigating to the current URL replaces.
-    if (newURL === oldURL) replace = true;
-    const entry: SessionHistoryEntry = { url: newURL, state: null };
-    if (replace) {
-      this[$entries][this[$index]] = entry;
-    } else {
-      this[$entries].length = this[$index] + 1;
-      this[$entries].push(entry);
-      this[$index]++;
-    }
-    window._setURL(url);
+    setEntry(this, url, null, replace || newURL === oldURL);
     // https://html.spec.whatwg.org/#navigate step 15: a URL with a fragment that equals the
     // document's URL apart from it is a fragment navigation (https://html.spec.whatwg.org/#navigate-fragid).
     if ((url.hash !== "" || newURL.endsWith("#")) && withoutFragment(oldURL) === withoutFragment(newURL)) {
       // Navigate to a fragment → https://html.spec.whatwg.org/#update-document-for-history-step-application
       // step 6.3: the document's entry changed, so popstate fires synchronously with the new
       // entry's (null) state, then step 6.3.5 queues hashchange when the fragment differs.
-      const PopStateEvent = eventInterface("PopStateEvent");
-      window.dispatchEvent(new PopStateEvent("popstate", { state: null }) as never);
+      window.dispatchEvent(new PopStateEvent("popstate", { state: null }));
       if (oldURL !== newURL) this._queueHashChange(oldURL, newURL);
     }
   }
@@ -190,8 +180,7 @@ export class History {
     this[$index] = target;
     const entry = this[$entries][target];
     if (entry.url !== oldURL) window._setURL(new URL(entry.url));
-    const PopStateEvent = eventInterface("PopStateEvent");
-    window.dispatchEvent(new PopStateEvent("popstate", { state: entry.state }) as never);
+    window.dispatchEvent(new PopStateEvent("popstate", { state: entry.state }));
     if (oldURL !== entry.url && withoutFragment(oldURL) === withoutFragment(entry.url))
       this._queueHashChange(oldURL, entry.url);
   }
@@ -199,8 +188,7 @@ export class History {
   _queueHashChange(oldURL: string, newURL: string): void {
     const window = this[$window];
     window._task(() => {
-      const HashChangeEvent = eventInterface("HashChangeEvent");
-      window.dispatchEvent(new HashChangeEvent("hashchange", { oldURL, newURL }) as never);
+      window.dispatchEvent(new HashChangeEvent("hashchange", { oldURL, newURL }));
     }, 0);
   }
 

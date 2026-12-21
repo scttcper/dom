@@ -33,11 +33,13 @@ import type { NodeImpl } from "../nodes/NodeImpl.ts";
 import type { Document } from "../nodes/Document.ts";
 import type { Element } from "../nodes/Element.ts";
 import { T } from "../nodes/tags.ts";
+import { findAttributeByNamespace } from "../nodes/attributes.ts";
 import { nextInTree, treeRoot } from "../nodes/traverse.ts";
 import { contentAttr, parseInteger } from "./reflect.ts";
 import { fireFocusEvent } from "./events.ts";
 import { isActuallyDisabled } from "./forms/form-associated.ts";
-import { isEditingHost, isRenderingHidden, isShadowIncludingInclusiveAncestor, parentOrHost } from "./shared.ts";
+import { isEditingHost, isShadowIncludingInclusiveAncestor, parentOrHost } from "./shared.ts";
+import { isDisplayNoneInclusive } from "../css/cascade.ts";
 import { inertByModal, setTopLayerFocusHooks } from "./top-layer.ts";
 import { frameContentWindow } from "../window/browsing-context.ts";
 import { setRenderingUpdateHook } from "../window/Window.ts";
@@ -57,9 +59,9 @@ export function tabIndexValue(impl: NodeImpl): number {
 /** https://html.spec.whatwg.org/#summary-for-its-parent-details */
 export function isSummaryForParentDetails(impl: NodeImpl): boolean {
   const p = impl.parent;
-  if (p === null || p.tag !== T.details || p.ns !== HTML_NS) return false;
+  if (p === null || p.tag !== T.details) return false;
   for (let c = p.first; c !== null; c = c.next) {
-    if (c.type === ELEMENT_NODE && c.tag === T.summary && c.ns === HTML_NS) return c === impl;
+    if (c.tag === T.summary) return c === impl;
   }
   return false;
 }
@@ -92,15 +94,11 @@ function focusableByDefault(impl: NodeImpl): boolean {
     return isEditingHost(impl);
   }
   if (impl.ns === SVG_NS) {
-    return impl.name === "a" && (contentAttr(impl, "href") !== null || hasXlinkHref(impl));
+    return (
+      impl.name === "a" &&
+      (contentAttr(impl, "href") !== null || findAttributeByNamespace(impl, XLINK_NS, "href") !== null)
+    );
   }
-  return false;
-}
-
-function hasXlinkHref(impl: NodeImpl): boolean {
-  const attrs = impl.attrs;
-  if (attrs === null) return false;
-  for (let i = 0; i < attrs.length; i++) if (attrs[i].localName === "href" && attrs[i].ns === XLINK_NS) return true;
   return false;
 }
 
@@ -150,7 +148,8 @@ export function isFocusable(impl: NodeImpl): boolean {
   if (!hasTabIndexFocusFlag(impl)) return false;
   if (isActuallyDisabled(impl)) return false;
   if (isInert(impl)) return false;
-  return !isRenderingHidden(impl);
+  // https://html.spec.whatwg.org/#being-rendered
+  return !isDisplayNoneInclusive(impl);
 }
 
 /** Focusable and reachable with Tab (https://html.spec.whatwg.org/#sequentially-focusable). */
@@ -194,7 +193,7 @@ export function focusDelegate(focusTarget: NodeImpl): NodeImpl | null {
   const autofocus = autofocusDelegate(whereToLook);
   if (autofocus !== null) return autofocus;
   // 6. Descendants (not shadow-including: nested hosts recurse through get the focusable area).
-  const isDialog = focusTarget.tag === T.dialog && focusTarget.ns === HTML_NS;
+  const isDialog = focusTarget.tag === T.dialog;
   for (let n = whereToLook.first; n !== null; n = nextInTree(n, whereToLook)) {
     if (n.type !== ELEMENT_NODE) continue;
     let area: NodeImpl | null;
@@ -227,8 +226,8 @@ export function focusElement(impl: NodeImpl, options?: FocusElementOptions): boo
   // to their delegate). A rendered <dialog> can always be focused by the focusing steps
   // (https://github.com/whatwg/html/pull/8199; browsers and WPT agree), though it is not
   // sequentially focusable.
-  if (target.tag === T.dialog && target.ns === HTML_NS && !isFocusable(target)) {
-    if ((target.flags & F_CONNECTED) === 0 || isInert(target) || isRenderingHidden(target)) return false;
+  if (target.tag === T.dialog && !isFocusable(target)) {
+    if ((target.flags & F_CONNECTED) === 0 || isInert(target) || isDisplayNoneInclusive(target)) return false;
   } else if (!isFocusable(target)) {
     if ((target.flags & F_CONNECTED) === 0) return false;
     const d = getFocusableArea(target);
@@ -257,7 +256,7 @@ export function focusElement(impl: NodeImpl, options?: FocusElementOptions): boo
   const old = doc[$focused];
   // 2. Already focused.
   if (old === target) return true;
-  focusVisibleFlag = options?.focusVisible ?? !wasPointerFocus(target);
+  focusVisibleFlag = options?.focusVisible ?? true;
   runFocusUpdate(doc, old, target);
   return doc[$focused] === target;
 }
@@ -323,16 +322,6 @@ function runFocusUpdate(doc: Document, old: NodeImpl | null, next: NodeImpl | nu
   fireFocusEvent(nextNode, "focus", related, false, view);
   if (doc[$focused] !== next) return;
   fireFocusEvent(nextNode, "focusin", related, true, view);
-}
-
-// Pointer-initiated focus (user-event marks it) does not match :focus-visible, except on
-// elements that support keyboard input (https://drafts.csswg.org/selectors-4/#the-focus-visible-pseudo).
-let pointerFocusPending = false;
-
-function wasPointerFocus(target: NodeImpl): boolean {
-  if (!pointerFocusPending) return false;
-  pointerFocusPending = false;
-  return !(target.tag === T.textarea || target.tag === T.input || isEditingHost(target));
 }
 
 // --- DocumentOrShadowRoot.activeElement ---------------------------------------------------
@@ -477,10 +466,9 @@ function focusFixup(doc: Document): void {
   if (focused === null || isFocusable(focused)) return;
   if (
     focused.tag === T.dialog &&
-    focused.ns === HTML_NS &&
     (focused.flags & F_CONNECTED) !== 0 &&
     !isInert(focused) &&
-    !isRenderingHidden(focused)
+    !isDisplayNoneInclusive(focused)
   )
     return;
   runFocusUpdate(doc, focused, null);

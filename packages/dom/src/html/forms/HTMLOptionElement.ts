@@ -8,7 +8,7 @@ import { HTMLElement } from "../HTMLElement.ts";
 import type { Document } from "../../nodes/Document.ts";
 import type { Element } from "../../nodes/Element.ts";
 import type { NodeImpl } from "../../nodes/NodeImpl.ts";
-import { F_ATTR_HOOK, F_CHILDREN_HOOK, TEXT_NODE, CDATA_SECTION_NODE, SVG_NS, HTML_NS } from "../../nodes/constants.ts";
+import { F_ATTR_HOOK, F_CHILDREN_HOOK, TEXT_NODE, CDATA_SECTION_NODE, SVG_NS } from "../../nodes/constants.ts";
 import { indexInSnapshot } from "../collection.ts";
 import { cachedOptions, mayChangeOptions, scanOptions } from "./collections.ts";
 import { T } from "../../nodes/tags.ts";
@@ -20,20 +20,19 @@ import type { HTMLSelectElement } from "./HTMLSelectElement.ts";
 import { $dirtiness, $impl, $selectedness, $settled, $version } from "../../keys.ts";
 
 /**
- * The select element an option belongs to, its "nearest ancestor select":
- * https://html.spec.whatwg.org/#option-element-nearest-ancestor-select
- */
-/**
  * Counts every change of an option's selectedness, in any document: a select that has seen its
  * one selected option remembers the count, and while it has not moved an appended option that is
  * not selected changes nothing (HTMLSelectElement.ts _childrenChangedSteps).
  */
 export const selectedness = { epoch: 0 };
 
+/**
+ * The select element an option belongs to, its "nearest ancestor select":
+ * https://html.spec.whatwg.org/#option-element-nearest-ancestor-select
+ */
 export function optionSelect(option: NodeImpl): NodeImpl | null {
   let ancestorOptgroup = false;
   for (let p = option.parent; p !== null; p = p.parent) {
-    if (p.type !== 1 || p.ns !== HTML_NS) continue;
     const tag = p.tag;
     if (tag === T.select) return p;
     if (tag === T.datalist || tag === T.hr || tag === T.option) return null;
@@ -134,8 +133,7 @@ export class HTMLOptionElement extends HTMLElement {
 
   /** https://html.spec.whatwg.org/#dom-option-label */
   get label(): string {
-    const label = contentAttr(this[$impl], "label");
-    return label !== null ? label : this.text;
+    return contentAttr(this[$impl], "label") ?? this.text;
   }
 
   set label(value: string) {

@@ -8,12 +8,7 @@
 import { F_DATA_ATTRS } from "../nodes/constants.ts";
 import type { NodeImpl } from "../nodes/NodeImpl.ts";
 import { setToStringTag } from "../webidl-runtime.ts";
-import {
-  findAttributeByNamespace,
-  isValidAttributeLocalName,
-  removeAttributeRecord,
-  setAttribute,
-} from "../nodes/attributes.ts";
+import { isValidAttributeLocalName, removeAttributeByLocalName, setAttribute } from "../nodes/attributes.ts";
 
 /** camelCase property name → `data-*` attribute name (set/delete conversion). */
 function toAttributeName(name: string): string {
@@ -49,29 +44,12 @@ function toPropertyName(localName: string): string | null {
 /** Cache of camelCase dataset key → `data-*` attribute name (null if key contains `-[a-z]`). */
 const propToDataAttr = new Map<string, string | null>();
 
-function toDataAttrForGet(name: string): string | null {
+function toDataAttribute(name: string): string | null {
   const cached = propToDataAttr.get(name);
   if (cached !== undefined) return cached;
-  let hasUpper = false;
-  const len = name.length;
-  for (let i = 0; i < len; i++) {
-    const c = name.charCodeAt(i);
-    if (c === 0x2d && i + 1 < len) {
-      const d = name.charCodeAt(i + 1);
-      if (d >= 97 && d <= 122) {
-        if (len <= 64) {
-          if (propToDataAttr.size >= 1024) propToDataAttr.clear();
-          propToDataAttr.set(name, null);
-        }
-        return null;
-      }
-    } else if (c >= 65 && c <= 90) {
-      hasUpper = true;
-    }
-  }
-  const result = hasUpper ? toAttributeName(name) : "data-" + name;
+  const result = /-[a-z]/.test(name) ? null : toAttributeName(name);
   // The entry count bounds the cache only if the keys are short: a long name is not remembered.
-  if (len <= 64) {
+  if (name.length <= 64) {
     if (propToDataAttr.size >= 1024) propToDataAttr.clear();
     propToDataAttr.set(name, result);
   }
@@ -83,7 +61,7 @@ function getNamed(el: NodeImpl, name: string): string | undefined {
   if ((el.flags & F_DATA_ATTRS) === 0) return undefined;
   const attrs = el.attrs;
   if (attrs === null) return undefined;
-  const target = toDataAttrForGet(name);
+  const target = toDataAttribute(name);
   if (target === null) return undefined;
   for (let i = 0; i < attrs.length; i++) {
     const a = attrs[i];
@@ -108,23 +86,12 @@ function supportedNames(el: NodeImpl): string[] {
 
 /** https://html.spec.whatwg.org/#dom-domstringmap-setitem */
 function setNamed(el: NodeImpl, name: string, value: string): void {
-  for (let i = 0; i < name.length - 1; i++) {
-    const d = name.charCodeAt(i + 1);
-    if (name.charCodeAt(i) === 0x2d && d >= 97 && d <= 122) {
-      throw new DOMException(`'${name}' is not a valid property name.`, "SyntaxError");
-    }
-  }
-  const attrName = toAttributeName(name);
+  const attrName = toDataAttribute(name);
+  if (attrName === null) throw new DOMException(`'${name}' is not a valid property name.`, "SyntaxError");
   if (!isValidAttributeLocalName(attrName)) {
     throw new DOMException(`'${attrName}' is not a valid attribute name.`, "InvalidCharacterError");
   }
   setAttribute(el, attrName, value);
-}
-
-/** https://html.spec.whatwg.org/#dom-domstringmap-removeitem */
-function deleteNamed(el: NodeImpl, name: string): void {
-  const a = findAttributeByNamespace(el, null, toAttributeName(name));
-  if (a !== null) removeAttributeRecord(el, a);
 }
 
 /** The owning element, on each Proxy target (module-private; hidden by every trap). */
@@ -161,7 +128,8 @@ const handler: ProxyHandler<Target> = {
       // https://webidl.spec.whatwg.org/#legacy-platform-object-delete step 2: the deleter runs
       // only for a supported property name. `delete dataset["keep-it"]` names no property
       // (`data-keep-it` is `keepIt`), so it is an ordinary delete and the attribute stays.
-      if (getNamed(t[OWNER], key) !== undefined) deleteNamed(t[OWNER], key);
+      // https://html.spec.whatwg.org/#dom-domstringmap-removeitem
+      if (getNamed(t[OWNER], key) !== undefined) removeAttributeByLocalName(t[OWNER], toAttributeName(key));
       return true;
     }
     if (key === OWNER) return true;

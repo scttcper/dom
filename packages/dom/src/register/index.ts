@@ -4,7 +4,7 @@
 //   node --import @ctrl/dom/register --test           (or `import "@ctrl/dom/register"` first in a file)
 //   bunfig.toml: [test] preload = ["@ctrl/dom/register"]
 //
-// Defaults are the Vitest environment's (src/pure.ts), with the test runner's hooks wired up
+// Defaults are the Vitest environment's (./pure.ts), with the test runner's hooks wired up
 // (`testHooks`). Preloads take no arguments, so a few options come from environment variables:
 // CTRL_DOM_URL, CTRL_DOM_COMPAT ("jsdom-26" | "jsdom" | "modern"), CTRL_DOM_TIME_SKIP ("0"/"1")
 // and CTRL_DOM_TEST_HOOKS ("0" to leave the runner alone). For anything else call

@@ -2,7 +2,6 @@
 // https://github.com/testing-library/dom-testing-library/blob/main/src/queries/display-value.ts
 
 import {
-  HTML_NS,
   listOfOptions,
   firstElementChild,
   nextElementInTree,
@@ -30,7 +29,7 @@ function queryAllByDisplayValue(
     const name = n.name;
     if (name !== "input" && name !== "textarea" && name !== "select") continue;
     const node = n.node as any;
-    if (n.tag === T.select && n.ns === HTML_NS) {
+    if (n.tag === T.select) {
       // `Array.from(select.options).filter(o => o.selected)`
       if (opts === null) opts = [];
       else opts.length = 0;

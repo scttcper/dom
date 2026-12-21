@@ -9,7 +9,7 @@
 // Listener storage is in listeners.ts, the dispatch algorithm in dispatch.ts.
 
 import { argumentsRequired, exposeMembers, setToStringTag } from "../webidl-runtime.ts";
-import { EF_DISPATCH, EF_INITIALIZED, EF_TRUSTED, type Event, NONE, eventStateOf, setTrusted } from "./Event.ts";
+import { EF_DISPATCH, EF_INITIALIZED, EF_TRUSTED, type Event, eventStateOf, setTrusted } from "./Event.ts";
 import type { AddEventListenerOptions, EventListenerOptions, EventListenerOrEventListenerObject } from "../webidl.ts";
 import { addEventListener, removeEventListener, type ListenerSlots } from "./listeners.ts";
 import { dispatchWithState } from "./dispatch.ts";
@@ -55,16 +55,16 @@ export class EventTarget {
       throw new TypeError("Failed to execute 'dispatchEvent' on 'EventTarget': parameter 1 is not of type 'Event'.");
     }
     // Steps 1-2 combined into one hot-path branch (typical synthetic event: initialized, not
-    // dispatching, phase NONE, not trusted).
+    // dispatching, not trusted).
     const flags = s.flags;
-    if ((flags & (EF_INITIALIZED | EF_DISPATCH | EF_TRUSTED)) !== EF_INITIALIZED || s.eventPhase !== NONE) {
+    if ((flags & (EF_INITIALIZED | EF_DISPATCH | EF_TRUSTED)) !== EF_INITIALIZED) {
       if ((flags & EF_INITIALIZED) === 0) {
         throw new DOMException(
           "Failed to execute 'dispatchEvent' on 'EventTarget': The event provided is uninitialized.",
           "InvalidStateError",
         );
       }
-      if ((flags & EF_DISPATCH) !== 0 || s.eventPhase !== NONE) {
+      if ((flags & EF_DISPATCH) !== 0) {
         throw new DOMException(
           "Failed to execute 'dispatchEvent' on 'EventTarget': The event is already being dispatched.",
           "InvalidStateError",

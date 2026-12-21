@@ -1,5 +1,5 @@
 // https://dom.spec.whatwg.org/#concept-create-element (minus custom element reactions, which
-// the html agent layers on through the registry).
+// html/custom-elements.ts layers on through the hooks below).
 //
 // The element-class lookup is late-bound: html/registry.ts installs it when evaluated. A
 // static import here would create the cycle Node → clone → create → registry → Element → Node,

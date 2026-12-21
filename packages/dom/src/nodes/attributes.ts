@@ -238,7 +238,7 @@ function readPrefixFlag(name: string): number {
   const flag = prefixFlag(name);
   // `aria-*` and `data-*` prefix flags track `a.localName`, not `a.prefix`, so a prefixed
   // qualified name like `aria-foo:bar` has `localName === "bar"` without setting `F_ARIA_ATTRS`.
-  return flag !== 0 && (flag === F_ARIA_ATTRS || flag === F_DATA_ATTRS) && name.includes(":") ? 0 : flag;
+  return (flag === F_ARIA_ATTRS || flag === F_DATA_ATTRS) && name.includes(":") ? 0 : flag;
 }
 
 function getAttrReadMeta(qualifiedName: string): AttrReadMeta {
@@ -277,8 +277,7 @@ export function hasAttribute(el: NodeImpl, qualifiedName: string): boolean {
 
 /**
  * The presence bit an attribute local name sets on its element: F_ARIA_ATTRS / F_DATA_ATTRS for
- * names starting with `aria-` / `data-`, F_TABINDEX_ATTR, F_CONTENTEDITABLE_ATTR or F_INERT_ATTR
- * for those names, F_FORM_ATTR / F_ROLE_ATTR for `form` / `role`, else 0.
+ * names starting with `aria-` / `data-`, the bit of each name in the switch, else 0.
  */
 export function prefixFlag(localName: string): number {
   switch (localName.length) {
@@ -336,10 +335,6 @@ export function attr(el: NodeImpl, lowerName: string): string | null {
 /** `attr` for an `aria-*` name: null without a scan when the element has no aria-* attribute (F_ARIA_ATTRS). */
 export function ariaAttr(el: NodeImpl, lowerName: string): string | null {
   return (el.flags & F_ARIA_ATTRS) === 0 ? null : attr(el, lowerName);
-}
-
-export function hasAttr(el: NodeImpl, lowerName: string): boolean {
-  return attr(el, lowerName) !== null;
 }
 
 const PLAIN = 0;
@@ -530,7 +525,7 @@ export function removeAttributeRecord(el: NodeImpl, a: AttrRecord): void {
     if (flag !== 0 && !still) el.flags &= ~flag;
   }
   // A materialized Attr node keeps its value but loses its element.
-  if (a.rare !== null && a.rare.attr !== null) a.rare.attr._detach();
+  a.attr?._detach();
   handleAttributeChanges(el, a, a.value, null);
 }
 
@@ -600,7 +595,7 @@ export function handleAttributeChanges(
   doc[$version]++;
   // Computed styles survive a change no style rule can see (css/style-deps.ts).
   if (styleRecordsCached && ns === null && styleBlindAttribute(doc, a.localName)) doc[$benign]++;
-  if (ceReactionsPending) flushCEReactions(); // custom element reactions (html agent; see create.ts)
+  if (ceReactionsPending) flushCEReactions(); // custom element reactions (see create.ts)
 }
 
 /**
@@ -730,16 +725,11 @@ const classTokenCache = new Map<string, readonly string[]>();
 /** Class attribute split on ASCII whitespace, cached until the class attribute changes. */
 export function classTokens(el: NodeImpl): readonly string[] {
   if ((el.flags & F_CLASS_ATTR) === 0) return EMPTY;
-  let c = el.classes;
-  if (c !== null) return c;
+  if (el.classes !== null) return el.classes;
   const value = attr(el, "class");
-  if (value === null || value === "") {
-    c = EMPTY;
-  } else {
-    c = classTokensFromValue(value);
-  }
-  el.classes = c;
-  return c;
+  const tokens = value ? classTokensFromValue(value) : EMPTY;
+  el.classes = tokens;
+  return tokens;
 }
 
 export function classTokensFromValue(value: string): readonly string[] {

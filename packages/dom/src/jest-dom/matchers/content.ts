@@ -14,6 +14,7 @@ import {
   compareAsSet,
   getMessage,
   getSingleElementValue,
+  matcherHint,
   matches,
   normalize,
   type DOMNode,
@@ -49,7 +50,7 @@ export function toHaveTextContent(
       const to = this.isNot ? "not to" : "to";
       return getMessage(
         this,
-        this.utils.matcherHint(`${this.isNot ? ".not" : ""}.toHaveTextContent`, "element", ""),
+        matcherHint(this, "toHaveTextContent", ""),
         checkingWithEmptyString
           ? `Checking with empty string will always match, use .toBeEmptyDOMElement() instead`
           : `Expected element ${to} have text content`,
@@ -81,7 +82,7 @@ export function toHaveAttribute(
 ): MatcherResult {
   checkHtmlElement(htmlElement, toHaveAttribute, this);
   const isExpectedValuePresent = expectedValue !== undefined;
-  const impl = (htmlElement as { [$impl]?: NodeImpl })[$impl];
+  const impl: NodeImpl | undefined = htmlElement[$impl];
   let receivedValue: string | null;
   let hasAttribute: boolean;
   // A name that is not a string is converted by the DOM methods (`null` reads the "null" attribute).
@@ -97,15 +98,10 @@ export function toHaveAttribute(
     message: () => {
       const to = this.isNot ? "not to" : "to";
       const receivedAttribute = hasAttribute ? printAttribute(this.utils.stringify, name, receivedValue) : null;
-      const matcher = this.utils.matcherHint(
-        `${this.isNot ? ".not" : ""}.toHaveAttribute`,
-        "element",
-        this.utils.printExpected(name),
-        {
-          secondArgument: isExpectedValuePresent ? this.utils.printExpected(expectedValue) : undefined,
-          comment: getAttributeComment(this.utils.stringify, name, expectedValue),
-        },
-      );
+      const matcher = matcherHint(this, "toHaveAttribute", this.utils.printExpected(name), {
+        secondArgument: isExpectedValuePresent ? this.utils.printExpected(expectedValue) : undefined,
+        comment: getAttributeComment(this.utils.stringify, name, expectedValue),
+      });
       return getMessage(
         this,
         matcher,
@@ -160,6 +156,32 @@ function isSubset(subset: Array<string | RegExp>, superset: string[]): boolean {
   return true;
 }
 
+/** Upstream's own expression: `concat` also flattens an array argument (`toHaveClass(["a"], "b")`). */
+function expectedClasses(params: unknown[], count: number): Array<string | RegExp> {
+  return (params.slice(0, count) as ClassArg[]).reduce<Array<string | RegExp>>(
+    (acc, className) =>
+      acc.concat(typeof className === "string" || !className ? splitClassNames(className as string) : className),
+    [],
+  );
+}
+
+function classMessage(
+  context: MatcherContext,
+  description: string,
+  expected: Array<string | RegExp>,
+  received: string[],
+): string {
+  const names = expected.join(" ");
+  return getMessage(
+    context,
+    matcherHint(context, "toHaveClass", context.utils.printExpected(names)),
+    `Expected the element ${context.isNot ? "not to" : "to"} ${description}`,
+    names,
+    "Received",
+    received.join(" "),
+  );
+}
+
 export function toHaveClass(this: MatcherContext, htmlElement: DOMNode, ...params: unknown[]): MatcherResult {
   checkHtmlElement(htmlElement, toHaveClass, this);
   let argCount = params.length;
@@ -173,7 +195,7 @@ export function toHaveClass(this: MatcherContext, htmlElement: DOMNode, ...param
     }
   }
 
-  const impl = (htmlElement as { [$impl]?: NodeImpl })[$impl];
+  const impl: NodeImpl | undefined = htmlElement[$impl];
   let received: string[];
   if (impl !== undefined) {
     const raw = getAttribute(impl, "class");
@@ -211,98 +233,42 @@ export function toHaveClass(this: MatcherContext, htmlElement: DOMNode, ...param
     if (allString && anyExpected) {
       return {
         pass,
-        message: () => {
-          const expected: string[] = [];
-          for (let i = 0; i < argCount; i++) {
-            const arg = params[i];
-            if (typeof arg === "string" && arg) expected.push(...splitClassNames(arg));
-          }
-          const to = this.isNot ? "not to" : "to";
-          return getMessage(
-            this,
-            this.utils.matcherHint(
-              `${this.isNot ? ".not" : ""}.toHaveClass`,
-              "element",
-              this.utils.printExpected(expected.join(" ")),
-            ),
-            `Expected the element ${to} have class`,
-            expected.join(" "),
-            "Received",
-            received.join(" "),
-          );
-        },
+        message: () => classMessage(this, "have class", expectedClasses(params, argCount), received),
       };
     }
   }
 
-  // Upstream's own expression: `concat` also flattens an array argument (`toHaveClass(["a"], "b")`).
-  const expected = (params.slice(0, argCount) as ClassArg[]).reduce<Array<string | RegExp>>(
-    (acc, className) =>
-      acc.concat(typeof className === "string" || !className ? splitClassNames(className as string) : className),
-    [],
-  );
-
-  const hasRegExp = expected.some((className) => className instanceof RegExp);
-  if (exact && hasRegExp) {
-    throw new Error("Exact option does not support RegExp expected class names");
-  }
-
+  const expected = expectedClasses(params, argCount);
   if (exact) {
+    if (expected.some((className) => className instanceof RegExp)) {
+      throw new Error("Exact option does not support RegExp expected class names");
+    }
     return {
       pass: isSubset(expected, received) && expected.length === received.length,
-      message: () => {
-        const to = this.isNot ? "not to" : "to";
-        return getMessage(
-          this,
-          this.utils.matcherHint(
-            `${this.isNot ? ".not" : ""}.toHaveClass`,
-            "element",
-            this.utils.printExpected(expected.join(" ")),
-          ),
-          `Expected the element ${to} have EXACTLY defined classes`,
-          expected.join(" "),
-          "Received",
-          received.join(" "),
-        );
-      },
+      message: () => classMessage(this, "have EXACTLY defined classes", expected, received),
     };
   }
 
-  return expected.length > 0
-    ? {
-        pass: isSubset(expected, received),
-        message: () => {
-          const to = this.isNot ? "not to" : "to";
-          return getMessage(
+  if (expected.length > 0) {
+    return {
+      pass: isSubset(expected, received),
+      message: () => classMessage(this, "have class", expected, received),
+    };
+  }
+  return {
+    pass: this.isNot ? received.length > 0 : false,
+    message: () =>
+      this.isNot
+        ? getMessage(
             this,
-            this.utils.matcherHint(
-              `${this.isNot ? ".not" : ""}.toHaveClass`,
-              "element",
-              this.utils.printExpected(expected.join(" ")),
-            ),
-            `Expected the element ${to} have class`,
-            expected.join(" "),
+            matcherHint(this, "toHaveClass", ""),
+            "Expected the element to have classes",
+            "(none)",
             "Received",
             received.join(" "),
-          );
-        },
-      }
-    : {
-        pass: this.isNot ? received.length > 0 : false,
-        message: () =>
-          this.isNot
-            ? getMessage(
-                this,
-                this.utils.matcherHint(".not.toHaveClass", "element", ""),
-                "Expected the element to have classes",
-                "(none)",
-                "Received",
-                received.join(" "),
-              )
-            : [this.utils.matcherHint(`.toHaveClass`, "element"), "At least one expected class must be provided."].join(
-                "\n",
-              ),
-      };
+          )
+        : [matcherHint(this, "toHaveClass"), "At least one expected class must be provided."].join("\n"),
+  };
 }
 
 // --- toHaveValue ------------------------------------------------------------------------
@@ -331,11 +297,7 @@ export function toHaveValue(this: MatcherContext, htmlElement: DOMNode, expected
     pass: expectsValue ? compareAsSet(receivedValue, expectedValue) : Boolean(receivedValue),
     message: () => {
       const to = this.isNot ? "not to" : "to";
-      const matcher = this.utils.matcherHint(
-        `${this.isNot ? ".not" : ""}.toHaveValue`,
-        "element",
-        expectedValue as string,
-      );
+      const matcher = matcherHint(this, "toHaveValue", expectedValue as string);
       return getMessage(
         this,
         matcher,
@@ -394,7 +356,7 @@ export function toHaveDisplayValue(this: MatcherContext, htmlElement: DOMNode, e
     message: () =>
       getMessage(
         this,
-        this.utils.matcherHint(`${this.isNot ? ".not" : ""}.toHaveDisplayValue`, "element", ""),
+        matcherHint(this, "toHaveDisplayValue", ""),
         `Expected element ${this.isNot ? "not " : ""}to have display value`,
         expectedValue,
         "Received",
@@ -426,15 +388,8 @@ function getMultiElementValue(elements: DOMNode[]): unknown {
 }
 
 function getFormValue(elements: DOMNode[] | undefined): unknown {
-  if (elements === undefined) {
-    return undefined; // shouldn't happen, but just in case
-  }
-  switch (elements.length) {
-    case 1:
-      return getSingleElementValue(elements[0]);
-    default:
-      return getMultiElementValue(elements);
-  }
+  if (elements === undefined) return undefined; // a control without a name attribute
+  return elements.length === 1 ? getSingleElementValue(elements[0]) : getMultiElementValue(elements);
 }
 
 // Strips the `[]` suffix off a form value name
@@ -479,13 +434,12 @@ export function toHaveFormValues(
     ),
     message: () => {
       const to = this.isNot ? "not to" : "to";
-      const matcher = `${this.isNot ? ".not" : ""}.toHaveFormValues`;
       const commonKeyValues: Record<string, unknown> = {};
       for (const key of Object.keys(formValues)) {
-        if (Object.prototype.hasOwnProperty.call(expectedValues, key)) commonKeyValues[key] = formValues[key];
+        if (Object.hasOwn(expectedValues, key)) commonKeyValues[key] = formValues[key];
       }
       return [
-        this.utils.matcherHint(matcher, "element", ""),
+        matcherHint(this, "toHaveFormValues", ""),
         `Expected the element ${to} have form values`,
         this.utils.diff(expectedValues, commonKeyValues),
       ].join("\n\n");
@@ -564,11 +518,7 @@ export function toHaveSelection(this: MatcherContext, htmlElement: DOMNode, expe
     pass: expectsSelection ? compareAsSet(receivedSelection, expectedSelection) : Boolean(receivedSelection),
     message: () => {
       const to = this.isNot ? "not to" : "to";
-      const matcher = this.utils.matcherHint(
-        `${this.isNot ? ".not" : ""}.toHaveSelection`,
-        "element",
-        expectedSelection,
-      );
+      const matcher = matcherHint(this, "toHaveSelection", expectedSelection);
       return getMessage(
         this,
         matcher,

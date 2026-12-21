@@ -49,13 +49,13 @@ export function fireToggleEvent(
   oldState: string,
   newState: string,
   cancelable: boolean,
-  source: EventTarget | null = null,
+  source: NodeImpl | null = null,
 ): boolean {
   return fireAnEvent(
     type,
     target,
     ToggleEvent as never,
-    { bubbles: false, cancelable, oldState, newState, source } as never,
+    { bubbles: false, cancelable, oldState, newState, source: source === null ? null : source.node } as never,
   );
 }
 
@@ -67,6 +67,12 @@ export function fireSyntheticClick(target: EventTarget): boolean {
   return fireSyntheticPointerEvent("click", target, true);
 }
 
+/** The window whose timers run tasks queued on `element`; null without one. */
+function elementTaskWindow(element: NodeImpl | EventTarget) {
+  const impl = "doc" in element ? (element as NodeImpl) : (element as unknown as { [$impl]: NodeImpl })[$impl];
+  return impl.doc[$window] ?? currentWindowOrNull();
+}
+
 /**
  * https://html.spec.whatwg.org/#queue-an-element-task — a macrotask on the element's window. Its
  * `_task` uses the window's timers (the test file's virtual clock or fake timers, so the task is
@@ -75,11 +81,6 @@ export function fireSyntheticClick(target: EventTarget): boolean {
  * file's vm global): user-event's post-click wait on the virtual clock then resolved before a
  * <details> `toggle` fired. Documents without a browsing context use the current window.
  */
-function elementTaskWindow(element: NodeImpl | EventTarget) {
-  const impl = "doc" in element ? (element as NodeImpl) : (element as unknown as { [$impl]: NodeImpl })[$impl];
-  return impl.doc[$window] ?? currentWindowOrNull();
-}
-
 export function queueElementTask(element: NodeImpl | EventTarget, fn: () => void): void {
   const window = elementTaskWindow(element);
   if (window !== null) window._task(fn, 0);

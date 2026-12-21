@@ -126,7 +126,7 @@ export function popoverTargetAttributeActivation(node: NodeImpl, eventTarget: No
 /** https://html.spec.whatwg.org/#popover-target-element and #the-button-element's "target popover" (light dismiss). */
 export function targetPopover(node: NodeImpl): NodeImpl | null {
   // 1.
-  if (node.ns !== HTML_NS || node.tag !== T.button) return isButton(node) ? popoverTargetElement(node) : null;
+  if (node.tag !== T.button) return isButton(node) ? popoverTargetElement(node) : null;
   // 2-4.
   if (isActuallyDisabled(node)) return null;
   const target = attrAssociatedElement(node, "commandfor");
@@ -190,7 +190,7 @@ setToStringTag(CommandEvent, 1);
 function isValidCommand(command: string, target: NodeImpl): boolean {
   if (command === "") return false;
   if (command.startsWith("--")) return true;
-  if (target.type !== ELEMENT_NODE || target.ns !== HTML_NS) return false;
+  if (target.ns !== HTML_NS) return false;
   if (command === "toggle-popover" || command === "show-popover" || command === "hide-popover") return true;
   // Is valid command steps for <dialog>.
   if (target.tag === T.dialog) return command === "close" || command === "request-close" || command === "show-modal";
@@ -217,13 +217,7 @@ function popoverValid(el: NodeImpl, expectedToBeShowing: boolean): boolean {
  * (https://html.spec.whatwg.org/#the-button-element:activation-behaviour, after the form
  * owner steps the forms area runs). `eventTarget` is the activation event's target.
  */
-export function buttonInvokerActivation(button: NodeImpl, eventTarget: NodeImpl | null = null): void {
-  if (button.tag !== T.button) {
-    if (button.tag === T.input) popoverTargetAttributeActivation(button, eventTarget);
-    return;
-  }
-  // 1. (Disabled buttons are filtered by the caller too.)
-  if (isActuallyDisabled(button)) return;
+export function buttonInvokerActivation(button: NodeImpl, eventTarget: NodeImpl | null): void {
   // 3.3. A button with a form owner in the Auto state does nothing more.
   if (formOwner(button) !== null && buttonTypeAttrState(button) === "auto") return;
   // 4.
@@ -249,7 +243,7 @@ export function buttonInvokerActivation(button: NodeImpl, eventTarget: NodeImpl 
     else if (popoverValid(target, true)) hidePopover(target, true, true, false, button);
   } else if (command === "show-popover") {
     if (popoverValid(target, false)) showPopover(target, false, button);
-  } else if (target.tag === T.dialog && target.ns === HTML_NS) {
+  } else if (target.tag === T.dialog) {
     // 5.8. https://html.spec.whatwg.org/#the-dialog-element:command-steps
     dialogCommandSteps?.(target, button, command);
   }

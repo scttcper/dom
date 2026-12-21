@@ -2,7 +2,7 @@
 // https://dom.spec.whatwg.org/#concept-element-attributes-set
 // https://dom.spec.whatwg.org/#concept-element-attributes-replace
 //
-// OWNER: dom-core. The element's AttrRecord list stays the source of truth; an Attr wrapper is
+// The element's AttrRecord list stays the source of truth; an Attr wrapper is
 // created on first request (`attributes`, `getAttributeNode`) and cached on `AttrRecord.attr`.
 
 import { Attr } from "./Attr.ts";

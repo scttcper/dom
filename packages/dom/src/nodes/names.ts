@@ -3,21 +3,24 @@
 // name, valid namespace prefix, valid doctype name, validate and extract)
 
 import { XMLNS_NS, XML_NS } from "./constants.ts";
+import { isAsciiWhitespace } from "../ascii.ts";
 import { isValidAttributeLocalName } from "./attributes.ts";
+
+/** Whether `name`, from index `start`, contains ASCII whitespace, U+0000, "/" or ">". */
+function hasTagDelimiter(name: string, start: number): boolean {
+  for (let i = start; i < name.length; i++) {
+    const c = name.charCodeAt(i);
+    if (isAsciiWhitespace(c) || c === 0x00 || c === 0x2f || c === 0x3e) return true;
+  }
+  return false;
+}
 
 /** https://dom.spec.whatwg.org/#valid-element-local-name (fast path for ASCII). */
 export function isValidElementLocalName(name: string): boolean {
   const len = name.length;
   if (len === 0) return false;
   const c0 = name.charCodeAt(0);
-  if ((c0 >= 97 && c0 <= 122) || (c0 >= 65 && c0 <= 90)) {
-    for (let i = 1; i < len; i++) {
-      const c = name.charCodeAt(i);
-      if (c === 0x20 || c === 0x09 || c === 0x0a || c === 0x0c || c === 0x0d || c === 0x00 || c === 0x2f || c === 0x3e)
-        return false;
-    }
-    return true;
-  }
+  if ((c0 >= 97 && c0 <= 122) || (c0 >= 65 && c0 <= 90)) return !hasTagDelimiter(name, 1);
   if (c0 !== 0x3a && c0 !== 0x5f && c0 < 0x80) return false;
   for (let i = 1; i < len; i++) {
     const c = name.charCodeAt(i);
@@ -37,21 +40,14 @@ export function isValidElementLocalName(name: string): boolean {
 
 /** https://dom.spec.whatwg.org/#valid-namespace-prefix */
 export function isValidNamespacePrefix(name: string): boolean {
-  const len = name.length;
-  if (len === 0) return false;
-  for (let i = 0; i < len; i++) {
-    const c = name.charCodeAt(i);
-    if (c === 0x20 || c === 0x09 || c === 0x0a || c === 0x0c || c === 0x0d || c === 0x00 || c === 0x2f || c === 0x3e)
-      return false;
-  }
-  return true;
+  return name !== "" && !hasTagDelimiter(name, 0);
 }
 
 /** https://dom.spec.whatwg.org/#valid-doctype-name */
 export function isValidDoctypeName(name: string): boolean {
   for (let i = 0; i < name.length; i++) {
     const c = name.charCodeAt(i);
-    if (c === 0x20 || c === 0x09 || c === 0x0a || c === 0x0c || c === 0x0d || c === 0x00 || c === 0x3e) return false;
+    if (isAsciiWhitespace(c) || c === 0x00 || c === 0x3e) return false;
   }
   return true;
 }

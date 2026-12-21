@@ -1,6 +1,6 @@
 // https://dom.spec.whatwg.org/#interface-shadowroot
 //
-// OWNER: dom-core. Created by Element.attachShadow (nodes/Element.ts). Slot assignment lives
+// Created by Element.attachShadow (nodes/Element.ts). Slot assignment lives
 // in nodes/slots.ts; event path handling (ShadowRoot "get the parent", retargeting) in
 // events/dispatch.ts.
 

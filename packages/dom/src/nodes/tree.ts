@@ -331,7 +331,7 @@ export function insert(node: NodeImpl, parent: NodeImpl, child: NodeImpl | null,
   doc[$version]++;
   doc[$treeVersion]++;
   checkExternalNames(doc, node, nodes);
-  // Custom element reactions queued by hooks above (html agent; see create.ts). Keep last.
+  // Custom element reactions queued by hooks above (see create.ts). Keep last.
   if (ceReactionsPending) flushCEReactions();
 }
 
@@ -365,19 +365,21 @@ function takeFragmentChildren(node: NodeImpl): NodeImpl[] {
   return nodes;
 }
 
+/** No observers, ranges, iterators, slots, custom elements or external form names to keep up to date. */
 function canBatchMutations(doc: Document): boolean {
   return (
     (activeObservers === 0 || !doc[$observed]) &&
     doc[$ranges] === null &&
     doc[$iterators] === null &&
     !doc[$shadowSeen] &&
-    !doc[$customSeen]
+    !doc[$customSeen] &&
+    !doc[$externalFormNames]?.groups.size
   );
 }
 
 function canSpliceFragment(node: NodeImpl, parent: NodeImpl): boolean {
-  // Fast path: detached DocumentFragment with no observers, ranges, iterators, slots, childNodes
-  // list, hooks, past-names, external form names, or custom elements (e.g. innerHTML / parseFragment).
+  // Fast path: a DocumentFragment with no childNodes list, hooks or past names, between documents
+  // with nothing to notify (e.g. innerHTML / parseFragment).
   // F_RANGE_MARKS: the marks are sticky and link() is what carries them to a new parent, so a
   // fragment that holds (or held) a node some live range once started or ended in takes the general
   // path. With no live range now, a later one on that node relies on its ancestors being marked.
@@ -385,8 +387,7 @@ function canSpliceFragment(node: NodeImpl, parent: NodeImpl): boolean {
   return (
     canBatchMutations(parent.doc) &&
     (node.doc === parent.doc || canBatchMutations(node.doc)) &&
-    (node.flags & (F_CHILD_LIST | F_CHILDREN_HOOK | F_PAST_NAMES | F_RANGE_MARKS)) === 0 &&
-    !parent.doc[$externalFormNames]?.groups.size
+    (node.flags & (F_CHILD_LIST | F_CHILDREN_HOOK | F_PAST_NAMES | F_RANGE_MARKS)) === 0
   );
 }
 
@@ -617,7 +618,7 @@ export function remove(node: NodeImpl, suppressObservers: boolean): void {
   // Version-stamped derived caches may still reference the removed subtree: drop them now
   // instead of on their next (maybe never) lookup (nodes/derived.ts).
   doc[$derived] = null;
-  // Custom element reactions queued by hooks above (html agent; see create.ts). Keep last.
+  // Custom element reactions queued by hooks above (see create.ts). Keep last.
   // Only a connected removal can have queued any (disconnectedCallback); reactions queued
   // earlier by the calling API (e.g. for the fragment children an insert detaches first) wait
   // for that API's own flush point, as with [CEReactions].
@@ -671,7 +672,7 @@ export function move(node: NodeImpl, newParent: NodeImpl, child: NodeImpl | null
   link(node, newParent, child);
   // Steps 21-23: slot assignment after the insertion half.
   if (doc[$shadowSeen]) slotsAfterInsert(newParent, node, null);
-  // Step 24: moving steps (custom element connectedMoveCallback is the html agent's hook).
+  // Step 24: moving steps (custom element connectedMoveCallback).
   for (let n: NodeImpl | null = node; n !== null; n = nextInTree(n, node)) {
     if (n.type === ELEMENT_NODE && (n.flags & F_CONNECT_HOOK) !== 0)
       (n.node as Element)._movingSteps(n === node, oldParent);
@@ -729,13 +730,8 @@ export function replaceAll(node: NodeImpl | null, parent: NodeImpl): void {
     if (node !== null) insert(node, parent, null, true);
     return;
   }
-  // Fast path: multi-child bulk clear with no observers, ranges, iterators, slots, children hook,
-  // external form names, or custom elements (e.g. `container.innerHTML = ...` / `replaceChildren()`).
-  if (
-    canBatchMutations(parent.doc) &&
-    (parent.flags & F_CHILDREN_HOOK) === 0 &&
-    !parent.doc[$externalFormNames]?.groups.size
-  ) {
+  // Fast path: multi-child bulk clear (e.g. `container.innerHTML = ...` / `replaceChildren()`).
+  if (canBatchMutations(parent.doc) && (parent.flags & F_CHILDREN_HOOK) === 0) {
     return replaceUnobservedChildren(node, parent);
   }
   const removed = snapshotChildren(parent);
@@ -797,8 +793,8 @@ export function adopt(node: NodeImpl, doc: Document): void {
     checkExternalNames(oldDoc, node);
     if (oldDoc[$ranges] !== null) rangesAdopt(node, oldDoc);
     if (oldDoc[$iterators] !== null) iteratorsAdopt(node, oldDoc);
-    // Step 3.2: adopting steps (template contents, custom element adoptedCallback via the html
-    // agent's hook). Run after re-homing the whole subtree, in tree order.
+    // Step 3.2: adopting steps (template contents, custom element adoptedCallback).
+    // Run after re-homing the whole subtree, in tree order.
     runAdoptingSteps(node, oldDoc);
   }
 }
@@ -857,7 +853,7 @@ function setNodeDocument(root: NodeImpl, doc: Document): void {
  */
 export function tryAppendElements(nodes: readonly unknown[], parent: NodeImpl): boolean {
   const doc = parent.doc;
-  if (parent.type !== ELEMENT_NODE || !canBatchMutations(doc) || doc[$externalFormNames]?.groups.size) return false;
+  if (parent.type !== ELEMENT_NODE || !canBatchMutations(doc)) return false;
   const n = nodes.length;
   if (!canAppendAll(nodes, parent, doc)) return false;
   const connected = beginBatch(parent, doc);
@@ -925,7 +921,7 @@ export function appendDetached(node: NodeImpl, parent: NodeImpl): void {
   if (parent.doc[$customSeen] && parent.doc[$descendantCollections]) descendantsInserted(parent, node);
 }
 
-/** Link `node` (detached, same document) into `parent` before `child` with no bookkeeping. Range/clone helpers only. */
+/** Link `node` (detached, same document) into the detached `parent` before `child`. Parser only. */
 export function insertDetached(node: NodeImpl, parent: NodeImpl, child: NodeImpl | null): void {
   link(node, parent, child);
 }

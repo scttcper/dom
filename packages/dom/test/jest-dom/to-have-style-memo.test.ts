@@ -1,6 +1,6 @@
 /**
  * @ctrl/dom/jest-dom's toHaveStyle remembers the normalized expectation of a style object or
- * CSS string (src/matchers/style.ts `normalizedByKey`, `normalizedByString`). Repeated calls must answer as the first does and as stock
+ * CSS string (src/jest-dom/matchers/style.ts `normalized`). Repeated calls must answer as the first does and as stock
  * @testing-library/jest-dom@8.0.0 does, including sequences whose read-back depends on order (a
  * shorthand then an invalid longhand reads back the shorthand's value).
  *

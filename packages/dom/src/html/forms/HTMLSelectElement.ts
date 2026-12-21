@@ -37,6 +37,7 @@ import {
 } from "./validation.ts";
 import { selectedness, type HTMLOptionElement } from "./HTMLOptionElement.ts";
 import {
+  $coll,
   $customValidity,
   $dirtiness,
   $impl,
@@ -91,7 +92,7 @@ function settleFlatOptions(select: NodeImpl, selected: NodeImpl | undefined): bo
 
 function onlyOptions(select: NodeImpl): boolean {
   for (let child = select.first; child !== null; child = child.next) {
-    if (child.tag !== T.option || child.ns !== HTML_NS) return false;
+    if (child.tag !== T.option) return false;
   }
   return true;
 }
@@ -99,7 +100,7 @@ function onlyOptions(select: NodeImpl): boolean {
 /** select.selectedOptions: https://html.spec.whatwg.org/#dom-select-selectedoptions */
 class SelectedOptionsCollection extends HTMLCollection {
   override _collect(out: Element[]): void {
-    scanOptions(this._s.root, (option) => {
+    scanOptions(this[$coll].root, (option) => {
       if (opt(option)._selectednessNow()) out.push(option.node as Element);
     });
   }
@@ -336,7 +337,7 @@ export class HTMLSelectElement extends HTMLElement {
     if (contentAttr(impl, "multiple") !== null) return null;
     for (let n = impl.first; n !== null;) {
       // Option contents are skipped: keeps the walk O(children) for large option lists.
-      if (n.type !== 1 || n.tag === T.option || n.tag !== T.selectedcontent) {
+      if (n.tag !== T.selectedcontent) {
         n = n.tag === T.option ? nextSkippingChildren(n, impl) : nextInTree(n, impl);
         continue;
       }

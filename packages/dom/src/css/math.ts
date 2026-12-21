@@ -438,7 +438,7 @@ class MathParser {
     let node: MathNode;
     switch (this.tok) {
       case TK_NUMBER:
-        node = new MathNode(K_NUMBER, t.num, "", null, T_NUMBER);
+        node = number(t.num);
         break;
       case TK_PERCENTAGE:
         node = new MathNode(K_PERCENT, t.num, "%", null, single(B_PERCENT));
@@ -454,7 +454,7 @@ class MathParser {
         // https://drafts.csswg.org/css-values-4/#calc-constants (ASCII case-insensitive)
         const v = constant(asciiLowercase(t.value));
         if (v === undefined) return null;
-        node = new MathNode(K_NUMBER, v, "", null, T_NUMBER);
+        node = number(v);
         break;
       }
       case TK_LPAREN: {
@@ -511,7 +511,7 @@ class MathParser {
     }
     const type = functionType(name, args);
     if (type === T_FAIL) return null;
-    if (name === "round" && args.length === 1) args.push(new MathNode(K_NUMBER, 1, "", null, T_NUMBER));
+    if (name === "round" && args.length === 1) args.push(number(1));
     return new MathNode(K_FUNCTION, strategy === -1 ? ROUND_NEAREST : strategy, name, args, type);
   }
 }
@@ -540,10 +540,10 @@ function functionType(name: string, args: MathNode[]): number {
     case "min":
     case "max":
     case "hypot":
-      return sumOfTypes(args, 0);
+      return sumOfTypes(args);
     case "clamp":
       if (n !== 3 || args[1].kind === K_NONE) return T_FAIL;
-      return sumOfTypes(args, 0);
+      return sumOfTypes(args);
     // https://drafts.csswg.org/css-values-4/#round-func: B may be left out only for a <number>.
     case "round":
       if (n === 1) return args[0].type === T_NUMBER ? T_NUMBER : T_FAIL;
@@ -572,7 +572,7 @@ function functionType(name: string, args: MathNode[]): number {
     case "exp":
       return n === 1 && args[0].type === T_NUMBER ? T_NUMBER : T_FAIL;
     case "log":
-      return (n === 1 || n === 2) && sumOfTypes(args, 0) === T_NUMBER ? T_NUMBER : T_FAIL;
+      return (n === 1 || n === 2) && sumOfTypes(args) === T_NUMBER ? T_NUMBER : T_FAIL;
     // https://drafts.csswg.org/css-values-4/#sign-funcs
     case "abs":
       return n === 1 ? args[0].type : T_FAIL;
@@ -583,9 +583,9 @@ function functionType(name: string, args: MathNode[]): number {
 }
 
 /** The added types of `args` (skipping clamp()'s `none`). */
-function sumOfTypes(args: MathNode[], start: number): number {
+function sumOfTypes(args: MathNode[]): number {
   let type = -2;
-  for (let i = start; i < args.length; i++) {
+  for (let i = 0; i < args.length; i++) {
     if (args[i].kind === K_NONE) continue;
     type = type === -2 ? args[i].type : addTypes(type, args[i].type);
     if (type === T_FAIL) return T_FAIL;
@@ -685,7 +685,7 @@ function simplifyProduct(root: MathNode, children: MathNode[]): MathNode {
       } else rest.push(c);
     }
   }
-  if (rest.length === 0) return new MathNode(K_NUMBER, factor, "", null, T_NUMBER);
+  if (rest.length === 0) return number(factor);
   if (rest.length === 1) {
     const only = rest[0];
     if (isNumeric(only)) {
@@ -708,12 +708,12 @@ function simplifyProduct(root: MathNode, children: MathNode[]): MathNode {
     }
     if (foldable) {
       const type = root.type & EXPS;
-      if (type === T_NUMBER) return new MathNode(K_NUMBER, value, "", null, T_NUMBER);
+      if (type === T_NUMBER) return number(value);
       for (let base = 0; base < B_PERCENT; base++)
         if (type === single(base)) return new MathNode(K_DIMENSION, value, CANONICAL[base], null, single(base));
     }
   }
-  if (numbers !== 0) rest.unshift(new MathNode(K_NUMBER, factor, "", null, T_NUMBER));
+  if (numbers !== 0) rest.unshift(number(factor));
   root.children = rest;
   return root;
 }

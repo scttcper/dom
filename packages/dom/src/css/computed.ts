@@ -37,7 +37,7 @@ export class CSSComputedStyleDeclaration extends CSSStyleDeclaration {
 
   override get length(): number {
     if (this[$pseudo] === INVALID) return 0;
-    const n = computedPropertyNames().length + customNames(this[$el], this[$pseudo]).length;
+    const n = computedPropertyNames().length + customPropertyNames(this[$el], this[$pseudo]).length;
     if (n > table.count) ensureIndexGetters(table, n);
     return n;
   }
@@ -47,7 +47,7 @@ export class CSSComputedStyleDeclaration extends CSSStyleDeclaration {
     const names = computedPropertyNames();
     const i = index >>> 0;
     if (i < names.length) return names[i];
-    return customNames(this[$el], this[$pseudo])[i - names.length] ?? "";
+    return customPropertyNames(this[$el], this[$pseudo])[i - names.length] ?? "";
   }
 
   override getPropertyValue(property: string): string {
@@ -63,16 +63,6 @@ export class CSSComputedStyleDeclaration extends CSSStyleDeclaration {
   override getPropertyPriority(_property: string): string {
     return "";
   }
-
-  override get cssText(): string {
-    return "";
-  }
-
-  override set cssText(_text: string) {
-    this._checkWritable();
-  }
-
-  override _syncIndices(): void {}
 }
 
 const table = lazyIndexGetterTable(CSSComputedStyleDeclaration.prototype, (self, i) =>
@@ -81,10 +71,6 @@ const table = lazyIndexGetterTable(CSSComputedStyleDeclaration.prototype, (self,
 
 /** Marker for unsupported pseudo-elements: an empty declaration (https://drafts.csswg.org/cssom/#dom-window-getcomputedstyle step 4). */
 const INVALID = "\0invalid";
-
-function customNames(el: NodeImpl, pseudo: string | null): readonly string[] {
-  return customPropertyNames(el, pseudo);
-}
 
 /** https://drafts.csswg.org/cssom/#dom-window-getcomputedstyle — the declaration object is reused per element (it is live). */
 export function getComputedStyle(element: Element, pseudoElement?: string | null): CSSStyleDeclaration {

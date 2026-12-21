@@ -431,7 +431,7 @@ function eachHead(slots: ListenerSlots, visit: (head: Listener) => void): void {
 }
 
 /** https://dom.spec.whatwg.org/#concept-flatten-options */
-export function flattenCapture(options: boolean | EventListenerOptions | undefined | null): boolean {
+function flattenCapture(options: boolean | EventListenerOptions | undefined | null): boolean {
   if (typeof options === "boolean") return options;
   if (options === undefined || options === null) return false;
   if (typeof options !== "object" && typeof options !== "function") return !!options;
@@ -448,8 +448,7 @@ function defaultPassiveValue(type: string, target: EventTarget): boolean {
   const impl = t[$impl];
   if (impl === undefined) {
     // A Window: its document's browsing context window is itself.
-    const doc = t.document;
-    return doc !== undefined && doc !== null && doc[$window] === target;
+    return t.document?.[$window] === target;
   }
   if (impl.type === DOCUMENT_NODE) return true;
   const doc = impl.doc;
@@ -581,57 +580,41 @@ export function removeEventListener(
   callback: EventListenerOrEventListenerObject | null | undefined,
   options: boolean | EventListenerOptions | undefined | null,
 ): void {
-  const capture = flattenCapture(options);
-  const captureBit = capture ? LISTENER_CAPTURE : 0;
+  const captureBit = flattenCapture(options) ? LISTENER_CAPTURE : 0;
   if (callback === null || callback === undefined) return;
   checkCallback(callback, "removeEventListener");
   const slots = target[$listeners];
-  if (slots == null) return;
-  const id = typeIdOf(type);
-  const idx = chainIndexOf(slots, id);
-  if (idx !== undefined) {
-    const listener = (capture ? idx.capture : idx.bubble).get(callback);
-    if (listener !== undefined) unlinkIndexed(target, slots as SlotArray, id, idx, listener);
-    return;
-  }
-  const head = firstListener(slots, id);
-  if (head === undefined) return;
-  let prev: Listener | null = null;
-  for (let l: Listener | null = head; l !== null; prev = l, l = l.next) {
-    if (l.callback === callback && (l.flags & LISTENER_CAPTURE) === captureBit) {
-      unlink(target, slots, id, prev, l);
-      return;
-    }
-  }
+  if (slots != null) removeCallback(target, slots, typeIdOf(type), callback, captureBit);
 }
 
 /** https://dom.spec.whatwg.org/#remove-an-event-listener */
 export function removeListener(target: EventTarget, listener: Listener): void {
   if ((listener.flags & LISTENER_REMOVED) !== 0) return;
-  const slots = target[$listeners];
-  if (slots != null) {
-    const id = listener.id;
-    const idx = chainIndexOf(slots, id);
-    if (idx !== undefined) {
-      const byCb = (listener.flags & LISTENER_CAPTURE) !== 0 ? idx.capture : idx.bubble;
-      if (byCb.get(listener.callback) === listener) {
-        unlinkIndexed(target, slots as SlotArray, id, idx, listener);
-        return;
-      }
-    } else {
-      const head = firstListener(slots, id);
-      if (head !== undefined) {
-        let prev: Listener | null = null;
-        for (let l: Listener | null = head; l !== null; prev = l, l = l.next) {
-          if (l === listener) {
-            unlink(target, slots, id, prev, l);
-            return;
-          }
-        }
-      }
+  // Until it is removed a listener is in its target's chain, where step 5 of adding keeps its
+  // (type, callback, capture) unique.
+  removeCallback(target, target[$listeners]!, listener.id, listener.callback, listener.flags & LISTENER_CAPTURE);
+}
+
+function removeCallback(
+  target: EventTarget,
+  slots: ListenerSlots,
+  id: ListenerType,
+  callback: EventListenerOrEventListenerObject,
+  captureBit: number,
+): void {
+  const idx = chainIndexOf(slots, id);
+  if (idx !== undefined) {
+    const listener = (captureBit !== 0 ? idx.capture : idx.bubble).get(callback);
+    if (listener !== undefined) unlinkIndexed(target, slots as SlotArray, id, idx, listener);
+    return;
+  }
+  let prev: Listener | null = null;
+  for (let l = firstListener(slots, id) ?? null; l !== null; prev = l, l = l.next) {
+    if (l.callback === callback && (l.flags & LISTENER_CAPTURE) === captureBit) {
+      unlink(target, slots, id, prev, l);
+      return;
     }
   }
-  listener.flags |= LISTENER_REMOVED;
 }
 
 function unlinkIndexed(
@@ -683,17 +666,6 @@ function markRemoved(listener: Listener): void {
   if ((listener.flags & LISTENER_SIGNAL) !== 0) untrackSignalListener(listener as SignalListener);
 }
 
-/** https://dom.spec.whatwg.org/#concept-event-listener-remove-all */
-export function removeAllEventListeners(target: EventTarget): void {
-  const slots = target[$listeners];
-  if (slots == null) return;
-  target[$listeners] = null;
-  eachHead(slots, (head) => {
-    for (let l: Listener | null = head; l !== null; l = l.next) markRemoved(l);
-  });
-  target[$listenerTypesChanged]?.();
-}
-
 /** Whether `target` has at least one listener for `type` (internal fast check for other areas). */
 export function hasListeners(target: EventTarget, type: string): boolean {
   const slots = target[$listeners];
@@ -726,14 +698,8 @@ export function listenerCount(target: EventTarget): number {
   if (slots == null) return 0;
   let count = 0;
   const chains = Array.isArray(slots) ? slots.chains : undefined;
-  if (chains === undefined) {
-    eachHead(slots, (head) => {
-      for (let l: Listener | null = head; l !== null; l = l.next) count++;
-    });
-    return count;
-  }
   eachHead(slots, (head) => {
-    const idx = chains.get(head.id);
+    const idx = chains?.get(head.id);
     if (idx !== undefined) count += idx.count;
     else for (let l: Listener | null = head; l !== null; l = l.next) count++;
   });
@@ -742,11 +708,5 @@ export function listenerCount(target: EventTarget): number {
 
 /** Whether `target` has any listener at all. */
 export function hasAnyListener(target: EventTarget): boolean {
-  const slots = target[$listeners];
-  if (slots == null) return false;
-  let any = false;
-  eachHead(slots, () => {
-    any = true;
-  });
-  return any;
+  return listenerCount(target) !== 0;
 }

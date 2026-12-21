@@ -27,7 +27,7 @@ import {
 import type { ValidityState } from "./forms/validation.ts";
 import { T } from "../nodes/tags.ts";
 import { CSSStyleDeclaration } from "../css/CSSStyleDeclaration.ts";
-import { bool, clampedUlong, contentAttr, defineAccessor, enumerated, str } from "./reflect.ts";
+import { bool, clampedUlong, contentAttr, defineAccessor, enumerated, str, names } from "./reflect.ts";
 import { deferCompatMember } from "../window/compat.ts";
 import {
   ceAdopted,
@@ -44,7 +44,7 @@ import {
 import { activeElement, blurElement, defaultTabIndex, focusElement, tabIndexValue, documentHasFocus } from "./focus.ts";
 import { isEditable } from "./shared.ts";
 import { getInnerText, renderedTextFragment } from "./innerText.ts";
-import { ARIA_ELEMENT_REFS, ARIA_STRING_ATTRIBUTES } from "./aria-reflection.ts";
+import { ARIA_ELEMENT_REFS, ARIA_STRING_ATTRIBUTES, toElement } from "./aria-reflection.ts";
 import { fireSyntheticClick } from "./events.ts";
 import { clearParserAssociation, formOwner, isActuallyDisabled, parserAssociateForm } from "./forms/form-associated.ts";
 import { I_EMAIL, I_PASSWORD, I_URL, inputType } from "./forms/input-type.ts";
@@ -58,18 +58,9 @@ import {
   topLayerActive,
   topLayerRemovingSteps,
 } from "./top-layer.ts";
-import { ShadowRoot } from "../nodes/ShadowRoot.ts";
+import type { ShadowRoot } from "../nodes/ShadowRoot.ts";
 import { Document as DocumentClass } from "../nodes/Document.ts";
-import {
-  $availableToElementInternals,
-  $customSeen,
-  $impl,
-  $shadowRoot,
-  $states,
-  $style,
-  $target,
-  $value,
-} from "../keys.ts";
+import { $availableToElementInternals, $customSeen, $impl, $shadowRoot, $states, $style, $target } from "../keys.ts";
 
 /** https://html.spec.whatwg.org/#click-in-progress-flag */
 const clickInProgress = new WeakSet<Element>();
@@ -394,7 +385,6 @@ export interface HTMLElement {
 
 /** https://html.spec.whatwg.org/#autocapitalize-and-autocorrect-inheriting-elements */
 function inheritsAutocapitalizeAndAutocorrect(impl: NodeImpl): boolean {
-  if (impl.ns !== HTML_NS) return false;
   const t = impl.tag;
   return t === T.button || t === T.fieldset || t === T.input || t === T.output || t === T.select || t === T.textarea;
 }
@@ -444,7 +434,7 @@ function autocorrectState(impl: NodeImpl): number {
 /** https://html.spec.whatwg.org/#used-autocorrection-state */
 function usedAutocorrection(impl: NodeImpl): boolean {
   // 1. Inputs whose type is URL, E-mail or Password never autocorrect.
-  if (impl.ns === HTML_NS && impl.tag === T.input) {
+  if (impl.tag === T.input) {
     const type = inputType(impl);
     if (type === I_URL || type === I_EMAIL || type === I_PASSWORD) return false;
   }
@@ -554,13 +544,11 @@ export function customStatesOf(el: Element): Set<string> | null {
 export class ElementInternals {
   declare [$target]: HTMLElement;
   declare [$states]: Set<string> | null;
-  declare [$value]: unknown;
 
   constructor(target: HTMLElement) {
     if (!(target instanceof HTMLElement) || attachedInternals.has(target)) throw new TypeError("Illegal constructor");
     this[$target] = target;
     this[$states] = null;
-    this[$value] = null;
   }
 
   /** https://html.spec.whatwg.org/#dom-elementinternals-shadowroot */
@@ -595,7 +583,6 @@ export class ElementInternals {
 
   setFormValue(value: unknown, state?: unknown): void {
     internalsSetFormValue(this[$target][$impl], value, state);
-    this[$value] = value;
   }
 
   setValidity(flags?: Record<string, unknown>, message?: string, anchor?: Element): void {
@@ -616,10 +603,7 @@ export class ElementInternals {
 // (https://html.spec.whatwg.org/#accessibility-semantics). Kept off the instance so the
 // internals object has no enumerable string-keyed state.
 const internalsAria = new WeakMap<ElementInternals, Map<string, string>>();
-for (const item of ARIA_STRING_ATTRIBUTES.split(" ")) {
-  const eq = item.indexOf("=");
-  const name = eq === -1 ? item : item.slice(0, eq);
-  const content = eq === -1 ? item : item.slice(eq + 1);
+for (const [name, content] of names(ARIA_STRING_ATTRIBUTES)) {
   Object.defineProperty(ElementInternals.prototype, name, {
     get(this: ElementInternals) {
       return internalsAria.get(this)?.get(content) ?? null;
@@ -647,13 +631,7 @@ const internalsAriaElements = new WeakMap<
   Map<string, { refs: WeakRef<Element>[]; cached: WeakRef<readonly Element[]> | null }>
 >();
 for (const [name, , many] of ARIA_ELEMENT_REFS) {
-  const toElement = (v: unknown): Element => {
-    if (!(v instanceof Element))
-      throw new TypeError(
-        `Failed to set the '${name}' property on 'ElementInternals': Failed to convert value to 'Element'.`,
-      );
-    return v;
-  };
+  const elementRef = (v: unknown) => new WeakRef(toElement(v, name, "ElementInternals").node as Element);
   Object.defineProperty(ElementInternals.prototype, name, {
     get(this: ElementInternals) {
       const entry = internalsAriaElements.get(this)?.get(name);
@@ -678,7 +656,7 @@ for (const [name, , many] of ARIA_ELEMENT_REFS) {
         return;
       }
       let refs: WeakRef<Element>[];
-      if (!many) refs = [new WeakRef(toElement(v))];
+      if (!many) refs = [elementRef(v)];
       else {
         if (typeof v !== "object" || typeof (v as Iterable<unknown>)[Symbol.iterator] !== "function") {
           throw new TypeError(
@@ -686,7 +664,7 @@ for (const [name, , many] of ARIA_ELEMENT_REFS) {
           );
         }
         refs = [];
-        for (const item of v as Iterable<unknown>) refs.push(new WeakRef(toElement(item)));
+        for (const item of v as Iterable<unknown>) refs.push(elementRef(item));
       }
       if (map === undefined) internalsAriaElements.set(this, (map = new Map()));
       map.set(name, { refs, cached: null });
@@ -778,23 +756,17 @@ installHTMLOrSVGElement(HTMLElement);
 // https://html.spec.whatwg.org/#dom-document-hasfocus
 // Installed here (rather than in nodes/Document.ts) because focus is owned by src/html.
 
-for (const C of [DocumentClass, ShadowRoot]) {
-  if (!Object.hasOwn(C.prototype, "activeElement")) {
-    defineAccessor(C, "activeElement", function () {
-      return activeElement(this[$impl]);
-    });
-  }
-}
-if (!Object.hasOwn(DocumentClass.prototype, "hasFocus")) {
-  Object.defineProperty(DocumentClass.prototype, "hasFocus", {
-    value: function hasFocus(this: Document): boolean {
-      return documentHasFocus(this);
-    },
-    writable: true,
-    configurable: true,
-    enumerable: true,
-  });
-}
+defineAccessor(DocumentClass, "activeElement", function () {
+  return activeElement(this[$impl]);
+});
+Object.defineProperty(DocumentClass.prototype, "hasFocus", {
+  value: function hasFocus(this: Document): boolean {
+    return documentHasFocus(this);
+  },
+  writable: true,
+  configurable: true,
+  enumerable: true,
+});
 
 /** ShowPopoverOptions / TogglePopoverOptions `source` (WebIDL `HTMLElement`: null and non-elements throw a TypeError). */
 function popoverSource(options: unknown): NodeImpl | null {

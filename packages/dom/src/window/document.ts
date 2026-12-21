@@ -1,6 +1,5 @@
 // Document members that depend on the browsing context / window rather than the node tree.
-// Installed on Document.prototype from here so the window area owns their behavior; a member
-// that the node layer already defines is left alone.
+// Installed on Document.prototype from here so the window area owns their behavior.
 //
 // https://html.spec.whatwg.org/#the-document-object
 
@@ -9,29 +8,24 @@ import type { Location } from "./Location.ts";
 import { documentParseHTMLUnsafe } from "./fallbacks.ts";
 import { isDesignModeEnabled, setDesignModeEnabled } from "../html/shared.ts";
 import { asciiLowercase } from "../nodes/attributes.ts";
-import type { Window } from "./Window.ts";
 import { $options, $url, $window } from "../keys.ts";
-
-function windowOf(doc: Document): Window | null {
-  return doc[$window];
-}
 
 const members: PropertyDescriptorMap = {
   /** https://html.spec.whatwg.org/#dom-document-cookie — cookie-averse documents return "". */
   cookie: {
     get(this: Document): string {
-      const win = windowOf(this);
+      const win = this[$window];
       return win === null ? "" : win._cookieStore.get(win[$url]);
     },
     set(this: Document, value: string) {
-      const win = windowOf(this);
+      const win = this[$window];
       if (win !== null) win._cookieStore.set(String(value), win[$url]);
     },
   },
   /** https://html.spec.whatwg.org/#dom-document-referrer */
   referrer: {
     get(this: Document): string {
-      return windowOf(this)?.[$options].referrer ?? "";
+      return this[$window]?.[$options].referrer ?? "";
     },
   },
   /**
@@ -64,10 +58,10 @@ const members: PropertyDescriptorMap = {
   /** https://html.spec.whatwg.org/#dom-document-location */
   location: {
     get(this: Document): Location | null {
-      return windowOf(this)?.location ?? null;
+      return this[$window]?.location ?? null;
     },
     set(this: Document, value: string) {
-      const win = windowOf(this);
+      const win = this[$window];
       if (win !== null) win.location.href = value;
     },
   },
@@ -82,7 +76,7 @@ const members: PropertyDescriptorMap = {
   /** https://html.spec.whatwg.org/#dom-document-domain */
   domain: {
     get(this: Document): string {
-      return windowOf(this)?.[$url].hostname ?? "";
+      return this[$window]?.[$url].hostname ?? "";
     },
     set() {},
   },
@@ -101,18 +95,14 @@ const members: PropertyDescriptorMap = {
   },
 };
 
-const proto = Document.prototype as unknown as Record<string, unknown>;
 for (const name of Object.keys(members)) {
-  if (name in proto) continue;
-  Object.defineProperty(proto, name, { ...members[name], enumerable: true, configurable: true });
+  Object.defineProperty(Document.prototype, name, { ...members[name], enumerable: true, configurable: true });
 }
 
 // https://html.spec.whatwg.org/#dom-parsehtmlunsafe (static)
-if (!Object.hasOwn(Document, "parseHTMLUnsafe")) {
-  Object.defineProperty(Document, "parseHTMLUnsafe", {
-    value: documentParseHTMLUnsafe,
-    writable: true,
-    enumerable: true,
-    configurable: true,
-  });
-}
+Object.defineProperty(Document, "parseHTMLUnsafe", {
+  value: documentParseHTMLUnsafe,
+  writable: true,
+  enumerable: true,
+  configurable: true,
+});

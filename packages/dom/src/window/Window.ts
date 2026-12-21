@@ -12,13 +12,14 @@
 import { EventTarget } from "../events/EventTarget.ts";
 import { argumentsRequired, defineHidden } from "../webidl-runtime.ts";
 import { Event } from "../events/Event.ts";
+import { MessageEvent } from "../events/events.ts";
 import { Document } from "../nodes/Document.ts";
 import { DocumentType } from "../nodes/DocumentType.ts";
 import type { Element } from "../nodes/Element.ts";
 import type { CSSStyleDeclaration } from "../css/CSSStyleDeclaration.ts";
 import { parseDocument } from "../parser/index.ts";
 import { setCurrentWindow, currentWindowOrNull } from "./current.ts";
-import { ensureInterfaces, eventInterface, type InterfaceMap } from "./interfaces.ts";
+import { installInterfaces, type InterfaceMap } from "./interfaces.ts";
 import { DOMStringList } from "./DOMStringList.ts";
 import { AbortSignal } from "./abort.ts";
 import { windowHooks } from "./hooks.ts";
@@ -35,7 +36,7 @@ import { getCurrentEvent } from "../events/dispatch.ts";
 import { reportException } from "../events/report.ts";
 import "./document.ts";
 import { detachWindow, setNestedWindowFactory } from "./browsing-context.ts";
-import { detachedOrigins, inheritsAboutBase, windowOrigin } from "./origin.ts";
+import { detachedOrigins, inheritsAboutBase, topWindow, windowOrigin } from "./origin.ts";
 import { type TimerList, clearTimers, startTimer } from "./timers.ts";
 import { clockSkipping, userAgentTimers } from "./clock.ts";
 import { type CompatOption, type CompatProfile, compatExposes, resolveCompat } from "./compat.ts";
@@ -192,8 +193,6 @@ interface IdleDeadline {
 
 type FrameRequestCallback = (time: number) => void;
 
-let prototypeReady = false;
-
 /**
  * @internal Host global → the window installed on it (globals.ts installGlobals). Under the test
  * environments the global code sees as `window` is the host global, not a Window instance.
@@ -318,13 +317,11 @@ export class Window extends EventTarget {
 
   constructor(options: WindowOptions = {}, nested?: NestedBrowsingContext) {
     super();
-    // The internal fields are `declare`d and created here, non-enumerable from the start, in
-    // declaration order (where class syntax used to create them as enumerable `undefined`): far
-    // cheaper than reconfiguring each one in hideInternals below, which now only catches keys
-    // added later during construction. Each starts null; the ones that start otherwise are set
-    // below.
+    // The internal fields are `declare`d and created here, non-enumerable from the start: far
+    // cheaper than reconfiguring each one afterwards. Each starts null; the ones that start
+    // otherwise are set below.
     for (let i = 0; i < WINDOW_FIELDS.length; i++) defineHidden(this, WINDOW_FIELDS[i], null);
-    if (!prototypeReady) preparePrototype();
+    windowInterfaces();
     const url = new URL(options.url ?? "http://localhost/");
     const doc = Document._createHTML(this, url.href);
     this.document = doc;
@@ -377,14 +374,8 @@ export class Window extends EventTarget {
       // https://html.spec.whatwg.org/#concept-document-about-base-url
       // Snapshot before parsing srcdoc so frames inside it inherit the same base.
       if (inheritsAboutBase(url.href)) doc[$aboutBase] = nested.parent.document.baseURI;
-      if (nested.srcdoc !== null) {
-        parseDocument(nested.srcdoc, doc);
-      } else {
-        const html = doc.createElement("html");
-        html.appendChild(doc.createElement("head"));
-        html.appendChild(doc.createElement("body"));
-        doc.appendChild(html);
-      }
+      if (nested.srcdoc !== null) parseDocument(nested.srcdoc, doc);
+      else appendEmptyTree(doc);
       return;
     }
     windowHooks.setComputedColorMode?.(options.cssComputedColors ?? "specified");
@@ -393,10 +384,7 @@ export class Window extends EventTarget {
       parseDocument(options.html, doc);
     } else {
       doc.appendChild(new DocumentType(doc, "html", "", ""));
-      const html = doc.createElement("html");
-      html.appendChild(doc.createElement("head"));
-      html.appendChild(doc.createElement("body"));
-      doc.appendChild(html);
+      appendEmptyTree(doc);
     }
   }
 
@@ -413,16 +401,14 @@ export class Window extends EventTarget {
   }
   /** https://html.spec.whatwg.org/#dom-parent — a top-level traversable is its own parent. */
   get parent(): Window | null {
-    if (this[$closed] && detachedOrigins.has(this)) return null;
+    if (detachedOrigins.has(this)) return null;
     const p = this[$parentWindow];
     return p === null ? this : (p[$globalObject] ?? p);
   }
   get top(): Window | null {
-    if (this[$closed] && detachedOrigins.has(this)) return null;
-    let w = this[$parentWindow];
-    if (w === null) return this;
-    while (w[$parentWindow] !== null) w = w[$parentWindow];
-    return w[$globalObject] ?? w;
+    if (detachedOrigins.has(this)) return null;
+    const top = topWindow(this);
+    return top === this ? this : (top[$globalObject] ?? top);
   }
   get length(): number {
     return 0;
@@ -536,14 +522,14 @@ export class Window extends EventTarget {
   }
   set innerWidth(value: number) {
     this[$innerWidth] = value;
-    if (this[$mediaQueryLists]?.size) reportMediaQueryChanges(this);
+    reportMediaQueryChanges(this);
   }
   get innerHeight(): number {
     return this[$innerHeight];
   }
   set innerHeight(value: number) {
     this[$innerHeight] = value;
-    if (this[$mediaQueryLists]?.size) reportMediaQueryChanges(this);
+    reportMediaQueryChanges(this);
   }
   get outerWidth(): number {
     return this[$innerWidth];
@@ -556,7 +542,7 @@ export class Window extends EventTarget {
   }
   set devicePixelRatio(value: number) {
     this[$devicePixelRatio] = value;
-    if (this[$mediaQueryLists]?.size) reportMediaQueryChanges(this);
+    reportMediaQueryChanges(this);
   }
   get screenX(): number {
     return 0;
@@ -641,15 +627,12 @@ export class Window extends EventTarget {
     if (element === null || typeof element !== "object" || !($impl in element) || element[$impl].type !== 1) {
       throw new TypeError("Failed to execute 'getComputedStyle' on 'Window': parameter 1 is not of type 'Element'.");
     }
+    const self = receiver(this, "getComputedStyle");
     // jsdom 26 ignores a pseudo-element and reports it (we compute it, as jsdom 31.1 does).
     if (pseudoElement !== undefined && pseudoElement !== null && String(pseudoElement) !== "") {
-      reportNotImplemented(receiver(this, "getComputedStyle"), COMPUTED_STYLE_PSEUDO);
+      reportNotImplemented(self, COMPUTED_STYLE_PSEUDO);
     }
-    return windowHooks.getComputedStyle!(
-      element,
-      pseudoElement,
-      receiver(this, "getComputedStyle"),
-    ) as CSSStyleDeclaration;
+    return windowHooks.getComputedStyle!(element, pseudoElement, self) as CSSStyleDeclaration;
   }
 
   /** https://drafts.csswg.org/cssom-view/#dom-window-matchmedia */
@@ -697,13 +680,12 @@ export class Window extends EventTarget {
   }
 
   /** https://w3c.github.io/requestidlecallback/#the-requestidlecallback-method */
-  requestIdleCallback(callback: (deadline: IdleDeadline) => void, options?: { timeout?: number }): number {
+  requestIdleCallback(callback: (deadline: IdleDeadline) => void, _options?: { timeout?: number }): number {
     if (typeof callback !== "function") {
       throw new TypeError(
         "Failed to execute 'requestIdleCallback' on 'Window': The callback provided as parameter 1 is not a function.",
       );
     }
-    void options;
     const self = receiver(this, "requestIdleCallback");
     const id = ++self[$idleId];
     const map = (self[$idleCallbacks] ??= new Map());
@@ -800,11 +782,8 @@ export class Window extends EventTarget {
     transfer?: unknown[],
   ): void {
     const self = receiver(this, "postMessage");
-    let origin =
-      typeof targetOrigin === "object" && targetOrigin !== null
-        ? (targetOrigin.targetOrigin ?? "/")
-        : (targetOrigin ?? "/");
-    origin = String(origin);
+    const options = typeof targetOrigin === "object" ? targetOrigin : { targetOrigin };
+    let origin = String(options?.targetOrigin ?? "/");
     if (origin === "/") origin = self.origin;
     else if (origin !== "*") {
       const parsed = URL.parse(origin);
@@ -816,11 +795,7 @@ export class Window extends EventTarget {
       origin = parsed.origin;
     }
     if (origin !== "*" && origin !== self.origin) return;
-    const transferList = Array.isArray(transfer)
-      ? transfer
-      : typeof targetOrigin === "object" && targetOrigin !== null
-        ? targetOrigin.transfer
-        : undefined;
+    const transferList = Array.isArray(transfer) ? transfer : options?.transfer;
     // Step 5: StructuredSerializeWithTransfer, synchronously (DataCloneError is thrown to the
     // caller). The transfer list rides along in the clone so the deserialized transferred values
     // come back even when the message does not reference them.
@@ -831,14 +806,12 @@ export class Window extends EventTarget {
       const record = structuredClone({ message, transferred: transferList }, { transfer: transferList as never[] });
       data = record.message;
       // Step 8.3: newPorts is the MessagePorts among the deserialized transferred values.
-      const MessagePortClass = (globalThis as { MessagePort?: abstract new () => unknown }).MessagePort;
-      ports = MessagePortClass === undefined ? [] : record.transferred.filter((v) => v instanceof MessagePortClass);
+      ports = record.transferred.filter((v) => v instanceof MessagePort);
     }
     const source = self.origin;
     self._task(function (this: Window) {
-      const MessageEvent = eventInterface("MessageEvent");
       // Step 8.4.
-      this.dispatchEvent(new MessageEvent("message", { data, origin: source, source: this, ports }) as never);
+      this.dispatchEvent(new MessageEvent("message", { data, origin: source, source: this, ports }));
     }, 0);
   }
 
@@ -882,11 +855,7 @@ export class Window extends EventTarget {
   captureEvents(): void {}
   releaseEvents(): void {}
 
-  /**
-   * Close the window: cancels its pending timers, animation frames, idle callbacks and tasks and marks
-   * it closed (like jsdom's/happy-dom's `window.close()`; docs/deviations.md). Test
-   * environments call this on teardown.
-   */
+  /** @internal Cancel pending timers, animation frames, idle callbacks and tasks. */
   _clearPendingWork(): void {
     clearTimers(this);
     const tasks = this[$tasks];
@@ -900,6 +869,10 @@ export class Window extends EventTarget {
     this[$idleCallbacks] = null;
   }
 
+  /**
+   * Close the window: cancels its pending work and marks it closed (like jsdom's/happy-dom's
+   * `window.close()`; docs/deviations.md). Test environments call this on teardown.
+   */
   close(): void {
     if (this == null || this[$closed] === undefined) return receiver(this, "close").close();
     if (this[$closed]) return;
@@ -940,12 +913,19 @@ export class Window extends EventTarget {
   }
 }
 
+/** An `<html>` with an empty head and body. */
+function appendEmptyTree(doc: Document): void {
+  const html = doc.createElement("html");
+  html.appendChild(doc.createElement("head"));
+  html.appendChild(doc.createElement("body"));
+  doc.appendChild(html);
+}
+
 /** https://drafts.csswg.org/cssom-view/#dom-window-visualviewport (only with `visualViewport: true`) */
 function visualViewportGetter(this: Window): VisualViewport {
   return (this[$visualViewport] ??= new VisualViewport(this));
 }
 
-/** https://html.spec.whatwg.org/#run-the-animation-frame-callbacks */
 /**
  * Installed by src/html/focus.ts: the focus fixup step of "update the rendering"
  * (https://html.spec.whatwg.org/#update-the-rendering) runs on each animation frame.
@@ -985,6 +965,7 @@ function frameTimers(window: Window): TaskTimers {
   return clockSkipping() && window[$host] !== globalThis ? userAgentTimers : (globalThis as unknown as TaskTimers);
 }
 
+/** https://html.spec.whatwg.org/#run-the-animation-frame-callbacks */
 function runAnimationFrame(this: Window): void {
   this[$frameTask] = null;
   if (renderingUpdateHook !== null) renderingUpdateHook(this.document);
@@ -1031,7 +1012,7 @@ function scrollWindow(self: Window, x?: number | { left?: number; top?: number; 
 function resizeWindow(self: Window, width: number, height: number): void {
   self[$innerWidth] = width;
   self[$innerHeight] = height;
-  if (self[$mediaQueryLists]?.size) reportMediaQueryChanges(self);
+  reportMediaQueryChanges(self);
   self.dispatchEvent(new Event("resize"));
 }
 
@@ -1106,11 +1087,16 @@ for (const name of ["locationbar", "menubar", "personalbar", "scrollbars", "stat
   Object.defineProperty(Window.prototype, name, { get: () => BAR_PROP, enumerable: true, configurable: true });
 }
 
-/** Once per process: interface objects and host delegates on Window.prototype. */
-function preparePrototype(): void {
-  prototypeReady = true;
+let interfaces: InterfaceMap | null = null;
+
+/**
+ * The interface objects every window exposes (name → class). The first call installs them and the
+ * host delegates on Window.prototype, once per process.
+ */
+export function windowInterfaces(): InterfaceMap {
+  if (interfaces !== null) return interfaces;
   const proto = Window.prototype;
-  ensureInterfaces(proto, { DOMStringList, AbortSignal });
+  interfaces = installInterfaces(proto, { DOMStringList, AbortSignal });
   for (const name of HOST_DELEGATES) {
     if (name in proto) continue;
     Object.defineProperty(proto, name, {
@@ -1126,12 +1112,7 @@ function preparePrototype(): void {
       configurable: true,
     });
   }
-}
-
-/** The interface objects every window exposes (name → class). */
-export function windowInterfaces(): InterfaceMap {
-  if (!prototypeReady) preparePrototype();
-  return ensureInterfaces(Window.prototype, { DOMStringList, AbortSignal });
+  return interfaces;
 }
 
 export function createWindow(options?: WindowOptions): Window {

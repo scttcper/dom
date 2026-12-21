@@ -8,23 +8,19 @@
 // https://github.com/testing-library/jest-dom/blob/v7.0.1/src/to-have-focus.js
 // https://github.com/testing-library/jest-dom/blob/v7.0.1/src/to-appear-before.js
 
-import { $impl, F_CONNECTED, type NodeImpl } from "@ctrl/dom/internal";
-import { checkHtmlElement, deprecate, type DOMNode, type MatcherContext, type MatcherResult } from "../utils.ts";
+import {
+  checkHtmlElement,
+  deprecate,
+  isInDocument,
+  matcherHint,
+  type DOMNode,
+  type MatcherContext,
+  type MatcherResult,
+} from "../utils.ts";
 
 export function toBeInTheDocument(this: MatcherContext, element: DOMNode): MatcherResult {
   if (element !== null || !this.isNot) {
     checkHtmlElement(element, toBeInTheDocument, this);
-  }
-
-  let pass: boolean;
-  if (element === null) {
-    pass = false;
-  } else {
-    const impl = (element as { [$impl]?: NodeImpl })[$impl];
-    pass =
-      impl !== undefined
-        ? (impl.flags & F_CONNECTED) !== 0
-        : element.ownerDocument === element.getRootNode({ composed: true });
   }
 
   const errorFound = () => {
@@ -35,10 +31,10 @@ export function toBeInTheDocument(this: MatcherContext, element: DOMNode): Match
   };
 
   return {
-    pass,
+    pass: element !== null && isInDocument(element),
     message: () => {
       return [
-        this.utils.matcherHint(`${this.isNot ? ".not" : ""}.toBeInTheDocument`, "element", ""),
+        matcherHint(this, "toBeInTheDocument", ""),
         "",
         this.utils.RECEIVED_COLOR(this.isNot ? errorFound() : errorNotFound()),
       ].join("\n");
@@ -64,7 +60,7 @@ export function toBeInTheDOM(this: MatcherContext, element: DOMNode, container?:
     pass: container ? container.contains(element) : !!element,
     message: () => {
       return [
-        this.utils.matcherHint(`${this.isNot ? ".not" : ""}.toBeInTheDOM`, "element", ""),
+        matcherHint(this, "toBeInTheDOM", ""),
         "",
         "Received:",
         `  ${this.utils.printReceived(element ? element.cloneNode(false) : element)}`,
@@ -92,7 +88,7 @@ export function toBeEmptyDOMElement(this: MatcherContext, element: DOMNode): Mat
     pass: isEmptyElement(element),
     message: () => {
       return [
-        this.utils.matcherHint(`${this.isNot ? ".not" : ""}.toBeEmptyDOMElement`, "element", ""),
+        matcherHint(this, "toBeEmptyDOMElement", ""),
         "",
         "Received:",
         `  ${this.utils.printReceived(element.innerHTML)}`,
@@ -109,7 +105,7 @@ export function toBeEmpty(this: MatcherContext, element: DOMNode): MatcherResult
     pass: element.innerHTML === "",
     message: () => {
       return [
-        this.utils.matcherHint(`${this.isNot ? ".not" : ""}.toBeEmpty`, "element", ""),
+        matcherHint(this, "toBeEmpty", ""),
         "",
         "Received:",
         `  ${this.utils.printReceived(element.innerHTML)}`,
@@ -129,7 +125,7 @@ export function toContainElement(this: MatcherContext, container: DOMNode, eleme
     pass: container.contains(element),
     message: () => {
       return [
-        this.utils.matcherHint(`${this.isNot ? ".not" : ""}.toContainElement`, "element", "element"),
+        matcherHint(this, "toContainElement", "element"),
         "",
         // The trailing newline + 8 spaces come from upstream's template literal.
         this.utils.RECEIVED_COLOR(`${this.utils.stringify(container.cloneNode(false))} ${
@@ -158,7 +154,7 @@ export function toContainHTML(this: MatcherContext, container: DOMNode, htmlText
     pass: container.outerHTML.includes(getNormalizedHtml(container, htmlText)),
     message: () => {
       return [
-        this.utils.matcherHint(`${this.isNot ? ".not" : ""}.toContainHTML`, "element", ""),
+        matcherHint(this, "toContainHTML", ""),
         "Expected:",
         `  ${this.utils.EXPECTED_COLOR(htmlText)}`,
         "Received:",
@@ -175,7 +171,7 @@ export function toHaveFocus(this: MatcherContext, element: DOMNode): MatcherResu
     pass: element.ownerDocument.activeElement === element,
     message: () => {
       return [
-        this.utils.matcherHint(`${this.isNot ? ".not" : ""}.toHaveFocus`, "element", ""),
+        matcherHint(this, "toHaveFocus", ""),
         "",
         ...(this.isNot
           ? ["Received element is focused:", `  ${this.utils.printReceived(element)}`]
@@ -232,7 +228,7 @@ function checkToAppear(
     pass,
     message: () => {
       return [
-        context.utils.matcherHint(`${context.isNot ? ".not" : ""}.${methodName}`, "element", "secondElement"),
+        matcherHint(context, methodName, "secondElement"),
         "",
         `Received: ${makeDocumentPositionErrorString(documentPosition)}`,
       ].join("\n");

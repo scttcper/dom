@@ -376,8 +376,12 @@ function bounds(spans: readonly CollectedSpan[]): { start_timestamp: number; tim
   return { start_timestamp: start, timestamp: end };
 }
 
+function truncate(text: string, max: number): string {
+  return text.length > max ? `${text.slice(0, max - 1)}…` : text;
+}
+
 function tag(value: string): string {
-  return value.length > MAX_TAG ? `${value.slice(0, MAX_TAG - 1)}…` : value;
+  return truncate(value, MAX_TAG);
 }
 
 /**
@@ -396,12 +400,11 @@ function toException(
   const dump = attachments.length > 0 ? PAGE_DUMP.exec(text) : null;
   if (dump !== null)
     text = `${text.slice(0, dump.index)}\n\n(The page when the test failed is attached: ${attachments.join(", ")}.)`;
-  const message = text.length > MAX_MESSAGE ? `${text.slice(0, MAX_MESSAGE - 1)}…` : text;
   // Vitest's parsed frames come newest first, like V8 prints them; Sentry wants oldest first.
   const frames = error.frames !== undefined ? [...error.frames].reverse() : parseStack(error.stack);
   return {
     type: error.name || "Error",
-    value: message,
+    value: truncate(text, MAX_MESSAGE),
     mechanism: { type: "sentry-tests", handled: true },
     ...(frames.length > 0 ? { stacktrace: { frames: toSentryFrames(frames, root) } } : {}),
   };
@@ -424,7 +427,7 @@ function breadcrumbs(spans: readonly CollectedSpan[], output: readonly ConsoleEn
     ...output.map((c) => ({
       type: "default",
       category: "console",
-      message: c.message.length > MAX_CONSOLE_MESSAGE ? `${c.message.slice(0, MAX_CONSOLE_MESSAGE - 1)}…` : c.message,
+      message: truncate(c.message, MAX_CONSOLE_MESSAGE),
       timestamp: c.timestamp,
       level: c.stream === "stderr" ? "error" : "info",
     })),

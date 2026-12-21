@@ -37,6 +37,7 @@ import {
   serializeComponents,
   type PropNormCache,
 } from "./values.ts";
+import { toDOMString } from "../webidl-convert.ts";
 import { $block, $impl, $indexed, $observed, $owner, $parentRule, $readonly, $updating, $version } from "../keys.ts";
 
 /** Parent rule interface needed here (avoids importing cssom.ts). */
@@ -144,9 +145,10 @@ export class CSSStyleDeclaration {
    * Mutation records only need the old value. Except on custom elements, defer
    * serialization of the new value by marking F_STYLE_DIRTY and bumping the document
    * version. Attribute lookups call `syncStyleAttribute` before reading the value.
-   * Code reading `NodeImpl.attrs` directly must do the same (see AttrRecord). React writes a `style` prop one property at a time and almost nothing reads the
-   * attribute back: `react/styled-form-rerender` 3.6 → 2.5 ms, `dom/inline-style-mount` 0.76 →
-   * 0.58 ms (bench/README.md "Where real suites spend their time").
+   * Code reading `NodeImpl.attrs` directly must do the same (see AttrRecord). React writes a
+   * `style` prop one property at a time and almost nothing reads the attribute back:
+   * `react/styled-form-rerender` 3.6 → 2.5 ms, `dom/inline-style-mount` 0.76 → 0.58 ms
+   * (bench/README.md "Where real suites spend their time").
    *
    * Otherwise eager: appended declarations, as in React's one-property-at-a-time mount, are
    * serialized onto the previous text (DeclBlock.serialize()), and a value changed in place is
@@ -253,14 +255,14 @@ export class CSSStyleDeclaration {
     if (!isCustom) p = asciiLowercase(p);
     // WebIDL: `[LegacyNullToEmptyString] CSSOMString value` (undefined → "undefined", which is
     // then an invalid value and ignored) and `[LegacyNullToEmptyString] optional priority = ""`.
-    const v = typeof value === "string" ? value : value === null ? "" : idlString(value);
+    const v = nullToEmpty(value);
     if (v === "") {
       this.removeProperty(p);
       return;
     }
     let important = false;
     if (priority !== "" && priority !== null) {
-      const prio = typeof priority === "string" ? priority : idlString(priority);
+      const prio = toDOMString(priority);
       if (prio !== "") {
         if (asciiLowercase(prio) !== "important") return;
         important = true;
@@ -289,7 +291,7 @@ export class CSSStyleDeclaration {
    */
   _setDescriptor(name: string, value: unknown): void {
     this._checkWritable();
-    const text = typeof value === "string" ? value : value === null ? "" : idlString(value);
+    const text = nullToEmpty(value);
     const block = this[$block];
     if (text.trim() === "") {
       if (block.remove(name)) this._changed();
@@ -354,12 +356,12 @@ export class CSSStyleDeclaration {
     }
   }
 
-  /** Fast `_setNamed` for non-expanded-shorthand properties with closure-cached metadata and norm cache. */
+  /** Setter steps for a property that is not an expanded shorthand; the accessor's closure holds its metadata and norm cache. */
   _setLonghand(canonical: string, value: unknown, family: number, bit: number, norm: PropNormCache): void {
     // The attribute setter invokes setProperty (https://drafts.csswg.org/cssom/#dom-cssstyledeclaration-camel-cased-attribute),
     // whose step 1 throws on a computed declaration.
     if (this[$readonly]) this._checkWritable();
-    const v = typeof value === "string" ? value : value === null ? "" : idlString(value);
+    const v = nullToEmpty(value);
     if (v === "") {
       const oldValue = this._oldStyleValue();
       if (this[$block].removeOneKnown(canonical, family, bit)) this._changed(oldValue);
@@ -369,10 +371,10 @@ export class CSSStyleDeclaration {
     if (normalized !== null) writeNormalized(this, canonical, normalized, false, family, bit);
   }
 
-  /** Fast `_setNamed` for expanded shorthands with closure-cached longhands list and expansion memo. */
+  /** Setter steps for an expanded shorthand; the accessor's closure holds its longhands and expansion memo. */
   _setShorthand(canonical: string, value: unknown, longhands: string[], cache: ShorthandCache): void {
     if (this[$readonly]) this._checkWritable();
-    const v = typeof value === "string" ? value : value === null ? "" : idlString(value);
+    const v = nullToEmpty(value);
     if (v === "") {
       const oldValue = this._oldStyleValue();
       if (this[$block].remove(canonical)) this._changed(oldValue);
@@ -432,7 +434,7 @@ function installAccessors(): void {
           return this._getNamed(canonical);
         },
         set(this: CSSStyleDeclaration, value: unknown) {
-          this.setProperty(canonical, value === null ? "" : idlString(value));
+          this.setProperty(canonical, nullToEmpty(value));
         },
         enumerable: true,
         configurable: true,
@@ -484,8 +486,7 @@ export interface CSSStyleDeclaration {
   [index: number]: string;
 }
 
-/** WebIDL DOMString conversion (https://webidl.spec.whatwg.org/#js-DOMString): symbols throw. */
-function idlString(v: unknown): string {
-  if (typeof v === "symbol") throw new TypeError("Cannot convert a Symbol value to a string");
-  return String(v);
+/** `[LegacyNullToEmptyString] DOMString` conversion (https://webidl.spec.whatwg.org/#js-DOMString): symbols throw. */
+function nullToEmpty(value: unknown): string {
+  return value === null ? "" : toDOMString(value);
 }

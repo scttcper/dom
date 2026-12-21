@@ -7,14 +7,12 @@
 import { getComputedStyleOverride, type NodeImpl } from "@ctrl/dom/internal";
 import { roleSupportsProp, type GetComputedStyle } from "@ctrl/dom/aria";
 import {
-  implicitRole as ariaImplicitRole,
   tlRoleMatcher,
   computeAccessibleNameImpl,
   computeAccessibleDescriptionImpl,
   fastVisibleLeafNameImpl,
   directAriaLabelMayMatch,
   isInaccessibleImpl,
-  isSubtreeInaccessibleImpl,
   isInaccessibleWithStyle,
 } from "@ctrl/dom/aria/internal";
 
@@ -40,11 +38,6 @@ function nameOptions(computedStyleSupportsPseudoElements: boolean, gcs: GetCompu
 }
 
 export const aria = {
-  /** First implicit ARIA role (aria-query 5.3.0 `elementRoles` semantics), or null. */
-  implicitRole(el: NodeImpl): string | null {
-    const r = ariaImplicitRole(el);
-    return r === "" ? null : r;
-  },
   /** Testing Library's role filter (explicit first token / any token with queryFallbacks / implicit). */
   roleMatcher: tlRoleMatcher,
   /** `roles.get(role)?.props[prop] !== undefined` (aria-query 5.3.0). */
@@ -85,5 +78,4 @@ export const aria = {
    * user-replaced getComputedStyle; `memo` is the per-query subtree cache (or null).
    */
   isInaccessibleWithStyle,
-  isSubtreeInaccessible: isSubtreeInaccessibleImpl,
 };

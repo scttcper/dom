@@ -14,9 +14,11 @@
 
 import { createRequire } from "node:module";
 import {
+  $impl,
   COMMENT_NODE,
   DOCUMENT_FRAGMENT_NODE,
   ELEMENT_NODE,
+  SVG_NS,
   TEXT_NODE,
   serializeNode,
   syncStyleAttribute,
@@ -26,7 +28,6 @@ import { getUserCodeFrame } from "./get-user-code-frame.ts";
 import { getDocument } from "./helpers.ts";
 import { getConfig } from "./config.ts";
 import { matchesSelector } from "./selectors.ts";
-import { $impl, SVG_NS } from "@ctrl/dom/internal";
 import { ariaSnapshot, type AriaSnapshotOptions } from "./aria-snapshot.ts";
 import { envDebugFormat, type DebugFormat } from "./agent-debug.ts";
 
@@ -47,12 +48,12 @@ function loadPrettyFormat(feature: string): any {
   }
 }
 
+const PRETTY_FORMAT_EXPORT = "The prettyFormat export";
+
 /**
  * Upstream re-exports pretty-format's module namespace as `prettyFormat`. Same keys here; the
  * module loads (from the project) when one of them is first read.
  */
-const PRETTY_FORMAT_EXPORT = "The prettyFormat export";
-
 export const prettyFormat: {
   readonly format: (val: unknown, options?: any) => string;
   readonly default: (val: unknown, options?: any) => string;
@@ -411,7 +412,7 @@ function printForeignNode(
   return printElement(type, printedProps, printedChildren, config, indentation);
 }
 
-/** DOMElementFilter `test()` for a node of another DOM. */
+/** DOMElementFilter `test()`, reading only the public DOM API. */
 function foreignHandles(val: any): boolean {
   const name = val?.constructor?.name;
   if (!name && !isCustomElement(val)) return false;
@@ -482,26 +483,34 @@ function formatDOM(
   const allOptions = { printFunctionName: false, highlight: false, ...prettyFormatOptions };
   if (!Object.hasOwn(prettyFormatOptions, "highlight")) allOptions.highlight = shouldHighlight();
   const effectiveFilter = filterNode ?? filterCommentsAndDefaultIgnoreTagsTags;
-  const config = makePrintConfig(allOptions, filterNode === undefined ? null : filterNode);
+  const config = makePrintConfig(allOptions, filterNode ?? null);
   if (config === null) {
     return formatWithPrettyFormat(dom, effectiveFilter, allOptions, 'The "plugins" option of prettyDOM');
   }
   config.compact = compact;
-  const impl: NodeImpl | undefined = dom[$impl];
-  try {
-    return impl !== undefined ? printNode(impl, config, "", 0) : printForeignNode(dom, config, effectiveFilter, "", 0);
-  } catch (e) {
-    if (e !== DELEGATE) throw e;
-  }
-  return formatWithPrettyFormat(
-    dom,
-    effectiveFilter,
-    allOptions,
-    "Printing a node other than an element, text, comment or fragment",
+  return (
+    printOrDelegate(dom, config, effectiveFilter) ??
+    formatWithPrettyFormat(
+      dom,
+      effectiveFilter,
+      allOptions,
+      "Printing a node other than an element, text, comment or fragment",
+    )
   );
 }
 
-/** Upstream's exact formatting call (also the oracle for the fast printer's tests). */
+/** Print one of our nodes or another DOM's; null when only pretty-format itself can. */
+function printOrDelegate(dom: any, config: PrintConfig, filterNode: (node: any) => boolean): string | null {
+  const impl: NodeImpl | undefined = dom[$impl];
+  try {
+    return impl !== undefined ? printNode(impl, config, "", 0) : printForeignNode(dom, config, filterNode, "", 0);
+  } catch (e) {
+    if (e === DELEGATE) return null;
+    throw e;
+  }
+}
+
+/** Upstream's exact formatting call (the fast printer's tests compare against it). */
 export function formatWithPrettyFormat(
   dom: any,
   filterNode: (node: any) => boolean,
@@ -515,23 +524,14 @@ export function formatWithPrettyFormat(
   });
 }
 
-/** The printer alone, for our nodes or another DOM's (null when it would delegate); for tests. */
+/** The printer alone (null when it would delegate); for tests. */
 export function formatWithFastPrinter(
   dom: any,
   filterNode: ((node: any) => boolean) | undefined,
   options: Record<string, any>,
 ): string | null {
   const config = makePrintConfig(options, filterNode ?? null);
-  if (config === null) return null;
-  const impl: NodeImpl | undefined = dom[$impl];
-  try {
-    return impl !== undefined
-      ? printNode(impl, config, "", 0)
-      : printForeignNode(dom, config, filterNode ?? filterCommentsAndDefaultIgnoreTagsTags, "", 0);
-  } catch (e) {
-    if (e === DELEGATE) return null;
-    throw e;
-  }
+  return config && printOrDelegate(dom, config, filterNode ?? filterCommentsAndDefaultIgnoreTagsTags);
 }
 
 export { filterCommentsAndDefaultIgnoreTagsTags };
@@ -614,7 +614,7 @@ export const logDOM = (...args: [any?, any?, any?]): void => {
   }
 };
 
-// --- the upstream DOMElementFilter plugin, verbatim, for pretty-format itself (plugins option, tests) ---
+// --- the upstream DOMElementFilter plugin, for pretty-format itself (plugins option, tests) ---
 
 function createDOMElementFilter(filterNode: (node: any) => boolean): any {
   const printPropsPF = (
@@ -660,18 +660,8 @@ function createDOMElementFilter(filterNode: (node: any) => boolean): any {
         return config.spacingOuter + indentation + printedChild;
       })
       .join("");
-  const testNode = (val: any) => {
-    const constructorName = val.constructor.name;
-    const { nodeType } = val;
-    return (
-      (nodeType === ELEMENT_NODE && (ELEMENT_REGEXP.test(constructorName) || isCustomElement(val))) ||
-      (nodeType === TEXT_NODE && constructorName === "Text") ||
-      (nodeType === COMMENT_NODE && constructorName === "Comment") ||
-      (nodeType === DOCUMENT_FRAGMENT_NODE && constructorName === "DocumentFragment")
-    );
-  };
   return {
-    test: (val: any) => (val?.constructor?.name || isCustomElement(val)) && testNode(val),
+    test: foreignHandles,
     serialize: (node: any, config: any, indentation: string, depth: number, refs: any, printer: any) => {
       if (node.nodeType === TEXT_NODE) return printText(node.data, config);
       if (node.nodeType === COMMENT_NODE) return printComment(node.data, config);

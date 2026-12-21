@@ -10,6 +10,7 @@ import {
   F_SHADOW_ROOT,
 } from "./constants.ts";
 import { $impl, $shadowRoot } from "../keys.ts";
+import type { Element } from "./Element.ts";
 import type { NodeImpl } from "./NodeImpl.ts";
 
 // Allocation-free tree-order (preorder) iteration helpers over NodeImpl.
@@ -139,24 +140,18 @@ export function shadowHostImpl(sr: NodeImpl): NodeImpl | null {
 /** Attached shadow root impl of an Element impl, or null. */
 export function shadowRootImpl(el: NodeImpl): NodeImpl | null {
   if ((el.flags & F_HAS_SHADOW) === 0) return null;
-  const sr = (el.node as unknown as { [$shadowRoot]?: { [$impl]: NodeImpl } | null })[$shadowRoot];
-  return sr == null ? null : sr[$impl];
+  return (el.node as Element)[$shadowRoot]![$impl];
 }
 
 /** Parent in tree, or host when `n` is a ShadowRoot (the shadow-including parent). */
 export function parentOrHost(n: NodeImpl): NodeImpl | null {
-  if (n.parent !== null) return n.parent;
-  return shadowHostImpl(n);
+  return n.parent ?? shadowHostImpl(n);
 }
 
 /** https://dom.spec.whatwg.org/#concept-shadow-including-root */
 export function shadowIncludingRoot(n: NodeImpl): NodeImpl {
   let root = treeRoot(n);
-  while ((root.flags & F_SHADOW_ROOT) !== 0) {
-    const host = shadowHostImpl(root);
-    if (host === null) break;
-    root = treeRoot(host);
-  }
+  while ((root.flags & F_SHADOW_ROOT) !== 0) root = treeRoot(root.fragmentHost!);
   return root;
 }
 

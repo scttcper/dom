@@ -5,6 +5,13 @@ import {type keyboardKey} from '../system/keyboard.ts'
 import {readNextDescriptor} from '../utils/index.ts'
 import {defaultKeyMap} from './keyMap.ts'
 
+export interface KeyboardAction {
+  keyDef: keyboardKey
+  releasePrevious: boolean
+  releaseSelf: boolean
+  repeat: number
+}
+
 // O(1) lookup tables for the default keyboard map (used by 99.9% of calls); custom maps still
 // use linear search so mutations to a caller-supplied array are always observed.
 interface KeyIndex {
@@ -43,12 +50,7 @@ function getDefaultKeyIndex(): KeyIndex {
  * You can then release the key per `{key>3/}` or keep it pressed and continue with the next key.
  */
 export function parseKeyDef(keyboardMap: keyboardKey[], text: string) {
-  const defs: Array<{
-    keyDef: keyboardKey
-    releasePrevious: boolean
-    releaseSelf: boolean
-    repeat: number
-  }> = []
+  const defs: KeyboardAction[] = []
 
   let offset = 0
   do {

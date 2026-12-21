@@ -3,42 +3,64 @@
 //
 // Everything here works on NodeImpl (see nodes/NodeImpl.ts). Prefer these over the public DOM
 // API in hot paths: they are monomorphic and allocation-free.
+//
+// Export a name only once a sibling package or a test reads it: every export stays in the bundle
+// and its bridge, and hides unused code from knip.
 
 import "./index.ts";
 
-export * from "./nodes/constants.ts";
-export { hasAsciiWhitespace, isAsciiWhitespace } from "./ascii.ts";
+export {
+  ELEMENT_NODE,
+  TEXT_NODE,
+  CDATA_SECTION_NODE,
+  COMMENT_NODE,
+  DOCUMENT_NODE,
+  DOCUMENT_FRAGMENT_NODE,
+  DOCUMENT_POSITION_DISCONNECTED,
+  DOCUMENT_POSITION_PRECEDING,
+  DOCUMENT_POSITION_FOLLOWING,
+  DOCUMENT_POSITION_CONTAINS,
+  DOCUMENT_POSITION_CONTAINED_BY,
+  DOCUMENT_POSITION_IMPLEMENTATION_SPECIFIC,
+  HTML_NS,
+  SVG_NS,
+  F_CONNECTED,
+  F_HTML,
+  F_ARIA_ATTRS,
+  F_DATA_ATTRS,
+  F_TABINDEX_ATTR,
+  F_CONTENTEDITABLE_ATTR,
+  F_INERT_ATTR,
+  F_ROLE_ATTR,
+  F_HIDDEN_OR_POPOVER,
+} from "./nodes/constants.ts";
+export { hasAsciiWhitespace } from "./ascii.ts";
 export { NodeImpl, AttrRecord } from "./nodes/NodeImpl.ts";
 import type { NodeImpl as NodeImplType } from "./nodes/NodeImpl.ts";
 export { NodeCache, nodeCache, Q_CHAIN_CHECKED, Q_CHAIN_HIDDEN } from "./nodes/cache.ts";
-export { derivedCache, peekDerivedCache } from "./nodes/derived.ts";
+export { derivedCache } from "./nodes/derived.ts";
 export { T, TAG_COUNT, tagId, tagName, valuesByTag } from "./nodes/tags.ts";
 export {
   nextInTree,
   nextSkippingChildren,
-  previousInTree,
   nextElementInTree,
   elementByIdInRoot,
   indexIds,
   firstElementChild,
   lastElementChild,
   nextElementSibling,
-  previousElementSibling,
   treeRoot,
   isInclusiveAncestor,
   indexOf,
-  childAt,
 } from "./nodes/traverse.ts";
 export {
   attr,
   ariaAttr,
   prefixFlag,
-  hasAttr,
   getAttribute,
   setAttribute,
   removeAttribute,
   asciiLowercase,
-  splitOnAsciiWhitespace,
   syncStyleAttribute,
 } from "./nodes/attributes.ts";
 import { classTokens as sharedClassTokens } from "./nodes/attributes.ts";
@@ -48,24 +70,17 @@ export function classTokens(el: NodeImplType): string[] {
 }
 export { matches, closest, querySelector, querySelectorAll, indexedDescendantById } from "./selectors/index.ts";
 export { serializeIdentifier } from "./selectors/serialize.ts";
-export { serializeChildren, serializeNode } from "./serializer/index.ts";
-export { parseFragment } from "./parser/index.ts";
+export { serializeNode } from "./serializer/index.ts";
 export { suppressActivation } from "./events/Event.ts";
 
 // --- window area ---
 export { windowHooks, type WindowHooks, type MediaFeatureEnvironment } from "./window/hooks.ts";
 export { createFileList } from "./window/FileList.ts";
 export { mediaEnvironment } from "./window/media.ts";
-export { windowInterfaces } from "./window/Window.ts";
 export { captureInterfaceBaseline, guardInterfaceDefinitions, restoreInterfaces } from "./window/isolation.ts";
 export {
   COMPAT,
-  COMPAT_PROFILES,
-  DEFAULT_COMPAT,
-  compatExposes,
   deferredCompatMembers,
-  hiddenGlobals,
-  resolveCompat,
   type CompatEntry,
   type CompatOption,
   type CompatProfile,
@@ -75,7 +90,6 @@ export {
   VirtualClock,
   VirtualTimeout,
   installClock,
-  clockNow,
   clockStats,
   realNow,
   loopTurn,
@@ -90,19 +104,16 @@ export {
   skipIdleTime,
   skipZeroDelayWait,
   virtualDate,
-  virtualPerformance,
   type InstalledClock,
   type VirtualClockOptions,
 } from "./window/clock.ts";
 export {
   FAILURE_CHANNEL,
-  SPAN_CHANNEL,
   describeCall,
   describeNode,
   quote,
   setFailureSnapshot,
   setNodeDescriber,
-  spanChannel,
   subscribeTestFailures,
   tracePromise,
   traceSync,
@@ -111,9 +122,9 @@ export {
 } from "./trace.ts";
 
 // --- events area ---
-export { dispatch, getCurrentEvent, retarget, nodeGetTheParent, setAssignedSlotLookup } from "./events/dispatch.ts";
-export { fireAnEvent, dispatchTrusted, fireSyntheticPointerEvent } from "./events/fire.ts";
-export { Event as NativeEvent, setTrusted, EventState } from "./events/Event.ts";
+export { dispatch } from "./events/dispatch.ts";
+export { fireAnEvent, dispatchTrusted } from "./events/fire.ts";
+export { Event as NativeEvent, setTrusted } from "./events/Event.ts";
 export {
   FocusEvent as NativeFocusEvent,
   ClipboardEvent as NativeClipboardEvent,
@@ -126,108 +137,45 @@ export {
   createFastKeyboardEvent,
   createFastInputEvent,
 } from "./events/UIEvents.ts";
-export { reportException, setUncaughtExceptionHandler, type UncaughtExceptionHandler } from "./events/report.ts";
+export { setUncaughtExceptionHandler, type UncaughtExceptionHandler } from "./events/report.ts";
 export {
   setNotImplementedHandler,
   type NotImplementedError,
   type NotImplementedHandler,
 } from "./window/not-implemented.ts";
 export { createEvent } from "./events/createEvent.ts";
-export {
-  installEventHandlers,
-  getEventHandler,
-  setEventHandler,
-  GLOBAL_EVENT_HANDLER_EVENTS,
-  WINDOW_EVENT_HANDLER_EVENTS,
-  type EventHandlersKind,
-} from "./events/handlers.ts";
-export { hasListeners, listenerCount, removeAllEventListeners, reusableElement } from "./events/listeners.ts";
+export { listenerCount, reusableElement } from "./events/listeners.ts";
 export { registerTestHooks, resetWindowBetweenFiles, testHooks, type TestLibraryHooks } from "./window/file-reset.ts";
 export type { ActivationTarget } from "./events/activation.ts";
 
 // --- dom-core ---
-export { NodeList } from "./collections/NodeList.ts";
-export {
-  HTMLCollection,
-  withNamedProperties,
-  ensureCollectionIndexGetters,
-  type ElementFilter,
-} from "./collections/HTMLCollection.ts";
-export { indexGetterTable, ensureIndexGetters, type IndexGetterTable } from "./collections/indexed.ts";
-export { notifyMutationObservers } from "./observers/queue.ts";
-export { compareBoundaryPoints, nodeLength } from "./traversal/Range.ts";
+
+export { type ElementFilter } from "./collections/HTMLCollection.ts";
+export { type IndexGetterTable } from "./collections/indexed.ts";
+
 export { liveRangeCount, retireLiveRange } from "./traversal/live.ts";
-export {
-  findSlot,
-  assignedNodes,
-  assignedElements,
-  assignManually,
-  findFlattenedSlottables,
-  assignedSlot,
-} from "./nodes/slots.ts";
-export {
-  attachShadowRoot,
-  getElementsByTagName,
-  getElementsByTagNameNS,
-  getElementsByClassName,
-} from "./nodes/Element.ts";
-export { attrNode } from "./nodes/attr-nodes.ts";
-export { replaceData, splitText } from "./nodes/character-data.ts";
-export { inspectNode } from "./nodes/inspect.ts";
-export {
-  validateAndExtract,
-  isValidElementLocalName,
-  isValidNamespacePrefix,
-  isValidDoctypeName,
-} from "./nodes/names.ts";
+export { assignedNodes, assignedSlot } from "./nodes/slots.ts";
+export { getElementsByTagName, getElementsByTagNameNS, getElementsByClassName } from "./nodes/Element.ts";
+
+export { splitText } from "./nodes/character-data.ts";
 
 // --- forms area (html/forms) ---
-export {
-  inputType,
-  inputTypeFromAttr,
-  INPUT_TYPE_NAMES,
-  valueMode,
-  supportsSelectionType,
-  isTextualType,
-  isNumericType,
-} from "./html/forms/input-type.ts";
+export { inputType, INPUT_TYPE_NAMES } from "./html/forms/input-type.ts";
 export {
   isDisabled,
   isEnabled,
-  isMutable,
-  isReadOnly,
-  isReadWrite,
-  hasReadonlyAttribute,
   isRequired,
-  isOptional,
   isValid,
   isInvalid,
-  isInRange,
-  isOutOfRange,
   isChecked,
-  isIndeterminate,
-  isDefault,
-  isPlaceholderShown,
-  isAutofilled,
-  isTextControl,
   controlValue,
   inputChecked,
   inputIndeterminate,
   optionSelected,
 } from "./html/forms/state.ts";
-export {
-  formOwner,
-  labeledControl,
-  labelMapForTree,
-  labelsFor,
-  isLabelable,
-  isListed,
-  isSubmittable,
-  isResettable,
-  isActuallyDisabled,
-} from "./html/forms/form-associated.ts";
+export { labelMapForTree, labelsFor, isLabelable } from "./html/forms/form-associated.ts";
 export { listOfOptions } from "./html/forms/collections.ts";
-export { implicitSubmission, constructEntryList, defaultButton, isSubmitButton } from "./html/forms/form-submission.ts";
+export { implicitSubmission } from "./html/forms/form-submission.ts";
 export {
   getUIValue,
   setUIValue,
@@ -239,11 +187,24 @@ export {
 
 // --- css area (fast style queries; see src/css/internal.ts) ---
 export * from "./css/internal.ts";
-export { isFACE, faceState } from "./html/forms/face.ts";
 
 // --- html-dom area (ARIA element reflection: explicitly set aria-labelledby/... references) ---
-export { attrAssociatedElement, attrAssociatedElements, hasExplicitAttrElements } from "./html/aria-reflection.ts";
-export * from "./keys.ts";
+
+export {
+  $block,
+  $cookies,
+  $css,
+  $tableCollapseTagSeen,
+  $disabledFieldsetSeen,
+  $impl,
+  $kind,
+  $listeners,
+  $name,
+  $ranges,
+  $styleVersion,
+  $version,
+  $window,
+} from "./keys.ts";
 
 // --- user-replaced window.getComputedStyle ---
 //
@@ -313,10 +274,8 @@ export {
   M_CAPS_LOCK,
   M_FN,
   M_FN_LOCK,
-  M_HYPER,
   M_NUM_LOCK,
   M_SCROLL_LOCK,
-  M_SUPER,
   M_SYMBOL,
   M_SYMBOL_LOCK,
 } from "./events/UIEvents.ts";

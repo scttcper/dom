@@ -7,11 +7,11 @@
 // Each window gets its own shed unless created with `shareStorageWith`, so tests stay
 // isolated; windows sharing a shed see each other's localStorage and receive `storage` events.
 
-import { eventInterface } from "./interfaces.ts";
+import { StorageEvent } from "../events/events.ts";
 import type { Window } from "./Window.ts";
-import { windowOrigin } from "./origin.ts";
+import { topWindow, windowOrigin } from "./origin.ts";
 import { argumentsRequired } from "../webidl-runtime.ts";
-import { $closed, $parentWindow, $url } from "../keys.ts";
+import { $closed, $url } from "../keys.ts";
 
 /** https://storage.spec.whatwg.org/#storage-shed */
 export class StorageShed {
@@ -226,13 +226,6 @@ export class Storage {
   }
 }
 
-/** https://html.spec.whatwg.org/#navigable-top-level-traversable (of a window's browsing context) */
-function topWindow(window: Window): Window {
-  let w = window;
-  while (w[$parentWindow] !== null) w = w[$parentWindow];
-  return w;
-}
-
 /**
  * https://html.spec.whatwg.org/#concept-storage-broadcast
  *
@@ -255,20 +248,23 @@ function broadcast(s: StorageState, key: string | null, oldValue: string | null,
     if (top !== null && topWindow(other) !== top) continue;
     const local = s.type === "local";
     other._task(() => {
-      const StorageEvent = eventInterface("StorageEvent");
       const storageArea = local ? other.localStorage : other.sessionStorage;
-      other.dispatchEvent(new StorageEvent("storage", { key, oldValue, newValue, url, storageArea }) as never);
+      other.dispatchEvent(new StorageEvent("storage", { key, oldValue, newValue, url, storageArea }));
     }, 0);
   }
 }
 
+/** The storage area of `window`'s origin in `areas`. */
+function areaFor(areas: Map<string, StorageArea>, window: Window): StorageArea {
+  const origin = windowOrigin(window);
+  let area = areas.get(origin);
+  if (area === undefined) areas.set(origin, (area = new StorageArea()));
+  return area;
+}
+
 /** @internal Create a window's localStorage (area shared per origin within the shed). */
 export function createLocalStorage(window: Window): Storage {
-  const shed = window._storageShed;
-  const origin = windowOrigin(window);
-  let area = shed.areas.get(origin);
-  if (area === undefined) shed.areas.set(origin, (area = new StorageArea()));
-  return new Storage(kConstruct, window, "local", area);
+  return new Storage(kConstruct, window, "local", areaFor(window._storageShed.areas, window));
 }
 
 /** top-level window → origin → session storage area (https://html.spec.whatwg.org/#session-storage-holder) */
@@ -279,8 +275,5 @@ export function createSessionStorage(window: Window): Storage {
   const top = topWindow(window);
   let byOrigin = sessionAreas.get(top);
   if (byOrigin === undefined) sessionAreas.set(top, (byOrigin = new Map()));
-  const origin = windowOrigin(window);
-  let area = byOrigin.get(origin);
-  if (area === undefined) byOrigin.set(origin, (area = new StorageArea()));
-  return new Storage(kConstruct, window, "session", area);
+  return new Storage(kConstruct, window, "session", areaFor(byOrigin, window));
 }

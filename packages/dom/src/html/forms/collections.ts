@@ -16,7 +16,8 @@ import { HTMLCollection, withNamedProperties } from "../../collections/HTMLColle
 import { ensureIndexGetters } from "../../collections/indexed.ts";
 import { NodeList, nodeListIndices } from "../../collections/NodeList.ts";
 import { T } from "../../nodes/tags.ts";
-import { firstElementChild, nextElementInTree } from "../../nodes/traverse.ts";
+import { firstElementChild, isInclusiveAncestor, nextElementInTree } from "../../nodes/traverse.ts";
+import { setToStringTag } from "../../webidl-runtime.ts";
 import { attr, flushBlankedName } from "../../nodes/attributes.ts";
 import type { HTMLSelectElement } from "./HTMLSelectElement.ts";
 import type { HTMLFormElement } from "./HTMLFormElement.ts";
@@ -29,7 +30,6 @@ import {
   $treeVersion,
   $controlNamesVersion,
   $el,
-  $form,
   $impl,
   $labels,
   $name,
@@ -43,15 +43,18 @@ import {
  * snapshot plus Proxy-free prototype index getters (collections/indexed.ts).
  */
 abstract class ComputedNodeList extends NodeList {
-  constructor() {
+  declare [$el]: NodeImpl;
+
+  /** @internal `el`: the node the members are computed from. */
+  constructor(el: NodeImpl) {
     super(null);
+    Object.defineProperty(this, $el, { value: el });
   }
 
   abstract _compute(): Node[];
-  abstract _root(): NodeImpl;
 
   _snapshot(): Node[] {
-    const doc = this._root().doc;
+    const doc = this[$el].doc;
     const cached = cachedSnapshot<Node>(doc, this, doc[$version]);
     if (cached !== undefined) return cached;
     const items = this._compute();
@@ -75,18 +78,6 @@ const nodeListIndex = nodeListIndices(ComputedNodeList.prototype);
 
 /** Live NodeList of the label elements associated with a labelable element. */
 export class LabelsNodeList extends ComputedNodeList {
-  declare [$el]: NodeImpl;
-
-  /** @internal */
-  constructor(el: NodeImpl) {
-    super();
-    Object.defineProperty(this, $el, { value: el });
-  }
-
-  _root(): NodeImpl {
-    return this[$el];
-  }
-
   _compute(): Node[] {
     const impls = labelsFor(this[$el]);
     const items: Node[] = new Array(impls.length);
@@ -110,18 +101,12 @@ export const labelsMember = {
  * document, in tree order, whose `name` attribute value is `name`.
  */
 export class NameNodeList extends ComputedNodeList {
-  declare [$el]: NodeImpl;
   declare [$name]: string;
 
   /** @internal */
   constructor(doc: NodeImpl, name: string) {
-    super();
-    Object.defineProperty(this, $el, { value: doc });
+    super(doc);
     Object.defineProperty(this, $name, { value: name });
-  }
-
-  _root(): NodeImpl {
-    return this[$el];
   }
 
   _compute(): Node[] {
@@ -249,22 +234,16 @@ export function namedImage(form: NodeImpl, name: string): NodeImpl | RadioNodeLi
 
 /** https://html.spec.whatwg.org/#radionodelist — live list of a form's controls with a given name/id. */
 export class RadioNodeList extends ComputedNodeList {
-  declare [$form]: NodeImpl;
   declare [$name]: string;
 
   /** @internal */
   constructor(form: NodeImpl, name: string) {
-    super();
-    Object.defineProperty(this, $form, { value: form });
+    super(form);
     Object.defineProperty(this, $name, { value: name });
   }
 
-  _root(): NodeImpl {
-    return this[$form];
-  }
-
   _compute(): Node[] {
-    const form = this[$form];
+    const form = this[$el];
     const name = this[$name];
     const items: Node[] = [];
     if (imagesOnly.has(this)) {
@@ -310,7 +289,7 @@ export class RadioNodeList extends ComputedNodeList {
     }
   }
 }
-Object.defineProperty(RadioNodeList.prototype, Symbol.toStringTag, { value: "RadioNodeList", configurable: true });
+setToStringTag(RadioNodeList);
 
 // --- HTMLFormControlsCollection -------------------------------------------------------------
 
@@ -322,7 +301,7 @@ export class HTMLFormControlsCollection extends HTMLCollection {
   }
 
   override _collect(out: Element[]): void {
-    const controls = (this._s.root.node as HTMLFormElement)._controls();
+    const controls = (this[$coll].root.node as HTMLFormElement)._controls();
     for (let i = 0; i < controls.length; i++) out.push(controls[i].node as Element);
   }
 
@@ -330,16 +309,13 @@ export class HTMLFormControlsCollection extends HTMLCollection {
   override namedItem(name: string): Element | null {
     const n = String(name);
     if (n === "") return null;
-    const form = this._s.root;
+    const form = this[$coll].root;
     const controls = (form.node as HTMLFormElement)._controls();
     const match = namedControl(form, controls, n);
     return match instanceof RadioNodeList ? (match as unknown as Element) : ((match?.node as Element) ?? null);
   }
 }
-Object.defineProperty(HTMLFormControlsCollection.prototype, Symbol.toStringTag, {
-  value: "HTMLFormControlsCollection",
-  configurable: true,
-});
+setToStringTag(HTMLFormControlsCollection);
 
 /** form.elements: the collection with WebIDL named properties (`form.elements.username`). */
 export function createFormControlsCollection(form: NodeImpl): HTMLFormControlsCollection {
@@ -365,18 +341,15 @@ export function scanOptions<T>(
   let optgroupDepth = 0; // number of optgroup ancestors of `node` inside the select
   // Step 3.
   while (node !== null) {
+    const tag = node.tag;
     let descend = false;
-    if (node.type === 1) {
-      const html = node.ns === HTML_NS;
-      const tag = html ? node.tag : 0;
-      if (tag === T.option) {
-        const result = visit(node, index++);
-        if (result !== undefined) return result;
-      } else if (tag === T.optgroup) descend = optgroupDepth === 0;
-      else descend = tag !== T.select && tag !== T.hr && tag !== T.datalist;
-    }
+    if (tag === T.option) {
+      const result = visit(node, index++);
+      if (result !== undefined) return result;
+    } else if (tag === T.optgroup) descend = optgroupDepth === 0;
+    else descend = tag !== T.select && tag !== T.hr && tag !== T.datalist;
     if (descend && node.first !== null) {
-      if (node.ns === HTML_NS && node.tag === T.optgroup) optgroupDepth++;
+      if (tag === T.optgroup) optgroupDepth++;
       node = node.first;
       continue;
     }
@@ -384,7 +357,7 @@ export function scanOptions<T>(
     while (node !== null && node.next === null) {
       node = node.parent;
       if (node === select || node === null) return;
-      if (node.ns === HTML_NS && node.tag === T.optgroup) optgroupDepth--;
+      if (node.tag === T.optgroup) optgroupDepth--;
     }
     if (node === null) return;
     node = node.next;
@@ -400,7 +373,7 @@ export function mayChangeOptions(changed: NodeImpl | null): boolean {
   if (changed === null) return true;
   if (changed.type !== 1) return false;
   for (let n: NodeImpl | null = changed; n !== null; n = nextElementInTree(n, changed)) {
-    if (n.tag === T.option && n.ns === HTML_NS) return true;
+    if (n.tag === T.option) return true;
   }
   return false;
 }
@@ -419,6 +392,14 @@ export function cachedOptions(select: NodeImpl): Element[] | undefined {
   return options === null ? undefined : cachedSnapshot<Element>(select.doc, options[$coll], select.doc[$treeVersion]);
 }
 
+/** Append `n` blank options to `select` in one insertion. */
+function appendBlankOptions(select: NodeImpl, n: number): void {
+  const doc = select.doc;
+  const frag = doc.createDocumentFragment();
+  for (let i = 0; i < n; i++) frag.appendChild(doc.createElement("option"));
+  select.node.appendChild(frag);
+}
+
 /** https://html.spec.whatwg.org/#htmloptionscollection */
 export class HTMLOptionsCollection extends HTMLCollection {
   /** @internal */
@@ -428,7 +409,7 @@ export class HTMLOptionsCollection extends HTMLCollection {
   }
 
   override _collect(out: Element[]): void {
-    scanOptions(this._s.root, (option) => {
+    scanOptions(this[$coll].root, (option) => {
       out.push(option.node as Element);
     });
     ensureOptionIndexAccessors(out.length + 1);
@@ -436,7 +417,7 @@ export class HTMLOptionsCollection extends HTMLCollection {
 
   /** https://html.spec.whatwg.org/#dom-htmloptionscollection-setter */
   _setIndex(index: number, value: Element | null): void {
-    const select = this._s.root.node as Element;
+    const select = this[$coll].root;
     const items = this._snapshot();
     if (value === null || value === undefined) {
       if (index < items.length) items[index].remove();
@@ -447,15 +428,9 @@ export class HTMLOptionsCollection extends HTMLCollection {
         "Failed to set an indexed property on 'HTMLOptionsCollection': parameter 2 is not of type 'HTMLOptionElement'.",
       );
     }
-    const length = items.length;
-    const n = index - length;
-    if (n > 0) {
-      const doc = this._s.root.doc;
-      const frag = doc.createDocumentFragment();
-      for (let i = 0; i < n; i++) frag.appendChild(doc.createElement("option"));
-      select.appendChild(frag);
-    }
-    if (n >= 0) select.appendChild(value);
+    const n = index - items.length;
+    if (n > 0) appendBlankOptions(select, n);
+    if (n >= 0) select.node.appendChild(value);
     else {
       const old = items[index];
       (old.parentNode as Element).replaceChild(value, old);
@@ -469,16 +444,11 @@ export class HTMLOptionsCollection extends HTMLCollection {
   /** https://html.spec.whatwg.org/#dom-htmloptionscollection-length */
   override set length(value: number) {
     const n = Number(value) >>> 0;
-    const select = this._s.root.node as Element;
     const items = this._snapshot();
     const current = items.length;
     if (n > current) {
       // Step 2.1: a value greater than 100,000 does nothing.
-      if (n > 100000) return;
-      const doc = this._s.root.doc;
-      const frag = doc.createDocumentFragment();
-      for (let i = current; i < n; i++) frag.appendChild(doc.createElement("option"));
-      select.appendChild(frag);
+      if (n <= 100000) appendBlankOptions(this[$coll].root, n - current);
     } else if (n < current) {
       const remove = items.slice(n);
       for (let i = 0; i < remove.length; i++) remove[i].remove();
@@ -487,44 +457,29 @@ export class HTMLOptionsCollection extends HTMLCollection {
 
   /** https://html.spec.whatwg.org/#dom-htmloptionscollection-add */
   add(element: Element, before: Element | number | null = null): void {
-    const parent = this._s.root.node as Element;
-    if (element === null || typeof element !== "object" || !($impl in element)) {
-      throw new TypeError(
-        "Failed to execute 'add' on 'HTMLOptionsCollection': parameter 1 is not of type 'HTMLOptionElement or HTMLOptGroupElement'.",
-      );
-    }
-    const tag = element[$impl].tag;
+    const select = this[$coll].root;
+    const tag = (element as Element | null)?.[$impl]?.tag;
     if (tag !== T.option && tag !== T.optgroup) {
       throw new TypeError(
         "Failed to execute 'add' on 'HTMLOptionsCollection': parameter 1 is not of type 'HTMLOptionElement or HTMLOptGroupElement'.",
       );
     }
     // Step 1: element is an ancestor of the select → HierarchyRequestError.
-    for (let p: NodeImpl | null = this._s.root; p !== null; p = p.parent) {
-      if (p === element[$impl])
-        throw new DOMException("The new element is an ancestor of the select element.", "HierarchyRequestError");
-    }
+    if (isInclusiveAncestor(element[$impl], select))
+      throw new DOMException("The new element is an ancestor of the select element.", "HierarchyRequestError");
     let reference: Element | null = null;
     if (typeof before === "number") reference = this._snapshot()[before] ?? null;
     else if (before !== null && before !== undefined) {
       reference = before;
       // Step 2: before is an element that is not a descendant of the select → NotFoundError.
-      let inside = false;
-      for (let p = before[$impl].parent; p !== null; p = p.parent) {
-        if (p === this._s.root) {
-          inside = true;
-          break;
-        }
-      }
-      if (!inside)
+      if (before[$impl] === select || !isInclusiveAncestor(select, before[$impl]))
         throw new DOMException(
           "The node before which the new node is to be inserted is not in this select.",
           "NotFoundError",
         );
     }
     if (element === reference) return;
-    const insertParent = reference === null ? parent : (reference.parentNode as Element);
-    insertParent.insertBefore(element, reference);
+    (reference === null ? select.node : reference.parentNode!).insertBefore(element, reference);
   }
 
   /** https://html.spec.whatwg.org/#dom-htmloptionscollection-remove */
@@ -537,11 +492,11 @@ export class HTMLOptionsCollection extends HTMLCollection {
 
   /** https://html.spec.whatwg.org/#dom-htmloptionscollection-selectedindex */
   get selectedIndex(): number {
-    return (this._s.root.node as unknown as { selectedIndex: number }).selectedIndex;
+    return (this[$coll].root.node as unknown as { selectedIndex: number }).selectedIndex;
   }
 
   set selectedIndex(value: number) {
-    (this._s.root.node as unknown as { selectedIndex: number }).selectedIndex = value;
+    (this[$coll].root.node as unknown as { selectedIndex: number }).selectedIndex = value;
   }
 }
 

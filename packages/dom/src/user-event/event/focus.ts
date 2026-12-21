@@ -46,9 +46,9 @@ export function focusElement(element: Element) {
   if ((target ?? body) === activeElement) {
     return
   } else if (target) {
-    wrapEvent(() => target.focus(), element)
+    wrapEvent(() => target.focus())
   } else {
-    wrapEvent(() => (activeElement as HTMLElement | null)?.blur(), element)
+    wrapEvent(() => (activeElement as HTMLElement | null)?.blur())
   }
 
   updateSelectionOnFocus(target ?? body)
@@ -60,5 +60,5 @@ export function blurElement(element: Element) {
   const wasActive = getActiveElement(element.ownerDocument) === element
   if (!wasActive) return
 
-  wrapEvent(() => element.blur(), element)
+  wrapEvent(() => element.blur())
 }

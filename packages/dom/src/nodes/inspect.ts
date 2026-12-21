@@ -1,7 +1,7 @@
 // `util.inspect` / `console.log` output for nodes.
 // https://nodejs.org/api/util.html#utilinspectcustom
 //
-// OWNER: dom-core. Prints one short line per node (never the `_impl` graph, which is huge and
+// Prints one short line per node (never the `NodeImpl` graph, which is huge and
 // circular): `HTMLDivElement <div id="app" class="x">`, `#text "hello"`, `#document`, ...
 
 import {
@@ -18,7 +18,7 @@ import {
   TEXT_NODE,
 } from "./constants.ts";
 import { syncStyleAttribute } from "./attributes.ts";
-import type { NodeImpl } from "./NodeImpl.ts";
+import { qualifiedName, type NodeImpl } from "./NodeImpl.ts";
 
 const MAX_TEXT = 60;
 const MAX_ATTR = 40;
@@ -36,8 +36,7 @@ function ctorName(impl: NodeImpl): string {
 export function inspectNode(impl: NodeImpl, _depth?: number, _options?: unknown, _inspect?: unknown): string {
   switch (impl.type) {
     case ELEMENT_NODE: {
-      const qname = impl.prefix === null ? impl.name : impl.prefix + ":" + impl.name;
-      let s = ctorName(impl) + " <" + qname;
+      let s = ctorName(impl) + " <" + qualifiedName(impl.prefix, impl.name);
       const attrs = impl.attrs;
       if (attrs !== null) {
         if ((impl.flags & F_STYLE_DIRTY) !== 0) syncStyleAttribute(impl);
@@ -63,8 +62,8 @@ export function inspectNode(impl: NodeImpl, _depth?: number, _options?: unknown,
       }
       return "#document-fragment (" + impl.childCount + (impl.childCount === 1 ? " child)" : " children)");
     case ATTRIBUTE_NODE: {
-      const qname = impl.prefix === null ? impl.name : impl.prefix + ":" + impl.name;
-      return "Attr " + qname + "=" + quote((impl.node as unknown as { value: string }).value, MAX_ATTR);
+      const { value } = impl.node as unknown as { value: string };
+      return "Attr " + qualifiedName(impl.prefix, impl.name) + "=" + quote(value, MAX_ATTR);
     }
   }
   return ctorName(impl);

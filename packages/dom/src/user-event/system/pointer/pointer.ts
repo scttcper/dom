@@ -19,8 +19,6 @@ export interface PointerMovePlan {
   init: PointerEventInit
 }
 
-const EMPTY_ELEMENTS: readonly Element[] = Object.freeze([])
-
 type PointerInit = {
   pointerId: number
   pointerType: string
@@ -86,23 +84,20 @@ export class Pointer {
     const prevTarget = prevRaw ?? body
     const nextTarget = nextRaw ?? body
     const init = this.getEventInit(-1)
-    let leave: readonly Element[] = EMPTY_ELEMENTS
-    let enter: readonly Element[] = EMPTY_ELEMENTS
-    if (prevTarget !== nextTarget) {
-      ;[leave, enter] = getTreeDiff(prevTarget, nextTarget)
-    }
+    const [leave, enter] = getTreeDiff(prevTarget, nextTarget)
 
     return {prevTarget, nextTarget, leave, enter, init}
   }
 
   dispatchLeave(instance: Instance, plan: PointerMovePlan) {
-    if (hasPointerEvents(instance, plan.prevTarget)) {
-      if (plan.prevTarget !== plan.nextTarget) {
-        instance.dispatchUIEvent(plan.prevTarget, 'pointerout', plan.init)
-        const leave = plan.leave
-        for (let i = 0; i < leave.length; i++) {
-          instance.dispatchUIEvent(leave[i], 'pointerleave', plan.init)
-        }
+    if (
+      hasPointerEvents(instance, plan.prevTarget) &&
+      plan.prevTarget !== plan.nextTarget
+    ) {
+      instance.dispatchUIEvent(plan.prevTarget, 'pointerout', plan.init)
+      const leave = plan.leave
+      for (let i = 0; i < leave.length; i++) {
+        instance.dispatchUIEvent(leave[i], 'pointerleave', plan.init)
       }
     }
   }

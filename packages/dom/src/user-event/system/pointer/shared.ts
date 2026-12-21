@@ -85,16 +85,10 @@ const COORDS = [
 export function isDifferentPointerPosition(
   positionA: PointerPosition,
   positionB: PointerPosition,
-  targetA?: Element,
-  targetB?: Element,
+  targetA: Element | undefined,
+  targetB: Element | undefined,
 ) {
-  if (positionA === positionB) return false
-  if (
-    (targetA !== undefined ? targetA : positionA.target) !==
-    (targetB !== undefined ? targetB : positionB.target)
-  ) {
-    return true
-  }
+  if (targetA !== targetB) return true
   const a = positionA.coords
   const b = positionB.coords
   if (a !== b) {

@@ -187,8 +187,13 @@ export class VirtualTimeout {
   }
 }
 
+/** Whether `record` fires before a timer at (`due`, `seq`). */
+function firesBefore(record: TimerRecord, due: number, seq: number): boolean {
+  return record.due < due || (record.due === due && record.seq < seq);
+}
+
 function before(a: TimerRecord, b: TimerRecord): boolean {
-  return a.due < b.due || (a.due === b.due && a.seq < b.seq);
+  return firesBefore(a, b.due, b.seq);
 }
 
 export interface VirtualClockOptions {
@@ -271,11 +276,9 @@ export class VirtualClock {
       // write as pending I/O and stop skipping for the rest of the run. stdin too: the first
       // `import ... from "node:process"` builds that module's namespace from every process
       // property, which opens it (Base UI's suite does this after environment setup).
-      if (typeof process === "object") {
-        void process.stdin;
-        void process.stdout;
-        void process.stderr;
-      }
+      void process.stdin;
+      void process.stdout;
+      void process.stderr;
       countIO(this.ioTypes, this.ioBaseline);
     }
     this.ioCounts = new Array(this.ioTypes.length).fill(0);
@@ -361,7 +364,7 @@ export class VirtualClock {
     // While skipping, a timer run up to 1 ms early moves the clock to its due time, so a
     // callback never sees less time elapsed than its delay.
     if (this.skip && first.due > this.now()) this.skipped += first.due - this.now();
-    this.pop();
+    this.remove(first);
     if (first.repeat) {
       // Node re-arms an interval one period after this run, not after its missed deadline.
       first.due = this.now() + first.delay;
@@ -457,7 +460,7 @@ export class VirtualClock {
     }
     record.realDue = realNow() + delay;
     record.real ??= hostSetTimeout(this.fireReal, delay, record);
-    record.real.unref?.();
+    record.real.unref();
   }
 
   toVirtualTrack(record: TimerRecord): void {
@@ -525,9 +528,7 @@ export class VirtualClock {
       record.handle?.[timerCleared]();
       record.index = -1;
     }
-    if (this.hostTimer !== null) hostClearTimeout(this.hostTimer);
-    this.hostTimer = null;
-    this.hostDue = Infinity;
+    this.disarmHost();
     this.heap.length = 0;
     this.indexed?.clear();
     this.refCount = 0;
@@ -549,9 +550,7 @@ export class VirtualClock {
     if (this.disposed || this.continuation) return;
     const first = this.heap[0];
     if (first === undefined) {
-      if (this.hostTimer !== null) hostClearTimeout(this.hostTimer);
-      this.hostTimer = null;
-      this.hostDue = Infinity;
+      this.disarmHost();
       return;
     }
     if (this.hostTimer !== null && this.hostDue === first.due) {
@@ -564,6 +563,12 @@ export class VirtualClock {
     this.hostTimer = this.createHostTimer(first);
     this.hostRefd = true;
     this.updateHostRef();
+  }
+
+  private disarmHost(): void {
+    if (this.hostTimer !== null) hostClearTimeout(this.hostTimer);
+    this.hostTimer = null;
+    this.hostDue = Infinity;
   }
 
   private createHostTimer(first: TimerRecord): ReturnType<typeof setTimeout> {
@@ -580,12 +585,12 @@ export class VirtualClock {
   }
 
   updateHostRef(): void {
-    const timer = this.hostTimer as unknown as { ref?(): void; unref?(): void } | null;
+    const timer = this.hostTimer;
     const ref = this.refCount > 0;
     if (timer === null || ref === this.hostRefd) return;
     this.hostRefd = ref;
-    if (ref) timer.ref?.();
-    else timer.unref?.();
+    if (ref) timer.ref();
+    else timer.unref();
   }
 
   fireContinuation = (): void => {
@@ -681,9 +686,7 @@ export class VirtualClock {
     const first = this.heap[0]!;
     const gap = first.due - this.now();
     if (gap > 0) this.skipped += gap;
-    if (this.hostTimer !== null) hostClearTimeout(this.hostTimer);
-    this.hostTimer = null;
-    this.hostDue = Infinity;
+    this.disarmHost();
     try {
       this.fireNext();
     } finally {
@@ -731,19 +734,6 @@ export class VirtualClock {
     record.index = heap.length;
     heap.push(record);
     this.up(record.index);
-  }
-
-  pop(): TimerRecord {
-    const heap = this.heap;
-    const top = heap[0]!;
-    const last = heap.pop()!;
-    top.index = -1;
-    if (last !== top) {
-      heap[0] = last;
-      last.index = 0;
-      this.down(0);
-    }
-    return top;
   }
 
   remove(record: TimerRecord): void {
@@ -1069,7 +1059,7 @@ export function yieldZeroDelay(resolve: (end: YieldEnd) => void, onFallback?: ()
   const heap = clock.heap;
   for (let i = 0; i < heap.length; i++) {
     const record = heap[i]!;
-    if (record.handle !== null && (record.due < targetDue || (record.due === targetDue && record.seq < cutoffSeq))) {
+    if (record.handle !== null && firesBefore(record, targetDue, cutoffSeq)) {
       fallback();
       return;
     }
@@ -1087,8 +1077,7 @@ export function yieldZeroDelay(resolve: (end: YieldEnd) => void, onFallback?: ()
     // The clock's timers were dropped under this wait (the next test file's reset).
     if (clock.generation !== generation) return;
     const first = clock.heap[0];
-    const firstDueBeforeUs =
-      first !== undefined && (first.due < targetDue || (first.due === targetDue && first.seq < cutoffSeq));
+    const firstDueBeforeUs = first !== undefined && firesBefore(first, targetDue, cutoffSeq);
     // Only user-agent tasks (handle === null, e.g. selectionchange) are flushed inline; app
     // timers (setTimeout) fall back immediately before any realTurn so spies and ordering match.
     if (firstDueBeforeUs && first.handle !== null) {
@@ -1247,7 +1236,7 @@ export function virtualPerformance(clock: VirtualClock, native: Performance): Pe
   const perf = Object.create(Object.getPrototypeOf(native) as object) as Record<string, unknown>;
   for (let o: object | null = native; o !== null && o !== Object.prototype; o = Object.getPrototypeOf(o)) {
     for (const key of Reflect.ownKeys(o)) {
-      if (key === "constructor" || (key in perf && Object.hasOwn(perf, key))) continue;
+      if (key === "constructor" || Object.hasOwn(perf, key)) continue;
       const desc = Object.getOwnPropertyDescriptor(o, key)!;
       if (typeof desc.value === "function") {
         Object.defineProperty(perf, key, {
@@ -1265,12 +1254,9 @@ export function virtualPerformance(clock: VirtualClock, native: Performance): Pe
       }
     }
   }
-  Object.defineProperty(perf, "now", {
-    value: () => clock.now(),
-    writable: true,
-    configurable: true,
-    enumerable: true,
-  });
+  const define = (name: string, value: unknown) =>
+    Object.defineProperty(perf, name, { value, writable: true, configurable: true, enumerable: true });
+  define("now", () => clock.now());
   // Marks and measures default to "now" (https://w3c.github.io/user-timing/#dom-performance-mark,
   // #dom-performance-measure): the virtual now, or they would sit before the skipped time and a
   // measure from performance.now() would come out negative.
@@ -1282,26 +1268,17 @@ export function virtualPerformance(clock: VirtualClock, native: Performance): Pe
     start?: string | MeasureOptions,
     end?: string,
   ) => unknown;
-  Object.defineProperty(perf, "mark", {
-    value: (name: string, options?: MarkOptions) =>
-      mark(name, options?.startTime === undefined ? { ...options, startTime: clock.now() } : options),
-    writable: true,
-    configurable: true,
-    enumerable: true,
-  });
-  Object.defineProperty(perf, "measure", {
-    value: (name: string, start?: string | MeasureOptions, end?: string) => {
-      if (typeof start === "object" && start !== null) {
-        // Without end or duration it ends now; a lone duration stays the TypeError it is.
-        const open = start.end === undefined && start.duration === undefined;
-        return measure(name, open ? { ...start, end: clock.now() } : start);
-      }
-      if (end !== undefined) return measure(name, start, end);
-      return measure(name, start === undefined ? { end: clock.now() } : { start, end: clock.now() });
-    },
-    writable: true,
-    configurable: true,
-    enumerable: true,
+  define("mark", (name: string, options?: MarkOptions) =>
+    mark(name, options?.startTime === undefined ? { ...options, startTime: clock.now() } : options),
+  );
+  define("measure", (name: string, start?: string | MeasureOptions, end?: string) => {
+    if (typeof start === "object" && start !== null) {
+      // Without end or duration it ends now; a lone duration stays the TypeError it is.
+      const open = start.end === undefined && start.duration === undefined;
+      return measure(name, open ? { ...start, end: clock.now() } : start);
+    }
+    if (end !== undefined) return measure(name, start, end);
+    return measure(name, start === undefined ? { end: clock.now() } : { start, end: clock.now() });
   });
   return perf as unknown as Performance;
 }

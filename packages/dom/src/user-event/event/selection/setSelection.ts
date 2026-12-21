@@ -2,9 +2,8 @@
 // https://github.com/testing-library/user-event/blob/v14.6.14/src/event/selection/setSelection.ts
 
 import type {HTMLInputElement, Node} from '../../dom-types.ts'
-import {hasOwnSelection} from '../../utils/index.ts'
+import {getElement, hasOwnSelection} from '../../utils/index.ts'
 import {setUISelection} from '../../document/index.ts'
-import {getElement} from './getTargetTypeAndSelection.ts'
 
 /**
  * Set the selection

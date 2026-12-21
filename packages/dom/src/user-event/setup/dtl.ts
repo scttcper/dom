@@ -19,10 +19,7 @@ export interface DTLConfig {
 }
 
 interface DTLModule {
-  getConfig(): DTLConfig
-  configure(
-    config: Partial<DTLConfig> | ((existing: DTLConfig) => Partial<DTLConfig>),
-  ): void
+  getConfig?: () => DTLConfig
 }
 
 /**
@@ -30,16 +27,6 @@ interface DTLModule {
  * through rolldown's interop getter on every access.
  */
 const ownGetConfig = importedGetConfig as unknown as () => DTLConfig
-
-function load(
-  mod: Partial<DTLModule> & {default?: Partial<DTLModule>},
-): DTLModule | null {
-  const getConfig = mod.getConfig ?? mod.default?.getConfig
-  const configure = mod.configure ?? mod.default?.configure
-  return typeof getConfig === 'function' && typeof configure === 'function'
-    ? {getConfig, configure}
-    : null
-}
 
 /**
  * Mixed setups: stock `@testing-library/react` configures stock `@testing-library/dom`, not
@@ -51,7 +38,7 @@ function load(
  * API call; when `@testing-library/dom` is aliased to @ctrl/dom/testing-library it resolves to the
  * same module and nothing changes. Plain DOM tests never load anything.
  */
-let fallback: DTLModule | null = null
+let fallback: (() => DTLConfig) | null = null
 let fallbackLoad: Promise<void> | null = null
 let fallbackSettled = false
 
@@ -89,7 +76,7 @@ function reactActEnvironment(): boolean {
  */
 function resolveFromProject(specifier: string): string {
   try {
-    const cwd = typeof process === 'object' ? process.cwd() : '.'
+    const cwd = process.cwd()
     let base = cwd
     try {
       const rtl = require.resolve('@testing-library/react', {paths: [cwd]})
@@ -114,10 +101,9 @@ function loadFallback(): Promise<void> {
   return mod
     .then(
       m => {
-        const other = load(
-          m as Partial<DTLModule> & {default?: Partial<DTLModule>},
-        )
-        if (other !== null && other.getConfig !== ownGetConfig) fallback = other
+        const mod = m as DTLModule & {default?: DTLModule}
+        const getConfig = mod.getConfig ?? mod.default?.getConfig
+        if (getConfig && getConfig !== ownGetConfig) fallback = getConfig
       },
       () => {},
     )
@@ -138,6 +124,6 @@ export function resolveConfigSource(): Promise<void> | undefined {
 }
 
 export function getConfig(): DTLConfig {
-  if (fallback !== null && !ownConfigured()) return fallback.getConfig()
+  if (fallback !== null && !ownConfigured()) return fallback()
   return ownGetConfig()
 }

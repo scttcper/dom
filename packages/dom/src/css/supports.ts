@@ -52,10 +52,8 @@ function isValidCustomDeclValue(value: string): boolean {
 
 /** https://drafts.csswg.org/css-conditional-3/#dom-css-supports — property/value form. */
 export function supportsDeclaration(property: string, value: string): boolean {
-  const p = isCustomPropertyName(property) ? property : asciiLowercase(property);
-  if (isCustomPropertyName(p)) return isValidCustomDeclValue(value);
-  const block = new DeclBlock();
-  return block.setValue(p, value, false, false);
+  if (isCustomPropertyName(property)) return isValidCustomDeclValue(value);
+  return new DeclBlock().setValue(asciiLowercase(property), value, false, false);
 }
 
 class Cursor {
@@ -119,8 +117,7 @@ function inParens(c: Cursor): number {
     const inner = c.block();
     if (inner === null) return -1;
     if (name === "selector") return isSupportedSelector(inner.trim()) ? 1 : 0;
-    if (name === "font-tech" || name === "font-format") return 0;
-    return 0; // <general-enclosed>
+    return 0; // font-tech(), font-format() and <general-enclosed>
   }
   if (c.type !== TK_LPAREN) return -1;
   const inner = c.block();

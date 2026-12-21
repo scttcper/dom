@@ -7,6 +7,7 @@
 // document.cookie setter (scripts cannot set them).
 
 import { $cookies } from "../keys.ts";
+
 interface Cookie {
   name: string;
   value: string;
@@ -44,6 +45,11 @@ function domainMatches(host: string, domain: string): boolean {
 /** https://httpwg.org/specs/rfc6265.html#retrieval-algorithm step 1 (domain part). */
 function cookieDomainMatches(cookie: Cookie, host: string): boolean {
   return cookie.hostOnly ? host === cookie.domain : domainMatches(host, cookie.domain);
+}
+
+/** Whether documents at `url` read and write Secure cookies. */
+function acceptsSecure(url: URL): boolean {
+  return url.protocol === "https:" || url.hostname === "localhost";
 }
 
 export class CookieJar {
@@ -104,7 +110,7 @@ export class CookieJar {
           return;
       }
     }
-    if (secure && url.protocol !== "https:" && url.hostname !== "localhost") return;
+    if (secure && !acceptsSecure(url)) return;
     // https://httpwg.org/specs/rfc6265.html#storage-model step 6: a Domain the request host does
     // not domain-match makes the user agent ignore the cookie entirely; without one the cookie
     // is host-only.
@@ -130,26 +136,14 @@ export class CookieJar {
 
   /** https://httpwg.org/specs/rfc6265.html#cookie — the `document.cookie` getter. */
   get(url: URL, now = Date.now()): string {
-    let out = "";
     const host = url.hostname.toLowerCase();
+    const secure = acceptsSecure(url);
+    this[$cookies] = this[$cookies].filter((c) => c.expires > now);
     // Longer paths first, then creation order (RFC 6265 §5.4 step 2).
-    const matching: Cookie[] = [];
-    for (let i = this[$cookies].length - 1; i >= 0; i--) {
-      const c = this[$cookies][i];
-      if (c.expires <= now) {
-        this[$cookies].splice(i, 1);
-        continue;
-      }
-      if (c.secure && url.protocol !== "https:" && url.hostname !== "localhost") continue;
-      if (!cookieDomainMatches(c, host) || !pathMatches(url.pathname, c.path)) continue;
-      matching.push(c);
-    }
-    matching.reverse();
-    matching.sort((a, b) => b.path.length - a.path.length);
-    for (const c of matching) {
-      if (out !== "") out += "; ";
-      out += c.name === "" ? c.value : `${c.name}=${c.value}`;
-    }
-    return out;
+    return this[$cookies]
+      .filter((c) => (secure || !c.secure) && cookieDomainMatches(c, host) && pathMatches(url.pathname, c.path))
+      .sort((a, b) => b.path.length - a.path.length)
+      .map((c) => (c.name === "" ? c.value : `${c.name}=${c.value}`))
+      .join("; ");
   }
 }

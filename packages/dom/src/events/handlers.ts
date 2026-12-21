@@ -24,7 +24,6 @@ import { isWindow } from "./UIEvents.ts";
 import { $impl, $window } from "../keys.ts";
 
 import { GLOBAL_EVENT_HANDLER_EVENTS, WINDOW_EVENT_HANDLER_EVENTS } from "./handler-names.ts";
-export { GLOBAL_EVENT_HANDLER_EVENTS, WINDOW_EVENT_HANDLER_EVENTS } from "./handler-names.ts";
 
 /** GlobalEventHandlers members that body/frameset reflect from their Window. */
 const WINDOW_REFLECTING_BODY_EVENTS: readonly string[] = ["blur", "error", "focus", "load", "resize", "scroll"];
@@ -79,64 +78,49 @@ function makeProcessingListener(entry: HandlerEntry): (event: Event) => void {
   };
 }
 
+function findEntry(
+  stored: HandlerEntry | Map<string, HandlerEntry> | undefined,
+  type: string,
+): HandlerEntry | undefined {
+  if (stored instanceof HandlerEntry) return stored.type === type ? stored : undefined;
+  return stored?.get(type);
+}
+
 /** https://html.spec.whatwg.org/#getting-the-current-value-of-the-event-handler */
 export function getEventHandler(target: EventTarget, type: string): Handler | null {
-  const stored = handlerMaps.get(target);
-  if (stored === undefined) return null;
-  if (stored instanceof HandlerEntry) return stored.type === type ? stored.value : null;
-  return stored.get(type)?.value ?? null;
+  return findEntry(handlerMaps.get(target), type)?.value ?? null;
 }
 
 /** https://html.spec.whatwg.org/#event-handler-idl-attributes (setter) */
 export function setEventHandler(target: EventTarget, type: string, value: unknown): void {
-  // [LegacyTreatNonObjectAsNull]
-  const handler =
-    value !== null && (typeof value === "object" || typeof value === "function") ? (value as Handler) : null;
   const stored = handlerMaps.get(target);
-  if (handler === null) {
+  const entry = findEntry(stored, type);
+  // [LegacyTreatNonObjectAsNull]
+  if (value === null || (typeof value !== "object" && typeof value !== "function")) {
     // Deactivate: https://html.spec.whatwg.org/#deactivate-an-event-handler
-    if (stored === undefined) return;
-    if (stored instanceof HandlerEntry) {
-      if (stored.type !== type) return;
-      handlerMaps.delete(target);
-      removeEventListener(target, type, stored.listener, false);
-      return;
-    }
-    const entry = stored.get(type);
     if (entry === undefined) return;
-    stored.delete(type);
-    if (stored.size === 0) handlerMaps.delete(target);
+    if (stored instanceof Map && stored.size > 1) stored.delete(type);
+    else handlerMaps.delete(target);
     removeEventListener(target, type, entry.listener, false);
     return;
   }
   // Activate or replace: https://html.spec.whatwg.org/#activate-an-event-handler
-  if (stored === undefined) {
-    const entry = new HandlerEntry(type, handler);
-    handlerMaps.set(target, entry);
-    addEventListener(target, type, entry.listener, false);
-    return;
-  }
-  if (stored instanceof HandlerEntry) {
-    if (stored.type === type) {
-      stored.value = handler;
-      return;
-    }
-    const map = new Map<string, HandlerEntry>();
-    map.set(stored.type, stored);
-    const entry = new HandlerEntry(type, handler);
-    map.set(type, entry);
-    handlerMaps.set(target, map);
-    addEventListener(target, type, entry.listener, false);
-    return;
-  }
-  let entry = stored.get(type);
   if (entry !== undefined) {
-    entry.value = handler;
+    entry.value = value;
     return;
   }
-  entry = new HandlerEntry(type, handler);
-  stored.set(type, entry);
-  addEventListener(target, type, entry.listener, false);
+  const added = new HandlerEntry(type, value);
+  if (stored === undefined) handlerMaps.set(target, added);
+  else if (stored instanceof Map) stored.set(type, added);
+  else
+    handlerMaps.set(
+      target,
+      new Map([
+        [stored.type, stored],
+        [type, added],
+      ]),
+    );
+  addEventListener(target, type, added.listener, false);
 }
 
 /**
@@ -153,8 +137,7 @@ const HANDLER_EVENT_TYPES: Readonly<Record<string, string>> = {
 
 /** https://html.spec.whatwg.org/#determining-the-target-of-an-event-handler (body/frameset → Window). */
 function bodyWindow(self: EventTarget): EventTarget | null {
-  const impl = (self as unknown as { [$impl]?: { doc: { [$window]: EventTarget | null } } })[$impl];
-  return impl === undefined ? null : impl.doc[$window];
+  return (self as unknown as { [$impl]?: { doc: { [$window]: EventTarget | null } } })[$impl]?.doc[$window] ?? null;
 }
 
 export type EventHandlersKind = "element" | "body" | "document" | "window";

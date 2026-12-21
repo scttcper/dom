@@ -1,29 +1,23 @@
 // Shadow DOM slot assignment.
 // https://dom.spec.whatwg.org/#light-tree-slotables
 //
-// OWNER: dom-core. Slot state lives in module-level WeakMaps keyed by NodeImpl so no node class
-// grows fields for a feature most tests never use. The mutation algorithms call in here only
-// when the node document is `[$shadowSeen]` (a shadow root has been attached to an element of it,
-// or of a document it adopted nodes from), so shadow roots in other windows cost nothing.
+// Slot state lives in module-level WeakMaps keyed by NodeImpl so no node class grows fields for a
+// feature most tests never use. The mutation algorithms call in here only when the node document
+// is `[$shadowSeen]` (a shadow root has been attached to an element of it, or of a document it
+// adopted nodes from), so shadow roots in other windows cost nothing.
 //
-// HTMLSlotElement (html agent) implements assignedNodes()/assignedElements()/assign() on top of
-// the exported functions; `Element.assignedSlot` / `Text.assignedSlot` use `findSlot`.
+// HTMLSlotElement implements assignedNodes()/assignedElements()/assign() on top of the exported
+// functions; `Element.assignedSlot` / `Text.assignedSlot` use `openAssignedSlot`.
 
-import { ELEMENT_NODE, F_HAS_SHADOW, F_SHADOW_ROOT, HTML_NS, TEXT_NODE } from "./constants.ts";
+import { ELEMENT_NODE, F_HAS_SHADOW, F_SHADOW_ROOT, TEXT_NODE } from "./constants.ts";
 import type { NodeImpl } from "./NodeImpl.ts";
 import type { Element } from "./Element.ts";
 import type { ShadowRoot } from "./ShadowRoot.ts";
-import type { Document } from "./Document.ts";
 import { attr } from "./attributes.ts";
 import { nextInTree, treeRoot } from "./traverse.ts";
 import { T } from "./tags.ts";
 import { signalSlotChange } from "../observers/queue.ts";
 import { $impl, $shadowRoot, $shadowSeen } from "../keys.ts";
-
-/** A shadow root was attached to an element of `doc`: slot bookkeeping is on for it from now on. */
-export function _shadowRootAttached(doc: Document): void {
-  doc[$shadowSeen] = true;
-}
 
 /** slot → assigned nodes (https://dom.spec.whatwg.org/#slot-assigned-nodes). */
 const assignedNodesOf = new WeakMap<NodeImpl, NodeImpl[]>();
@@ -50,7 +44,7 @@ const collectedSlottables = new FinalizationRegistry<ManualAssignment>((assignme
 const EMPTY: NodeImpl[] = [];
 
 export function isSlot(n: NodeImpl): boolean {
-  return n.type === ELEMENT_NODE && n.tag === T.slot && n.ns === HTML_NS;
+  return n.tag === T.slot;
 }
 
 function isSlottable(n: NodeImpl): boolean {
@@ -58,7 +52,7 @@ function isSlottable(n: NodeImpl): boolean {
 }
 
 function shadowOf(host: NodeImpl): ShadowRoot | null {
-  return (host.flags & F_HAS_SHADOW) !== 0 ? ((host.node as Element)[$shadowRoot] ?? null) : null;
+  return (host.flags & F_HAS_SHADOW) !== 0 ? (host.node as Element)[$shadowRoot]! : null;
 }
 
 /** https://dom.spec.whatwg.org/#slot-name */
@@ -227,11 +221,7 @@ function hasSlotDescendant(node: NodeImpl): boolean {
 }
 
 function isEmptyShadowSlot(parent: NodeImpl): boolean {
-  return (
-    isSlot(parent) &&
-    (treeRoot(parent).flags & F_SHADOW_ROOT) !== 0 &&
-    (assignedNodesOf.get(parent) ?? EMPTY).length === 0
-  );
+  return isSlot(parent) && (treeRoot(parent).flags & F_SHADOW_ROOT) !== 0 && !assignedNodesOf.has(parent);
 }
 
 /** https://dom.spec.whatwg.org/#concept-node-insert steps 7.4-7.6, for `node` or each of `nodes`. */
@@ -298,13 +288,8 @@ export function assignedSlot(n: NodeImpl): NodeImpl | null {
 
 /** https://dom.spec.whatwg.org/#dom-slotable-assignedslot — assigned slot only when its shadow root is open. */
 export function openAssignedSlot(n: NodeImpl): NodeImpl | null {
-  if (!n.doc[$shadowSeen]) return null;
-  const slot = assignedSlotOf.get(n);
-  if (slot === undefined) return null;
-  const host = n.parent;
-  if (host === null || (host.flags & F_HAS_SHADOW) === 0) return null;
-  const shadow = (host.node as unknown as { [$shadowRoot]?: { mode?: string } | null })[$shadowRoot];
-  return shadow != null && shadow.mode === "open" ? slot : null;
+  const slot = assignedSlotForEventPath(n);
+  return slot !== null && shadowOf(n.parent!)!.mode === "open" ? slot : null;
 }
 
 /** https://html.spec.whatwg.org/#dom-slot-assignednodes */

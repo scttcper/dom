@@ -13,7 +13,7 @@
 
 import { AriaTemplateError, matchAriaSnapshot } from "@ctrl/dom/testing-library/agent";
 import { $impl } from "@ctrl/dom/internal";
-import { NodeTypeError, type DOMNode, type MatcherContext, type MatcherResult } from "../utils.ts";
+import { matcherHint, NodeTypeError, type DOMNode, type MatcherContext, type MatcherResult } from "../utils.ts";
 
 export function toMatchAriaSnapshot(this: MatcherContext, container: DOMNode, template: string): MatcherResult {
   // An @ctrl/dom element, document or fragment (the snapshot is computed on its NodeImpl tree).
@@ -29,11 +29,10 @@ export function toMatchAriaSnapshot(this: MatcherContext, container: DOMNode, te
   try {
     match = matchAriaSnapshot(container, template);
   } catch (error) {
-    if (error instanceof AriaTemplateError && Error.captureStackTrace)
-      Error.captureStackTrace(error, toMatchAriaSnapshot);
+    if (error instanceof AriaTemplateError) Error.captureStackTrace(error, toMatchAriaSnapshot);
     throw error;
   }
-  const hint = this.utils.matcherHint(`${this.isNot ? ".not" : ""}.toMatchAriaSnapshot`, "element", "template");
+  const hint = matcherHint(this, "toMatchAriaSnapshot", "template");
   return {
     pass: match.pass,
     message: () => {

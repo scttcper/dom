@@ -5,22 +5,10 @@ import type { NodeImpl } from "../nodes/NodeImpl.ts";
 import { isShadowIncludingInclusiveAncestor, parentOrHost } from "../nodes/traverse.ts";
 import { contentAttr } from "./reflect.ts";
 import { asciiLowercase } from "../nodes/attributes.ts";
-import { isDisplayNoneInclusive } from "../css/internal.ts";
 
 // --- shadow-including tree ----------------------------------------------------------------
 
 export { isShadowIncludingInclusiveAncestor, parentOrHost };
-
-// --- rendering ----------------------------------------------------------------------------
-
-/**
- * "Not being rendered" for focus (https://html.spec.whatwg.org/#being-rendered): display:none on
- * the element or a flat-tree ancestor, from the css area's cached fast path (UA defaults such as
- * [hidden] and <head> included; author style sheets and inline styles when present).
- */
-export function isRenderingHidden(impl: NodeImpl): boolean {
-  return isDisplayNoneInclusive(impl);
-}
 
 // --- editing ------------------------------------------------------------------------------
 

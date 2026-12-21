@@ -18,14 +18,13 @@ import { BeforeUnloadEvent, CustomEvent, HashChangeEvent, MessageEvent, StorageE
 
 type AnyEventCtor = new (type: string) => Event;
 
-// Step 2 table (keys are ASCII-lowercased interface names).
-const TABLE: Record<string, AnyEventCtor | null> = {
-  __proto__: null as unknown as AnyEventCtor,
+// Step 2 table (keys are ASCII-lowercased interface names). DeviceMotionEvent and
+// DeviceOrientationEvent are not implemented.
+const TABLE: Record<string, AnyEventCtor | undefined> = {
+  __proto__: null as unknown as undefined,
   beforeunloadevent: BeforeUnloadEvent as unknown as AnyEventCtor,
   compositionevent: CompositionEvent,
   customevent: CustomEvent,
-  devicemotionevent: null,
-  deviceorientationevent: null,
   dragevent: DragEvent,
   event: Event,
   events: Event,
@@ -48,7 +47,7 @@ const TABLE: Record<string, AnyEventCtor | null> = {
 export function createEvent(interfaceName: string): Event {
   // Steps 1-3.
   const ctor = TABLE[asciiLowercase(String(interfaceName))];
-  if (ctor === undefined || ctor === null) {
+  if (ctor === undefined) {
     throw new DOMException(
       `Failed to execute 'createEvent' on 'Document': The provided event type ('${interfaceName}') is invalid.`,
       "NotSupportedError",

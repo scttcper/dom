@@ -13,13 +13,14 @@ import {
   checkHtmlElement,
   deprecate,
   getMessage,
+  matcherHint,
   normalize,
   type DOMNode,
   type MatcherContext,
   type MatcherFn,
   type MatcherResult,
 } from "../utils.ts";
-import { $impl, type NodeImpl } from "@ctrl/dom/internal";
+import { $impl, HTML_NS, type NodeImpl } from "@ctrl/dom/internal";
 
 // --- toHaveRole -------------------------------------------------------------------------
 //
@@ -28,8 +29,6 @@ import { $impl, type NodeImpl } from "@ctrl/dom/internal";
 // `getImplicitAriaRolesJestDom` (the same rules over NodeImpl). Foreign elements (jsdom, in
 // oracle runs) use elementRoles(): that same list precompiled from aria-query@5.3.2
 // (scripts/gen-element-roles.ts) and evaluated with attribute reads.
-
-const HTML_NS = "http://www.w3.org/1999/xhtml";
 
 /** Attribute values HTML says selectors compare ASCII case-insensitively (https://html.spec.whatwg.org/#case-sensitivity-of-selectors). */
 function valueEquals(element: DOMNode, attribute: string, actual: string, expected: string): boolean {
@@ -116,7 +115,7 @@ export function toHaveRole(this: MatcherContext, htmlElement: DOMNode, expectedR
 
   // Ours: on @ctrl/dom the roles stay two strings until a message needs the list upstream builds
   // first. The message prints the roles the assertion saw, not the element's roles by then.
-  const impl = htmlElement[$impl] as NodeImpl | undefined;
+  const impl: NodeImpl | undefined = htmlElement[$impl];
   let pass: boolean;
   let explicit: string | null = null;
   let implicit = "";
@@ -143,7 +142,7 @@ export function toHaveRole(this: MatcherContext, htmlElement: DOMNode, expectedR
         foreignRoles ?? (explicit !== null ? explicit.split(" ").filter(Boolean) : implicit === "" ? [] : [implicit]);
       return getMessage(
         this,
-        this.utils.matcherHint(`${this.isNot ? ".not" : ""}.${toHaveRole.name}`, "element", ""),
+        matcherHint(this, toHaveRole.name, ""),
         `Expected element ${to} have role`,
         expectedRole,
         "Received",
@@ -155,28 +154,27 @@ export function toHaveRole(this: MatcherContext, htmlElement: DOMNode, expectedR
 
 // --- toHaveAccessibleName / toHaveAccessibleDescription ---------------------------------
 
+/** Whether `actual` is the expected text, matches the expected RegExp or, with none given, is not empty. */
+function textMatches(context: MatcherContext, actual: string, hasExpected: boolean, expected: unknown): boolean {
+  if (!hasExpected) return actual !== "";
+  return expected instanceof RegExp ? expected.test(actual) : context.equals(actual, expected);
+}
+
 function checkAccessibleText(
   context: MatcherContext,
   matcherFn: MatcherFn,
-  htmlElement: DOMNode,
   actual: string,
   kind: "name" | "description",
   hasExpected: boolean,
   expected: unknown,
 ): MatcherResult {
-  const pass = !hasExpected
-    ? actual !== ""
-    : expected instanceof RegExp
-      ? expected.test(actual)
-      : context.equals(actual, expected);
-
   return {
-    pass,
+    pass: textMatches(context, actual, hasExpected, expected),
     message: () => {
       const to = context.isNot ? "not to" : "to";
       return getMessage(
         context,
-        context.utils.matcherHint(`${context.isNot ? ".not" : ""}.${matcherFn.name}`, "element", ""),
+        matcherHint(context, matcherFn.name, ""),
         `Expected element ${to} have accessible ${kind}`,
         expected,
         "Received",
@@ -195,7 +193,6 @@ export function toHaveAccessibleName(
   return checkAccessibleText(
     this,
     toHaveAccessibleName,
-    htmlElement,
     computeAccessibleName(htmlElement),
     "name",
     arguments.length > 1,
@@ -212,7 +209,6 @@ export function toHaveAccessibleDescription(
   return checkAccessibleText(
     this,
     toHaveAccessibleDescription,
-    htmlElement,
     computeAccessibleDescription(htmlElement),
     "description",
     arguments.length > 1,
@@ -222,8 +218,9 @@ export function toHaveAccessibleDescription(
 
 // --- toHaveAccessibleErrorMessage -------------------------------------------------------
 
-const ariaInvalidName = "aria-invalid";
-const validStates = ["false"];
+function isMarkedInvalid(htmlElement: DOMNode): boolean {
+  return htmlElement.hasAttribute("aria-invalid") && htmlElement.getAttribute("aria-invalid") !== "false";
+}
 
 // See `aria-errormessage` spec at https://www.w3.org/TR/wai-aria-1.2/#aria-errormessage
 export function toHaveAccessibleErrorMessage(
@@ -233,19 +230,16 @@ export function toHaveAccessibleErrorMessage(
 ): MatcherResult {
   checkHtmlElement(htmlElement, toHaveAccessibleErrorMessage, this);
   const to = this.isNot ? "not to" : "to";
-  const method = this.isNot ? ".not.toHaveAccessibleErrorMessage" : ".toHaveAccessibleErrorMessage";
 
   // Enforce Valid Id
   const errormessageId: string | null = htmlElement.getAttribute("aria-errormessage");
-  const errormessageIdInvalid = !!errormessageId && /\s+/.test(errormessageId);
-
-  if (errormessageIdInvalid) {
+  if (errormessageId !== null && /\s/.test(errormessageId)) {
     return {
       pass: false,
       message: () => {
         return getMessage(
           this,
-          this.utils.matcherHint(method, "element"),
+          matcherHint(this, "toHaveAccessibleErrorMessage"),
           "Expected element's `aria-errormessage` attribute to be empty or a single, valid ID",
           "",
           "Received",
@@ -256,24 +250,19 @@ export function toHaveAccessibleErrorMessage(
   }
 
   // See `aria-invalid` spec at https://www.w3.org/TR/wai-aria-1.2/#aria-invalid
-  const ariaInvalidVal = htmlElement.getAttribute(ariaInvalidName);
-  const fieldValid = !htmlElement.hasAttribute(ariaInvalidName) || validStates.includes(ariaInvalidVal);
-
   // Enforce Valid `aria-invalid` Attribute
-  if (fieldValid) {
+  if (!isMarkedInvalid(htmlElement)) {
     return {
       pass: false,
       message: () => {
         return getMessage(
           this,
-          this.utils.matcherHint(method, "element"),
+          matcherHint(this, "toHaveAccessibleErrorMessage"),
           "Expected element to be marked as invalid with attribute",
-          `${ariaInvalidName}="${String(true)}"`,
+          'aria-invalid="true"',
           "Received",
           // (sic) upstream omits the closing quote here
-          htmlElement.hasAttribute("aria-invalid")
-            ? `${ariaInvalidName}="${htmlElement.getAttribute(ariaInvalidName)}`
-            : null,
+          htmlElement.hasAttribute("aria-invalid") ? `aria-invalid="${htmlElement.getAttribute("aria-invalid")}` : null,
         );
       },
     };
@@ -282,17 +271,12 @@ export function toHaveAccessibleErrorMessage(
   const error = normalize(htmlElement.ownerDocument.getElementById(errormessageId)?.textContent ?? "");
 
   return {
-    pass:
-      expectedAccessibleErrorMessage === undefined
-        ? Boolean(error)
-        : expectedAccessibleErrorMessage instanceof RegExp
-          ? expectedAccessibleErrorMessage.test(error)
-          : this.equals(error, expectedAccessibleErrorMessage),
+    pass: textMatches(this, error, expectedAccessibleErrorMessage !== undefined, expectedAccessibleErrorMessage),
 
     message: () => {
       return getMessage(
         this,
-        this.utils.matcherHint(method, "element"),
+        matcherHint(this, "toHaveAccessibleErrorMessage"),
         `Expected element ${to} have accessible error message`,
         expectedAccessibleErrorMessage ?? "",
         "Received",
@@ -313,33 +297,34 @@ function textOfIdRefs(htmlElement: DOMNode, attribute: string): string {
   return normalize(els.map((el) => el.textContent).join(" "));
 }
 
+function idRefTextResult(
+  context: MatcherContext,
+  matcherName: string,
+  kind: string,
+  actual: string,
+  checkWith: unknown,
+): MatcherResult {
+  return {
+    pass: textMatches(context, actual, checkWith !== undefined, checkWith),
+    message: () =>
+      getMessage(
+        context,
+        matcherHint(context, matcherName, ""),
+        `Expected the element ${context.isNot ? "not to" : "to"} have ${kind}`,
+        context.utils.printExpected(checkWith),
+        "Received",
+        context.utils.printReceived(actual),
+      ),
+  };
+}
+
 // See algorithm: https://www.w3.org/TR/accname-1.1/#mapping_additional_nd_description
 export function toHaveDescription(this: MatcherContext, htmlElement: DOMNode, checkWith?: unknown): MatcherResult {
   deprecate("toHaveDescription", "Please use toHaveAccessibleDescription.");
-
   checkHtmlElement(htmlElement, toHaveDescription, this);
 
-  const expectsDescription = checkWith !== undefined;
   const description = textOfIdRefs(htmlElement, "aria-describedby");
-
-  return {
-    pass: expectsDescription
-      ? checkWith instanceof RegExp
-        ? checkWith.test(description)
-        : this.equals(description, checkWith)
-      : Boolean(description),
-    message: () => {
-      const to = this.isNot ? "not to" : "to";
-      return getMessage(
-        this,
-        this.utils.matcherHint(`${this.isNot ? ".not" : ""}.toHaveDescription`, "element", ""),
-        `Expected the element ${to} have description`,
-        this.utils.printExpected(checkWith),
-        "Received",
-        this.utils.printReceived(description),
-      );
-    },
-  };
+  return idRefTextResult(this, "toHaveDescription", "description", description, checkWith);
 }
 
 // See aria-errormessage spec https://www.w3.org/TR/wai-aria-1.2/#aria-errormessage
@@ -347,16 +332,14 @@ export function toHaveErrorMessage(this: MatcherContext, htmlElement: DOMNode, c
   deprecate("toHaveErrorMessage", "Please use toHaveAccessibleErrorMessage.");
   checkHtmlElement(htmlElement, toHaveErrorMessage, this);
 
-  if (!htmlElement.hasAttribute("aria-invalid") || htmlElement.getAttribute("aria-invalid") === "false") {
-    const not = this.isNot ? ".not" : "";
-
+  if (!isMarkedInvalid(htmlElement)) {
     return {
       pass: false,
       message: () => {
         return getMessage(
           this,
-          this.utils.matcherHint(`${not}.toHaveErrorMessage`, "element", ""),
-          `Expected the element to have invalid state indicated by`,
+          matcherHint(this, "toHaveErrorMessage", ""),
+          "Expected the element to have invalid state indicated by",
           'aria-invalid="true"',
           "Received",
           htmlElement.hasAttribute("aria-invalid")
@@ -367,25 +350,6 @@ export function toHaveErrorMessage(this: MatcherContext, htmlElement: DOMNode, c
     };
   }
 
-  const expectsErrorMessage = checkWith !== undefined;
-  const errormessage = textOfIdRefs(htmlElement, "aria-errormessage");
-
-  return {
-    pass: expectsErrorMessage
-      ? checkWith instanceof RegExp
-        ? checkWith.test(errormessage)
-        : this.equals(errormessage, checkWith)
-      : Boolean(errormessage),
-    message: () => {
-      const to = this.isNot ? "not to" : "to";
-      return getMessage(
-        this,
-        this.utils.matcherHint(`${this.isNot ? ".not" : ""}.toHaveErrorMessage`, "element", ""),
-        `Expected the element ${to} have error message`,
-        this.utils.printExpected(checkWith),
-        "Received",
-        this.utils.printReceived(errormessage),
-      );
-    },
-  };
+  const errorMessage = textOfIdRefs(htmlElement, "aria-errormessage");
+  return idRefTextResult(this, "toHaveErrorMessage", "error message", errorMessage, checkWith);
 }

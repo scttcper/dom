@@ -311,8 +311,8 @@ export class CompileInfo {
   /** Sibling positions to reset after each top-level query. */
   declare nthMemos: NthMemo[] | null;
   declare batch: SelectorBatch | undefined;
-  /** Namespace resolution: prefix → URI (undefined = undeclared). */
-  resolve: ((prefix: string) => string | null | undefined) | null;
+  /** Declared namespaces: prefix → URI. */
+  declare namespaces: ReadonlyMap<string, string | null> | undefined;
   /** Default namespace (undefined = none declared: type selectors match any namespace). */
   declare defaultNs: string | null | undefined;
   /** First compile error ("" when none). */
@@ -329,7 +329,7 @@ export class CompileInfo {
     this.volatile = false;
     this.usesScope = false;
     this.nthMemos = null;
-    this.resolve = null;
+    this.namespaces = undefined;
     this.defaultNs = undefined;
     this.error = "";
     this.forgivingDropped = false;
@@ -425,7 +425,7 @@ function fail(info: CompileInfo, msg: string): void {
 }
 
 function resolvePrefix(info: CompileInfo, prefix: string): string | null | undefined {
-  return info.resolve === null ? undefined : info.resolve(prefix);
+  return info.namespaces?.get(prefix);
 }
 
 // The parser already knows list lengths. Allocate the retained arrays up front and

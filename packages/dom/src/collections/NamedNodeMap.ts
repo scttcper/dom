@@ -130,7 +130,7 @@ export class NamedNodeMap {
   /** https://dom.spec.whatwg.org/#dom-namednodemap-removenameditem */
   removeNamedItem(qualifiedName: string): Attr {
     const el = this[$el];
-    const a = byName(this[$el], qualifiedName);
+    const a = byName(el, qualifiedName);
     if (a === null) throw new DOMException(`No item with name '${qualifiedName}' was found.`, "NotFoundError");
     const node = attrNode(el, a);
     removeAttributeRecord(el, a);

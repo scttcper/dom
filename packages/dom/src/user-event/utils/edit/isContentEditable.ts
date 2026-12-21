@@ -38,6 +38,6 @@ export function getContentEditable(node: Node): Element | null {
   )
 }
 
-function getElement(node: Node) {
+export function getElement(node: Node) {
   return node.nodeType === 1 ? (node as Element) : node.parentElement
 }

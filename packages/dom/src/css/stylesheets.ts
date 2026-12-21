@@ -10,8 +10,7 @@ import type { Document } from "../nodes/Document.ts";
 import type { Element } from "../nodes/Element.ts";
 import type { NodeImpl } from "../nodes/NodeImpl.ts";
 import { DOCUMENT_NODE, F_SHADOW_ROOT } from "../nodes/constants.ts";
-import { treeRoot } from "../nodes/traverse.ts";
-import { compareTreeOrder } from "../nodes/traverse.ts";
+import { compareTreeOrder, treeRoot } from "../nodes/traverse.ts";
 import { CSSStyleSheet, StyleSheetList } from "./cssom.ts";
 import { ShadowAttributeNames, type ShadowAttributeUses } from "./style-deps.ts";
 import type { RuleIndex } from "./cascade.ts";
@@ -67,7 +66,6 @@ export class RootStyles {
   }
 }
 
-/** Document-wide CSS state, hung on `Document._css`. */
 /**
  * Weak references to shadow roots' RootStyles. Collected entries are pruned whenever the set
  * doubles since the last prune (amortized O(1) per add), so a document that sees thousands of
@@ -95,6 +93,7 @@ export class RootRefs {
   }
 }
 
+/** Document-wide CSS state, hung on `Document._css`. */
 export class DocCSS {
   declare doc: Document;
   declare main: RootStyles;
@@ -241,10 +240,8 @@ export function discardSheetRuleIndexes(sheet: CSSStyleSheet): void {
   }
 }
 
-export const treeTop = treeRoot;
-
 /** Is `top` a tree root whose sheets apply (a document, or a shadow root)? */
-export function isStyleRoot(top: NodeImpl): boolean {
+function isStyleRoot(top: NodeImpl): boolean {
   return top.type === DOCUMENT_NODE || (top.flags & F_SHADOW_ROOT) !== 0;
 }
 
@@ -256,7 +253,7 @@ function syncList(rs: RootStyles): void {
 
 /** Registers a new owner sheet (from a connected <style>/<link>) with its tree. */
 export function registerOwnerSheet(owner: NodeImpl, sheet: CSSStyleSheet): void {
-  const top = treeTop(owner);
+  const top = treeRoot(owner);
   if (!isStyleRoot(top)) return;
   const rs = rootStylesFor(top, true)!;
   // Find the insertion point; appends at the end are the common case (emotion, styled-components).

@@ -1,11 +1,10 @@
-import type { ExternalNames } from "../html/forms/past-names.ts";
 // https://dom.spec.whatwg.org/#interface-document
 // https://html.spec.whatwg.org/#the-document-object
 
-import { argumentsRequired, defineHidden, hideProperty } from "../webidl-runtime.ts";
+import { argumentsRequired, defineHidden, hideProperty, setToStringTag } from "../webidl-runtime.ts";
 import { checkPointArguments } from "../webidl-convert.ts";
 import { installEventHandlers } from "../events/handlers.ts";
-import { DOCUMENT_NODE, ELEMENT_NODE, HTML_NS, SVG_NS, DOCUMENT_TYPE_NODE, F_CONNECTED } from "./constants.ts";
+import { DOCUMENT_NODE, HTML_NS, SVG_NS, DOCUMENT_TYPE_NODE, F_CONNECTED, F_SHADOW_ROOT } from "./constants.ts";
 import { Node } from "./Node.ts";
 import type { NodeImpl } from "./NodeImpl.ts";
 import type { Element } from "./Element.ts";
@@ -50,8 +49,8 @@ import type { Location } from "../window/Location.ts";
 import { T, tagId } from "./tags.ts";
 import type { NodeList } from "../collections/NodeList.ts";
 import { NameNodeList } from "../html/forms/collections.ts";
+import type { ExternalNames } from "../html/forms/past-names.ts";
 import type { ElementCreationOptions } from "../webidl.ts";
-import { setToStringTag } from "../webidl-runtime.ts";
 import type { Event } from "../events/Event.ts";
 import { createEvent } from "../events/createEvent.ts";
 import { parseDocument } from "../parser/index.ts";
@@ -370,28 +369,19 @@ export class Document extends Node {
 
   /** https://html.spec.whatwg.org/#dom-document-head */
   get head(): Element | null {
-    const html = firstElementChild(this[$impl]);
-    if (html === null || html.tag !== T.html) return null;
-    for (let c = html.first; c !== null; c = c.next)
-      if (c.type === ELEMENT_NODE && c.tag === T.head) return c.node as Element;
-    return null;
+    return childOfHtml(this, T.head, T.head);
   }
 
   /** https://html.spec.whatwg.org/#dom-document-body */
   get body(): Element | null {
-    const html = firstElementChild(this[$impl]);
-    if (html === null || html.tag !== T.html) return null;
-    for (let c = html.first; c !== null; c = c.next) {
-      if (c.type === ELEMENT_NODE && (c.tag === T.body || c.tag === T.frameset)) return c.node as Element;
-    }
-    return null;
+    return childOfHtml(this, T.body, T.frameset);
   }
 
   /** https://html.spec.whatwg.org/#dom-document-body (setter) */
   set body(value: Element | null) {
     const impl = value === null || value === undefined ? null : value[$impl];
     // Step 1.
-    if (impl === null || impl.ns !== HTML_NS || (impl.tag !== T.body && impl.tag !== T.frameset)) {
+    if (impl === null || (impl.tag !== T.body && impl.tag !== T.frameset)) {
       throw new DOMException("The new body element must be a 'body' or 'frameset' element.", "HierarchyRequestError");
     }
     // Step 2.
@@ -411,8 +401,8 @@ export class Document extends Node {
   // --- factories --------------------------------------------------------------------------
 
   /** https://dom.spec.whatwg.org/#dom-document-createelement */
-  createElement(localName: string, _options?: string | ElementCreationOptions): Element {
-    if (this[$isHTML] && _options === undefined && typeof localName === "string") {
+  createElement(localName: string, options?: string | ElementCreationOptions): Element {
+    if (this[$isHTML] && options === undefined && typeof localName === "string") {
       const tag = tagId(localName);
       if (tag !== 0) return createHtmlWrapperByTag(this, localName, tag);
     }
@@ -423,20 +413,14 @@ export class Document extends Node {
     if (this[$isHTML]) name = asciiLowercase(name);
     const ns = this[$isHTML] || this[$contentType] === "application/xhtml+xml" ? HTML_NS : null;
     // Synchronous custom element construction + customized built-ins (`is`): html/custom-elements.ts.
-    const is =
-      typeof _options === "object" && _options !== null && _options.is !== undefined ? String(_options.is) : null;
-    return createElementImplSync(this, name, ns, null, is).node as Element;
+    return createElementImplSync(this, name, ns, null, isOption(options)).node as Element;
   }
 
   /** https://dom.spec.whatwg.org/#dom-document-createelementns */
-  createElementNS(
-    namespace: string | null,
-    qualifiedName: string,
-    _options?: string | ElementCreationOptions,
-  ): Element {
+  createElementNS(namespace: string | null, qualifiedName: string, options?: string | ElementCreationOptions): Element {
     // The SVG registry contains only valid unprefixed names, matched case-sensitively.
     // Only HTML elements can have a custom element definition.
-    if (namespace === SVG_NS && _options === undefined && typeof qualifiedName === "string") {
+    if (namespace === SVG_NS && options === undefined && typeof qualifiedName === "string") {
       const Ctor = svgElementClasses.get(qualifiedName);
       if (Ctor !== undefined) return new Ctor(this, qualifiedName, SVG_NS, null);
     }
@@ -445,9 +429,7 @@ export class Document extends Node {
       prefix,
       localName,
     } = validateAndExtract(namespace === undefined ? null : namespace, String(qualifiedName), "element");
-    const is =
-      typeof _options === "object" && _options !== null && _options.is !== undefined ? String(_options.is) : null;
-    return createElementImplSync(this, localName, ns, prefix, is).node as Element;
+    return createElementImplSync(this, localName, ns, prefix, isOption(options)).node as Element;
   }
 
   createDocumentFragment(): DocumentFragment {
@@ -496,7 +478,7 @@ export class Document extends Node {
 
   /** https://dom.spec.whatwg.org/#dom-document-importnode */
   importNode<T extends Node>(node: T, deep = false): T {
-    if (node[$impl].type === DOCUMENT_NODE || (node[$impl].flags & 0x20) !== 0) {
+    if (node[$impl].type === DOCUMENT_NODE || (node[$impl].flags & F_SHADOW_ROOT) !== 0) {
       throw new DOMException("Documents and shadow roots cannot be imported.", "NotSupportedError");
     }
     return cloneNode(node[$impl], this, deep).node as T;
@@ -505,7 +487,7 @@ export class Document extends Node {
   /** https://dom.spec.whatwg.org/#dom-document-adoptnode */
   adoptNode<T extends Node>(node: T): T {
     if (node[$impl].type === DOCUMENT_NODE) throw new DOMException("Documents cannot be adopted.", "NotSupportedError");
-    if ((node[$impl].flags & 0x20) !== 0)
+    if ((node[$impl].flags & F_SHADOW_ROOT) !== 0)
       throw new DOMException("Shadow roots cannot be adopted.", "HierarchyRequestError");
     adopt(node[$impl], this);
     // [CEReactions]: adoptedCallback reactions (html/custom-elements.ts).
@@ -535,16 +517,16 @@ export class Document extends Node {
   /** document.forms supports named access (`document.forms.login`), so it is the Proxy-wrapped variant. */
   get forms(): HTMLCollection {
     return (this[$forms] ??= withNamedProperties(
-      new HTMLCollection(this[$impl], false, (el) => el.tag === T.form && el.ns === HTML_NS, true),
+      new HTMLCollection(this[$impl], false, (el) => el.tag === T.form, true),
     ));
   }
 
   get images(): HTMLCollection {
-    return cachedCollection(this[$impl], "\u0001images", true, (el) => el.tag === T.img && el.ns === HTML_NS);
+    return cachedCollection(this[$impl], "\u0001images", true, (el) => el.tag === T.img);
   }
 
   get embeds(): HTMLCollection {
-    return cachedCollection(this[$impl], "\u0001embeds", true, (el) => el.tag === T.embed && el.ns === HTML_NS);
+    return cachedCollection(this[$impl], "\u0001embeds", true, (el) => el.tag === T.embed);
   }
 
   get plugins(): HTMLCollection {
@@ -552,7 +534,7 @@ export class Document extends Node {
   }
 
   get scripts(): HTMLCollection {
-    return cachedCollection(this[$impl], "\u0001scripts", true, (el) => el.tag === T.script && el.ns === HTML_NS);
+    return cachedCollection(this[$impl], "\u0001scripts", true, (el) => el.tag === T.script);
   }
 
   /** a and area elements with an href attribute. */
@@ -561,18 +543,13 @@ export class Document extends Node {
       this[$impl],
       "\u0001links",
       false,
-      (el) => (el.tag === T.a || el.tag === T.area) && el.ns === HTML_NS && attr(el, "href") !== null,
+      (el) => (el.tag === T.a || el.tag === T.area) && attr(el, "href") !== null,
     );
   }
 
   /** a elements with a name attribute. */
   get anchors(): HTMLCollection {
-    return cachedCollection(
-      this[$impl],
-      "\u0001anchors",
-      false,
-      (el) => el.tag === T.a && el.ns === HTML_NS && attr(el, "name") !== null,
-    );
+    return cachedCollection(this[$impl], "\u0001anchors", false, (el) => el.tag === T.a && attr(el, "name") !== null);
   }
 
   get applets(): HTMLCollection {
@@ -711,6 +688,19 @@ installParentNode(Document);
 installNonElementParentNode(Document);
 installEventHandlers(Document.prototype, "document"); // GlobalEventHandlers + onreadystatechange/onvisibilitychange
 
+/** The first child of the html element with either tag. */
+function childOfHtml(doc: Document, tag: number, otherTag: number): Element | null {
+  const html = firstElementChild(doc[$impl]);
+  if (html === null || html.tag !== T.html) return null;
+  for (let c = html.first; c !== null; c = c.next) if (c.tag === tag || c.tag === otherTag) return c.node as Element;
+  return null;
+}
+
+/** The `is` option of createElement and createElementNS (a string options argument is ignored). */
+function isOption(options: string | ElementCreationOptions | undefined): string | null {
+  return typeof options === "object" && options !== null && options.is !== undefined ? String(options.is) : null;
+}
+
 function buildIdIndex(doc: Document): ElementIndex {
   const ids: ElementIndex = new Map();
   doc[$ids] = ids;
@@ -741,7 +731,7 @@ function documentBaseURL(doc: Document): string {
   const root = doc[$impl];
   // Step 1: the frozen base URL of the first base element with an href attribute, in tree order.
   for (let n = nextElementInTree(root, root); n !== null; n = nextElementInTree(n, root)) {
-    if (n.tag !== T.base || n.ns !== HTML_NS) continue;
+    if (n.tag !== T.base) continue;
     const href = attr(n, "href");
     if (href === null) continue;
     // https://html.spec.whatwg.org/#set-the-frozen-base-url steps 2-4.

@@ -277,11 +277,6 @@ export default class CtrlDomEnvironment implements JestEnvironment<number> {
     this.global = global as unknown as Global.Global;
     installNodeGlobals(global as Record<string, unknown>, nodeFetch === true);
     installCommonGlobals(this.global as unknown as typeof globalThis, projectConfig.globals);
-    const realmSymbol = global.Symbol as SymbolConstructor & { asyncDispose?: symbol; dispose?: symbol };
-    if (!("asyncDispose" in realmSymbol)) {
-      Object.defineProperty(realmSymbol, "asyncDispose", { value: Symbol.for("nodejs.asyncDispose") });
-      Object.defineProperty(realmSymbol, "dispose", { value: Symbol.for("nodejs.dispose") });
-    }
     // Node's error-message stack size is limited at 10; more is useful when a test fails.
     (global.Error as ErrorConstructor).stackTraceLimit = 100;
 

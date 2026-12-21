@@ -46,7 +46,7 @@ export function dispatchEvent(
 }
 
 function dispatchWrapped(target: Element, event: Event) {
-  return wrapEvent(() => target.dispatchEvent(event), target)
+  return wrapEvent(() => target.dispatchEvent(event))
 }
 
 function dispatchWithoutActivation(

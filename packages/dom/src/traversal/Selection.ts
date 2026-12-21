@@ -20,8 +20,7 @@ import type { EventTarget } from "../events/EventTarget.ts";
 import { refileRange, retireLiveRange } from "./live.ts";
 import { Range, StaticRange, checkBoundary, compareBoundaryPoints, nodeLength, toNodeImpl } from "./Range.ts";
 import { $ec, $eo, $impl, $sc, $so } from "../keys.ts";
-import { setToStringTag } from "../webidl-runtime.ts";
-import { argumentsRequired } from "../webidl-runtime.ts";
+import { argumentsRequired, setToStringTag } from "../webidl-runtime.ts";
 
 const DIR_NONE = 0;
 const DIR_FORWARDS = 1;

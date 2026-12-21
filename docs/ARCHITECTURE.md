@@ -118,7 +118,7 @@ cold type-specific state on the wrapper (e.g. form control state on `HTMLInputEl
 ### Wrappers & memory layout
 
 Internal wrapper fields use registered symbols from `packages/dom/src/keys.ts` (`this[$impl]`,
-`this[$listeners]`, `doc[$version]`, etc., re-exported by `@ctrl/dom/internal`) rather than
+`this[$listeners]`, `doc[$version]`, etc.; `@ctrl/dom/internal` re-exports the few upper layers read) rather than
 `_`-prefixed string properties so `Object.keys`, `for...in`, and `JSON.stringify` see no internals.
 Prototype hierarchy mirrors the DOM (`EventTarget → Node → Element → HTMLElement → HTML*Element`,
 `CharacterData → Text/Comment`, `Document`, `DocumentFragment → ShadowRoot`, `DocumentType`,
@@ -200,7 +200,7 @@ Allocation-free preorder walk: `for (let n = root.first; n !== null; n = nextInT
 | HTML parser | `dom/src/parser` | `parseFragment(html, contextImpl)`, `parseDocument(html, doc)` |
 | Serializer | `dom/src/serializer` | `serializeChildren(impl)`, `serializeNode(impl)` |
 | Selectors | `dom/src/selectors` | `querySelector`, `querySelectorAll`, `matches`, `closest`, compiled matcher API for CSS |
-| CSS | `dom/src/css` | `CSSStyleDeclaration`, `getComputedStyle`, and `css/internal.ts` fast reads (`computedValue`, `isDisplayNone`, `isVisibilityHidden`, `pointerEventsNone`, `hasAuthorStyles`) |
+| CSS | `dom/src/css` | `CSSStyleDeclaration`, `getComputedStyle`, and `css/internal.ts` fast reads (`computedValue`, `isDisplayNone`, `isVisibilityHidden`, `pointerEvents`, `hasAuthorStyles`) |
 | Events | `dom/src/events` | `EventTarget`, `Event` subclasses, `dispatch(target, event)`, `_getTheParent` hook |
 | HTML elements | `dom/src/html` | Element classes, `registry.ts` (`setElementClassLookup`), forms, focus (`Document[$focused]`), constraint validation |
 | Window | `dom/src/window` | `createWindow(options)`, `Window`, timers/virtual clock, `location`, `installGlobals`/`uninstallGlobals` |

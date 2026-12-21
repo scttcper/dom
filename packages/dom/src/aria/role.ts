@@ -210,26 +210,31 @@ const GLOBAL_ARIA_05 = [
 ];
 const GLOBAL_ARIA_06 = GLOBAL_ARIA_05.toSpliced(4, 0, "aria-description");
 
-function isProhibited(role: string, name: string, flavor: Flavor): boolean {
+/** https://w3c.github.io/aria/#namefromprohibited */
+export function prohibitsNaming(role: string, flavor: Flavor): boolean {
   switch (role) {
     case "caption":
     case "code":
     case "deletion":
     case "emphasis":
+    case "generic":
     case "insertion":
     case "paragraph":
     case "presentation":
     case "strong":
     case "subscript":
     case "superscript":
-      return name === "aria-label" || name === "aria-labelledby";
+      return true;
     case "none":
-      return flavor === 6 && (name === "aria-label" || name === "aria-labelledby");
-    case "generic":
-      return name === "aria-label" || name === "aria-labelledby" || name === "aria-roledescription";
+      return flavor === 6;
     default:
       return false;
   }
+}
+
+function isProhibited(role: string, name: string, flavor: Flavor): boolean {
+  if (name === "aria-label" || name === "aria-labelledby") return prohibitsNaming(role, flavor);
+  return name === "aria-roledescription" && role === "generic";
 }
 
 function hasGlobalAriaAttributes(impl: NodeImpl, role: string, flavor: Flavor): boolean {

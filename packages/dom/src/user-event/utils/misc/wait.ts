@@ -79,10 +79,10 @@ function resolveOnImmediate(resolve: () => void) {
   globalThis.setImmediate(resolve)
 }
 
-/** Active (ref'ed) timeouts and intervals in this process. */
 /** Queued immediates as of the last countTimeouts() (yieldAndSettle's first look on real timers). */
 let immediatesCounted = 0
 
+/** Active (ref'ed) timeouts and intervals in this process. */
 function countTimeouts(): number {
   const resources = process.getActiveResourcesInfo()
   let n = 0
@@ -153,12 +153,11 @@ function forgetTimer(timer: PendingTimer) {
 
 const observed = new WeakMap<TimerFn, keyof TimerGlobals>()
 
-function copyProps(wrapper: object, original: object) {
-  // keep `util.promisify.custom`, `__promisify__`, name, length
-  Object.defineProperties(wrapper, Object.getOwnPropertyDescriptors(original))
-}
-
-function wrapSchedule(name: 'setTimeout' | 'setInterval') {
+/** Replace the global with its observing wrapper, unless it already is one or is faked. */
+function observe(
+  name: keyof TimerGlobals,
+  wrap: (original: AnyFn, name: keyof TimerGlobals) => AnyFn,
+) {
   const g = globalThis as unknown as TimerGlobals
   const current = g[name]
   if (
@@ -167,14 +166,21 @@ function wrapSchedule(name: 'setTimeout' | 'setInterval') {
     isFaked(current)
   )
     return
-  const original = current as unknown as AnyFn
-  const isInterval = name === 'setInterval'
-  // The clock's timers need no tracking: it knows their deadlines (canYieldWithImmediate).
-  if (isClockTimer(original)) {
+  // The clock's timers need no tracking: it knows their deadlines (yieldAndSettle).
+  if (isClockTimer(current)) {
     observed.set(current, name)
     return
   }
-  const wrapper = function (
+  const wrapper = wrap(current as unknown as AnyFn, name) as unknown as TimerFn
+  // keep `util.promisify.custom`, `__promisify__`, name, length
+  Object.defineProperties(wrapper, Object.getOwnPropertyDescriptors(current))
+  observed.set(wrapper, name)
+  g[name] = wrapper
+}
+
+function wrapSchedule(original: AnyFn, name: keyof TimerGlobals): AnyFn {
+  const isInterval = name === 'setInterval'
+  return function (
     this: unknown,
     callback: unknown,
     delay?: unknown,
@@ -211,39 +217,24 @@ function wrapSchedule(name: 'setTimeout' | 'setInterval') {
     pendingTimers.add(timer)
     collected.register(run, timer, timer)
     return handle
-  } as unknown as TimerFn
-  copyProps(wrapper, original)
-  observed.set(wrapper, name)
-  g[name] = wrapper
+  }
 }
 
-function wrapClear(name: 'clearTimeout' | 'clearInterval') {
-  const g = globalThis as unknown as TimerGlobals
-  const current = g[name]
-  if (
-    observed.get(current) === name ||
-    typeof current !== 'function' ||
-    isFaked(current)
-  )
-    return
-  const original = current as unknown as AnyFn
-  const wrapper = function (this: unknown, handle: unknown) {
+function wrapClear(original: AnyFn): AnyFn {
+  return function (this: unknown, handle: unknown) {
     const timer = isObjectHandle(handle)
       ? objectTimers.get(handle)
       : primitiveTimers.get(handle)
     if (timer !== undefined) forgetTimer(timer)
     return original.call(this, handle)
-  } as unknown as TimerFn
-  copyProps(wrapper, original)
-  observed.set(wrapper, name)
-  g[name] = wrapper
+  }
 }
 
 function observeTimerGlobals() {
-  wrapSchedule('setTimeout')
-  wrapSchedule('setInterval')
-  wrapClear('clearTimeout')
-  wrapClear('clearInterval')
+  observe('setTimeout', wrapSchedule)
+  observe('setInterval', wrapSchedule)
+  observe('clearTimeout', wrapClear)
+  observe('clearInterval', wrapClear)
 }
 
 function timerGlobalsObserved(): boolean {
@@ -331,14 +322,9 @@ function realTimersAtZeroDelay(config: Instance['config']): boolean {
   )
 }
 
+/** For Node's own timers; the clock's never show up as Timeouts, so the count would misread them. */
 function canYieldWithImmediate(config: Instance['config']): boolean {
-  if (!realTimersAtZeroDelay(config)) return false
-  // On @ctrl/dom's idle-skipping clock the observed globals' timers are the clock's: upstream's
-  // wait runs those due within its 1 ms and no other, which skipIdleTime checks against every one
-  // of them. The deadline tracking and the count of Node's Timeouts are for Node's own timers
-  // (where the clock's never show up as Timeouts, so that count misread every fired timer).
-  if (isClockTimer(globalThis.setTimeout)) return skipIdleTime(1)
-  if (trackedTimerDueSoon()) return false
+  if (!realTimersAtZeroDelay(config) || trackedTimerDueSoon()) return false
   const untracked = untrackedTimeouts()
   if (untrackedBaseline === -1 || untracked > untrackedBaseline) return false
   if (!skipIdleTime(1)) return false

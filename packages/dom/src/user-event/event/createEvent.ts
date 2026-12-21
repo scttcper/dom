@@ -159,22 +159,6 @@ export function createEvent<K extends EventType>(
   return event as FixedDocumentEventMap[K]
 }
 
-/**
- * @ctrl/dom path: its event constructors implement the full UI Events / Pointer Events /
- * Input Events / Clipboard API init dictionaries, so the event is created in one constructor
- * call instead of upstream's ~20 `Object.defineProperty` overrides per event (which also turn
- * every event into a dictionary-mode object).
- *
- * Observable parity with upstream's `assignProps`:
- * - `bubbles`/`cancelable`/`composed` always come from the event map, never from `init`.
- * - Missing numeric members are 0, `pointerType` defaults to '', `width`/`height` to 1,
- *   `pressure` to 0.5 while a button is pressed and 0 otherwise; a missing `inputType`,
- *   `key` or `code` is the string "undefined" (upstream uses `String(value)`).
- * - `x`/`y` are aliases of `clientX`/`clientY` (natively so); the layout-dependent
- *   `offsetX/offsetY/pageX/pageY` (not part of MouseEventInit) are set as own properties when
- *   given, exactly like upstream; otherwise they keep the native values, `clientX`/`clientY`
- *   without scrolling or layout, where upstream's read 0 (docs/deviations.md).
- */
 const EMPTY_INIT: NativeInit = Object.freeze({})
 
 function modsFromSystem(m: ModifierFlags): number {
@@ -194,8 +178,25 @@ function modsFromSystem(m: ModifierFlags): number {
   return mask
 }
 
-// V8 shares feedback for same-named reads on one local across switch cases.
-// Keep keyboard and input dictionaries out of the mouse/pointer feedback.
+/**
+ * @ctrl/dom path: its event constructors implement the full UI Events / Pointer Events /
+ * Input Events / Clipboard API init dictionaries, so the event is created in one constructor
+ * call instead of upstream's ~20 `Object.defineProperty` overrides per event (which also turn
+ * every event into a dictionary-mode object).
+ *
+ * Observable parity with upstream's `assignProps`:
+ * - `bubbles`/`cancelable`/`composed` always come from the event map, never from `init`.
+ * - Missing numeric members are 0, `pointerType` defaults to '', `width`/`height` to 1,
+ *   `pressure` to 0.5 while a button is pressed and 0 otherwise; a missing `inputType`,
+ *   `key` or `code` is the string "undefined" (upstream uses `String(value)`).
+ * - `x`/`y` are aliases of `clientX`/`clientY` (natively so); the layout-dependent
+ *   `offsetX/offsetY/pageX/pageY` (not part of MouseEventInit) are set as own properties when
+ *   given, exactly like upstream; otherwise they keep the native values, `clientX`/`clientY`
+ *   without scrolling or layout, where upstream's read 0 (docs/deviations.md).
+ *
+ * V8 shares feedback for same-named reads on one local across switch cases: keyboard and input
+ * dictionaries stay out of the mouse/pointer feedback.
+ */
 function createNativeEvent(
   Ctor: EventConstructor,
   eventInterface: string,
@@ -384,7 +385,7 @@ function nativeInputEvent(
       !!defaultInit.bubbles,
       !!defaultInit.cancelable,
       !!defaultInit.composed,
-      i.data === undefined || i.data === null ? null : i.data,
+      i.data ?? null,
       i.inputType === undefined ? 'undefined' : i.inputType,
     ) as unknown as Event
   }
@@ -579,18 +580,12 @@ export function inputEventDict(i: NativeInit, d: EventInit) {
   return out
 }
 
-function fillKeyboardEventDict(
-  t: typeof KB_DICT,
+/** The System's modifiers win over `init`'s; Hyper and Super are not System modifiers. */
+function fillModifiers(
+  t: typeof KB_DICT | typeof MOUSE_DICT,
   i: NativeInit,
-  d: EventInit,
   m: ModifierFlags | undefined,
 ) {
-  t.bubbles = d.bubbles
-  t.cancelable = d.cancelable
-  t.composed = d.composed
-  t.view = i.view
-  t.detail = i.detail
-  t.which = i.which
   t.ctrlKey = m === undefined ? i.ctrlKey : m.Control
   t.shiftKey = m === undefined ? i.shiftKey : m.Shift
   t.altKey = m === undefined ? i.altKey : m.Alt
@@ -605,6 +600,21 @@ function fillKeyboardEventDict(
   t.modifierSuper = i.modifierSuper
   t.modifierSymbol = m === undefined ? i.modifierSymbol : m.Symbol
   t.modifierSymbolLock = m === undefined ? i.modifierSymbolLock : m.SymbolLock
+}
+
+function fillKeyboardEventDict(
+  t: typeof KB_DICT,
+  i: NativeInit,
+  d: EventInit,
+  m: ModifierFlags | undefined,
+) {
+  t.bubbles = d.bubbles
+  t.cancelable = d.cancelable
+  t.composed = d.composed
+  t.view = i.view
+  t.detail = i.detail
+  t.which = i.which
+  fillModifiers(t, i, m)
   t.key = i.key === undefined ? 'undefined' : i.key
   t.code = i.code === undefined ? 'undefined' : i.code
   t.location = i.location
@@ -630,20 +640,7 @@ function fillMouseEventDict(
   t.screenY = i.screenY
   t.clientX = i.clientX === undefined ? i.x : i.clientX
   t.clientY = i.clientY === undefined ? i.y : i.clientY
-  t.ctrlKey = m === undefined ? i.ctrlKey : m.Control
-  t.shiftKey = m === undefined ? i.shiftKey : m.Shift
-  t.altKey = m === undefined ? i.altKey : m.Alt
-  t.metaKey = m === undefined ? i.metaKey : m.Meta
-  t.modifierAltGraph = m === undefined ? i.modifierAltGraph : m.AltGraph
-  t.modifierCapsLock = m === undefined ? i.modifierCapsLock : m.CapsLock
-  t.modifierFn = m === undefined ? i.modifierFn : m.Fn
-  t.modifierFnLock = m === undefined ? i.modifierFnLock : m.FnLock
-  t.modifierHyper = i.modifierHyper
-  t.modifierNumLock = m === undefined ? i.modifierNumLock : m.NumLock
-  t.modifierScrollLock = m === undefined ? i.modifierScrollLock : m.ScrollLock
-  t.modifierSuper = i.modifierSuper
-  t.modifierSymbol = m === undefined ? i.modifierSymbol : m.Symbol
-  t.modifierSymbolLock = m === undefined ? i.modifierSymbolLock : m.SymbolLock
+  fillModifiers(t, i, m)
   t.button = i.button
   t.buttons = i.buttons
   t.movementX = i.movementX

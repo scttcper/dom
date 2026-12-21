@@ -4,9 +4,9 @@
 // Specs: https://www.w3.org/TR/html-aam-1.0/#html-element-role-mappings,
 //        https://www.w3.org/TR/wai-aria-1.2/#tree_exclusion
 
-import { ELEMENT_NODE, attr, getComputedStyleOverride, nextElementInTree, type NodeImpl } from "@ctrl/dom/internal";
+import { ELEMENT_NODE, getComputedStyleOverride, nextElementInTree, type NodeImpl } from "@ctrl/dom/internal";
 import type { Element } from "@ctrl/dom";
-import { implicitRole } from "./role.ts";
+import { roleAttribute, tlRole } from "./role.ts";
 import { isInaccessibleImpl, isInaccessibleWithStyle } from "./hidden.ts";
 import { computeAccessibleNameImpl, computeAccessibleDescriptionImpl } from "./accname.ts";
 import { implOf } from "./tree.ts";
@@ -19,24 +19,13 @@ export function getRolesImpl(container: NodeImpl, hidden: boolean): Map<string, 
   const memo = gcs !== null ? new Map<NodeImpl, boolean>() : null;
   // flattenDOM: the container followed by its element descendants, preorder.
   for (let n: NodeImpl | null = container; n !== null; n = nextElementInTree(n, container)) {
-    if (
-      n.type === ELEMENT_NODE &&
-      (hidden || !(gcs === null ? isInaccessibleImpl(n) : isInaccessibleWithStyle(n, gcs, memo)))
-    ) {
-      const roleAttr = attr(n, "role");
-      let role: string;
-      if (roleAttr !== null) {
-        const sp = roleAttr.indexOf(" ");
-        role = sp === -1 ? roleAttr : roleAttr.slice(0, sp);
-      } else {
-        role = implicitRole(n);
-      }
-      if (roleAttr !== null || role !== "") {
-        const list = out.get(role);
-        if (list === undefined) out.set(role, [n]);
-        else list.push(n);
-      }
-    }
+    if (n.type !== ELEMENT_NODE) continue;
+    if (!hidden && (gcs === null ? isInaccessibleImpl(n) : isInaccessibleWithStyle(n, gcs, memo))) continue;
+    const role = tlRole(n);
+    if (role === "" && roleAttribute(n) === null) continue;
+    const list = out.get(role);
+    if (list === undefined) out.set(role, [n]);
+    else list.push(n);
   }
   return out;
 }
@@ -62,12 +51,10 @@ export interface PrettyRolesOptions {
 export function prettyRoles(dom: Element, options: PrettyRolesOptions, prettyDOM: (node: Element) => string): string {
   const root = implOf(dom);
   const map = getRolesImpl(root, options.hidden ?? false);
-  const gcs = getComputedStyleOverride(root);
-  const pseudo = options.computedStyleSupportsPseudoElements ?? false;
-  const nameOptions =
-    gcs === null
-      ? { computedStyleSupportsPseudoElements: pseudo }
-      : { computedStyleSupportsPseudoElements: pseudo, getComputedStyle: gcs };
+  const nameOptions = {
+    computedStyleSupportsPseudoElements: options.computedStyleSupportsPseudoElements ?? false,
+    getComputedStyle: getComputedStyleOverride(root) ?? undefined,
+  };
   const delimiterBar = "-".repeat(50);
   const parts: string[] = [];
   for (const [role, elements] of map) {

@@ -8,7 +8,7 @@
 // localStorage, sessionStorage and postMessage would see an opaque ("null") origin.
 
 import type { Window } from "./Window.ts";
-import { $closed, $parentWindow, $url } from "../keys.ts";
+import { $parentWindow, $url } from "../keys.ts";
 
 /** https://html.spec.whatwg.org/#matches-about:blank */
 export function inheritsAboutBase(url: string): boolean {
@@ -22,6 +22,12 @@ export const detachedOrigins = new WeakMap<Window, string>();
 export function windowOrigin(window: Window): string {
   let w = window;
   while (w[$parentWindow] !== null && inheritsAboutBase(w[$url].href)) w = w[$parentWindow];
-  if (w[$closed]) return detachedOrigins.get(w) ?? w[$url].origin;
-  return w[$url].origin;
+  return detachedOrigins.get(w) ?? w[$url].origin;
+}
+
+/** https://html.spec.whatwg.org/#navigable-top-level-traversable (of a window's browsing context) */
+export function topWindow(window: Window): Window {
+  let w = window;
+  while (w[$parentWindow] !== null) w = w[$parentWindow];
+  return w;
 }

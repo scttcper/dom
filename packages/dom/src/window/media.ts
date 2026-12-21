@@ -65,8 +65,7 @@ export class MediaQueryList extends EventTarget {
     if (!hasListeners(this, "change")) {
       win[$mediaQueryLists]?.delete(this);
     } else {
-      let watched = win[$mediaQueryLists];
-      if (watched === null) watched = win[$mediaQueryLists] = new Set();
+      const watched = (win[$mediaQueryLists] ??= new Set());
       if (!watched.has(this)) {
         this[$matches] = this.matches;
         watched.add(this);
@@ -82,7 +81,7 @@ export class MediaQueryList extends EventTarget {
 /** https://drafts.csswg.org/cssom-view/#evaluate-media-queries-and-report-changes */
 export function reportMediaQueryChanges(window: Window): void {
   const watched = window[$mediaQueryLists];
-  if (watched === null) return;
+  if (!watched) return;
   for (const mql of watched) {
     const matches = mql.matches;
     if (matches === mql[$matches]) continue;

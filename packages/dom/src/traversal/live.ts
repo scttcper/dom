@@ -227,9 +227,7 @@ function updateLiveRanges(n: NodeImpl, update: (range: LiveBoundaries) => void):
   const list = home[$ranges];
   if (list === null) return;
   compact(home, list, update);
-  const remaining = list.refs.length;
-  if (remaining === 0) home[$ranges] = null;
-  else if (list.sweepAt > SWEEP_MIN && remaining * 4 < list.sweepAt) list.sweepAt = Math.max(SWEEP_MIN, remaining * 2);
+  finishRangesUpdate(home, list);
 }
 
 /**

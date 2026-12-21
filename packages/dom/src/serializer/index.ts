@@ -24,6 +24,7 @@ import {
 } from "../nodes/constants.ts";
 import type { NodeImpl } from "../nodes/NodeImpl.ts";
 import type { Element } from "../nodes/Element.ts";
+import type { HTMLTemplateElement } from "../html/template.ts";
 import { isXMLName } from "../nodes/names.ts";
 import { findAttributeByLocalName, syncStyleAttribute } from "../nodes/attributes.ts";
 import { isValueOf } from "../html/custom-elements.ts";
@@ -144,18 +145,9 @@ function serializedAttrName(ns: string | null, name: string, localName: string):
   return name;
 }
 
-interface ShadowLike {
-  [$impl]: NodeImpl;
-  [$mode]: string;
-  [$delegatesFocus]: boolean;
-  [$serializable]: boolean;
-  [$slotAssignment]: string;
-  [$clonable]: boolean;
-}
-
-function templateContentsOf(el: NodeImpl): NodeImpl {
-  const content = (el.node as unknown as { content?: { [$impl]: NodeImpl } }).content;
-  return content === undefined || content === null ? el : content[$impl];
+/** The node whose children are serialized for `node`: a template element's contents, else itself. */
+function childrenSource(node: NodeImpl): NodeImpl {
+  return node.tag === T.template ? (node.node as HTMLTemplateElement).content[$impl] : node;
 }
 
 let htmlOut = "";
@@ -165,9 +157,9 @@ let optRoots: readonly unknown[] | null = null;
 /** https://html.spec.whatwg.org/#html-fragment-serialisation-algorithm — appends to htmlOut. */
 function htmlChildren(node: NodeImpl): void {
   if (node.type === ELEMENT_NODE) {
-    if (node.ns === HTML_NS && isVoidTag(node.tag)) return;
+    if (isVoidTag(node.tag)) return;
     if (optSerializable || optRoots !== null) htmlShadowRoot(node);
-    if (node.tag === T.template && node.ns === HTML_NS) node = templateContentsOf(node);
+    node = childrenSource(node);
   }
   for (let c = node.first; c !== null; c = c.next) {
     switch (c.type) {
@@ -175,12 +167,9 @@ function htmlChildren(node: NodeImpl): void {
         htmlElement(c);
         break;
       case TEXT_NODE:
-      case CDATA_SECTION_NODE: {
-        const p = c.parent;
-        if (p !== null && p.type === ELEMENT_NODE && p.ns === HTML_NS && isRawTextTag(p.tag)) htmlOut += c.data;
-        else htmlOut += escapeText(c.data);
+      case CDATA_SECTION_NODE:
+        htmlOut += isRawTextTag(node.tag) ? c.data : escapeText(c.data);
         break;
-      }
       case COMMENT_NODE:
         htmlOut += "<!--" + c.data + "-->";
         break;
@@ -219,17 +208,17 @@ function htmlElement(el: NodeImpl): void {
     }
   }
   htmlOut += s + ">";
-  if (ns === HTML_NS && isVoidTag(el.tag)) return;
+  if (isVoidTag(el.tag)) return;
   htmlChildren(el);
   htmlOut += "</" + tagName + ">";
 }
 
 function htmlShadowRoot(host: NodeImpl): void {
-  const shadow = (host.node as unknown as { [$shadowRoot]?: ShadowLike | null })[$shadowRoot];
+  const shadow = (host.node as Element)[$shadowRoot];
   if (shadow === undefined || shadow === null) return;
   const include = (optSerializable && shadow[$serializable]) || (optRoots !== null && optRoots.includes(shadow));
   if (!include) return;
-  let s = '<template shadowrootmode="' + (shadow[$mode] === "open" ? "open" : "closed") + '"';
+  let s = '<template shadowrootmode="' + shadow[$mode] + '"';
   if (shadow[$delegatesFocus]) s += ' shadowrootdelegatesfocus=""';
   if (shadow[$serializable]) s += ' shadowrootserializable=""';
   if (shadow[$slotAssignment] === "manual") s += ' shadowrootslotassignment="manual"';
@@ -259,21 +248,14 @@ function runHtml(node: NodeImpl, serializable: boolean, roots: readonly unknown[
   }
 }
 
-/** Is `node`'s node document an HTML document? */
-function inHTMLDocument(node: NodeImpl): boolean {
-  return node.doc[$isHTML];
-}
-
 /**
  * innerHTML getter: https://html.spec.whatwg.org/#fragment-serializing-algorithm-steps with
  * require well-formed = true (HTML serialization in HTML documents, XML otherwise).
  */
 export function serializeChildren(node: NodeImpl): string {
-  if (inHTMLDocument(node)) return runHtml(node, false, null, false);
+  if (node.doc[$isHTML]) return runHtml(node, false, null, false);
   let s = "";
-  let target = node;
-  if (node.type === ELEMENT_NODE && node.tag === T.template && node.ns === HTML_NS) target = templateContentsOf(node);
-  for (let c = target.first; c !== null; c = c.next) s += serializeXML(c, true);
+  for (let c = childrenSource(node).first; c !== null; c = c.next) s += serializeXML(c, true);
   return s;
 }
 
@@ -282,7 +264,7 @@ export function serializeChildren(node: NodeImpl): string {
  * `node` (Element.outerHTML and prettyDOM pass elements only).
  */
 export function serializeNode(node: NodeImpl): string {
-  if (inHTMLDocument(node)) return runHtml(node, false, null, true);
+  if (node.doc[$isHTML]) return runHtml(node, false, null, true);
   return serializeXML(node, true);
 }
 
@@ -543,8 +525,7 @@ function serializeElementXML(
     }
   }
   markup += serializeAttributes(el, map, index, localPrefixes, ignoreNsDefinition, rwf);
-  const isTemplate = ns === HTML_NS && localName === "template";
-  const children = isTemplate ? templateContentsOf(el) : el;
+  const children = childrenSource(el);
   if (ns === HTML_NS && children.first === null && (isVoidTag(el.tag) || el.tag === T.menuitem)) {
     markup += " /";
     skipEndTag = true;
