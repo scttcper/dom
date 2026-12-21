@@ -121,6 +121,8 @@ export {
    * (e.g. selectionchange) and advances virtual time by 1 ms without spinning libuv turns.
    */
   yieldZeroDelay,
+  /** An event-loop turn on Node's own setImmediate, for a global without one (src/window/clock.ts). */
+  loopTurn,
   /**
    * The host's performance.now(), real time even while @ctrl/dom's clock has replaced
    * performance.now() on the global (src/window/clock.ts).

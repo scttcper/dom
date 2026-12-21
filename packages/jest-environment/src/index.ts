@@ -75,6 +75,13 @@ export interface CtrlDomDom {
 // libraries do (feature detection). See docs/deviations.md for the full audit.
 const JSDOM_ABSENT_GLOBALS = new Set(["fetch", "Request", "Response"]);
 
+// The same, whatever nodeFetch is. React's scheduler renders in setImmediate or a MessageChannel
+// message when there is one, and in setTimeout(0) under jsdom. In an immediate, a render nobody
+// waits for runs before Testing Library's 0 ms drain timer: a waitFor that passes at once would
+// resolve after that render instead of before it.
+// https://github.com/facebook/react/blob/main/packages/scheduler/src/forks/Scheduler.js
+const JSDOM_ABSENT_SCHEDULING = new Set(["setImmediate", "clearImmediate", "MessageChannel"]);
+
 // The Node globals jest-environment-node copies onto the test global (same deny list; Buffer,
 // ArrayBuffer and Uint8Array are set explicitly below). localStorage/sessionStorage are the
 // window's. Computed once per worker.
@@ -127,7 +134,6 @@ for (const name of [
   "Crypto",
   "CryptoKey",
   "SubtleCrypto",
-  "MessageChannel",
   "MessagePort",
   "BroadcastChannel",
   "Performance",
@@ -168,7 +174,7 @@ function nodeGlobalList(global: Record<string, unknown>, includeFetch: boolean):
     const withFetch: NodeGlobal[] = [];
     const withoutFetch: NodeGlobal[] = [];
     for (const name of Object.getOwnPropertyNames(globalThis)) {
-      if (NODE_GLOBAL_DENY.has(name) || realmOwn.has(name)) continue;
+      if (NODE_GLOBAL_DENY.has(name) || JSDOM_ABSENT_SCHEDULING.has(name) || realmOwn.has(name)) continue;
       const lazyEnumerable = LAZY_NODE_GLOBALS.get(name);
       let entry: NodeGlobal;
       if (lazyEnumerable !== undefined) entry = { name, enumerable: lazyEnumerable, descriptor: null };
@@ -342,8 +348,8 @@ export default class CtrlDomEnvironment implements JestEnvironment<number> {
   /**
    * Closes the window (cancelling its timers, frames, idle callbacks and tasks) and undoes the file's
    * patches to the shared interface prototypes. The globals stay installed, like under
-   * jest-environment-jsdom where the global *is* the window: work a test file left behind (React's
-   * scheduler runs on Node's setImmediate) can still read `window`/`document` instead of
+   * jest-environment-jsdom where the global *is* the window: work a test file left behind (a promise
+   * or an immediate from node:timers) can still read `window`/`document` instead of
    * crashing the worker with a ReferenceError. The vm context is discarded with the file.
    */
   async teardown(): Promise<void> {

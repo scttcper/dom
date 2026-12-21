@@ -9,7 +9,7 @@
  */
 "use strict";
 const React = require("react");
-const { render, screen, fireEvent, act, cleanup } = require("@testing-library/react");
+const { render, screen, fireEvent, act, cleanup, waitFor } = require("@testing-library/react");
 
 const h = React.createElement;
 
@@ -106,6 +106,24 @@ describe("React + Testing Library — https://dom.spec.whatwg.org/#events", () =
     expect(fromDom instanceof RequestError).toBe(false);
     expect(new NotFoundError("x") instanceof RequestError).toBe(true);
     expect(new NotFoundError("x") instanceof Error).toBe(true);
+  });
+
+  test("waitFor that passes at once resolves before React renders an update scheduled outside act(), like under jest-environment-jsdom", async () => {
+    const load = jest.fn(() => Promise.resolve("loaded"));
+    function Loader() {
+      const [state, setState] = React.useState("loading");
+      React.useEffect(() => {
+        void load()
+          .then((value) => value)
+          .then((value) => value)
+          .then(setState);
+      }, []);
+      return h("output", null, state);
+    }
+    render(h(Loader));
+    await waitFor(() => expect(load).toHaveBeenCalledTimes(1));
+    expect(screen.getByRole("status").textContent).toBe("loading");
+    expect(await screen.findByText("loaded")).toBeTruthy();
   });
 
   test("Jest modern fake timers control requestAnimationFrame", () => {

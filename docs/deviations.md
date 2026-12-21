@@ -124,8 +124,13 @@ still work; navigation is still a no-op). `modern` and standalone `createWindow(
   Non-serializable DOM nodes clone as `{}` instead of throwing `DataCloneError`.
 - **`fetch` & `FormData`:** The window does not define `fetch`, `Request`, or `Response` (matching
   jsdom). Vitest keeps Node's `fetch` globals; `@ctrl/dom-jest-environment` deletes them unless
-  `nodeFetch: true` is set (other Node web globals like streams and `MessageChannel` stay).
+  `nodeFetch: true` is set (other Node web globals like streams stay).
   `FormData` lazily subclasses Node's undici `FormData` so instances work with `fetch`/`Request`.
+- **`setImmediate` & `MessageChannel`:** `@ctrl/dom-jest-environment` leaves out `setImmediate`,
+  `clearImmediate` and `MessageChannel`, as `jest-environment-jsdom` does, so React schedules renders
+  on `setTimeout` there. With `timeSkip: false`, `user-event` then waits on upstream's 0 ms timer
+  between actions. Vitest and `@ctrl/dom/register` keep Node's. Tests that need them can import
+  them from `node:timers` and `node:worker_threads`.
 
 ### Timers & clocks
 

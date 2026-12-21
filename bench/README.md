@@ -1086,6 +1086,17 @@ rose from 25.09 to 26.94 s, CPU from 126.09 to 126.75 s and peak process-tree
 RSS from 5,469 to 5,675 MiB. The experiment won two of five wall-time pairs.
 Kept the VM benchmark and the original clock precision.
 
+**React's scheduler under Jest** (2026-12-21, Node 26.15.1, Sentry `d75c8032`). Our Jest global had
+Node's `setImmediate` and `MessageChannel`, which jsdom's lacks, so React rendered in immediates
+and every scheduled render ran before a passing `waitFor` returned. Four tests that check something
+and end were 30 to 45 ms slower than on jsdom for that reason. Leaving the globals out took three of
+them, measured on their own, from 25, 46 and 42 ms to 7, 9 and 12 ms.
+
+It does not show in whole-suite times. Five alternating pairs on 299 random Sentry files moved median
+CPU 110.1 → 108.5 s (`ctrl-dom`) and 106.7 → 104.8 s (`ctrl-dom-full`), less than the spread between
+pairs. Six pairs of React Aria's whole suite (`ctrl-dom-full`) gave 10.9 → 10.7 s wall and
+56.6 → 55.1 s CPU, with overlapping ranges. Kept for matching jsdom's order, not for speed.
+
 **Sentry stack traces and grids** (2026-12-11). A profile of 12 Sentry files
 covering stack frames, variable trees, grids, Markdown, breadcrumbs and tags
 attributed about 14 MiB to `Node` construction. Each node now uses one string
