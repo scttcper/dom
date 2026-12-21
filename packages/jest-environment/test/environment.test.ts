@@ -500,6 +500,50 @@ describe("interface isolation — teardown restores every property of the shared
   });
 });
 
+const ERROR_NAMES = [
+  "Error",
+  "TypeError",
+  "RangeError",
+  "SyntaxError",
+  "ReferenceError",
+  "EvalError",
+  "URIError",
+] as const;
+
+/** `instanceof` in the file's realm, for its own errors, a subclass's and the ones our DOM throws (the worker's). */
+const instanceofChecks = (name: string) => `(hostError) => {
+  class Custom extends ${name} {}
+  class Child extends Custom {}
+  return {
+    hostIsBuiltIn: hostError instanceof ${name},
+    hostIsCustom: hostError instanceof Custom,
+    builtInIsCustom: new ${name}() instanceof Custom,
+    customIsChild: new Custom() instanceof Child,
+    childIsCustom: new Child() instanceof Custom,
+    childIsBuiltIn: new Child() instanceof ${name},
+  };
+}`;
+const EXPECTED_INSTANCEOF = {
+  hostIsBuiltIn: true,
+  hostIsCustom: false,
+  builtInIsCustom: false,
+  customIsChild: false,
+  childIsCustom: true,
+  childIsBuiltIn: true,
+};
+
+describe("errors across realms — https://tc39.es/ecma262/#sec-ordinaryhasinstance", () => {
+  test.each(ERROR_NAMES)(
+    "a class extending %s accepts only its own instances, while the constructor also accepts the worker's",
+    async (name) => {
+      await withEnvironment({}, (env) => {
+        const check = runInContext(instanceofChecks(name), env.getVmContext()!);
+        expect(check(new globalThis[name]("from the worker"))).toEqual(EXPECTED_INSTANCEOF);
+      });
+    },
+  );
+});
+
 describe('@ctrl/sentry-tests\' failure reports (its "sentry-tests:failure" channel)', () => {
   test("attaches diagnostics only for its own document and unsubscribes at teardown", async ({ onTestFinished }) => {
     const failures = channel("sentry-tests:failure");
