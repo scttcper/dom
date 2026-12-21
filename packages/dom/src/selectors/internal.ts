@@ -169,9 +169,7 @@ export function selectorBatch(ruleCount: number): CompileOptions | undefined {
 }
 
 const CLASS_INFO = new CompileInfo();
-CLASS_INFO.treeOnly = false;
 const CLASS_PSEUDO_VOLATILE_INFO = new CompileInfo();
-CLASS_PSEUDO_VOLATILE_INFO.treeOnly = false;
 CLASS_PSEUDO_VOLATILE_INFO.volatile = true;
 
 /** Bare classes and .class:pseudo rules can use the cascade key directly. */
@@ -262,11 +260,8 @@ function compileParsedList(
   for (let i = 0; i < ast.items.length; i++) {
     // One CompileInfo per complex so `volatile` is per selector.
     const info = new CompileInfo(options?.batch);
-    if (options?.namespaces !== undefined) {
-      const ns = options.namespaces;
-      info.resolve = (prefix) => (ns.has(prefix) ? ns.get(prefix)! : undefined);
-    }
-    if (options !== undefined && "defaultNamespace" in options) info.defaultNs = options.defaultNamespace;
+    info.namespaces = options?.namespaces;
+    info.defaultNs = options?.defaultNamespace;
     const cx = compileComplex(ast.items[i], info);
     if (info.error !== "") return null;
     selectors[i] = new CompiledSelector(ast.items[i].text, cx, info);
@@ -299,10 +294,7 @@ export function serializeSelector(text: string, namespaces?: NamespaceContext): 
 }
 
 function serializeParsedList(ast: SelectorList | null, _text: string, namespaces?: NamespaceContext): string | null {
-  if (ast === null) return null;
-  return namespaces === undefined
-    ? serializeSelectorList(ast)
-    : withNamespaceContext(namespaces, () => serializeSelectorList(ast));
+  return ast === null ? null : withNamespaceContext(namespaces, () => serializeSelectorList(ast));
 }
 
 export interface MatchOptions {
@@ -329,22 +321,21 @@ export function matchesSelector(
   pseudoElement?: string | null,
   options?: MatchOptions,
 ): boolean {
-  const want =
-    pseudoElement === undefined || pseudoElement === null || pseudoElement === "" ? "" : normalizePseudo(pseudoElement);
-  if (sel.pseudoElement !== want) return false;
+  if (sel.pseudoElement !== (pseudoElement ? normalizePseudo(pseudoElement) : "")) return false;
+  const host = options?.shadowHost ?? null;
   if (sel[$cx] === null) {
     // A class selector cannot match a featureless shadow host.
-    return options?.shadowHost !== el && matchesClass(el, sel.key) && (sel.keyedFn === null || sel.keyedFn(el));
+    return host !== el && matchesClass(el, sel.key) && (sel.keyedFn === null || sel.keyedFn(el));
   }
   const prevScope = setScope(options?.scope ?? null);
-  const prevHost = options?.shadowHost !== undefined ? setHostContext(options.shadowHost) : null;
+  const prevHost = setHostContext(host);
   try {
     // The host itself is featureless for its shadow tree's rules.
-    if (options?.shadowHost !== undefined && options.shadowHost === el) return matchFeaturelessHost(sel[$cx], el);
+    if (host === el) return matchFeaturelessHost(sel[$cx], el);
     return matchComplex(sel[$cx], el);
   } finally {
     setScope(prevScope);
-    if (options?.shadowHost !== undefined) setHostContext(prevHost);
+    setHostContext(prevHost);
     if (sel[$nthMemos] !== null) resetMemos(sel[$nthMemos]);
   }
 }

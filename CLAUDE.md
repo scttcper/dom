@@ -74,6 +74,7 @@ pnpm knip                                   # unused files, exports, dependencie
 pnpm fmt                                    # oxfmt (CI runs pnpm fmt:check)
 pnpm bench                                  # cached build + benchmarks (bench/)
 pnpm bench:compare --base ../base --head .  # regression check between two clean checkouts
+pnpm bench:deopts                           # cached build + fail on code of ours that keeps deoptimizing
 pnpm docs:compat                            # regenerate compat table in docs/deviations.md
 pnpm docs:spec                              # regenerate docs/spec-coverage.md
 node downstream/track.ts                    # downstream runs vs downstream/baseline.json

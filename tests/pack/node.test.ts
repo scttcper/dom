@@ -19,24 +19,28 @@ test("one @ctrl/dom: the globals are the registered window's", () => {
   assert.equal(globalThis.HTMLElement, dom.HTMLElement);
 });
 
-test("ESM and CommonJS retain the public user-event action names", () => {
-  const require = createRequire(import.meta.url);
-  for (const api of [userEvent, require("@ctrl/dom/user-event").userEvent]) {
-    const user = api.setup();
-    assert.equal(api.setup.name, "setupMain");
-    assert.equal(user.setup.name, "bound setupSub");
-    for (const name of Object.keys(user)) {
-      if (name === "setup") continue;
-      assert.equal(api[name].name, name);
-      assert.equal(user[name].name, name);
-    }
+test("import and require share one user-event", async () => {
+  const esm = await import("@ctrl/dom/user-event");
+  const cjs = createRequire(import.meta.url)("@ctrl/dom/user-event");
+  assert.equal(esm.default, cjs.default);
+  assert.equal(esm.userEvent, cjs.userEvent);
+  assert.equal(esm.PointerEventsCheckLevel, cjs.PointerEventsCheckLevel);
+});
+
+test("user-event retains its public action names", () => {
+  const user = userEvent.setup();
+  assert.equal(userEvent.setup.name, "setupMain");
+  assert.equal(user.setup.name, "bound setupSub");
+  for (const name of Object.keys(user)) {
+    if (name === "setup") continue;
+    assert.equal(userEvent[name].name, name);
+    assert.equal(user[name].name, name);
   }
 });
 
 test("direct user-event actions preserve the async wrapper and shared input state", async () => {
   const { configure, getConfig } = await import("@ctrl/dom/testing-library");
   const { asyncWrapper } = getConfig();
-  const require = createRequire(import.meta.url);
   const button = document.body.appendChild(document.createElement("button"));
   const shifts: boolean[] = [];
   button.addEventListener("click", (event) => shifts.push(event.shiftKey));
@@ -48,15 +52,13 @@ test("direct user-event actions preserve the async wrapper and shared input stat
         return fn();
       },
     });
-    for (const api of [userEvent, require("@ctrl/dom/user-event").userEvent]) {
-      const keyboardState = await api.keyboard("{Shift>}", { delay: null });
-      const options = { delay: null, keyboardState };
-      await api.click(button, options);
-      assert.equal(await api.keyboard("{/Shift}", options), keyboardState);
-      await api.click(button, options);
-    }
-    assert.deepEqual(shifts, [true, false, true, false]);
-    assert.equal(calls, 8);
+    const keyboardState = await userEvent.keyboard("{Shift>}", { delay: null });
+    const options = { delay: null, keyboardState };
+    await userEvent.click(button, options);
+    assert.equal(await userEvent.keyboard("{/Shift}", options), keyboardState);
+    await userEvent.click(button, options);
+    assert.deepEqual(shifts, [true, false]);
+    assert.equal(calls, 4);
   } finally {
     configure({ asyncWrapper });
     button.remove();

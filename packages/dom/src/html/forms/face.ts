@@ -18,8 +18,8 @@ import type { NodeImpl } from "../../nodes/NodeImpl.ts";
 import { F_FACE, HTML_NS } from "../../nodes/constants.ts";
 import { isShadowIncludingInclusiveAncestor } from "../../nodes/traverse.ts";
 import { attr } from "../../nodes/attributes.ts";
-import { enqueueFormCallback, flushReactions, setFaceUpgradeHook } from "../custom-elements.ts";
-import { fireEvent } from "./common.ts";
+import { enqueueCallback, setFaceUpgradeHook } from "../custom-elements.ts";
+import { fireEvent, normalizeNewlines } from "./common.ts";
 import { formOwner, hasDatalistAncestor, isActuallyDisabled } from "./form-associated.ts";
 import { LabelsNodeList } from "./collections.ts";
 import {
@@ -201,7 +201,7 @@ export function internalsSetValidity(
   const s = faceState(impl);
   s.flags = bits;
   // Step 5: "normalize newlines" in the message.
-  s.message = bits === 0 ? "" : String(message).replace(/\r\n?/g, "\n");
+  s.message = bits === 0 ? "" : normalizeNewlines(String(message));
 }
 
 export function internalsWillValidate(impl: NodeImpl): boolean {
@@ -250,17 +250,12 @@ function invoke(
   name: "formResetCallback" | "formAssociatedCallback" | "formDisabledCallback",
   args: unknown[],
 ): void {
-  enqueueFormCallback(impl.node as Element, name, args);
+  enqueueCallback(impl.node as Element, name, args);
 }
 
 /** Reset algorithm for a FACE: enqueue formResetCallback. */
 export function faceReset(impl: NodeImpl): void {
   invoke(impl, "formResetCallback", []);
-}
-
-/** End of a [CEReactions] API that enqueued FACE callbacks (form.reset()). */
-export function flushFaceReactions(): void {
-  flushReactions();
 }
 
 /**

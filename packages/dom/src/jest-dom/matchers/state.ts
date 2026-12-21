@@ -12,12 +12,13 @@
 // pass/fail result is the contract. They only read attributes and walk parents, which is
 // already cheap on @ctrl/dom.
 
-import { $impl, ELEMENT_NODE, F_HTML, T, getAttribute, type NodeImpl } from "@ctrl/dom/internal";
+import { $impl, ELEMENT_NODE, T, getAttribute, type NodeImpl } from "@ctrl/dom/internal";
 import { roleSupportsProp, roles } from "@ctrl/dom/aria";
 import {
   checkHtmlElement,
   getMessage,
   getTag,
+  matcherHint,
   toSentence,
   type DOMNode,
   type MatcherContext,
@@ -56,7 +57,7 @@ function receivedStateResult(
     message: () => {
       const is = currentState() ? "is" : "is not";
       return [
-        context.utils.matcherHint(`${context.isNot ? ".not" : ""}.${matcherName}`, "element", ""),
+        matcherHint(context, matcherName, ""),
         "",
         `Received element ${is} ${stateLabel}:`,
         `  ${context.utils.printReceived(element.cloneNode(false))}`,
@@ -75,13 +76,8 @@ function supportedRolesSentence(): string {
 export function toBeChecked(this: MatcherContext, element: DOMNode): MatcherResult {
   checkHtmlElement(element, toBeChecked, this);
 
-  const impl = (element as { [$impl]?: NodeImpl })[$impl];
-  // Ours: a known HTML tag answers `tagName.toLowerCase() === "input"` by its id; anything else
-  // (another namespace, a prefix, an unknown name) is asked the way upstream asks.
-  const isInput =
-    impl !== undefined && (impl.flags & F_HTML) !== 0 && impl.prefix === null && impl.tag !== 0
-      ? impl.tag === T.input
-      : element.tagName.toLowerCase() === "input";
+  const impl: NodeImpl | undefined = element[$impl];
+  const isInput = impl !== undefined ? isTag(impl, T.input, "input") : getTag(element) === "input";
   const validInput = isInput && (element.type === "checkbox" || element.type === "radio");
 
   let ariaChecked: string | null = null;
@@ -161,77 +157,55 @@ function isButtonLike(element: DOMNode): boolean {
   );
 }
 
-export function toBePressed(this: MatcherContext, element: DOMNode): MatcherResult {
-  checkHtmlElement(element, toBePressed, this);
-
-  const isButton = isButtonLike(element);
+/** The result both pressed matchers share: `states` are the valid `aria-pressed` values, `state` passes. */
+function pressedResult(
+  context: MatcherContext,
+  matcherName: string,
+  element: DOMNode,
+  states: readonly string[],
+  state: string,
+  expected: () => [label: string, value: string],
+): MatcherResult {
   const pressedAttribute = element.getAttribute("aria-pressed");
-  const isValidAriaElement = pressedAttribute === "true" || pressedAttribute === "false";
 
-  if (!isButton || !isValidAriaElement) {
+  if (!isButtonLike(element) || !states.includes(pressedAttribute)) {
     return {
       pass: false,
       message: () =>
-        `Only button or input with type="button" or element with role="button" and a valid aria-pressed attribute can be used with .toBePressed()`,
+        `Only button or input with type="button" or element with role="button" and a valid aria-pressed attribute can be used with .${matcherName}()`,
     };
   }
 
-  const isPressed = pressedAttribute === "true";
-
   return {
-    pass: isButton && isPressed,
-
+    pass: pressedAttribute === state,
     message: () => {
-      const matcher = this.utils.matcherHint(`${this.isNot ? ".not" : ""}.toBePressed`, "element", "");
-
+      const [label, value] = expected();
       return getMessage(
-        this,
-        matcher,
-        `Expected element to have`,
-        `aria-pressed="${this.isNot ? "false" : "true"}"`,
-        `Received`,
+        context,
+        matcherHint(context, matcherName, ""),
+        label,
+        `aria-pressed="${value}"`,
+        "Received",
         `aria-pressed="${pressedAttribute}"`,
       );
     },
   };
 }
 
+export function toBePressed(this: MatcherContext, element: DOMNode): MatcherResult {
+  checkHtmlElement(element, toBePressed, this);
+  return pressedResult(this, "toBePressed", element, ["true", "false"], "true", () => [
+    "Expected element to have",
+    this.isNot ? "false" : "true",
+  ]);
+}
+
 export function toBePartiallyPressed(this: MatcherContext, element: DOMNode): MatcherResult {
   checkHtmlElement(element, toBePartiallyPressed, this);
-
-  const isButton = isButtonLike(element);
-  const pressedAttribute = element.getAttribute("aria-pressed");
-  const isValidAriaElement =
-    pressedAttribute === "true" || pressedAttribute === "false" || pressedAttribute === "mixed";
-
-  if (!isButton || !isValidAriaElement) {
-    return {
-      pass: false,
-      message: () =>
-        `Only button or input with type="button" or element with role="button" and a valid aria-pressed attribute can be used with .toBePartiallyPressed()`,
-    };
-  }
-
-  const isPartiallyPressed = pressedAttribute === "mixed";
-
-  return {
-    pass: isButton && isPartiallyPressed,
-
-    message: () => {
-      const to = this.isNot ? "not to" : "to";
-
-      const matcher = this.utils.matcherHint(`${this.isNot ? ".not" : ""}.toBePartiallyPressed`, "element", "");
-
-      return getMessage(
-        this,
-        matcher,
-        `Expected element ${to} have`,
-        `aria-pressed="mixed"`,
-        `Received`,
-        `aria-pressed="${pressedAttribute}"`,
-      );
-    },
-  };
+  return pressedResult(this, "toBePartiallyPressed", element, ["true", "false", "mixed"], "mixed", () => [
+    `Expected element ${this.isNot ? "not to" : "to"} have`,
+    "mixed",
+  ]);
 }
 
 // --- toBeDisabled / toBeEnabled ---------------------------------------------------------
@@ -257,17 +231,16 @@ function isElementDisabledByParent(element: DOMNode, parent: DOMNode): boolean {
   return isElementDisabled(parent) && !isFirstLegendChildOfFieldset(element, parent);
 }
 
-function isCustomElement(tag: string): boolean {
-  return tag.includes("-");
-}
-
 /*
  * Only certain form elements and custom elements can actually be disabled:
  * https://html.spec.whatwg.org/multipage/semantics-other.html#disabled-elements
  */
+function isDisableableTag(tag: string): boolean {
+  return DISABLEABLE_FORM_TAGS.includes(tag) || tag.includes("-");
+}
+
 function canElementBeDisabled(element: DOMNode): boolean {
-  const tag = getTag(element);
-  return DISABLEABLE_FORM_TAGS.includes(tag) || isCustomElement(tag);
+  return isDisableableTag(getTag(element));
 }
 
 function isElementDisabled(element: DOMNode): boolean {
@@ -280,7 +253,7 @@ function isAncestorDisabled(element: DOMNode): boolean {
 }
 
 function isElementOrAncestorDisabled(element: DOMNode): boolean {
-  const impl = (element as { [$impl]?: NodeImpl })[$impl];
+  const impl: NodeImpl | undefined = element[$impl];
   if (impl !== undefined) return isElementOrAncestorDisabledImpl(impl);
   return canElementBeDisabled(element) && (isElementDisabled(element) || isAncestorDisabled(element));
 }
@@ -290,13 +263,16 @@ function isElementOrAncestorDisabled(element: DOMNode): boolean {
 
 /** getTag(el): `el.tagName.toLowerCase()`. */
 function tagOf(el: NodeImpl): string {
-  // A known HTML tag (tag id) without a prefix: tagName is its uppercased name, which lowercases back.
-  if (el.prefix === null && el.tag !== 0 && (el.flags & F_HTML) !== 0) return el.name;
   return (el.prefix === null ? el.name : `${el.prefix}:${el.name}`).toLowerCase();
 }
 
+/** `tagOf(el) === name`, by tag id for a known HTML element without a prefix (its name is lowercase). */
+function isTag(el: NodeImpl, tag: number, name: string): boolean {
+  return el.prefix === null && el.tag !== 0 ? el.tag === tag : tagOf(el) === name;
+}
+
 function canImplBeDisabled(el: NodeImpl): boolean {
-  if (el.prefix === null && (el.flags & F_HTML) !== 0 && el.tag !== 0) {
+  if (el.prefix === null && el.tag !== 0) {
     switch (el.tag) {
       case T.fieldset:
       case T.input:
@@ -310,8 +286,7 @@ function canImplBeDisabled(el: NodeImpl): boolean {
         return false;
     }
   }
-  const tag = tagOf(el);
-  return DISABLEABLE_FORM_TAGS.includes(tag) || tag.includes("-");
+  return isDisableableTag(tagOf(el));
 }
 
 function isElementOrAncestorDisabledImpl(element: NodeImpl): boolean {
@@ -334,22 +309,9 @@ function isElementOrAncestorDisabledImpl(element: NodeImpl): boolean {
 }
 
 function isFirstLegendChildImpl(element: NodeImpl, parent: NodeImpl): boolean {
-  const isLegend =
-    element.prefix === null && (element.flags & F_HTML) !== 0 && element.tag !== 0
-      ? element.tag === T.legend
-      : tagOf(element) === "legend";
-  if (!isLegend) return false;
-  const isFieldset =
-    parent.prefix === null && (parent.flags & F_HTML) !== 0 && parent.tag !== 0
-      ? parent.tag === T.fieldset
-      : tagOf(parent) === "fieldset";
-  if (!isFieldset) return false;
+  if (!isTag(element, T.legend, "legend") || !isTag(parent, T.fieldset, "fieldset")) return false;
   for (let c = parent.first; c !== null; c = c.next) {
-    if (
-      c.type === ELEMENT_NODE &&
-      (c.prefix === null && (c.flags & F_HTML) !== 0 && c.tag !== 0 ? c.tag === T.legend : tagOf(c) === "legend")
-    )
-      return c === element;
+    if (c.type === ELEMENT_NODE && isTag(c, T.legend, "legend")) return c === element;
   }
   return false;
 }

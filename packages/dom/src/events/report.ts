@@ -25,13 +25,18 @@ import type { EventTarget } from "./EventTarget.ts";
 import { ErrorEvent } from "./events.ts";
 import { setTrusted } from "./Event.ts";
 import { dispatch } from "./dispatch.ts";
-import { currentWindow } from "../window/current.ts";
+import { currentWindowOrNull } from "../window/current.ts";
 import { $impl, $window } from "../keys.ts";
 
 export type UncaughtExceptionHandler = (error: unknown, event: ErrorEvent | null) => void;
 
+/** `error` when it is an object, so that a thrown function or primitive is reported by its text. */
+function errorObject(error: unknown): { stack?: unknown; message?: unknown } | null {
+  return typeof error === "object" ? error : null;
+}
+
 function defaultUncaughtExceptionHandler(error: unknown): void {
-  const stack = error !== null && typeof error === "object" ? (error as { stack?: unknown }).stack : undefined;
+  const stack = errorObject(error)?.stack;
   console.error(typeof stack === "string" ? stack : `Uncaught ${String(error)}`);
 }
 
@@ -51,18 +56,13 @@ function windowFor(target: EventTarget | null): EventTarget | null {
       document?: { [$window]?: unknown };
     };
     if (t[$impl] !== undefined) return t[$impl].doc[$window];
-    const doc = t.document;
-    if (doc !== undefined && doc !== null && doc[$window] === target) return target;
+    if (t.document?.[$window] === target) return target;
   }
-  try {
-    return currentWindow() as unknown as EventTarget;
-  } catch {
-    return null;
-  }
+  return currentWindowOrNull();
 }
 
 function parseLocation(error: unknown): { filename: string; lineno: number; colno: number } {
-  const stack = error !== null && typeof error === "object" ? (error as { stack?: unknown }).stack : undefined;
+  const stack = errorObject(error)?.stack;
   if (typeof stack === "string") {
     const lines = stack.split("\n");
     for (let i = 1; i < lines.length; i++) {
@@ -84,10 +84,8 @@ export function reportException(error: unknown, target: EventTarget | null): voi
     return;
   }
   const { filename, lineno, colno } = parseLocation(error);
-  const message =
-    error !== null && typeof error === "object" && typeof (error as { message?: unknown }).message === "string"
-      ? (error as { message: string }).message
-      : `Uncaught ${String(error)}`;
+  const thrownMessage = errorObject(error)?.message;
+  const message = typeof thrownMessage === "string" ? thrownMessage : `Uncaught ${String(error)}`;
   const event = new ErrorEvent("error", { cancelable: true, message, filename, lineno, colno, error });
   setTrusted(event);
   reporting.add(window);

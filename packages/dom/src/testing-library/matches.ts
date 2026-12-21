@@ -16,11 +16,8 @@ export interface NormalizerOptions extends DefaultNormalizerOptions {
   normalizer?: NormalizerFn;
 }
 
-export interface MatcherOptions {
+export interface MatcherOptions extends NormalizerOptions {
   exact?: boolean;
-  trim?: boolean;
-  collapseWhitespace?: boolean;
-  normalizer?: NormalizerFn;
   suggest?: boolean;
 }
 

@@ -8,7 +8,7 @@
 // the ones backed by html/forms/state.ts, html/focus.ts, html/top-layer.ts and
 // html/custom-elements.ts are installed by ./html-predicates.ts, which src/index.ts imports LAST:
 // importing html from here would make html classes (which extend Element) evaluate before
-// Element itself, since Element imports the selector engine. Until then they match nothing.
+// Element itself, since Element imports the selector engine. Until then the compiler rejects them.
 // State no other area models (:hover/:active pointer state, links, :target, media, :lang/:dir)
 // is implemented here.
 
@@ -107,12 +107,10 @@ function targetElement(el: NodeImpl): NodeImpl | null {
 }
 
 function target(el: NodeImpl): boolean {
-  if (el.doc[$url].indexOf("#") === -1) return false;
   return targetElement(el) === el;
 }
 
 function targetWithin(el: NodeImpl): boolean {
-  if (el.doc[$url].indexOf("#") === -1) return false;
   const t = targetElement(el);
   return t !== null && isShadowIncludingInclusiveAncestor(el, t);
 }
@@ -122,22 +120,6 @@ function targetWithin(el: NodeImpl): boolean {
 /** https://html.spec.whatwg.org/#attr-input-type (lowercased keyword, "text" for missing/invalid). */
 export function inputTypeName(el: NodeImpl): string {
   return INPUT_TYPE_NAMES[inputType(el)];
-}
-
-function isHTML(el: NodeImpl): boolean {
-  return el.ns === HTML_NS;
-}
-
-/** Current value of a text control: the wrapper's value (dirty value) if exposed, else its default. */
-function controlValue(el: NodeImpl): string {
-  const v = wrapperProp(el, "value");
-  if (typeof v === "string") return v;
-  if (el.tag === T.textarea) {
-    let s = "";
-    for (let c = el.first; c !== null; c = c.next) if (c.type === TEXT_NODE) s += c.data;
-    return s;
-  }
-  return attr(el, "value") ?? "";
 }
 
 // --- misc element state -------------------------------------------------------------------
@@ -276,7 +258,7 @@ function autoDirectionality(el: NodeImpl): number {
   // https://html.spec.whatwg.org/#auto-directionality-form-associated-elements: textarea and
   // text-like inputs use their value; other input types (checkbox, date, ...) have no text.
   if (el.tag === T.textarea || (el.tag === T.input && usesValueForDirectionality(inputTypeName(el)))) {
-    const d = textDirection(controlValue(el));
+    const d = textDirection(wrapperProp(el, "value") as string);
     return d === 0 ? 1 : d;
   }
   if (el.tag === T.input) return 0;
@@ -298,24 +280,17 @@ function autoDirectionality(el: NodeImpl): number {
 /** https://html.spec.whatwg.org/#the-directionality — 1 = ltr, 2 = rtl. */
 export function directionality(el: NodeImpl): number {
   for (let n: NodeImpl | null = el; n !== null; n = parentOrHost(n)) {
-    if (n.type !== ELEMENT_NODE) continue;
-    const raw = isHTML(n) ? attr(n, "dir") : null;
+    if (n.ns !== HTML_NS) continue;
+    const raw = attr(n, "dir");
     // Invalid dir values are ignored (https://html.spec.whatwg.org/#the-dir-attribute), except on bdi (auto).
-    let dir = raw === null ? null : asciiLowercase(raw);
-    if (dir !== null && dir !== "ltr" && dir !== "rtl" && dir !== "auto") dir = n.tag === T.bdi ? "auto" : null;
-    if (dir !== null) {
-      const v = dir;
-      if (v === "ltr") return 1;
-      if (v === "rtl") return 2;
-      if (v === "auto") {
-        const d = autoDirectionality(n);
-        if (d !== 0) return d;
-        if (n.tag === T.input || n.tag === T.textarea) return 1;
-        // fall through to the parent's directionality
-      }
-    } else if (n.tag === T.bdi) {
+    const dir = raw === null ? "" : asciiLowercase(raw);
+    if (dir === "ltr") return 1;
+    if (dir === "rtl") return 2;
+    if (dir === "auto" || n.tag === T.bdi) {
       const d = autoDirectionality(n);
-      return d === 0 ? 1 : d;
+      if (d !== 0) return d;
+      // Without strong text, only these are ltr. Others take the parent's directionality.
+      if (raw === null || n.tag === T.input || n.tag === T.textarea) return 1;
     } else if (n.tag === T.input && inputTypeName(n) === "tel") {
       return 1;
     }
@@ -359,9 +334,10 @@ function lastOfType(el: NodeImpl): boolean {
 // --- registry -----------------------------------------------------------------------------
 
 /**
- * Predicates by pseudo-class name. The compiler reads `predicates[name]` at compile time and
- * captures the function, so registering after a selector was compiled affects only new
- * compilations (call `clearSelectorCaches()` after registering if that matters).
+ * Predicates by pseudo-class name; ./html-predicates.ts installs the rest. The compiler reads
+ * `predicates[name]` at compile time and captures the function, so registering after a selector
+ * was compiled affects only new compilations (call `clearSelectorCaches()` after registering if
+ * that matters).
  */
 export const predicates: Record<string, Predicate> = {
   "first-child": (el) => previousElementSibling(el) === null,
@@ -372,36 +348,12 @@ export const predicates: Record<string, Predicate> = {
   "only-of-type": (el) => firstOfType(el) && lastOfType(el),
   hover,
   active,
-  focus: never,
-  "focus-within": never,
-  "focus-visible": never,
   link: anyLink,
   "any-link": anyLink,
   visited: never,
   target,
   "target-within": targetWithin,
-  defined: never,
-  checked: never,
-  indeterminate: never,
-  default: never,
-  disabled: never,
-  enabled: never,
-  required: never,
-  optional: never,
-  "read-only": never,
-  "read-write": never,
-  "placeholder-shown": never,
-  valid: never,
-  invalid: never,
-  "in-range": never,
-  "out-of-range": never,
-  "user-valid": never,
-  "user-invalid": never,
-  autofill: never,
-  "-webkit-autofill": never,
   open,
-  "popover-open": never,
-  modal: never,
   fullscreen: never,
   "picture-in-picture": never,
   playing,

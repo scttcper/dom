@@ -1,7 +1,7 @@
 // Ported from @testing-library/user-event v14.6.14 (MIT)
 // https://github.com/testing-library/user-event/blob/v14.6.14/src/setup/setup.ts
 
-import type {Document, Node} from '../dom-types.ts'
+import type {Document, Node, Window} from '../dom-types.ts'
 import {patchFocus} from '../document/patchFocus.ts'
 import {prepareDocument} from '../document/prepareDocument.ts'
 import {dispatchEvent, dispatchUIEvent} from '../event/index.ts'
@@ -34,7 +34,7 @@ import {describeCall, tracePromise, tracing} from '@ctrl/dom/internal'
  * per test): getDocument() reads it per call instead. Plain data, so createConfig's spread stays
  * on V8's fast object-clone path (a `document` getter here was ~30% of a warm setup()).
  */
-type Defaults = Omit<Config, 'document'> & {document?: Document}
+type Defaults = Omit<Config, 'document'>
 
 /**
  * Default options applied when API is called per `userEvent.anyApi()`
@@ -86,13 +86,18 @@ export function createConfig(
   defaults: Defaults = defaultOptionsSetup,
   node?: Node,
 ): Config {
-  const document = getDocument(options, node, defaults)
-
   return {
     ...defaults,
     ...options,
-    document,
+    document: getDocument(options, node),
   }
+}
+
+function prepareWindow(document: Document): Window {
+  prepareDocument(document)
+  const window = getWindow(document)
+  patchFocus(window.HTMLElement)
+  return window
 }
 
 /**
@@ -101,13 +106,7 @@ export function createConfig(
  */
 export function setupMain(options: Options = {}) {
   const config = createConfig(options)
-  prepareDocument(config.document)
-  patchFocus(getWindow(config.document).HTMLElement)
-
-  const view =
-    config.document.defaultView ??
-    /* istanbul ignore next */ (globalThis as {window?: any}).window
-  attachClipboardStubToView(view)
+  attachClipboardStubToView(prepareWindow(config.document))
 
   return createInstance(config).api
 }
@@ -120,8 +119,7 @@ export function setupDirect(
   node?: Node,
 ) {
   const config = createConfig(options, defaultOptionsDirect, node)
-  prepareDocument(config.document)
-  patchFocus(getWindow(config.document).HTMLElement)
+  prepareWindow(config.document)
 
   // A direct call runs one action. Only setup() needs the full bound API.
   return createSession(config, pointerState ?? keyboardState)
@@ -248,12 +246,10 @@ export function createInstance(config: Config, system?: System) {
 function getDocument(
   options: Partial<Config>,
   node: Node | undefined,
-  defaults: Defaults,
 ): Document {
   return (
     options.document ??
     (node && getDocumentFromNode(node)) ??
-    defaults.document ??
     ((globalThis as {document?: Document}).document as Document)
   )
 }

@@ -47,6 +47,11 @@ function defaultOnTimeout(error: any, container: any) {
   return error;
 }
 
+/** Ours: how many times the callback ran, for the waitFor/findBy span (@ctrl/dom trace.ts). */
+function countCheck(span: SpanContext | null): void {
+  if (span !== null) span.data.checks = ((span.data.checks as number | undefined) ?? 0) + 1;
+}
+
 function waitForImpl<T>(
   callback: () => T | Promise<T>,
   span: SpanContext | null,
@@ -77,10 +82,9 @@ function waitForImpl<T>(
   // Fast path: run the first check synchronously before capturing a stack trace or arming
   // timers and a MutationObserver. When the callback passes immediately with a non-thenable
   // value, none of those allocations or observer registrations are needed.
-  if (span !== null) span.data.checks = ((span.data.checks as number | undefined) ?? 0) + 1;
-  let firstError: any;
+  countCheck(span);
+  let lastError: any;
   let firstPending: PromiseLike<T> | undefined;
-  let hasFirstError = false;
   try {
     const result: any = runWithExpensiveErrorDiagnosticsDisabled(callback, !usingJestFakeTimers);
     if (typeof result?.then === "function") {
@@ -89,8 +93,7 @@ function waitForImpl<T>(
       return Promise.resolve(result as T);
     }
   } catch (error) {
-    firstError = error;
-    hasFirstError = true;
+    lastError = error;
   }
 
   // Only capture the caller stack trace once we know waitFor did not settle synchronously.
@@ -98,7 +101,6 @@ function waitForImpl<T>(
     stackTraceError ?? (showOriginalStackTrace ? undefined : new Error("STACK_TRACE_MESSAGE"));
 
   return new Promise<T>((resolve, reject) => {
-    let lastError: any = hasFirstError ? firstError : undefined;
     let intervalId: ReturnType<typeof setInterval> | undefined;
     let observer: any;
     let finished = false;
@@ -206,8 +208,7 @@ function waitForImpl<T>(
 
     function checkCallback() {
       if (promiseStatus === "pending") return;
-      // Ours: how many times the callback ran, for the waitFor/findBy span (@ctrl/dom trace.ts).
-      if (span !== null) span.data.checks = ((span.data.checks as number | undefined) ?? 0) + 1;
+      countCheck(span);
       try {
         const result: any = runWithExpensiveErrorDiagnosticsDisabled(callback, !usingJestFakeTimers);
         if (typeof result?.then === "function") {
@@ -223,17 +224,9 @@ function waitForImpl<T>(
     }
 
     function handleTimeout() {
-      let error;
-      if (lastError) {
-        error = lastError;
-        if (!showOriginalStackTrace && error.name === "TestingLibraryElementError") {
-          copyStackTrace(error, capturedStackTraceError);
-        }
-      } else {
-        error = new Error("Timed out in waitFor.");
-        if (!showOriginalStackTrace) {
-          copyStackTrace(error, capturedStackTraceError);
-        }
+      const error = lastError || new Error("Timed out in waitFor.");
+      if (!showOriginalStackTrace && (!lastError || error.name === "TestingLibraryElementError")) {
+        copyStackTrace(error, capturedStackTraceError);
       }
       onDone(onTimeout !== undefined ? onTimeout(error) : defaultOnTimeout(error, container), null);
     }

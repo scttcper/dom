@@ -13,7 +13,7 @@
 //   https://www.w3.org/TR/wai-aria-1.2/#aria-valuenow
 //   https://www.w3.org/TR/wai-aria-1.2/#aria-disabled
 
-import { HTML_NS, T, ariaAttr, attr, type NodeImpl } from "@ctrl/dom/internal";
+import { T, ariaAttr, attr, type NodeImpl } from "@ctrl/dom/internal";
 import { checkedness, indeterminate, optionSelected } from "./forms.ts";
 import { anyTag } from "./role.ts";
 
@@ -24,14 +24,19 @@ function checkBooleanAttribute(impl: NodeImpl, name: string): boolean | undefine
   return undefined;
 }
 
-function isHTMLTag(impl: NodeImpl, tag: number): boolean {
-  return impl.tag === tag && impl.ns === HTML_NS;
+function triStateAttribute(impl: NodeImpl, name: string): boolean | "mixed" | undefined {
+  return ariaAttr(impl, name) === "mixed" ? "mixed" : checkBooleanAttribute(impl, name);
+}
+
+function numericAttribute(impl: NodeImpl, name: string): number | undefined {
+  const v = ariaAttr(impl, name);
+  return v === null ? undefined : +v;
 }
 
 /** false/true if (not)selected, undefined if not selectable. `<option>` uses its selectedness. */
 export function computeAriaSelected(impl: NodeImpl): boolean | undefined {
   // https://www.w3.org/TR/html-aam-1.0/#details-id-97
-  if (isHTMLTag(impl, T.option)) return optionSelected(impl);
+  if (impl.tag === T.option) return optionSelected(impl);
   return checkBooleanAttribute(impl, "aria-selected");
 }
 
@@ -53,15 +58,8 @@ export function computeAriaChecked(impl: NodeImpl): boolean | undefined {
 
 /** Tri-state checked: true / false / "mixed" / undefined (not checkable). */
 export function ariaCheckedState(impl: NodeImpl): boolean | "mixed" | undefined {
-  if (isHTMLTag(impl, T.input)) {
-    if (indeterminate(impl)) return "mixed";
-    return checkedness(impl);
-  }
-  const v = ariaAttr(impl, "aria-checked");
-  if (v === "true") return true;
-  if (v === "false") return false;
-  if (v === "mixed") return "mixed";
-  return undefined;
+  if (impl.tag === T.input) return indeterminate(impl) ? "mixed" : checkedness(impl);
+  return triStateAttribute(impl, "aria-checked");
 }
 
 export function computeAriaPressed(impl: NodeImpl): boolean | undefined {
@@ -70,11 +68,7 @@ export function computeAriaPressed(impl: NodeImpl): boolean | undefined {
 
 /** Tri-state pressed: true / false / "mixed" / undefined. */
 export function ariaPressedState(impl: NodeImpl): boolean | "mixed" | undefined {
-  const v = ariaAttr(impl, "aria-pressed");
-  if (v === "true") return true;
-  if (v === "false") return false;
-  if (v === "mixed") return "mixed";
-  return undefined;
+  return triStateAttribute(impl, "aria-pressed");
 }
 
 export function computeAriaCurrent(impl: NodeImpl): boolean | string {
@@ -93,38 +87,21 @@ export function computeHeadingLevel(impl: NodeImpl): number | undefined {
     const n = Number(ariaLevel);
     if (n) return n;
   }
-  if (impl.ns !== HTML_NS) return undefined; // tagName is only uppercase for HTML elements
-  switch (impl.tag) {
-    case T.h1:
-      return 1;
-    case T.h2:
-      return 2;
-    case T.h3:
-      return 3;
-    case T.h4:
-      return 4;
-    case T.h5:
-      return 5;
-    case T.h6:
-      return 6;
-    default:
-      return undefined;
-  }
+  // Tag ids follow the alphabetical list in nodes/tags.ts, so those of h1–h6 are consecutive.
+  const level = impl.tag - T.h1 + 1;
+  return level >= 1 && level <= 6 ? level : undefined;
 }
 
 export function computeAriaValueNow(impl: NodeImpl): number | undefined {
-  const v = ariaAttr(impl, "aria-valuenow");
-  return v === null ? undefined : +v;
+  return numericAttribute(impl, "aria-valuenow");
 }
 
 export function computeAriaValueMax(impl: NodeImpl): number | undefined {
-  const v = ariaAttr(impl, "aria-valuemax");
-  return v === null ? undefined : +v;
+  return numericAttribute(impl, "aria-valuemax");
 }
 
 export function computeAriaValueMin(impl: NodeImpl): number | undefined {
-  const v = ariaAttr(impl, "aria-valuemin");
-  return v === null ? undefined : +v;
+  return numericAttribute(impl, "aria-valuemin");
 }
 
 export function computeAriaValueText(impl: NodeImpl): string | undefined {

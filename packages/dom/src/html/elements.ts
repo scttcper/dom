@@ -358,7 +358,7 @@ export class HTMLMapElement extends HTMLElement {
     return sameObject(this, AREAS, () =>
       fnCollection(this[$impl], (root, out) => {
         for (let n = nextElementInTree(root, root); n !== null; n = nextElementInTree(n, root)) {
-          if (n.tag === T.area && n.ns === HTML_NS) out.push(n.node as Element);
+          if (n.tag === T.area) out.push(n.node as Element);
         }
       }),
     );
@@ -388,9 +388,18 @@ ulong(HTMLCanvasElement, "height", 150);
 // --- tables -----------------------------------------------------------------------------------
 
 function childOfType(parent: NodeImpl, tag: number): NodeImpl | null {
-  for (let c = parent.first; c !== null; c = c.next)
-    if (c.type === ELEMENT_NODE && c.tag === tag && c.ns === HTML_NS) return c;
+  for (let c = parent.first; c !== null; c = c.next) if (c.tag === tag) return c;
   return null;
+}
+
+function firstOfType(table: HTMLTableElement, tag: number): Element | null {
+  const c = childOfType(table[$impl], tag);
+  return c === null ? null : (c.node as Element);
+}
+
+function removeFirstOfType(table: HTMLTableElement, tag: number): void {
+  const c = firstOfType(table, tag);
+  if (c !== null) table.removeChild(c);
 }
 
 function hierarchyError(message: string): DOMException {
@@ -408,21 +417,19 @@ const CELLS = Symbol("cells");
 /** https://html.spec.whatwg.org/#dom-table-rows ordering: thead rows, then table/tbody rows, then tfoot rows. */
 function fillTableRows(table: NodeImpl, out: Element[]): void {
   for (let c = table.first; c !== null; c = c.next) {
-    if (c.type === ELEMENT_NODE && c.tag === T.thead && c.ns === HTML_NS) pushRows(c, out);
+    if (c.tag === T.thead) pushRows(c, out);
   }
   for (let c = table.first; c !== null; c = c.next) {
-    if (c.type !== ELEMENT_NODE || c.ns !== HTML_NS) continue;
     if (c.tag === T.tr) out.push(c.node as Element);
     else if (c.tag === T.tbody) pushRows(c, out);
   }
   for (let c = table.first; c !== null; c = c.next) {
-    if (c.type === ELEMENT_NODE && c.tag === T.tfoot && c.ns === HTML_NS) pushRows(c, out);
+    if (c.tag === T.tfoot) pushRows(c, out);
   }
 }
 
 function pushRows(section: NodeImpl, out: Element[]): void {
-  for (let r = section.first; r !== null; r = r.next)
-    if (r.type === ELEMENT_NODE && r.tag === T.tr && r.ns === HTML_NS) out.push(r.node as Element);
+  for (let r = section.first; r !== null; r = r.next) if (r.tag === T.tr) out.push(r.node as Element);
 }
 
 /** Use the same live collection for position queries and the public rows getter. */
@@ -437,8 +444,7 @@ function rowsOf(parent: NodeImpl): HTMLCollection {
 }
 
 function lastChildOfType(parent: NodeImpl, tag: number): NodeImpl | null {
-  for (let c = parent.last; c !== null; c = c.prev)
-    if (c.type === ELEMENT_NODE && c.tag === tag && c.ns === HTML_NS) return c;
+  for (let c = parent.last; c !== null; c = c.prev) if (c.tag === tag) return c;
   return null;
 }
 
@@ -454,7 +460,6 @@ function edgeRow(parent: NodeImpl, last: boolean): NodeImpl | null {
   let body: NodeImpl | null = null;
   let other: NodeImpl | null = null;
   for (let c = last ? parent.last : parent.first; c !== null; c = last ? c.prev : c.next) {
-    if (c.type !== ELEMENT_NODE || c.ns !== HTML_NS) continue;
     if (c.tag === preferred) {
       const row = find(c, T.tr);
       if (row !== null) return row;
@@ -483,11 +488,7 @@ function deleteRow(parent: NodeImpl, index: number): void {
 /** The setters' `HTMLTableSectionElement?` argument: any other value is a TypeError (WebIDL conversion). */
 function tableSection(value: Element, property: string): NodeImpl {
   const impl = typeof value === "object" ? (value as Partial<Element>)[$impl] : undefined;
-  if (
-    impl === undefined ||
-    impl.ns !== HTML_NS ||
-    (impl.tag !== T.thead && impl.tag !== T.tbody && impl.tag !== T.tfoot)
-  )
+  if (impl === undefined || (impl.tag !== T.thead && impl.tag !== T.tbody && impl.tag !== T.tfoot))
     throw new TypeError(
       `Failed to set the '${property}' property on 'HTMLTableElement': The provided value is not of type 'HTMLTableSectionElement'.`,
     );
@@ -496,94 +497,80 @@ function tableSection(value: Element, property: string): NodeImpl {
 
 export class HTMLTableElement extends HTMLElement {
   get caption(): Element | null {
-    const c = childOfType(this[$impl], T.caption);
-    return c === null ? null : (c.node as Element);
+    return firstOfType(this, T.caption);
   }
   /**
    * https://html.spec.whatwg.org/#dom-table-caption — these `Element?` setters, like tHead and
    * tFoot, take undefined as null (https://webidl.spec.whatwg.org/#js-to-nullable step 3).
    */
-  /** https://html.spec.whatwg.org/#dom-table-caption */
   set caption(value: Element | null) {
     if (value != null) {
       // The `HTMLTableCaptionElement?` argument: any other value is a TypeError (WebIDL conversion).
       const impl = typeof value === "object" ? (value as Partial<Element>)[$impl] : undefined;
-      if (impl === undefined || impl.ns !== HTML_NS || impl.tag !== T.caption)
+      if (impl?.tag !== T.caption)
         throw new TypeError(
           "Failed to set the 'caption' property on 'HTMLTableElement': The provided value is not of type 'HTMLTableCaptionElement'.",
         );
     }
-    const old = childOfType(this[$impl], T.caption);
-    if (old !== null) this.removeChild(old.node);
+    removeFirstOfType(this, T.caption);
     if (value != null) this.insertBefore(value, this.firstChild);
   }
   createCaption(): Element {
-    const c = childOfType(this[$impl], T.caption);
-    if (c !== null) return c.node as Element;
+    const c = firstOfType(this, T.caption);
+    if (c !== null) return c;
     const el = this[$impl].doc.createElement("caption");
     this.insertBefore(el, this.firstChild);
     return el;
   }
   deleteCaption(): void {
-    const c = childOfType(this[$impl], T.caption);
-    if (c !== null) this.removeChild(c.node);
+    removeFirstOfType(this, T.caption);
   }
   get tHead(): Element | null {
-    const c = childOfType(this[$impl], T.thead);
-    return c === null ? null : (c.node as Element);
+    return firstOfType(this, T.thead);
   }
   /** https://html.spec.whatwg.org/#dom-table-thead */
   set tHead(value: Element | null) {
     if (value != null && tableSection(value, "tHead").tag !== T.thead) throw hierarchyError("Not a thead element.");
-    const old = childOfType(this[$impl], T.thead);
-    if (old !== null) this.removeChild(old.node);
+    removeFirstOfType(this, T.thead);
     if (value != null) this.insertBefore(value, this._afterCaptionAndColgroups());
   }
   createTHead(): Element {
-    const c = childOfType(this[$impl], T.thead);
-    if (c !== null) return c.node as Element;
+    const c = firstOfType(this, T.thead);
+    if (c !== null) return c;
     const el = this[$impl].doc.createElement("thead");
     this.insertBefore(el, this._afterCaptionAndColgroups());
     return el;
   }
   deleteTHead(): void {
-    const c = childOfType(this[$impl], T.thead);
-    if (c !== null) this.removeChild(c.node);
+    removeFirstOfType(this, T.thead);
   }
   get tFoot(): Element | null {
-    const c = childOfType(this[$impl], T.tfoot);
-    return c === null ? null : (c.node as Element);
+    return firstOfType(this, T.tfoot);
   }
   /** https://html.spec.whatwg.org/#dom-table-tfoot */
   set tFoot(value: Element | null) {
     if (value != null && tableSection(value, "tFoot").tag !== T.tfoot) throw hierarchyError("Not a tfoot element.");
-    const old = childOfType(this[$impl], T.tfoot);
-    if (old !== null) this.removeChild(old.node);
+    removeFirstOfType(this, T.tfoot);
     if (value != null) this.appendChild(value);
   }
   createTFoot(): Element {
-    const c = childOfType(this[$impl], T.tfoot);
-    if (c !== null) return c.node as Element;
+    const c = firstOfType(this, T.tfoot);
+    if (c !== null) return c;
     return this.appendChild(this[$impl].doc.createElement("tfoot"));
   }
   deleteTFoot(): void {
-    const c = childOfType(this[$impl], T.tfoot);
-    if (c !== null) this.removeChild(c.node);
+    removeFirstOfType(this, T.tfoot);
   }
   get tBodies(): HTMLCollection {
     return sameObject(this, TBODIES, () =>
       fnCollection(this[$impl], (root, out) => {
-        for (let c = root.first; c !== null; c = c.next)
-          if (c.type === ELEMENT_NODE && c.tag === T.tbody && c.ns === HTML_NS) out.push(c.node as Element);
+        for (let c = root.first; c !== null; c = c.next) if (c.tag === T.tbody) out.push(c.node as Element);
       }),
     );
   }
   createTBody(): Element {
     const el = this[$impl].doc.createElement("tbody");
-    let lastBody: NodeImpl | null = null;
-    for (let c = this[$impl].first; c !== null; c = c.next)
-      if (c.type === ELEMENT_NODE && c.tag === T.tbody && c.ns === HTML_NS) lastBody = c;
-    this.insertBefore(el, lastBody === null ? null : lastBody.next === null ? null : lastBody.next.node);
+    this.insertBefore(el, lastChildOfType(this[$impl], T.tbody)?.next?.node ?? null);
     return el;
   }
   get rows(): HTMLCollection {
@@ -614,8 +601,7 @@ export class HTMLTableElement extends HTMLElement {
   }
   _afterCaptionAndColgroups(): Element | null {
     for (let c = this[$impl].first; c !== null; c = c.next) {
-      if (c.type === ELEMENT_NODE && !((c.tag === T.caption || c.tag === T.colgroup) && c.ns === HTML_NS))
-        return c.node as Element;
+      if (c.type === ELEMENT_NODE && c.tag !== T.caption && c.tag !== T.colgroup) return c.node as Element;
     }
     return null;
   }
@@ -652,36 +638,22 @@ export class HTMLTableRowElement extends HTMLElement {
   get rowIndex(): number {
     const p = this[$impl].parent;
     if (p === null) return -1;
-    let table: NodeImpl | null = null;
-    if (p.tag === T.table && p.ns === HTML_NS) table = p;
-    else if (
-      (p.tag === T.thead || p.tag === T.tbody || p.tag === T.tfoot) &&
-      p.ns === HTML_NS &&
-      p.parent !== null &&
-      p.parent.tag === T.table
-    )
-      table = p.parent;
-    if (table === null) return -1;
+    const table = p.tag === T.thead || p.tag === T.tbody || p.tag === T.tfoot ? p.parent : p;
+    if (table === null || table.tag !== T.table) return -1;
     return indexInSnapshot(descendantMembers(rowsOf(table)), this[$impl]);
   }
   /** https://html.spec.whatwg.org/#dom-tr-sectionrowindex */
   get sectionRowIndex(): number {
     const p = this[$impl].parent;
     // A parent that is not a table, thead, tbody, or tfoot element: -1.
-    if (
-      p === null ||
-      p.ns !== HTML_NS ||
-      (p.tag !== T.table && p.tag !== T.thead && p.tag !== T.tbody && p.tag !== T.tfoot)
-    )
-      return -1;
+    if (p === null || (p.tag !== T.table && p.tag !== T.thead && p.tag !== T.tbody && p.tag !== T.tfoot)) return -1;
     return indexInSnapshot(descendantMembers(rowsOf(p)), this[$impl]);
   }
   get cells(): HTMLCollection {
     return sameObject(this, CELLS, () =>
       fnCollection(this[$impl], (root, out) => {
         for (let c = root.first; c !== null; c = c.next)
-          if (c.type === ELEMENT_NODE && (c.tag === T.td || c.tag === T.th) && c.ns === HTML_NS)
-            out.push(c.node as Element);
+          if (c.tag === T.td || c.tag === T.th) out.push(c.node as Element);
       }),
     );
   }
@@ -714,7 +686,7 @@ export class HTMLTableCellElement extends HTMLElement {
     let i = 0;
     for (let c = p.first; c !== null; c = c.next) {
       if (c === this[$impl]) return i;
-      if (c.type === ELEMENT_NODE && (c.tag === T.td || c.tag === T.th) && c.ns === HTML_NS) i++;
+      if (c.tag === T.td || c.tag === T.th) i++;
     }
     return -1;
   }

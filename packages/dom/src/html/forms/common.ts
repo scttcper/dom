@@ -5,7 +5,7 @@
 import { trimAscii } from "../../ascii.ts";
 import { toUnsignedLong } from "../../webidl-convert.ts";
 import type { NodeImpl } from "../../nodes/NodeImpl.ts";
-import { contentAttr, readNonNegativeLong } from "../reflect.ts";
+import { contentAttr, defineAccessor, readNonNegativeLong, resolveURL } from "../reflect.ts";
 import { Event, setTrusted } from "../../events/Event.ts";
 import { dispatch } from "../../events/dispatch.ts";
 import { setAttribute } from "../../nodes/attributes.ts";
@@ -20,17 +20,17 @@ const INT_MAX = 2147483647;
  * https://html.spec.whatwg.org/#reflecting-content-attributes-in-idl-attributes
  */
 export function positiveWithFallback(C: { prototype: object }, idl: string, content: string, def: number): void {
-  Object.defineProperty(C.prototype, idl, {
-    get(this: { [$impl]: NodeImpl }) {
+  defineAccessor(
+    C,
+    idl,
+    function () {
       return readNonNegativeLong(this[$impl], content, def, 1);
     },
-    set(this: { [$impl]: NodeImpl }, v: unknown) {
+    function (v) {
       const n = toUnsignedLong(v);
       setAttribute(this[$impl], content, String(n >= 1 && n <= INT_MAX ? n : def));
     },
-    enumerable: true,
-    configurable: true,
-  });
+  );
 }
 
 /**
@@ -53,8 +53,7 @@ export function installDefaults(C: { prototype: object }, members: object): void
 export function reflectActionURL(impl: NodeImpl, name: string): string {
   const v = contentAttr(impl, name);
   if (v === null || v === "") return impl.doc.URL;
-  const url = URL.parse(v, impl.doc.baseURI);
-  return url === null ? v : url.href;
+  return resolveURL(impl, v) ?? v;
 }
 
 // --- strings ------------------------------------------------------------------------------

@@ -4,9 +4,9 @@
 // fake timers never stall them).
 
 import { EventTarget } from "../events/EventTarget.ts";
+import { ProgressEvent } from "../events/events.ts";
 import { defineEventHandlers } from "../events/handlers.ts";
 import { exposeConstants } from "../webidl-runtime.ts";
-import { eventInterface } from "./interfaces.ts";
 import { $error, $generation, $readyState, $result } from "../keys.ts";
 
 type ReadKind = "ArrayBuffer" | "BinaryString" | "Text" | "DataURL";
@@ -68,7 +68,7 @@ export class FileReader extends EventTarget {
 
   /** https://w3c.github.io/FileAPI/#dfn-abort */
   abort(): void {
-    if (this[$readyState] === 0 || this[$readyState] === 2) {
+    if (this[$readyState] !== 1) {
       this[$result] = null;
       return;
     }
@@ -86,7 +86,7 @@ export class FileReader extends EventTarget {
     // Step 1: InvalidStateError while a read is in progress.
     if (this[$readyState] === 1) {
       throw new DOMException(
-        "Failed to execute 'readAs" + kind + "' on 'FileReader': The object is already busy reading Blobs.",
+        `Failed to execute 'readAs${kind}' on 'FileReader': The object is already busy reading Blobs.`,
         "InvalidStateError",
       );
     }
@@ -121,8 +121,7 @@ export class FileReader extends EventTarget {
   }
 
   _fire(type: string, loaded = 0, total = 0): void {
-    const ProgressEvent = eventInterface("ProgressEvent");
-    this.dispatchEvent(new ProgressEvent(type, { lengthComputable: total > 0, loaded, total }) as never);
+    this.dispatchEvent(new ProgressEvent(type, { lengthComputable: total > 0, loaded, total }));
   }
 }
 

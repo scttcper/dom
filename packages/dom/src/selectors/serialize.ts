@@ -18,19 +18,11 @@ import {
   NS_ANY,
   NS_NONE,
   NS_PREFIX,
-  OP_EQUALS,
-  OP_INCLUDES,
-  OP_DASH,
-  OP_PREFIX,
-  OP_SUFFIX,
-  OP_SUBSTRING,
+  ATTR_OPERATORS,
+  OP_EXISTS,
   CASE_INSENSITIVE,
   CASE_SENSITIVE,
   C_DESCENDANT,
-  C_CHILD,
-  C_NEXT_SIBLING,
-  C_SUBSEQUENT_SIBLING,
-  C_NONE,
   P_NTH_CHILD,
   P_NTH_LAST_CHILD,
   P_NTH_OF_TYPE,
@@ -41,6 +33,9 @@ import {
   P_HEADING,
   PE_PART,
 } from "./parser.ts";
+
+/** Serialized combinators by C_*. */
+const COMBINATORS = ["", " ", " > ", " + ", " ~ "];
 
 /** ASCII code units that need no escaping in CSS identifiers (except leading digits and lone "-"). */
 const IDENT_SAFE = new Uint8Array(128);
@@ -137,7 +132,7 @@ export interface NamespaceContext {
 let nsContext: NamespaceContext | null = null;
 
 /** Run `fn` with a style sheet's @namespace context for type/universal selector serialization. */
-export function withNamespaceContext<T>(ctx: NamespaceContext | null | undefined, fn: () => T): T {
+export function withNamespaceContext<T>(ctx: NamespaceContext | undefined, fn: () => T): T {
   const saved = nsContext;
   nsContext = ctx ?? null;
   try {
@@ -170,36 +165,7 @@ function serializeNamespace(s: Simple): string {
 }
 
 function prefixIsDefault(prefix: string): boolean {
-  if (!hasDefaultNamespace() || nsContext!.namespaces === undefined) return false;
-  const uri = nsContext!.namespaces.get(prefix);
-  return uri !== undefined && uri === nsContext!.defaultNamespace;
-}
-
-function attrOp(op: number): string {
-  switch (op) {
-    case OP_EQUALS:
-      return "=";
-    case OP_INCLUDES:
-      return "~=";
-    case OP_DASH:
-      return "|=";
-    case OP_PREFIX:
-      return "^=";
-    case OP_SUFFIX:
-      return "$=";
-    case OP_SUBSTRING:
-      return "*=";
-  }
-  return "";
-}
-
-function joinArgs(args: string[], sep: string, idents: boolean): string {
-  let out = "";
-  for (let i = 0; i < args.length; i++) {
-    if (i > 0) out += sep;
-    out += idents ? serializeIdentifier(args[i]) : args[i];
-  }
-  return out;
+  return hasDefaultNamespace() && nsContext!.namespaces?.get(prefix) === nsContext!.defaultNamespace;
 }
 
 function serializeSimple(s: Simple): string {
@@ -217,8 +183,8 @@ function serializeSimple(s: Simple): string {
       if (s.nsKind === NS_ANY) out += "*|";
       else if (s.nsKind === NS_PREFIX) out += serializeIdentifier(s.nsPrefix) + "|";
       out += serializeIdentifier(s.name);
-      if (s.op !== 0) {
-        out += attrOp(s.op) + serializeString(s.value);
+      if (s.op !== OP_EXISTS) {
+        out += ATTR_OPERATORS[s.op] + serializeString(s.value);
         if (s.caseFlag === CASE_INSENSITIVE) out += " i";
         else if (s.caseFlag === CASE_SENSITIVE) out += " s";
       }
@@ -232,24 +198,21 @@ function serializeSimple(s: Simple): string {
         return out + ")";
       }
       if (p === P_LANG) {
-        let out = ":" + s.name + "(";
-        for (let i = 0; i < s.args.length; i++) {
-          if (i > 0) out += ", ";
-          out += needsString(s.args[i]) ? serializeString(s.args[i]) : serializeIdentifier(s.args[i]);
-        }
-        return out + ")";
+        const ranges = s.args.map((v) => (needsString(v) ? serializeString(v) : serializeIdentifier(v)));
+        return ":" + s.name + "(" + ranges.join(", ") + ")";
       }
       if (p === P_DIR || p === P_STATE) return ":" + s.name + "(" + serializeIdentifier(s.args[0]) + ")";
       if (p === P_HEADING) {
         if (s.args.length === 0) return ":heading";
-        return ":heading(" + joinArgs(s.args, ", ", false) + ")";
+        return ":heading(" + s.args.join(", ") + ")";
       }
       if (s.list !== null) return ":" + s.name + "(" + serializeSelectorList(s.list) + ")";
       return ":" + s.name;
     }
     case S_PSEUDO_ELEMENT: {
       if (s.list !== null) return "::" + s.name + "(" + serializeSelectorList(s.list) + ")";
-      if (s.pseudo === PE_PART || s.args.length !== 0) return "::" + s.name + "(" + joinArgs(s.args, " ", true) + ")";
+      if (s.pseudo === PE_PART || s.args.length !== 0)
+        return "::" + s.name + "(" + s.args.map(serializeIdentifier).join(" ") + ")";
       return "::" + s.name;
     }
   }
@@ -269,41 +232,18 @@ export function serializeCompound(c: Compound): string {
   const n = c.simples.length;
   for (let i = 0; i < n; i++) {
     const s = c.simples[i];
-    if (
-      i === 0 &&
-      n > 1 &&
-      s.kind === S_UNIVERSAL &&
-      ((s.nsKind === NS_ANY && !hasDefaultNamespace()) ||
-        s.nsKind === 0 ||
-        (s.nsKind === NS_PREFIX && prefixIsDefault(s.nsPrefix)))
-    )
-      continue;
+    if (i === 0 && n > 1 && s.kind === S_UNIVERSAL && serializeNamespace(s) === "") continue;
     out += serializeSimple(s);
   }
   return out;
 }
 
-function combinator(c: number): string {
-  switch (c) {
-    case C_DESCENDANT:
-      return " ";
-    case C_CHILD:
-      return " > ";
-    case C_NEXT_SIBLING:
-      return " + ";
-    case C_SUBSEQUENT_SIBLING:
-      return " ~ ";
-  }
-  return " ";
-}
-
 /** https://drafts.csswg.org/cssom/#serialize-a-selector */
 export function serializeComplex(cx: Complex): string {
   if (cx.invalid) return cx.text;
-  let out = "";
-  if (cx.leading !== C_NONE && cx.leading !== C_DESCENDANT) out += combinator(cx.leading).slice(1);
+  let out = cx.leading === C_DESCENDANT ? "" : COMBINATORS[cx.leading].slice(1);
   for (let i = 0; i < cx.compounds.length; i++) {
-    if (i > 0) out += combinator(cx.combinators[i - 1]);
+    if (i > 0) out += COMBINATORS[cx.combinators[i - 1]];
     out += serializeCompound(cx.compounds[i]);
   }
   return out;

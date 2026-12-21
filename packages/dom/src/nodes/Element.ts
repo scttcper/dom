@@ -1,6 +1,8 @@
 // https://dom.spec.whatwg.org/#interface-element
 
 import {
+  DOCUMENT_FRAGMENT_NODE,
+  DOCUMENT_NODE,
   ELEMENT_NODE,
   F_ATTR_HOOK,
   F_CLASS_ATTR,
@@ -12,7 +14,7 @@ import {
 } from "./constants.ts";
 import type { Document } from "./Document.ts";
 import { htmlUppercasedQualifiedName, Node } from "./Node.ts";
-import type { NodeImpl } from "./NodeImpl.ts";
+import { AttrRecord, type NodeImpl } from "./NodeImpl.ts";
 import { T, TABLE_COLLAPSE, consumePendingTag } from "./tags.ts";
 import { argumentsRequired } from "../webidl-runtime.ts";
 import { toLong } from "../webidl-convert.ts";
@@ -31,8 +33,9 @@ import {
   appendAttribute,
   changeAttribute,
   attr,
+  classTokens,
+  splitOnAsciiWhitespace,
 } from "./attributes.ts";
-import { AttrRecord } from "./NodeImpl.ts";
 import {
   installChildNode,
   installNonDocumentTypeChildNode,
@@ -45,7 +48,6 @@ import { closest, matches } from "../selectors/index.ts";
 import { parseFragment, setHTMLUnsafe } from "../parser/index.ts";
 import { getHTML, serializeChildren, serializeNode, type GetHTMLOptions } from "../serializer/index.ts";
 import { HTMLCollection } from "../collections/HTMLCollection.ts";
-import { classTokens, splitOnAsciiWhitespace } from "./attributes.ts";
 import { ShadowRoot } from "./ShadowRoot.ts";
 import { DOMTokenList } from "../collections/DOMTokenList.ts";
 import { type DOMStringMap, createDOMStringMap } from "../collections/DOMStringMap.ts";
@@ -54,7 +56,7 @@ import type { Attr } from "./Attr.ts";
 import { attrNode, removeAttributeNode, setAttributeNode } from "./attr-nodes.ts";
 import { validateAndExtract } from "./names.ts";
 import type { DOMRect, DOMRectList } from "../window/geometry.ts";
-import { _shadowRootAttached, assignedSlotForEventPath, openAssignedSlot } from "./slots.ts";
+import { assignedSlotForEventPath, openAssignedSlot } from "./slots.ts";
 import { setAssignedSlotLookup } from "../events/dispatch.ts";
 import type { CSSStyleDeclaration } from "../css/CSSStyleDeclaration.ts";
 import type { ShadowRootInit } from "../webidl.ts";
@@ -69,6 +71,7 @@ import {
   $isHTML,
   $mode,
   $shadowRoot,
+  $shadowSeen,
   $style,
 } from "../keys.ts";
 
@@ -129,8 +132,10 @@ export class Element extends Node {
     return this[$impl].name;
   }
 
-  /** https://dom.spec.whatwg.org/#element-html-uppercased-qualified-name */
-  /** https://dom.spec.whatwg.org/#dom-element-tagname */
+  /**
+   * https://dom.spec.whatwg.org/#dom-element-tagname
+   * https://dom.spec.whatwg.org/#element-html-uppercased-qualified-name
+   */
   get tagName(): string {
     return htmlUppercasedQualifiedName(this[$impl]);
   }
@@ -348,14 +353,8 @@ export class Element extends Node {
     const impl = this[$impl];
     const fragment = parseFragment(value === null ? "" : String(value), impl);
     // Step 4: for <template>, replace the children of its template contents instead.
-    if (impl.tag === T.template && impl.ns === HTML_NS) {
-      const content = (this as unknown as { content?: Node }).content;
-      if (content !== undefined && content !== null) {
-        content._replaceAll(fragment.node);
-        return;
-      }
-    }
-    this._replaceAll(fragment.node);
+    const target = impl.tag === T.template ? (this as unknown as { content: Node }).content : this;
+    target._replaceAll(fragment.node);
   }
 
   /** https://html.spec.whatwg.org/#dom-element-gethtml */
@@ -376,9 +375,9 @@ export class Element extends Node {
     const impl = this[$impl];
     const parent = impl.parent;
     if (parent === null) return;
-    if (parent.type === 9)
+    if (parent.type === DOCUMENT_NODE)
       throw new DOMException("Cannot set outerHTML of the document element.", "NoModificationAllowedError");
-    const context = parent.type === 11 ? impl.doc.createElement("body")[$impl] : parent;
+    const context = parent.type === DOCUMENT_FRAGMENT_NODE ? impl.doc.createElement("body")[$impl] : parent;
     const fragment = parseFragment(value === null ? "" : String(value), context);
     parent.node.replaceChild(fragment.node, this);
   }
@@ -390,7 +389,7 @@ export class Element extends Node {
     let context: NodeImpl;
     if (pos === "beforebegin" || pos === "afterend") {
       const parent = impl.parent;
-      if (parent === null || parent.type === 9) {
+      if (parent === null || parent.type === DOCUMENT_NODE) {
         throw new DOMException("The element has no parent.", "NoModificationAllowedError");
       }
       context = parent;
@@ -399,10 +398,7 @@ export class Element extends Node {
     } else {
       throw new DOMException(`"${position}" is not a valid position.`, "SyntaxError");
     }
-    if (
-      context.type !== ELEMENT_NODE ||
-      (context.ns === HTML_NS && context.name === "html" && (context.flags & F_HTML) !== 0)
-    ) {
+    if (context.type !== ELEMENT_NODE || (context.tag === T.html && (context.flags & F_HTML) !== 0)) {
       context = impl.doc.createElement("body")[$impl];
     }
     const fragment = parseFragment(String(text), context).node;
@@ -580,7 +576,7 @@ export function attachShadowRoot(
       "NotSupportedError",
     );
   }
-  // Step 3: custom element definitions with disableShadow (html agent hook).
+  // Step 3: custom element definitions with disableShadow.
   const disabled = (element as unknown as { _shadowDisabled?: () => boolean })._shadowDisabled;
   if (typeof disabled === "function" && disabled.call(element)) {
     throw new DOMException(
@@ -605,7 +601,8 @@ export function attachShadowRoot(
   const shadow = new ShadowRoot(impl.doc, element, mode, delegatesFocus, slotAssignment, clonable, serializable);
   element[$shadowRoot] = shadow;
   impl.flags |= F_HAS_SHADOW;
-  _shadowRootAttached(impl.doc);
+  // Slot bookkeeping is on for the document from now on (nodes/slots.ts).
+  impl.doc[$shadowSeen] = true;
   if (!slotLookupInstalled) {
     slotLookupInstalled = true;
     setAssignedSlotLookup((n) => {
@@ -691,8 +688,8 @@ export function getElementsByTagName(root: NodeImpl, qualifiedName: string): HTM
 
 /** https://dom.spec.whatwg.org/#concept-getelementsbytagnamens */
 export function getElementsByTagNameNS(root: NodeImpl, namespace: string | null, localName: string): HTMLCollection {
-  const ns = namespace === "" || namespace === undefined ? null : namespace === null ? null : String(namespace);
-  const key = "n" + (ns ?? "") + "\u0000" + (ns === null ? "0" : "1") + localName;
+  const ns = namespace === "" || namespace == null ? null : String(namespace);
+  const key = "n" + (ns ?? "") + "\u0000" + localName;
   const cached = cachedCollectionFor(root, key);
   if (cached !== undefined) return cached;
   if (ns === "*" && localName === "*") return storeCollection(root, key, true, null);

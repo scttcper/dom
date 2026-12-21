@@ -110,17 +110,10 @@ export const PATH: unknown[] = [];
 export const pathStack = { top: 0 };
 
 let constructing = false;
-/** @internal Allows `createEvent` / internal code to construct interfaces with no public constructor. */
-export function withInternalConstruct<T>(fn: () => T): T {
-  const prev = constructing;
-  constructing = true;
-  try {
-    return fn();
-  } finally {
-    constructing = prev;
-  }
-}
-/** withInternalConstruct without the closure: returns the previous value to restore. */
+/**
+ * @internal Allows `createEvent` / internal code to construct interfaces with no public
+ * constructor. Returns the previous value to restore.
+ */
 export function setInternalConstruct(value: boolean): boolean {
   const prev = constructing;
   constructing = value;
@@ -299,7 +292,7 @@ export class Event {
     const composedPath: EventTarget[] = [];
     // Steps 2-3.
     const len = s.pathLength;
-    if (len === 0 || s.pathStart < 0) return composedPath;
+    if (len === 0) return composedPath;
     const base = s.pathStart;
     // Steps 4-5.
     const currentTarget = s.currentTarget;

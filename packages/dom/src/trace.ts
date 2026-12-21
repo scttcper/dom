@@ -38,11 +38,6 @@ const channel: Channel | null =
     ? (diagnosticsChannel.tracingChannel(SPAN_CHANNEL) as Channel)
     : null;
 
-/** The tracing channel, for subscribers. Null where the runtime has none. */
-export function spanChannel(): Channel | null {
-  return channel;
-}
-
 /** Whether a span would be recorded: check this before formatting a description. */
 export function tracing(): boolean {
   return channel !== null && channel.hasSubscribers;

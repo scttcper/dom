@@ -59,7 +59,7 @@ import { attr, syncStyleAttribute } from "../nodes/attributes.ts";
 import { setShadowHostCustomStateCheck } from "../nodes/ShadowRoot.ts";
 import { nextInTree } from "../nodes/traverse.ts";
 import { currentWindow } from "../window/current.ts";
-import { reportException as reportError } from "../events/report.ts";
+import { reportException } from "../events/report.ts";
 import { elementClassFor, isBuiltinInterface, localNamesForInterface } from "./registry.ts";
 import {
   $formControlsVersion,
@@ -634,7 +634,7 @@ function createElementSync(
     try {
       upgrade(el, def);
     } catch (e) {
-      reportException(e);
+      reportException(e, null);
     }
     return impl;
   }
@@ -670,7 +670,7 @@ function createElementSync(
       if (r.prefix !== prefix) r.setNamespace(r.ns, prefix);
       return r;
     } catch (e) {
-      reportException(e);
+      reportException(e, null);
       // 6.2 Failure: an HTMLUnknownElement whose custom element state is "failed".
       return failedElement(doc, localName, ns, prefix);
     } finally {
@@ -806,8 +806,7 @@ function upgrade(el: Element, def: CustomElementDefinition): void {
   // Upgrades run while `el`'s own reaction queue is being processed (flushReactions), which
   // picks these up after the constructor: they go on that queue only, so a DOM call made by
   // the constructor (a nested flush) does not run them early.
-  let queue = reactionQueues.get(el);
-  if (queue === undefined) reactionQueues.set(el, (queue = []));
+  const queue = reactionQueueOf(el);
   const attrs = impl.attrs;
   if (attrs !== null && def.attributeChangedCallback !== null) {
     // The values are read off the records: a deferred `style` serialization has to land first.
@@ -856,8 +855,7 @@ function upgrade(el: Element, def: CustomElementDefinition): void {
   } catch (e) {
     // 12. Failure: definition cleared (state stays "failed"), reaction queue emptied.
     definitions.delete(el);
-    const q = reactionQueues.get(el);
-    if (q !== undefined) q.length = 0;
+    queue.length = 0;
     throw e;
   } finally {
     activeConstructor = savedConstructor;
@@ -907,13 +905,14 @@ const reactionQueues = new WeakMap<Element, Reaction[]>();
 let elementQueue: Element[] = [];
 let microtaskQueued = false;
 
+function reactionQueueOf(el: Element): Reaction[] {
+  let queue = reactionQueues.get(el);
+  if (queue === undefined) reactionQueues.set(el, (queue = []));
+  return queue;
+}
+
 function pushReaction(el: Element, r: Reaction): void {
-  let q = reactionQueues.get(el);
-  if (q === undefined) {
-    q = [];
-    reactionQueues.set(el, q);
-  }
-  q.push(r);
+  reactionQueueOf(el).push(r);
   // https://html.spec.whatwg.org/#enqueue-an-element-on-the-appropriate-element-queue
   if (parsing) deferredParsed.push(el);
   else elementQueue.push(el);
@@ -958,9 +957,17 @@ function enqueueUpgrade(el: Element, def: CustomElementDefinition): void {
 }
 
 /** https://html.spec.whatwg.org/#enqueue-a-custom-element-callback-reaction */
-function enqueueCallback(
+export function enqueueCallback(
   el: Element,
-  name: "connectedCallback" | "disconnectedCallback" | "adoptedCallback" | "attributeChangedCallback",
+  name:
+    | "connectedCallback"
+    | "disconnectedCallback"
+    | "adoptedCallback"
+    | "attributeChangedCallback"
+    | "formAssociatedCallback"
+    | "formResetCallback"
+    | "formDisabledCallback"
+    | "formStateRestoreCallback",
   args: unknown[],
 ): void {
   const def = definitions.get(el);
@@ -968,19 +975,6 @@ function enqueueCallback(
   const fn = def[name];
   if (fn === null) return;
   if (name === "attributeChangedCallback" && !def.observedAttributes.has(args[0] as string)) return;
-  pushReaction(el, { kind: CALLBACK, def, fn, args });
-}
-
-/** Enqueue a form-associated custom element callback (formAssociatedCallback & co.; html/forms/face.ts). */
-export function enqueueFormCallback(
-  el: Element,
-  name: "formAssociatedCallback" | "formResetCallback" | "formDisabledCallback" | "formStateRestoreCallback",
-  args: unknown[],
-): void {
-  const def = definitions.get(el);
-  if (def === undefined) return;
-  const fn = def[name];
-  if (fn === null) return;
   pushReaction(el, { kind: CALLBACK, def, fn, args });
 }
 
@@ -1009,7 +1003,7 @@ export function flushReactions(): void {
           if (r.kind === UPGRADE) upgrade(el, r.def);
           else r.fn!.apply(el, r.args);
         } catch (e) {
-          reportException(e);
+          reportException(e, null);
         }
       }
     }
@@ -1018,11 +1012,6 @@ export function flushReactions(): void {
 }
 
 setCEReactionsFlush(flushReactions);
-
-/** https://html.spec.whatwg.org/#report-an-exception (fires `error` on the window; src/events). */
-export function reportException(e: unknown, target: Element | null = null): void {
-  reportError(e, target);
-}
 
 // --- element hooks (called from HTMLElement's _connectedSteps & co.) -----------------------
 

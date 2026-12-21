@@ -27,7 +27,7 @@ import {
 } from "./constants.ts";
 import { noteInlineStyle } from "../css/inline-count.ts";
 import { findAttributeByNamespace, syncStyleAttribute } from "./attributes.ts";
-import { AttrRecord, type NodeImpl } from "./NodeImpl.ts";
+import { AttrRecord, qualifiedName, type NodeImpl } from "./NodeImpl.ts";
 import type { Document } from "./Document.ts";
 import type { Element } from "./Element.ts";
 import { appendDetached, connectDetachedChildren } from "./tree.ts";
@@ -164,7 +164,7 @@ function cloneOne(node: NodeImpl, doc: Document, deep: boolean): NodeImpl {
     case DOCUMENT_NODE:
       return (node.node as Document)._cloneDocument()[$impl];
     case ATTRIBUTE_NODE: {
-      const a = doc.createAttributeNS(node.ns, node.prefix === null ? node.name : node.prefix + ":" + node.name);
+      const a = doc.createAttributeNS(node.ns, qualifiedName(node.prefix, node.name));
       // An attached Attr's value lives in its element's record (and a style attribute's may still be
       // unserialized), not in `data`.
       a.value = attrValue(node.node);

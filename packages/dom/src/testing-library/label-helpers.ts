@@ -9,7 +9,6 @@ import {
   asciiLowercase,
   ariaAttr,
   ELEMENT_NODE,
-  HTML_NS,
   indexedDescendantById,
   indexIds,
   nextInTree,
@@ -81,7 +80,7 @@ function getTextContent(node: NodeImpl): string {
 }
 
 export function getLabelContentImpl(element: NodeImpl): string | null {
-  if (element.tag === T.label && element.ns === HTML_NS) return getTextContent(element);
+  if (element.tag === T.label) return getTextContent(element);
   const node = element.node as any;
   return node.value || node.textContent;
 }

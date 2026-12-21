@@ -10,8 +10,6 @@ import { isEditable } from "../shared.ts";
 import { formControls, formOwner, isActuallyDisabled } from "./form-associated.ts";
 import {
   I_CHECKBOX,
-  I_HIDDEN,
-  I_NUMBER,
   I_RADIO,
   I_RANGE,
   inputType,
@@ -73,13 +71,6 @@ export function isReadWrite(el: NodeImpl): boolean {
 /** `:read-only` — every element that is not `:read-write`. */
 export function isReadOnly(el: NodeImpl): boolean {
   return !isReadWrite(el);
-}
-
-/** The control has a `readonly` attribute that applies (aria-readonly semantics / jest-dom). */
-export function hasReadonlyAttribute(el: NodeImpl): boolean {
-  if (el.tag === T.input) return readonlyApplies(inputType(el)) && contentAttr(el, "readonly") !== null;
-  if (el.tag === T.textarea) return contentAttr(el, "readonly") !== null;
-  return false;
 }
 
 /** `:required` — https://html.spec.whatwg.org/#selector-required */
@@ -166,20 +157,22 @@ function hasRangeLimitations(el: NodeImpl): boolean {
   return type === I_RANGE || contentAttr(el, "min") !== null || contentAttr(el, "max") !== null;
 }
 
+/** 0: no range limitations or not a candidate for constraint validation, 1: in range, 2: out of range. */
+function rangeState(el: NodeImpl): number {
+  if (!hasRangeLimitations(el)) return 0;
+  const v = el.node as unknown as Validatable;
+  if (v._barredFromValidation()) return 0;
+  return (v._validityFlags() & (V_RANGE_UNDERFLOW | V_RANGE_OVERFLOW)) === 0 ? 1 : 2;
+}
+
 /** `:in-range` — https://html.spec.whatwg.org/#selector-in-range */
 export function isInRange(el: NodeImpl): boolean {
-  if (!hasRangeLimitations(el)) return false;
-  const v = el.node as unknown as Validatable;
-  if (v._barredFromValidation()) return false;
-  return (v._validityFlags() & (V_RANGE_UNDERFLOW | V_RANGE_OVERFLOW)) === 0;
+  return rangeState(el) === 1;
 }
 
 /** `:out-of-range` — https://html.spec.whatwg.org/#selector-out-of-range */
 export function isOutOfRange(el: NodeImpl): boolean {
-  if (!hasRangeLimitations(el)) return false;
-  const v = el.node as unknown as Validatable;
-  if (v._barredFromValidation()) return false;
-  return (v._validityFlags() & (V_RANGE_UNDERFLOW | V_RANGE_OVERFLOW)) !== 0;
+  return rangeState(el) === 2;
 }
 
 /** `:checked` — checkbox/radio checkedness, option selectedness. https://html.spec.whatwg.org/#selector-checked */
@@ -242,14 +235,6 @@ export function isPlaceholderShown(el: NodeImpl): boolean {
 /** `:autofill` never matches (no autofill). */
 export function isAutofilled(_el: NodeImpl): boolean {
   return false;
-}
-
-/** Whether the element is a form control whose value the user can type into. */
-export function isTextControl(el: NodeImpl): boolean {
-  if (el.tag === T.textarea) return true;
-  if (el.tag !== T.input) return false;
-  const type = inputType(el);
-  return type !== I_HIDDEN && type <= I_NUMBER;
 }
 
 // --- raw state readers (no public-API dispatch; for aria / jest-dom / user-event) -----------

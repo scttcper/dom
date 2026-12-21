@@ -28,6 +28,7 @@ import {
   tokenList,
   url,
 } from "./reflect.ts";
+import { stripAndCollapseWS } from "./forms/common.ts";
 import { Document } from "../nodes/Document.ts";
 import type { NodeImpl } from "../nodes/NodeImpl.ts";
 import type { Element } from "../nodes/Element.ts";
@@ -359,16 +360,11 @@ export class HTMLTitleElement extends HTMLElement {
   }
 }
 
-/** https://infra.spec.whatwg.org/#strip-and-collapse-ascii-whitespace */
-function stripAndCollapse(s: string): string {
-  return s.replace(/[\t\n\f\r ]+/g, " ").replace(/^ | $/g, "");
-}
-
 /** https://html.spec.whatwg.org/#the-title-element-2 — first <title> in the document, tree order. */
 function titleElement(doc: Document): NodeImpl | null {
   const root = doc[$impl];
   for (let n = nextElementInTree(root, root); n !== null; n = nextElementInTree(n, root)) {
-    if (n.tag === T.title && n.ns === HTML_NS) return n;
+    if (n.tag === T.title) return n;
   }
   return null;
 }
@@ -390,7 +386,7 @@ export function getDocumentTitle(doc: Document): string {
     const t = titleElement(doc);
     value = t === null ? "" : childTextContent(t);
   }
-  return stripAndCollapse(value);
+  return stripAndCollapseWS(value);
 }
 
 export function setDocumentTitle(doc: Document, value: string): void {
@@ -415,41 +411,36 @@ export function setDocumentTitle(doc: Document, value: string): void {
   t.node.textContent = value;
 }
 
-if (!Object.hasOwn(Document.prototype, "title")) {
-  Object.defineProperty(Document.prototype, "title", {
-    get(this: Document) {
-      return getDocumentTitle(this);
-    },
-    set(this: Document, v: unknown) {
-      setDocumentTitle(this, String(v));
-    },
-    configurable: true,
-    enumerable: true,
-  });
-}
+Object.defineProperty(Document.prototype, "title", {
+  get(this: Document) {
+    return getDocumentTitle(this);
+  },
+  set(this: Document, v: unknown) {
+    setDocumentTitle(this, String(v));
+  },
+  configurable: true,
+  enumerable: true,
+});
 
 // --- other Document members defined by the HTML Standard -----------------------------------------
 
 /** https://html.spec.whatwg.org/#dom-document-dir — reflects the html element's `dir`. */
-if (!Object.hasOwn(Document.prototype, "dir")) {
-  Object.defineProperty(Document.prototype, "dir", {
-    get(this: Document) {
-      const html = firstElementChild(this[$impl]);
-      if (html === null || html.tag !== T.html || html.ns !== HTML_NS) return "";
-      const v = contentAttr(html, "dir");
-      if (v === null) return "";
-      const k = v.toLowerCase();
-      return k === "ltr" || k === "rtl" || k === "auto" ? k : "";
-    },
-    set(this: Document, v: unknown) {
-      const html = firstElementChild(this[$impl]);
-      if (html !== null && html.tag === T.html && html.ns === HTML_NS)
-        (html.node as Element).setAttribute("dir", String(v));
-    },
-    configurable: true,
-    enumerable: true,
-  });
-}
+Object.defineProperty(Document.prototype, "dir", {
+  get(this: Document) {
+    const html = firstElementChild(this[$impl]);
+    if (html === null || html.tag !== T.html) return "";
+    const v = contentAttr(html, "dir");
+    if (v === null) return "";
+    const k = v.toLowerCase();
+    return k === "ltr" || k === "rtl" || k === "auto" ? k : "";
+  },
+  set(this: Document, v: unknown) {
+    const html = firstElementChild(this[$impl]);
+    if (html !== null && html.tag === T.html) (html.node as Element).setAttribute("dir", String(v));
+  },
+  configurable: true,
+  enumerable: true,
+});
 
 // https://html.spec.whatwg.org/#dom-document-fgcolor and friends: reflect the body's attributes.
 for (const [idl, content] of [
@@ -459,7 +450,6 @@ for (const [idl, content] of [
   ["alinkColor", "alink"],
   ["bgColor", "bgcolor"],
 ] as const) {
-  if (Object.hasOwn(Document.prototype, idl)) continue;
   Object.defineProperty(Document.prototype, idl, {
     get(this: Document) {
       const body = (this as unknown as { body: Element | null }).body;

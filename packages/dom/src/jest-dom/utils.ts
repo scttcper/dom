@@ -6,7 +6,16 @@
 // css-parse.ts, a port of the @adobe/css-tools grammar upstream parses them with.
 
 import { CSSParseError, parseDeclarations } from "./css-parse.ts";
-import { $impl, $window, DOCUMENT_NODE, ELEMENT_NODE, HTML_NS, SVG_NS, type NodeImpl } from "@ctrl/dom/internal";
+import {
+  $impl,
+  $window,
+  DOCUMENT_NODE,
+  ELEMENT_NODE,
+  F_CONNECTED,
+  HTML_NS,
+  SVG_NS,
+  type NodeImpl,
+} from "@ctrl/dom/internal";
 
 /** The `this` of an expect matcher (jest's MatcherContext / vitest's MatcherState). */
 export interface MatcherContext {
@@ -38,10 +47,7 @@ export type MatcherFn = (...args: any[]) => unknown;
 class GenericTypeError extends Error {
   constructor(expectedString: string, received: unknown, matcherFn: MatcherFn, context: MatcherContext) {
     super();
-
-    if (Error.captureStackTrace) {
-      Error.captureStackTrace(this, matcherFn);
-    }
+    Error.captureStackTrace(this, matcherFn);
     let withType = "";
     try {
       withType = context.utils.printWithType("Received", received, context.utils.printReceived);
@@ -78,14 +84,14 @@ function checkHasWindow(
   matcherFn: MatcherFn,
   context: MatcherContext,
 ): void {
-  if (!htmlElement || !htmlElement.ownerDocument || !htmlElement.ownerDocument.defaultView) {
+  if (!htmlElement?.ownerDocument?.defaultView) {
     throw new ErrorClass(htmlElement, matcherFn, context);
   }
 }
 
 export function checkNode(node: DOMNode, matcherFn: MatcherFn, context: MatcherContext): void {
   if (node !== null && node !== undefined) {
-    const impl = (node as { [$impl]?: NodeImpl })[$impl];
+    const impl: NodeImpl | undefined = node[$impl];
     // `impl.node === node`: a copy of a node (`{ ...element }`) carries its $impl but is not a Node.
     // Without a window (a createHTMLDocument() document), defer to the public `defaultView`
     // below, which a test may have overridden with a window.
@@ -104,7 +110,7 @@ export function checkNode(node: DOMNode, matcherFn: MatcherFn, context: MatcherC
 
 export function checkHtmlElement(htmlElement: DOMNode, matcherFn: MatcherFn, context: MatcherContext): void {
   if (htmlElement !== null && htmlElement !== undefined) {
-    const impl = (htmlElement as { [$impl]?: NodeImpl })[$impl];
+    const impl: NodeImpl | undefined = htmlElement[$impl];
     // As in checkNode: the fast path only for a node whose document has a window.
     if (impl !== undefined && impl.node === htmlElement && impl.doc[$window] !== null) {
       if (impl.type === ELEMENT_NODE && (impl.ns === HTML_NS || impl.ns === SVG_NS)) return;
@@ -119,13 +125,17 @@ export function checkHtmlElement(htmlElement: DOMNode, matcherFn: MatcherFn, con
   }
 }
 
+export function isInDocument(element: DOMNode): boolean {
+  const impl: NodeImpl | undefined = element[$impl];
+  return impl !== undefined
+    ? (impl.flags & F_CONNECTED) !== 0
+    : element.ownerDocument === element.getRootNode({ composed: true });
+}
+
 class InvalidCSSError extends Error {
   constructor(received: { css: unknown; message: string }, matcherFn: MatcherFn, context: MatcherContext) {
     super();
-
-    if (Error.captureStackTrace) {
-      Error.captureStackTrace(this, matcherFn);
-    }
+    Error.captureStackTrace(this, matcherFn);
     this.message = [
       received.message,
       "",
@@ -153,6 +163,15 @@ export function parseCSS(css: unknown, matcherFn: MatcherFn, context: MatcherCon
 
 function display(context: MatcherContext, value: unknown): string {
   return typeof value === "string" ? value : context.utils.stringify(value);
+}
+
+/** The first line of a failure: the matcher as it was called, `.not` included. */
+export function matcherHint(
+  context: MatcherContext,
+  matcherName: string,
+  ...rest: [expected?: string, options?: Record<string, unknown>]
+): string {
+  return context.utils.matcherHint(`${context.isNot ? ".not" : ""}.${matcherName}`, "element", ...rest);
 }
 
 export function getMessage(

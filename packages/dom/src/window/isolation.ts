@@ -30,11 +30,9 @@ function targets(): object[] {
   const out = new Set<object>();
   const interfaces = windowInterfaces();
   for (const name in interfaces) {
-    const value = interfaces[name];
-    if (value === null || (typeof value !== "object" && typeof value !== "function")) continue;
-    out.add(value as object);
-    const proto = (value as { prototype?: unknown }).prototype;
-    if (typeof value === "function" && proto !== null && typeof proto === "object") out.add(proto);
+    const value = interfaces[name] as { prototype?: object };
+    out.add(value);
+    if (value.prototype !== undefined) out.add(value.prototype);
   }
   out.add(Window.prototype);
   return [...out];

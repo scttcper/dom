@@ -186,16 +186,13 @@ export function createCollector(): Collector {
   };
 
   const subscribers = {
-    start() {},
     end(context: Traced) {
       // A promise span ends at asyncEnd, unless it threw before returning a promise.
       if (!context.async || context.error !== undefined) closeTraced(context);
     },
-    asyncStart() {},
     asyncEnd(context: Traced) {
       closeTraced(context);
     },
-    error() {},
   };
   const channels = SPAN_CHANNELS.map((name) => tracingChannel<Traced, Traced>(name));
   for (const spans of channels) {

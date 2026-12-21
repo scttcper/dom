@@ -18,11 +18,10 @@
 // State is kept in ONE non-enumerable own symbol-keyed property (`[$coll]`, keys.ts) so that
 // (a) `Object.keys(coll)` / `Object.getOwnPropertyNames(coll)` stay clean for jest/pretty-format
 // and WebIDL (https://webidl.spec.whatwg.org/#legacy-platform-object-property-enumeration) and
-// (b) a named-properties Proxy can forward to it. `_s` is a prototype alias for subclasses.
+// (b) a named-properties Proxy can forward to it.
 //
 // Subclasses (html agent: HTMLFormControlsCollection, HTMLOptionsCollection, document.forms,
-// table.rows, ...) either override `_collect(out)` (keeping the base class's version-stamped
-// caching) or override `_snapshot()` entirely (managing `_items` / `_version` themselves).
+// table.rows, ...) override `_collect(out)`, keeping the base class's version-stamped caching.
 // Everything else (length, item, namedItem, indexed access, iteration) goes through
 // `_snapshot()`.
 
@@ -35,7 +34,7 @@ import { attr } from "../nodes/attributes.ts";
 import { nextElementInTree } from "../nodes/traverse.ts";
 import { arrayIndex, ensureIndexGetters, lazyIndexGetterTable, isArrayIndex } from "./indexed.ts";
 import { CollectionIterator, defineCollectionIterator, iterableTarget } from "./iterator.ts";
-import { $children, $coll, $descendantCollections, $impl, $items, $treeVersion, $version } from "../keys.ts";
+import { $children, $coll, $descendantCollections, $impl, $treeVersion, $version } from "../keys.ts";
 
 export type ElementFilter = (el: NodeImpl) => boolean;
 
@@ -60,27 +59,11 @@ export class CollectionState {
 
 export class HTMLCollection {
   declare [$coll]: CollectionState;
-  /** Free for subclasses that override `_snapshot()` (not used by the base class). */
-  declare [$items]: Element[] | null;
-  declare [$version]: number;
 
   /** @internal Use the static factories or a subclass. `structural`: see the module comment. */
   constructor(root: NodeImpl, childrenOnly = false, filter: ElementFilter | null = null, structural = false) {
     Object.defineProperty(this, $coll, { value: new CollectionState(root, childrenOnly, filter, structural) });
     ensureIndexGetters(table, 256);
-  }
-
-  /**
-   * @internal Collection state (prototype accessor, so it is not an own property name).
-   * TODO(html): html/collection.ts and html/forms/collections.ts could read `this[$coll]`.
-   */
-  get _s(): CollectionState {
-    return this[$coll];
-  }
-
-  /** @internal The collection root. */
-  get _rootImpl(): NodeImpl {
-    return this[$coll].root;
   }
 
   /** @internal Element children of `root` (ParentNode.children). */
@@ -257,13 +240,13 @@ const values = {
   values(this: unknown) {
     const collection = iterableTarget(this);
     if (!(collection instanceof HTMLCollection)) return new CollectionIterator(collection, false);
-    return new CollectionIterator(collection, collection[$coll].children === undefined ? true : childIteratorItem);
+    return new CollectionIterator(collection, collection[$coll].children === undefined ? true : indexedMember);
   },
 }.values;
 
 defineCollectionIterator(HTMLCollection, values, false);
 
-const table = lazyIndexGetterTable(HTMLCollection.prototype, tableItem);
+const table = lazyIndexGetterTable(HTMLCollection.prototype, indexedMember);
 
 // All filters on a root share one upper bound. Even an attribute change can make
 // every descendant match, without giving length or item() a chance to run first.
@@ -311,15 +294,8 @@ export function descendantsInserted(parent: NodeImpl, first: NodeImpl, last = fi
   }
 }
 
-function tableItem(self: object, i: number): unknown {
-  return indexedMember(self as HTMLCollection, i);
-}
-
-function childIteratorItem(collection: ArrayLike<unknown>, i: number): Element | undefined {
-  return indexedMember(collection as HTMLCollection, i);
-}
-
-function indexedMember(collection: HTMLCollection, i: number): Element | undefined {
+function indexedMember(self: object, i: number): Element | undefined {
+  const collection = self as HTMLCollection;
   const s = collection[$coll];
   const items = s.children ?? collection._snapshot();
   const start = s.childStart;

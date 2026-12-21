@@ -18,17 +18,6 @@ export function parseFloatStrict(s: string): number {
   return Number.isFinite(n) ? n : NaN;
 }
 
-import { parseFloatingPoint } from "../reflect.ts";
-
-/**
- * https://html.spec.whatwg.org/#rules-for-parsing-floating-point-number-values (lenient: used for
- * min/max/step attributes, which accept leading whitespace-free prefixes like "1.5abc"). NaN on error.
- */
-export function parseFloatLenient(s: string): number {
-  const n = parseFloatingPoint(s);
-  return n === null ? NaN : n === 0 ? 0 : n;
-}
-
 /** https://html.spec.whatwg.org/#best-representation-of-the-number-as-a-floating-point-number */
 export function serializeFloat(n: number): string {
   return String(n === 0 ? 0 : n);
@@ -69,14 +58,6 @@ export function isValidDateString(s: string): boolean {
   const month = Number(m[2]);
   const day = Number(m[3]);
   return year > 0 && month >= 1 && month <= 12 && day >= 1 && day <= daysInMonth(month, year);
-}
-
-/** https://html.spec.whatwg.org/#valid-month-string */
-export function isValidMonthString(s: string): boolean {
-  const m = MONTH_RE.exec(s);
-  if (m === null) return false;
-  const month = Number(m[2]);
-  return Number(m[1]) > 0 && month >= 1 && month <= 12;
 }
 
 /** https://html.spec.whatwg.org/#valid-week-string */

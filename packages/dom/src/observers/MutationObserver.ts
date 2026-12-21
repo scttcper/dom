@@ -1,6 +1,6 @@
 // https://dom.spec.whatwg.org/#interface-mutationobserver
 //
-// OWNER: dom-core. Algorithms (record queueing, delivery) live in observers/queue.ts.
+// Algorithms (record queueing, delivery) live in observers/queue.ts.
 
 import type { Node } from "../nodes/Node.ts";
 import type { MutationRecord } from "./MutationRecord.ts";

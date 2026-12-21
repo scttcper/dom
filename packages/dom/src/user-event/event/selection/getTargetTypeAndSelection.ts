@@ -1,9 +1,13 @@
 // Ported from @testing-library/user-event v14.6.14 (MIT)
 // https://github.com/testing-library/user-event/blob/v14.6.14/src/event/selection/getTargetTypeAndSelection.ts
 
-import type {Element, Node} from '../../dom-types.ts'
+import type {Node} from '../../dom-types.ts'
 import {getUISelection} from '../../document/index.ts'
-import {getContentEditable, hasOwnSelection} from '../../utils/index.ts'
+import {
+  getContentEditable,
+  getElement,
+  hasOwnSelection,
+} from '../../utils/index.ts'
 
 /**
  * Determine which selection logic and selection ranges to consider.
@@ -31,8 +35,4 @@ export function getTargetTypeAndSelection(node: Node) {
     type: isCE ? 'contenteditable' : 'default',
     selection,
   } as const
-}
-
-export function getElement(node: Node) {
-  return node.nodeType === 1 ? (node as Element) : node.parentElement
 }

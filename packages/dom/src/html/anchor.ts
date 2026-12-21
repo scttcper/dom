@@ -12,8 +12,8 @@ import { bool, contentAttr, enumerated, REFERRER_POLICY, str, tokenList } from "
 import { setAttribute } from "../nodes/attributes.ts";
 import type { NodeImpl } from "../nodes/NodeImpl.ts";
 import type { Event } from "../events/Event.ts";
-import { nextInTree } from "../nodes/traverse.ts";
-import { TEXT_NODE, CDATA_SECTION_NODE, F_CONNECTED } from "../nodes/constants.ts";
+import { descendantTextContent } from "../nodes/Node.ts";
+import { F_CONNECTED } from "../nodes/constants.ts";
 import { querySelector } from "../selectors/index.ts";
 import { NAVIGATION, notImplementedActive, reportNotImplemented } from "../window/not-implemented.ts";
 import { $impl, $parentWindow, $url, $window } from "../keys.ts";
@@ -182,11 +182,7 @@ function reportFollowedHyperlink(impl: NodeImpl): void {
 export class HTMLAnchorElement extends HTMLElement {
   /** https://html.spec.whatwg.org/#dom-a-text */
   get text(): string {
-    const root = this[$impl];
-    let s = "";
-    for (let n = root.first; n !== null; n = nextInTree(n, root))
-      if (n.type === TEXT_NODE || n.type === CDATA_SECTION_NODE) s += n.data;
-    return s;
+    return descendantTextContent(this[$impl]);
   }
 
   set text(value: string) {

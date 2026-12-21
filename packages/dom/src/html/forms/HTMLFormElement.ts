@@ -9,15 +9,12 @@
 import { arrayIndex } from "../../collections/indexed.ts";
 import { cachedSnapshot, storeSnapshot } from "../../nodes/derived.ts";
 import { HTMLElement } from "../HTMLElement.ts";
-import { flushFaceReactions } from "./face.ts";
+import { flushReactions } from "../custom-elements.ts";
 import type { Document } from "../../nodes/Document.ts";
 import type { Element } from "../../nodes/Element.ts";
 import type { NodeImpl } from "../../nodes/NodeImpl.ts";
-import { bool, enumerated, str, tokenList, type EnumSpec } from "../reflect.ts";
+import { bool, contentAttr, enumerated, str, tokenList, type EnumSpec } from "../reflect.ts";
 import { reportNotImplemented, stubbedMethod } from "../../window/not-implemented.ts";
-
-/** jsdom reports form.submit() as not implemented (window/not-implemented.ts). */
-const SUBMIT_NOT_IMPLEMENTED = stubbedMethod("HTMLFormElement", "submit");
 import { rememberName, type PastName } from "./past-names.ts";
 import { reflectActionURL } from "./common.ts";
 import { formControls, formOwner, type FormControlsSnapshot } from "./form-associated.ts";
@@ -28,8 +25,14 @@ import {
   RadioNodeList,
   type HTMLFormControlsCollection,
 } from "./collections.ts";
-import { contentAttr } from "../reflect.ts";
-import { formCheckValidity, isSubmitButton, resetForm, submitForm } from "./form-submission.ts";
+import {
+  FORM_ENCTYPE,
+  FORM_METHOD,
+  formCheckValidity,
+  isSubmitButton,
+  resetForm,
+  submitForm,
+} from "./form-submission.ts";
 import {
   $constructingEntryList,
   $elements,
@@ -42,12 +45,11 @@ import {
   $window,
 } from "../../keys.ts";
 
-const ENCTYPE: EnumSpec = {
-  keywords: ["application/x-www-form-urlencoded", "multipart/form-data", "text/plain"],
-  missing: "application/x-www-form-urlencoded",
-  invalid: "application/x-www-form-urlencoded",
-};
-const METHOD: EnumSpec = { keywords: ["get", "post", "dialog"], missing: "get", invalid: "get" };
+/** jsdom reports form.submit() as not implemented (window/not-implemented.ts). */
+const SUBMIT_NOT_IMPLEMENTED = stubbedMethod("HTMLFormElement", "submit");
+
+const ENCTYPE: EnumSpec = { ...FORM_ENCTYPE, missing: FORM_ENCTYPE.invalid };
+const METHOD: EnumSpec = { ...FORM_METHOD, missing: FORM_METHOD.invalid };
 const AUTOCOMPLETE: EnumSpec = { keywords: ["on", "off"], missing: "on", invalid: "on" };
 
 export class HTMLFormElement extends HTMLElement {
@@ -71,7 +73,6 @@ export class HTMLFormElement extends HTMLElement {
     this[$pastNames] = null;
     const proxy = new Proxy(this, formHandler);
     this[$impl].node = proxy;
-    // biome-ignore lint: returning the proxy from the constructor is the point
     return proxy;
   }
 
@@ -167,7 +168,7 @@ export class HTMLFormElement extends HTMLElement {
   reset(): void {
     resetForm(this[$impl]);
     // [CEReactions]: formResetCallback reactions run at the end of reset() (html/forms/face.ts).
-    flushFaceReactions();
+    flushReactions();
   }
 
   /** https://html.spec.whatwg.org/#dom-form-checkvalidity */

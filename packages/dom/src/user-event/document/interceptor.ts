@@ -176,26 +176,14 @@ export function prepareSelectionInterceptor(
     },
   )
 
-  prepareInterceptor(
-    element,
-    'selectionStart',
-    function interceptorImpl(this, v) {
+  for (const offset of ['selectionStart', 'selectionEnd'] as const) {
+    prepareInterceptor(element, offset, function interceptorImpl(this, v) {
       return {
         realArgs: v,
         then: () => setUISelectionClean(element),
       }
-    },
-  )
-  prepareInterceptor(
-    element,
-    'selectionEnd',
-    function interceptorImpl(this, v) {
-      return {
-        realArgs: v,
-        then: () => setUISelectionClean(element),
-      }
-    },
-  )
+    })
+  }
 
   prepareInterceptor(
     element,

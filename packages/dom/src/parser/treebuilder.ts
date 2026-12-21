@@ -31,9 +31,11 @@ import {
   TK_PI,
   TK_START,
   Tokenizer,
+  parserTagId,
 } from "./tokenizer.ts";
 import * as T from "./tags.ts";
 import { asciiLowercase } from "../nodes/attributes.ts";
+import type { ShadowRootMode, SlotAssignmentMode } from "../nodes/ShadowRoot.ts";
 
 // --- namespaces and attribute namespaces -----------------------------------------------------
 export const NS_HTML = 0;
@@ -86,6 +88,7 @@ const B_FORMATTING = 128; // https://html.spec.whatwg.org/#formatting
 const B_FOREIGN_BREAKOUT = 256; // start tags that break out of foreign content
 const B_FORM_ASSOCIATED = 512; // https://html.spec.whatwg.org/#form-associated-element
 const B_LISTED = 1024; // https://html.spec.whatwg.org/#category-listed
+const B_TABLE_PART = 2048; // tags that only make sense inside a table
 
 const props = new Int32Array(T.ID_LIMIT);
 function mark(bits: number, ids: number[]): void {
@@ -134,14 +137,18 @@ mark(B_FORM_ASSOCIATED, [
   T.T_BUTTON, T.T_FIELDSET, T.T_INPUT, T.T_OBJECT, T.T_OUTPUT, T.T_SELECT, T.T_TEXTAREA, T.T_IMG,
 ]);
 mark(B_LISTED, [T.T_BUTTON, T.T_FIELDSET, T.T_INPUT, T.T_OBJECT, T.T_OUTPUT, T.T_SELECT, T.T_TEXTAREA]);
+// oxfmt-ignore
+mark(B_TABLE_PART, [
+  T.T_CAPTION, T.T_COL, T.T_COLGROUP, T.T_TBODY, T.T_TD, T.T_TFOOT, T.T_TH, T.T_THEAD, T.T_TR,
+]);
 
-/** Lowercase tag name → parser tag id (for context elements and fake tokens). */
-const tagIds = new Map<string, number>();
-for (let i = 1; i < T.TAG_NAMES.length; i++) tagIds.set(T.TAG_NAMES[i], i);
+function isTablePart(tag: number): boolean {
+  return (props[tag] & B_TABLE_PART) !== 0;
+}
 
-export function parserTagId(lowerName: string): number {
-  const id = tagIds.get(lowerName);
-  return id === undefined ? 0 : id;
+/** End tags the table insertion modes ignore, except those a mode handles first. */
+function isIgnoredTableEndTag(tag: number): boolean {
+  return isTablePart(tag) || tag === T.T_BODY || tag === T.T_HTML;
 }
 
 // https://html.spec.whatwg.org/#adjust-svg-attributes
@@ -236,16 +243,8 @@ function isAllWs(s: string): boolean {
   return true;
 }
 
-function hasNonWsNonNull(s: string): boolean {
-  for (let i = 0; i < s.length; i++) {
-    const c = s.charCodeAt(i);
-    if (!isAsciiWhitespace(c) && c !== 0) return true;
-  }
-  return false;
-}
-
 function removeNulls(s: string): string {
-  return s.indexOf("\0") < 0 ? s : s.replaceAll("\0", "");
+  return s.replaceAll("\0", "");
 }
 
 /** The sink consumes only the first attrCount entries before the next token. */
@@ -295,10 +294,10 @@ export interface TreeSink {
    */
   attachDeclarativeShadowRoot(
     host: number,
-    mode: string,
+    mode: ShadowRootMode,
     delegatesFocus: boolean,
     serializable: boolean,
-    slotAssignment: string,
+    slotAssignment: SlotAssignmentMode,
     clonable: boolean,
   ): number;
   /** https://html.spec.whatwg.org/#create-an-element-for-the-token form owner association. */
@@ -645,21 +644,6 @@ export class TreeBuilder<Sink extends TreeSink> {
     }
   }
 
-  private popUntilNode(node: number): void {
-    const stack = this.stack;
-    while (stack.length !== 0) {
-      if ((stack.pop() as number) === node) return;
-    }
-  }
-
-  private popUntilNamedAsToken(): void {
-    const stack = this.stack;
-    while (stack.length !== 0) {
-      const h = stack.pop() as number;
-      if (this.isHtmlNamedAsToken(h)) return;
-    }
-  }
-
   private stackIndexOf(node: number): number {
     const stack = this.stack;
     for (let i = stack.length - 1; i >= 0; i--) if (stack[i] === node) return i;
@@ -674,31 +658,9 @@ export class TreeBuilder<Sink extends TreeSink> {
       const t = this.hTag[h];
       if (t === tag && this.hNs[h] === NS_HTML) return true;
       const p = props[t];
-      if (extra === B_TABLE_SCOPE) {
-        if ((p & B_TABLE_SCOPE) !== 0 && this.hNs[h] === NS_HTML) return false;
-      } else if ((p & (B_SCOPE | extra)) !== 0) {
-        // B_LIST_SCOPE / B_BUTTON_SCOPE extras are HTML-namespace elements.
-        if ((p & B_SCOPE) !== 0 || this.hNs[h] === NS_HTML) return false;
-      }
-    }
-    return false;
-  }
-
-  /** Has an element in scope that is an HTML element named like the current token. */
-  private tokenNameInScope(extra: number): boolean {
-    const id = this.tok.tagId;
-    if (id !== 0) return this.inScope(id, extra);
-    const stack = this.stack;
-    const name = this.tok.name;
-    for (let i = stack.length - 1; i >= 0; i--) {
-      const h = stack[i];
-      if (this.hNs[h] === NS_HTML && this.hTag[h] === 0 && this.hName[h] === name) return true;
-      const p = props[this.hTag[h]];
-      if (extra === B_TABLE_SCOPE) {
-        if ((p & B_TABLE_SCOPE) !== 0 && this.hNs[h] === NS_HTML) return false;
-      } else if ((p & (B_SCOPE | extra)) !== 0) {
-        if ((p & B_SCOPE) !== 0 || this.hNs[h] === NS_HTML) return false;
-      }
+      // Only the B_SCOPE set has foreign elements.
+      if (extra !== B_TABLE_SCOPE && (p & B_SCOPE) !== 0) return false;
+      if ((p & extra) !== 0 && this.hNs[h] === NS_HTML) return false;
     }
     return false;
   }
@@ -813,10 +775,6 @@ export class TreeBuilder<Sink extends TreeSink> {
             this.mode = this.headElement < 0 ? M_BEFORE_HEAD : M_AFTER_HEAD;
             return;
         }
-      }
-      if (last) {
-        this.mode = M_IN_BODY;
-        return;
       }
     }
     this.mode = M_IN_BODY;
@@ -947,19 +905,20 @@ export class TreeBuilder<Sink extends TreeSink> {
     return null;
   }
 
+  /** Is the current token an `input` start tag with type=hidden? */
+  private tokenIsHidden(): boolean {
+    return asciiLowercase(this.tokenAttr("type") ?? "") === "hidden";
+  }
+
   private insertVoidHtmlElement(): void {
     this.insertHtmlElement();
     this.stack.pop();
   }
 
   /** https://html.spec.whatwg.org/#insert-a-foreign-element with attribute adjustments. */
-  private insertForeignElement(ns: number, adjustNames: boolean): number {
+  private insertForeignElement(ns: number): void {
     const tok = this.tok;
-    let name = tok.name;
-    if (ns === NS_SVG && adjustNames) {
-      const adjusted = svgTagMap.get(name);
-      if (adjusted !== undefined) name = adjusted;
-    }
+    const name = ns === NS_SVG ? (svgTagMap.get(tok.name) ?? tok.name) : tok.name;
     // Attributes: MathML / SVG case fixes and foreign (namespaced) attributes.
     // This consumes the token. The sink needs adjusted names and namespace
     // codes in place of the tokenizer's HTML attribute IDs.
@@ -976,8 +935,7 @@ export class TreeBuilder<Sink extends TreeSink> {
         if (an === "definitionurl") an = "definitionURL";
         else if (an === "encoding") encoding = av;
       } else if (ns === NS_SVG) {
-        const fixed = svgAttrMap.get(an);
-        if (fixed !== undefined) an = fixed;
+        an = svgAttrMap.get(an) ?? an;
       }
       // https://html.spec.whatwg.org/#adjust-foreign-attributes
       if (an.charCodeAt(0) === 120) {
@@ -1010,7 +968,6 @@ export class TreeBuilder<Sink extends TreeSink> {
     const h = this.sink.insertForeignElement(name, ns, this.locParent, this.locRef, tok, hasNs);
     this.recordForeignElement(h, ns, name, encoding);
     this.stack.push(h);
-    return h;
   }
 
   // --- active formatting elements -------------------------------------------------------------
@@ -1229,13 +1186,10 @@ export class TreeBuilder<Sink extends TreeSink> {
 
   /** Insert leading whitespace; returns true if characters remain. */
   private insertLeadingWs(): boolean {
-    const s = this.chars;
     const start = this.cpos;
-    let i = start;
-    while (i < s.length && isAsciiWhitespace(s.charCodeAt(i))) i++;
-    if (i > start) this.insertChars(start === 0 && i === s.length ? s : s.slice(start, i));
-    this.cpos = i;
-    return i < s.length;
+    const more = this.skipWs();
+    this.insertChars(this.chars.slice(start, this.cpos));
+    return more;
   }
 
   private restChars(): string {
@@ -1265,7 +1219,7 @@ export class TreeBuilder<Sink extends TreeSink> {
         this.insertComment(this.docHandle);
         return;
       case TK_DOCTYPE: {
-        this.sink.insertDoctype(this.docHandle, tok.hasName ? tok.name : "", tok.publicId, tok.systemId);
+        this.sink.insertDoctype(this.docHandle, tok.name, tok.publicId, tok.systemId);
         const m = this.doctypeMode();
         if (m !== MODE_NO_QUIRKS) this.setDocumentMode(m);
         this.mode = M_BEFORE_HTML;
@@ -1284,34 +1238,24 @@ export class TreeBuilder<Sink extends TreeSink> {
 
   private doctypeMode(): number {
     const tok = this.tok;
-    if (tok.forceQuirks || !tok.hasName || tok.name !== "html") return MODE_QUIRKS;
-    const pub = tok.hasPublicId ? asciiLowercase(tok.publicId) : "";
-    const sys = tok.hasSystemId ? asciiLowercase(tok.systemId) : "";
-    if (tok.hasPublicId) {
-      if (
-        pub === "-//w3o//dtd w3 html strict 3.0//en//" ||
-        pub === "-/w3c/dtd html 4.0 transitional/en" ||
-        pub === "html"
-      ) {
-        return MODE_QUIRKS;
-      }
-      for (let i = 0; i < QUIRKS_PUBLIC_PREFIXES.length; i++) {
-        if (pub.startsWith(QUIRKS_PUBLIC_PREFIXES[i])) return MODE_QUIRKS;
-      }
+    if (tok.forceQuirks || tok.name !== "html") return MODE_QUIRKS;
+    // A missing identifier is "" here: it matches none of these, like an empty one.
+    const pub = asciiLowercase(tok.publicId);
+    const sys = asciiLowercase(tok.systemId);
+    if (
+      pub === "-//w3o//dtd w3 html strict 3.0//en//" ||
+      pub === "-/w3c/dtd html 4.0 transitional/en" ||
+      pub === "html" ||
+      sys === "http://www.ibm.com/data/dtd/v11/ibmxhtml1-transitional.dtd" ||
+      QUIRKS_PUBLIC_PREFIXES.some((prefix) => pub.startsWith(prefix))
+    ) {
+      return MODE_QUIRKS;
     }
-    if (tok.hasSystemId && sys === "http://www.ibm.com/data/dtd/v11/ibmxhtml1-transitional.dtd") return MODE_QUIRKS;
-    if (tok.hasPublicId) {
-      const html401 =
-        pub.startsWith("-//w3c//dtd html 4.01 frameset//") || pub.startsWith("-//w3c//dtd html 4.01 transitional//");
-      const sysMissingOrEmpty = !tok.hasSystemId || sys === "";
-      if (sysMissingOrEmpty && html401) return MODE_QUIRKS;
-      if (
-        pub.startsWith("-//w3c//dtd xhtml 1.0 frameset//") ||
-        pub.startsWith("-//w3c//dtd xhtml 1.0 transitional//")
-      ) {
-        return MODE_LIMITED_QUIRKS;
-      }
-      if (!sysMissingOrEmpty && html401) return MODE_LIMITED_QUIRKS;
+    if (pub.startsWith("-//w3c//dtd html 4.01 frameset//") || pub.startsWith("-//w3c//dtd html 4.01 transitional//")) {
+      return sys === "" ? MODE_QUIRKS : MODE_LIMITED_QUIRKS;
+    }
+    if (pub.startsWith("-//w3c//dtd xhtml 1.0 frameset//") || pub.startsWith("-//w3c//dtd xhtml 1.0 transitional//")) {
+      return MODE_LIMITED_QUIRKS;
     }
     return MODE_NO_QUIRKS;
   }
@@ -1472,13 +1416,12 @@ export class TreeBuilder<Sink extends TreeSink> {
     this.templateModes.push(M_IN_TEMPLATE);
     const host = this.currentNode();
     const hostIsRoot = host === this.stack[0];
-    const mode = this.allowDSD && !hostIsRoot ? this.tokenAttr("shadowrootmode") : null;
-    const lowerMode = mode === null ? "" : asciiLowercase(mode);
-    if (lowerMode === "open" || lowerMode === "closed") {
+    const mode = this.allowDSD && !hostIsRoot ? asciiLowercase(this.tokenAttr("shadowrootmode") ?? "") : "";
+    if (mode === "open" || mode === "closed") {
       this.appropriatePlace(-1);
       const shadow = this.sink.attachDeclarativeShadowRoot(
         host,
-        lowerMode,
+        mode,
         this.tokenHasAttr("shadowrootdelegatesfocus"),
         this.tokenHasAttr("shadowrootserializable"),
         asciiLowercase(this.tokenAttr("shadowrootslotassignment") ?? "") === "manual" ? "manual" : "named",
@@ -1780,9 +1723,7 @@ export class TreeBuilder<Sink extends TreeSink> {
           if (this.isHtml(e, T.T_A)) {
             this.adoptionAgency();
             const ai = this.afeIndexOf(e);
-            if (ai >= 0) {
-              this.afeRemove(ai);
-            }
+            if (ai >= 0) this.afeRemove(ai);
             const si = this.stackIndexOf(e);
             if (si >= 0) stack.splice(si, 1);
             break;
@@ -1845,8 +1786,7 @@ export class TreeBuilder<Sink extends TreeSink> {
         if (this.inScope(T.T_SELECT, 0)) this.popUntil(T.T_SELECT);
         this.reconstructFormatting();
         this.insertVoidHtmlElement();
-        const type = this.tokenAttr("type");
-        if (type === null || asciiLowercase(type) !== "hidden") this.framesetOk = false;
+        if (!this.tokenIsHidden()) this.framesetOk = false;
         return;
       }
       case T.T_PARAM:
@@ -1905,17 +1845,9 @@ export class TreeBuilder<Sink extends TreeSink> {
         return;
       }
       case T.T_OPTION:
-        if (this.inScope(T.T_SELECT, 0)) {
-          this.generateImpliedEndTags(T.T_OPTGROUP);
-        } else if (this.currentIs(T.T_OPTION)) {
-          this.pop();
-        }
-        this.reconstructFormatting();
-        this.insertHtmlElement();
-        return;
       case T.T_OPTGROUP:
         if (this.inScope(T.T_SELECT, 0)) {
-          this.generateImpliedEndTags(0);
+          this.generateImpliedEndTags(tok.tagId === T.T_OPTION ? T.T_OPTGROUP : 0);
         } else if (this.currentIs(T.T_OPTION)) {
           this.pop();
         }
@@ -1924,22 +1856,17 @@ export class TreeBuilder<Sink extends TreeSink> {
         return;
       case T.T_RB:
       case T.T_RTC:
-        if (this.inScope(T.T_RUBY, 0)) this.generateImpliedEndTags(0);
-        this.insertHtmlElement();
-        return;
       case T.T_RP:
       case T.T_RT:
-        if (this.inScope(T.T_RUBY, 0)) this.generateImpliedEndTags(T.T_RTC);
+        if (this.inScope(T.T_RUBY, 0)) {
+          this.generateImpliedEndTags(tok.tagId === T.T_RP || tok.tagId === T.T_RT ? T.T_RTC : 0);
+        }
         this.insertHtmlElement();
         return;
       case T.T_MATH:
-        this.reconstructFormatting();
-        this.insertForeignElement(NS_MATHML, false);
-        if (tok.selfClosing) this.pop();
-        return;
       case T.T_SVG:
         this.reconstructFormatting();
-        this.insertForeignElement(NS_SVG, false);
+        this.insertForeignElement(tok.tagId === T.T_MATH ? NS_MATHML : NS_SVG);
         if (tok.selfClosing) this.pop();
         return;
       case T.T_CAPTION:
@@ -1961,7 +1888,8 @@ export class TreeBuilder<Sink extends TreeSink> {
 
   private inBodyEndTag(): void {
     const tok = this.tok;
-    switch (tok.tagId) {
+    const id = tok.tagId;
+    switch (id) {
       case T.T_TEMPLATE:
         this.inHead();
         return;
@@ -2002,7 +1930,6 @@ export class TreeBuilder<Sink extends TreeSink> {
       case T.T_SELECT:
       case T.T_SUMMARY:
       case T.T_UL: {
-        const id = tok.tagId;
         const stack = this.stack;
         const top = stack[stack.length - 1];
         // Fast path: top of stack is already this HTML element (none of these tags are implied-end-tag).
@@ -2034,18 +1961,12 @@ export class TreeBuilder<Sink extends TreeSink> {
         this.closePElement();
         return;
       case T.T_LI:
-        if (!this.inScope(T.T_LI, B_LIST_SCOPE)) return;
-        this.generateImpliedEndTags(T.T_LI);
-        this.popUntil(T.T_LI);
-        return;
       case T.T_DD:
-      case T.T_DT: {
-        const id = tok.tagId;
-        if (!this.inScope(id, 0)) return;
+      case T.T_DT:
+        if (!this.inScope(id, id === T.T_LI ? B_LIST_SCOPE : 0)) return;
         this.generateImpliedEndTags(id);
         this.popUntil(id);
         return;
-      }
       case T.T_H1:
       case T.T_H2:
       case T.T_H3:
@@ -2089,14 +2010,12 @@ export class TreeBuilder<Sink extends TreeSink> {
         return;
       case T.T_APPLET:
       case T.T_MARQUEE:
-      case T.T_OBJECT: {
-        const id = tok.tagId;
+      case T.T_OBJECT:
         if (!this.inScope(id, 0)) return;
         this.generateImpliedEndTags(0);
         this.popUntil(id);
         this.clearToLastMarker();
         return;
-      }
       case T.T_BR:
         // Act as a "br" start tag token with no attributes.
         tok.attrCount = 0;
@@ -2123,7 +2042,7 @@ export class TreeBuilder<Sink extends TreeSink> {
     for (let i = len - 1; i >= 0; i--) {
       const node = stack[i];
       if (this.isHtmlNamedAsToken(node)) {
-        this.generateImpliedEndTags(id !== 0 ? id : -1);
+        this.generateImpliedEndTags(id);
         stack.length = i;
         return;
       }
@@ -2239,12 +2158,10 @@ export class TreeBuilder<Sink extends TreeSink> {
           case T.T_TEMPLATE:
             this.inHead();
             return;
-          case T.T_INPUT: {
-            const type = this.tokenAttr("type");
-            if (type === null || asciiLowercase(type) !== "hidden") break;
+          case T.T_INPUT:
+            if (!this.tokenIsHidden()) break;
             this.insertVoidHtmlElement();
             return;
-          }
           case T.T_FORM: {
             const inTemplate = this.parsingTemplateContents();
             if (this.formElement >= 0 && !inTemplate) return;
@@ -2256,28 +2173,17 @@ export class TreeBuilder<Sink extends TreeSink> {
         }
         break;
       case TK_END:
-        switch (tok.tagId) {
-          case T.T_TABLE:
-            if (!this.inScope(T.T_TABLE, B_TABLE_SCOPE)) return;
-            this.popUntil(T.T_TABLE);
-            this.resetInsertionMode();
-            return;
-          case T.T_BODY:
-          case T.T_CAPTION:
-          case T.T_COL:
-          case T.T_COLGROUP:
-          case T.T_HTML:
-          case T.T_TBODY:
-          case T.T_TD:
-          case T.T_TFOOT:
-          case T.T_TH:
-          case T.T_THEAD:
-          case T.T_TR:
-            return;
-          case T.T_TEMPLATE:
-            this.inHead();
-            return;
+        if (tok.tagId === T.T_TABLE) {
+          if (!this.inScope(T.T_TABLE, B_TABLE_SCOPE)) return;
+          this.popUntil(T.T_TABLE);
+          this.resetInsertionMode();
+          return;
         }
+        if (tok.tagId === T.T_TEMPLATE) {
+          this.inHead();
+          return;
+        }
+        if (isIgnoredTableEndTag(tok.tagId)) return;
         break;
       case TK_EOF:
         this.inBody();
@@ -2304,12 +2210,9 @@ export class TreeBuilder<Sink extends TreeSink> {
     if (pending.length !== 0) {
       if (this.pendingTableNonWs) {
         // Reprocess using the "anything else" entry of "in table": foster parented body text.
-        const hadNull = this.charsHasNull;
-        this.charsHasNull = false;
         this.fosterParenting = true;
         this.bodyChars(pending);
         this.fosterParenting = false;
-        this.charsHasNull = hadNull;
       } else {
         this.insertChars(pending);
       }
@@ -2320,53 +2223,18 @@ export class TreeBuilder<Sink extends TreeSink> {
 
   /** https://html.spec.whatwg.org/#parsing-main-incaption */
   private inCaption(): void {
-    const tok = this.tok;
     const type = this.ttype;
-    if (type === TK_END && tok.tagId === T.T_CAPTION) {
+    const id = this.tok.tagId;
+    if (type === TK_START ? isTablePart(id) : type === TK_END && (id === T.T_CAPTION || id === T.T_TABLE)) {
       if (!this.inScope(T.T_CAPTION, B_TABLE_SCOPE)) return;
       this.generateImpliedEndTags(0);
       this.popUntil(T.T_CAPTION);
       this.clearToLastMarker();
       this.mode = M_IN_TABLE;
+      this.reprocess = type === TK_START || id === T.T_TABLE;
       return;
     }
-    const id = tok.tagId;
-    if (
-      (type === TK_START &&
-        (id === T.T_CAPTION ||
-          id === T.T_COL ||
-          id === T.T_COLGROUP ||
-          id === T.T_TBODY ||
-          id === T.T_TD ||
-          id === T.T_TFOOT ||
-          id === T.T_TH ||
-          id === T.T_THEAD ||
-          id === T.T_TR)) ||
-      (type === TK_END && id === T.T_TABLE)
-    ) {
-      if (!this.inScope(T.T_CAPTION, B_TABLE_SCOPE)) return;
-      this.generateImpliedEndTags(0);
-      this.popUntil(T.T_CAPTION);
-      this.clearToLastMarker();
-      this.mode = M_IN_TABLE;
-      this.reprocess = true;
-      return;
-    }
-    if (
-      type === TK_END &&
-      (id === T.T_BODY ||
-        id === T.T_COL ||
-        id === T.T_COLGROUP ||
-        id === T.T_HTML ||
-        id === T.T_TBODY ||
-        id === T.T_TD ||
-        id === T.T_TFOOT ||
-        id === T.T_TH ||
-        id === T.T_THEAD ||
-        id === T.T_TR)
-    ) {
-      return;
-    }
+    if (type === TK_END && isIgnoredTableEndTag(id)) return;
     this.inBody();
   }
 
@@ -2422,9 +2290,8 @@ export class TreeBuilder<Sink extends TreeSink> {
 
   /** https://html.spec.whatwg.org/#parsing-main-intbody */
   private inTableBody(): void {
-    const tok = this.tok;
     const type = this.ttype;
-    const id = tok.tagId;
+    const id = this.tok.tagId;
     if (type === TK_START) {
       if (id === T.T_TR) {
         this.clearStackBackTo(T.T_TBODY, T.T_TFOOT, T.T_THEAD);
@@ -2439,70 +2306,43 @@ export class TreeBuilder<Sink extends TreeSink> {
         this.reprocess = true;
         return;
       }
-      if (
-        id === T.T_CAPTION ||
-        id === T.T_COL ||
-        id === T.T_COLGROUP ||
-        id === T.T_TBODY ||
-        id === T.T_TFOOT ||
-        id === T.T_THEAD
-      ) {
-        if (
-          !this.inScope(T.T_TBODY, B_TABLE_SCOPE) &&
-          !this.inScope(T.T_THEAD, B_TABLE_SCOPE) &&
-          !this.inScope(T.T_TFOOT, B_TABLE_SCOPE)
-        ) {
-          return;
-        }
-        this.clearStackBackTo(T.T_TBODY, T.T_TFOOT, T.T_THEAD);
-        this.pop();
-        this.mode = M_IN_TABLE;
-        this.reprocess = true;
+      if (isTablePart(id)) {
+        this.reprocess = this.closeTableBody();
         return;
       }
     } else if (type === TK_END) {
       if (id === T.T_TBODY || id === T.T_TFOOT || id === T.T_THEAD) {
-        if (!this.inScope(id, B_TABLE_SCOPE)) return;
-        this.clearStackBackTo(T.T_TBODY, T.T_TFOOT, T.T_THEAD);
-        this.pop();
-        this.mode = M_IN_TABLE;
+        if (this.inScope(id, B_TABLE_SCOPE)) this.closeTableBody();
         return;
       }
       if (id === T.T_TABLE) {
-        if (
-          !this.inScope(T.T_TBODY, B_TABLE_SCOPE) &&
-          !this.inScope(T.T_THEAD, B_TABLE_SCOPE) &&
-          !this.inScope(T.T_TFOOT, B_TABLE_SCOPE)
-        ) {
-          return;
-        }
-        this.clearStackBackTo(T.T_TBODY, T.T_TFOOT, T.T_THEAD);
-        this.pop();
-        this.mode = M_IN_TABLE;
-        this.reprocess = true;
+        this.reprocess = this.closeTableBody();
         return;
       }
-      if (
-        id === T.T_BODY ||
-        id === T.T_CAPTION ||
-        id === T.T_COL ||
-        id === T.T_COLGROUP ||
-        id === T.T_HTML ||
-        id === T.T_TD ||
-        id === T.T_TH ||
-        id === T.T_TR
-      ) {
-        return;
-      }
+      if (isIgnoredTableEndTag(id)) return;
     }
     this.inTable();
   }
 
+  /** Close the current table section, or return false if none is in table scope. */
+  private closeTableBody(): boolean {
+    if (
+      !this.inScope(T.T_TBODY, B_TABLE_SCOPE) &&
+      !this.inScope(T.T_THEAD, B_TABLE_SCOPE) &&
+      !this.inScope(T.T_TFOOT, B_TABLE_SCOPE)
+    ) {
+      return false;
+    }
+    this.clearStackBackTo(T.T_TBODY, T.T_TFOOT, T.T_THEAD);
+    this.pop();
+    this.mode = M_IN_TABLE;
+    return true;
+  }
+
   /** https://html.spec.whatwg.org/#parsing-main-intr */
   private inRow(): void {
-    const tok = this.tok;
     const type = this.ttype;
-    const id = tok.tagId;
+    const id = this.tok.tagId;
     if (type === TK_START) {
       if (id === T.T_TH || id === T.T_TD) {
         this.clearStackBackTo(T.T_TR, T.T_TR, T.T_TR);
@@ -2511,60 +2351,35 @@ export class TreeBuilder<Sink extends TreeSink> {
         this.insertMarker();
         return;
       }
-      if (
-        id === T.T_CAPTION ||
-        id === T.T_COL ||
-        id === T.T_COLGROUP ||
-        id === T.T_TBODY ||
-        id === T.T_TFOOT ||
-        id === T.T_THEAD ||
-        id === T.T_TR
-      ) {
-        if (!this.inScope(T.T_TR, B_TABLE_SCOPE)) return;
-        this.clearStackBackTo(T.T_TR, T.T_TR, T.T_TR);
-        this.pop();
-        this.mode = M_IN_TABLE_BODY;
-        this.reprocess = true;
+      if (isTablePart(id)) {
+        this.reprocess = this.closeRow();
         return;
       }
     } else if (type === TK_END) {
       if (id === T.T_TR) {
-        if (!this.inScope(T.T_TR, B_TABLE_SCOPE)) return;
-        this.clearStackBackTo(T.T_TR, T.T_TR, T.T_TR);
-        this.pop();
-        this.mode = M_IN_TABLE_BODY;
+        this.closeRow();
         return;
       }
       if (id === T.T_TABLE) {
-        if (!this.inScope(T.T_TR, B_TABLE_SCOPE)) return;
-        this.clearStackBackTo(T.T_TR, T.T_TR, T.T_TR);
-        this.pop();
-        this.mode = M_IN_TABLE_BODY;
-        this.reprocess = true;
+        this.reprocess = this.closeRow();
         return;
       }
       if (id === T.T_TBODY || id === T.T_TFOOT || id === T.T_THEAD) {
-        if (!this.inScope(id, B_TABLE_SCOPE)) return;
-        if (!this.inScope(T.T_TR, B_TABLE_SCOPE)) return;
-        this.clearStackBackTo(T.T_TR, T.T_TR, T.T_TR);
-        this.pop();
-        this.mode = M_IN_TABLE_BODY;
-        this.reprocess = true;
+        if (this.inScope(id, B_TABLE_SCOPE)) this.reprocess = this.closeRow();
         return;
       }
-      if (
-        id === T.T_BODY ||
-        id === T.T_CAPTION ||
-        id === T.T_COL ||
-        id === T.T_COLGROUP ||
-        id === T.T_HTML ||
-        id === T.T_TD ||
-        id === T.T_TH
-      ) {
-        return;
-      }
+      if (isIgnoredTableEndTag(id)) return;
     }
     this.inTable();
+  }
+
+  /** Close the current row, or return false if none is in table scope. */
+  private closeRow(): boolean {
+    if (!this.inScope(T.T_TR, B_TABLE_SCOPE)) return false;
+    this.clearStackBackTo(T.T_TR, T.T_TR, T.T_TR);
+    this.pop();
+    this.mode = M_IN_TABLE_BODY;
+    return true;
   }
 
   /** https://html.spec.whatwg.org/#close-the-cell */
@@ -2593,30 +2408,18 @@ export class TreeBuilder<Sink extends TreeSink> {
         this.mode = M_IN_ROW;
         return;
       }
-      if (id === T.T_BODY || id === T.T_CAPTION || id === T.T_COL || id === T.T_COLGROUP || id === T.T_HTML) return;
       if (id === T.T_TABLE || id === T.T_TBODY || id === T.T_TFOOT || id === T.T_THEAD || id === T.T_TR) {
         if (!this.inScope(id, B_TABLE_SCOPE)) return;
         this.closeCell();
         this.reprocess = true;
         return;
       }
-    } else if (type === TK_START) {
-      if (
-        id === T.T_CAPTION ||
-        id === T.T_COL ||
-        id === T.T_COLGROUP ||
-        id === T.T_TBODY ||
-        id === T.T_TD ||
-        id === T.T_TFOOT ||
-        id === T.T_TH ||
-        id === T.T_THEAD ||
-        id === T.T_TR
-      ) {
-        if (!this.inScope(T.T_TD, B_TABLE_SCOPE) && !this.inScope(T.T_TH, B_TABLE_SCOPE)) return;
-        this.closeCell();
-        this.reprocess = true;
-        return;
-      }
+      if (isIgnoredTableEndTag(id)) return;
+    } else if (type === TK_START && isTablePart(id)) {
+      if (!this.inScope(T.T_TD, B_TABLE_SCOPE) && !this.inScope(T.T_TH, B_TABLE_SCOPE)) return;
+      this.closeCell();
+      this.reprocess = true;
+      return;
     }
     this.inBody();
   }
@@ -2725,13 +2528,10 @@ export class TreeBuilder<Sink extends TreeSink> {
 
   /** Whitespace is processed using the "in body" rules; returns true if non-whitespace remains. */
   private skipWsViaBody(): boolean {
-    const s = this.chars;
     const start = this.cpos;
-    let i = start;
-    while (i < s.length && isAsciiWhitespace(s.charCodeAt(i))) i++;
-    if (i > start) this.bodyChars(s.slice(start, i));
-    this.cpos = i;
-    return i < s.length;
+    const more = this.skipWs();
+    this.bodyChars(this.chars.slice(start, this.cpos));
+    return more;
   }
 
   /** https://html.spec.whatwg.org/#parsing-main-inframeset */
@@ -2739,7 +2539,7 @@ export class TreeBuilder<Sink extends TreeSink> {
     const tok = this.tok;
     switch (this.ttype) {
       case TK_CHARS:
-        this.insertWsOnly();
+        this.insertChars(this.wsOnly());
         return;
       case TK_COMMENT:
       case TK_PI:
@@ -2774,22 +2574,9 @@ export class TreeBuilder<Sink extends TreeSink> {
     }
   }
 
-  /** Insert only the whitespace characters of the token (others are parse errors, ignored). */
-  private insertWsOnly(): void {
-    const s = this.restChars();
-    let ws = "";
-    let all = true;
-    for (let i = 0; i < s.length; i++) {
-      if (!isAsciiWhitespace(s.charCodeAt(i))) {
-        all = false;
-        break;
-      }
-    }
-    if (all) ws = s;
-    else {
-      for (let i = 0; i < s.length; i++) if (isAsciiWhitespace(s.charCodeAt(i))) ws += s[i];
-    }
-    this.insertChars(ws);
+  /** The whitespace characters of the token (others are parse errors, ignored). */
+  private wsOnly(): string {
+    return this.restChars().replace(/[^\t\n\f\r ]+/g, "");
   }
 
   /** https://html.spec.whatwg.org/#parsing-main-afterframeset */
@@ -2797,7 +2584,7 @@ export class TreeBuilder<Sink extends TreeSink> {
     const tok = this.tok;
     switch (this.ttype) {
       case TK_CHARS:
-        this.insertWsOnly();
+        this.insertChars(this.wsOnly());
         return;
       case TK_COMMENT:
       case TK_PI:
@@ -2855,14 +2642,10 @@ export class TreeBuilder<Sink extends TreeSink> {
       case TK_DOCTYPE:
         this.inBody();
         return;
-      case TK_CHARS: {
+      case TK_CHARS:
         // Whitespace: "in body" rules; anything else ignored.
-        const s = this.restChars();
-        let ws = "";
-        for (let i = 0; i < s.length; i++) if (isAsciiWhitespace(s.charCodeAt(i))) ws += s[i];
-        if (ws.length !== 0) this.bodyChars(ws);
+        this.bodyChars(this.wsOnly());
         return;
-      }
       case TK_START:
         if (tok.tagId === T.T_HTML) this.inBody();
         else if (tok.tagId === T.T_NOFRAMES) this.inHead();
@@ -2881,7 +2664,7 @@ export class TreeBuilder<Sink extends TreeSink> {
         let s = this.restChars();
         if (this.charsHasNull) s = s.replaceAll("\0", "�");
         this.insertChars(s);
-        if (this.framesetOk && hasNonWsNonNull(this.restChars())) this.framesetOk = false;
+        if (this.framesetOk && !isAllWs(removeNulls(this.restChars()))) this.framesetOk = false;
         return;
       }
       case TK_COMMENT:
@@ -2901,9 +2684,7 @@ export class TreeBuilder<Sink extends TreeSink> {
           this.dispatchMode(this.mode);
           return;
         }
-        const acn = this.adjustedCurrentNode();
-        const ns = this.hNs[acn];
-        this.insertForeignElement(ns, true);
+        this.insertForeignElement(this.hNs[this.adjustedCurrentNode()]);
         if (tok.selfClosing) this.pop();
         return;
       }

@@ -50,10 +50,10 @@ loading the DOM directly when no environment is active). The same script hands t
 `registerDomNamespace` call a plain object in place of the getter namespace rolldown builds for
 `src/index.ts`'s import of itself (one closure per export, compiled in every fresh process).
 
-ARIA, Testing Library and jest-dom matchers each ship one CommonJS implementation.
+ARIA, Testing Library, user-event and jest-dom matchers each ship one CommonJS implementation,
+which every runner can load (Jest cannot `require` ES modules without `--experimental-vm-modules`).
 The build emits small ESM wrappers with static exports so both formats share configuration and
 caches within a module registry. React and jest-dom setup files retain native framework imports.
-User-event keeps its ESM build to avoid a V8 bailout when switching from clicks to typing.
 
 The shared CommonJS builds export private functions and constants directly. The build
 recognizes Rolldown's generated getters for these bindings before minification and leaves
@@ -118,7 +118,7 @@ cold type-specific state on the wrapper (e.g. form control state on `HTMLInputEl
 ### Wrappers & memory layout
 
 Internal wrapper fields use registered symbols from `packages/dom/src/keys.ts` (`this[$impl]`,
-`this[$listeners]`, `doc[$version]`, etc., re-exported by `@ctrl/dom/internal`) rather than
+`this[$listeners]`, `doc[$version]`, etc.; `@ctrl/dom/internal` re-exports the few upper layers read) rather than
 `_`-prefixed string properties so `Object.keys`, `for...in`, and `JSON.stringify` see no internals.
 Prototype hierarchy mirrors the DOM (`EventTarget → Node → Element → HTMLElement → HTML*Element`,
 `CharacterData → Text/Comment`, `Document`, `DocumentFragment → ShadowRoot`, `DocumentType`,
@@ -200,7 +200,7 @@ Allocation-free preorder walk: `for (let n = root.first; n !== null; n = nextInT
 | HTML parser | `dom/src/parser` | `parseFragment(html, contextImpl)`, `parseDocument(html, doc)` |
 | Serializer | `dom/src/serializer` | `serializeChildren(impl)`, `serializeNode(impl)` |
 | Selectors | `dom/src/selectors` | `querySelector`, `querySelectorAll`, `matches`, `closest`, compiled matcher API for CSS |
-| CSS | `dom/src/css` | `CSSStyleDeclaration`, `getComputedStyle`, and `css/internal.ts` fast reads (`computedValue`, `isDisplayNone`, `isVisibilityHidden`, `pointerEventsNone`, `hasAuthorStyles`) |
+| CSS | `dom/src/css` | `CSSStyleDeclaration`, `getComputedStyle`, and `css/internal.ts` fast reads (`computedValue`, `isDisplayNone`, `isVisibilityHidden`, `pointerEvents`, `hasAuthorStyles`) |
 | Events | `dom/src/events` | `EventTarget`, `Event` subclasses, `dispatch(target, event)`, `_getTheParent` hook |
 | HTML elements | `dom/src/html` | Element classes, `registry.ts` (`setElementClassLookup`), forms, focus (`Document[$focused]`), constraint validation |
 | Window | `dom/src/window` | `createWindow(options)`, `Window`, timers/virtual clock, `location`, `installGlobals`/`uninstallGlobals` |

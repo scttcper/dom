@@ -2,7 +2,14 @@
 // https://github.com/testing-library/jest-dom/blob/v7.0.1/src/query-matchers.js
 
 import { prettyDOM, queries } from "../dtl.ts";
-import { checkHtmlElement, getMessage, type DOMNode, type MatcherContext, type MatcherResult } from "../utils.ts";
+import {
+  checkHtmlElement,
+  getMessage,
+  matcherHint,
+  type DOMNode,
+  type MatcherContext,
+  type MatcherResult,
+} from "../utils.ts";
 
 /**
  * The list of supported query names. These must match the plain English used by Testing
@@ -36,7 +43,7 @@ function createQueryMatcher(quantity: "Any" | "One", queryName: string): QueryMa
     return {
       message: () => {
         const to = this.isNot ? "not to" : "to";
-        const hint = this.utils.matcherHint(`${this.isNot ? ".not" : ""}.${matcherName}`, "element", queryName, {
+        const hint = matcherHint(this, matcherName, queryName, {
           secondArgument: args[1] === undefined ? undefined : this.utils.printExpected(args[1]),
         });
         const parts = [

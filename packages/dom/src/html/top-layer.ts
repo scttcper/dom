@@ -32,7 +32,7 @@ import { $focused, $impl, $styleVersion, $window } from "../keys.ts";
 /** https://html.spec.whatwg.org/#close-watcher */
 export interface CloseWatcher {
   /** https://html.spec.whatwg.org/#close-watcher-cancel-action — false prevents closing. */
-  cancelAction: (canPreventClose: boolean) => boolean;
+  cancelAction: () => boolean;
   /** https://html.spec.whatwg.org/#close-watcher-close-action */
   closeAction: () => void;
   /** https://html.spec.whatwg.org/#close-watcher-get-enabled-state */
@@ -94,7 +94,6 @@ function state(doc: Document): TopLayerState {
 
 // --- top layer ----------------------------------------------------------------------------
 
-/** https://drafts.csswg.org/css-position-4/#add-an-element-to-the-top-layer */
 /**
  * Top layer / :popover-open / :modal state feeds selectors and the UA stylesheet
  * (`[popover]:not(:popover-open)`, `dialog:popover-open`) without a DOM mutation: invalidate
@@ -104,6 +103,7 @@ function styleChanged(doc: Document): void {
   doc[$styleVersion]++;
 }
 
+/** https://drafts.csswg.org/css-position-4/#add-an-element-to-the-top-layer */
 export function addToTopLayer(el: NodeImpl): void {
   styleChanged(el.doc);
   const s = state(el.doc);
@@ -236,10 +236,17 @@ export function establishCloseWatcher(
 }
 
 /** https://html.spec.whatwg.org/#close-watcher-destroy */
-export function destroyCloseWatcher(w: CloseWatcher): void {
+function destroyCloseWatcher(w: CloseWatcher): void {
   const list = states.get(w.doc)?.watchers;
   const i = list === undefined ? -1 : list.indexOf(w);
   if (i !== -1) list!.splice(i, 1);
+}
+
+/** Destroys the close watcher of a popover or dialog, if it has one. */
+export function releaseCloseWatcher(owner: { closeWatcher: CloseWatcher | null }): void {
+  if (owner.closeWatcher === null) return;
+  destroyCloseWatcher(owner.closeWatcher);
+  owner.closeWatcher = null;
 }
 
 function isActive(w: CloseWatcher): boolean {
@@ -257,19 +264,17 @@ function closeWatcherClose(w: CloseWatcher): void {
 
 /**
  * https://html.spec.whatwg.org/#close-watcher-request-close — returns false when the cancel
- * action prevented closing. Without user activation tracking, `canPreventClose` is always true
+ * action prevented closing. Without user activation tracking, canPreventClose is always true
  * (as if the page had history-action activation).
  */
-export function requestCloseWatcher(w: CloseWatcher, _requireHistoryActionActivation: boolean): boolean {
+export function requestCloseWatcher(w: CloseWatcher): boolean {
   // 1-5.
   if (!isActive(w) || !w.getEnabledState() || w.isRunningCancelAction || !isFullyActive(w.doc)) return true;
-  // 6.
-  const canPreventClose = true;
-  // 7-9.
+  // 6-9.
   w.isRunningCancelAction = true;
   let shouldContinue: boolean;
   try {
-    shouldContinue = w.cancelAction(canPreventClose);
+    shouldContinue = w.cancelAction();
   } finally {
     w.isRunningCancelAction = false;
   }
@@ -288,7 +293,7 @@ export function requestCloseWatcher(w: CloseWatcher, _requireHistoryActionActiva
 function processCloseWatchers(doc: Document): boolean {
   const s = states.get(doc);
   if (s === undefined || s.watchers.length === 0) return false;
-  requestCloseWatcher(s.watchers[s.watchers.length - 1], true);
+  requestCloseWatcher(s.watchers[s.watchers.length - 1]);
   return true;
 }
 
@@ -349,7 +354,7 @@ export function isPopoverShowing(el: NodeImpl): boolean {
 
 /** :popover-open — https://html.spec.whatwg.org/#selector-popover-open */
 export function matchesPopoverOpen(el: NodeImpl): boolean {
-  return (popovers.get(el)?.showing ?? false) && popoverState(el) !== P_NONE;
+  return isPopoverShowing(el) && popoverState(el) !== P_NONE;
 }
 
 /** https://html.spec.whatwg.org/#showing-auto-popover-list (mode P_AUTO) / #showing-hint-popover-list (P_HINT). */
@@ -413,14 +418,7 @@ function validity(
 function queuePopoverToggle(el: NodeImpl, oldState: string, newState: string, source: NodeImpl | null): void {
   const r = record(el);
   const tracker = queueToggleTask(el, r.toggleTracker, oldState, (initial) => {
-    fireToggleEvent(
-      el.node as Element,
-      "toggle",
-      initial,
-      newState,
-      false,
-      source === null ? null : (source.node as Element),
-    );
+    fireToggleEvent(el.node as Element, "toggle", initial, newState, false, source);
     if (r.toggleTracker === tracker) r.toggleTracker = null;
   });
   r.toggleTracker = tracker;
@@ -430,7 +428,6 @@ function queuePopoverToggle(el: NodeImpl, oldState: string, newState: string, so
 export function topmostPopoverAncestor(
   newPopoverOrTopLayerElement: NodeImpl,
   source: NodeImpl | null,
-  _isPopover: boolean,
 ): NodeImpl | null {
   // 1-3.
   const doc = newPopoverOrTopLayerElement.doc;
@@ -535,99 +532,69 @@ export function showPopover(el: NodeImpl, throwExceptions: boolean, source: Node
   if (!validity(el, false, null, throwExceptions)) return;
   // 7-8.
   s.showingPopover = true;
-  const cleanupShowingSteps = () => {
-    s.showingPopover = false;
-  };
-  // 9.
-  if (
-    !fireToggleEvent(
-      el.node as Element,
-      "beforetoggle",
-      "closed",
-      "open",
-      true,
-      source === null ? null : (source.node as Element),
-    )
-  ) {
-    cleanupShowingSteps();
-    return;
-  }
-  // 10-11.
   try {
-    if (!checkPopoverValidity(el, false, doc)) {
-      cleanupShowingSteps();
-      return;
-    }
-  } catch (e) {
-    cleanupShowingSteps();
-    if (throwExceptions) throw e;
-    return;
-  }
-  // 12-14.
-  let shouldRestoreFocus = false;
-  const originalType = popoverState(el);
-  let effectiveType = originalType;
-  let ancestor: NodeImpl | null = null;
-  const r = record(el);
-  // 15.
-  if (originalType === P_AUTO || originalType === P_HINT) {
-    // 15.1-15.2.
-    ancestor = topmostPopoverAncestor(el, source, true);
-    if (ancestor !== null && popovers.get(ancestor)?.openedMode === P_HINT && effectiveType === P_AUTO)
-      effectiveType = P_HINT;
-    // 15.3-15.4.
-    hidePopoverStackUntil(doc, ancestor, P_HINT, shouldRestoreFocus, true);
-    if (effectiveType === P_AUTO) hidePopoverStackUntil(doc, ancestor, P_AUTO, shouldRestoreFocus, true);
-    // 15.5.
-    if (originalType !== popoverState(el)) {
-      cleanupShowingSteps();
-      if (throwExceptions)
-        throw new DOMException("The popover attribute changed while showing the popover.", "InvalidStateError");
-      return;
-    }
-    // 15.6-15.7.
-    try {
-      if (!checkPopoverValidity(el, false, doc)) {
-        cleanupShowingSteps();
+    // 9.
+    if (!fireToggleEvent(el.node as Element, "beforetoggle", "closed", "open", true, source)) return;
+    // 10-11.
+    if (!validity(el, false, doc, throwExceptions)) return;
+    // 12-14.
+    let shouldRestoreFocus = false;
+    const originalType = popoverState(el);
+    let effectiveType = originalType;
+    let ancestor: NodeImpl | null = null;
+    const r = record(el);
+    // 15.
+    if (originalType === P_AUTO || originalType === P_HINT) {
+      // 15.1-15.2.
+      ancestor = topmostPopoverAncestor(el, source);
+      if (ancestor !== null && popovers.get(ancestor)?.openedMode === P_HINT && effectiveType === P_AUTO)
+        effectiveType = P_HINT;
+      // 15.3-15.4.
+      hidePopoverStackUntil(doc, ancestor, P_HINT, shouldRestoreFocus, true);
+      if (effectiveType === P_AUTO) hidePopoverStackUntil(doc, ancestor, P_AUTO, shouldRestoreFocus, true);
+      // 15.5.
+      if (originalType !== popoverState(el)) {
+        if (throwExceptions)
+          throw new DOMException("The popover attribute changed while showing the popover.", "InvalidStateError");
         return;
       }
-    } catch (e) {
-      cleanupShowingSteps();
-      if (throwExceptions) throw e;
-      return;
+      // 15.6-15.7.
+      if (!validity(el, false, doc, throwExceptions)) return;
+      // 15.8.
+      if (topmostAutoOrHintPopover(doc) === null) shouldRestoreFocus = true;
+      // 15.9-15.10.
+      r.openedMode = effectiveType === P_AUTO ? P_AUTO : P_HINT;
+      // 15.11.
+      r.closeWatcher = establishCloseWatcher(
+        doc,
+        () => true,
+        () => hidePopover(el, true, true, false, null),
+        () => true,
+      );
     }
-    // 15.8.
-    if (topmostAutoOrHintPopover(doc) === null) shouldRestoreFocus = true;
-    // 15.9-15.10.
-    r.openedMode = effectiveType === P_AUTO ? P_AUTO : P_HINT;
-    // 15.11.
-    r.closeWatcher = establishCloseWatcher(
-      doc,
-      () => true,
-      () => hidePopover(el, true, true, false, null),
-      () => true,
-    );
+    // 16-17.
+    setPreviouslyFocused(el, null);
+    const originallyFocusedElement = doc[$focused];
+    // 18.
+    addToTopLayer(el);
+    // 19.
+    if (effectiveType === P_HINT && ancestor !== null && popovers.get(ancestor)?.openedMode === P_AUTO)
+      s.hintStackParent = ancestor;
+    // 20-22. A showing popover needs HTMLElement's removing steps and popover attribute change steps
+    // (https://html.spec.whatwg.org/#the-popover-attribute:html-element-removing-steps), whichever
+    // caller showed it (showPopover, togglePopover, popovertarget or command invokers).
+    r.showing = true;
+    el.flags |= F_CONNECT_HOOK | F_ATTR_HOOK;
+    // 23.
+    popoverFocusingSteps(el);
+    // 24.
+    if (shouldRestoreFocus && popoverState(el) !== P_NONE) setPreviouslyFocused(el, originallyFocusedElement);
+    // 26.
+    queuePopoverToggle(el, "closed", "open", source);
+  } finally {
+    // 25.
+    s.showingPopover = false;
   }
-  // 16-17.
-  setPreviouslyFocused(el, null);
-  const originallyFocusedElement = doc[$focused];
-  // 18.
-  addToTopLayer(el);
-  // 19.
-  if (effectiveType === P_HINT && ancestor !== null && popovers.get(ancestor)?.openedMode === P_AUTO)
-    s.hintStackParent = ancestor;
-  // 20-22. A showing popover needs HTMLElement's removing steps and popover attribute change steps
-  // (https://html.spec.whatwg.org/#the-popover-attribute:html-element-removing-steps), whichever
-  // caller showed it (showPopover, togglePopover, popovertarget or command invokers).
-  r.showing = true;
-  el.flags |= F_CONNECT_HOOK | F_ATTR_HOOK;
-  // 23.
-  popoverFocusingSteps(el);
-  // 24.
-  if (shouldRestoreFocus && popoverState(el) !== P_NONE) setPreviouslyFocused(el, originallyFocusedElement);
-  // 25-26.
-  cleanupShowingSteps();
-  queuePopoverToggle(el, "closed", "open", source);
 }
 
 /** https://html.spec.whatwg.org/#hide-popover-algorithm */
@@ -648,11 +615,6 @@ export function hidePopover(
   r.hiding = true;
   if (nestedHide) fireEvents = false;
   s.hidingPopoverNestingCount++;
-  // 8.
-  const cleanupSteps = () => {
-    if (!nestedHide) r.hiding = false;
-    s.hidingPopoverNestingCount--;
-  };
   try {
     // 9-10.
     const autoListContains = showingPopoverList(doc, P_AUTO).includes(el);
@@ -670,14 +632,7 @@ export function hidePopover(
     }
     // 12.
     if (fireEvents) {
-      fireToggleEvent(
-        el.node as Element,
-        "beforetoggle",
-        "open",
-        "closed",
-        false,
-        source === null ? null : (source.node as Element),
-      );
+      fireToggleEvent(el.node as Element, "beforetoggle", "open", "closed", false, source);
       if (!checkPopoverValidity(el, true, doc)) return;
     }
     // 12.4 / 13. Request removal from the top layer (no overlay transitions: immediately).
@@ -697,22 +652,20 @@ export function hidePopover(
         focusHook?.(previouslyFocusedElement);
     }
     // 21.
-    if (r.closeWatcher !== null) {
-      destroyCloseWatcher(r.closeWatcher);
-      r.closeWatcher = null;
-    }
+    releaseCloseWatcher(r);
   } catch (e) {
     if (throwExceptions) throw e;
   } finally {
-    // 22.
-    cleanupSteps();
+    // 8, 22. The cleanup steps.
+    if (!nestedHide) r.hiding = false;
+    s.hidingPopoverNestingCount--;
   }
 }
 
 /** https://html.spec.whatwg.org/#popover-focusing-steps */
 function popoverFocusingSteps(el: NodeImpl): void {
   // 2.
-  if (el.tag === T.dialog && el.ns === HTML_NS) {
+  if (el.tag === T.dialog) {
     dialogFocusingHook?.(el);
     return;
   }
@@ -759,10 +712,7 @@ function forceHidden(el: NodeImpl): void {
   const r = record(el);
   r.showing = false;
   r.openedMode = P_NONE;
-  if (r.closeWatcher !== null) {
-    destroyCloseWatcher(r.closeWatcher);
-    r.closeWatcher = null;
-  }
+  releaseCloseWatcher(r);
   removeFromTopLayer(el);
   const s = states.get(el.doc);
   if (s !== undefined && (el === s.hintStackParent || lastShowingPopover(el.doc, P_HINT) === null))

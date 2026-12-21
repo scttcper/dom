@@ -12,6 +12,7 @@ export function getTreeDiff(a: Element | null, b: Element | null) {
   const enter: Element[] = []
   const implA = a !== null ? implOf(a) : null
   const implB = b !== null ? implOf(b) : null
+  let common: Element | null
   if ((a === null || implA !== null) && (b === null || implB !== null)) {
     let ia = implA
     let ib = implB
@@ -28,30 +29,22 @@ export function getTreeDiff(a: Element | null, b: Element | null) {
         ib = p !== null && p.type === 1 ? p : null
       }
     }
-    let common = ia !== null ? (ia.node as unknown as Element) : null
-    while (
-      leave.length &&
-      enter.length &&
-      leave[leave.length - 1] === enter[enter.length - 1]
-    ) {
-      common = leave.pop()!
-      enter.pop()
+    common = ia !== null ? (ia.node as unknown as Element) : null
+  } else {
+    // Paths at the same depth meet without visiting ancestors above their common parent.
+    while (a !== b) {
+      if (a) {
+        leave.push(a)
+        a = a.parentElement
+      }
+      if (b) {
+        enter.push(b)
+        b = b.parentElement
+      }
     }
-    return [leave, enter, common] as const
-  }
-  // Paths at the same depth meet without visiting ancestors above their common parent.
-  while (a !== b) {
-    if (a) {
-      leave.push(a)
-      a = a.parentElement
-    }
-    if (b) {
-      enter.push(b)
-      b = b.parentElement
-    }
+    common = a
   }
   // Different depths reach the root at different times. Trim any common ancestors from the ends.
-  let common = a
   while (
     leave.length &&
     enter.length &&

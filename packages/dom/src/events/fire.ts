@@ -46,8 +46,7 @@ export function fireSyntheticPointerEvent(
   notTrusted: boolean,
   init?: PointerEventInit,
 ): boolean {
-  const impl = (target as unknown as { [$impl]?: { doc: { [$window]: unknown } } })[$impl];
-  const view = impl === undefined ? null : impl.doc[$window];
+  const view = (target as unknown as { [$impl]?: { doc: { [$window]: unknown } } })[$impl]?.doc[$window] ?? null;
   const event = new PointerEvent(type, {
     pointerId: -1,
     ...init,

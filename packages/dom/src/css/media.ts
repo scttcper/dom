@@ -79,7 +79,6 @@ const N_AND = 2;
 const N_OR = 3;
 const N_FEATURE = 4;
 const N_UNKNOWN = 5;
-const N_TRUE = 6;
 
 class MQNode {
   declare kind: number;
@@ -563,8 +562,6 @@ const DISCRETE_DEFAULTS: Record<string, string> = {
 /** Kleene logic: 1 true, 0 false, -1 unknown. */
 function evalNode(n: MQNode, env: MediaEnvironment): number {
   switch (n.kind) {
-    case N_TRUE:
-      return 1;
     case N_UNKNOWN:
       return -1;
     case N_NOT: {
@@ -680,9 +677,7 @@ function evalFeature(n: MQNode, env: MediaEnvironment): number {
 export function evaluateMediaQuery(q: MediaQuery, env: MediaEnvironment): boolean {
   if (q.invalid) return false;
   const mediaType = env.mediaType ?? "screen";
-  let typeMatches = q.type === "all" || q.type === mediaType;
-  if (!MEDIA_TYPES.has(q.type)) typeMatches = false;
-  let result = typeMatches;
+  let result = MEDIA_TYPES.has(q.type) && (q.type === "all" || q.type === mediaType);
   if (result && q.condition !== null) result = evalNode(q.condition, env) === 1;
   return q.negated ? !result : result;
 }

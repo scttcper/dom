@@ -10,8 +10,7 @@
 // lazily: CR, CRLF and FF count as one newline wherever newlines matter, and U+0000 /
 // surrogates are replaced with U+FFFD only in decoded token values.
 
-import { isAsciiWhitespace } from "../ascii.ts";
-import { asciiLowercase } from "../nodes/attributes.ts";
+import { equalsAsciiLowercase, isAsciiWhitespace } from "../ascii.ts";
 
 export const TK_EOF = 0;
 export const TK_IDENT = 1;
@@ -356,15 +355,7 @@ export class CSSTokenizer {
       if (isAsciiWhitespace(c)) {
         while (isAsciiWhitespace(this.code(this.pos))) this.pos++;
         const n = this.code(this.pos);
-        if (n === 0x29) {
-          this.pos++;
-          this.value = out;
-          return TK_URL;
-        }
-        if (n === -1) {
-          this.value = out;
-          return TK_URL;
-        }
+        if (n === 0x29 || n === -1) continue;
         return this.consumeBadUrl();
       }
       if (c === 0x22 || c === 0x27 || c === 0x28 || isNonPrintable(c)) {
@@ -394,7 +385,7 @@ export class CSSTokenizer {
     this.value = name;
     if (this.code(this.pos) === 0x28) {
       this.pos++;
-      if (name.length === 3 && asciiLower3(name) === "url") {
+      if (equalsAsciiLowercase(name, "url")) {
         // Look past whitespace for a quote: url("x") is a function token.
         let p = this.pos;
         while (isAsciiWhitespace(this.code(p)) && isAsciiWhitespace(this.code(p + 1))) p++;
@@ -530,8 +521,4 @@ export class CSSTokenizer {
     this.pos++;
     return TK_DELIM;
   }
-}
-
-function asciiLower3(s: string): string {
-  return asciiLowercase(s);
 }

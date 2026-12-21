@@ -414,7 +414,7 @@ export function dispatchWithState(
       const bubbles = (s.flags & EF_BUBBLES) !== 0;
       if (isActivationEvent && hasActivationBehavior(target, targetImpl)) activationTarget = target;
       // A `change` dispatched at a form control sets its user validity (html/forms/user-validity.ts)
-      // before any listener runs; it used to ride on the control's "get the parent" (step 6.8).
+      // before any listener runs.
       if (targetImpl !== undefined && s.type === "change") noteChangeDispatch(targetImpl);
       // Offset of the last struct with a shadow-adjusted target (clearTargetsStruct, step 6.10).
       let lastShadowAdjusted = base;

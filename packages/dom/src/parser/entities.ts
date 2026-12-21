@@ -16,8 +16,6 @@ let nextSibling = new Int32Array(0);
 let edgeChar = new Uint8Array(0);
 /** Per trie node: index into `values` if a name ends here, else -1. */
 let nodeValue = new Int32Array(0);
-/** Root level: node index for each ASCII first character (-1 = none). */
-const rootIndex = new Int32Array(128);
 /** Second level: (first char index) * 128 + second char → node index (-1 = none). */
 let secondLevel = new Int32Array(0);
 const values: string[] = [];
@@ -56,7 +54,8 @@ function build(): void {
   nextSibling = new Int32Array(cap);
   edgeChar = new Uint8Array(cap);
   nodeValue = new Int32Array(cap);
-  rootIndex.fill(-1);
+  /** Root level: node index for each ASCII first character (-1 = none). */
+  const rootIndex = new Int32Array(128).fill(-1);
   let v = 0;
   for (let e = 0; e < ENTITY_COUNT; e++) {
     const len = ENTITY_VALUES.charCodeAt(v) - 48;
@@ -107,46 +106,24 @@ function build(): void {
 export function matchNamedReference(src: string, start: number): number {
   if (!built) build();
   lastLength = 0;
-  const len = src.length;
-  if (start >= len) return -1;
+  // Every name has at least two characters.
+  if (start + 1 >= src.length) return -1;
   const c0 = src.charCodeAt(start);
-  if (c0 >= 128) return -1;
-  let node = rootIndex[c0];
-  if (node < 0) return -1;
+  const c1 = src.charCodeAt(start + 1);
+  if (c0 >= 128 || c1 >= 128) return -1;
+  let node = secondLevel[c0 * 128 + c1];
   let best = -1;
-  let bestLen = 0;
-  let i = start + 1;
-  if (nodeValue[node] >= 0) {
-    best = nodeValue[node];
-    bestLen = 1;
-  }
-  if (i < len) {
-    const c1 = src.charCodeAt(i);
-    const second = c1 < 128 ? secondLevel[c0 * 128 + c1] : -1;
-    if (second < 0) {
-      lastLength = bestLen;
-      return best;
-    }
-    node = second;
-    i++;
+  let i = start + 2;
+  while (node >= 0) {
     if (nodeValue[node] >= 0) {
       best = nodeValue[node];
-      bestLen = 2;
+      lastLength = i - start;
     }
+    if (i >= src.length) break;
+    const c = src.charCodeAt(i++);
+    node = firstChild[node];
+    while (node >= 0 && edgeChar[node] !== c) node = nextSibling[node];
   }
-  while (i < len) {
-    const c = src.charCodeAt(i);
-    let child = firstChild[node];
-    while (child >= 0 && edgeChar[child] !== c) child = nextSibling[child];
-    if (child < 0) break;
-    node = child;
-    i++;
-    if (nodeValue[node] >= 0) {
-      best = nodeValue[node];
-      bestLen = i - start;
-    }
-  }
-  lastLength = bestLen;
   return best;
 }
 

@@ -1,6 +1,6 @@
 // https://dom.spec.whatwg.org/#interface-node
 //
-// Public wrapper. All state lives in `_impl` (see NodeImpl.ts for why). Methods here are
+// Public wrapper. All state lives in `[$impl]` (see NodeImpl.ts for why). Methods here are
 // thin: validate/convert arguments, call the NodeImpl algorithms in tree.ts, wrap results.
 
 import {
@@ -23,16 +23,20 @@ import {
   F_HTML,
   F_RANGE,
   F_SHADOW_ROOT,
+  F_STYLE_DIRTY,
   NOTATION_NODE,
   PROCESSING_INSTRUCTION_NODE,
   TEXT_NODE,
+  XML_NS,
+  XMLNS_NS,
 } from "./constants.ts";
 import { EventTarget } from "../events/EventTarget.ts";
 import { UPPER_TAG_NAMES } from "./tags.ts";
 import type { Document } from "./Document.ts";
 import type { Element } from "./Element.ts";
-import { NodeImpl } from "./NodeImpl.ts";
+import { NodeImpl, qualifiedName, type AttrRecord } from "./NodeImpl.ts";
 import {
+  firstElementChild,
   isInclusiveAncestor,
   nextInTree,
   nextSkippingChildren,
@@ -40,23 +44,19 @@ import {
   shadowIncludingRoot,
   treeRoot,
 } from "./traverse.ts";
-import { preInsert, preRemove, replace, replaceAll } from "./tree.ts";
+import { preInsert, preRemove, remove, replace, replaceAll } from "./tree.ts";
 import { cloneNode, isEqualNode } from "./clone.ts";
 import type { HTMLCollection } from "../collections/HTMLCollection.ts";
 import { NodeList } from "../collections/NodeList.ts";
 import type { GetRootNodeOptions } from "../webidl.ts";
 import type { Event } from "../events/Event.ts";
-import { remove } from "./tree.ts";
 import { replaceData } from "./character-data.ts";
 import { liveRangeCount, rangesNormalizeMerge } from "../traversal/live.ts";
 import { nodeGetTheParent } from "../events/dispatch.ts";
 import { inspectNode } from "./inspect.ts";
 import { argumentsRequired, exposeConstants } from "../webidl-runtime.ts";
-import { XML_NS, XMLNS_NS } from "./constants.ts";
 import { $children, $childNodes, $impl, $owner, $record } from "../keys.ts";
-import { F_STYLE_DIRTY } from "./constants.ts";
 import { changeAttribute, syncStyleAttribute } from "./attributes.ts";
-import type { AttrRecord } from "./NodeImpl.ts";
 
 export abstract class Node extends EventTarget {
   static readonly ELEMENT_NODE = ELEMENT_NODE;
@@ -135,7 +135,7 @@ export abstract class Node extends EventTarget {
       case COMMENT_NODE:
         return "#comment";
       case ATTRIBUTE_NODE:
-        return impl.prefix === null ? impl.name : impl.prefix + ":" + impl.name;
+        return qualifiedName(impl.prefix, impl.name);
       case CDATA_SECTION_NODE:
         return "#cdata-section";
       case DOCUMENT_NODE:
@@ -440,7 +440,7 @@ export abstract class Node extends EventTarget {
     return nodeGetTheParent(this, event);
   }
 
-  /** Node.js `util.inspect` / console.log: a short description, never the `_impl` graph. */
+  /** Node.js `util.inspect` / console.log: a short description, never the `NodeImpl` graph. */
   [Symbol.for("nodejs.util.inspect.custom")](depth: number, options: unknown, inspect: unknown): string {
     return inspectNode(this[$impl], depth, options, inspect);
   }
@@ -459,10 +459,8 @@ function namespaceContextElement(n: NodeImpl): NodeImpl | null {
   switch (n.type) {
     case ELEMENT_NODE:
       return n;
-    case DOCUMENT_NODE: {
-      for (let c = n.first; c !== null; c = c.next) if (c.type === ELEMENT_NODE) return c;
-      return null;
-    }
+    case DOCUMENT_NODE:
+      return firstElementChild(n);
     case DOCUMENT_TYPE_NODE:
     case DOCUMENT_FRAGMENT_NODE:
       return null;
@@ -581,22 +579,11 @@ export function htmlUppercasedQualifiedName(impl: NodeImpl): string {
     }
     return upper;
   }
-  const qualified = impl.prefix + ":" + impl.name;
+  const qualified = qualifiedName(impl.prefix, impl.name);
   return (impl.flags & F_HTML) !== 0 ? asciiUppercase(qualified) : qualified;
 }
 
 /** https://infra.spec.whatwg.org/#ascii-uppercase */
 function asciiUppercase(s: string): string {
-  let out = "";
-  for (let i = 0; i < s.length; i++) {
-    const c = s.charCodeAt(i);
-    if (c >= 0x80) {
-      for (let j = 0; j < s.length; j++) {
-        const d = s.charCodeAt(j);
-        out += d >= 97 && d <= 122 ? String.fromCharCode(d - 32) : s[j];
-      }
-      return out;
-    }
-  }
-  return s.toUpperCase();
+  return s.replace(/[a-z]+/g, (run) => run.toUpperCase());
 }

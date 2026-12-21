@@ -26,7 +26,16 @@ import { attr, setAttribute } from "../../nodes/attributes.ts";
 import { isInclusiveAncestor, nextElementInTree, treeRoot } from "../../nodes/traverse.ts";
 import { connectingRoot } from "../../nodes/tree.ts";
 import { fireEvent, installDefaults, reflectActionURL, stripNewlines } from "./common.ts";
-import { bool, enumerated, nonNegativeLong, readNonNegativeLong, str, ulong, url } from "../reflect.ts";
+import {
+  bool,
+  enumerated,
+  nonNegativeLong,
+  parseFloatingPoint,
+  readNonNegativeLong,
+  str,
+  ulong,
+  url,
+} from "../reflect.ts";
 import {
   I_BUTTON,
   I_CHECKBOX,
@@ -68,13 +77,11 @@ import {
 import {
   isValidAbsoluteURL,
   isValidDateString,
-  isValidMonthString,
   isValidWeekString,
   normalizeLocalDateTime,
   isValidEmail,
   isValidSimpleColor,
   parseDate,
-  parseFloatLenient,
   parseFloatStrict,
   parseLocalDateTime,
   parseMonth,
@@ -116,19 +123,6 @@ import {
 import { ControlState } from "./control-state.ts";
 import { setSelection, textSelection } from "./selection.ts";
 
-/** Accept a FileList or any array-like of File (user-event and tests build lists by hand). */
-function toFileList(value: unknown): FileList {
-  if (value instanceof FileList) return value;
-  if (value !== null && typeof value === "object" && typeof (value as { length?: unknown }).length === "number") {
-    const like = value as ArrayLike<File>;
-    const files: File[] = [];
-    for (let i = 0; i < like.length; i++) files.push(like[i]);
-    return createFileList(files);
-  }
-  throw new TypeError(
-    "Failed to set the 'files' property on 'HTMLInputElement': The provided value is not of type 'FileList'.",
-  );
-}
 import {
   installConstraintValidation,
   MSG_BAD_INPUT,
@@ -160,6 +154,20 @@ import {
 } from "./validation.ts";
 import { FORM_ENCTYPE, FORM_METHOD, resetForm, selectedCoordinates, submitForm } from "./form-submission.ts";
 
+/** Accept a FileList or any array-like of File (user-event and tests build lists by hand). */
+function toFileList(value: unknown): FileList {
+  if (value instanceof FileList) return value;
+  if (value !== null && typeof value === "object" && typeof (value as { length?: unknown }).length === "number") {
+    const like = value as ArrayLike<File>;
+    const files: File[] = [];
+    for (let i = 0; i < like.length; i++) files.push(like[i]);
+    return createFileList(files);
+  }
+  throw new TypeError(
+    "Failed to set the 'files' property on 'HTMLInputElement': The provided value is not of type 'FileList'.",
+  );
+}
+
 // --- value sanitization ---------------------------------------------------------------------
 
 /** https://html.spec.whatwg.org/#value-sanitization-algorithm for each type. */
@@ -187,7 +195,8 @@ export function sanitizeValue(type: number, value: string, impl: NodeImpl): stri
     case I_DATE:
       return isValidDateString(value) ? value : "";
     case I_MONTH:
-      return isValidMonthString(value) ? value : "";
+      // https://html.spec.whatwg.org/#valid-month-string
+      return Number.isNaN(parseMonth(value)) ? "" : value;
     case I_WEEK:
       return isValidWeekString(value) ? value : "";
     case I_TIME:
@@ -232,13 +241,13 @@ function sanitizeRange(value: string, impl: NodeImpl): string {
 
 function rangeMin(impl: NodeImpl): number {
   const v = attr(impl, "min");
-  const n = v === null ? NaN : parseFloatLenient(v);
+  const n = v === null ? NaN : parseFloatingPoint(v);
   return Number.isNaN(n) ? 0 : n;
 }
 
 function rangeMax(impl: NodeImpl): number {
   const v = attr(impl, "max");
-  const n = v === null ? NaN : parseFloatLenient(v);
+  const n = v === null ? NaN : parseFloatingPoint(v);
   return Number.isNaN(n) ? 100 : n;
 }
 
@@ -287,7 +296,7 @@ export function numberToString(type: number, n: number): string {
 /** Attribute parse for min/max/step base: numbers are parsed leniently, dates strictly. */
 function attrToNumber(type: number, s: string | null): number {
   if (s === null) return NaN;
-  if (type === I_NUMBER || type === I_RANGE) return parseFloatLenient(s);
+  if (type === I_NUMBER || type === I_RANGE) return parseFloatingPoint(s);
   return stringToNumber(type, s);
 }
 
@@ -315,7 +324,7 @@ function allowedStep(type: number, impl: NodeImpl): number {
   const s = attr(impl, "step");
   if (s !== null) {
     if (s.toLowerCase() === "any") return NaN;
-    let n = parseFloatLenient(s);
+    let n = parseFloatingPoint(s);
     if (!Number.isNaN(n) && n > 0) {
       if (type === I_DATE || type === I_MONTH || type === I_WEEK) n = Math.max(1, Math.round(n));
       return n * stepScale(type);
@@ -1299,19 +1308,6 @@ export function uncheckOtherRadios(el: NodeImpl): NodeImpl | null {
   return previous;
 }
 
-function checkedRadioInGroup(el: NodeImpl): NodeImpl | null {
-  if ((el.node as HTMLInputElement)._checkedness()) return el;
-  let found: NodeImpl | null = null;
-  forEachInRadioGroup(el, (other) => {
-    if ((other.node as HTMLInputElement)._checkedness()) {
-      found = other;
-      return true;
-    }
-    return false;
-  });
-  return found;
-}
-
 /** Radio valueMissing: some member is required and no member is checked. */
 function radioGroupMissing(el: NodeImpl): boolean {
   const self = el.node as HTMLInputElement;
@@ -1336,6 +1332,9 @@ function radioGroupMissing(el: NodeImpl): boolean {
 
 /** Whether `el` (a radio) has no checked member in its group — `:indeterminate` for radios. */
 export function radioGroupHasNoChecked(el: NodeImpl): boolean {
-  return checkedRadioInGroup(el) === null;
+  if ((el.node as HTMLInputElement)._checkedness()) return false;
+  let checked = false;
+  forEachInRadioGroup(el, (other) => (checked = (other.node as HTMLInputElement)._checkedness()));
+  return !checked;
 }
 installAutocomplete(HTMLInputElement);

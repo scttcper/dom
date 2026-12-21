@@ -13,6 +13,7 @@
 import { attr, firstElementChild, isInclusiveAncestor, nextElementInTree, type NodeImpl } from "@ctrl/dom/internal";
 import { computeAccessibleNameImpl, isInaccessibleImpl, tlRole, tlRoleMatcher } from "@ctrl/dom/aria/internal";
 import {
+  PRESENTATIONAL,
   describeElement,
   hiddenReason,
   nodeKey,
@@ -29,7 +30,6 @@ import { matchesSelector } from "./selectors.ts";
 
 const MAX_CANDIDATES = 10;
 const MAX_TEXT = 80;
-const PRESENTATIONAL = new Set(["", "generic", "none", "presentation"]);
 const identity = (text: string) => text;
 
 interface Candidate {

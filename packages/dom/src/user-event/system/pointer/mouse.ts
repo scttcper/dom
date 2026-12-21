@@ -29,8 +29,6 @@ export interface MouseMovePlan {
   isPrevented: boolean
 }
 
-const EMPTY_ELEMENTS: readonly Element[] = Object.freeze([])
-
 /**
  * This object is the single "virtual" mouse that might be controlled by multiple different pointer devices.
  */
@@ -109,19 +107,17 @@ export class Mouse {
     const nextTarget = nextRaw ?? body
     const init = this.getEventInit('mousemove')
 
-    let leave: readonly Element[] = EMPTY_ELEMENTS
-    let enter: readonly Element[] = EMPTY_ELEMENTS
-    if (prevTarget !== nextTarget) {
-      if (
-        sharedDiff !== undefined &&
-        sharedDiff.prevTarget === prevTarget &&
-        sharedDiff.nextTarget === nextTarget
-      ) {
-        leave = sharedDiff.leave
-        enter = sharedDiff.enter
-      } else {
-        ;[leave, enter] = getTreeDiff(prevTarget, nextTarget)
-      }
+    let leave: readonly Element[]
+    let enter: readonly Element[]
+    if (
+      sharedDiff !== undefined &&
+      sharedDiff.prevTarget === prevTarget &&
+      sharedDiff.nextTarget === nextTarget
+    ) {
+      leave = sharedDiff.leave
+      enter = sharedDiff.enter
+    } else {
+      ;[leave, enter] = getTreeDiff(prevTarget, nextTarget)
     }
 
     return {prevTarget, nextTarget, leave, enter, init, isPrevented}
@@ -249,7 +245,7 @@ export class Mouse {
       detail = this.clickCount.getOnDown(btn)
     } else if (type === 'mouseup') {
       detail = this.clickCount.getOnUp(btn)
-    } else if (type === 'click' || type === 'auxclick') {
+    } else if (type === 'click') {
       detail = this.clickCount.incOnClick(btn)
     }
 

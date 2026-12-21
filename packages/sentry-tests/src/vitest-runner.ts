@@ -138,12 +138,7 @@ export function withSentry<T extends RunnerClass>(Base: T): T {
         case "collect_spec": {
           const path = String(attrs["code.file.path"]);
           const span = c.open("test.collect", `collect ${relative(this.config.root, path)}`);
-          return this.#settle(
-            span,
-            call,
-            () => false,
-            () => this.#collected.set(path, span.span),
-          );
+          return this.#settle(span, call, undefined, () => this.#collected.set(path, span.span));
         }
         case "run.spec":
           this.#file = this.#files.get(String(attrs["code.file.path"]));
@@ -167,7 +162,7 @@ export function withSentry<T extends RunnerClass>(Base: T): T {
             this.#taskOf.get(c.current()!)!.name,
             this.#retry > 0 ? { "test.retry": this.#retry } : {},
           );
-          return this.#settle(span, call, () => false);
+          return this.#settle(span, call);
         }
       }
       const hook = HOOK_PHASES[name];
@@ -177,7 +172,7 @@ export function withSentry<T extends RunnerClass>(Base: T): T {
       if (hooks === 0) return call();
       const data: Record<string, number> = { hooks };
       if (this.#retry > 0 && (hook === "beforeEach" || hook === "afterEach")) data["test.retry"] = this.#retry;
-      return this.#settle(c.open("test.hook", hook, data), call, () => false);
+      return this.#settle(c.open("test.hook", hook, data), call);
     }
 
     /**
@@ -203,7 +198,7 @@ export function withSentry<T extends RunnerClass>(Base: T): T {
     }
 
     /** Run `fn` in `span` and end it when `fn` returns or settles; failed when it throws or `failed()` says so. */
-    #settle<R>(span: OpenSpan, fn: () => R, failed: () => boolean, keep?: () => void): R {
+    #settle<R>(span: OpenSpan, fn: () => R, failed: () => boolean = () => false, keep?: () => void): R {
       const c = this.#collector;
       const end = (error: boolean) => {
         if (keep === undefined) return c.close(span, error);

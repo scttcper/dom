@@ -42,18 +42,11 @@ function tagInterfaces(namespace: Record<string, unknown>): void {
 /** name → interface object (or namespace object such as CSS). */
 export type InterfaceMap = Record<string, unknown>;
 
-let interfaces: InterfaceMap | null = null;
-
 function isInterfaceName(name: string): boolean {
   const c = name.charCodeAt(0);
   return c >= 65 && c <= 90;
 }
 
-/**
- * Collect the interface objects (once per process) and install them on `proto`
- * (Window.prototype). `fallbacks` fill in interfaces no area exports (yet). Returns the map
- * that `installGlobals` exposes on the host global.
- */
 /**
  * Exported from @ctrl/dom but not on Window.prototype: installGlobals defines them on the global
  * only for compat profiles that expose them (window/compat.ts: ResizeObserver is "modern" only).
@@ -67,20 +60,21 @@ export function optInInterfaces(): InterfaceMap {
   return map;
 }
 
-export function ensureInterfaces(proto: object, fallbacks: InterfaceMap = {}): InterfaceMap {
-  if (interfaces !== null) return interfaces;
+/**
+ * Collect the interface objects and install them on `proto` (Window.prototype), once per process
+ * (Window.ts windowInterfaces). `fallbacks` are the ones src/index.ts does not export. Returns
+ * the map that `installGlobals` exposes on the host global.
+ */
+export function installInterfaces(proto: object, fallbacks: InterfaceMap): InterfaceMap {
   const map: InterfaceMap = Object.create(null);
-  const ns = dom;
-  for (const name of Object.keys(ns)) {
+  for (const name of Object.keys(dom)) {
     if (!isInterfaceName(name) || NOT_ON_WINDOW.has(name)) continue;
-    const value = ns[name];
+    const value = dom[name];
     // Interface objects (classes), namespace objects (CSS) and legacy callback interface
     // objects (NodeFilter, https://webidl.spec.whatwg.org/#legacy-callback-interface-object).
     if (typeof value === "function" || (typeof value === "object" && value !== null)) map[name] = value;
   }
-  for (const name of Object.keys(fallbacks)) {
-    if (!(name in map)) map[name] = fallbacks[name];
-  }
+  Object.assign(map, fallbacks);
   // Install the interfaces before linking the holder into the prototype chain.
   // Starting in dictionary mode avoids hundreds of one-use shape transitions.
   const holder = Object.create(null);
@@ -90,13 +84,5 @@ export function ensureInterfaces(proto: object, fallbacks: InterfaceMap = {}): I
   }
   Object.setPrototypeOf(holder, Object.getPrototypeOf(proto));
   Object.setPrototypeOf(proto, holder);
-  interfaces = map;
   return map;
-}
-
-type EventConstructor = new (type: string, init?: Record<string, unknown>) => import("../events/Event.ts").Event;
-
-/** An Event subclass exported by `@ctrl/dom` (events area), looked up lazily. */
-export function eventInterface(name: string): EventConstructor {
-  return dom[name] as EventConstructor;
 }

@@ -12,7 +12,7 @@
 // run by agents, including this repository's, assert upstream's messages.
 
 import { ariaSnapshot, describeElement, envMaxLines } from "./aria-snapshot.ts";
-import { $impl, type NodeImpl } from "@ctrl/dom/internal";
+import { $impl, DOCUMENT_NODE, type NodeImpl } from "@ctrl/dom/internal";
 
 declare const process: any;
 
@@ -35,7 +35,7 @@ export const ERROR_MAX_LINES = 100;
 function containerLabel(container: any): string {
   const impl: NodeImpl | undefined = container?.[$impl];
   if (impl === undefined) return "the container";
-  if (impl.type === 9) return "the document";
+  if (impl.type === DOCUMENT_NODE) return "the document";
   return describeElement(impl);
 }
 

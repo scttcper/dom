@@ -2,19 +2,11 @@
 // https://github.com/testing-library/user-event/blob/v14.6.14/src/keyboard/index.ts
 
 import {type Instance} from '../setup/index.ts'
-import {type keyboardKey} from '../system/keyboard.ts'
 import {yieldBetweenActions} from '../utils/index.ts'
-import {parseKeyDef} from './parseKeyDef.ts'
-
-interface KeyboardAction {
-  keyDef: keyboardKey
-  releasePrevious: boolean
-  releaseSelf: boolean
-  repeat: number
-}
+import {type KeyboardAction, parseKeyDef} from './parseKeyDef.ts'
 
 export async function keyboard(this: Instance, text: string): Promise<void> {
-  const actions: KeyboardAction[] = parseKeyDef(this.config.keyboardMap, text)
+  const actions = parseKeyDef(this.config.keyboardMap, text)
 
   for (let i = 0; i < actions.length; i++) {
     await yieldBetweenActions(this.config)

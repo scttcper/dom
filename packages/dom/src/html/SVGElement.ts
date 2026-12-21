@@ -12,10 +12,9 @@
 // pointer(), visx's localPoint).
 
 import { Element } from "../nodes/Element.ts";
-import type { NodeImpl } from "../nodes/NodeImpl.ts";
 import { elementByIdInRoot } from "../nodes/traverse.ts";
 import type { CSSStyleDeclaration } from "../css/CSSStyleDeclaration.ts";
-import { setAttribute } from "../nodes/attributes.ts";
+import { findAttributeByNamespace, setAttribute } from "../nodes/attributes.ts";
 import { ELEMENT_NODE, SVG_NS, XLINK_NS } from "../nodes/constants.ts";
 import { contentAttr } from "./reflect.ts";
 import { installHTMLOrSVGElement } from "./HTMLElement.ts";
@@ -33,7 +32,8 @@ export class SVGAnimatedString {
   }
   get baseVal(): string {
     const impl = this[$el][$impl];
-    if (this[$attr] === "href") return contentAttr(impl, "href") ?? xlinkHref(impl) ?? "";
+    if (this[$attr] === "href")
+      return contentAttr(impl, "href") ?? findAttributeByNamespace(impl, XLINK_NS, "href")?.value ?? "";
     return contentAttr(impl, this[$attr]) ?? "";
   }
   set baseVal(v: string) {
@@ -42,14 +42,6 @@ export class SVGAnimatedString {
   get animVal(): string {
     return this.baseVal;
   }
-}
-
-function xlinkHref(impl: NodeImpl): string | null {
-  const attrs = impl.attrs;
-  if (attrs === null) return null;
-  for (let i = 0; i < attrs.length; i++)
-    if (attrs[i].localName === "href" && attrs[i].ns === XLINK_NS) return attrs[i].value;
-  return null;
 }
 
 const CLASS_NAME = Symbol("className");

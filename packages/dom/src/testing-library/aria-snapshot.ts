@@ -208,7 +208,7 @@ function rootImpl(container: any): NodeImpl {
   if (impl === undefined)
     throw new TypeError(`Expected an element, document or fragment but got ${node === null ? "null" : typeof node}`);
   // A document (or its <html>, which prettyDOM passes) prints its body.
-  if (impl.type === DOCUMENT_NODE || (impl.tag === T.html && impl.ns === HTML_NS)) {
+  if (impl.type === DOCUMENT_NODE || impl.tag === T.html) {
     const body = impl.doc.body;
     return body ? body[$impl] : impl;
   }
@@ -280,10 +280,9 @@ function hiddenChainReason(impl: NodeImpl): string {
 
 // --- tree building -------------------------------------------------------------------------
 
-const PRESENTATIONAL = new Set(["", "generic", "none", "presentation"]);
+export const PRESENTATIONAL = new Set(["", "generic", "none", "presentation"]);
 
 function isSkippedTag(impl: NodeImpl): boolean {
-  if (impl.ns !== HTML_NS) return false;
   switch (impl.tag) {
     case T.script:
     case T.style:
@@ -426,7 +425,7 @@ class SnapshotContext {
     };
     if (this.urls && role === "link") node.url = attr(el, "href");
     // A textarea's children are its default value, already printed as the value.
-    if (!(el.ns === HTML_NS && el.tag === T.textarea)) this.visitChildren(el, node.children, hidden, false);
+    if (el.tag !== T.textarea) this.visitChildren(el, node.children, hidden, false);
     finishChildren(node.children, node.name);
     out.push(node);
   }

@@ -1,13 +1,13 @@
 // https://dom.spec.whatwg.org/#interface-attr
 //
-// OWNER: dom-core. Attr nodes are created lazily for `attributes` / `getAttributeNode`;
+// Attr nodes are created lazily for `attributes` / `getAttributeNode`;
 // the element's AttrRecord stays the source of truth while attached.
 
 import { ATTRIBUTE_NODE } from "./constants.ts";
 import type { Document } from "./Document.ts";
 import type { Element } from "./Element.ts";
 import { attrValue, Node, setAttrValue } from "./Node.ts";
-import type { AttrRecord } from "./NodeImpl.ts";
+import { qualifiedName, type AttrRecord } from "./NodeImpl.ts";
 import { $impl, $owner, $record } from "../keys.ts";
 
 export class Attr extends Node {
@@ -48,7 +48,7 @@ export class Attr extends Node {
 
   get name(): string {
     const impl = this[$impl];
-    return impl.prefix === null ? impl.name : impl.prefix + ":" + impl.name;
+    return qualifiedName(impl.prefix, impl.name);
   }
 
   /** https://dom.spec.whatwg.org/#dom-attr-value */

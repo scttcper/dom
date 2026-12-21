@@ -37,8 +37,6 @@ class MediaState {
   muted: boolean | null = null;
   playbackRate = 1;
   defaultPlaybackRate = 1;
-  ended = false;
-  seeking = false;
   preservesPitch = true;
   srcObject: unknown = null;
 }
@@ -137,7 +135,7 @@ export class HTMLMediaElement extends HTMLElement {
     return 0;
   }
   get seeking(): boolean {
-    return state(this).seeking;
+    return false;
   }
   get currentTime(): number {
     return state(this).currentTime;
@@ -186,7 +184,7 @@ export class HTMLMediaElement extends HTMLElement {
     return new TimeRanges();
   }
   get ended(): boolean {
-    return state(this).ended;
+    return false;
   }
   get volume(): number {
     return state(this).volume;
@@ -226,7 +224,6 @@ export class HTMLMediaElement extends HTMLElement {
     const s = state(this);
     const wasPlaying = !s.paused;
     s.currentTime = 0;
-    s.ended = false;
     if (wasPlaying) {
       s.paused = true;
       queueElementTask(this, () => fireEvent(this, "pause"));
@@ -239,7 +236,6 @@ export class HTMLMediaElement extends HTMLElement {
     const s = state(this);
     if (s.paused) {
       s.paused = false;
-      s.ended = false;
       queueElementTask(this, () => {
         fireEvent(this, "play");
         fireEvent(this, "playing");

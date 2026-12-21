@@ -11,6 +11,7 @@
 // and connected hooks are handled.
 
 import {
+  DOCUMENT_TYPE_NODE,
   ELEMENT_NODE,
   F_CHILDREN_HOOK,
   F_FORM_ATTR,
@@ -24,7 +25,10 @@ import {
   XMLNS_NS,
 } from "../nodes/constants.ts";
 import type { Document } from "../nodes/Document.ts";
-import type { Element } from "../nodes/Element.ts";
+import { attachShadowRoot, type Element } from "../nodes/Element.ts";
+import type { ShadowRootMode, SlotAssignmentMode } from "../nodes/ShadowRoot.ts";
+import type { HTMLElement } from "../html/HTMLElement.ts";
+import type { HTMLTemplateElement } from "../html/template.ts";
 import { AttrRecord, type NodeImpl } from "../nodes/NodeImpl.ts";
 import { noteInlineStyle } from "../css/inline-count.ts";
 import { ceParserCreated, createElementImpl, createHtmlElementByTag } from "../nodes/create.ts";
@@ -43,9 +47,6 @@ import { T, tagId } from "../nodes/tags.ts";
 import { TAG_NAMES as PARSER_TAG_NAMES } from "./tags.ts";
 import { ATTR_NAMES as PARSER_ATTR_NAMES, type Tokenizer } from "./tokenizer.ts";
 import {
-  ANS_XLINK,
-  ANS_XML,
-  ANS_XMLNS,
   MODE_LIMITED_QUIRKS,
   MODE_QUIRKS,
   NS_HTML,
@@ -57,8 +58,6 @@ import {
   TreeBuilder,
   type TreeSink,
 } from "./treebuilder.ts";
-import { attachShadowRoot } from "../nodes/Element.ts";
-
 import { parseXMLFragment } from "./xml.ts";
 import {
   $availableToElementInternals,
@@ -83,6 +82,10 @@ for (let i = 1; i < PARSER_TAG_NAMES.length; i++) PARSER_TO_DOM_TAG[i] = tagId(P
 /** Precomputed prefixFlag() for every interned attribute name in tokenizer.ts. */
 const PARSER_ATTR_FLAGS = new Uint32Array(PARSER_ATTR_NAMES.length);
 for (let i = 1; i < PARSER_ATTR_NAMES.length; i++) PARSER_ATTR_FLAGS[i] = prefixFlag(PARSER_ATTR_NAMES[i]);
+
+/** Namespace and prefix of a foreign element's attribute, by ANS_* code. */
+const ATTR_NAMESPACES = [null, XLINK_NS, XML_NS, XMLNS_NS];
+const ATTR_PREFIXES = [null, "xlink", "xml", "xmlns"];
 
 /** Populate fresh elements in one exact-size allocation. The HTML fast path has tokenizer
  * IDs for common names. Foreign elements and reconstructed tags supply only strings. */
@@ -162,12 +165,8 @@ class DomSink implements TreeSink {
     if (count !== 0) {
       if (hasNs) {
         for (let i = 0; i < count; i++) {
-          const a = attrNs[i];
-          if (a === 0) appendAttributeDetached(el, names[i], values[i], null, null);
-          else if (a === ANS_XLINK) appendAttributeDetached(el, names[i], values[i], XLINK_NS, "xlink");
-          else if (a === ANS_XML) appendAttributeDetached(el, names[i], values[i], XML_NS, "xml");
-          else if (a === ANS_XMLNS)
-            appendAttributeDetached(el, names[i], values[i], XMLNS_NS, names[i] === "xmlns" ? null : "xmlns");
+          const prefix = names[i] === "xmlns" ? null : ATTR_PREFIXES[attrNs[i]];
+          appendAttributeDetached(el, names[i], values[i], ATTR_NAMESPACES[attrNs[i]], prefix);
         }
       } else {
         setAttributesDetached(el, names, values, count);
@@ -241,7 +240,7 @@ class DomSink implements TreeSink {
   insertDoctype(doc: number, name: string, publicId: string, systemId: string): void {
     const p = this.node(doc);
     // https://html.spec.whatwg.org/#the-initial-insertion-mode: only if no doctype/element child yet.
-    for (let c = p.first; c !== null; c = c.next) if (c.type === ELEMENT_NODE || c.type === 10) return;
+    for (let c = p.first; c !== null; c = c.next) if (c.type === ELEMENT_NODE || c.type === DOCUMENT_TYPE_NODE) return;
     appendDetached(new DocumentType(p.doc, name, publicId, systemId)[$impl], p);
   }
 
@@ -272,31 +271,21 @@ class DomSink implements TreeSink {
   }
 
   templateContents(template: number): number {
-    const el = this.node(template);
-    const content = (el.node as unknown as { content?: DocumentFragment }).content;
-    if (content === undefined || content === null) return template;
-    return this.register(content[$impl]);
+    return this.register((this.node(template).node as HTMLTemplateElement).content[$impl]);
   }
 
   attachDeclarativeShadowRoot(
     host: number,
-    mode: string,
+    mode: ShadowRootMode,
     delegatesFocus: boolean,
     serializable: boolean,
-    slotAssignment: string,
+    slotAssignment: SlotAssignmentMode,
     clonable: boolean,
   ): number {
     const el = this.node(host).node as Element;
     if (el[$shadowRoot] != null) return -1;
     try {
-      const shadow = attachShadowRoot(
-        el,
-        mode === "closed" ? "closed" : "open",
-        clonable,
-        serializable,
-        delegatesFocus,
-        slotAssignment === "manual" ? "manual" : "named",
-      );
+      const shadow = attachShadowRoot(el, mode, clonable, serializable, delegatesFocus, slotAssignment);
       shadow[$declarative] = true;
       shadow[$availableToElementInternals] = true;
       return this.register(shadow[$impl]);
@@ -306,8 +295,7 @@ class DomSink implements TreeSink {
   }
 
   associateForm(element: number, form: number): void {
-    const el = this.node(element).node as unknown as { _parserAssociateForm?: (form: unknown) => void };
-    if (typeof el._parserAssociateForm === "function") el._parserAssociateForm(this.node(form).node);
+    (this.node(element).node as HTMLElement)._parserAssociateForm(this.node(form).node as Element);
   }
 
   setDocumentMode(mode: number): void {
@@ -369,7 +357,7 @@ export function parseFragment(html: string, context: NodeImpl, options?: HTMLPar
     if (ns === NS_OTHER) sink.otherNs = context.ns;
     let form = -1;
     for (let n: NodeImpl | null = context; n !== null; n = n.parent) {
-      if (n.type === ELEMENT_NODE && n.tag === T.form && n.ns === HTML_NS) {
+      if (n.tag === T.form) {
         form = sink.register(n);
         break;
       }
@@ -411,19 +399,9 @@ export function parseDocument(html: string, doc: Document, options?: HTMLParseOp
  * (an element — template elements receive the result in their contents — or a shadow root).
  */
 export function setHTMLUnsafe(target: NodeImpl, html: string): void {
-  let context = target;
-  if (target.type !== ELEMENT_NODE) {
-    const host = target.fragmentHost;
-    if (host === null) throw new TypeError("setHTMLUnsafe: no context element");
-    context = host;
-  }
+  const context = target.type === ELEMENT_NODE ? target : target.fragmentHost!;
   const fragment = parseFragment(html, context, { allowDeclarativeShadowRoots: true });
-  let dest = target;
-  if (target.type === ELEMENT_NODE && target.tag === T.template && target.ns === HTML_NS) {
-    const content = (target.node as unknown as { content?: DocumentFragment }).content;
-    if (content !== undefined) dest = content[$impl];
-  }
-  replaceAll(fragment, dest);
+  replaceAll(fragment, target.tag === T.template ? (target.node as HTMLTemplateElement).content[$impl] : target);
 }
 
 /**

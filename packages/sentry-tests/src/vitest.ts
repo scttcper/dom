@@ -148,9 +148,7 @@ function toErrorInfo(e: {
     name: e.name,
     message: e.message,
     stack: e.stack,
-    ...(e.stacks
-      ? { frames: e.stacks.map((s) => ({ method: s.method, file: s.file, line: s.line, column: s.column })) }
-      : {}),
+    ...(e.stacks ? { frames: [...e.stacks] } : {}),
   };
 }
 

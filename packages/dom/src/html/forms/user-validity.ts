@@ -37,12 +37,7 @@ export interface UserValidityHolder {
  * must not set the select's flag.
  */
 export function noteChangeDispatch(target: NodeImpl): void {
-  switch (target.tag) {
-    case T.input:
-    case T.textarea:
-    case T.select:
-      (target.node as unknown as UserValidityHolder)[$userValidity] = true;
-  }
+  setUserValidity(target);
 }
 
 /** Whether `el` is an input, textarea or select whose user validity is true. */
@@ -56,12 +51,12 @@ export function hasUserValidity(el: NodeImpl): boolean {
   return false;
 }
 
-/** https://html.spec.whatwg.org/#concept-form-submit step 6.3: set user validity of the form's submittable controls. */
-export function setUserValidity(el: NodeImpl, value: boolean): void {
+/** Sets the user validity of an input, textarea or select to true. */
+export function setUserValidity(el: NodeImpl): void {
   switch (el.tag) {
     case T.input:
     case T.textarea:
     case T.select:
-      if (value || hasUserValidity(el)) (el.node as unknown as UserValidityHolder)[$userValidity] = value;
+      (el.node as unknown as UserValidityHolder)[$userValidity] = true;
   }
 }

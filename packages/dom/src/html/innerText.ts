@@ -24,6 +24,7 @@
 // path (no style records are created).
 
 import { CDATA_SECTION_NODE, ELEMENT_NODE, F_CONNECTED, HTML_NS, SVG_NS, TEXT_NODE } from "../nodes/constants.ts";
+import { descendantTextContent } from "../nodes/Node.ts";
 import type { NodeImpl } from "../nodes/NodeImpl.ts";
 import type { Node } from "../nodes/Node.ts";
 import { T } from "../nodes/tags.ts";
@@ -164,7 +165,7 @@ function isBeingRendered(el: NodeImpl): boolean {
 
 function isFirstSummary(n: NodeImpl): boolean {
   for (let c = n.parent!.first; c !== null; c = c.next) {
-    if (c.type === ELEMENT_NODE && c.tag === T.summary) return c === n;
+    if (c.tag === T.summary) return c === n;
   }
   return false;
 }
@@ -380,7 +381,7 @@ function collect(node: NodeImpl, b: Builder): void {
     // Only the summary of a closed details element is rendered.
     b.lineBreak(1);
     for (let c = node.first; c !== null; c = c.next) {
-      if (c.type === ELEMENT_NODE && c.tag === T.summary) {
+      if (c.tag === T.summary) {
         collect(c, b);
         break;
       }
@@ -416,12 +417,12 @@ function collect(node: NodeImpl, b: Builder): void {
 /** A <select>'s rendering: its options (not nested in another option), one per line. */
 function collectOptions(select: NodeImpl, b: Builder): void {
   for (let n = select.first; n !== null;) {
-    if (n.type === ELEMENT_NODE && n.ns === HTML_NS && n.tag === T.option) {
+    if (n.tag === T.option) {
       collect(n, b);
       n = nextSkippingChildren(n, select);
     } else {
       // An optgroup is a block box (its label is not text content).
-      if (n.type === ELEMENT_NODE && n.ns === HTML_NS && n.tag === T.optgroup) b.lineBreak(1);
+      if (n.tag === T.optgroup) b.lineBreak(1);
       n = nextInTree(n, select);
     }
   }
@@ -451,22 +452,14 @@ function isLastRow(row: NodeImpl, styled: boolean): boolean {
   return last === row;
 }
 
-function descendantText(el: NodeImpl): string {
-  let s = "";
-  for (let n = el.first; n !== null; n = nextInTree(n, el)) {
-    if (n.type === TEXT_NODE || n.type === CDATA_SECTION_NODE) s += n.data;
-  }
-  return s;
-}
-
 /** https://html.spec.whatwg.org/#get-the-text-steps */
 export function getInnerText(el: NodeImpl): string {
   // 1. Not being rendered: the element's descendant text content.
-  if (!isBeingRendered(el)) return descendantText(el);
+  if (!isBeingRendered(el)) return descendantTextContent(el);
   // A rendered replaced element has no rendered text of its own.
   if (isReplaced(el)) return "";
   const b = new Builder(hasAuthorStyles(el.doc));
-  if (el.ns === HTML_NS && el.tag === T.select) collectOptions(el, b);
+  if (el.tag === T.select) collectOptions(el, b);
   else for (let c = el.first; c !== null; c = c.next) collect(c, b);
   return b.result();
 }

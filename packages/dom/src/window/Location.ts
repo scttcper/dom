@@ -48,6 +48,13 @@ function inactive(location: Location): boolean {
   return location[$window][$closed];
 }
 
+/** https://html.spec.whatwg.org/#location-object-navigate, for a URL string relative to the document's. */
+function navigate(location: Location, url: string, replace: boolean): void {
+  if (inactive(location)) return;
+  const window = location[$window];
+  window._navigate(parseURL(window, url), replace);
+}
+
 /**
  * https://html.spec.whatwg.org/#dom-location-protocol step 3: basic URL parsing `value + ":"`
  * with scheme start state override fails unless, after removing ASCII tab or newline, the input
@@ -75,8 +82,7 @@ export class Location {
   }
 
   set href(value: string) {
-    if (inactive(this)) return;
-    this[$window]._navigate(parseURL(this[$window], value), false);
+    navigate(this, value, false);
   }
 
   get origin(): string {
@@ -186,14 +192,12 @@ export class Location {
 
   /** https://html.spec.whatwg.org/#dom-location-assign */
   assign(url: string): void {
-    if (inactive(this)) return;
-    this[$window]._navigate(parseURL(this[$window], url), false);
+    navigate(this, url, false);
   }
 
   /** https://html.spec.whatwg.org/#dom-location-replace */
   replace(url: string): void {
-    if (inactive(this)) return;
-    this[$window]._navigate(parseURL(this[$window], url), true);
+    navigate(this, url, true);
   }
 
   /**

@@ -10,13 +10,7 @@
 
 import { hasAsciiWhitespace } from "../ascii.ts";
 import type { NodeImpl } from "../nodes/NodeImpl.ts";
-import {
-  attr,
-  classTokens,
-  removeAttributeByLocalName,
-  setAttributeValue,
-  splitOnAsciiWhitespace,
-} from "../nodes/attributes.ts";
+import { attr, classTokens, setAttributeValue, splitOnAsciiWhitespace } from "../nodes/attributes.ts";
 import { ensureIndexGetters, lazyIndexGetterTable } from "./indexed.ts";
 import { defineCollectionIterator } from "./iterator.ts";
 
@@ -201,11 +195,6 @@ export class DOMTokenList {
 
   toString(): string {
     return this.value;
-  }
-
-  /** @internal Remove the associated attribute entirely (used by some reflecting setters). */
-  _clear(): void {
-    removeAttributeByLocalName(this.#el, this.#attr);
   }
 
   [index: number]: string;

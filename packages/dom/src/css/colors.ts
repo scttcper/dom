@@ -595,7 +595,7 @@ function commaArgs(comps: Comp[]): Comp[][] {
 }
 
 /** A single component that is a <color>, serialized; null otherwise. */
-function colorComponent(c: Comp): string | null {
+export function colorComponent(c: Comp): string | null {
   if (c.type === TK_HASH || c.type === TK_IDENT || c.type === TK_FUNCTION) return normalizeColor(c.text);
   return null;
 }

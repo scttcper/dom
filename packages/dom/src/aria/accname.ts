@@ -11,6 +11,8 @@
 //   https://www.w3.org/TR/svg-aam-1.0/#mapping_additional_nd
 
 import {
+  $styleVersion,
+  $version,
   COMMENT_NODE,
   ELEMENT_NODE,
   F_ARIA_ATTRS,
@@ -23,6 +25,7 @@ import {
   ariaAttr,
   assignedNodes,
   attr,
+  getComputedStyleOverride,
   nextInTree,
   nodeCache,
   tagId,
@@ -32,11 +35,10 @@ import {
 } from "@ctrl/dom/internal";
 import type { Element } from "@ctrl/dom";
 import { isRegExpWhitespace } from "../text-whitespace.ts";
-import { daaGetRole, anyTag, type Flavor } from "./role.ts";
+import { daaGetRole, anyTag, prohibitsNaming, type Flavor } from "./role.ts";
 import { controlValue, inputType, labelsOf, selectedOptions } from "./forms.ts";
 import { queryIdRefs, textContent } from "./tree.ts";
-import { isDisplayInline, isDisplayNone, isVisibilityHidden, pseudoText } from "./style.ts";
-import { $styleVersion, $version, getComputedStyleOverride } from "@ctrl/dom/internal";
+import { isDisplayInline, isDisplayNone, isVisibilityHidden, pseudoText, quotedContent } from "./style.ts";
 
 /** Minimal CSSStyleDeclaration shape read from a user-supplied `getComputedStyle`. */
 export interface StyleLike {
@@ -216,12 +218,7 @@ function withDisplaySpacing(n: NodeImpl, text: string, gcs: GetComputedStyle | n
 /** getTextualContent(getComputedStyle(node, pseudo)) */
 function pseudoContent(ctx: Ctx, n: NodeImpl, pseudo: "::before" | "::after"): string {
   const gcs = ctx.gcs;
-  if (gcs !== null) {
-    const content = gcs(wrapperOf(n), pseudo).getPropertyValue("content");
-    if (/^["'].*["']$/.test(content)) return content.slice(1, -1);
-    return "";
-  }
-  return pseudoText(n, pseudo);
+  return gcs === null ? pseudoText(n, pseudo) : quotedContent(gcs(wrapperOf(n), pseudo).getPropertyValue("content"));
 }
 
 // --- element kinds (dom-accessibility-api checks localName regardless of namespace) -------
@@ -325,11 +322,6 @@ function childText(ctx: Ctx, child: NodeImpl, isEmbeddedInLabel: boolean): strin
 
 function slotAssignedNodes(slot: NodeImpl): NodeImpl[] | null {
   return slot.ns === HTML_NS && slot.tag === T.slot ? assignedNodes(slot, false) : null;
-}
-
-function computeTooltipAttributeValue(ctx: Ctx, n: NodeImpl): string | null {
-  if (n.type !== ELEMENT_NODE) return null;
-  return useAttribute(ctx, n, "title");
 }
 
 /** 2D: native host-language text alternatives (html-aam, svg-aam). */
@@ -570,7 +562,7 @@ function computeTextAlternative(
   }
 
   // 2I: https://w3c.github.io/accname/#step2I
-  const tooltipAttributeValue = computeTooltipAttributeValue(ctx, current);
+  const tooltipAttributeValue = isEl ? useAttribute(ctx, current, "title") : null;
   if (tooltipAttributeValue !== null) {
     consulted.add(current);
     return tooltipAttributeValue;
@@ -610,28 +602,6 @@ export function computeTextAlternativeImpl(
     return asFlatString(computeTextAlternative(ctx, root, false, ctx.compute === COMPUTE_DESCRIPTION, false));
   } finally {
     releaseCtx(ctx);
-  }
-}
-
-/** https://w3c.github.io/aria/#namefromprohibited */
-function prohibitsNaming(role: string | null, flavor: Flavor): boolean {
-  switch (role) {
-    case "caption":
-    case "code":
-    case "deletion":
-    case "emphasis":
-    case "generic":
-    case "insertion":
-    case "paragraph":
-    case "presentation":
-    case "strong":
-    case "subscript":
-    case "superscript":
-      return true;
-    case "none":
-      return flavor === 6;
-    default:
-      return false;
   }
 }
 

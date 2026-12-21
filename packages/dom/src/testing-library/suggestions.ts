@@ -2,10 +2,11 @@
 // https://github.com/testing-library/dom-testing-library/blob/main/src/suggestions.js
 
 import { attr } from "@ctrl/dom/internal";
-import { getDefaultNormalizer } from "./matches.ts";
+import { implicitRole } from "@ctrl/dom/aria/internal";
+import { defaultNormalizer } from "./matches.ts";
 import { getNodeTextImpl } from "./get-node-text.ts";
 import { getConfig } from "./config.ts";
-import { getImplicitAriaRolesImpl, isInaccessibleChecked } from "./role-helpers.ts";
+import { isInaccessibleChecked } from "./role-helpers.ts";
 import { getLabelsImpl, LabelContext } from "./label-helpers.ts";
 import { aria, styleOverride } from "./aria.ts";
 import { getDocument, implOf } from "./helpers.ts";
@@ -38,8 +39,6 @@ export interface Suggestion {
   warning?: string;
   toString(): string;
 }
-
-const normalize = getDefaultNormalizer();
 
 function escapeRegExp(string: string): string {
   return string.replace(/[.*+\-?^${}()|[\]\\]/g, "\\$&"); // $& means the whole matched string
@@ -114,7 +113,7 @@ export function getSuggestedQuery(element: any, variant: Variant = "get", method
   }
 
   //We prefer to suggest something else if the role is generic
-  const role = attr(impl, "role") ?? getImplicitAriaRolesImpl(impl)?.[0];
+  const role = attr(impl, "role") ?? implicitRole(impl);
   if (role !== "generic" && canSuggest("Role", method, role)) {
     return makeSuggestion("Role", element, role, {
       variant,
@@ -134,13 +133,13 @@ export function getSuggestedQuery(element: any, variant: Variant = "get", method
     return makeSuggestion("PlaceholderText", element, placeholderText!, { variant });
   }
 
-  const textContent = normalize(getNodeTextImpl(impl));
+  const textContent = defaultNormalizer(getNodeTextImpl(impl));
   if (canSuggest("Text", method, textContent)) {
     return makeSuggestion("Text", element, textContent, { variant });
   }
 
   if (canSuggest("DisplayValue", method, element.value)) {
-    return makeSuggestion("DisplayValue", element, normalize(element.value), { variant });
+    return makeSuggestion("DisplayValue", element, defaultNormalizer(element.value), { variant });
   }
 
   const alt = attr(impl, "alt");

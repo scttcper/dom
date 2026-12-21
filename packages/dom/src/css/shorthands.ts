@@ -6,7 +6,6 @@
 // https://drafts.csswg.org/cssom/#serialize-a-css-value (shorthand serialization)
 
 import {
-  COMP_SPACE,
   type Comp,
   grammarFor,
   isCSSWideKeyword,
@@ -22,6 +21,7 @@ import {
   formatNumber,
   serializeFamilyList,
   serializeUrl,
+  significant,
 } from "./values.ts";
 import { normalizeColor } from "./colors.ts";
 
@@ -129,33 +129,59 @@ export function shorthandsContaining(longhand: string): string[] | undefined {
   return SHORTHANDS_OF.get(longhand);
 }
 
+/**
+ * Shorthands that declaration blocks keep as one declaration (see the module comment) but that
+ * the cascade expands so computed longhands are right (`outline: solid green` →
+ * `outline-color: rgb(0, 128, 0)`). https://drafts.csswg.org/css-cascade-5/#shorthand
+ */
+const CASCADE_SHORTHANDS: Array<[string, string[]]> = [
+  ["outline", ["outline-color", "outline-style", "outline-width"]],
+  ["gap", ["row-gap", "column-gap"]],
+  ["inset", SIDES],
+  ["list-style", ["list-style-position", "list-style-image", "list-style-type"]],
+  ["flex-flow", ["flex-direction", "flex-wrap"]],
+];
+
+/** Every shorthand the cascade records per longhand (expanded and cascade-only), so it does one lookup per declaration. */
+export const PENDING_LONGHANDS = new Map([...SHORTHANDS, ...CASCADE_SHORTHANDS]);
+
 // --- expansion ----------------------------------------------------------------------------
 
-/** Groups top-level components into space-separated items (commas/slashes are their own items). */
+/** The value's components without whitespace (commas and slashes included); null when it cannot parse. */
 function items(value: string): Comp[] | null {
   const comps = splitComponents(value);
-  if (comps === null) return null;
-  const out: Comp[] = [];
-  for (const c of comps) if (c.type !== COMP_SPACE) out.push(c);
-  return out;
+  return comps === null ? null : significant(comps);
 }
 
-function expandBox(longhands: string[], value: string): string[] | null {
+/** One to `max` values of `longhand`'s grammar. */
+function repeated(value: string, longhand: string, max: number): string[] | null {
   const parts = items(value);
-  if (parts === null || parts.length < 1 || parts.length > 4) return null;
-  const g = grammarFor(longhands[0]);
+  if (parts === null || parts.length < 1 || parts.length > max) return null;
+  const g = grammarFor(longhand);
   const vals: string[] = [];
   for (const p of parts) {
-    if (p.type === TK_COMMA || p.type === TK_DELIM) return null;
     const v = normalizeComponent(p, g);
     if (v === null) return null;
     vals.push(v);
   }
+  return vals;
+}
+
+/** `<'longhand'>{1,4}` for the four sides. */
+function expandBox(value: string, longhand: string): string[] | null {
+  const vals = repeated(value, longhand, 4);
+  if (vals === null) return null;
   const t = vals[0];
   const r = vals[1] ?? t;
   const b = vals[2] ?? t;
   const l = vals[3] ?? r;
   return [t, r, b, l];
+}
+
+/** `<'longhand'>{1,2}`, the second value defaulting to the first. */
+function expandPair(value: string, longhand: string): string[] | null {
+  const vals = repeated(value, longhand, 2);
+  return vals === null ? null : [vals[0], vals[1] ?? vals[0]];
 }
 
 const STYLE_KEYWORDS = new Set([
@@ -260,6 +286,8 @@ function expandFlex(value: string): string[] | null {
 }
 
 const POSITION_KEYWORDS = new Set(["left", "center", "right", "top", "bottom"]);
+const FLEX_DIRECTIONS = new Set(["row", "row-reverse", "column", "column-reverse"]);
+const FLEX_WRAPS = new Set(["nowrap", "wrap", "wrap-reverse"]);
 const REPEAT_KEYWORDS = new Set(["repeat-x", "repeat-y", "repeat", "space", "round", "no-repeat"]);
 const ATTACHMENT_KEYWORDS = new Set(["scroll", "fixed", "local"]);
 const BOX_KEYWORDS = new Set(["border-box", "padding-box", "content-box"]);
@@ -285,7 +313,7 @@ const IMAGE_FUNCTIONS = new Set([
 
 function isPositionComp(p: Comp): boolean {
   if (p.type === TK_IDENT) return POSITION_KEYWORDS.has(p.lower);
-  return normalizeComponent(p, grammarFor("margin-top")) !== null && !(p.type === TK_IDENT);
+  return normalizeComponent(p, grammarFor("margin-top")) !== null;
 }
 
 function positionComp(p: Comp): string {
@@ -421,7 +449,6 @@ function parseBackgroundLayer(parts: Comp[], final: boolean): string[] | null {
 }
 
 const FONT_STYLE = new Set(["italic", "oblique"]);
-const FONT_VARIANT = new Set(["small-caps"]);
 const FONT_WEIGHT = new Set(["bold", "bolder", "lighter"]);
 const FONT_STRETCH = new Set([
   "ultra-condensed",
@@ -465,7 +492,7 @@ function expandFont(value: string): string[] | null {
         style = p.lower;
         continue;
       }
-      if (FONT_VARIANT.has(p.lower) && variant === "") {
+      if (p.lower === "small-caps" && variant === "") {
         variant = p.lower;
         continue;
       }
@@ -605,10 +632,9 @@ function expandFontVariant(value: string): string[] | null {
 }
 
 const expandCache = new Map<string, Map<string, string[] | null>>();
-const expandCascadeCache = new Map<string, Map<string, string[] | null>>();
 
 /**
- * Expands a shorthand value into longhand values aligned with `longhandsOf(name)`. Returns
+ * Expands a shorthand value into longhand values aligned with `PENDING_LONGHANDS.get(name)`. Returns
  * null if invalid. (CSS-wide keywords and var() are handled by the caller.)
  */
 export function expandShorthand(name: string, value: string): string[] | null {
@@ -632,7 +658,7 @@ function expandShorthandUncached(name: string, value: string): string[] | null {
     case "border-width":
     case "border-style":
     case "border-color":
-      return expandBox(SHORTHANDS.get(name)!, value);
+      return expandBox(value, SHORTHANDS.get(name)![0]);
     case "border-top":
     case "border-right":
     case "border-bottom":
@@ -688,71 +714,9 @@ function expandShorthandUncached(name: string, value: string): string[] | null {
       return expandFont(value);
     case "font-variant":
       return expandFontVariant(value);
-    case "overflow": {
-      // https://drafts.csswg.org/css-overflow-3/#propdef-overflow: <'overflow-block'>{1,2}, the
-      // second value defaulting to the first.
-      const parts = items(value);
-      if (parts === null || parts.length < 1 || parts.length > 2) return null;
-      const g = grammarFor("overflow-x");
-      const x = normalizeComponent(parts[0], g);
-      if (x === null) return null;
-      if (parts.length === 1) return [x, x];
-      const y = normalizeComponent(parts[1], g);
-      return y === null ? null : [x, y];
-    }
-  }
-  return null;
-}
-
-// --- cascade-only shorthands ----------------------------------------------------------------
-
-/**
- * Shorthands that declaration blocks keep as one declaration (see the module comment) but that
- * the cascade expands so computed longhands are right (`outline: solid green` →
- * `outline-color: rgb(0, 128, 0)`). https://drafts.csswg.org/css-cascade-5/#shorthand
- */
-const CASCADE_SHORTHANDS = new Map<string, string[]>([
-  ["outline", ["outline-color", "outline-style", "outline-width"]],
-  ["gap", ["row-gap", "column-gap"]],
-  ["inset", ["top", "right", "bottom", "left"]],
-  ["list-style", ["list-style-position", "list-style-image", "list-style-type"]],
-  ["flex-flow", ["flex-direction", "flex-wrap"]],
-]);
-
-/** One map of every shorthand the cascade records per longhand (expanded and cascade-only). */
-export function pendingLonghandsMap(): Map<string, string[]> {
-  return new Map([...SHORTHANDS, ...CASCADE_SHORTHANDS]);
-}
-
-/** Longhands the cascade records for a declaration of `name` (expanded or cascade-only shorthand), else undefined. */
-export function cascadeLonghandsOf(name: string): string[] | undefined {
-  return SHORTHANDS.get(name) ?? CASCADE_SHORTHANDS.get(name);
-}
-
-export function isCascadeOnlyShorthand(name: string): boolean {
-  return CASCADE_SHORTHANDS.has(name);
-}
-
-const FLEX_DIRECTIONS = new Set(["row", "row-reverse", "column", "column-reverse"]);
-const FLEX_WRAPS = new Set(["nowrap", "wrap", "wrap-reverse"]);
-
-/** Expands a cascade-only shorthand into values aligned with `cascadeLonghandsOf(name)`, or null if invalid. */
-export function expandCascadeShorthand(name: string, value: string): string[] | null {
-  let byVal = expandCascadeCache.get(name);
-  if (byVal !== undefined) {
-    const hit = byVal.get(value);
-    if (hit !== undefined) return hit;
-  } else {
-    expandCascadeCache.set(name, (byVal = new Map()));
-  }
-  const result = expandCascadeShorthandUncached(name, value);
-  if (byVal.size >= 256) byVal.clear();
-  byVal.set(value, result);
-  return result;
-}
-
-function expandCascadeShorthandUncached(name: string, value: string): string[] | null {
-  switch (name) {
+    case "overflow":
+      // https://drafts.csswg.org/css-overflow-3/#propdef-overflow: <'overflow-block'>{1,2}
+      return expandPair(value, "overflow-x");
     case "outline": {
       // https://drafts.csswg.org/css-ui-4/#outline: <outline-color> || <outline-line-style> || <outline-line-width>
       // (outline-width has border-top-width's grammar).
@@ -773,22 +737,12 @@ function expandCascadeShorthandUncached(name: string, value: string): string[] |
       }
       return [dir || "row", wrap || "nowrap"];
     }
-    case "gap": {
+    case "gap":
       // https://drafts.csswg.org/css-align-3/#gap-shorthand: <'row-gap'> <'column-gap'>?
-      const parts = items(value);
-      if (parts === null || parts.length < 1 || parts.length > 2) return null;
-      const g = grammarFor("row-gap");
-      const vals: string[] = [];
-      for (const p of parts) {
-        const v = normalizeComponent(p, g);
-        if (v === null) return null;
-        vals.push(v);
-      }
-      return [vals[0], vals[1] ?? vals[0]];
-    }
+      return expandPair(value, "row-gap");
     case "inset":
       // https://drafts.csswg.org/css-position-3/#inset-shorthands: <'top'>{1,4}
-      return expandBox(CASCADE_SHORTHANDS.get("inset")!, value);
+      return expandBox(value, "top");
     case "list-style": {
       // https://drafts.csswg.org/css-lists-3/#list-style-property:
       // <'list-style-position'> || <'list-style-image'> || <'list-style-type'>; `none` sets
@@ -823,21 +777,6 @@ function expandCascadeShorthandUncached(name: string, value: string): string[] |
   return null;
 }
 
-/** Computed-value serialization of a cascade-only shorthand from its computed longhands (Blink's order). */
-export function serializeCascadeShorthand(name: string, v: string[]): string {
-  switch (name) {
-    case "gap":
-      return v[0] === v[1] ? v[0] : v[0] + " " + v[1];
-    case "inset":
-      return serializeBox(v);
-    case "outline":
-    case "list-style":
-    case "flex-flow":
-      return v.join(" ");
-  }
-  return "";
-}
-
 /** Sentinel: a valid value that is stored unexpanded (multi-layer backgrounds). */
 export const MULTI_LAYER: string[] = [];
 
@@ -862,8 +801,8 @@ function serializeSide(w: string, s: string, c: string, computed: boolean): stri
 }
 
 /**
- * Serializes an expanded shorthand from its longhand values (aligned with
- * `longhandsOf(name)`), or returns "" if the longhands cannot be represented.
+ * Serializes a shorthand from its longhand values (aligned with `PENDING_LONGHANDS.get(name)`),
+ * or returns "" if the longhands cannot be represented.
  * `computed` selects computed-style serialization (no omission of initial values).
  */
 export function serializeShorthand(name: string, v: string[], computed: boolean): string {
@@ -881,6 +820,7 @@ export function serializeShorthand(name: string, v: string[], computed: boolean)
     case "border-width":
     case "border-style":
     case "border-color":
+    case "inset":
       return serializeBox(v);
     case "border-top":
     case "border-right":
@@ -895,12 +835,15 @@ export function serializeShorthand(name: string, v: string[], computed: boolean)
       if (v[12] !== "none") return "";
       return serializeSide(v[0], v[4], v[8], computed);
     case "flex":
-      return v[0] + " " + v[1] + " " + v[2];
+    case "background-position":
+    case "outline":
+    case "list-style":
+    case "flex-flow":
+      return v.join(" ");
     case "overflow":
+    case "gap":
       // https://drafts.csswg.org/css-overflow-3/#propdef-overflow: one value when both axes agree.
       return v[0] === v[1] ? v[0] : v[0] + " " + v[1];
-    case "background-position":
-      return v[0] + " " + v[1];
     case "background": {
       if (computed) {
         return `${v[8]} ${v[0]} ${v[7]} ${v[4]} ${v[1]} ${v[2]} / ${v[3]} ${v[5]} ${v[6]}`.replace(/\s+/g, " ");

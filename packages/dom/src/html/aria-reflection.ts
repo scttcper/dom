@@ -12,7 +12,12 @@
 import { Element } from "../nodes/Element.ts";
 import type { NodeImpl } from "../nodes/NodeImpl.ts";
 import type { AttrRecord } from "../nodes/NodeImpl.ts";
-import { removeAttribute, setAttribute, splitOnAsciiWhitespace } from "../nodes/attributes.ts";
+import {
+  findAttributeByLocalNameRaw,
+  removeAttribute,
+  setAttribute,
+  splitOnAsciiWhitespace,
+} from "../nodes/attributes.ts";
 import { $impl } from "../keys.ts";
 import { elementByIdInTree } from "./forms/form-associated.ts";
 import { defineAccessor, nullableStr } from "./reflect.ts";
@@ -67,23 +72,13 @@ const explicitRefs = new WeakMap<NodeImpl, Map<string, ExplicitRefs>>();
 /** element impl → content attribute name → cached FrozenArray for the content-attribute path. */
 const cachedArrays = new WeakMap<NodeImpl, Map<string, WeakRef<readonly Element[]>>>();
 
-function findRecord(el: NodeImpl, localName: string): AttrRecord | null {
-  const attrs = el.attrs;
-  if (attrs === null) return null;
-  for (let i = 0; i < attrs.length; i++) {
-    const a = attrs[i];
-    if (a.localName === localName && (a.rare === null || a.rare.ns === null)) return a;
-  }
-  return null;
-}
-
 /** The live explicit references for `localName`, or null (dropping stale ones). */
 function liveExplicit(el: NodeImpl, localName: string): ExplicitRefs | null {
   const map = explicitRefs.get(el);
   if (map === undefined) return null;
   const refs = map.get(localName);
   if (refs === undefined) return null;
-  if (findRecord(el, localName) === refs.record && refs.record.value === "") return refs;
+  if (findAttributeByLocalNameRaw(el, localName) === refs.record && refs.record.value === "") return refs;
   map.delete(localName);
   return null;
 }
@@ -93,7 +88,7 @@ function setExplicit(el: NodeImpl, localName: string, elements: WeakRef<NodeImpl
   setAttribute(el, localName, "");
   let map = explicitRefs.get(el);
   if (map === undefined) explicitRefs.set(el, (map = new Map()));
-  map.set(localName, { record: findRecord(el, localName)!, elements, cached: null });
+  map.set(localName, { record: findAttributeByLocalNameRaw(el, localName)!, elements, cached: null });
 }
 
 function clearExplicit(el: NodeImpl, localName: string): void {
@@ -126,7 +121,7 @@ export function attrAssociatedElement(el: NodeImpl, localName: string): NodeImpl
     return target !== null && isValidReference(el, target) ? target : null;
   }
   // 2. Otherwise, the first element in el's tree with the content attribute's value as ID.
-  const value = findRecord(el, localName)?.value;
+  const value = findAttributeByLocalNameRaw(el, localName)?.value;
   return value === undefined ? null : elementByIdInTree(el, value);
 }
 
@@ -146,7 +141,7 @@ export function attrAssociatedElements(el: NodeImpl, localName: string): NodeImp
     return out;
   }
   // 3. Otherwise split the content attribute on ASCII whitespace and resolve each ID.
-  const value = findRecord(el, localName)?.value;
+  const value = findAttributeByLocalNameRaw(el, localName)?.value;
   if (value === undefined) return null;
   for (const id of splitOnAsciiWhitespace(value)) {
     const target = elementByIdInTree(el, id);
@@ -155,13 +150,9 @@ export function attrAssociatedElements(el: NodeImpl, localName: string): NodeImp
   return out;
 }
 
-// TODO(aria): accname/relations read aria-labelledby/-describedby/-owns/... attributes only;
-// when hasExplicitAttrElements(el, name) is true they should use attrAssociatedElements(el, name)
-// (exported from @ctrl/dom/internal) so WPT html/dom/aria-element-reflection-labelledby.html passes.
-/** Whether `el` has explicitly set (and still current) element references for `localName`. */
-export function hasExplicitAttrElements(el: NodeImpl, localName: string): boolean {
-  return liveExplicit(el, localName) !== null;
-}
+// TODO(aria): accname/relations read aria-labelledby/-describedby/-owns/... attributes only; for an
+// element with explicitly set references they should use attrAssociatedElements(el, name), so WPT
+// html/dom/aria-element-reflection-labelledby.html passes.
 
 function sameContents(a: readonly Element[], b: NodeImpl[]): boolean {
   if (a.length !== b.length) return false;
@@ -169,7 +160,8 @@ function sameContents(a: readonly Element[], b: NodeImpl[]): boolean {
   return true;
 }
 
-function toElement(v: unknown, prop: string, iface = "Element"): NodeImpl {
+/** WebIDL conversion of a value assigned to `prop` to `Element`. */
+export function toElement(v: unknown, prop: string, iface = "Element"): NodeImpl {
   if (!(v instanceof Element))
     throw new TypeError(`Failed to set the '${prop}' property on '${iface}': Failed to convert value to 'Element'.`);
   return v[$impl];
@@ -197,11 +189,10 @@ export function reflectElement(C: { prototype: object; name?: string }, idl: str
 }
 
 for (const [idl, content, many] of ARIA_ELEMENT_REFS) {
-  if (!many) reflectElement(Element, idl, content);
-}
-
-for (const [idl, content, many] of ARIA_ELEMENT_REFS) {
-  if (!many) continue;
+  if (!many) {
+    reflectElement(Element, idl, content);
+    continue;
+  }
   defineAccessor(
     Element,
     idl,

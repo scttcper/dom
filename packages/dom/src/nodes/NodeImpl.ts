@@ -3,6 +3,11 @@ import type { Document } from "./Document.ts";
 import type { Node } from "./Node.ts";
 import { ELEMENT_NODE, HTML_NS, MATHML_NS, SVG_NS } from "./constants.ts";
 
+/** The qualified name of an element or attribute. */
+export function qualifiedName(prefix: string | null, localName: string): string {
+  return prefix === null ? localName : prefix + ":" + localName;
+}
+
 /** The rarely present parts of an attribute: a namespace/prefix, or a materialized `Attr` node. */
 export class AttrRare {
   /** Qualified name (`prefix:localName` or `localName`). */
@@ -42,10 +47,7 @@ export class AttrRecord {
   constructor(localName: string, value: string, ns: string | null, prefix: string | null) {
     this.localName = localName;
     this.value = value;
-    this.rare =
-      ns === null && prefix === null
-        ? null
-        : new AttrRare(prefix === null ? localName : prefix + ":" + localName, ns, prefix);
+    this.rare = ns === null && prefix === null ? null : new AttrRare(qualifiedName(prefix, localName), ns, prefix);
   }
 
   /** Qualified name (`prefix:localName` or `localName`). */

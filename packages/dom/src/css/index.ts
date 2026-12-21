@@ -80,37 +80,30 @@ installElementView(ElementClass);
 installHTMLElementView(HTMLElementClass);
 
 /** https://drafts.csswg.org/cssom-view/#dom-document-scrollingelement */
-if (!Object.hasOwn(Document.prototype, "scrollingElement")) {
-  Object.defineProperty(Document.prototype, "scrollingElement", {
-    get(this: Document) {
-      return this.compatMode === "BackCompat" ? this.body : this.documentElement;
+Object.defineProperty(Document.prototype, "scrollingElement", {
+  get(this: Document) {
+    return this.compatMode === "BackCompat" ? this.body : this.documentElement;
+  },
+  enumerable: true,
+  configurable: true,
+});
+
+for (const C of [Document, ShadowRoot]) {
+  Object.defineProperty(C.prototype, "styleSheets", {
+    get(this: Document | ShadowRoot) {
+      return styleSheetsOf(this[$impl]);
     },
     enumerable: true,
     configurable: true,
   });
-}
-
-for (const C of [Document, ShadowRoot]) {
-  const proto = C.prototype as object;
-  if (!Object.hasOwn(proto, "styleSheets")) {
-    Object.defineProperty(proto, "styleSheets", {
-      get(this: { [$impl]: import("../nodes/NodeImpl.ts").NodeImpl }) {
-        return styleSheetsOf(this[$impl]);
-      },
-      enumerable: true,
-      configurable: true,
-    });
-  }
-  if (!Object.hasOwn(proto, "adoptedStyleSheets")) {
-    Object.defineProperty(proto, "adoptedStyleSheets", {
-      get(this: { [$impl]: import("../nodes/NodeImpl.ts").NodeImpl }) {
-        return adoptedStyleSheetsOf(this[$impl]);
-      },
-      set(this: { [$impl]: import("../nodes/NodeImpl.ts").NodeImpl }, value: unknown) {
-        setAdoptedStyleSheets(this[$impl], value);
-      },
-      enumerable: true,
-      configurable: true,
-    });
-  }
+  Object.defineProperty(C.prototype, "adoptedStyleSheets", {
+    get(this: Document | ShadowRoot) {
+      return adoptedStyleSheetsOf(this[$impl]);
+    },
+    set(this: Document | ShadowRoot, value: unknown) {
+      setAdoptedStyleSheets(this[$impl], value);
+    },
+    enumerable: true,
+    configurable: true,
+  });
 }

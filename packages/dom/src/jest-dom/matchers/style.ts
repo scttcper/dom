@@ -5,7 +5,6 @@
 import {
   $impl,
   ELEMENT_NODE,
-  F_CONNECTED,
   F_HTML,
   T,
   asciiLowercase,
@@ -19,6 +18,8 @@ import {
 import { sameColor } from "../color.ts";
 import {
   checkHtmlElement,
+  isInDocument,
+  matcherHint,
   parseCSS,
   picoRed,
   type DOMNode,
@@ -33,17 +34,14 @@ import {
 // ancestor, ~2 µs for an input six levels deep, a third of it in a <form>'s named-property Proxy.
 // A replaced getComputedStyle (a test's mock) is read through, as upstream does.
 
-/** `el.nodeName === upper` for an element (https://dom.spec.whatwg.org/#element-html-uppercased-qualified-name). */
-function nodeNameIs(el: NodeImpl, lower: string, upper: string): boolean {
-  if (el.prefix !== null) return false;
-  return (el.flags & F_HTML) !== 0 ? asciiLowercase(el.name) === lower : el.name === upper;
-}
-
-/** `nodeNameIs` by tag id where the element has one (an HTML element with a known, unprefixed name). */
+/**
+ * `el.nodeName === upper` for an element (https://dom.spec.whatwg.org/#element-html-uppercased-qualified-name),
+ * by tag id for a known HTML element.
+ */
 function nodeIs(el: NodeImpl, tag: number, lower: string, upper: string): boolean {
-  return (el.flags & F_HTML) !== 0 && el.prefix === null && el.tag !== 0
-    ? el.tag === tag
-    : nodeNameIs(el, lower, upper);
+  if (el.prefix !== null) return false;
+  if ((el.flags & F_HTML) === 0) return el.name === upper;
+  return el.tag !== 0 ? el.tag === tag : asciiLowercase(el.name) === lower;
 }
 
 function isElementVisibleImpl(element: NodeImpl): boolean {
@@ -75,16 +73,8 @@ function isStyleVisible(element: DOMNode): boolean {
 }
 
 function isAttributeVisible(element: DOMNode, previousElement: DOMNode | undefined): boolean {
-  let detailsVisibility: boolean;
-
-  if (previousElement) {
-    detailsVisibility =
-      element.nodeName === "DETAILS" && previousElement.nodeName !== "SUMMARY" ? element.hasAttribute("open") : true;
-  } else {
-    detailsVisibility = element.nodeName === "DETAILS" ? element.hasAttribute("open") : true;
-  }
-
-  return !element.hasAttribute("hidden") && detailsVisibility;
+  if (element.hasAttribute("hidden")) return false;
+  return element.nodeName !== "DETAILS" || previousElement?.nodeName === "SUMMARY" || element.hasAttribute("open");
 }
 
 function isElementVisible(element: DOMNode, previousElement?: DOMNode): boolean {
@@ -97,13 +87,10 @@ function isElementVisible(element: DOMNode, previousElement?: DOMNode): boolean 
 
 export function toBeVisible(this: MatcherContext, element: DOMNode): MatcherResult {
   checkHtmlElement(element, toBeVisible, this);
-  const impl = (element as { [$impl]?: NodeImpl })[$impl];
-  const isInDocument =
-    impl !== undefined
-      ? (impl.flags & F_CONNECTED) !== 0
-      : element.ownerDocument === element.getRootNode({ composed: true });
+  const impl: NodeImpl | undefined = element[$impl];
+  const connected = isInDocument(element);
   const isVisible =
-    isInDocument &&
+    connected &&
     (impl !== undefined && getComputedStyleOverride(impl) === null
       ? isElementVisibleImpl(impl)
       : isElementVisible(element));
@@ -112,9 +99,9 @@ export function toBeVisible(this: MatcherContext, element: DOMNode): MatcherResu
     message: () => {
       const is = isVisible ? "is" : "is not";
       return [
-        this.utils.matcherHint(`${this.isNot ? ".not" : ""}.toBeVisible`, "element", ""),
+        matcherHint(this, "toBeVisible", ""),
         "",
-        `Received element ${is} visible${isInDocument ? "" : " (element is not in the document)"}:`,
+        `Received element ${is} visible${connected ? "" : " (element is not in the document)"}:`,
         `  ${this.utils.printReceived(element.cloneNode(false))}`,
       ].join("\n");
     },
@@ -130,12 +117,11 @@ interface NormalizedStyleEntry {
 }
 
 // Ours: pre-normalized expectations for @ctrl/dom elements (kept separate from foreign jsdom
-// documents whose CSSStyleDeclaration may serialize colors differently). Keyed by exact CSS
-// string (skipping the CSS-text parse + createElement('div')) or serialized object key (skipping
-// createElement('div') + shallow copy + Object.keys + idlToCssProp). Only plain string/number
-// values are cached so setters/coercions on exotic values still run.
-const normalizedByString = new Map<string, NormalizedStyleEntry[]>();
-const normalizedByKey = new Map<string, NormalizedStyleEntry[]>();
+// documents whose CSSStyleDeclaration may serialize colors differently). Keyed by the CSS string
+// (skipping the CSS-text parse + createElement('div')) or by normalizedKey(), whose NULs no CSS text
+// has (skipping createElement('div') + shallow copy + Object.keys + idlToCssProp). Only plain
+// string/number values are cached so setters/coercions on exotic values still run.
+const normalized = new Map<string, NormalizedStyleEntry[]>();
 
 function normalizeToEntries(document: DOMNode, css: Record<string, unknown>): NormalizedStyleEntry[] {
   const keys = Object.keys(css);
@@ -156,48 +142,26 @@ function entriesToRecord(entries: NormalizedStyleEntry[]): Record<string, string
   return out;
 }
 
+// Upstream: `typeof css === 'object' ? css : parseCSS(css, ...)`. A number, undefined or a
+// function is parsed as CSS text (a syntax error), not read as a style object.
+function parseExpected(css: unknown, context: MatcherContext): Record<string, unknown> {
+  return typeof css === "object" ? (css as Record<string, unknown>) : parseCSS(css, toHaveStyle, context);
+}
+
 function getNormalizedEntries(
   document: DOMNode,
   css: string | Record<string, unknown>,
-  matcherFn: typeof toHaveStyle,
   context: MatcherContext,
 ): NormalizedStyleEntry[] {
-  if (typeof css === "string") {
-    const hit = normalizedByString.get(css);
-    if (hit !== undefined) return hit;
-    const parsed = parseCSS(css, matcherFn, context);
-    const entries = normalizeToEntries(document, parsed);
-    if (normalizedByString.size >= 512) normalizedByString.clear();
-    normalizedByString.set(css, entries);
-    return entries;
-  }
-  // Upstream: `typeof css === 'object' ? css : parseCSS(css, ...)`. A number, undefined or a
-  // function is parsed as CSS text (a syntax error), not read as a style object.
-  if (typeof css !== "object") return normalizeToEntries(document, parseCSS(css, matcherFn, context));
-  const key = normalizedKey(css);
-  if (key !== null) {
-    const hit = normalizedByKey.get(key);
-    if (hit !== undefined) return hit;
-  }
-  const entries = normalizeToEntries(document, css);
-  if (key !== null) {
-    if (normalizedByKey.size >= 512) normalizedByKey.clear();
-    normalizedByKey.set(key, entries);
+  const key = typeof css === "string" ? css : typeof css === "object" ? normalizedKey(css) : null;
+  if (key === null) return normalizeToEntries(document, parseExpected(css, context));
+  let entries = normalized.get(key);
+  if (entries === undefined) {
+    entries = normalizeToEntries(document, parseExpected(css, context));
+    if (normalized.size >= 1024) normalized.clear();
+    normalized.set(key, entries);
   }
   return entries;
-}
-
-function getStyleDeclaration(document: DOMNode, css: Record<string, unknown>): Record<string, string> {
-  const styles: Record<string, string> = {};
-
-  // The next block is necessary to normalize colors
-  const copy = document.createElement("div");
-  for (const property of Object.keys(css)) {
-    copy.style[property] = css[property];
-    styles[property] = copy.style[property];
-  }
-
-  return styles;
 }
 
 function normalizedKey(css: Record<string, unknown>): string | null {
@@ -219,10 +183,9 @@ function valueMatches(received: unknown, value: string): boolean {
   return received === value || sameColor(value, received);
 }
 
-function isSubset(styles: Record<string, string>, computedStyle: DOMNode): boolean {
-  const entries = Object.entries(styles);
+function isSubset(entries: NormalizedStyleEntry[], computedStyle: DOMNode): boolean {
   if (entries.length === 0) return false;
-  for (const [prop, value] of entries) {
+  for (const { prop, value } of entries) {
     const isCustomProperty = prop.startsWith("--");
     if (valueMatches(computedStyle[prop], value) || valueMatches(computedStyle.getPropertyValue(prop), value)) continue;
     if (!isCustomProperty) {
@@ -302,34 +265,30 @@ export function toHaveStyle(
   css: string | Record<string, unknown>,
 ): MatcherResult {
   checkHtmlElement(htmlElement, toHaveStyle, this);
-  const impl = (htmlElement as { [$impl]?: NodeImpl })[$impl];
+  const document = htmlElement.ownerDocument;
+  const impl: NodeImpl | undefined = htmlElement[$impl];
+  let entries: NormalizedStyleEntry[];
+  // Our fast path only needs a CSSStyleDeclaration for the message.
+  let received: DOMNode;
+  let pass: boolean;
   if (impl !== undefined && getComputedStyleOverride(impl) === null) {
-    const entries = getNormalizedEntries(htmlElement.ownerDocument, css, toHaveStyle, this);
-    const pass = isSubsetImpl(entries, impl);
-    return {
-      pass,
-      message: () => {
-        const received = htmlElement.ownerDocument.defaultView.getComputedStyle(htmlElement);
-        const matcher = `${this.isNot ? ".not" : ""}.toHaveStyle`;
-        return [
-          this.utils.matcherHint(matcher, "element", ""),
-          expectedDiff(this.utils.diff, entriesToRecord(entries), received),
-        ].join("\n\n");
-      },
-    };
+    entries = getNormalizedEntries(document, css, this);
+    pass = isSubsetImpl(entries, impl);
+  } else {
+    entries = normalizeToEntries(document, parseExpected(css, this));
+    const { getComputedStyle } = document.defaultView;
+    received = getComputedStyle(htmlElement);
+    pass = isSubset(entries, received);
   }
-  const parsedCSS = typeof css === "object" ? css : parseCSS(css, toHaveStyle, this);
-  const expected = getStyleDeclaration(htmlElement.ownerDocument, parsedCSS);
-  const { getComputedStyle } = htmlElement.ownerDocument.defaultView;
-  const received = getComputedStyle(htmlElement);
 
   return {
-    pass: isSubset(expected, received),
+    pass,
     message: () => {
-      const matcher = `${this.isNot ? ".not" : ""}.toHaveStyle`;
-      return [this.utils.matcherHint(matcher, "element", ""), expectedDiff(this.utils.diff, expected, received)].join(
-        "\n\n",
-      );
+      received ??= document.defaultView.getComputedStyle(htmlElement);
+      return [
+        matcherHint(this, "toHaveStyle", ""),
+        expectedDiff(this.utils.diff, entriesToRecord(entries), received),
+      ].join("\n\n");
     },
   };
 }

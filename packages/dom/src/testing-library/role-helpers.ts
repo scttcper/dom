@@ -22,6 +22,7 @@ import {
   computeAriaValueNow,
   computeAriaValueText,
   computeHeadingLevel as computeHeadingLevelImpl,
+  getImplicitRoles,
   isInaccessibleImpl,
 } from "@ctrl/dom/aria/internal";
 import { aria, styleOverride } from "./aria.ts";
@@ -60,14 +61,8 @@ export function isInaccessible(
   return ariaIsInaccessible(element, isSubtreeInaccessible === undefined ? undefined : { isSubtreeInaccessible });
 }
 
-/** Explicit role token or implicit role, as `getRoles` groups them ("" for `role=""`). */
-export function getImplicitAriaRolesImpl(el: NodeImpl): string[] {
-  const role = aria.implicitRole(el);
-  return role === null ? [] : [role];
-}
-
 export function getImplicitAriaRoles(currentNode: any): string[] {
-  return getImplicitAriaRolesImpl(implOf(currentNode));
+  return getImplicitRoles(implOf(currentNode));
 }
 
 export function getRoles(container: any, { hidden = false }: { hidden?: boolean } = {}): Record<string, any[]> {

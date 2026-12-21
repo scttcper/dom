@@ -27,25 +27,15 @@ import {
 } from "./form-associated.ts";
 import {
   I_CHECKBOX,
-  I_DATE,
-  I_DATETIME_LOCAL,
-  I_EMAIL,
   I_FILE,
   I_HIDDEN,
   I_IMAGE,
-  I_MONTH,
   I_NUMBER,
   I_PASSWORD,
   I_RADIO,
   I_RESET,
-  I_SEARCH,
   I_SUBMIT,
-  I_TEL,
   I_TEXT,
-  I_TIME,
-  I_URL,
-  I_WEEK,
-  I_BUTTON,
   inputType,
 } from "./input-type.ts";
 import { isInvalidCandidate } from "./validation.ts";
@@ -163,7 +153,7 @@ export function submitForm(form: NodeImpl, submitter: NodeImpl, fromSubmit: bool
       // 5.3: set the user validity of every submittable element whose form owner is form
       // (https://html.spec.whatwg.org/#user-validity, forms/user-validity.ts).
       const controls = f._controls();
-      for (let i = 0; i < controls.length; i++) if (isSubmittable(controls[i])) setUserValidity(controls[i], true);
+      for (let i = 0; i < controls.length; i++) if (isSubmittable(controls[i])) setUserValidity(controls[i]);
       // 5.4: interactively validate constraints unless the submitter's no-validate state is true.
       const noValidate =
         submitter !== form && attr(submitter, "formnovalidate") !== null ? true : attr(form, "novalidate") !== null;
@@ -220,24 +210,9 @@ export function resetForm(form: NodeImpl): void {
   }
 }
 
-/** Input types whose fields block implicit submission: https://html.spec.whatwg.org/#field-that-blocks-implicit-submission */
+/** https://html.spec.whatwg.org/#field-that-blocks-implicit-submission (the type ids from I_TEXT to I_NUMBER) */
 function blocksImplicitSubmission(type: number): boolean {
-  switch (type) {
-    case I_TEXT:
-    case I_SEARCH:
-    case I_URL:
-    case I_TEL:
-    case I_EMAIL:
-    case I_PASSWORD:
-    case I_DATE:
-    case I_MONTH:
-    case I_WEEK:
-    case I_TIME:
-    case I_DATETIME_LOCAL:
-    case I_NUMBER:
-      return true;
-  }
-  return false;
+  return type >= I_TEXT && type <= I_NUMBER;
 }
 
 /**
@@ -328,9 +303,8 @@ export function constructEntryList(
       if (hasDatalistAncestor(field) || isActuallyDisabled(field)) continue;
       const tag = field.tag;
       const type = tag === T.input ? inputType(field) : -1;
-      const isButton =
-        tag === T.button || type === I_SUBMIT || type === I_RESET || type === I_BUTTON || type === I_IMAGE;
-      if (isButton && field !== submitter) continue;
+      // I_SUBMIT to I_BUTTON, the last type ids, are the button types.
+      if ((tag === T.button || type >= I_SUBMIT) && field !== submitter) continue;
       const w = field.node as unknown as InputLike;
       if ((type === I_CHECKBOX || type === I_RADIO) && !w.checked) continue;
       // Step 5.2: image buttons append name.x / name.y with the submitter's selected coordinate.
@@ -376,19 +350,7 @@ export function constructEntryList(
         entries.push([name, w.value]);
       }
       // Step 5.12: dirname.
-      if (
-        tag === T.textarea ||
-        (tag === T.input &&
-          (type === I_TEXT ||
-            type === I_SEARCH ||
-            type === I_HIDDEN ||
-            type === I_SUBMIT ||
-            type === I_RESET ||
-            type === I_TEL ||
-            type === I_URL ||
-            type === I_EMAIL ||
-            type === I_PASSWORD))
-      ) {
+      if (tag === T.textarea || (type >= I_HIDDEN && type <= I_PASSWORD) || type === I_SUBMIT || type === I_RESET) {
         const dirname = attr(field, "dirname");
         if (dirname !== null && dirname !== "") entries.push([dirname, "ltr"]);
       }

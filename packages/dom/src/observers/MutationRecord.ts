@@ -1,7 +1,7 @@
 // https://dom.spec.whatwg.org/#interface-mutationrecord
 //
-// OWNER: dom-core. Materialize addedNodes and removedNodes on first read. Most tree
-// mutations need only one node reference. Fragment and batch mutations supply a snapshot.
+// Materialize addedNodes and removedNodes on first read. Most tree mutations need only one node
+// reference. Fragment and batch mutations supply a snapshot.
 
 import { NodeList } from "../collections/NodeList.ts";
 import type { Node } from "../nodes/Node.ts";

@@ -60,8 +60,7 @@ export class CustomEvent<T = unknown> extends Event {
   constructor(type: string, eventInitDict?: CustomEventInit<T> | null) {
     requireArgs(arguments.length, 1, new.target);
     super(type, eventInitDict);
-    const detail = eventInitDict?.detail;
-    this.#detail = detail === undefined ? null : detail;
+    this.#detail = eventInitDict?.detail ?? null;
   }
 
   get detail(): T | null {
@@ -181,8 +180,7 @@ export class MessageEvent extends Event {
     requireArgs(arguments.length, 1, new.target);
     super(type, eventInitDict);
     const d = eventInitDict;
-    const data = get(d, "data");
-    this.#data = data === undefined ? null : data;
+    this.#data = get(d, "data") ?? null;
     this.#origin = str(d, "origin");
     this.#lastEventId = str(d, "lastEventId");
     this.#source = get(d, "source") ?? null;
@@ -343,8 +341,7 @@ export class PopStateEvent extends Event {
   constructor(type: string, eventInitDict?: PopStateEventInit | null) {
     requireArgs(arguments.length, 1, new.target);
     super(type, eventInitDict);
-    const state = get(eventInitDict, "state");
-    this.#state = state === undefined ? null : state;
+    this.#state = get(eventInitDict, "state") ?? null;
     this.#hasUAVisualTransition = !!get(eventInitDict, "hasUAVisualTransition");
   }
 

@@ -112,6 +112,8 @@ export const OP_DASH = 3; // |=
 export const OP_PREFIX = 4; // ^=
 export const OP_SUFFIX = 5; // $=
 export const OP_SUBSTRING = 6; // *=
+/** Attribute matcher tokens by OP_*. */
+export const ATTR_OPERATORS = ["", "=", "~=", "|=", "^=", "$=", "*="];
 
 /** Attribute case flag. */
 export const CASE_DEFAULT = 0;
@@ -414,11 +416,6 @@ const FUNCTIONAL_PSEUDO_CLASSES = new Map<string, number>([
   ["heading", P_HEADING],
 ]);
 
-/** Functional pseudo-class name (lowercased) → id, or P_UNKNOWN. */
-export function functionalPseudoClassId(name: string): number {
-  return FUNCTIONAL_PSEUDO_CLASSES.get(name) ?? P_UNKNOWN;
-}
-
 /** Tree-structural pseudo-classes (not allowed after ::part()). */
 function isStructural(p: number): boolean {
   return (
@@ -451,9 +448,9 @@ const FUNCTIONAL_PSEUDO_ELEMENTS = new Map([
   ["view-transition-old", PE_FUNCTION], ["view-transition-new", PE_FUNCTION],
 ]);
 
-/** Functional pseudo-element name (lowercased) → PE_* id, or 0 when unknown. */
-function isKnownFunctionalPseudoElement(name: string): number {
-  return FUNCTIONAL_PSEUDO_ELEMENTS.get(name) ?? 0;
+/** `E` or `*` */
+function isTypeName(t: Token): boolean {
+  return t.type === TK_IDENT || (t.type === TK_DELIM && t.value === "*");
 }
 
 function isLegacyPseudoElement(name: string): boolean {
@@ -585,11 +582,6 @@ export class SelectorParser {
     return this.toks[this.i].type;
   }
 
-  isDelim(ch: string): boolean {
-    const t = this.toks[this.i];
-    return t.type === TK_DELIM && t.value === ch;
-  }
-
   isDelimAt(i: number, ch: string): boolean {
     const t = this.toks[i];
     return t.type === TK_DELIM && t.value === ch;
@@ -597,6 +589,14 @@ export class SelectorParser {
 
   skipWs(): void {
     while (this.toks[this.i].type === TK_WHITESPACE) this.i++;
+  }
+
+  /** Skip whitespace and a comma after it; returns whether there was one. */
+  acceptComma(): boolean {
+    this.skipWs();
+    if (this.peekType() !== TK_COMMA) return false;
+    this.i++;
+    return true;
   }
 
   /** Accept a closing token, or EOF (blocks are implicitly closed at EOF per css-syntax). */
@@ -625,18 +625,12 @@ export class SelectorParser {
   /** Comma-separated complex (or relative) selectors; stops before `)` or EOF. Unforgiving. */
   parseComplexList(ctx: number, relative: boolean): SelectorList | null {
     const list = this.list();
-    while (true) {
+    do {
       this.skipWs();
       const c = this.parseComplex(ctx, relative);
       if (c === null) return null;
       list.items.push(c);
-      this.skipWs();
-      if (this.peekType() === TK_COMMA) {
-        this.i++;
-        continue;
-      }
-      break;
-    }
+    } while (this.acceptComma());
     return list;
   }
 
@@ -646,7 +640,7 @@ export class SelectorParser {
    */
   parseForgivingList(ctx: number): SelectorList {
     const list = this.list();
-    while (true) {
+    do {
       this.skipWs();
       const t = this.peekType();
       if (t === TK_RPAREN || t === TK_EOF) {
@@ -678,12 +672,7 @@ export class SelectorParser {
         bad.text = trimAscii(this.src.slice(this.toks[start].start, this.peek().start));
         list.items.push(bad);
       }
-      if (this.peekType() === TK_COMMA) {
-        this.i++;
-        continue;
-      }
-      break;
-    }
+    } while (this.acceptComma());
     return list;
   }
 
@@ -705,30 +694,16 @@ export class SelectorParser {
 
   /** Reads a combinator at the current position (after optional whitespace); C_NONE if none. Returns C_DESCENDANT for bare whitespace. */
   parseCombinator(): number {
-    let sawWs = false;
-    while (this.peekType() === TK_WHITESPACE) {
-      this.i++;
-      sawWs = true;
-    }
-    const t = this.peek();
-    if (t.type === TK_DELIM) {
-      if (t.value === ">") {
-        this.i++;
-        this.skipWs();
-        return C_CHILD;
-      }
-      if (t.value === "+") {
-        this.i++;
-        this.skipWs();
-        return C_NEXT_SIBLING;
-      }
-      if (t.value === "~") {
-        this.i++;
-        this.skipWs();
-        return C_SUBSEQUENT_SIBLING;
-      }
-    }
-    return sawWs ? C_DESCENDANT : C_NONE;
+    const sawWs = this.peekType() === TK_WHITESPACE;
+    this.skipWs();
+    let combinator = C_NONE;
+    if (this.isDelimAt(this.i, ">")) combinator = C_CHILD;
+    else if (this.isDelimAt(this.i, "+")) combinator = C_NEXT_SIBLING;
+    else if (this.isDelimAt(this.i, "~")) combinator = C_SUBSEQUENT_SIBLING;
+    if (combinator === C_NONE) return sawWs ? C_DESCENDANT : C_NONE;
+    this.i++;
+    this.skipWs();
+    return combinator;
   }
 
   /** https://drafts.csswg.org/selectors-4/#typedef-complex-selector (and relative-selector). */
@@ -770,51 +745,31 @@ export class SelectorParser {
     return cx;
   }
 
-  /** <ns-prefix>? (ident | '*'): returns false if no type selector is present. */
-  parseTypeSelector(compound: Compound): boolean {
+  /** <ns-prefix>? (ident | '*'), if there is one. */
+  parseTypeSelector(compound: Compound): void {
     const t = this.peek();
     let nsKind = NS_UNSPECIFIED;
     let prefix = "";
-    if (t.type === TK_DELIM && t.value === "|") {
-      // `|E` / `|*`
-      const n = this.toks[this.i + 1];
-      if (n.type === TK_IDENT || (n.type === TK_DELIM && n.value === "*")) {
-        nsKind = NS_NONE;
-        this.i++;
+    if (this.isDelimAt(this.i, "|")) {
+      if (!isTypeName(this.toks[this.i + 1])) return;
+      nsKind = NS_NONE;
+      this.i++;
+    } else if (isTypeName(t) && this.isDelimAt(this.i + 1, "|") && isTypeName(this.toks[this.i + 2])) {
+      if (t.type === TK_IDENT) {
+        nsKind = NS_PREFIX;
+        prefix = t.value;
       } else {
-        return false;
+        nsKind = NS_ANY;
       }
-    } else if ((t.type === TK_IDENT || (t.type === TK_DELIM && t.value === "*")) && this.isDelimAt(this.i + 1, "|")) {
-      const n = this.toks[this.i + 2];
-      if (n.type === TK_IDENT || (n.type === TK_DELIM && n.value === "*")) {
-        if (t.type === TK_IDENT) {
-          nsKind = NS_PREFIX;
-          prefix = t.value;
-        } else {
-          nsKind = NS_ANY;
-        }
-        this.i += 2;
-      }
+      this.i += 2;
     }
-    const nt = this.peek();
-    if (nt.type === TK_IDENT) {
-      const s = this.simple(S_TYPE, nt.value);
-      s.nsKind = nsKind;
-      s.nsPrefix = prefix;
-      compound.simples.push(s);
-      this.i++;
-      return true;
-    }
-    if (nt.type === TK_DELIM && nt.value === "*") {
-      const s = this.simple(S_UNIVERSAL, "*");
-      s.nsKind = nsKind;
-      s.nsPrefix = prefix;
-      compound.simples.push(s);
-      this.i++;
-      return true;
-    }
-    if (nsKind !== NS_UNSPECIFIED) this.fail("expected a type selector after namespace prefix");
-    return false;
+    const name = this.peek();
+    if (!isTypeName(name)) return;
+    const s = this.simple(name.type === TK_IDENT ? S_TYPE : S_UNIVERSAL, name.value);
+    s.nsKind = nsKind;
+    s.nsPrefix = prefix;
+    compound.simples.push(s);
+    this.i++;
   }
 
   /** https://drafts.csswg.org/selectors-4/#typedef-compound-selector */
@@ -822,7 +777,6 @@ export class SelectorParser {
     const compound = this.compound();
     const onlyPseudo = (ctx & AFTER_PSEUDO_ELEMENT) !== 0;
     if (!onlyPseudo) this.parseTypeSelector(compound);
-    if (this.error !== "") return null;
     while (true) {
       const t = this.peek();
       const afterPe = compound.pseudoElementIndex !== -1;
@@ -904,18 +858,8 @@ export class SelectorParser {
 
   /** ::part() may be followed by other pseudo-elements; ::slotted() by ::before/::after/::marker etc. */
   chainablePseudoElement(compound: Compound, pe: Simple): boolean {
-    let last: Simple | null = null;
-    for (let k = compound.simples.length - 1; k >= 0; k--) {
-      const s = compound.simples[k];
-      if (s.kind === S_PSEUDO_ELEMENT) {
-        last = s;
-        break;
-      }
-    }
-    if (last === null) return true;
-    if (last.pseudo === PE_PART || last.pseudo === PE_SLOTTED)
-      return pe.pseudo === PE_OTHER || pe.pseudo === PE_FUNCTION;
-    return false;
+    const last = this.lastPseudoElement(compound);
+    return (last === PE_PART || last === PE_SLOTTED) && (pe.pseudo === PE_OTHER || pe.pseudo === PE_FUNCTION);
   }
 
   /** https://drafts.csswg.org/selectors-4/#attribute-selectors (after `[`). */
@@ -924,12 +868,11 @@ export class SelectorParser {
     const s = this.simple(S_ATTR, "");
     const t = this.peek();
     // [ns|attr], [*|attr], [|attr], [attr]
-    if (t.type === TK_DELIM && t.value === "|" && this.toks[this.i + 1].type === TK_IDENT) {
+    if (this.isDelimAt(this.i, "|") && this.toks[this.i + 1].type === TK_IDENT) {
       s.nsKind = NS_NONE;
       this.i++;
     } else if (
-      t.type === TK_DELIM &&
-      t.value === "*" &&
+      this.isDelimAt(this.i, "*") &&
       this.isDelimAt(this.i + 1, "|") &&
       this.toks[this.i + 2].type === TK_IDENT
     ) {
@@ -962,24 +905,8 @@ export class SelectorParser {
       op = OP_EQUALS;
       this.i++;
     } else if (this.isDelimAt(this.i + 1, "=")) {
-      switch (m.value) {
-        case "~":
-          op = OP_INCLUDES;
-          break;
-        case "|":
-          op = OP_DASH;
-          break;
-        case "^":
-          op = OP_PREFIX;
-          break;
-        case "$":
-          op = OP_SUFFIX;
-          break;
-        case "*":
-          op = OP_SUBSTRING;
-          break;
-      }
-      if (op !== -1) this.i += 2;
+      op = ATTR_OPERATORS.indexOf(m.value + "=");
+      this.i += 2;
     }
     if (op === -1) {
       this.fail("invalid attribute matcher");
@@ -1007,8 +934,7 @@ export class SelectorParser {
       this.i++;
       this.skipWs();
     }
-    if (!this.expectClose(TK_RBRACKET)) return null;
-    return s;
+    return this.expectClose(TK_RBRACKET) ? s : null;
   }
 
   /** After `:`. Returns a pseudo-class, or a pseudo-element for legacy `:before` etc. */
@@ -1034,15 +960,14 @@ export class SelectorParser {
     if (t.type === TK_FUNCTION) {
       const name = asciiLowercase(t.value);
       this.i++;
-      const id = functionalPseudoClassId(name);
+      const id = FUNCTIONAL_PSEUDO_CLASSES.get(name) ?? P_UNKNOWN;
       if (id === P_UNKNOWN) {
         this.fail("unknown pseudo-class :" + name + "()");
         return null;
       }
       const s = this.simple(S_PSEUDO_CLASS, name);
       s.pseudo = id;
-      if (!this.parsePseudoClassArgs(s, ctx)) return null;
-      return s;
+      return this.parsePseudoClassArgs(s, ctx) ? s : null;
     }
     this.fail("expected pseudo-class name");
     return null;
@@ -1055,33 +980,13 @@ export class SelectorParser {
       if (this.error !== "") return false;
       return this.expectClose(TK_RPAREN);
     }
-    if (p === P_NOT) {
-      this.skipWs();
-      if (this.peekType() === TK_RPAREN) {
-        this.fail(":not() requires an argument");
-        return false;
-      }
-      const list = this.parseComplexList(ctx | NO_PSEUDO_ELEMENTS, false);
-      if (list === null) return false;
-      s.list = list;
-      this.skipWs();
-      return this.expectClose(TK_RPAREN);
-    }
+    if (p === P_NOT) return this.parseListArg(s, ctx, false);
     if (p === P_HAS) {
       if ((ctx & IN_HAS) !== 0) {
         this.fail(":has() cannot be nested");
         return false;
       }
-      this.skipWs();
-      if (this.peekType() === TK_RPAREN) {
-        this.fail(":has() requires an argument");
-        return false;
-      }
-      const list = this.parseComplexList(ctx | IN_HAS | NO_PSEUDO_ELEMENTS, true);
-      if (list === null) return false;
-      s.list = list;
-      this.skipWs();
-      return this.expectClose(TK_RPAREN);
+      return this.parseListArg(s, ctx | IN_HAS, true);
     }
     if (p === P_NTH_CHILD || p === P_NTH_LAST_CHILD || p === P_NTH_OF_TYPE || p === P_NTH_LAST_OF_TYPE) {
       this.skipWs();
@@ -1095,45 +1000,23 @@ export class SelectorParser {
           this.fail("expected whitespace after 'of'");
           return false;
         }
-        this.skipWs();
-        const list = this.parseComplexList(ctx | NO_PSEUDO_ELEMENTS, false);
-        if (list === null) return false;
-        s.list = list;
-        this.skipWs();
+        return this.parseListArg(s, ctx, false);
       }
       return this.expectClose(TK_RPAREN);
     }
-    if (p === P_HOST_FN || p === P_HOST_CONTEXT) {
-      this.skipWs();
-      const list = this.parseComplexList(ctx | NO_PSEUDO_ELEMENTS | COMPOUND_ONLY, false);
-      if (list === null) return false;
-      if (list.items.length !== 1) {
-        this.fail("expected a single compound selector");
-        return false;
-      }
-      s.list = list;
-      this.skipWs();
-      return this.expectClose(TK_RPAREN);
-    }
+    if (p === P_HOST_FN || p === P_HOST_CONTEXT) return this.parseCompoundArg(s, ctx);
     if (p === P_LANG) {
       // :lang( [ <ident> | <string> ]# )
-      while (true) {
+      do {
         this.skipWs();
         const t = this.peek();
-        if (t.type === TK_IDENT || t.type === TK_STRING) {
-          s.args.push(t.value);
-          this.i++;
-        } else {
+        if (t.type !== TK_IDENT && t.type !== TK_STRING) {
           this.fail("expected language range");
           return false;
         }
-        this.skipWs();
-        if (this.peekType() === TK_COMMA) {
-          this.i++;
-          continue;
-        }
-        break;
-      }
+        s.args.push(t.value);
+        this.i++;
+      } while (this.acceptComma());
       return this.expectClose(TK_RPAREN);
     }
     if (p === P_DIR || p === P_STATE) {
@@ -1151,7 +1034,7 @@ export class SelectorParser {
     }
     if (p === P_HEADING) {
       // :heading(<integer>#) — https://drafts.csswg.org/selectors-5/#headings
-      while (true) {
+      do {
         this.skipWs();
         const t = this.peek();
         if (t.type !== TK_NUMBER || !t.isInt) {
@@ -1160,20 +1043,24 @@ export class SelectorParser {
         }
         s.args.push(String(t.num));
         this.i++;
-        this.skipWs();
-        if (this.peekType() === TK_COMMA) {
-          this.i++;
-          continue;
-        }
-        break;
-      }
+      } while (this.acceptComma());
       return this.expectClose(TK_RPAREN);
     }
-    if (p === P_CURRENT) {
-      s.list = this.parseComplexList(ctx | NO_PSEUDO_ELEMENTS, false);
-      return s.list !== null && this.expectClose(TK_RPAREN);
-    }
-    this.fail("unsupported functional pseudo-class");
+    // :current()
+    return this.parseListArg(s, ctx, false);
+  }
+
+  /** An unforgiving selector list argument and the closing parenthesis. */
+  parseListArg(s: Simple, ctx: number, relative: boolean): boolean {
+    s.list = this.parseComplexList(ctx | NO_PSEUDO_ELEMENTS, relative);
+    return s.list !== null && this.expectClose(TK_RPAREN);
+  }
+
+  /** A single compound selector argument and the closing parenthesis. */
+  parseCompoundArg(s: Simple, ctx: number): boolean {
+    if (!this.parseListArg(s, ctx | COMPOUND_ONLY, false)) return false;
+    if (s.list!.items.length === 1) return true;
+    this.fail("expected a single compound selector");
     return false;
   }
 
@@ -1194,44 +1081,33 @@ export class SelectorParser {
     if (t.type === TK_FUNCTION) {
       const name = asciiLowercase(t.value);
       this.i++;
-      const kind = isKnownFunctionalPseudoElement(name);
+      const kind = FUNCTIONAL_PSEUDO_ELEMENTS.get(name) ?? 0;
       if (kind === 0) {
         this.fail("unknown pseudo-element ::" + name + "()");
         return null;
       }
       const s = this.simple(S_PSEUDO_ELEMENT, name);
       s.pseudo = kind;
+      if (kind === PE_SLOTTED) return this.parseCompoundArg(s, ctx) ? s : null;
+      // ::part(<ident>+), ::highlight(<ident>), ... — identifiers separated by whitespace.
       this.skipWs();
-      if (kind === PE_SLOTTED) {
-        const list = this.parseComplexList(ctx | NO_PSEUDO_ELEMENTS | COMPOUND_ONLY, false);
-        if (list === null) return null;
-        if (list.items.length !== 1) {
-          this.fail("expected a single compound selector");
-          return null;
-        }
-        s.list = list;
-      } else {
-        // ::part(<ident>+), ::highlight(<ident>), ... — identifiers separated by whitespace.
-        while (this.peekType() === TK_IDENT) {
-          s.args.push(this.peek().value);
-          this.i++;
-          this.skipWs();
-        }
-        if (kind === PE_PART && s.args.length === 0) {
-          this.fail("::part() requires an identifier");
-          return null;
-        }
-        if (this.peekType() !== TK_RPAREN && this.peekType() !== TK_EOF) {
-          if (kind === PE_PART) {
-            this.fail("invalid ::part() argument");
-            return null;
-          }
-          this.skipToTopLevelCommaOrClose();
-        }
+      while (this.peekType() === TK_IDENT) {
+        s.args.push(this.peek().value);
+        this.i++;
+        this.skipWs();
       }
-      this.skipWs();
-      if (!this.expectClose(TK_RPAREN)) return null;
-      return s;
+      if (kind === PE_PART && s.args.length === 0) {
+        this.fail("::part() requires an identifier");
+        return null;
+      }
+      if (this.peekType() !== TK_RPAREN && this.peekType() !== TK_EOF) {
+        if (kind === PE_PART) {
+          this.fail("invalid ::part() argument");
+          return null;
+        }
+        this.skipToTopLevelCommaOrClose();
+      }
+      return this.expectClose(TK_RPAREN) ? s : null;
     }
     this.fail("expected pseudo-element name");
     return null;
@@ -1367,6 +1243,5 @@ export class SelectorParser {
 
 /** Parse a selector list; returns null (with `parser.error` set) when invalid. */
 export function parseSelectorList(src: string): SelectorList | null {
-  const p = new SelectorParser(src);
-  return p.parseSelectorList();
+  return new SelectorParser(src).parseSelectorList();
 }

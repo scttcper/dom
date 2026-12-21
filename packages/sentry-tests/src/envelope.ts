@@ -6,32 +6,13 @@
 // https://develop.sentry.dev/sdk/overview/#parsing-the-dsn
 
 import { randomBytes, randomUUID } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
-import { dirname, isAbsolute, join, relative, sep } from "node:path";
+import { readFileSync } from "node:fs";
+import { findPackageJSON } from "node:module";
+import { dirname, isAbsolute, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
-/** Walk up from this module to the package root (works from src/, dist/ and dist/_chunks/). */
-function findPackageMeta(): { ownCode: string; version: string } {
-  let dir = dirname(fileURLToPath(import.meta.url));
-  for (let i = 0; i < 6; i++) {
-    const pkgPath = join(dir, "package.json");
-    if (existsSync(pkgPath)) {
-      let version = "0.0.0";
-      try {
-        const parsed = JSON.parse(readFileSync(pkgPath, "utf8")) as { version?: unknown };
-        if (typeof parsed.version === "string" && parsed.version !== "") version = parsed.version;
-      } catch {}
-      const parent = dirname(dir);
-      return { ownCode: parent.endsWith(sep) ? parent : parent + sep, version };
-    }
-    const parent = dirname(dir);
-    if (parent === dir) break;
-    dir = parent;
-  }
-  return { ownCode: fileURLToPath(new URL("../../", import.meta.url)), version: "0.0.0" };
-}
-
-const PKG_META = findPackageMeta();
+/** This package's package.json, from src/ or dist/. */
+const PACKAGE_JSON = findPackageJSON(import.meta.url)!;
 
 export interface Dsn {
   /** The DSN as given. */
@@ -68,7 +49,10 @@ export function parseDsn(dsn: string): Dsn {
   };
 }
 
-export const SDK: { name: string; version: string } = { name: "ctrl.sentry-tests", version: PKG_META.version };
+export const SDK: { name: string; version: string } = {
+  name: "ctrl.sentry-tests",
+  version: (JSON.parse(readFileSync(PACKAGE_JSON, "utf8")) as { version: string }).version,
+};
 
 /** 32 hex characters (event and trace ids). */
 export const uuid = (): string => randomUUID().replaceAll("-", "");
@@ -207,7 +191,7 @@ const CONTEXT_LINES = 5;
  * installed, the workspace's packages/ here, where @ctrl/dom's packages sit next to it). Frames
  * there (query wrappers, tracing channels, the runner) are not the test's even when linked.
  */
-const OWN_CODE = PKG_META.ownCode;
+const OWN_CODE = dirname(dirname(PACKAGE_JSON)) + sep;
 const NODE_MODULES_RE = /[\\/]node_modules[\\/]/;
 
 /**

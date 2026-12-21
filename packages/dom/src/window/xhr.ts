@@ -17,17 +17,18 @@
 import type { ClientRequest } from "node:http";
 import { Event } from "../events/Event.ts";
 import { EventTarget } from "../events/EventTarget.ts";
+import { ProgressEvent, type ProgressEventInit } from "../events/events.ts";
 import { fireAnEvent } from "../events/fire.ts";
 import { defineEventHandlers } from "../events/handlers.ts";
 import { hasAnyListener } from "../events/listeners.ts";
 import { Document } from "../nodes/Document.ts";
-import { parseDocument, parseXML, PARSERERROR_NS } from "../parser/index.ts";
+import { PARSERERROR_NS } from "../parser/index.ts";
 import { serializeChildren, serializeXML } from "../serializer/index.ts";
 import { currentWindowOrNull } from "./current.ts";
-import { eventInterface } from "./interfaces.ts";
+import { parseSource } from "./fallbacks.ts";
 import { argumentsRequired, exposeConstants } from "../webidl-runtime.ts";
 import type { Window } from "./Window.ts";
-import { $closed, $contentType, $impl, $isHTML, $url, $xhr } from "../keys.ts";
+import { $closed, $impl, $isHTML, $xhr } from "../keys.ts";
 
 const UNSENT = 0;
 const OPENED = 1;
@@ -152,14 +153,12 @@ defineEventHandlers(XMLHttpRequestEventTarget.prototype, [
   "loadend",
 ]);
 
-function fireProgress(
-  target: EventTarget,
-  type: string,
-  loaded: number,
-  total: number,
-  lengthComputable = total > 0,
-): void {
-  fireAnEvent(type, target, eventInterface("ProgressEvent") as never, { loaded, total, lengthComputable } as never);
+function fireProgress(target: EventTarget, type: string, loaded: number, total: number): void {
+  fireAnEvent<ProgressEvent, ProgressEventInit>(type, target, ProgressEvent, {
+    loaded,
+    total,
+    lengthComputable: total > 0,
+  });
 }
 
 function fireReadyStateChange(xhr: XMLHttpRequest): void {
@@ -209,8 +208,7 @@ export class XMLHttpRequest extends XMLHttpRequestEventTarget {
     const s = state(this);
     if (arguments.length < 2) argumentsRequired("open", "XMLHttpRequest", 2, arguments.length);
     // Step 2: the document must be fully active.
-    if (s.window !== null && s.window[$closed])
-      throw xhrError("execute 'open' on", "The document is not fully active.");
+    if (s.window?.[$closed]) throw xhrError("execute 'open' on", "The document is not fully active.");
     // Steps 3-5: method.
     method = String(method);
     if (!TOKEN.test(method))
@@ -325,8 +323,7 @@ export class XMLHttpRequest extends XMLHttpRequestEventTarget {
     const s = state(this);
     // Steps 1-2.
     if (s.state !== OPENED || s.send) throw xhrError("execute 'send' on", "The object's state must be OPENED.");
-    if (s.window !== null && s.window[$closed])
-      throw xhrError("execute 'send' on", "The document is not fully active.");
+    if (s.window?.[$closed]) throw xhrError("execute 'send' on", "The document is not fully active.");
     if (s.sync) {
       throw xhrError(
         "execute 'send' on",
@@ -469,7 +466,7 @@ export class XMLHttpRequest extends XMLHttpRequestEventTarget {
     if (!s.error) {
       if (type === "arraybuffer") object = new Uint8Array(bytes(s)).buffer;
       else if (type === "blob")
-        object = new Blob([bytes(s) as Uint8Array<ArrayBuffer>], { type: finalMime(s)?.serialized ?? "" });
+        object = new Blob([bytes(s) as Uint8Array<ArrayBuffer>], { type: finalMime(s).serialized });
       else if (type === "document") object = documentResponse(s);
       else if (type === "json") object = jsonResponse(s);
     }
@@ -525,6 +522,12 @@ const FORBIDDEN_REQUEST_HEADERS = new Set([
 const BODY_HEADERS = ["content-encoding", "content-language", "content-location", "content-type"];
 const MAX_REDIRECTS = 20;
 
+function cancelTimeout(s: XhrState): void {
+  if (s.timer === null) return;
+  s.window!._cancelTask(s.timer);
+  s.timer = null;
+}
+
 /** Stop the ongoing fetch: later callbacks of it see a stale generation. */
 function terminate(s: XhrState): void {
   s.generation++;
@@ -532,12 +535,9 @@ function terminate(s: XhrState): void {
     s.request.destroy();
     s.request = null;
   }
-  if (s.timer !== null) {
-    s.window?._cancelTask(s.timer);
-    s.timer = null;
-  }
+  cancelTimeout(s);
   if (s.closeTask !== null) {
-    s.window?._releaseCloseable(s.closeTask);
+    s.window!._releaseCloseable(s.closeTask);
     s.closeTask = null;
   }
 }
@@ -573,10 +573,7 @@ function requestErrorSteps(xhr: XMLHttpRequest, s: XhrState, event: string): voi
 }
 
 function scheduleTimeout(xhr: XMLHttpRequest, s: XhrState): void {
-  if (s.timer !== null) {
-    s.window?._cancelTask(s.timer);
-    s.timer = null;
-  }
+  cancelTimeout(s);
   if (s.timeout === 0 || s.window === null) return;
   const gen = s.generation;
   const remaining = Math.max(0, s.timeout - (Date.now() - s.startedAt));
@@ -600,10 +597,11 @@ function start(xhr: XMLHttpRequest, s: XhrState, body: Body | null): void {
   };
   if (body === null) go(null);
   else if (body.bytes instanceof Uint8Array) go(body.bytes);
-  else body.bytes.then(go, () => s.generation === gen && networkError(xhr, s));
+  else body.bytes.then(go, () => networkError(xhr, s, gen));
 }
 
-function networkError(xhr: XMLHttpRequest, s: XhrState): void {
+function networkError(xhr: XMLHttpRequest, s: XhrState, gen: number): void {
+  if (s.generation !== gen) return;
   terminate(s);
   requestErrorSteps(xhr, s, "error");
 }
@@ -626,18 +624,17 @@ function dispatchRequest(
     return void queueMicrotask(() => s.generation === gen && respondFromData(xhr, s, gen, url));
   if (url.protocol === "blob:") return void respondFromBlob(xhr, s, gen, url);
   if (url.protocol !== "http:" && url.protocol !== "https:")
-    return void queueMicrotask(() => s.generation === gen && networkError(xhr, s));
+    return void queueMicrotask(() => networkError(xhr, s, gen));
 
   const window = s.window;
   const documentURL = window?.document.URL ?? "about:blank";
   const credentials = sameOrigin(url, documentURL) || s.withCredentials;
   const out: Record<string, string> = {};
   for (const [name, value] of headers.values()) out[name] = value;
-  const has = (lower: string) => headers.has(lower);
   // jsdom's defaults (browser/resources/jsdom-dispatcher.js).
-  if (!has("user-agent")) out["User-Agent"] = window?.navigator.userAgent ?? "";
-  if (!has("accept")) out.Accept = "*/*";
-  if (!has("accept-language")) out["Accept-Language"] = "en";
+  if (!headers.has("user-agent")) out["User-Agent"] = window?.navigator.userAgent ?? "";
+  if (!headers.has("accept")) out.Accept = "*/*";
+  if (!headers.has("accept-language")) out["Accept-Language"] = "en";
   out["Accept-Encoding"] = "gzip, deflate";
   const referrer = URL.parse(documentURL);
   if (referrer !== null && (referrer.protocol === "http:" || referrer.protocol === "https:")) {
@@ -654,7 +651,7 @@ function dispatchRequest(
   }
   const target = new URL(url);
   if (target.username !== "" || target.password !== "") {
-    if (!has("authorization")) {
+    if (!headers.has("authorization")) {
       out.Authorization = `Basic ${Buffer.from(`${decodeURIComponent(target.username)}:${decodeURIComponent(target.password)}`).toString("base64")}`;
     }
     target.username = "";
@@ -668,12 +665,10 @@ function dispatchRequest(
   try {
     request = transport.request(target, { method, headers: out });
   } catch {
-    return void queueMicrotask(() => s.generation === gen && networkError(xhr, s));
+    return void queueMicrotask(() => networkError(xhr, s, gen));
   }
   s.request = request;
-  request.on("error", () => {
-    if (s.generation === gen) networkError(xhr, s);
-  });
+  request.on("error", () => networkError(xhr, s, gen));
   request.on("response", (res) => {
     if (s.generation !== gen) {
       res.resume();
@@ -691,7 +686,7 @@ function dispatchRequest(
     ) {
       res.resume();
       const next = URL.parse(location, url);
-      if (next === null || redirects >= MAX_REDIRECTS) return networkError(xhr, s);
+      if (next === null || redirects >= MAX_REDIRECTS) return networkError(xhr, s, gen);
       let nextMethod = method;
       let nextBody = body;
       const nextHeaders = new Map(headers);
@@ -776,12 +771,12 @@ function processResponse(
   const end = () => {
     if (s.generation !== gen) return;
     terminate(s);
-    if (reported !== s.received) fireProgress(xhr, "progress", s.received, total, total > 0);
+    if (reported !== s.received) fireProgress(xhr, "progress", s.received, total);
     s.send = false;
     s.state = DONE;
     fireReadyStateChange(xhr);
-    fireProgress(xhr, "load", s.received, total, total > 0);
-    fireProgress(xhr, "loadend", s.received, total, total > 0);
+    fireProgress(xhr, "load", s.received, total);
+    fireProgress(xhr, "loadend", s.received, total);
   };
   if (stream === null) return end();
   stream.on("data", (chunk: Buffer) => {
@@ -794,27 +789,26 @@ function processResponse(
     fireReadyStateChange(xhr);
     if (s.generation !== gen) return;
     reported = s.received;
-    fireProgress(xhr, "progress", s.received, total, total > 0);
+    fireProgress(xhr, "progress", s.received, total);
   });
   stream.on("end", end);
-  stream.on("error", () => {
-    if (s.generation === gen) networkError(xhr, s);
-  });
+  stream.on("error", () => networkError(xhr, s, gen));
 }
 
 /** https://fetch.spec.whatwg.org/#data-url-processor */
 function respondFromData(xhr: XMLHttpRequest, s: XhrState, gen: number, url: URL): void {
   const href = url.href.slice("data:".length);
   const comma = href.indexOf(",");
-  if (comma === -1) return networkError(xhr, s);
+  if (comma === -1) return networkError(xhr, s, gen);
   let mime = href.slice(0, comma).trim();
   let data: Buffer;
-  const raw = decodeURIComponentBytes(href.slice(comma + 1).replace(/#.*$/, ""));
+  const raw = percentDecode(href.slice(comma + 1).replace(/#.*$/, ""));
   const base64 = /;\s*base64\s*$/i;
   if (base64.test(mime)) {
     mime = mime.replace(base64, "");
     const text = raw.toString("latin1").replace(/[\t\n\f\r ]/g, "");
-    if (!/^[A-Za-z0-9+/]*={0,2}$/.test(text) || text.replace(/=+$/, "").length % 4 === 1) return networkError(xhr, s);
+    if (!/^[A-Za-z0-9+/]*={0,2}$/.test(text) || text.replace(/=+$/, "").length % 4 === 1)
+      return networkError(xhr, s, gen);
     data = Buffer.from(text, "base64");
   } else {
     data = raw;
@@ -826,8 +820,7 @@ function respondFromData(xhr: XMLHttpRequest, s: XhrState, gen: number, url: URL
 
 function respondFromBlob(xhr: XMLHttpRequest, s: XhrState, gen: number, url: URL): void {
   const blob = process.getBuiltinModule("node:buffer").resolveObjectURL(url.href);
-  if (blob === undefined || s.method !== "GET")
-    return void queueMicrotask(() => s.generation === gen && networkError(xhr, s));
+  if (blob === undefined || s.method !== "GET") return void queueMicrotask(() => networkError(xhr, s, gen));
   blob.arrayBuffer().then(
     (buffer) => {
       if (s.generation !== gen) return;
@@ -835,7 +828,7 @@ function respondFromBlob(xhr: XMLHttpRequest, s: XhrState, gen: number, url: URL
       if (blob.type !== "") fields.push(["content-type", blob.type]);
       processResponse(xhr, s, gen, url, 200, "OK", fields, bufferStream(Buffer.from(buffer)), blob.size);
     },
-    () => s.generation === gen && networkError(xhr, s),
+    () => networkError(xhr, s, gen),
   );
 }
 
@@ -856,25 +849,16 @@ function bufferStream(data: Buffer): NodeJS.ReadableStream | null {
   return stream as unknown as NodeJS.ReadableStream;
 }
 
-function decodeURIComponentBytes(s: string): Buffer {
-  const out: number[] = [];
-  for (let i = 0; i < s.length; i++) {
-    const c = s.charCodeAt(i);
-    if (c === 0x25 && /^[0-9A-Fa-f]{2}$/.test(s.slice(i + 1, i + 3))) {
-      out.push(Number.parseInt(s.slice(i + 1, i + 3), 16));
-      i += 2;
-    } else if (c < 0x80) {
-      out.push(c);
-    } else {
-      for (const b of Buffer.from(s[i])) out.push(b);
-    }
-  }
-  return Buffer.from(out);
+/** https://url.spec.whatwg.org/#string-percent-decode, for part of a serialized URL (all ASCII). */
+function percentDecode(s: string): Buffer {
+  const decoded = s.replace(/%([0-9A-Fa-f]{2})/g, (_, hex: string) => String.fromCharCode(Number.parseInt(hex, 16)));
+  return Buffer.from(decoded, "latin1");
 }
 
 // ── bodies ──────────────────────────────────────────────────────────────────────────────────────
 
-const tag = (value: unknown) => Object.prototype.toString.call(value);
+/** Bytes known up front. */
+const byteBody = (bytes: Uint8Array, type: string | null): Body => ({ bytes, type, length: bytes.length });
 
 /** https://fetch.spec.whatwg.org/#concept-bodyinit-extract (plus Document, https://xhr.spec.whatwg.org/#dom-xmlhttprequest-send step 4) */
 function extractBody(body: unknown): Body {
@@ -882,7 +866,7 @@ function extractBody(body: unknown): Body {
     const impl = body[$impl];
     const html = body[$isHTML];
     const bytes = Buffer.from(html ? serializeChildren(impl) : serializeXML(impl, false));
-    return { bytes, type: html ? "text/html;charset=UTF-8" : "application/xml;charset=UTF-8", length: bytes.length };
+    return byteBody(bytes, html ? "text/html;charset=UTF-8" : "application/xml;charset=UTF-8");
   }
   if (body instanceof Blob) {
     return {
@@ -892,34 +876,33 @@ function extractBody(body: unknown): Body {
     };
   }
   if (ArrayBuffer.isView(body)) {
-    const bytes = new Uint8Array(body.buffer, body.byteOffset, body.byteLength).slice();
-    return { bytes, type: null, length: bytes.length };
+    return byteBody(new Uint8Array(body.buffer, body.byteOffset, body.byteLength).slice(), null);
   }
-  if (tag(body) === "[object ArrayBuffer]" || tag(body) === "[object SharedArrayBuffer]") {
-    const bytes = new Uint8Array((body as ArrayBuffer).slice(0));
-    return { bytes, type: null, length: bytes.length };
+  const tag = Object.prototype.toString.call(body);
+  if (tag === "[object ArrayBuffer]" || tag === "[object SharedArrayBuffer]") {
+    return byteBody(new Uint8Array((body as ArrayBuffer).slice(0)), null);
   }
-  if (tag(body) === "[object FormData]") return multipart(body as FormData);
-  if (tag(body) === "[object URLSearchParams]") {
-    const bytes = Buffer.from(String(body));
-    return { bytes, type: "application/x-www-form-urlencoded;charset=UTF-8", length: bytes.length };
+  if (tag === "[object FormData]") return multipart(body as FormData);
+  if (tag === "[object URLSearchParams]") {
+    return byteBody(Buffer.from(String(body)), "application/x-www-form-urlencoded;charset=UTF-8");
   }
-  const bytes = Buffer.from(String(body).toWellFormed());
-  return { bytes, type: "text/plain;charset=UTF-8", length: bytes.length };
+  return byteBody(Buffer.from(String(body).toWellFormed()), "text/plain;charset=UTF-8");
 }
 
 /** https://html.spec.whatwg.org/#multipart-form-data */
 function multipart(form: FormData): Body {
   const boundary = `----ctrl-dom-${crypto.randomUUID().replaceAll("-", "")}`;
+  const normalize = (s: string) => s.toWellFormed().replace(/\r(?!\n)|(?<!\r)\n/g, "\r\n");
   const escape = (s: string) => s.replaceAll("\n", "%0A").replaceAll("\r", "%0D").replaceAll('"', "%22");
   const parts: Array<Uint8Array | Promise<Uint8Array>> = [];
   let length = 0;
   let pending = false;
   for (const [name, value] of form as unknown as Iterable<[string, string | Blob]>) {
-    const n = escape(name.toWellFormed().replace(/\r(?!\n)|(?<!\r)\n/g, "\r\n"));
+    const n = escape(normalize(name));
     if (typeof value === "string") {
-      const v = value.toWellFormed().replace(/\r(?!\n)|(?<!\r)\n/g, "\r\n");
-      const part = Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="${n}"\r\n\r\n${v}\r\n`);
+      const part = Buffer.from(
+        `--${boundary}\r\nContent-Disposition: form-data; name="${n}"\r\n\r\n${normalize(value)}\r\n`,
+      );
       parts.push(part);
       length += part.length;
     } else {
@@ -972,12 +955,16 @@ function parseMime(input: string): Mime | null {
   return { essence, charset, serialized: input.trim() };
 }
 
-/** https://xhr.spec.whatwg.org/#final-mime-type */
-function finalMime(s: XhrState): Mime | null {
-  if (s.overrideMime !== null) return parseMime(s.overrideMime);
-  let contentType: string | null = null;
-  for (const [n, v] of s.responseHeaders) if (n === "content-type") contentType = v;
-  return (contentType === null ? null : parseMime(contentType)) ?? parseMime("text/xml");
+/** The response's Content-Type (the last one), or null when it is missing or invalid. */
+function contentType(s: XhrState): Mime | null {
+  let value: string | null = null;
+  for (const [n, v] of s.responseHeaders) if (n === "content-type") value = v;
+  return value === null ? null : parseMime(value);
+}
+
+/** https://xhr.spec.whatwg.org/#final-mime-type (overrideMimeType() stores only valid types) */
+function finalMime(s: XhrState): Mime {
+  return (s.overrideMime === null ? contentType(s) : parseMime(s.overrideMime)) ?? parseMime("text/xml")!;
 }
 
 /**
@@ -986,11 +973,8 @@ function finalMime(s: XhrState): Mime | null {
  * keeps the charset the server sent.
  */
 function finalCharset(s: XhrState): string | null {
-  const override = s.overrideMime === null ? null : (parseMime(s.overrideMime)?.charset ?? null);
-  if (override !== null) return override;
-  let contentType: string | null = null;
-  for (const [n, v] of s.responseHeaders) if (n === "content-type") contentType = v;
-  return contentType === null ? null : (parseMime(contentType)?.charset ?? null);
+  const override = s.overrideMime === null ? null : parseMime(s.overrideMime);
+  return override?.charset ?? contentType(s)?.charset ?? null;
 }
 
 function bytes(s: XhrState): Uint8Array {
@@ -1035,21 +1019,10 @@ const isXMLMime = (essence: string) =>
 /** https://xhr.spec.whatwg.org/#document-response */
 function documentResponse(s: XhrState): Document | null {
   if (s.error) return null;
-  const mime = finalMime(s);
-  if (mime === null) return null;
-  const html = mime.essence === "text/html";
+  const { essence } = finalMime(s);
   // Step 4: HTML is only parsed for responseType "document".
-  if ((!html && !isXMLMime(mime.essence)) || (html && s.responseType === "")) return null;
-  const source = decode(bytes(s), finalCharset(s));
-  if (html) {
-    const doc = Document._createHTML(null, s.responseURL);
-    parseDocument(source, doc);
-    return doc;
-  }
-  const doc = new Document();
-  doc[$contentType] = mime.essence;
-  doc[$url] = s.responseURL;
-  parseXML(source, doc, mime.essence);
+  if (essence === "text/html" ? s.responseType === "" : !isXMLMime(essence)) return null;
+  const doc = parseSource(decode(bytes(s), finalCharset(s)), essence, s.responseURL);
   // Step 6: not well-formed → null.
   const root = doc.documentElement;
   if (root !== null && root.localName === "parsererror" && root.namespaceURI === PARSERERROR_NS) return null;

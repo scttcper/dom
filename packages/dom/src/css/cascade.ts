@@ -78,17 +78,7 @@ import { DeclBlock, nameBit, parseDeclBlock } from "./declarations.ts";
 import { evaluateMediaQueryList, type MediaEnvironment, DEFAULT_MEDIA_ENV } from "./media.ts";
 import { mediaEnvironment } from "../window/media.ts";
 import { canonicalPropertyName, isCustomPropertyName, propertyInfo } from "./properties.ts";
-import {
-  cascadeLonghandsOf,
-  expandCascadeShorthand,
-  expandShorthand,
-  isCascadeOnlyShorthand,
-  pendingLonghandsMap,
-  serializeCascadeShorthand,
-  serializeShorthand,
-  MULTI_LAYER,
-  shorthandFamily,
-} from "./shorthands.ts";
+import { expandShorthand, serializeShorthand, MULTI_LAYER, PENDING_LONGHANDS, shorthandFamily } from "./shorthands.ts";
 import { computeColor } from "./colors.ts";
 import {
   absoluteLength,
@@ -789,9 +779,6 @@ export const PSEUDO_AFTER = 2;
 
 const PENDING = "\0";
 
-/** Expanded + cascade-only shorthands → longhands, merged so applyBlock does one lookup per declaration. */
-const PENDING_LONGHANDS = pendingLonghandsMap();
-
 /** Cascade result + memoized computed values for one element (or pseudo-element). */
 export class StyleRecord {
   declare el: NodeImpl;
@@ -1295,11 +1282,6 @@ function effectiveValue(rec: StyleRecord, prop: string, v: string): string | nul
   return v;
 }
 
-/**
- * The author cascaded value of `prop` once `revert-layer` rolled back every layer it names
- * (https://drafts.csswg.org/css-cascade-5/#revert-layer), or undefined when no author
- * declaration remains (the caller then reverts to the UA origin).
- */
 /** `winnerIn` over rules from tree context `context` (0 shadow host, 1 outer tree), skipping excluded layers. */
 function winnerInRules(
   rules: IndexedRule[] | null,
@@ -1315,6 +1297,11 @@ function winnerInRules(
   }
 }
 
+/**
+ * The author cascaded value of `prop` once `revert-layer` rolled back every layer it names
+ * (https://drafts.csswg.org/css-cascade-5/#revert-layer), or undefined when no author
+ * declaration remains (the caller then reverts to the UA origin).
+ */
 function revertLayerValue(rec: StyleRecord, prop: string): string | undefined {
   const el = rec.el;
   const matched: IndexedRule[] = [];
@@ -1899,10 +1886,9 @@ function resolvePending(rec: StyleRecord, prop: string, pending: string): string
     const lower = trimmed.toLowerCase();
     if (isCSSWideKeyword(lower)) return lower;
   }
-  const cascadeOnly = isCascadeOnlyShorthand(shorthand);
-  const vals = cascadeOnly ? expandCascadeShorthand(shorthand, trimmed) : expandShorthand(shorthand, trimmed);
+  const vals = expandShorthand(shorthand, trimmed);
   if (vals === null || vals === MULTI_LAYER) return null;
-  const i = cascadeLonghandsOf(shorthand)!.indexOf(prop);
+  const i = PENDING_LONGHANDS.get(shorthand)!.indexOf(prop);
   return i === -1 ? null : vals[i];
 }
 
@@ -1928,12 +1914,7 @@ export function computedValueOf(rec: StyleRecord, prop: string): string {
     // do: `toHaveStyle({background: "red"})` is a staple of suites written against them, and
     // browsers' long form ("rgb(255, 0, 0) none repeat scroll 0% 0% / auto ...") matches no
     // expectation anyone writes. docs/deviations.md (computed colors keep their author form too).
-    result =
-      vals.indexOf("") !== -1
-        ? ""
-        : isCascadeOnlyShorthand(prop)
-          ? serializeCascadeShorthand(prop, vals)
-          : serializeShorthand(prop, vals, prop !== "background");
+    result = vals.indexOf("") !== -1 ? "" : serializeShorthand(prop, vals, prop !== "background");
   } else {
     result = cascadedToComputed(rec, prop, rec.decls?.get(prop));
   }
@@ -2069,33 +2050,28 @@ function blockify(d: string): string {
  * Not exact after adoptNode() of styled elements into another document (counted in the old one).
  */
 export function hasAuthorStyles(doc: Document): boolean {
-  const css = existingDocCSS(doc);
-  if (css !== null) {
-    const sv = currentStyleVersion(doc);
-    if (css.authorVersion === doc[$version] && css.authorStyleVersion === sv) return css.authorResult;
-    let result = sheetsHaveRules(css.main);
-    if (!result && css.shadows !== null) {
-      const refs = css.shadows.refs;
-      for (const ref of refs) {
-        const rs = ref.deref();
-        if (rs === undefined) refs.delete(ref);
-        else if (sheetsHaveRules(rs)) result = true;
-      }
-    }
-    if (!result && inlineStyleCount(doc) > 0) result = hasConnectedInlineStyle(doc);
-    css.authorVersion = doc[$version];
-    css.authorStyleVersion = sv;
-    css.authorResult = result;
-    return result;
+  let css = existingDocCSS(doc);
+  if (css === null) {
+    if (inlineStyleCount(doc) === 0) return false;
+    // Inline styles but no sheet state yet: create it so the answer is cached.
+    css = docCSS(doc);
   }
-  if (inlineStyleCount(doc) === 0) return false;
-  // Inline styles but no sheet state yet: create it so the answer is cached.
-  return hasAuthorStyles(docCSSFor(doc));
-}
-
-function docCSSFor(doc: Document): Document {
-  docCSS(doc);
-  return doc;
+  const sv = currentStyleVersion(doc);
+  if (css.authorVersion === doc[$version] && css.authorStyleVersion === sv) return css.authorResult;
+  let result = sheetsHaveRules(css.main);
+  if (!result && css.shadows !== null) {
+    const refs = css.shadows.refs;
+    for (const ref of refs) {
+      const rs = ref.deref();
+      if (rs === undefined) refs.delete(ref);
+      else if (sheetsHaveRules(rs)) result = true;
+    }
+  }
+  if (!result && inlineStyleCount(doc) > 0) result = hasConnectedInlineStyle(doc);
+  css.authorVersion = doc[$version];
+  css.authorStyleVersion = sv;
+  css.authorResult = result;
+  return result;
 }
 
 function hasConnectedInlineStyle(doc: Document): boolean {
@@ -2444,10 +2420,6 @@ export function pointerEvents(el: NodeImpl): string {
     return "auto";
   }
   return inheritedKeyword(el, "pointer-events", "auto");
-}
-
-export function pointerEventsNone(el: NodeImpl): boolean {
-  return pointerEvents(el) === "none";
 }
 
 // Properties that appear in UA_CSS (or their expanded longhands): unstyled HTML elements may have

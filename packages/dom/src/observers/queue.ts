@@ -1,12 +1,13 @@
 // Mutation observers: registration storage, record queueing and microtask delivery.
 // https://dom.spec.whatwg.org/#mutation-observers
 //
-// OWNER: dom-core. The core mutation algorithms only call into this module when
-// `activeObservers !== 0` and the mutated node's document is `[$observed]` (a node of it has had a
-// registration), so documents without observers pay an integer compare and, while an observer
-// is active elsewhere (another window), a property read per mutation. Registered observer lists live in a WeakMap keyed by NodeImpl; nodes that have a
-// list carry F_MO_REGISTERED so the ancestor walk in `queueMutationRecord` reads only a flag
-// per ancestor and touches the WeakMap only for observed nodes.
+// The core mutation algorithms only call into this module when `activeObservers !== 0` and the
+// mutated node's document is `[$observed]` (a node of it has had a registration), so documents
+// without observers pay an integer compare and, while an observer is active elsewhere (another
+// window), a property read per mutation. Registered observer lists live in a WeakMap keyed by
+// NodeImpl; nodes that have a list carry F_MO_REGISTERED so the ancestor walk in
+// `queueMutationRecord` reads only a flag per ancestor and touches the WeakMap only for observed
+// nodes.
 
 import { F_MO_REGISTERED } from "../nodes/constants.ts";
 import type { NodeImpl } from "../nodes/NodeImpl.ts";
@@ -100,7 +101,7 @@ const registrations = new WeakMap<NodeImpl, RegisteredObserver[]>();
 
 /** https://dom.spec.whatwg.org/#registered-observer-list */
 export function registeredObserverList(node: NodeImpl): RegisteredObserver[] | null {
-  return (node.flags & F_MO_REGISTERED) !== 0 ? (registrations.get(node) ?? null) : null;
+  return (node.flags & F_MO_REGISTERED) !== 0 ? registrations.get(node)! : null;
 }
 
 export function addRegistration(node: NodeImpl, registered: RegisteredObserver): void {
@@ -133,10 +134,6 @@ export function removeRegistration(ref: ObservedNode): void {
 }
 
 // --- record queueing ----------------------------------------------------------------------
-
-const TYPE_ATTRIBUTES = 0;
-const TYPE_CHARACTER_DATA = 1;
-const TYPE_CHILD_LIST = 2;
 
 /** Observers with queued records, delivered at the next mutation observer microtask. */
 let pending: MutationObserver[] = [];
@@ -171,7 +168,7 @@ export function attributeObservation(target: NodeImpl, name: string): "none" | "
 
 /** https://dom.spec.whatwg.org/#queueing-a-mutation-record */
 function queueMutationRecord(
-  type: number,
+  type: "attributes" | "characterData" | "childList",
   target: NodeImpl,
   name: string | null,
   namespace: string | null,
@@ -189,24 +186,23 @@ function queueMutationRecord(
   // Ancestors only matter through subtree registrations.
   const walk = subtreeObservers !== 0;
   for (let node: NodeImpl | null = target; node !== null; node = walk ? node.parent : null) {
-    if ((node.flags & F_MO_REGISTERED) === 0) continue;
-    const list = registrations.get(node);
-    if (list === undefined) continue;
+    const list = registeredObserverList(node);
+    if (list === null) continue;
     for (let i = 0; i < list.length; i++) {
       const registered = list[i];
       const options = registered.options;
       if (node !== target && !options.subtree) continue;
-      if (type === TYPE_ATTRIBUTES) {
+      if (type === "attributes") {
         if (!acceptsAttribute(options, name!, namespace)) continue;
-      } else if (type === TYPE_CHARACTER_DATA) {
+      } else if (type === "characterData") {
         if (!options.characterData) continue;
       } else if (!options.childList) {
         continue;
       }
       const observer = registered.observer;
       const wantsOldValue =
-        (type === TYPE_ATTRIBUTES && options.attributeOldValue) ||
-        (type === TYPE_CHARACTER_DATA && options.characterDataOldValue);
+        (type === "attributes" && options.attributeOldValue) ||
+        (type === "characterData" && options.characterDataOldValue);
       if (first === null || first === observer) {
         first = observer;
         if (wantsOldValue) firstOldValue = oldValue;
@@ -227,13 +223,11 @@ function queueMutationRecord(
   }
   if (first === null) return;
   // Step 4.
-  const typeName =
-    type === TYPE_ATTRIBUTES ? "attributes" : type === TYPE_CHARACTER_DATA ? "characterData" : "childList";
   const count = 1 + (observers?.length ?? 0);
   for (let i = 0; i < count; i++) {
     const observer = i === 0 ? first : observers![i - 1];
     const record = new MutationRecord(
-      typeName,
+      type,
       target,
       name,
       namespace,
@@ -258,7 +252,7 @@ export function queueTreeMutationRecord(
   previousSibling: NodeImpl | null,
   nextSibling: NodeImpl | null,
 ): void {
-  queueMutationRecord(TYPE_CHILD_LIST, target, null, null, null, added, removed, previousSibling, nextSibling);
+  queueMutationRecord("childList", target, null, null, null, added, removed, previousSibling, nextSibling);
 }
 
 export function queueAttributeMutationRecord(
@@ -267,11 +261,11 @@ export function queueAttributeMutationRecord(
   namespace: string | null,
   oldValue: string | null,
 ): void {
-  queueMutationRecord(TYPE_ATTRIBUTES, target, localName, namespace, oldValue, null, null, null, null);
+  queueMutationRecord("attributes", target, localName, namespace, oldValue, null, null, null, null);
 }
 
 export function queueCharacterDataMutationRecord(target: NodeImpl, oldValue: string): void {
-  queueMutationRecord(TYPE_CHARACTER_DATA, target, null, null, oldValue, null, null, null, null);
+  queueMutationRecord("characterData", target, null, null, oldValue, null, null, null, null);
 }
 
 /**
@@ -283,9 +277,8 @@ export function addTransientObservers(parent: NodeImpl, node: NodeImpl): void {
   if (subtreeObservers === 0) return;
   // Step 1: for each inclusive ancestor of parent, for each registered observer of it.
   for (let ancestor: NodeImpl | null = parent; ancestor !== null; ancestor = ancestor.parent) {
-    if ((ancestor.flags & F_MO_REGISTERED) === 0) continue;
-    const list = registrations.get(ancestor);
-    if (list === undefined) continue;
+    const list = registeredObserverList(ancestor);
+    if (list === null) continue;
     for (let i = 0; i < list.length; i++) {
       const registered = list[i];
       // Step 1.1.

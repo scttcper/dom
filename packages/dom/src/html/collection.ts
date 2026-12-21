@@ -6,7 +6,7 @@
 import { HTMLCollection as Base, indexDescendants } from "../collections/HTMLCollection.ts";
 import type { Element } from "../nodes/Element.ts";
 import type { NodeImpl } from "../nodes/NodeImpl.ts";
-import { $fill } from "../keys.ts";
+import { $coll, $fill } from "../keys.ts";
 
 export type Fill = (root: NodeImpl, out: Element[]) => void;
 
@@ -19,7 +19,7 @@ const FnCollection = class HTMLCollection extends Base {
   }
 
   override _collect(out: Element[]): void {
-    this[$fill](this._s.root, out);
+    this[$fill](this[$coll].root, out);
   }
 };
 
