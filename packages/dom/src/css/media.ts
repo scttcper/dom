@@ -559,19 +559,19 @@ const DISCRETE_DEFAULTS: Record<string, string> = {
   "video-dynamic-range": "standard",
 };
 
-/** Kleene logic: 1 true, 0 false, -1 unknown. */
-function evalNode(n: MQNode, env: MediaEnvironment): number {
+/** Kleene logic: 1 true, 0 false, -1 unknown. `container`: a size query on a container the size of `env`. */
+function evalNode(n: MQNode, env: MediaEnvironment, container: boolean): number {
   switch (n.kind) {
     case N_UNKNOWN:
       return -1;
     case N_NOT: {
-      const v = evalNode(n.children[0], env);
+      const v = evalNode(n.children[0], env, container);
       return v === -1 ? -1 : 1 - v;
     }
     case N_AND: {
       let result = 1;
       for (const c of n.children) {
-        const v = evalNode(c, env);
+        const v = evalNode(c, env, container);
         if (v === 0) return 0;
         if (v === -1) result = -1;
       }
@@ -580,19 +580,29 @@ function evalNode(n: MQNode, env: MediaEnvironment): number {
     case N_OR: {
       let result = 0;
       for (const c of n.children) {
-        const v = evalNode(c, env);
+        const v = evalNode(c, env, container);
         if (v === 1) return 1;
         if (v === -1) result = -1;
       }
       return result;
     }
     case N_FEATURE:
-      return evalFeature(n, env);
+      return evalFeature(n, env, container);
   }
   return -1;
 }
 
-function evalFeature(n: MQNode, env: MediaEnvironment): number {
+/** Size features of a container query (https://drafts.csswg.org/css-conditional-5/#size-container) as media features. */
+const CONTAINER_FEATURES = new Map([
+  ["width", "width"],
+  ["inline-size", "width"],
+  ["height", "height"],
+  ["block-size", "height"],
+  ["aspect-ratio", "aspect-ratio"],
+  ["orientation", "orientation"],
+]);
+
+function evalFeature(n: MQNode, env: MediaEnvironment, container: boolean): number {
   let name = n.name;
   let op = n.op;
   // The vendor prefix comes before min-/max- (`-webkit-min-device-pixel-ratio`), so strip it
@@ -604,7 +614,12 @@ function evalFeature(n: MQNode, env: MediaEnvironment): number {
   } else if (name.startsWith("min-") || name.startsWith("max-")) {
     return -1;
   }
-  const overrides = env.features;
+  if (container) {
+    const feature = CONTAINER_FEATURES.get(name);
+    if (feature === undefined) return -1;
+    name = feature;
+  }
+  const overrides = container ? null : env.features;
   const rawOverride = overrides != null ? overrides[name] : undefined;
   const override = rawOverride === undefined ? undefined : String(rawOverride);
   let actual: number | null = null;
@@ -678,7 +693,7 @@ export function evaluateMediaQuery(q: MediaQuery, env: MediaEnvironment): boolea
   if (q.invalid) return false;
   const mediaType = env.mediaType ?? "screen";
   let result = MEDIA_TYPES.has(q.type) && (q.type === "all" || q.type === mediaType);
-  if (result && q.condition !== null) result = evalNode(q.condition, env) === 1;
+  if (result && q.condition !== null) result = evalNode(q.condition, env, false) === 1;
   return q.negated ? !result : result;
 }
 
@@ -687,6 +702,17 @@ export function evaluateMediaQueryList(list: MediaQuery[], env: MediaEnvironment
   if (list.length === 0) return true;
   for (let i = 0; i < list.length; i++) if (evaluateMediaQuery(list[i], env)) return true;
   return false;
+}
+
+/**
+ * A `<container-query>` against a query container the size of `env`'s viewport. Anything but size
+ * features (style(), scroll-state()) is unknown, which does not match.
+ * https://drafts.csswg.org/css-conditional-5/#container-rule
+ */
+export function evaluateContainerQuery(query: string, env: MediaEnvironment): boolean {
+  const list = parseMediaQueryList(query);
+  if (list.length !== 1 || list[0].condition === null) return false;
+  return evalNode(list[0].condition, env, true) === 1;
 }
 
 /** Text-level helper for matchMedia(): https://drafts.csswg.org/cssom-view/#dom-window-matchmedia */
