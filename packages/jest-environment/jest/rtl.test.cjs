@@ -90,6 +90,24 @@ describe("React + Testing Library — https://dom.spec.whatwg.org/#events", () =
     expect(new RangeError("x") instanceof TypeError).toBe(false);
   });
 
+  test("a class extending Error accepts only its own instances", () => {
+    class RequestError extends Error {}
+    class NotFoundError extends RequestError {}
+    const fromDom = (() => {
+      try {
+        document.createElement("div").appendChild(null);
+      } catch (error) {
+        return error;
+      }
+    })();
+    expect(new Error("x") instanceof RequestError).toBe(false);
+    expect(new RequestError("x") instanceof NotFoundError).toBe(false);
+    expect(new Error("x") instanceof AggregateError).toBe(false);
+    expect(fromDom instanceof RequestError).toBe(false);
+    expect(new NotFoundError("x") instanceof RequestError).toBe(true);
+    expect(new NotFoundError("x") instanceof Error).toBe(true);
+  });
+
   test("Jest modern fake timers control requestAnimationFrame", () => {
     jest.useFakeTimers();
     render(h(Frame));

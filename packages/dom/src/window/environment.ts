@@ -61,6 +61,8 @@ const ERROR_CONSTRUCTORS = [
 /**
  * Make VM-context error constructors accept outer-realm instances from `@ctrl/dom` under
  * `instanceof` / `expect(fn).toThrow(TypeError)` while preserving inner-realm errors.
+ * Classes extending them inherit the method, so only the constructor itself (`this`) takes the
+ * outer realm's: `new Error() instanceof RequestError` stays false.
  */
 export function bridgeErrorRealms(global: Record<string, unknown>): void {
   for (const name of ERROR_CONSTRUCTORS) {
@@ -68,7 +70,9 @@ export function bridgeErrorRealms(global: Record<string, unknown>): void {
     const outer = globalThis[name] as unknown as new () => unknown;
     if (typeof inner !== "function" || inner === outer) continue;
     Object.defineProperty(inner, Symbol.hasInstance, {
-      value: (value: unknown) => Function.prototype[Symbol.hasInstance].call(inner, value) || value instanceof outer,
+      value(this: unknown, value: unknown) {
+        return Function.prototype[Symbol.hasInstance].call(this, value) || (this === inner && value instanceof outer);
+      },
       configurable: true,
     });
   }

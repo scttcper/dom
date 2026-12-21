@@ -131,6 +131,19 @@ describe("interface isolation between VM-pool test files — https://webidl.spec
   });
 });
 
+describe("errors across realms — https://tc39.es/ecma262/#sec-ordinaryhasinstance", () => {
+  test("the context's TypeError accepts the worker's, which our DOM throws; a class extending it accepts only its own", async () => {
+    const vm = await environment.setupVM!({});
+    const context = vm.getVmContext();
+    runInContext("class Custom extends TypeError {}", context);
+    const check = runInContext("(error) => [error instanceof TypeError, error instanceof Custom]", context);
+    expect(check(new TypeError("from the worker"))).toEqual([true, false]);
+    expect(check(runInContext("new TypeError()", context))).toEqual([true, false]);
+    expect(check(runInContext("new Custom()", context))).toEqual([true, true]);
+    await vm.teardown();
+  });
+});
+
 describe("setupVM(options)", () => {
   test("returns a vm context whose global is the window, with host timers and URL", async () => {
     const vm = await environment.setupVM!({ "ctrl-dom": { url: "http://localhost:5173/" } });
