@@ -48,7 +48,7 @@ await runSuite({
       "static/app/components/forms/controls/radioGroup.spec.tsx",
       "static/app/components/forms/fields/sentryProjectSelectorField.spec.tsx",
       "static/app/components/tables/dataGrid/index.spec.tsx",
-      "static/app/components/tables/simpleTable/index.spec.tsx",
+      "static/app/components/core/table/table.spec.tsx",
       "static/app/components/searchQueryBuilder/index.spec.tsx",
       "static/app/components/timeRangeSelector/index.spec.tsx",
     ],
@@ -64,7 +64,7 @@ await runSuite({
       "static/app/views/dashboards/detail.spec.tsx", // slowest
       "static/app/views/issueList/overview.spec.tsx", // slowest
       "static/app/views/seerWorkflows/overview/index.spec.tsx", // slowest
-      "static/app/components/commandPalette/ui/commandPaletteGlobalActions.spec.tsx", // slowest
+      "static/app/views/navigation/commandPaletteGlobalActions.spec.tsx", // slowest
       "static/gsAdmin/views/customerDetails.spec.tsx", // slowest
       "static/app/views/explore/metrics/metricsTab.spec.tsx", // slowest
       "static/app/views/issueDetails/activitySection/index.spec.tsx", // spread
@@ -74,7 +74,7 @@ await runSuite({
       "static/app/views/dashboards/widgetBuilder/hooks/useTraceMetricsVisualizeModeState.spec.tsx", // spread
       "static/app/views/settings/account/accountSecurity/index.spec.tsx", // skip-sensitive
       "static/app/views/issueDetails/eventGraph.spec.tsx", // skip-sensitive
-      "static/app/components/seer/markdown/embeds/components/conversationsQuery.spec.tsx", // spread
+      "static/app/views/seer/markdown/embeds/components/conversationsQuery.spec.tsx", // spread
       "static/app/views/issueList/noGroupsHandler/index.spec.tsx", // spread
       "static/app/views/settings/projectIssueGrouping/index.spec.tsx", // spread
       "static/app/utils/useTeamsById.spec.tsx", // spread
@@ -158,8 +158,10 @@ await runSuite({
         ...(ctx.flags.shard ? ["--shard", ctx.flags.shard as string] : []),
       ],
       env: {
-        // Upstream's CI code paths.
+        // Upstream's CI code paths. Without GITHUB_ACTIONS its launcher (scripts/jestLimits.js) lowers
+        // --maxWorkers to what the machine's memory allows and caps each worker's heap at 2 GB.
         CI: "true",
+        GITHUB_ACTIONS: "true",
         CTRL_DOM_DOWNSTREAM_RESOLVER: join(ctx.checkout, "tests/js/jestWorkspaceResolver.cjs"),
       },
     };

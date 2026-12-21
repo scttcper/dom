@@ -191,32 +191,49 @@
   },
   "sentry": {
     "preset": "all",
-    "commit": "a1d17d5dab5f9a488790951e06ea924a6745d9f3",
+    "commit": "d75c8032a90ab61fec69d4fbace93e119186368c",
+    "selection": "921c02660e977d552fd9f91d7612cf1b0c2eb05df61b5cd5e42adc11f9d909f3",
     "modes": {
       "jsdom": {
-        "passed": 27556,
+        "passed": 29064,
         "failed": 0,
         "skipped": 5,
         "failing": [],
-        "wallMs": 160201,
-        "peakRssBytes": 3646111744,
+        "runtime": "Node.js 26.15.1",
+        "workers": 6,
+        "wallMs": 162671,
+        "wallSamples": [
+          171089,
+          161005,
+          162671
+        ],
+        "peakRssBytes": 2879078400,
+        "rssSamples": [
+          2854584320,
+          3169632256,
+          2879078400
+        ],
+        "unstable": [
+          "static/app/views/dashboards/widgetBuilder/components/visualize/index.spec.tsx::Visualize trace metrics unified list does not offer the field option on hidden rows"
+        ],
         "jsdomVersion": "30.1.1",
         "flaky": [
           "static/app/scrapsProviders/modal.spec.tsx::GlobalModal does not close modal when pressing escape to close a select dropdown",
           "static/app/components/pageFilters/useStagedCompactSelect.spec.tsx::useStagedCompactSelect renders"
         ],
-        "date": "2026-11-30"
+        "date": "2026-12-21"
       },
       "ctrl-dom": {
-        "passed": 27540,
-        "failed": 16,
+        "passed": 29050,
+        "failed": 14,
         "skipped": 5,
         "failing": [
           "static/app/components/arithmeticBuilder/token/index.spec.tsx::token ArithmeticTokenFunction shows the full argument in a tooltip when it is truncated",
-          "static/app/utils/requestError/getRequestErrorUserMessage.spec.tsx::getRequestErrorUserMessage returns message for generic Error instances",
-          "static/app/views/automations/detail.spec.tsx::AutomationDetail displays connected projects and monitors",
+          "static/app/scrapsProviders/overlay.spec.tsx::GlobalDrawer positions a drawer with pane width 0 and banner height 0",
+          "static/app/scrapsProviders/overlay.spec.tsx::GlobalDrawer positions a drawer with pane width 420 and banner height 0",
           "static/app/views/dashboards/widgets/textWidget/textWidgetVisualization.spec.tsx::TextWidgetVisualization renders markdown code blocks",
           "static/app/views/explore/replays/details.spec.tsx::ReplayDetails starts the next replay paused when switching to a cached replay",
+          "static/app/views/issueDetails/sidebar/activityDrawer.spec.tsx::ActivityDrawer creates, edits, and deletes a comment by reference in the cached activity",
           "static/app/views/settings/components/settingsBreadcrumb/settingsBreadcrumbSelector.spec.tsx::SettingsBreadcrumbSelector renders a label link and opens the parent menu from its separate icon button",
           "static/app/views/settings/organizationIntegrations/configureIntegration.spec.tsx::ConfigureIntegration GCP re-verification builds the payload from the refetched config, not the local one",
           "static/app/views/settings/organizationIntegrations/configureIntegration.spec.tsx::ConfigureIntegration GCP re-verification clears a failed manual check when saved settings trigger a new check",
@@ -224,30 +241,45 @@
           "static/app/views/settings/organizationIntegrations/configureIntegration.spec.tsx::ConfigureIntegration GCP re-verification re-runs verification with the saved settings",
           "static/app/views/settings/organizationIntegrations/configureIntegration.spec.tsx::ConfigureIntegration GCP re-verification reports the check as running instead of the interim unverified status",
           "static/app/views/settings/organizationIntegrations/configureIntegration.spec.tsx::ConfigureIntegration GCP re-verification shows an automatic verification failure and clears it after a successful re-test",
-          "static/app/views/settings/organizationIntegrations/configureIntegration.spec.tsx::ConfigureIntegration GCP re-verification shows the newly recorded status after a save",
-          "static/gsApp/views/subscriptionPage/billingInformation.spec.tsx::Subscription > BillingInformation shows a setup error when setup intent creation fails without a detail",
-          "static/gsApp/views/subscriptionPage/billingInformation.spec.tsx::Subscription > BillingInformation shows an error if the setupintent creation fails",
-          "static/gsApp/views/subscriptionPage/billingInformation.spec.tsx::Subscription > BillingInformation shows an error when confirmSetup fails"
+          "static/app/views/settings/organizationIntegrations/configureIntegration.spec.tsx::ConfigureIntegration GCP re-verification shows the newly recorded status after a save"
         ],
-        "wallMs": 106453,
-        "peakRssBytes": 2841313280,
+        "runtime": "Node.js 26.15.1",
+        "workers": 6,
+        "release": "@ctrl/dom built from 62766d88",
+        "wallMs": 134363,
+        "wallSamples": [
+          142591,
+          134363,
+          114444
+        ],
+        "peakRssBytes": 2527150080,
+        "rssSamples": [
+          2527150080,
+          2662154240,
+          2289434624
+        ],
+        "unstable": [
+          "static/app/views/performance/traceDetails/trace.spec.tsx::trace view reveals a hidden vital pill source node on click"
+        ],
         "flaky": [
           "static/app/scrapsProviders/modal.spec.tsx::GlobalModal does not close modal when pressing escape to close a select dropdown",
           "static/app/components/pageFilters/useStagedCompactSelect.spec.tsx::useStagedCompactSelect renders",
-          "static/app/components/seer/markdown/embeds/components/replay.spec.tsx::replay embed renders a replay player preview at block level with a timestamp",
+          "static/app/views/seer/markdown/embeds/components/replay.spec.tsx::replay embed renders a replay player preview at block level with a timestamp",
           "static/app/views/performance/traceDetails/trace.spec.tsx::trace view reveals a hidden vital pill source node on click"
         ],
-        "date": "2026-11-30"
+        "date": "2026-12-21"
       },
       "ctrl-dom-full": {
-        "passed": 27541,
+        "passed": 29049,
         "failed": 15,
         "skipped": 5,
         "failing": [
           "static/app/components/arithmeticBuilder/token/index.spec.tsx::token ArithmeticTokenFunction shows the full argument in a tooltip when it is truncated",
-          "static/app/utils/requestError/getRequestErrorUserMessage.spec.tsx::getRequestErrorUserMessage returns message for generic Error instances",
+          "static/app/scrapsProviders/overlay.spec.tsx::GlobalDrawer positions a drawer with pane width 0 and banner height 0",
+          "static/app/scrapsProviders/overlay.spec.tsx::GlobalDrawer positions a drawer with pane width 420 and banner height 0",
           "static/app/views/dashboards/widgets/textWidget/textWidgetVisualization.spec.tsx::TextWidgetVisualization renders markdown code blocks",
           "static/app/views/explore/replays/details.spec.tsx::ReplayDetails starts the next replay paused when switching to a cached replay",
+          "static/app/views/issueDetails/sidebar/activityDrawer.spec.tsx::ActivityDrawer creates, edits, and deletes a comment by reference in the cached activity",
           "static/app/views/settings/components/settingsBreadcrumb/settingsBreadcrumbSelector.spec.tsx::SettingsBreadcrumbSelector renders a label link and opens the parent menu from its separate icon button",
           "static/app/views/settings/organizationIntegrations/configureIntegration.spec.tsx::ConfigureIntegration GCP re-verification builds the payload from the refetched config, not the local one",
           "static/app/views/settings/organizationIntegrations/configureIntegration.spec.tsx::ConfigureIntegration GCP re-verification clears a failed manual check when saved settings trigger a new check",
@@ -256,21 +288,32 @@
           "static/app/views/settings/organizationIntegrations/configureIntegration.spec.tsx::ConfigureIntegration GCP re-verification reports the check as running instead of the interim unverified status",
           "static/app/views/settings/organizationIntegrations/configureIntegration.spec.tsx::ConfigureIntegration GCP re-verification shows an automatic verification failure and clears it after a successful re-test",
           "static/app/views/settings/organizationIntegrations/configureIntegration.spec.tsx::ConfigureIntegration GCP re-verification shows the newly recorded status after a save",
-          "static/gsApp/views/subscriptionPage/billingInformation.spec.tsx::Subscription > BillingInformation shows a setup error when setup intent creation fails without a detail",
-          "static/gsApp/views/subscriptionPage/billingInformation.spec.tsx::Subscription > BillingInformation shows an error if the setupintent creation fails",
-          "static/gsApp/views/subscriptionPage/billingInformation.spec.tsx::Subscription > BillingInformation shows an error when confirmSetup fails"
+          "static/gsAdmin/components/addGiftBudgetAction.spec.tsx::addGiftBudgetAction selects a budget with the keyboard and submits its gift amount"
         ],
-        "wallMs": 103411,
-        "peakRssBytes": 3188523008,
+        "runtime": "Node.js 26.15.1",
+        "workers": 6,
+        "release": "@ctrl/dom built from 62766d88",
+        "wallMs": 109791,
+        "wallSamples": [
+          127099,
+          108299,
+          109791
+        ],
+        "peakRssBytes": 2755788800,
+        "rssSamples": [
+          2598207488,
+          3472932864,
+          2755788800
+        ],
         "flaky": [
           "static/app/scrapsProviders/modal.spec.tsx::GlobalModal does not close modal when pressing escape to close a select dropdown",
           "static/app/components/pageFilters/useStagedCompactSelect.spec.tsx::useStagedCompactSelect renders",
-          "static/app/components/seer/markdown/embeds/components/issuesQuery.spec.tsx::issues query embed renders matching issues in a collapsible block"
+          "static/app/views/seer/markdown/embeds/components/issuesQuery.spec.tsx::issues query embed renders matching issues in a collapsible block"
         ],
-        "date": "2026-11-30"
+        "date": "2026-12-21"
       }
     },
-    "date": "2026-11-30"
+    "date": "2026-12-21"
   },
   "tanstack-query": {
     "preset": "all",

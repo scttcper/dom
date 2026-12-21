@@ -37,7 +37,9 @@ node downstream/sentry/run.ts --files static/app/components/core/tabs/tabs.spec.
   directory is `tests/js/.ctrl-dom-harness/`, next to upstream's own `jest-environment.cjs`.
 - The wrapper config imports upstream's root `jest.config.mjs` and runs through upstream's own CLI
   (`tests/js/bin/test.mjs`: `NODE_ENV=test`, `TZ=America/New_York`) with `CI=true`, so upstream's
-  CI-only owner-stack skip is active, as in their CI. Upstream's `jestWorkspaceResolver.cjs` runs
+  CI-only owner-stack skip is active, as in their CI. `GITHUB_ACTIONS=true` turns off the limits that
+  CLI puts on local runs (`scripts/jestLimits.js`: fewer workers than `--workers` asks for on machines
+  with less memory, and a 2 GB heap per worker), which their CI does not have either. Upstream's `jestWorkspaceResolver.cjs` runs
   inside the harness's resolver.
 - **Worker memory**: an identical measurement-only environment subclass in every mode
   (`harness/instrument.cjs`, writing `workers/<pid>.jsonl`) records, per test file, environment
