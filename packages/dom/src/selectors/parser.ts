@@ -1170,8 +1170,8 @@ export class SelectorParser {
       return this.expectClose(TK_RPAREN);
     }
     if (p === P_CURRENT) {
-      s.list = this.parseForgivingList(ctx | NO_PSEUDO_ELEMENTS);
-      return this.expectClose(TK_RPAREN);
+      s.list = this.parseComplexList(ctx | NO_PSEUDO_ELEMENTS, false);
+      return s.list !== null && this.expectClose(TK_RPAREN);
     }
     this.fail("unsupported functional pseudo-class");
     return false;

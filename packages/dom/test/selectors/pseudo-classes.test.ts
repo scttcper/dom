@@ -8,6 +8,7 @@
  *   Selectors 4 §9 input pseudo-classes — https://drafts.csswg.org/selectors-4/#input-pseudos
  *   Selectors 4 §8 location pseudo-classes (:target-within) — https://drafts.csswg.org/selectors-4/#the-target-within-pseudo
  *   Selectors 4 §4 logical combinations (forgiving / unforgiving lists) — https://drafts.csswg.org/selectors-4/#logical-combination
+ *   Selectors 5 §6 time-dimensional pseudo-classes — https://drafts.csswg.org/selectors-5/#time-pseudos
  *   CSS Custom States — https://html.spec.whatwg.org/#selector-custom
  *
  * Where jsdom's engine (@asamuzakjp/dom-selector) implements a pseudo-class the same markup is
@@ -309,6 +310,25 @@ describe(":state() — https://html.spec.whatwg.org/#selector-custom", () => {
     byId("a").internals.states.delete("on");
     expect($$(":state(on)")).toEqual([]);
   });
+});
+
+describe("time-dimensional pseudo-classes — https://drafts.csswg.org/selectors-5/#time-pseudos", () => {
+  test.each([
+    [":current", []],
+    [":current(p)", []],
+    [":not(:current(p))", ["a", "b"]],
+  ])("%s: no element has a timeline, so none is :current", (selector, expected) => {
+    same("<p id=a></p><div id=b></div>", `body > ${selector}`, expected);
+  });
+
+  test.each([":current([", ":current(:bogus)", ":current(p,)", ":current()"])(
+    "%s: the argument of :current() is not a forgiving list",
+    (selector) => {
+      const syntaxError = expect.objectContaining({ name: "SyntaxError" });
+      expect(() => document.querySelector(selector)).toThrow(syntaxError);
+      expect(() => new JSDOM().window.document.querySelector(selector)).toThrow(syntaxError);
+    },
+  );
 });
 
 describe("logical combinations — https://drafts.csswg.org/selectors-4/#logical-combination", () => {
