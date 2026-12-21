@@ -26,6 +26,7 @@
     "docs:compat": "node scripts/compat-doc.ts",
     "docs:spec": "node scripts/spec-coverage.ts",
     "bench:compare": "node bench/compare.ts",
+    "bench:deopts": "turbo run build && node bench/deopts.ts",
     "compare": "node comparison/run.ts",
     "compare:report": "node comparison/report.ts",
     "downstream:base-ui": "node downstream/base-ui/run.ts",

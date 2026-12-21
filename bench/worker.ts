@@ -132,6 +132,7 @@ async function runWorkload(w: Workload, config: ConfigName, iterations: number, 
   const times: number[] = [];
   const costs: ReturnType<typeof gcCosts>[] = [];
   for (let i = 0; i < warmup + iterations; i++) {
+    if (i === warmup) process.stdout.write("\n@@WARM\n"); // where bench/deopts.ts starts counting
     await inst.beforeEach?.();
     // Bun exposes node:v8 stubs. Omit unsupported allocation and GC counters.
     const profiler = process.versions.bun ? undefined : new GCProfiler();

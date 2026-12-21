@@ -682,8 +682,9 @@ Remaining loops:
 - Unmatched `.a ~ .b`, `:has()` and descendant selectors rescan siblings, subtrees or ancestors
   per candidate, as browser query paths do.
 
-**Reading V8 bailout stacks** (Node 26.15.0). From the repository root, after building,
-run one worker directly to keep its trace separate from other workers.
+**Reading V8 bailout stacks** (Node 26.15.0). `pnpm bench:deopts` runs every React and DOM
+workload and lists the sites that keep bailing out after warmup, with the code at each. To see the
+whole stack of one, run its worker directly from the repository root after building.
 
 ```sh
 node --trace-deopt-verbose --trace-file-names --trace-opt --expose-gc \
@@ -1678,5 +1679,6 @@ lib/report.ts          markdown + terminal tables
 lib/stats.ts           median/quantiles/formatting
 workloads/*.ts         startup, react, dom workloads
 compare.ts             regression check between two checkouts (CI)
+deopts.ts              fails when optimized code of ours bails out twice at one site after warmup
 ```
 
