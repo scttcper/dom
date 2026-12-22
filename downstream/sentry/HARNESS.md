@@ -77,7 +77,7 @@ node downstream/sentry/run.ts --files static/app/components/core/tabs/tabs.spec.
 | `IntersectionObserver` class | jsdom has none | unnecessary: @ctrl/dom provides an inert one |
 | `ResizeObserver = MockResizeObserver` | jsdom has none; tests drive it with `triggerResizeObservers()` | still needed as **test infrastructure** (ours never fires callbacks) |
 | `SVGElement.prototype.getTotalLength ??=`, `HTMLElement.prototype.setPointerCapture ??=` | jsdom lacks them | `??=` no-ops when present |
-| `setImmediate`/`structuredClone` fallbacks, `TextEncoder/Decoder` | jsdom env lacks them | unnecessary (Node globals are present in @ctrl/dom-jest-environment) |
+| `setImmediate`/`structuredClone` fallbacks, `TextEncoder/Decoder` | jsdom env lacks them | `setImmediate` needed (@ctrl/dom-jest-environment leaves it out too), the rest unnecessary |
 | `crypto.subtle` from `node:crypto` | jsdom lacks subtle | still assigned by upstream; harmless |
 | `--retain-maps-for-n-gc=0` | optimized code keeps jsdom windows alive between files | kept in ctrl-dom modes (any per-file vm context is affected) |
 | React owner-stack skip (CI only) | test CPU | engine-independent; active in every mode (`CI=true`) |

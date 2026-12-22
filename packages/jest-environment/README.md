@@ -44,8 +44,9 @@ See [deviations.md](https://github.com/scttcper/dom/blob/main/docs/deviations.md
   `reconfigure({ url })`).
 - Pending timers are cleared at teardown, matching jsdom's `window.close()`.
 - The test global is a plain (non-contextified) vm global (same as jsdom 30), and Node globals
-  (`TextEncoder`, `structuredClone`, `setImmediate`, streams) are installed lazily like
-  `jest-environment-node`. `testEnvironmentOptions.globalsCleanup` is not implemented (jsdom's
+  (`TextEncoder`, `structuredClone`, streams) are installed lazily like
+  `jest-environment-node`, except `setImmediate`, `clearImmediate` and `MessageChannel`, which
+  `jest-environment-jsdom` does not have either. `testEnvironmentOptions.globalsCleanup` is not implemented (jsdom's
   environment ignores it too).
 
 ## License

@@ -85,6 +85,18 @@ describe("fetch primitives — https://fetch.spec.whatwg.org/#fetch-method", () 
   });
 });
 
+describe("task scheduling globals — https://github.com/facebook/react/blob/main/packages/scheduler/src/forks/Scheduler.js (schedulePerformWorkUntilDeadline)", () => {
+  test.for([false, true])(
+    "with nodeFetch: %s, setImmediate, clearImmediate and MessageChannel are absent like under jest-environment-jsdom, so React's scheduler runs on setTimeout",
+    async (nodeFetch) => {
+      await withEnvironment({ nodeFetch }, (_env, global) => {
+        expect(["setImmediate", "clearImmediate", "MessageChannel"].filter((name) => name in global)).toEqual([]);
+        expect(typeof global.setTimeout).toBe("function");
+      });
+    },
+  );
+});
+
 /**
  * A separate instance of the environment module, with its own per-worker state (the host
  * snapshot of Node's globals is taken by its first environment); it shares @ctrl/dom.

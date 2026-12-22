@@ -75,9 +75,11 @@ export interface CtrlDomDom {
 // libraries do (feature detection). See docs/deviations.md for the full audit.
 const JSDOM_ABSENT_GLOBALS = new Set(["fetch", "Request", "Response"]);
 
-// The Node globals jest-environment-node copies onto the test global (same deny list; Buffer,
-// ArrayBuffer and Uint8Array are set explicitly below). localStorage/sessionStorage are the
-// window's. Computed once per worker.
+// Node globals never copied onto the test global: jest-environment-node's deny list (Buffer,
+// ArrayBuffer and Uint8Array are set explicitly below), localStorage/sessionStorage (the window's),
+// and the ones React's scheduler prefers to the setTimeout(0) it uses under jsdom. With those,
+// renders nobody waits for would run before a passing waitFor resolves.
+// https://github.com/facebook/react/blob/main/packages/scheduler/src/forks/Scheduler.js
 const NODE_GLOBAL_DENY = new Set([
   "GLOBAL",
   "root",
@@ -89,6 +91,9 @@ const NODE_GLOBAL_DENY = new Set([
   "jest-symbol-do-not-touch",
   "localStorage",
   "sessionStorage",
+  "setImmediate",
+  "clearImmediate",
+  "MessageChannel",
 ]);
 
 // Node 26 defines these as lazy data properties: reading their value or descriptor builds them
@@ -127,7 +132,6 @@ for (const name of [
   "Crypto",
   "CryptoKey",
   "SubtleCrypto",
-  "MessageChannel",
   "MessagePort",
   "BroadcastChannel",
   "Performance",
@@ -342,8 +346,8 @@ export default class CtrlDomEnvironment implements JestEnvironment<number> {
   /**
    * Closes the window (cancelling its timers, frames, idle callbacks and tasks) and undoes the file's
    * patches to the shared interface prototypes. The globals stay installed, like under
-   * jest-environment-jsdom where the global *is* the window: work a test file left behind (React's
-   * scheduler runs on Node's setImmediate) can still read `window`/`document` instead of
+   * jest-environment-jsdom where the global *is* the window: work a test file left behind (a promise
+   * or an immediate from node:timers) can still read `window`/`document` instead of
    * crashing the worker with a ReferenceError. The vm context is discarded with the file.
    */
   async teardown(): Promise<void> {

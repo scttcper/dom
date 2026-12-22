@@ -50,6 +50,16 @@ describe("asyncWrapper's drain — https://html.spec.whatwg.org/multipage/timers
     expect(clock.skipped).toBeLessThanOrEqual(1);
   });
 
+  test("without a global setImmediate (Jest, as under jsdom) it still schedules no timer", async () => {
+    const { clock, timer } = setupClock(true);
+    vi.stubGlobal("setImmediate", undefined);
+    onTestFinished(() => void vi.unstubAllGlobals());
+    const before = clock.now();
+    await getConfig().asyncWrapper(async () => {});
+    expect(timer).not.toHaveBeenCalled();
+    expect(clock.now() - before).toBeGreaterThanOrEqual(1);
+  });
+
   test.each([
     ["skipping", true],
     ["non-skipping", false],

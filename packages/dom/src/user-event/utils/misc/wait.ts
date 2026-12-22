@@ -8,8 +8,9 @@
 //
 // `wait()` keeps upstream semantics exactly. `yieldBetweenActions()` (between actions and at the
 // end of every API call) uses it unless all of these hold, in which case it yields with
-// `setImmediate` instead:
-// - `delay: 0`, the default `advanceTimers`, and `setImmediate` is not faked or spied on;
+// Node's `setImmediate` instead:
+// - `delay: 0`, the default `advanceTimers`, and the global `setImmediate` is not faked or spied on
+//   (without @ctrl/dom's idle-skipping clock it must also exist: jsdom's global has none in Jest);
 // - on @ctrl/dom's idle-skipping clock, no timer falls due in the next millisecond: the shortcut
 //   then lets that millisecond pass on the clock, as upstream's wait does there (Node's minimum),
 //   so time between actions advances as in real time and animation frames still run between
@@ -37,6 +38,7 @@
 // time from the start of the wait. Otherwise the whole chain ran between two actions that
 // upstream separates by about one step of it.
 
+import {setImmediate as nodeSetImmediate} from 'node:timers'
 import {
   immediatesPending,
   isClockTimer,
@@ -76,7 +78,7 @@ export function wait(config: Instance['config']) {
 }
 
 function resolveOnImmediate(resolve: () => void) {
-  globalThis.setImmediate(resolve)
+  nodeSetImmediate(resolve)
 }
 
 /** Queued immediates as of the last countTimeouts() (yieldAndSettle's first look on real timers). */
@@ -316,7 +318,8 @@ function realTimersAtZeroDelay(config: Instance['config']): boolean {
     return false
   const setImmediate = globalThis.setImmediate as TimerFn | undefined
   return (
-    typeof setImmediate === 'function' &&
+    (typeof setImmediate === 'function' ||
+      isClockTimer(globalThis.setTimeout)) &&
     !isFaked(setImmediate) &&
     timerGlobalsObserved()
   )

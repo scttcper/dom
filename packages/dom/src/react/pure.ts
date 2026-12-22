@@ -254,9 +254,8 @@ async function finishAsyncWrapper(pending: Promise<unknown>, previousActEnvironm
         | undefined;
       if (
         isClockTimer(globalThis.setTimeout) &&
-        typeof immediate === "function" &&
-        immediate.clock === undefined &&
-        immediate._isMockFunction !== true
+        immediate?.clock === undefined &&
+        immediate?._isMockFunction !== true
       ) {
         yieldZeroDelay(
           () => resolve(),
