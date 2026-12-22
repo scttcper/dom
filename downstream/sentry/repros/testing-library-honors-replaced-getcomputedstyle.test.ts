@@ -1,6 +1,6 @@
 /**
  * Downstream repro (Sentry: tabs.spec.tsx "activates an overflowing tab when selected from the
- * menu", and every test whose target is hidden by an Emotion stylesheet rule; see TRIAGE.md).
+ * menu", and every test whose target is hidden by an Emotion stylesheet rule).
  *
  * Sentry's tests/js/setup.ts replaces `window.getComputedStyle` with `(el) => el.style`
  * ("The full jsdom CSS cascade is too slow"), so stylesheet rules never hide anything from

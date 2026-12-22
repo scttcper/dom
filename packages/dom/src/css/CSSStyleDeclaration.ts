@@ -146,9 +146,8 @@ export class CSSStyleDeclaration {
    * serialization of the new value by marking F_STYLE_DIRTY and bumping the document
    * version. Attribute lookups call `syncStyleAttribute` before reading the value.
    * Code reading `NodeImpl.attrs` directly must do the same (see AttrRecord). React writes a
-   * `style` prop one property at a time and almost nothing reads the attribute back:
-   * `react/styled-form-rerender` 3.6 → 2.5 ms, `dom/inline-style-mount` 0.76 → 0.58 ms
-   * (bench/README.md "Where real suites spend their time").
+   * `style` prop one property at a time and almost nothing reads the attribute back
+   * (`react/styled-form-rerender`, `dom/inline-style-mount`).
    *
    * Otherwise eager: appended declarations, as in React's one-property-at-a-time mount, are
    * serialized onto the previous text (DeclBlock.serialize()), and a value changed in place is

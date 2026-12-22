@@ -23,7 +23,7 @@ report, even after a partial run, keeps old numbers tied to their original date 
   Vitest defaults to the forks pool with a fresh worker per file. Run 3 interleaved samples per
   contender, 4 workers per fresh `vitest` process. Every run must pass. Report wall time,
   per-file setup (`TestModule.diagnostic()`) and end-of-file worker RSS. `COMPARE_EXEC_ARGV` adds Node flags to
-  all workers (bench/README.md, "Worker startup" for profiling and experiments).
+  all workers, for [profiling](../bench/README.md#profiling-real-suites).
 - **`--pool vmForks`** (`suite.ts --pool vmForks`): same files, reused workers, fresh vm context
   and environment per file, where setup cost shows most. The report uses vmForks.
   `node comparison/suite.ts --pool vmThreads` (or `threads`) summarizes the other pools.

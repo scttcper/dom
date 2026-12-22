@@ -1,13 +1,11 @@
 # Compatibility suites
 
-Two kinds of compatibility checks live here. Both are owned by the lead; area agents use them
-as acceptance gates and report scenarios they believe are wrong (with a spec link) instead of
-editing them.
+Two kinds of compatibility checks live here.
 
 ## 1. DOM differential suite (`test/**`, project `compat`)
 
 Every scenario is a function of a window that performs DOM operations and returns plain data.
-It runs on **jsdom** (the oracle: its DOM/forms code is generated from WebIDL and checked
+It runs on **jsdom** (whose DOM and forms code is generated from WebIDL and checked
 against web-platform-tests) and on **@ctrl/dom** in the same process, and the normalized
 observations must be equal (`src/harness.ts`).
 
@@ -46,13 +44,13 @@ mocking our XHR, and axios's XHR adapter). `test/surface/`: each compat profile'
 surface against jsdom 26 and the catalog version (packages/dom/src/window/compat.ts).
 
 ```bash
-pnpm vitest run --project compat                 # compare @ctrl/dom with the oracle
+pnpm vitest run --project compat                 # compare @ctrl/dom with jsdom
 pnpm vitest run --project compat -t radio        # one area
 COMPAT_ORACLE=1 pnpm vitest run --project compat # print jsdom's observations (review new scenarios)
 ```
 
 `@ctrl/dom` is imported lazily: if it fails to load, every test fails with the load error and
-oracle mode still works.
+`COMPAT_ORACLE=1` still works.
 
 ## 2. React suite (`react/**`, three projects)
 

@@ -1,4 +1,4 @@
-// Reproduces the V8 startup snapshot experiment (bench/README.md, "Worker startup"): builds a
+// Measures a V8 startup snapshot of the DOM (bench/README.md, "Worker startup"): builds a
 // userland snapshot (https://nodejs.org/api/cli.html#--build-snapshot-entry) holding the evaluated
 // @ctrl/dom bundle, then times a fresh process that imports the DOM, creates a window and installs
 // it as the global, with and without the snapshot.

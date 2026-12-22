@@ -194,8 +194,8 @@ Set `SENTRY_DSN` in CI to enable reporting.
 - Spec suites come from [web-platform-tests](https://github.com/web-platform-tests/wpt),
   [html5lib-tests](https://github.com/html5lib/html5lib-tests), and
   [css-tokenizer-tests](https://github.com/romainmenke/css-tokenizer-tests).
-- Compatibility testing uses [jsdom](https://github.com/jsdom/jsdom) as a differential oracle and
-  the test suites of Base UI, Radix, React Aria, Sentry, TanStack Query, React Hook Form, and React
+- Compatibility testing compares against [jsdom](https://github.com/jsdom/jsdom) and
+  runs the test suites of Base UI, Radix, React Aria, Sentry, TanStack Query, React Hook Form, and React
   Router.
 
 ctrl-dom is an independent project, not affiliated with or endorsed by Testing Library, jsdom, or

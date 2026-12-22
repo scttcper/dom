@@ -25,6 +25,6 @@ Presets: `smoke` (6 packages), `interactions` (24 packages) and `all` (what the 
 **jsdom**: the project's own setup. **ctrl-dom**: the published `@ctrl/dom` as the test environment, the project's Testing Library packages unchanged. **ctrl-dom-full**: the published `@ctrl/dom` with its own Testing Library, user-event and jest-dom.
 <!-- downstream:end -->
 
-- Open and fixed failures: [TRIAGE.md](TRIAGE.md)
+- What still fails, and why: [TRIAGE.md](TRIAGE.md)
 - Per-run reports, with failures grouped by error, are written to `results/` (not tracked)
 - What this runner adds to the shared one: [HARNESS.md](HARNESS.md); options, guards and output: [../README.md](../README.md)

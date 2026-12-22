@@ -29,9 +29,8 @@
 // CloseEvent, ErrorEvent, WebSocket and EventSource extend @ctrl/dom's classes for the rest of the
 // process. (FormData/MessageEvent/CloseEvent could be re-fetched synchronously at uninstall via
 // node:http and Response#formData; ErrorEvent has no synchronous public path.) It is the largest
-// fixed cost of a test file's environment setup (~9 of ~13 ms in a fresh process), so it keeps
-// getting re-investigated: the measurements and every alternative ruled out so far (deferring,
-// re-fetching, a startup snapshot) are in bench/README.md "Worker startup".
+// fixed cost of a test file's environment setup (~9 of ~13 ms in a fresh process), and a
+// startup snapshot cannot hold it either (bench/README.md "Worker startup").
 
 import { installedWindowMethods, recordHostOriginal } from "./host-originals.ts";
 import { Window, windowInterfaces, HOST_DELEGATES, installedWindows } from "./Window.ts";
@@ -235,7 +234,7 @@ export function installGlobals(window: Window, target: Record<PropertyKey, unkno
   // realm's global (a plain object) has no `Object` to wrap.
   const realmObject = target.Object as ObjectConstructor | undefined;
   // Sharing avoids V8 dictionary transitions. Bun's JavaScriptCore renders keyed
-  // elements faster with React's own accessors (bench/README.md).
+  // elements faster with React's own accessors.
   const unshareAccessors = realmObject === undefined || process.versions.bun ? null : shareAccessors(realmObject);
   // React's development build skips its DevTools bookkeeping (devtools-console.ts).
   const showDevtoolsConsole = hideDevtoolsConsole(target.console as object | undefined);

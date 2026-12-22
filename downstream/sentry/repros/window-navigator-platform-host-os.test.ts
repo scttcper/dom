@@ -1,6 +1,6 @@
 /**
  * Downstream repro (Sentry: searchQueryBuilder keyboard shortcuts, DropdownMenu modifier
- * clicks, page filter shortcuts, Scraps hotkeys; see TRIAGE.md):
+ * clicks, page filter shortcuts, Scraps hotkeys):
  *
  * @ctrl/dom derives `navigator.platform` (and the userAgent's OS token) from the host OS
  * (`process.platform`): "MacIntel" on macOS, "Linux x86_64" on Linux. jsdom always reports "".

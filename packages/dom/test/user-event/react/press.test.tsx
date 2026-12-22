@@ -1,7 +1,7 @@
 /**
  * Keyboard press on a React component with React Aria-style `usePress` handling
  * (downstream: react-spectrum RAC Checkbox/Radio "should support press state with keyboard",
- * downstream/react-aria/TRIAGE.md #10).
+ * downstream/react-aria/TRIAGE.md, "user-event version").
  *
  * Finding: the double `onPress` is user-event 14.6.5 vs 14.6.8, not our port. react-spectrum
  * pins @testing-library/user-event 14.6.5, whose `click` after a Space keyup has

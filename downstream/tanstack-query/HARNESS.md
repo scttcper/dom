@@ -45,5 +45,5 @@ boundaries, `act`-wrapped notification batching, hydration and persisters.
 - The tests themselves are fast, so per-file loading decides the wall time.
 - Every mode loads jsdom: `@testing-library/react-render-stream`, which react-query's
   `test-setup.ts` imports in every file, imports its own jsdom statically.
-- One `react-dom` copy matters here because two of the packages depend on `react` only
-  (TRIAGE.md).
+- Two of the packages depend on `react` only, so the runner links their react-dom to the copy
+  `react-query` resolves. A second copy would bring a second React.

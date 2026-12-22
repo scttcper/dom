@@ -11,8 +11,8 @@
  * built-in error and the copied validity has no `valueMissing`.
  *
  * The same shape (enumerable `_`-prefixed own fields, non-enumerable prototype accessors) shows
- * up on other wrappers too (Element `_impl`/`_listeners`…, Event `_s`, Range `_sc`…, DOMRect `_x`…);
- * see TRIAGE.md. Only ValidityState breaks a Radix test today.
+ * up on other wrappers too (Element `_impl`/`_listeners`…, Event `_s`, Range `_sc`…, DOMRect `_x`…).
+ * Only ValidityState breaks a Radix test today.
  *
  * Spec: https://webidl.spec.whatwg.org/#es-attributes ([[Enumerable]]: true)
  *       https://html.spec.whatwg.org/#validitystate

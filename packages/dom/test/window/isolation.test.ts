@@ -10,7 +10,7 @@ import { createWindow } from "@ctrl/dom";
 import { captureInterfaceBaseline, restoreInterfaces } from "@ctrl/dom/internal";
 
 describe("restoreInterfaces", () => {
-  test("keeps the index getters collections grow on demand (downstream/sentry TRIAGE #1)", () => {
+  test("keeps the index getters collections grow on demand", () => {
     captureInterfaceBaseline();
     const file = () => {
       const window = createWindow();
@@ -65,7 +65,7 @@ describe("restoreInterfaces", () => {
     expect(restoreInterfaces()).toBe(0);
   });
 
-  test("definitions made through a guarded realm stay configurable, so they are undone (downstream/react-aria TRIAGE)", () => {
+  test("definitions made through a guarded realm stay configurable, so they are undone", () => {
     // A broken guard could leave non-configurable properties on the shared prototypes.
     const domUrl = new URL("../../src/index.ts", import.meta.url).href;
     const internalUrl = new URL("../../src/internal.ts", import.meta.url).href;

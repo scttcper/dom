@@ -28,7 +28,7 @@
 import { describe, expect, test } from "vitest";
 import { engines } from "../../lib/engines.ts";
 
-// Open on ctrl-dom (TRIAGE.md #21): our behavior is the browser's.
+// Open on ctrl-dom (TRIAGE.md): our behavior is the browser's.
 describe.each([
   ["jsdom", test],
   ["ctrl-dom", test.fails],

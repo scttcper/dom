@@ -166,7 +166,7 @@ const controlNames = new WeakMap<FormControlsSnapshot, ControlNames>();
  *
  * A large form asked a second time, while no `id` or `name` has changed in the document, is
  * indexed by name (as Blink's HTMLCollection::NamedItemCache): a handler that reads fields by
- * name on every keystroke no longer scans 250 controls per read (bench/README.md,
+ * name on every keystroke no longer scans 250 controls per read (the bench row
  * `react/validate-named-fields`). The snapshot itself lasts until the tree or a form owner
  * changes; nodes/attributes.ts counts the name changes, and lets React's set-to-""-and-back pass.
  */

@@ -73,7 +73,7 @@ describe("document.write — https://html.spec.whatwg.org/#dom-document-write", 
 describe("getAnimations — https://drafts.csswg.org/web-animations-1/#dom-animatable-getanimations", () => {
   // jsdom has no Web Animations either. Libraries feature-probe `typeof el.getAnimations`
   // (React Aria's useDisclosure hides a collapsing panel synchronously only when it is absent),
-  // so a stub returning [] changes their timing (downstream/sentry TRIAGE.md cluster 8).
+  // so a stub returning [] changes their timing.
   test("Element, Document and ShadowRoot do not expose getAnimations (no animation engine, jsdom parity)", () => {
     const el = document.createElement("div") as unknown as Record<string, unknown>;
     expect(typeof el.getAnimations).toBe("undefined");

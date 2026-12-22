@@ -218,17 +218,9 @@ Allocation-free preorder walk: `for (let n = root.first; n !== null; n = nextInT
    nothing until active in a document.
 4. **Version-stamped caches:** invalidate via `Document[$version]` / `Document[$styleVersion]`,
    never by walking trees.
-5. **Fast startup:** keep bundled `@ctrl/dom` import and `createWindow()` minimal (worker startup
-   profiling is documented in `bench/README.md`).
+5. **Fast startup:** keep bundled `@ctrl/dom` import and `createWindow()` minimal. See
+   [Worker startup](../bench/README.md#worker-startup) for where the time goes.
 6. **No `Proxy` on hot paths** (especially indexed collection access).
-
-`querySelectorAll` can evaluate `subject:has(witness)` in one pass when both compounds use only
-element-local tests (type, namespace, ID, class and attributes). A forward walk finds the
-outermost subjects. Inside each disjoint subject subtree, a reverse walk passes a witness
-match from child to parent, then reverses that segment of the results to restore tree order.
-This avoids rescanning nested subtrees without adding an index or per-node state and skips
-witness tests outside subject subtrees. First-match lookups, queries using the document's type
-index, and other relational selectors keep their regular forward matcher.
 
 ## Memory lifecycle
 
@@ -252,50 +244,29 @@ Intentionally retained:
   objects;
 - original host globals captured by `installGlobals`.
 
-The HTML parser reuses a tree builder and its DOM sink. It clears the used references
-in `finally` and drops the pair after a parse that used more than 16,384 handles. A nested
-parse gets its own pair. Formatting entries hold the attributes needed for reconstruction and
-can be reused as soon as they leave the active list. For SVG and MathML the builder
-adjusts the current token's attribute names and replaces the HTML attribute IDs with
-namespace codes before the sink consumes it.
+## Reused buffers and indexes
 
-The selector engine also keeps one reusable parser with room for up to 4,096 tokens and
-512 syntax tree nodes. `SelectorParser.withList` clears source references after each synchronous
-use and discards larger buffers. Cached selectors own their argument arrays and release sibling
-references after matching. Call `parseSelectorList` for a tree that survives the next parse.
+These trade a little memory for speed. Each one must release its nodes when they leave the tree or the
+operation ends.
 
-Style rules compiled together can share immutable class and predicate tests. Batches of
-32–511 rules use 128 slots for class tests. Larger batches use 1,024 slots. The ancestor
-filter's hash picks a slot and the exact class name decides whether to reuse it. Replacing
-a slot leaves previously compiled rules intact. Predicate tests are keyed by function identity
-and checked for volatility. Both lookup tables go away when the batch finishes. Each query
-keeps its own sibling positions.
-
-`querySelectorAll` copies matches into a fresh static `NodeList`. After a version change
-the same root and query can refill their private buffer. A nested query during the copy
-gets a separate buffer if it needs to recompute the matches. Removing a subtree drops
-the document's derived caches, including these buffers.
-
-Testing Library records raw strings and nodes during the normal walk for repeated
-text, label, `data-testid`, placeholder and alt queries. Each query and root has one
-entry in the document's derived cache. Its first lookup stores just the version.
-The next walk fills the buffer and publishes its values only after it finishes.
-Combined labels, `aria-labelledby` and button-like input values stay live because
-they can combine strings or read user getters.
-
-Exact string queries with default normalization lazily index large buffers after
-repeated reads. The index maps normalized strings to buffer positions, preserving
-query order (including native labels before `aria-label`). A refill compares
-the new strings with the prior buffer and updates up to four changed positions.
-More changes or a different length discard the index. Frequent exact reads
-can justify rebuilding it on the next lookup. Fuzzy and non-default normalization
-still scan raw strings. Custom matchers and normalizers walk the live tree.
-
-Role queries can check a single text node before testing visibility. For buttons
-with icons, the accessible-name algorithm checks its cache before walking the
-subtree. On a miss, it can combine text nodes and plain visible spans alongside
-decorative SVGs and comments. Non-inline elements separate adjacent text, even
-when the element is a silent icon. Associated labels and richer content use the full algorithm.
+- **HTML parser:** one tree builder and DOM sink are reused. References are cleared in `finally`, and the
+  pair is dropped after a parse that used more than 16,384 handles. A nested parse gets its own pair.
+- **Selector parser:** one parser is kept, with room for 4,096 tokens and 512 syntax tree nodes.
+  `SelectorParser.withList` clears it after each synchronous use. Call `parseSelectorList` for a tree that
+  has to survive the next parse.
+- **`querySelectorAll`:** matches are copied into a fresh static `NodeList`. The same root and query refill
+  a private buffer after a version change, and removing a subtree drops it.
+- **`subject:has(witness)`:** when both sides use only element-local tests, one forward walk finds the
+  outermost subjects and one reverse walk inside each passes witness matches up to parents, so nested
+  subtrees are not rescanned. First-match lookups and other relational selectors use the regular matcher.
+- **Style rules:** rules compiled together share class and predicate tests through lookup tables that
+  last only for that batch.
+- **Text, label, `data-testid`, placeholder and alt queries:** the second query of a kind on an unchanged
+  root records raw strings and nodes during its walk, and later ones reuse them. Repeated exact string
+  queries with default normalization index that buffer. Custom matchers and normalizers always walk the
+  live tree, and values that combine strings or can run user getters are never recorded.
+- **Role queries:** a single text node is checked before visibility, and names built only from text, plain
+  visible spans and decorative icons skip the full accessible-name algorithm.
 
 ## Spec deviations
 

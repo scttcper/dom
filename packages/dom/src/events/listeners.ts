@@ -465,9 +465,7 @@ function checkCallback(callback: unknown, method: string): void {
  * https://dom.spec.whatwg.org/#add-an-event-listener
  *
  * The most-called DOM entry point in component suites: React adds 142 listeners to every root
- * container, so each render() in a test makes 142 calls. It was our top function by self time in
- * Base UI's interaction tests at 0.2% of their CPU (bench/README.md "Where real suites spend their
- * time") before the type-id layout; `dom/react-root-listeners` replays React's calls.
+ * container, so each render() in a test makes 142 calls. `dom/react-root-listeners` replays them.
  */
 export function addEventListener(
   target: EventTarget,

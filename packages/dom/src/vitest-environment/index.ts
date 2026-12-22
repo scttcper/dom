@@ -29,11 +29,7 @@ let internal: Internal | null = null;
  * Imports the DOM on the worker's first setup. Every Vitest worker pays this import (jsdom-startup
  * README: isolated forks start a fresh worker per file; vitest-pool-fastforks makes that cheap).
  *
- * A test file's fixed cost has been profiled several times; bench/README.md "Worker startup" has
- * the numbers and what was tried. In short: this import is ~16 ms; setup adds ~13 ms, ~9 ms of it
- * Node loading undici (window/globals.ts, deliberate); a full-mode file then spends more on React
- * (~11 ms) than on all of our Testing Library bundles (~7 ms). Nothing large is left in our own
- * startup code.
+ * bench/README.md "Worker startup" breaks down a test file's fixed cost.
  */
 async function load(): Promise<void> {
   if (dom !== null) return;

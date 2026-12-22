@@ -3,7 +3,7 @@
 Real projects' own test suites, unmodified, run on jsdom (their setup) and on @ctrl/dom. Each
 suite directory holds its runner (`run.ts`), the pinned upstream commit (`manifest.json`), its
 latest results (`README.md`), what the runner does differently for that project (`HARNESS.md`),
-open and fixed failure clusters (`TRIAGE.md`) and standalone repros (`repros/`).
+what still fails and why (`TRIAGE.md`) and standalone repros (`repros/`).
 
 | suite | runner | upstream |
 | --- | --- | --- |

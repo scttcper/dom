@@ -286,7 +286,7 @@ const scenarios: Scenario[] = [
     },
   },
   {
-    // downstream/react-aria TRIAGE #10: keydown and keyup in separate calls, Space activation
+    // downstream/react-aria/TRIAGE.md, "user-event version": keydown and keyup in separate calls, Space activation
     // via keyup -> click (pointerType '' in 14.6.8), keydown handler calling preventDefault on a
     // sibling button so the keyup there must not click.
     name: 'Space press split across keyboard() calls on checkbox and button',

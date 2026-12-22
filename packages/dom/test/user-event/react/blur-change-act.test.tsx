@@ -2,7 +2,7 @@
  * The `change` user-event dispatches when a typed-into input blurs, when the blur is app code's
  * own `dispatchEvent` inside an `await act(async () => …)` flush (downstream: react-spectrum RAC
  * Autocomplete "async filtering … autofocus the first item when typing forward",
- * downstream/react-aria/TRIAGE.md, cluster 10).
+ * downstream/react-aria/TRIAGE.md, "user-event version").
  *
  * Finding: user-event version pin, not our port. user-event 14.6.8 and later dispatch that `change`
  * through `dispatchDOMEvent` → `wrapEvent` → RTL's `eventWrapper`, a synchronous `act()`. It runs

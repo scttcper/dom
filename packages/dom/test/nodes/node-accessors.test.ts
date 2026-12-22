@@ -12,7 +12,7 @@
  *
  * Libraries capture these getters once from the interface prototype so page scripts cannot
  * clobber them: DOMPurify does `lookupGetter(Node.prototype, "nodeName")` and calls it on every
- * node it sanitizes (downstream/sentry TRIAGE.md cluster 4: 137 Sentry tests).
+ * node it sanitizes.
  */
 import { beforeEach, describe, expect, test } from "vitest";
 import { createWindow } from "@ctrl/dom";

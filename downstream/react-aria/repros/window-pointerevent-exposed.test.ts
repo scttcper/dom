@@ -11,7 +11,7 @@
  *
  * Not a DOM bug: an assumption of the upstream suite about jsdom. The jsdom case below uses upstream's
  * own jsdom (26) from the checkout to show the baseline. Owner: window/events (decision: keep
- * spec-correct PointerEvent; listed in TRIAGE.md as a jsdom assumption).
+ * spec-correct PointerEvent; the jsdom-26 compat profile hides it).
  */
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";

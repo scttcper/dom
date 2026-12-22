@@ -16,8 +16,7 @@
  *
  * Expected values are what jsdom (cssstyle / @asamuzakjp/css-color) returns; the same inputs run
  * differentially against jsdom in fixtures/declaration-cases.json. Downstream: Sentry's
- * ansiText.spec.tsx reads `style.color` back after writing a color-mix() with hex colors
- * (downstream/sentry TRIAGE.md cluster 10).
+ * ansiText.spec.tsx reads `style.color` back after writing a color-mix() with hex colors.
  */
 import { beforeEach, describe, expect, test } from "vitest";
 import { createWindow, type Document } from "@ctrl/dom";

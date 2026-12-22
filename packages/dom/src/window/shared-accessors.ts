@@ -20,7 +20,6 @@
 // by the props object, or kept in the control's state. Reads, writes, the warning and its text
 // are React's; only `Object.getOwnPropertyDescriptor(...).get` is not the closure React made.
 // It has to be in place before the first such object: a transition taken by a closure stays taken.
-// Measurements: bench/README.md, "React's development build and V8".
 
 import { $control } from "../keys.ts";
 import type { ControlState } from "../html/forms/control-state.ts";

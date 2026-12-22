@@ -14,7 +14,7 @@
 import { describe, expect, test } from "vitest";
 import { windows } from "./engines.ts";
 
-// Fails on ctrl-dom: still a deviation (docs/deviations.md, TRIAGE.md), though the affected React
+// Fails on ctrl-dom: still a deviation (docs/deviations.md), though the affected React
 // Aria tests pass since 87efa87 and 8c7dfa5.
 describe.each([
   ["jsdom", test],
