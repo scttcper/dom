@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.5.9](https://github.com/scttcper/dom/compare/@ctrl/dom@0.5.8...@ctrl/dom@0.5.9) (2026-12-22)
+
+
+### Bug Fixes
+
+* **css:** Apply [@container](https://github.com/container) size queries against the viewport ([#88](https://github.com/scttcper/dom/issues/88)) ([80baa21](https://github.com/scttcper/dom/commit/80baa21ceb72b16b63ca99d129e2ab5db58e0886))
+* **css:** Stop dropping function rules with a quoted parenthesis ([#82](https://github.com/scttcper/dom/issues/82)) ([a232885](https://github.com/scttcper/dom/commit/a23288525572bfcad008e1f3eff03895705ead50))
+* **jest-environment:** Leave out setImmediate and MessageChannel ([#89](https://github.com/scttcper/dom/issues/89)) ([8c0bda6](https://github.com/scttcper/dom/commit/8c0bda6227d38d2f7df8d70a8d34ef94a715038d))
+* **jest-environment:** Stop unrelated errors matching Error subclasses ([#87](https://github.com/scttcper/dom/issues/87)) ([7dbec9f](https://github.com/scttcper/dom/commit/7dbec9f1b8dc5fd9a04c881d7adb0d69f30a9e54))
+* **selectors:** Stop :current() from matching like :is() ([#83](https://github.com/scttcper/dom/issues/83)) ([61ba654](https://github.com/scttcper/dom/commit/61ba6541454b66552dab4de2d87f23748f9c1fd6))
+
+
+### Performance
+
+* **dom:** Slim down the bundle and ship user-event once ([#85](https://github.com/scttcper/dom/issues/85)) ([6d90a4d](https://github.com/scttcper/dom/commit/6d90a4dbde6d241fc25e579b355d1909079732ec))
+* **dom:** Speed up classList, live children and Tab past radios ([#90](https://github.com/scttcper/dom/issues/90)) ([a8cd0f3](https://github.com/scttcper/dom/commit/a8cd0f3b7a86c5bed25f114b3d1ce4500b53e81d))
+
 ## [0.5.8](https://github.com/scttcper/dom/compare/@ctrl/dom@0.5.7...@ctrl/dom@0.5.8) (2026-12-18)
 
 

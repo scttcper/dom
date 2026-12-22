@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.5.9](https://github.com/scttcper/dom/compare/@ctrl/dom-jest-environment@0.5.8...@ctrl/dom-jest-environment@0.5.9) (2026-12-22)
+
+
+### Bug Fixes
+
+* **jest-environment:** Leave out setImmediate and MessageChannel ([#89](https://github.com/scttcper/dom/issues/89)) ([8c0bda6](https://github.com/scttcper/dom/commit/8c0bda6227d38d2f7df8d70a8d34ef94a715038d))
+* **jest-environment:** Stop unrelated errors matching Error subclasses ([#87](https://github.com/scttcper/dom/issues/87)) ([7dbec9f](https://github.com/scttcper/dom/commit/7dbec9f1b8dc5fd9a04c881d7adb0d69f30a9e54))
+
+
+### Performance
+
+* **dom:** Slim down the bundle and ship user-event once ([#85](https://github.com/scttcper/dom/issues/85)) ([6d90a4d](https://github.com/scttcper/dom/commit/6d90a4dbde6d241fc25e579b355d1909079732ec))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * devDependencies
+    * @ctrl/dom bumped to 0.5.9
+  * peerDependencies
+    * @ctrl/dom bumped to 0.5.9
+
 ## [0.5.8](https://github.com/scttcper/dom/compare/@ctrl/dom-jest-environment@0.5.7...@ctrl/dom-jest-environment@0.5.8) (2026-12-18)
 
 
