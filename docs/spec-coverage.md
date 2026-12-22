@@ -37,9 +37,9 @@ spec, `wai-aria-1.2` is `aria`), and links without a fragment are ignored. Secti
 | [CSS: css-color](#css-css-color) | 20 | 15 | 1 | 4 |
 | [W3C: aria](#w3c-aria) | 20 | 15 | 0 | 5 |
 | [CSS: css-fonts](#css-css-fonts) | 19 | 8 | 2 | 9 |
+| [CSS: css-conditional](#css-css-conditional) | 17 | 13 | 1 | 3 |
 | [W3C: uievents](#w3c-uievents) | 17 | 7 | 0 | 10 |
 | [CSS: css-cascade](#css-css-cascade) | 15 | 13 | 0 | 2 |
-| [CSS: css-conditional](#css-css-conditional) | 15 | 11 | 1 | 3 |
 | [W3C: html-aam](#w3c-html-aam) | 14 | 8 | 0 | 6 |
 | [Infra Standard](#infra-standard) | 12 | 5 | 0 | 7 |
 | [CSS: css-counter-styles](#css-css-counter-styles) | 11 | 2 | 1 | 8 |
@@ -104,7 +104,7 @@ spec, `wai-aria-1.2` is `aria`), and links without a fragment are ignored. Secti
 | [W3C: webappsec-secure-contexts](#w3c-webappsec-secure-contexts) | 1 | 1 | 0 | 0 |
 | [W3C: webdriver](#w3c-webdriver) | 1 | 0 | 0 | 1 |
 | [WebSockets Standard](#websockets-standard) | 1 | 0 | 0 | 1 |
-| **All** | 1820 | 1268 | 113 | 439 |
+| **All** | 1822 | 1270 | 113 | 439 |
 
 ## Web-platform-tests fixtures
 
@@ -1806,6 +1806,30 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [om-fontpalettevalues](https://drafts.csswg.org/css-fonts/#om-fontpalettevalues) | `dom/css/cssom.ts` | `compat/css/at-rules.test.ts` |
 | [valdef-font-caption](https://drafts.csswg.org/css-fonts/#valdef-font-caption) | `dom/css/shorthands.ts` | **untested** |
 
+## CSS: css-conditional
+
+<https://drafts.csswg.org/css-conditional/> — 17 sections implemented, 13 tested, 1 by WPT only, 3 untested.
+
+| Section | Implemented in | Tests |
+| --- | --- | --- |
+| [at-supports](https://drafts.csswg.org/css-conditional/#at-supports) | `dom/css/supports.ts` | `dom/css/cssom-stylesheet.test.ts`, `dom/css/supports.test.ts` |
+| [at-supports-ext](https://drafts.csswg.org/css-conditional/#at-supports-ext) | `dom/css/supports.ts` | `dom/css/supports.test.ts` |
+| [container-rule](https://drafts.csswg.org/css-conditional/#container-rule) | `dom/css/media.ts` | `dom/css/container-queries.test.ts` |
+| [dictdef-csscontainercondition](https://drafts.csswg.org/css-conditional/#dictdef-csscontainercondition) | `dom/css/cssom.ts` | **untested** |
+| [dom-css-supports](https://drafts.csswg.org/css-conditional/#dom-css-supports) | `dom/css/CSS.ts`, `dom/css/supports.ts` | `dom/css/supports.test.ts` |
+| [dom-css-supports-conditiontext](https://drafts.csswg.org/css-conditional/#dom-css-supports-conditiontext) | `dom/css/supports.ts` | `dom/css/supports.test.ts` |
+| [dom-csscontainerrule-conditions](https://drafts.csswg.org/css-conditional/#dom-csscontainerrule-conditions) | `dom/css/cssom.ts` | `dom/css/cssom-stylesheet.test.ts` |
+| [dom-csscontainerrule-containername](https://drafts.csswg.org/css-conditional/#dom-csscontainerrule-containername) | `dom/css/cssom.ts` | **untested** |
+| [dom-csscontainerrule-containerquery](https://drafts.csswg.org/css-conditional/#dom-csscontainerrule-containerquery) | `dom/css/cssom.ts` | **untested** |
+| [dom-cssmediarule-matches](https://drafts.csswg.org/css-conditional/#dom-cssmediarule-matches) | `dom/css/cssom.ts` | `compat/css/rules.test.ts` |
+| [dom-csssupportsrule-matches](https://drafts.csswg.org/css-conditional/#dom-csssupportsrule-matches) | `dom/css/cssom.ts` | `compat/css/rules.test.ts` |
+| [size-container](https://drafts.csswg.org/css-conditional/#size-container) | `dom/css/media.ts` | `dom/css/container-queries.test.ts` |
+| [support-definition-ext](https://drafts.csswg.org/css-conditional/#support-definition-ext) | `dom/selectors/compile.ts`, `dom/selectors/internal.ts` | `dom/selectors/wpt-selectors.test.ts` |
+| [the-css-namespace](https://drafts.csswg.org/css-conditional/#the-css-namespace) | `dom/css/CSS.ts` | WPT: `css/cssom/CSS-supports.html` |
+| [the-cssconditionrule-interface](https://drafts.csswg.org/css-conditional/#the-cssconditionrule-interface) | `dom/css/cssom.ts` | `dom/css/cssom-stylesheet.test.ts` |
+| [the-cssmediarule-interface](https://drafts.csswg.org/css-conditional/#the-cssmediarule-interface) | `dom/css/cssom.ts` | `dom/css/cssom-stylesheet.test.ts` |
+| [the-csssupportsrule-interface](https://drafts.csswg.org/css-conditional/#the-csssupportsrule-interface) | `dom/css/cssom.ts` | `dom/css/cssom-stylesheet.test.ts` |
+
 ## W3C: uievents
 
 <https://w3c.github.io/uievents/> — 17 sections implemented, 7 tested, 0 by WPT only, 10 untested.
@@ -1851,28 +1875,6 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [the-csslayerblockrule-interface](https://drafts.csswg.org/css-cascade/#the-csslayerblockrule-interface) | `dom/css/cssom.ts` | `dom/css/cssom-stylesheet.test.ts` |
 | [the-csslayerstatementrule-interface](https://drafts.csswg.org/css-cascade/#the-csslayerstatementrule-interface) | `dom/css/cssom.ts` | `dom/css/cssom-stylesheet.test.ts` |
 | [the-cssscoperule-interface](https://drafts.csswg.org/css-cascade/#the-cssscoperule-interface) | `dom/css/cssom.ts` | `dom/css/cssom-stylesheet.test.ts` |
-
-## CSS: css-conditional
-
-<https://drafts.csswg.org/css-conditional/> — 15 sections implemented, 11 tested, 1 by WPT only, 3 untested.
-
-| Section | Implemented in | Tests |
-| --- | --- | --- |
-| [at-supports](https://drafts.csswg.org/css-conditional/#at-supports) | `dom/css/supports.ts` | `dom/css/cssom-stylesheet.test.ts`, `dom/css/supports.test.ts` |
-| [at-supports-ext](https://drafts.csswg.org/css-conditional/#at-supports-ext) | `dom/css/supports.ts` | `dom/css/supports.test.ts` |
-| [dictdef-csscontainercondition](https://drafts.csswg.org/css-conditional/#dictdef-csscontainercondition) | `dom/css/cssom.ts` | **untested** |
-| [dom-css-supports](https://drafts.csswg.org/css-conditional/#dom-css-supports) | `dom/css/CSS.ts`, `dom/css/supports.ts` | `dom/css/supports.test.ts` |
-| [dom-css-supports-conditiontext](https://drafts.csswg.org/css-conditional/#dom-css-supports-conditiontext) | `dom/css/supports.ts` | `dom/css/supports.test.ts` |
-| [dom-csscontainerrule-conditions](https://drafts.csswg.org/css-conditional/#dom-csscontainerrule-conditions) | `dom/css/cssom.ts` | `dom/css/cssom-stylesheet.test.ts` |
-| [dom-csscontainerrule-containername](https://drafts.csswg.org/css-conditional/#dom-csscontainerrule-containername) | `dom/css/cssom.ts` | **untested** |
-| [dom-csscontainerrule-containerquery](https://drafts.csswg.org/css-conditional/#dom-csscontainerrule-containerquery) | `dom/css/cssom.ts` | **untested** |
-| [dom-cssmediarule-matches](https://drafts.csswg.org/css-conditional/#dom-cssmediarule-matches) | `dom/css/cssom.ts` | `compat/css/rules.test.ts` |
-| [dom-csssupportsrule-matches](https://drafts.csswg.org/css-conditional/#dom-csssupportsrule-matches) | `dom/css/cssom.ts` | `compat/css/rules.test.ts` |
-| [support-definition-ext](https://drafts.csswg.org/css-conditional/#support-definition-ext) | `dom/selectors/compile.ts`, `dom/selectors/internal.ts` | `dom/selectors/wpt-selectors.test.ts` |
-| [the-css-namespace](https://drafts.csswg.org/css-conditional/#the-css-namespace) | `dom/css/CSS.ts` | WPT: `css/cssom/CSS-supports.html` |
-| [the-cssconditionrule-interface](https://drafts.csswg.org/css-conditional/#the-cssconditionrule-interface) | `dom/css/cssom.ts` | `dom/css/cssom-stylesheet.test.ts` |
-| [the-cssmediarule-interface](https://drafts.csswg.org/css-conditional/#the-cssmediarule-interface) | `dom/css/cssom.ts` | `dom/css/cssom-stylesheet.test.ts` |
-| [the-csssupportsrule-interface](https://drafts.csswg.org/css-conditional/#the-csssupportsrule-interface) | `dom/css/cssom.ts` | `dom/css/cssom-stylesheet.test.ts` |
 
 ## W3C: html-aam
 
@@ -2451,7 +2453,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 
 | Section | Implemented in | Tests |
 | --- | --- | --- |
-| [evaluating](https://drafts.csswg.org/mediaqueries/#evaluating) | `dom/css/media.ts` | `dom/css/cascade.test.ts`, `dom/css/media-queries.test.ts` |
+| [evaluating](https://drafts.csswg.org/mediaqueries/#evaluating) | `dom/css/media.ts` | `dom/css/cascade.test.ts`, `dom/css/container-queries.test.ts`, `dom/css/media-queries.test.ts` |
 
 ## Encoding Standard
 

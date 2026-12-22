@@ -341,8 +341,11 @@ still work; navigation is still a no-op). `modern` and standalone `createWindow(
   covers every longhand @ctrl/dom supports, a different list than jsdom's.
 - **`CSS.registerProperty()`:** Registers on the *current* window's document (cleared on
   `window.close()`) because `CSS` is a shared object across windows.
-- **Unsupported at-rules & volatile UA rules:** `@container` and `@scope` parse into CSSOM but do
-  not apply in the cascade. The descriptor at-rules (`@counter-style`, `@font-feature-values`,
+- **`@container`:** Size queries apply as if every query container were the size of the viewport,
+  whether or not an ancestor has a `container-type` (there is no layout; jsdom never applies them).
+  Names are not looked up, and `style()` and `scroll-state()` queries never match.
+- **Unsupported at-rules & volatile UA rules:** `@scope` parses into CSSOM but does not apply in the
+  cascade. The descriptor at-rules (`@counter-style`, `@font-feature-values`,
   `@font-palette-values`, `@position-try`, `@view-transition`, `@function`, `@page` margin rules)
   parse into their CSSOM interfaces as in jsdom 31; their descriptor objects inherit every property
   accessor from `CSSStyleDeclaration` (there is no `CSSStyleProperties` interface). An unquoted

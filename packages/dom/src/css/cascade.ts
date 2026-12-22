@@ -53,6 +53,7 @@ import { directionality, inputTypeName, predicates } from "../selectors/state.ts
 import {
   appendableRule,
   blockHotPropMask,
+  CSSContainerRule,
   CSSGroupingRule,
   CSSLayerBlockRule,
   CSSLayerStatementRule,
@@ -75,7 +76,7 @@ import {
   type CSSRule,
 } from "./cssom.ts";
 import { DeclBlock, nameBit, parseDeclBlock } from "./declarations.ts";
-import { evaluateMediaQueryList, type MediaEnvironment, DEFAULT_MEDIA_ENV } from "./media.ts";
+import { evaluateContainerQuery, evaluateMediaQueryList, type MediaEnvironment, DEFAULT_MEDIA_ENV } from "./media.ts";
 import { mediaEnvironment } from "../window/media.ts";
 import { canonicalPropertyName, isCustomPropertyName, propertyInfo } from "./properties.ts";
 import { expandShorthand, serializeShorthand, MULTI_LAYER, PENDING_LONGHANDS, shorthandFamily } from "./shorthands.ts";
@@ -435,13 +436,18 @@ class IndexBuilder {
         if (evaluateMediaQueryList(r[$media][$queries], this.env)) this.rules(r[$rules], layer, parentStyle);
       } else if (r instanceof CSSSupportsRule) {
         if (r[$matches]) this.rules(r[$rules], layer, parentStyle);
+      } else if (r instanceof CSSContainerRule) {
+        // No layout: every query container is the size of the viewport (docs/deviations.md).
+        this.index.hasMediaQueries = true;
+        if (r.conditions.some((c) => evaluateContainerQuery(c.query, this.env)))
+          this.rules(r[$rules], layer, parentStyle);
       } else if (r instanceof CSSLayerBlockRule) {
         const name = r[$name] === "" ? "\0anon" + this.anon++ : r[$name];
         this.rules(r[$rules], this.layer(layer, name), parentStyle);
       } else if (r instanceof CSSLayerStatementRule) {
         for (const n of r[$names]) this.layer(layer, n);
       } else if (r instanceof CSSGroupingRule) {
-        // @container, @scope, @starting-style: not applied (no layout / scoping proximity).
+        // @scope, @starting-style: not applied (no scoping proximity / transitions).
       }
     }
   }
