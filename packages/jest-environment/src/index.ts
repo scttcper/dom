@@ -75,16 +75,11 @@ export interface CtrlDomDom {
 // libraries do (feature detection). See docs/deviations.md for the full audit.
 const JSDOM_ABSENT_GLOBALS = new Set(["fetch", "Request", "Response"]);
 
-// The same, whatever nodeFetch is. React's scheduler renders in setImmediate or a MessageChannel
-// message when there is one, and in setTimeout(0) under jsdom. In an immediate, a render nobody
-// waits for runs before Testing Library's 0 ms drain timer: a waitFor that passes at once would
-// resolve after that render instead of before it.
+// Node globals never copied onto the test global: jest-environment-node's deny list (Buffer,
+// ArrayBuffer and Uint8Array are set explicitly below), localStorage/sessionStorage (the window's),
+// and the ones React's scheduler prefers to the setTimeout(0) it uses under jsdom. With those,
+// renders nobody waits for would run before a passing waitFor resolves.
 // https://github.com/facebook/react/blob/main/packages/scheduler/src/forks/Scheduler.js
-const JSDOM_ABSENT_SCHEDULING = new Set(["setImmediate", "clearImmediate", "MessageChannel"]);
-
-// The Node globals jest-environment-node copies onto the test global (same deny list; Buffer,
-// ArrayBuffer and Uint8Array are set explicitly below). localStorage/sessionStorage are the
-// window's. Computed once per worker.
 const NODE_GLOBAL_DENY = new Set([
   "GLOBAL",
   "root",
@@ -96,6 +91,9 @@ const NODE_GLOBAL_DENY = new Set([
   "jest-symbol-do-not-touch",
   "localStorage",
   "sessionStorage",
+  "setImmediate",
+  "clearImmediate",
+  "MessageChannel",
 ]);
 
 // Node 26 defines these as lazy data properties: reading their value or descriptor builds them
@@ -174,7 +172,7 @@ function nodeGlobalList(global: Record<string, unknown>, includeFetch: boolean):
     const withFetch: NodeGlobal[] = [];
     const withoutFetch: NodeGlobal[] = [];
     for (const name of Object.getOwnPropertyNames(globalThis)) {
-      if (NODE_GLOBAL_DENY.has(name) || JSDOM_ABSENT_SCHEDULING.has(name) || realmOwn.has(name)) continue;
+      if (NODE_GLOBAL_DENY.has(name) || realmOwn.has(name)) continue;
       const lazyEnumerable = LAZY_NODE_GLOBALS.get(name);
       let entry: NodeGlobal;
       if (lazyEnumerable !== undefined) entry = { name, enumerable: lazyEnumerable, descriptor: null };

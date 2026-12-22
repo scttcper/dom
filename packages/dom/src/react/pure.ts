@@ -249,7 +249,6 @@ async function finishAsyncWrapper(pending: Promise<unknown>, previousActEnvironm
       // Ours: on @ctrl/dom's idle-skipping clock with real timers, drain microtasks, any due
       // earlier tasks (e.g. selectionchange), and advance virtual time by 1 ms without spinning
       // libuv event-loop turns when the loop is idle.
-      // Jest has no global setImmediate, as under jsdom; the clock takes its turns on Node's own.
       const immediate = globalThis.setImmediate as
         | (((...args: never[]) => unknown) & { clock?: unknown; _isMockFunction?: boolean })
         | undefined;

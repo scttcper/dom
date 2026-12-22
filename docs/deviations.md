@@ -126,11 +126,9 @@ still work; navigation is still a no-op). `modern` and standalone `createWindow(
   jsdom). Vitest keeps Node's `fetch` globals; `@ctrl/dom-jest-environment` deletes them unless
   `nodeFetch: true` is set (other Node web globals like streams stay).
   `FormData` lazily subclasses Node's undici `FormData` so instances work with `fetch`/`Request`.
-- **`setImmediate` & `MessageChannel`:** `@ctrl/dom-jest-environment` leaves out `setImmediate`,
-  `clearImmediate` and `MessageChannel`, as `jest-environment-jsdom` does, so React schedules renders
-  on `setTimeout` there. With `timeSkip: false`, `user-event` then waits on upstream's 0 ms timer
-  between actions. Vitest and `@ctrl/dom/register` keep Node's. Tests that need them can import
-  them from `node:timers` and `node:worker_threads`.
+- **`setImmediate` & `MessageChannel`:** Absent in `@ctrl/dom-jest-environment`, matching
+  `jest-environment-jsdom`, so React schedules renders on `setTimeout`. Import them from `node:timers`
+  and `node:worker_threads` if a test needs them. Vitest and `@ctrl/dom/register` keep Node's.
 
 ### Timers & clocks
 
