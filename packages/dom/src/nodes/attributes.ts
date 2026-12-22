@@ -501,13 +501,12 @@ export function appendAttribute(el: NodeImpl, a: AttrRecord): void {
  * Close the gap in place, checking in the same pass for another attribute sharing the
  * removed name's presence flag. Removing the last attribute returns to `attrs === null`.
  */
-export function removeAttributeRecord(el: NodeImpl, a: AttrRecord): void {
+export function removeAttributeRecord(el: NodeImpl, a: AttrRecord, flag = prefixFlag(a.localName)): void {
   // As in changeAttribute: removeAttributeNode(attr) gets here without a lookup, and the detached
   // Attr keeps the record's value.
   syncStyleAttribute(el, a);
   const attrs = el.attrs!;
   const n = attrs.length;
-  const flag = prefixFlag(a.localName);
   if (n === 1) {
     el.attrs = null;
     el.flags &= ~(flag | F_ATTR_SPARE | F_ATTR_SPARE_2);
@@ -531,8 +530,14 @@ export function removeAttributeRecord(el: NodeImpl, a: AttrRecord): void {
 
 /** removeAttribute(qualifiedName) */
 export function removeAttribute(el: NodeImpl, qualifiedName: string): AttrRecord | null {
-  const a = lookupAttribute(el, qualifiedName, false);
-  if (a !== null) removeAttributeRecord(el, a);
+  if (el.attrs === null) return null;
+  const meta = getAttrReadMeta(qualifiedName);
+  const html = (el.flags & F_HTML) !== 0;
+  const flag = html ? meta.lowerFlag : meta.exactFlag;
+  if (flag !== 0 && (el.flags & flag) === 0) return null;
+  const a = findAttributeByName(el, html ? meta.lower : qualifiedName, false);
+  // The name's flag is known here, except for a prefixed name's local part.
+  if (a !== null) removeAttributeRecord(el, a, a.rare === null ? flag : undefined);
   return a;
 }
 

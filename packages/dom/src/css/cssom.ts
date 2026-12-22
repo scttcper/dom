@@ -1162,7 +1162,7 @@ export class CSSSupportsRule extends CSSConditionRule {
   }
 }
 
-/** https://drafts.csswg.org/css-contain-3/#the-csscontainerrule-interface — stored, never matches (no layout). */
+/** https://drafts.csswg.org/css-contain-3/#the-csscontainerrule-interface */
 export class CSSContainerRule extends CSSConditionRule {
   declare [$condition]: string;
   #conditions: readonly CSSContainerCondition[] | null = null;

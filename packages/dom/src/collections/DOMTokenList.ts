@@ -87,7 +87,9 @@ export class DOMTokenList {
   #update(tokens: readonly string[]): void {
     const el = this.#el;
     if (tokens.length === 0 && attr(el, this.#attr) === null) return;
-    const value = tokens.join(" ");
+    // Concatenating a short list is cheaper than Array.prototype.join.
+    let value = tokens.length === 0 ? "" : tokens[0];
+    for (let i = 1; i < tokens.length; i++) value += " " + tokens[i];
     setAttributeValue(el, this.#attr, value);
     // The serialized set is already unique. Share it with class selectors unless
     // a synchronous custom element reaction replaced the attribute during the write.
