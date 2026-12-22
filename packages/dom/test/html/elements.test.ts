@@ -175,6 +175,22 @@ describe("HTMLHyperlinkElementUtils — https://html.spec.whatwg.org/#htmlhyperl
     expect(String(a)).toBe(a.href);
   });
 
+  // https://url.spec.whatwg.org/#special-relative-or-authority-state: only `scheme://` ignores the base.
+  test.each([
+    ["HTTPS://Example.org/a/../b", "https://example.org/b"],
+    ["http://", "http://"],
+    ["https:c", "https://cdn.test/assets/c"],
+    ["https:/c", "https://cdn.test/c"],
+    ["http:c", "http://c/"],
+    ["//example.org/c", "https://example.org/c"],
+    [" https://example.org/c", "https://example.org/c"],
+  ])("href %j with a <base> resolves to %j", (href, resolved) => {
+    document.head.innerHTML = '<base href="https://cdn.test/assets/page.html">';
+    const a = document.createElement("a");
+    a.setAttribute("href", href);
+    expect(a.href).toBe(resolved);
+  });
+
   test("setters update the href attribute", () => {
     const a = document.createElement("a");
     a.href = "http://example.com/a";

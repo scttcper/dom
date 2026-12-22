@@ -20,11 +20,18 @@ import { $impl, $parentWindow, $url, $window } from "../keys.ts";
 
 type Hyperlink = HTMLElement;
 
+const ABSOLUTE = /^https?:\/\//i;
+
+/** Parse `href` against the document base, which an absolute http(s) URL never reads: skip parsing it too. */
+function parseHref(impl: NodeImpl, href: string): URL | null {
+  return ABSOLUTE.test(href) ? URL.parse(href) : URL.parse(href, impl.doc.baseURI);
+}
+
 /** https://html.spec.whatwg.org/#concept-hyperlink-url-set — the parsed href, or null. */
 function linkURL(impl: NodeImpl): URL | null {
   const href = contentAttr(impl, "href");
   if (href === null) return null;
-  return URL.parse(href, impl.doc.baseURI);
+  return parseHref(impl, href);
 }
 
 /** https://html.spec.whatwg.org/#update-href */
@@ -60,7 +67,7 @@ function installHyperlinkUtils(C: { prototype: object }): void {
       const impl = this[$impl];
       const href = contentAttr(impl, "href");
       if (href === null) return "";
-      const u = URL.parse(href, impl.doc.baseURI);
+      const u = parseHref(impl, href);
       return u === null ? href : u.href;
     },
     set(this: Hyperlink, v: unknown) {

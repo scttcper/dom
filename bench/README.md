@@ -1445,6 +1445,26 @@ paired ratios:
 per iteration of `fill-10-submit` read +1–3% for the user-event change alone and the CSS change
 alone alike, against base medians that themselves range 4.40–4.57 MB.
 
+**Small wins from warm profiles** (2026-12-21, Node 26.15.1). Every DOM and React workload was
+profiled after warmup and the top functions of ours tried one by one. Alternating same-path
+builds, medians of 5 pairs against 7dbec9f1:
+
+| Workload | Change | Time |
+| --- | --- | ---: |
+| `dom/live-children-mixed` | clear a drained head slot with a store, not `delete` | 0.206 → 0.131 ms |
+| `dom/live-children-large` | same | 1.209 → 0.903 ms |
+| `dom/class-list` | concatenate the tokens, no `Array.prototype.join` | 0.204 → 0.153 ms |
+| `react/tab-radio-groups` | ask about a radio's group only when Tab reaches it | 0.108 → 0.093 ms |
+| `dom/attr-toggle` | `removeAttribute` reuses the name's presence flag | 0.054 → 0.049 ms |
+| `react/article-links` | absolute http(s) links don't parse the base URL | 0.440 → 0.427 ms |
+
+The concatenated class value allocates more (0.30 → 0.42 MiB per `dom/class-list` iteration).
+Tried and dropped, flat or slower: one shared descriptor or one `Object.defineProperties` call for
+Document's hidden fields (the latter 3.3 → 4.3 µs per object), one Map lookup less per sibling in
+`:nth-of-type`, spread for `toSpliced` in `classList`, an ASCII-first branch in `classifyText`,
+testing for whitespace runs in `asFlatString` only after a whitespace character, no `Set` in slot
+assignment, and clearing the passive flag only for passive listeners.
+
 ## CSS (2026-11-09)
 
 Scratch probe: sheet parsing and first cascade, `getComputedStyle` on 200 elements after a
