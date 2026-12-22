@@ -218,7 +218,7 @@ export function childElementRemoved(parent: NodeImpl, node: NodeImpl): void {
       return;
     }
     // Release the removed wrapper now, and move survivors only once per half-array drained.
-    delete items[start];
+    (items as (Element | undefined)[])[start] = undefined;
     s.childStart = start + 1;
   } else {
     dropChildElements(parent);

@@ -187,20 +187,15 @@ function getTabDestinationImpl(activeImpl: NodeImpl, shift: boolean): Element {
       : sortedCandidates(focusable, candidateIndexes, activeImpl, anyDisabled)
   const radios =
     candidateIndexes === null ? candidates.radios : radioGroups(elements)
-  const stops =
-    radios === null
-      ? elements
-      : pruneRadioGroupsImpl(elements, radios, activeImpl, anyDisabled)
-  for (let index = stops.indexOf(activeImpl); ;) {
+  for (let index = elements.indexOf(activeImpl); ;) {
     index += shift ? -1 : 1
-    if (index === stops.length) {
+    if (index === elements.length) {
       index = 0
     } else if (index === -1) {
-      index = stops.length - 1
+      index = elements.length - 1
     }
 
-    const el = stops[index]
-    if (el === null) continue
+    const el = elements[index]
     if (el === undefined) {
       // Match upstream's error when Shift+Tab starts from an element absent from stops.
       isVisible(el as unknown as Element)
@@ -209,6 +204,8 @@ function getTabDestinationImpl(activeImpl: NodeImpl, shift: boolean): Element {
     if (el === activeImpl || el === bodyImpl)
       return el.node as unknown as Element
     if (
+      (radios === null ||
+        !isSkippedRadio(el, elements, radios, activeImpl, anyDisabled)) &&
       (!anyDisabled || !isDisabledImpl(el)) &&
       isVisible(el.node as unknown as Element)
     ) {
@@ -261,41 +258,35 @@ function radioGroups(elements: NodeImpl[]): Map<string, number[]> | null {
   return groups
 }
 
-function pruneRadioGroupsImpl(
+/**
+ * Whether Tab passes over `el`: the active group keeps only the active radio, any other group
+ * with an enabled checked radio only the last such one, even across forms. Unchecked groups keep
+ * every radio.
+ */
+function isSkippedRadio(
+  el: NodeImpl,
   elements: NodeImpl[],
   radios: Map<string, number[]>,
   active: NodeImpl,
   anyDisabled: boolean,
-): (NodeImpl | null)[] {
-  const activeGroup =
-    active.tag === T.input && isRadioInputImpl(active)
-      ? implAttr(active, 'name')
-      : null
-  // Snapshot before visibility checks, which can call user code and start another Tab.
-  const stops: (NodeImpl | null)[] = elements.slice()
-  // Map.forEach avoids allocating a [name, group] pair per group on every Tab.
-  radios.forEach((group, name) => {
-    // The active group keeps only the active radio. Otherwise the last enabled
-    // checked radio wins, even across forms. Unchecked groups keep all stops.
-    let keep: NodeImpl | undefined
-    if (name === activeGroup) keep = active
-    else {
-      for (let i = group.length - 1; i >= 0; i--) {
-        const el = elements[group[i]]
-        if (inputChecked(el) && (!anyDisabled || !isDisabledImpl(el))) {
-          keep = el
-          break
-        }
-      }
-      // Upstream records checked groups on a plain object (e.g. "constructor").
-      if (!keep && !(name in Object.prototype)) return
-    }
-    for (let i = 0; i < group.length; i++) {
-      const index = group[i]
-      if (elements[index] !== keep) stops[index] = null
-    }
-  })
-  return stops
+): boolean {
+  if (el === active || el.tag !== T.input || !isRadioInputImpl(el)) return false
+  const name = implAttr(el, 'name')
+  if (!name) return false
+  if (
+    active.tag === T.input &&
+    isRadioInputImpl(active) &&
+    implAttr(active, 'name') === name
+  )
+    return true
+  const group = radios.get(name)!
+  for (let i = group.length - 1; i >= 0; i--) {
+    const radio = elements[group[i]]
+    if (inputChecked(radio) && (!anyDisabled || !isDisabledImpl(radio)))
+      return radio !== el
+  }
+  // Upstream records checked groups on a plain object (e.g. "constructor").
+  return name in Object.prototype
 }
 
 /** Mark skipped radios in place. A checked radio only supersedes earlier stops in its own group. */
