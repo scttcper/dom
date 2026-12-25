@@ -97,6 +97,10 @@ export class Box {
   declare innerH: number;
   /** The last layout run that laid out this flex container's items (see layoutFlex). */
   declare tried: number;
+  /** Content extents for scrollWidth/scrollHeight, computed on the first read of layout `extentGen`. */
+  declare extentGen: number;
+  declare extentW: number;
+  declare extentH: number;
   constructor() {
     this.x = 0;
     this.y = 0;
@@ -121,10 +125,13 @@ export class Box {
     this.gen = 0;
     this.flags = 0;
     this.measured = 0;
-    this.maxW = NaN;
-    this.innerW = NaN;
-    this.innerH = NaN;
+    this.maxW = 0;
+    this.innerW = 0;
+    this.innerH = 0;
     this.tried = 0;
+    this.extentGen = 0;
+    this.extentW = 0;
+    this.extentH = 0;
   }
 }
 
@@ -1639,22 +1646,33 @@ export function viewport(el: NodeImpl): Window {
 
 /** Content extent of a box's subtree (for scrollWidth/scrollHeight), relative to its padding edge. */
 export function scrollExtent(el: NodeImpl, b: Box, vertical: boolean): number {
+  if (b.extentGen !== b.gen) computeExtents(el, b);
+  return vertical ? b.extentH : b.extentW;
+}
+
+/** Kept on the box: every rect read below a scrolled container clamps its offset to them. */
+function computeExtents(el: NodeImpl, b: Box): void {
   const list = peekDerivedCache<LayoutState>(el.doc, LayoutState)!.list;
   const originX = b.vx + b.bl;
   const originY = b.vy + b.bt;
-  let max = 0;
+  let maxW = 0;
+  let maxH = 0;
   for (let i = b.idx + 1; i < b.end; i++) {
     const d = list[i];
     if ((d.flags & BOX_FIXED_SELF) !== 0 && (b.flags & BOX_ROOT) === 0) {
       i = d.end - 1;
       continue;
     }
-    const e = vertical ? d.vy + d.h + d.mb - originY : d.vx + d.w + d.mr - originX;
-    if (e > max) max = e;
+    const w = d.vx + d.w + d.mr - originX;
+    const h = d.vy + d.h + d.mb - originY;
+    if (w > maxW) maxW = w;
+    if (h > maxH) maxH = h;
     if ((d.flags & BOX_SCROLLER) !== 0) i = d.end - 1;
   }
   // Snapped to 1/64 px (browsers' layout unit) so subtraction noise does not leak into scrollHeight.
-  return Math.round((max + (vertical ? b.pb : b.pr)) * 64) / 64;
+  b.extentW = Math.round((maxW + b.pr) * 64) / 64;
+  b.extentH = Math.round((maxH + b.pb) * 64) / 64;
+  b.extentGen = b.gen;
 }
 
 export function clientWidthOf(b: Box, el: NodeImpl): number {

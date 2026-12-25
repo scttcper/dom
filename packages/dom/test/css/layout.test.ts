@@ -550,6 +550,33 @@ describe("client and scroll metrics — https://drafts.csswg.org/cssom-view/#dom
     expect($("#s").scrollTop).toBe(50);
   });
 
+  test("rects below a scrolled container follow its scrolling area on both axes after each layout", () => {
+    const { $ } = lite(
+      `<div id=s style="width:100px;height:100px;overflow:auto"><div id=c style="width:300px;height:400px"></div></div>`,
+    );
+    $("#s").scrollTo(150, 250);
+    expect(rect($("#c")).slice(0, 2)).toEqual([-150, -250]);
+    expect([$("#s").scrollWidth, $("#s").scrollHeight]).toEqual([300, 400]);
+    $("#c").style.width = "120px";
+    expect(rect($("#c")).slice(0, 2)).toEqual([-20, -250]);
+    $("#c").style.height = "130px";
+    expect(rect($("#c")).slice(0, 2)).toEqual([-20, -30]);
+    expect([$("#s").scrollWidth, $("#s").scrollHeight]).toEqual([120, 130]);
+    $("#c").style.height = "600px";
+    expect(rect($("#c")).slice(0, 2)).toEqual([-20, -250]);
+  });
+
+  test("an inner scroller's content is clamped by the inner scrolling area only, before and after it shrinks", () => {
+    const { $ } = lite(
+      `<div id=o style="height:100px;overflow:auto"><div id=i style="height:300px;overflow:auto"><p id=p style="height:900px"></p></div></div>`,
+    );
+    $("#o").scrollTop = 1000;
+    $("#i").scrollTop = 1000;
+    expect([$("#o").scrollTop, $("#i").scrollTop, rect($("#p"))[1]]).toEqual([200, 600, -800]);
+    $("#p").style.height = "350px";
+    expect([$("#o").scrollTop, $("#i").scrollTop, rect($("#p"))[1]]).toEqual([200, 50, -250]);
+  });
+
   test("scrollIntoView() scrolls scroll-container ancestors: block start by default, end for false, nearest", () => {
     const { $ } = lite(
       `<div id=s style="height:100px;overflow:auto"><div style="height:500px"></div><p id=p style="height:20px"></p><div style="height:500px"></div></div>`,
