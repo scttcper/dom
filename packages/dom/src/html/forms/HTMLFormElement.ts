@@ -7,7 +7,7 @@
 // `NodeImpl.node` points at it so every internal path hands out the same object).
 
 import { arrayIndex } from "../../collections/indexed.ts";
-import { cachedSnapshot, storeSnapshot } from "../../nodes/derived.ts";
+import { cachedSnapshot, controlsVersion, storeSnapshot } from "../../nodes/derived.ts";
 import { HTMLElement } from "../HTMLElement.ts";
 import { flushReactions } from "../custom-elements.ts";
 import type { Document } from "../../nodes/Document.ts";
@@ -40,8 +40,6 @@ import {
   $impl,
   $lockedForReset,
   $pastNames,
-  $formControlsVersion,
-  $treeVersion,
   $window,
 } from "../../keys.ts";
 
@@ -92,7 +90,7 @@ export class HTMLFormElement extends HTMLElement {
   _controls(): FormControlsSnapshot {
     const form = this[$impl];
     const doc = form.doc;
-    const version = doc[$treeVersion] + doc[$formControlsVersion];
+    const version = controlsVersion(doc);
     const cached = cachedSnapshot<NodeImpl>(doc, form, version);
     if (cached !== undefined) return cached;
     const items = formControls(form, [], false);

@@ -179,6 +179,39 @@ describe("form owner scope — https://html.spec.whatwg.org/#form-owner", () => 
     expect(f.elements.namedItem("custom")).toBe($("custom"));
   });
 
+  test("fieldset.elements lists image buttons, and a form-associated custom element once it is upgraded", () => {
+    document.body!.innerHTML = "<fieldset id=fs><input id=i><x-fieldset-entry id=custom></x-fieldset-entry></fieldset>";
+    const elements = $("fs").elements;
+    expect([...elements]).toEqual([$("i")]);
+    $("i").type = "image";
+    expect([...elements]).toEqual([$("i")]);
+    window.customElements.define(
+      "x-fieldset-entry",
+      class extends window.HTMLElement {
+        static formAssociated = true;
+      },
+    );
+    expect([...elements]).toEqual([$("i"), $("custom")]);
+  });
+
+  test.each(["form", "fieldset"])("writes that cannot change %s.elements do not rebuild it", (tag) => {
+    document.body!.innerHTML = `<${tag} id=owner><input id=i><input id=c type=checkbox></${tag}>`;
+    const elements = $("owner").elements;
+    const collect = vi.spyOn(elements, "_collect");
+    expect(elements).toHaveLength(2);
+    $("i").value = "x";
+    $("i").name = "city";
+    $("i").disabled = true;
+    $("i").className = "wide";
+    $("c").checked = true;
+    expect([...elements]).toEqual([$("i"), $("c")]);
+    expect(elements.namedItem("city")).toBe($("i"));
+    expect(collect).toHaveBeenCalledTimes(1);
+    $("c").remove();
+    expect([...elements]).toEqual([$("i")]);
+    expect(collect).toHaveBeenCalledTimes(2);
+  });
+
   test("a control the parser associated from outside the form is listed", () => {
     // Document parsing only: fragment parsing never uses the form element pointer.
     window = createWindow({ html: "<div><form id=p></div><input id=after><input type=radio name=r id=r1>" });

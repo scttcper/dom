@@ -7,7 +7,7 @@
 // previous test's tree. Such caches live in Document[$derived] instead, which nodes/tree.ts
 // remove() drops with a single store.
 import type { Document } from "./Document.ts";
-import { $derived } from "../keys.ts";
+import { $derived, $formControlsVersion, $treeVersion } from "../keys.ts";
 
 /** The `key`-owned cache of `doc`, created with `create()` when absent (or dropped since). */
 export function derivedCache<T>(doc: Document, key: object, create: () => T): T {
@@ -22,6 +22,14 @@ export function derivedCache<T>(doc: Document, key: object, create: () => T): T 
 export function peekDerivedCache<T>(doc: Document, key: object): T | undefined {
   const map = doc[$derived];
   return map === null ? undefined : (map.get(key) as T | undefined);
+}
+
+/**
+ * The stamp of a list of form controls: a tree edit, or a change to which elements are listed or
+ * which form owns them (https://html.spec.whatwg.org/#form-owner). Both versions only grow.
+ */
+export function controlsVersion(doc: Document): number {
+  return doc[$treeVersion] + doc[$formControlsVersion];
 }
 
 /** A version-stamped snapshot under its collection or form's weak key. */

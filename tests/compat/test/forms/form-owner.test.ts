@@ -72,6 +72,113 @@ describe("form owner — https://html.spec.whatwg.org/#form-owner", () => {
   });
 });
 
+/** The lists are cached between edits: read every one of them after every edit, on both sides. */
+describe("form.elements, fieldset.elements and radio groups over random edits — https://html.spec.whatwg.org/#categories", () => {
+  // No empty name: a required radio without one is in no group, so never missing, except in jsdom.
+  const NAMES = ["a", "b", "c"];
+  const FORM_IDS = ["f0", "f1", "f2"];
+  const TYPES = ["text", "image", "radio", "radio", "checkbox", "hidden"];
+
+  function mulberry32(seed: number): (n: number) => number {
+    let a = seed;
+    return (n) => {
+      a = (a + 0x6d2b79f5) >>> 0;
+      let t = Math.imul(a ^ (a >>> 15), a | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((((t ^ (t >>> 14)) >>> 0) / 4294967296) * n) | 0;
+    };
+  }
+
+  function randomEdits(w: AnyWindow, seed: number): string[] {
+    const random = mulberry32(seed);
+    const pick = <T>(from: T[]): T => from[random(from.length)];
+    const document = w.document;
+    const make = (tag: string, key: string) => {
+      const el = document.createElement(tag);
+      el.dataset.key = key;
+      return el;
+    };
+    const forms = FORM_IDS.map((_, i) => make("form", `form${i}`));
+    const fieldsets = [make("fieldset", "fs0"), make("fieldset", "fs1")];
+    const controls = Array.from({ length: 14 }, (_, i) =>
+      make(["input", "input", "input", "input", "input", "button", "select"][i % 7], `c${i}`),
+    );
+    const inputs = controls.filter((el) => el.localName === "input");
+    // Controls listed by no form, by ancestry and by ID; a second holder of a form's ID.
+    const decoy = make("div", "decoy");
+    for (let i = 0; i < forms.length; i++) forms[i].id = FORM_IDS[i];
+    forms[0].append(fieldsets[0]);
+    fieldsets[0].append(fieldsets[1]);
+    document.body.append(decoy, ...forms);
+    const parents = [document.body, decoy, ...forms, ...fieldsets];
+    for (const input of inputs) {
+      input.type = pick(TYPES);
+      input.name = pick(NAMES);
+    }
+    for (const control of controls) pick(parents).append(control);
+
+    const edits: Record<string, () => void> = {
+      value: () => (pick(inputs).value = pick(["", "x"])),
+      check: () => (pick(inputs).checked = true),
+      uncheck: () => (pick(inputs).checked = false),
+      "checked attribute": () => pick(inputs).toggleAttribute("checked"),
+      required: () => pick(inputs).toggleAttribute("required"),
+      disabled: () => pick([...controls, ...fieldsets]).toggleAttribute("disabled"),
+      name: () => (pick(controls).name = pick(NAMES)),
+      "control id": () => (pick(controls).id = pick(["", "a", "x"])),
+      type: () => (pick(inputs).type = pick(TYPES)),
+      "form attribute": () => pick([...controls, ...fieldsets]).setAttribute("form", pick([...FORM_IDS, "none"])),
+      "no form attribute": () => pick(controls).removeAttribute("form"),
+      "form id": () => (pick(forms).id = pick(["", ...FORM_IDS])),
+      "decoy id": () => (decoy.id = pick(["", ...FORM_IDS])),
+      append: () => pick(parents).append(pick(controls)),
+      prepend: () => pick(parents).prepend(pick(controls)),
+      remove: () => pick(controls).remove(),
+      // Never read while detached: jsdom also applies form attributes in a disconnected tree.
+      "reinsert a form": () => {
+        const form = pick(forms);
+        form.remove();
+        pick([document.body, decoy]).append(form);
+      },
+      "insert several": () => {
+        const parent = pick(parents);
+        const box = make("div", "box");
+        box.append(pick(controls), pick(controls), pick(controls));
+        parent.append(box);
+      },
+    };
+    const keys = (items: AnyWindow) => Array.from(items as ArrayLike<AnyWindow>, (el) => el.dataset.key).join(" ");
+    // A control (one match), a RadioNodeList (several) or null.
+    const describeNamed = (item: AnyWindow) => item?.dataset?.key ?? (item && `[${keys(item)}]`);
+    const observeAll = () => {
+      // jsdom keeps form.elements until something inside the form changes, so it misses edits to a
+      // control outside it. An attribute write refreshes jsdom and leaves our lists cached.
+      for (const f of forms) f.toggleAttribute("data-refresh");
+      return [
+        ...forms.map((f) => `${f.length} ${keys(f.elements)}`),
+        ...fieldsets.map((f) => keys(f.elements)),
+        ...forms.map((f) =>
+          ["a", "x"].map((name) => [describeNamed(f.elements.namedItem(name)), describeNamed(f.elements[name])]),
+        ),
+        keys(inputs.filter((el) => el.checked)),
+        forms.map((f) => f.checkValidity()).join(),
+        inputs.map((el) => el.validity.valueMissing).join(),
+      ].join(" | ");
+    };
+    const log = [`start: ${observeAll()}`];
+    for (let step = 0; step < 120; step++) {
+      const name = pick(Object.keys(edits));
+      edits[name]();
+      log.push(`${step} ${name}: ${observeAll()}`);
+    }
+    return log;
+  }
+
+  for (let seed = 1; seed <= 12; seed++) {
+    differential(`120 edits, seed ${seed}`, (w) => randomEdits(w, seed));
+  }
+});
+
 describe("form.elements — https://html.spec.whatwg.org/#dom-form-elements", () => {
   differential("listed elements in tree order, excluding image inputs, including form= associated", (w) => {
     w.document.body.innerHTML = `
