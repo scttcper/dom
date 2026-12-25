@@ -70,7 +70,7 @@ spec, `wai-aria-1.2` is `aria`), and links without a fragment are ignored. Secti
 | [CSS: css-anchor-position](#css-css-anchor-position) | 3 | 1 | 0 | 2 |
 | [CSS: css-flexbox](#css-css-flexbox) | 3 | 3 | 0 | 0 |
 | [CSS: css-images](#css-css-images) | 3 | 2 | 0 | 1 |
-| [CSS: css-scoping](#css-css-scoping) | 3 | 0 | 1 | 2 |
+| [CSS: css-scoping](#css-css-scoping) | 3 | 1 | 0 | 2 |
 | [CSS: css-transforms](#css-css-transforms) | 3 | 1 | 0 | 2 |
 | [URL Standard](#url-standard) | 3 | 0 | 0 | 3 |
 | [Compatibility Standard](#compatibility-standard) | 2 | 2 | 0 | 0 |
@@ -104,7 +104,7 @@ spec, `wai-aria-1.2` is `aria`), and links without a fragment are ignored. Secti
 | [W3C: webappsec-secure-contexts](#w3c-webappsec-secure-contexts) | 1 | 1 | 0 | 0 |
 | [W3C: webdriver](#w3c-webdriver) | 1 | 0 | 0 | 1 |
 | [WebSockets Standard](#websockets-standard) | 1 | 0 | 0 | 1 |
-| **All** | 1822 | 1270 | 113 | 439 |
+| **All** | 1822 | 1271 | 112 | 439 |
 
 ## Web-platform-tests fixtures
 
@@ -1610,11 +1610,11 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [headings](https://drafts.csswg.org/selectors/#headings) | `dom/selectors/compile.ts`, `dom/selectors/parser.ts` | `dom/selectors/matching.test.ts`; WPT: `css/selectors/heading-prefixed.html`, `css/selectors/invalidation/heading-pseudo-class-in-has-with-headingoffset.html` +2 |
 | [input-pseudos](https://drafts.csswg.org/selectors/#input-pseudos) | `dom/selectors/state.ts` | `dom/selectors/pseudo-classes.test.ts`, `compat/forms/pseudo-classes.test.ts` |
 | [match-a-selector-against-a-pseudo-element](https://drafts.csswg.org/selectors/#match-a-selector-against-a-pseudo-element) | `dom/selectors/internal.ts` | **untested** |
-| [match-a-selector-against-an-element](https://drafts.csswg.org/selectors/#match-a-selector-against-an-element) | `dom/selectors/compile.ts`, `dom/selectors/filter.ts` | `dom/selectors/engine-shortcuts.test.ts` |
+| [match-a-selector-against-an-element](https://drafts.csswg.org/selectors/#match-a-selector-against-an-element) | `dom/selectors/compile.ts`, `dom/selectors/filter.ts` | `dom/selectors/combinators.test.ts`, `dom/selectors/engine-shortcuts.test.ts` |
 | [modal-state](https://drafts.csswg.org/selectors/#modal-state) | `dom/html/top-layer.ts` | WPT: `css/selectors/modal-pseudo-class.html` |
 | [parse-selector](https://drafts.csswg.org/selectors/#parse-selector) | `dom/selectors/parser.ts` | **untested** |
 | [pseudo-element-states](https://drafts.csswg.org/selectors/#pseudo-element-states) | `dom/selectors/parser.ts` | **untested** |
-| [relational](https://drafts.csswg.org/selectors/#relational) | `dom/selectors/compile.ts` | `dom/css/style-invalidation.test.ts`, `dom/selectors/matching.test.ts`, `dom/selectors/pseudo-classes.test.ts`, `dom/selectors/wpt-selectors.test.ts`; WPT: `css/selectors/invalidation/child-indexed-pseudo-classes-in-has.html`, `css/selectors/invalidation/defined-in-has.html` +38 |
+| [relational](https://drafts.csswg.org/selectors/#relational) | `dom/selectors/compile.ts` | `dom/css/style-invalidation.test.ts`, `dom/selectors/combinators.test.ts`, `dom/selectors/matching.test.ts`, `dom/selectors/pseudo-classes.test.ts` +1; WPT: `css/selectors/invalidation/child-indexed-pseudo-classes-in-has.html`, `css/selectors/invalidation/defined-in-has.html` +38 |
 | [scope-element](https://drafts.csswg.org/selectors/#scope-element) | `dom/selectors/compile.ts` | **untested** |
 | [scoping-root](https://drafts.csswg.org/selectors/#scoping-root) | `dom/selectors/index.ts` | **untested** |
 | [specificity-rules](https://drafts.csswg.org/selectors/#specificity-rules) | `dom/selectors/compile.ts`, `dom/selectors/internal.ts` | `dom/selectors/matching.test.ts`, `dom/selectors/parser.test.ts`; WPT: `css/selectors/has-specificity.html`, `css/selectors/selector-specificity.html` |
@@ -2285,13 +2285,13 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 
 ## CSS: css-scoping
 
-<https://drafts.csswg.org/css-scoping/> — 3 sections implemented, 0 tested, 1 by WPT only, 2 untested.
+<https://drafts.csswg.org/css-scoping/> — 3 sections implemented, 1 tested, 0 by WPT only, 2 untested.
 
 | Section | Implemented in | Tests |
 | --- | --- | --- |
 | [featureless](https://drafts.csswg.org/css-scoping/#featureless) | `dom/selectors/compile.ts` | **untested** |
 | [flat-tree](https://drafts.csswg.org/css-scoping/#flat-tree) | `dom/html/top-layer.ts` | **untested** |
-| [host-selector](https://drafts.csswg.org/css-scoping/#host-selector) | `dom/selectors/compile.ts` | WPT: `css/cssom/getComputedStyle-shadow-host.html` |
+| [host-selector](https://drafts.csswg.org/css-scoping/#host-selector) | `dom/selectors/compile.ts` | `dom/selectors/combinators.test.ts`; WPT: `css/cssom/getComputedStyle-shadow-host.html` |
 
 ## CSS: css-transforms
 
