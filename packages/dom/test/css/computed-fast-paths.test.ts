@@ -810,3 +810,127 @@ describe("answers without a style record equal the full cascade's — https://dr
     else expect(computedDisplay(video[$impl])).toBe("flex");
   });
 });
+
+describe("all: unset reads as no rule for the inherited and undeclared — https://drafts.csswg.org/css-cascade-5/#all-shorthand", () => {
+  const HIDDEN = "visibility: hidden; pointer-events: none; opacity: 0";
+
+  // [visibility, pointer-events, opacity, display] of #t.
+  test.each([
+    ["on its own", "p { all: unset }", '<p id="t">', ["visible", "auto", "1", "inline"]],
+    [
+      "below an ancestor that hides",
+      `div { ${HIDDEN} } p { all: unset }`,
+      '<div><p id="t">',
+      ["hidden", "none", "1", "inline"],
+    ],
+    [
+      "over a rule that hides",
+      `p { ${HIDDEN}; display: none } #t { all: unset }`,
+      '<p id="t">',
+      ["visible", "auto", "1", "inline"],
+    ],
+    [
+      "under a rule that hides",
+      `#t { ${HIDDEN}; display: none } p { all: unset }`,
+      '<p id="t">',
+      ["hidden", "none", "0", "none"],
+    ],
+    [
+      "before a declaration in its block",
+      `p { all: unset; ${HIDDEN}; display: none }`,
+      '<p id="t">',
+      ["hidden", "none", "0", "none"],
+    ],
+    [
+      "after a declaration in its block",
+      `p { ${HIDDEN}; display: none; all: unset }`,
+      '<p id="t">',
+      ["visible", "auto", "1", "inline"],
+    ],
+    [
+      "after an !important declaration in its block",
+      "p { visibility: hidden !important; all: unset }",
+      '<p id="t">',
+      ["hidden", "auto", "1", "inline"],
+    ],
+    [
+      "followed by all: initial",
+      `div { ${HIDDEN} } p { all: unset; all: initial }`,
+      '<div><p id="t">',
+      ["visible", "auto", "1", "inline"],
+    ],
+    [
+      "!important over an inline style",
+      "p { all: unset !important }",
+      `<p id="t" style="${HIDDEN}; display: none">`,
+      ["visible", "auto", "1", "inline"],
+    ],
+    [
+      "under an inline style",
+      "p { all: unset }",
+      `<p id="t" style="${HIDDEN}; display: none">`,
+      ["hidden", "none", "0", "none"],
+    ],
+    [
+      "in a lower layer",
+      `@layer x { p { ${HIDDEN} } } p { all: unset }`,
+      '<p id="t">',
+      ["visible", "auto", "1", "inline"],
+    ],
+    [
+      "!important in a layer",
+      `@layer x { p { all: unset !important } } p { ${HIDDEN} !important }`,
+      '<p id="t">',
+      ["visible", "auto", "1", "inline"],
+    ],
+    ["over the UA's [hidden]", "p { all: unset }", '<p id="t" hidden>', ["visible", "auto", "1", "inline"]],
+    ["over a closed dialog", "dialog { all: unset }", '<dialog id="t">', ["visible", "auto", "1", "inline"]],
+    ["over a collapsed row", "tr { all: unset }", '<table><tr id="t" hidden>', ["visible", "auto", "1", "inline"]],
+    [
+      "on a hidden input",
+      "input { all: unset !important }",
+      '<input id="t" type="hidden">',
+      ["visible", "auto", "1", "none"],
+    ],
+    [
+      "next to all: initial",
+      `div { ${HIDDEN} } p { all: initial }`,
+      '<div><p id="t">',
+      ["visible", "auto", "1", "inline"],
+    ],
+    [
+      "next to all: inherit",
+      `div { ${HIDDEN}; display: none } p { all: inherit }`,
+      '<div><p id="t">',
+      ["hidden", "none", "0", "none"],
+    ],
+    [
+      "next to all: revert",
+      `div { ${HIDDEN} } p { all: revert }`,
+      '<div><p id="t" hidden>',
+      ["hidden", "none", "1", "none"],
+    ],
+  ])("%s", (_name, css, html, expected) => {
+    const { document }: any = createWindow();
+    document.head.innerHTML = `<style>${css}</style>`;
+    document.body.innerHTML = html;
+    const el = document.getElementById("t")[$impl];
+    const values = [computedVisibility(el), pointerEvents(el), computedValue(el, "opacity"), computedDisplay(el)];
+    expect(values).toEqual(expected);
+    expect(isDisplayNone(el)).toBe(expected[3] === "none");
+  });
+
+  test("no style record is built to see that nothing hides the element", () => {
+    const { document }: any = createWindow();
+    document.head.innerHTML = "<style>button { all: unset; color: red }</style>";
+    document.body.innerHTML = "<button>b</button>";
+    const button = document.querySelector("button")[$impl];
+    expect([computedVisibility(button), pointerEvents(button), isDisplayNone(button)]).toEqual([
+      "visible",
+      "auto",
+      false,
+    ]);
+    expect(computedValue(button, "opacity")).toBe("1");
+    expect(button.cache?.style ?? null).toBeNull();
+  });
+});

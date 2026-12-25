@@ -23,6 +23,9 @@ import {
   HOT_DISPLAY,
   HOT_DISPLAY_NONE,
   HOT_MARGIN,
+  HOT_OPACITY,
+  HOT_OVERFLOW,
+  HOT_POINTER_EVENTS,
   HOT_VISIBILITY,
 } from "../../src/css/cssom.ts";
 import { CSSParser, flatBlockEnd, rawDecls, type RawRule } from "../../src/css/parser.ts";
@@ -344,5 +347,32 @@ describe("the properties a block may declare, read from its text — https://dra
     document.body.innerHTML = '<button class="t">Save</button>';
     const button = document.querySelector("button");
     expect(queryAllByRole(document.body, "button")).toEqual(visible ? [button] : []);
+  });
+  const HIDING = HOT_VISIBILITY | HOT_POINTER_EVENTS | HOT_OPACITY | HOT_DISPLAY_NONE;
+
+  test.each([
+    ["all:unset", 0],
+    ["/**/all/**/:unset", 0],
+    ["all/**/:unset;/**/display:none", HOT_DISPLAY_NONE],
+    [" ALL : Unset ; color:red", 0],
+    ["color:red;all:unset!important", 0],
+    ["all:unset;display:flex", 0],
+    ["all:unset;visibility:hidden", HOT_VISIBILITY],
+    ["opacity:0;all:unset;display:none", HOT_OPACITY | HOT_DISPLAY_NONE],
+    ["all:unset;all:initial", HIDING],
+    ["all:revert", HIDING],
+    ["all:revert-layer;all:unset", HIDING],
+    ["all:var(--x)", HIDING],
+    ["all:unset x", HIDING],
+    ["all:unset-x", HIDING],
+    ["all:unset!var(--x)", HIDING],
+    ["content:';all:unset;';all:inherit", HIDING],
+  ])("the text `%s` may hide an element: %i", (block, expected) => {
+    expect(masks(block).text & HIDING).toBe(expected);
+  });
+
+  test("unset counts for every other property: it overrides [dir] or an inline overflow", () => {
+    expect(masks("all:unset").text).toBe(HOT_ALL & ~HIDING);
+    expect(masks("direction:unset;overflow-x:unset!important").parsed).toBe(HOT_DIRECTION | HOT_OVERFLOW);
   });
 });

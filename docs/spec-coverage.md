@@ -1860,7 +1860,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 
 | Section | Implemented in | Tests |
 | --- | --- | --- |
-| [all-shorthand](https://drafts.csswg.org/css-cascade/#all-shorthand) | `dom/css/declarations.ts` | `compat/css/declarations.test.ts`; WPT: `css/cssom/cssstyledeclaration-all-shorthand.html` |
+| [all-shorthand](https://drafts.csswg.org/css-cascade/#all-shorthand) | `dom/css/declarations.ts` | `dom/css/computed-fast-paths.test.ts`, `compat/css/declarations.test.ts`; WPT: `css/cssom/cssstyledeclaration-all-shorthand.html` |
 | [cascade-sort](https://drafts.csswg.org/css-cascade/#cascade-sort) | `dom/css/cascade.ts` | `dom/css/cascade.test.ts`, `dom/css/computed-fast-paths.test.ts`, `dom/css/computed-values.test.ts`, `dom/css/lazy-blocks.test.ts` +1 |
 | [cascading](https://drafts.csswg.org/css-cascade/#cascading) | `dom/css/cascade.ts` | `dom/css/cascade-matching-caches.test.ts`, `dom/css/cascade.test.ts`, `dom/css/computed-fast-paths.test.ts` |
 | [computed](https://drafts.csswg.org/css-cascade/#computed) | `dom/css/cascade.ts` | `dom/css/computed-values.test.ts` |
