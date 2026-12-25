@@ -2146,6 +2146,32 @@ describe("message channels while skipping — https://html.spec.whatwg.org/#mess
       expect(() => (MessageChannel as unknown as () => void)()).toThrow(TypeError);
     });
 
+    test.each([
+      ["deleted", undefined],
+      [
+        "replaced by a polyfill",
+        class {
+          declare port1: object;
+          declare port2: object;
+          constructor() {
+            this.port1 = {};
+            this.port2 = {};
+          }
+        },
+      ],
+    ])("with the globals %s, Node's own ports are still followed", async (_, replacement) => {
+      vi.stubGlobal("MessageChannel", replacement);
+      vi.stubGlobal("MessagePort", undefined);
+      onTestFinished(() => void vi.unstubAllGlobals());
+      const g = setup(true);
+      if (replacement !== undefined) new replacement();
+      const { port1 } = open();
+      port1.on("message", () => {});
+      const start = performance.now();
+      await sleep(g, 10_000);
+      expect(performance.now() - start).toBeLessThan(5_000);
+    });
+
     test("a clock in real time leaves them alone; dispose() without uninstall (VM pools) puts them back; a second clock takes over from the first", async () => {
       const { postMessage } = MessagePort.prototype;
       setup(false);

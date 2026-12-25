@@ -924,8 +924,10 @@ function setActiveClock(clock: VirtualClock | null): void {
  * https://html.spec.whatwg.org/#message-channels. Open ports then count as I/O.
  */
 function hookMessaging(clock: VirtualClock): (() => void) | null {
-  const channel = globalThis.MessageChannel.prototype as unknown as Global;
-  const port = globalThis.MessagePort.prototype;
+  // Not the globals: a setup file may have deleted them or put a polyfill there.
+  const { MessageChannel, MessagePort } = process.getBuiltinModule("node:worker_threads");
+  const channel = MessageChannel.prototype as unknown as Global;
+  const port = MessagePort.prototype;
   if ("port1" in channel) return null;
   const own = (value: unknown) => ({ value, writable: true, enumerable: true, configurable: true });
   Object.defineProperty(channel, "port1", {
