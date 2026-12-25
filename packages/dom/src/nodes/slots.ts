@@ -65,21 +65,6 @@ function slottableName(n: NodeImpl): string {
   return n.type === ELEMENT_NODE ? (attr(n, "slot") ?? "") : "";
 }
 
-/** https://dom.spec.whatwg.org/#find-a-slot */
-export function findSlot(slottable: NodeImpl, open: boolean): NodeImpl | null {
-  const parent = slottable.parent;
-  if (parent === null) return null;
-  const shadow = shadowOf(parent);
-  if (shadow === null) return null;
-  if (open && shadow.mode !== "open") return null;
-  const root = shadow[$impl];
-  if (shadow.slotAssignment === "manual") {
-    const slot = manualSlotOf.get(slottable)?.slot.deref();
-    return slot !== undefined && treeRoot(slot) === root ? slot : null;
-  }
-  return firstSlotNamed(root, slottableName(slottable));
-}
-
 function firstSlotNamed(root: NodeImpl, name: string): NodeImpl | null {
   for (let n = root.first; n !== null; n = nextInTree(n, root)) {
     if (isSlot(n) && slotName(n) === name) return n;
@@ -183,31 +168,57 @@ export function assignSlottablesForTree(root: NodeImpl): void {
   for (const { slot, nodes } of slots) assignSlottables(slot, nodes ?? EMPTY);
 }
 
-/** https://dom.spec.whatwg.org/#assign-a-slot */
-export function assignASlot(slottable: NodeImpl): void {
-  const slot = findSlot(slottable, false);
-  if (slot !== null) assignSlottables(slot);
-}
-
 // A slot's assigned nodes are always its find-slottables result (every mutation that can change
-// one reassigns it). Removing a child preserves the order of the remaining assignments in
-// either mode. With named assignment, appending the host's last child also preserves that order.
+// one reassigns it). Removing a child preserves the order of the remaining assignments in either
+// mode, and a child gaining a named slot only adds itself, so both edit the list in place.
 
-/** Assign a slottable just appended as the host's last child; false when the full algorithm must run. */
-function assignAppended(slottable: NodeImpl, shadow: ShadowRoot): boolean {
-  // Already assigned: an earlier node of the same inserted fragment recomputed this slot.
-  if (shadow.slotAssignment === "manual" || assignedSlotOf.has(slottable)) return false;
-  const slot = findSlot(slottable, false);
-  if (slot === null) return true;
-  const old = assignedNodesOf.get(slot);
-  if (old === undefined) assignedNodesOf.set(slot, [slottable]);
-  else old.push(slottable);
+/**
+ * https://dom.spec.whatwg.org/#assign-a-slot (with https://dom.spec.whatwg.org/#find-a-slot), for a
+ * child of the shadow host that has no assigned slot.
+ */
+function assignASlot(slottable: NodeImpl, shadow: ShadowRoot): void {
+  const root = shadow[$impl];
+  if (shadow.slotAssignment === "manual") {
+    const slot = manualSlotOf.get(slottable)?.slot.deref();
+    if (slot !== undefined && treeRoot(slot) === root) assignSlottables(slot);
+    return;
+  }
+  const slot = firstSlotNamed(root, slottableName(slottable));
+  if (slot === null) return;
+  const nodes = assignedNodesOf.get(slot);
+  if (nodes === undefined) assignedNodesOf.set(slot, [slottable]);
+  else insertInTreeOrder(nodes, slottable, slot);
   assignedSlotOf.set(slottable, slot);
   signalSlotChange(slot);
-  return true;
 }
 
-function unassignRemoved(node: NodeImpl, slot: NodeImpl): void {
+/**
+ * Place `slottable` next to its nearest sibling in the slot. Search both ways, since a run of
+ * inserts leaves the previous one on either side. Later nodes of the same inserted fragment are
+ * siblings already but not assigned yet, so they never match.
+ */
+function insertInTreeOrder(nodes: NodeImpl[], slottable: NodeImpl, slot: NodeImpl): void {
+  let prev = slottable.prev;
+  let next = slottable.next;
+  while (prev !== null && next !== null) {
+    if (assignedSlotOf.get(prev) === slot) {
+      // Skip the search for a run of inserts before an end marker.
+      if (nodes[nodes.length - 1] === prev) nodes.push(slottable);
+      else nodes.splice(nodes.indexOf(prev) + 1, 0, slottable);
+      return;
+    }
+    if (assignedSlotOf.get(next) === slot) {
+      nodes.splice(nodes.indexOf(next), 0, slottable);
+      return;
+    }
+    prev = prev.prev;
+    next = next.next;
+  }
+  if (next === null) nodes.push(slottable);
+  else nodes.unshift(slottable);
+}
+
+function unassign(node: NodeImpl, slot: NodeImpl): void {
   const old = assignedNodesOf.get(slot)!;
   if (old.length === 1) assignedNodesOf.delete(slot);
   else old.splice(old.indexOf(node), 1);
@@ -235,7 +246,7 @@ export function slotsAfterInsert(parent: NodeImpl, node: NodeImpl | null, nodes:
     // revealed when it becomes a child of the host (find a slot checks the manual assignment),
     // which is what browsers and WPT shadow-dom/imperative-slot-api.html expect.
     const shadow = shadowOf(parent);
-    if (shadow !== null && isSlottable(n) && (n.next !== null || !assignAppended(n, shadow))) assignASlot(n);
+    if (shadow !== null && isSlottable(n)) assignASlot(n, shadow);
     // 7.5
     if (isEmptyShadowSlot(parent)) signalSlotChange(parent);
     // 7.6: assign slottables for a tree with n's root (only slots inside shadow trees matter).
@@ -249,7 +260,7 @@ export function slotsAfterInsert(parent: NodeImpl, node: NodeImpl | null, nodes:
 /** https://dom.spec.whatwg.org/#concept-node-remove steps 11-13 (after unlinking). */
 export function slotsAfterRemove(node: NodeImpl, parent: NodeImpl): void {
   const slot = assignedSlotOf.get(node);
-  if (slot !== undefined) unassignRemoved(node, slot);
+  if (slot !== undefined) unassign(node, slot);
   if (isEmptyShadowSlot(parent)) signalSlotChange(parent);
   if (hasSlotDescendant(node)) {
     const parentRoot = treeRoot(parent);
@@ -274,10 +285,13 @@ export function slotsAttributeChanged(
     const root = treeRoot(el);
     if ((root.flags & F_SHADOW_ROOT) !== 0) assignSlottablesForTree(root);
   } else if (localName === "slot") {
-    if ((oldValue ?? "") === (value ?? "")) return;
+    if (el.parent === null || (oldValue ?? "") === (value ?? "")) return;
+    const shadow = shadowOf(el.parent);
+    // Manual assignment ignores the attribute.
+    if (shadow === null || shadow.slotAssignment === "manual") return;
     const slot = assignedSlotOf.get(el);
-    if (slot !== undefined) assignSlottables(slot);
-    assignASlot(el);
+    if (slot !== undefined) unassign(el, slot);
+    assignASlot(el, shadow);
   }
 }
 
