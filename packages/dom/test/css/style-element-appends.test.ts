@@ -5,9 +5,10 @@
  * (src/html/resources.ts) then hands the new node's text to the existing sheet instead of
  * rebuilding it (CSSStyleSheet._appendChunk), as long as nothing has seen the sheet and the node is
  * appended last. After any other change the sheet is parsed from the element's children when
- * something first reads it (CSSStyleSheet._currentRules). However the text got there, the style block's sheet is defined by the element's
- * child text content alone, so each delivery here is compared with a second document whose style
- * element is given the same text in one assignment: the same rules, and the same computed styles.
+ * something first reads its rules (the `[$rules]` getter of CSSStyleSheet). However the text got
+ * there, the style block's sheet is defined by the element's child text content alone, so each
+ * delivery here is compared with a second document whose style element is given the same text in
+ * one assignment: the same rules, and the same computed styles.
  *
  * Specs:
  *   HTML §4.2.6 The style element, update a style block — https://html.spec.whatwg.org/#update-a-style-block
