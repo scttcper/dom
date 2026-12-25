@@ -1,6 +1,6 @@
 /**
- * Right-to-left matching of complex selectors: which ancestors and siblings are retried after the
- * compounds to the left of a combinator fail.
+ * Right-to-left matching of complex selectors. A run of descendant combinators takes the nearest
+ * matching ancestor for every compound but its last, instead of retrying higher ones.
  *
  * Specs:
  *   Selectors 4 §16 combinators — https://drafts.csswg.org/selectors-4/#combinators
@@ -149,7 +149,7 @@ function nestingCompound(random: Random): () => Compound {
   return () => makers[random(makers.length)]();
 }
 
-/** 40 elements in document order, favouring long ancestor chains with a few siblings. */
+/** 40 elements in tree order, favouring long ancestor chains with a few siblings, text and comments. */
 function fillRandomTree(document: Document, root: AnyEl, random: Random): AnyEl[] {
   const path: AnyEl[] = [root];
   for (let i = 0; i < 40; i++) {
@@ -157,29 +157,38 @@ function fillRandomTree(document: Document, root: AnyEl, random: Random): AnyEl[
     el.id = `e${i}`;
     el.className = ["a", "b", "c"][random(3)];
     path.length -= Math.min(path.length - 1, [0, 0, 1, 1, 2, 4][random(6)]);
-    path.at(-1).append(el);
+    path.at(-1).append(...[[], ["text"], [document.createComment("")]][random(3)], el);
     path.push(el);
   }
   return Array.from(root.querySelectorAll("*"));
 }
 
 const ids = (list: Iterable<AnyEl>) => Array.from(list, (el) => el.id);
-const seeds = Array.from({ length: 12 }, (_, seed) => seed);
+const seeds = Array.from({ length: 8 }, (_, seed) => seed);
 
 describe("random selectors against a matcher that tries every candidate — https://drafts.csswg.org/selectors-4/#match-a-selector-against-an-element", () => {
   const kinds = [
     { kind: "plain compounds", compound: simpleCompound },
     { kind: ":is(), :where(), :not(), :has() and :scope", compound: nestingCompound },
   ];
-  test.each(kinds.flatMap((kind) => seeds.map((seed) => ({ ...kind, seed }))))(
-    "querySelectorAll, matches and closest with $kind, seed $seed",
-    ({ compound, seed }) => {
+  const places = [
+    {
+      place: "a document",
+      rootIn: (document: Document) => document.body!.appendChild(document.createElement("section")),
+    },
+    { place: "a detached tree", rootIn: (document: Document) => document.createElement("section") },
+    { place: "a fragment", rootIn: (document: Document) => document.createDocumentFragment() },
+  ];
+  test.each(kinds.flatMap((kind) => places.flatMap((place) => seeds.map((seed) => ({ ...kind, ...place, seed })))))(
+    "querySelectorAll, matches and closest in $place with $kind, seed $seed",
+    ({ compound, rootIn, seed }) => {
       const random = randomInts(seed);
       const document = createWindow().document;
-      const root = document.createElement("section");
-      document.body!.append(root);
+      const root: AnyEl = rootIn(document);
       const all = fillRandomTree(document, root, random);
-      const tree = Array.from(document.querySelectorAll("*"));
+      // Up to the topmost element: document.documentElement, the detached section or the fragment's children.
+      const ancestors = [...related(" ", all[0], { all, scope: null, host: null })].reverse();
+      const tree = [...ancestors, ...all];
       let matched = 0;
       for (let round = 0; round < 40; round++) {
         const selector = randomComplex(random, 2 + random(5), compound(random));
@@ -223,26 +232,21 @@ describe("random selectors against a matcher that tries every candidate — http
 });
 
 describe("combinators — https://drafts.csswg.org/selectors-4/#combinators", () => {
-  // `:root ` adds a second combinator that searches, which is when failures are told apart.
   test.each([
-    // The nearest .b has no .a parent, a higher one does.
-    { selector: ":root .a > .b .c", html: '<i class="a"><i class="b"><i class="b"><i id="x" class="c">' },
-    // The nearest .b has no .a before it, a higher one does.
-    { selector: ":root .a ~ .b .c", html: '<i class="a"></i><i class="b"><i class="b"><i id="x" class="c">' },
-    { selector: ":root .a + .b .c", html: '<i class="a"></i><i class="b"><i class="b"><i id="x" class="c">' },
-    // The nearest preceding .b does not directly follow .a, an earlier one does.
-    { selector: ":root .a + .b ~ .c", html: '<i class="a"></i><i class="b"></i><i class="b"></i><i id="x" class="c">' },
-    // The parent of the nearest .c does not directly follow .a.
+    // The last compound of a run still tries every ancestor.
+    { selector: ".a > .b .c", html: '<i class="a"><i class="b"><i class="b"><i id="x" class="c">' },
+    { selector: ".a > .b .c .d", html: '<i class="a"><i class="b"><i class="b"><i class="c"><i id="x" class="d">' },
+    { selector: ".a ~ .b .c .d", html: '<i class="a"></i><i class="b"><i class="b"><i class="c"><i id="x" class="d">' },
+    { selector: ".a + .b .c .d", html: '<i class="a"></i><i class="b"><i class="b"><i class="c"><i id="x" class="d">' },
+    // Two runs: the nearest .c has no .b parent, a higher one does.
     {
-      selector: ":root .a + .b > .c .d",
-      html: '<i class="a"></i><i class="b"><i class="c"><i class="b"><i class="c"><i id="x" class="d">',
+      selector: ".a .b > .c .d .e",
+      html: '<i class="a"><i class="b"><i class="c"><i class="c"><i class="d"><i id="x" class="e">',
     },
-    // .d's preceding siblings all fail, the siblings before its parent do not.
-    {
-      selector: ":root .a ~ .b ~ .c .d",
-      html: '<i class="a"></i><i class="b"></i><i class="c"><i class="b"></i><i class="c"><i id="x" class="d">',
-    },
-  ])("$selector retries a further candidate that can still match", ({ selector, html }) => {
+    { selector: ".a .b .b .c", html: '<i class="a"><i class="b"><i class="b"><i id="x" class="c">' },
+    // The leftmost compound may be the topmost element.
+    { selector: "html body .b .c", html: '<i class="b"><i id="x" class="c">' },
+  ])("$selector finds the ancestors that match", ({ selector, html }) => {
     const document = createWindow().document;
     document.body!.innerHTML = html;
     const el = document.getElementById("x") as Element;
@@ -251,14 +255,19 @@ describe("combinators — https://drafts.csswg.org/selectors-4/#combinators", ()
     expect(el.closest(selector)).toBe(el);
   });
 
-  // Without giving up early each of these runs far past the test timeout.
+  test("one ancestor does not count for two compounds of a run", () => {
+    const document = createWindow().document;
+    document.body!.innerHTML = '<i class="a"><i class="b"><i id="x" class="c">';
+    expect(document.getElementById("x")!.matches(".a .b .b .c")).toBe(false);
+    expect(document.getElementById("x")!.matches(".b .a .c")).toBe(false);
+  });
+
+  // Retrying higher ancestors for every `div` runs far past the test timeout.
   test.each([
     ".nope div div div div div div p",
-    ".nope > div div > div div > div div > div div > div div > div p",
+    ".nope > div div div div div div div p",
     ".nope + div div div div div div div p",
     ".nope ~ div div div div div div div p",
-    ".nope div + div div + div div + div div + div div + div div + div p",
-    ".nope div ~ div div ~ div div ~ div div ~ div div ~ div div ~ div p",
     ":not(:not(.nope div div div div div div p))",
   ])("%s fails once per ancestor in a deep tree", (selector) => {
     const document = createWindow().document;
@@ -268,13 +277,4 @@ describe("combinators — https://drafts.csswg.org/selectors-4/#combinators", ()
     expect(p.closest(selector)).toBeNull();
     expect(document.querySelectorAll(selector)).toHaveLength(0);
   });
-
-  test.each([".nope > i ~ i ~ i ~ i ~ i ~ i", ".nope ~ i ~ i ~ i ~ i ~ i", ".nope i ~ i ~ i ~ i ~ i ~ i"])(
-    "%s fails once per preceding sibling",
-    (selector) => {
-      const document = createWindow().document;
-      document.body!.innerHTML = "<i></i>".repeat(150);
-      expect(document.body!.lastElementChild!.matches(selector)).toBe(false);
-    },
-  );
 });

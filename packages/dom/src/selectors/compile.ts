@@ -903,7 +903,7 @@ export function compiledList(list: CList): Matcher {
 }
 
 function compiledComplex(cx: CComplex): Matcher {
-  return (cx.fn ??= backtracks(cx) ? backtrackingFn(cx) : complexFn(cx, 0));
+  return (cx.fn ??= complexFn(cx, 0));
 }
 
 function listFn(list: CList): Matcher {
@@ -1200,9 +1200,14 @@ function compoundFn(tests: Test[]): Matcher {
 
 /** Closure for compounds k..last of `cx` (right-to-left), matched at `el` = the element for compound k. */
 function complexFn(cx: CComplex, k: number): Matcher {
-  if (k === cx.last) return leftmostFn(cx);
   const comp = compoundFn(cx.comps[k]);
+  if (k === cx.last) {
+    if (cx.leading === C_NONE) return comp;
+    const rel = cx.leading;
+    return (el) => comp(el) && relatesToAnchor(rel, el);
+  }
   const leftIdx = k + 1;
+  if (cx.combs[k] === C_DESCENDANT && cx.combs[leftIdx] === C_DESCENDANT) return descendantRunFn(cx, k, comp);
   const left = complexFn(cx, leftIdx);
   switch (cx.combs[k]) {
     case C_DESCENDANT:
@@ -1238,85 +1243,28 @@ function complexFn(cx: CComplex, k: number): Matcher {
   return NEVER;
 }
 
-function leftmostFn(cx: CComplex): Matcher {
-  const comp = compoundFn(cx.comps[cx.last]);
-  const rel = cx.leading;
-  return rel === C_NONE ? comp : (el) => comp(el) && relatesToAnchor(rel, el);
-}
-
-/** Whether two combinators each try several candidates, so that failures would multiply. */
-function backtracks(cx: CComplex): boolean {
-  let loops = 0;
-  for (let k = 0; k < cx.last; k++) {
-    if (cx.combs[k] === C_DESCENDANT || cx.combs[k] === C_SUBSEQUENT_SIBLING) loops++;
-  }
-  return loops > 1;
-}
-
-/** `complexFn` for selectors that backtrack: the extra calls and result codes slow down the others. */
-function backtrackingFn(cx: CComplex): Matcher {
-  const subject = compoundFn(cx.comps[0]);
-  const left = leftFn(cx, 1);
-  return (el) => subject(el) && left(el) === MATCHES;
-}
-
-// Why the compounds left of an element failed, which tells the loops further right what is still
-// worth trying. The three failures are those of Blink's SelectorChecker::MatchStatus
-// (https://chromium.googlesource.com/chromium/src/+/main/third_party/blink/renderer/core/css/selector_checker.h).
-const MATCHES = 0;
-/** Another sibling or ancestor in this element's place may match. */
-const FAILS_LOCALLY = 1;
-/** No earlier sibling in this element's place can match, but an ancestor may. */
-const FAILS_ALL_SIBLINGS = 2;
 /**
- * No earlier sibling, ancestor or sibling of an ancestor can match either: a descendant combinator
- * ran out of ancestors, and theirs are a subset of the ones it tried.
+ * `a b c d` in one walk up from `d`: `c` and `b` take the nearest ancestor that matches. A higher one
+ * has fewer ancestors left to search, so retrying it cannot help. Only the last compound of the run
+ * tries every ancestor, because `>`, `+` or `~` may follow it.
  */
-const FAILS_COMPLETELY = 3;
-
-/** Closure for compounds k..last of `cx`, reached from the element matched by compound k - 1. */
-function leftFn(cx: CComplex, k: number): (el: NodeImpl) => number {
-  const comp = k === cx.last ? leftmostFn(cx) : compoundFn(cx.comps[k]);
-  const left = k === cx.last ? null : leftFn(cx, k + 1);
-  switch (cx.combs[k - 1]) {
-    case C_DESCENDANT:
-      return (el) => {
-        for (let p = el.parent; p !== null; p = p.parent) {
-          if (p.type !== ELEMENT_NODE) return hostStep(cx, k, p) ? MATCHES : FAILS_COMPLETELY;
-          if (!comp(p)) continue;
-          if (left === null) return MATCHES;
-          const r = left(p);
-          if (r === MATCHES || r === FAILS_COMPLETELY) return r;
-        }
-        return FAILS_COMPLETELY;
-      };
-    case C_CHILD:
-      return (el) => {
-        const p = el.parent;
-        if (p === null) return FAILS_COMPLETELY;
-        if (p.type !== ELEMENT_NODE) return hostStep(cx, k, p) ? MATCHES : FAILS_COMPLETELY;
-        // Siblings share this parent.
-        if (!comp(p)) return FAILS_ALL_SIBLINGS;
-        return left === null ? MATCHES : left(p);
-      };
-    case C_NEXT_SIBLING:
-      return (el) => {
-        const p = previousElementSibling(el);
-        if (p === null) return FAILS_ALL_SIBLINGS;
-        if (!comp(p)) return FAILS_LOCALLY;
-        return left === null ? MATCHES : left(p);
-      };
-    default: // C_SUBSEQUENT_SIBLING
-      return (el) => {
-        for (let p = el.prev; p !== null; p = p.prev) {
-          if (p.type !== ELEMENT_NODE || !comp(p)) continue;
-          if (left === null) return MATCHES;
-          const r = left(p);
-          if (r !== FAILS_LOCALLY) return r;
-        }
-        return FAILS_ALL_SIBLINGS;
-      };
-  }
+function descendantRunFn(cx: CComplex, k: number, comp: Matcher): Matcher {
+  const nearest: Matcher[] = [];
+  let end = k + 1;
+  while (end < cx.last && cx.combs[end] === C_DESCENDANT) nearest.push(compoundFn(cx.comps[end++]));
+  const left = complexFn(cx, end);
+  const count = nearest.length;
+  return (el) => {
+    if (!comp(el)) return false;
+    let found = 0;
+    for (let p = el.parent; p !== null; p = p.parent) {
+      if (p.type !== ELEMENT_NODE) return found === count && hostStep(cx, end, p);
+      if (found < count) {
+        if (nearest[found](p)) found++;
+      } else if (left(p)) return true;
+    }
+    return false;
+  };
 }
 
 /** Crossing from a shadow tree's top level to its featureless host (`:host > div`). */
