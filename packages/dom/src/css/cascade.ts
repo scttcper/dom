@@ -294,6 +294,8 @@ export class RuleIndex {
   declare opacityBuckets: RuleBuckets | null;
   /** Matched Properties Cache (Blink MPC): shares immutable cascaded `decls`/`ua` maps across elements matching the same rules. */
   declare mpc: Map<number, MPCEntry> | null;
+  /** Reusable by shadow roots with exactly these adopted sheets (indexIsCurrent). */
+  declare shared: boolean;
   constructor(styleVersion: number, quirks = false) {
     this.main = new RuleBuckets(quirks);
     this.before = new RuleBuckets(quirks);
@@ -309,6 +311,7 @@ export class RuleIndex {
     this.pointerEventsBuckets = null;
     this.opacityBuckets = null;
     this.mpc = null;
+    this.shared = false;
   }
 }
 
@@ -555,17 +558,25 @@ export function ruleIndexFor(rs: RootStyles, doc: Document, styleVersion?: numbe
   if (!rs.hasSheets()) return null;
   styleVersion ??= currentStyleVersion(doc);
   let idx = rs.index;
-  const quirks = doc[$mode] === "quirks";
-  if (
-    idx !== null &&
-    idx.main.quirks === quirks &&
-    (idx.styleVersion === styleVersion || extendIndex(idx, rs, windowEnv(doc), styleVersion))
-  )
-    return idx.main.size + idx.before.size + idx.after.size === 0 ? null : idx;
+  if (idx === null || !indexIsCurrent(idx, rs, doc, styleVersion)) idx = indexTree(rs, doc, styleVersion);
+  return idx.main.size + idx.before.size + idx.after.size === 0 ? null : idx;
+}
+
+/** Gives a tree a new rule index, or the one that other shadow roots with its sheets use. */
+function indexTree(rs: RootStyles, doc: Document, styleVersion: number): RuleIndex {
   rs.discardIndex();
-  idx = new RuleIndex(styleVersion, quirks);
-  const b = new IndexBuilder(idx, windowEnv(doc), rs.root.type === DOCUMENT_NODE ? null : docCSS(doc));
+  const css = docCSS(doc);
+  const shadow = rs.root.type !== DOCUMENT_NODE;
   const sheets = treeSheets(rs);
+  // A component often adopts a common theme followed by its own sheet. Use the last sheet
+  // to find a candidate, then check every sheet in order. A sparse list needs its own index.
+  const last = shadow && rs.owners.length === 0 && rs.adopted.length === sheets.length ? sheets.at(-1) : undefined;
+  if (last !== undefined) {
+    const idx = css.adoptedIndexes?.get(last)?.deref();
+    if (idx !== undefined && indexIsCurrent(idx, rs, doc, styleVersion)) return (rs.index = idx);
+  }
+  const idx = new RuleIndex(styleVersion, doc[$mode] === "quirks");
+  const b = new IndexBuilder(idx, windowEnv(doc), shadow ? css : null);
   for (let i = 0; i < sheets.length; i++) {
     b.sheetIndex = i;
     idx.sheets.push(new IndexedSheet(sheets[i], b.sheet(sheets[i])));
@@ -573,7 +584,29 @@ export function ruleIndexFor(rs: RootStyles, doc: Document, styleVersion?: numbe
   b.finish();
   idx.builder = b;
   rs.index = idx;
-  return idx.main.size + idx.before.size + idx.after.size === 0 ? null : idx;
+  if (last !== undefined) {
+    idx.shared = true;
+    (css.adoptedIndexes ??= new WeakMap()).set(last, new WeakRef(idx));
+  }
+  return idx;
+}
+
+/** Whether `idx` holds `rs`'s rules, after adding the ones appended since. */
+function indexIsCurrent(idx: RuleIndex, rs: RootStyles, doc: Document, styleVersion: number): boolean {
+  if (idx.main.quirks !== (doc[$mode] === "quirks")) return false;
+  // The version says nothing about this tree's list when another root brought the index up to it.
+  if (idx.shared && !adoptsExactly(rs, idx.sheets)) return false;
+  if (idx.styleVersion === styleVersion || extendIndex(idx, rs, windowEnv(doc), styleVersion)) return true;
+  // The roots that still hold it must not extend it either.
+  idx.builder = null;
+  return false;
+}
+
+function adoptsExactly(rs: RootStyles, indexed: IndexedSheet[]): boolean {
+  const adopted = rs.adopted;
+  if (rs.owners.length !== 0 || adopted.length !== indexed.length) return false;
+  for (let i = 0; i < adopted.length; i++) if (adopted[i] !== indexed[i].sheet) return false;
+  return true;
 }
 
 /** The sheets that apply to a tree, in cascade order: owner sheets in tree order, then adopted ones. */
