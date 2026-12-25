@@ -56,9 +56,12 @@ export class RootStyles {
   }
 
   discardIndex(): void {
-    const names = this.index?.attributeNames;
-    if (names instanceof ShadowAttributeNames) names.release();
+    const index = this.index;
     this.index = null;
+    // Other roots may still use a shared index: its names go when it is collected.
+    if (index === null || index.shared) return;
+    const names = index.attributeNames;
+    if (names instanceof ShadowAttributeNames) names.release();
   }
 
   hasSheets(): boolean {
@@ -103,6 +106,8 @@ export class DocCSS {
    */
   declare shadows: RootRefs | null;
   shadowAttributeUses: ShadowAttributeUses | null = null;
+  /** One candidate per final sheet. The full list is checked before reuse. */
+  adoptedIndexes: WeakMap<CSSStyleSheet, WeakRef<RuleIndex>> | null = null;
   /** Custom property names registered via CSS.registerProperty() on this document. */
   registeredProperties: Set<string> | null = null;
   /** Viewport the rule index was last validated against. */

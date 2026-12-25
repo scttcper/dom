@@ -29,7 +29,7 @@ export class HTMLFieldSetElement extends HTMLElement {
 
   /** https://html.spec.whatwg.org/#dom-fieldset-elements — listed descendants. */
   get elements(): HTMLCollection {
-    return (this[$elements] ??= HTMLCollection._descendants(this[$impl], false, isListed));
+    return (this[$elements] ??= HTMLCollection._descendants(this[$impl], "controls", isListed));
   }
 
   declare disabled: boolean;

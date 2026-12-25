@@ -11,6 +11,8 @@
 // Collections depending only on tree structure and tag names (getElementsByTagName,
 // select.options, table.rows, ...) use `Document[$treeVersion]` so setting a class or
 // `selected` on each member while iterating does not make every read rebuild the list.
+// form.elements and fieldset.elements also depend on form owners and element categories, so
+// they use nodes/derived.ts controlsVersion for the same reason.
 //
 // Indexed reads use getters on HTMLCollection.prototype. Only collections with named access
 // (form.elements and document.forms) need a Proxy, which also handles new indices.
@@ -26,7 +28,7 @@
 // `_snapshot()`.
 
 import { nodeCache, type NodeCache } from "../nodes/cache.ts";
-import { cachedSnapshot, storeSnapshot } from "../nodes/derived.ts";
+import { cachedSnapshot, controlsVersion, storeSnapshot } from "../nodes/derived.ts";
 import { ELEMENT_NODE, F_CHILD_ELEMENTS, HTML_NS } from "../nodes/constants.ts";
 import type { Element } from "../nodes/Element.ts";
 import type { NodeImpl } from "../nodes/NodeImpl.ts";
@@ -38,6 +40,12 @@ import { $children, $coll, $descendantCollections, $impl, $treeVersion, $version
 
 export type ElementFilter = (el: NodeImpl) => boolean;
 
+/**
+ * What the members depend on: only the tree and tag names (true), those plus the form owner and
+ * category of form controls ("controls"), or any state of the document (false).
+ */
+export type Structural = boolean | "controls";
+
 /** @internal Monomorphic state record of an HTMLCollection. */
 export class CollectionState {
   declare root: NodeImpl;
@@ -45,10 +53,9 @@ export class CollectionState {
   declare children: Element[] | null | undefined;
   declare childStart: number;
   declare filter: ElementFilter | null;
-  /** Members depend only on the tree and tag names: stamped with Document[$treeVersion]. */
-  declare structural: boolean;
+  declare structural: Structural;
 
-  constructor(root: NodeImpl, childrenOnly: boolean, filter: ElementFilter | null, structural: boolean) {
+  constructor(root: NodeImpl, childrenOnly: boolean, filter: ElementFilter | null, structural: Structural) {
     this.root = root;
     this.children = childrenOnly ? null : undefined;
     this.childStart = 0;
@@ -60,8 +67,13 @@ export class CollectionState {
 export class HTMLCollection {
   declare [$coll]: CollectionState;
 
-  /** @internal Use the static factories or a subclass. `structural`: see the module comment. */
-  constructor(root: NodeImpl, childrenOnly = false, filter: ElementFilter | null = null, structural = false) {
+  /** @internal Use the static factories or a subclass. */
+  constructor(
+    root: NodeImpl,
+    childrenOnly = false,
+    filter: ElementFilter | null = null,
+    structural: Structural = false,
+  ) {
     Object.defineProperty(this, $coll, { value: new CollectionState(root, childrenOnly, filter, structural) });
     ensureIndexGetters(table, 256);
   }
@@ -76,10 +88,10 @@ export class HTMLCollection {
   }
 
   /**
-   * @internal Descendant elements of `root` matching `filter`, in tree order; `structural` when
-   * `filter` reads only tag names and namespaces.
+   * @internal Descendant elements of `root` matching `filter`, in tree order; `structural` says
+   * what `filter` reads.
    */
-  static _descendants(root: NodeImpl, structural: boolean, filter: ElementFilter | null): HTMLCollection {
+  static _descendants(root: NodeImpl, structural: Structural, filter: ElementFilter | null): HTMLCollection {
     return indexDescendants(new HTMLCollection(root, false, filter, structural));
   }
 
@@ -173,7 +185,9 @@ export class HTMLCollection {
 export function descendantMembers(collection: HTMLCollection): Element[] {
   const s = collection[$coll];
   const doc = s.root.doc;
-  const version = s.structural ? doc[$treeVersion] : doc[$version];
+  const structural = s.structural;
+  const version =
+    structural === true ? doc[$treeVersion] : structural === "controls" ? controlsVersion(doc) : doc[$version];
   const cached = cachedSnapshot<Element>(doc, s, version);
   if (cached !== undefined) return cached;
   const items: Element[] = [];

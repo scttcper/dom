@@ -8,6 +8,7 @@ import type {
   Range,
   Text,
 } from '../dom-types.ts'
+import {retireRange} from '../ctrl-dom.ts'
 import {
   clearInitialValue,
   commitValueAfterInput,
@@ -111,6 +112,9 @@ function editContenteditable(
         delRange.setEnd(nextPosition.node, nextPosition.offset)
       }
       delRange.deleteContents()
+      // Only this function has the clone: unregister it now instead of leaving it to the garbage
+      // collector, which would have every later text edit update it.
+      retireRange(delRange)
     }
   }
 

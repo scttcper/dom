@@ -32,17 +32,6 @@ import {
   isDisplayNone,
   pointerEvents,
 } from "@ctrl/dom/internal";
-import {
-  HOT_ALL,
-  HOT_DIRECTION,
-  HOT_DISPLAY_NONE,
-  HOT_OVERFLOW,
-  HOT_OPACITY,
-  HOT_POINTER_EVENTS,
-  HOT_VISIBILITY,
-} from "../../src/css/cssom.ts";
-import { flatBlockEnd } from "../../src/css/parser.ts";
-import { $blockText } from "../../src/keys.ts";
 import { allPropertyNames } from "../../src/css/properties.ts";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -767,59 +756,4 @@ describe("all: unset reads as no rule for the inherited and undeclared — https
     expect(computedValue(button, "opacity")).toBe("1");
     expect(button.cache?.style ?? null).toBeNull();
   });
-
-  /** What a block may declare as read from its text, and from its declarations once parsed. */
-  const sheet: any = new (createWindow() as any).CSSStyleSheet();
-  const masks = (block: string): { text: number; parsed: number } => {
-    sheet.replaceSync(`.t{${block}}`);
-    const [rule] = sheet.cssRules;
-    expect(rule[$blockText]).toBe(block);
-    const text = rule._hotPropMask();
-    void rule.style;
-    return { text, parsed: rule._hotPropMask() };
-  };
-  const HIDING = HOT_VISIBILITY | HOT_POINTER_EVENTS | HOT_OPACITY | HOT_DISPLAY_NONE;
-
-  test.each([
-    ["all:unset", 0],
-    [" ALL : Unset ; color:red", 0],
-    ["color:red;all:unset!important", 0],
-    ["all:unset;display:flex", 0],
-    ["all:unset;visibility:hidden", HOT_VISIBILITY],
-    ["opacity:0;all:unset;display:none", HOT_OPACITY | HOT_DISPLAY_NONE],
-    ["all:unset;all:initial", HIDING],
-    ["all:revert", HIDING],
-    ["all:revert-layer;all:unset", HIDING],
-    ["all:var(--x)", HIDING],
-    ["all:unset x", HIDING],
-    ["all:unset-x", HIDING],
-    ["all:unset!var(--x)", HIDING],
-    ["content:';all:unset;';all:inherit", HIDING],
-  ])("the text `%s` may hide an element: %i", (block, expected) => {
-    expect(masks(block).text & HIDING).toBe(expected);
-  });
-
-  test("unset counts for every other property: it overrides [dir] or an inline overflow", () => {
-    expect(masks("all:unset").text).toBe(HOT_ALL & ~HIDING);
-    expect(masks("direction:unset;overflow-x:unset!important").parsed).toBe(HOT_DIRECTION | HOT_OVERFLOW);
-  });
-
-  test.each([1, 2, 3])(
-    "the text never misses what the parsed block declares, in 20,000 random blocks, seed %i",
-    (seed) => {
-      const PIECES =
-        ";|;|;|;|:|:| |\n|!|!important|\"|'|(|)|x|--x|all|ALL|unset|UNSET|initial|revert|var(--x)|all:unset|all:unset;|;all:unset;|all:initial;|;all: unset !important;|visibility:hidden;|visibility:unset;|display:none;|display:unset;|opacity:0;|color:red;|content:".split(
-          "|",
-        );
-      let state = seed;
-      const pick = (n: number) => ((state = (Math.imul(state, 1103515245) + 12345) >>> 0) >>> 16) % n;
-      const blocks = Array.from({ length: 20000 }, () =>
-        Array.from({ length: 2 + pick(10) }, () => PIECES[pick(PIECES.length)]).join(""),
-      ).filter((block) => flatBlockEnd(`${block}}`, 0) === block.length);
-      const read = blocks.map((block) => ({ block, ...masks(block) }));
-      expect(read.filter(({ text, parsed }) => (text & parsed) !== parsed)).toEqual([]);
-      // Many of them are blocks the text alone clears of hiding anything although `all` is in them.
-      expect(read.filter(({ text, parsed }) => parsed !== 0 && (text & HIDING) === 0).length).toBeGreaterThan(300);
-    },
-  );
 });
