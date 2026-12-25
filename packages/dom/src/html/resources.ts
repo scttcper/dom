@@ -52,6 +52,8 @@ export interface StyleSheetHooks {
   createSheet: ((owner: NodeImpl, text: string, media: string) => object) | null;
   /** The element's sheet is going away (disconnected, emptied, type changed). */
   removeSheet: ((owner: NodeImpl, sheet: object) => void) | null;
+  /** The element moved without disconnecting (moveBefore()). */
+  moveSheet: ((owner: NodeImpl, sheet: object) => void) | null;
   /** Optional: a sheet for <link rel=stylesheet> (no fetching happens here). */
   createLinkSheet: ((owner: NodeImpl, href: string, media: string) => object | null) | null;
   /** Optional: incrementally append a text chunk to an unobserved <style> sheet (returns false to rebuild). */
@@ -61,6 +63,7 @@ export interface StyleSheetHooks {
 export const styleSheetHooks: StyleSheetHooks = {
   createSheet: null,
   removeSheet: null,
+  moveSheet: null,
   createLinkSheet: null,
   appendSheetText: null,
 };
@@ -111,6 +114,12 @@ function removeAssociatedSheet(el: Element): void {
   styleSheetHooks.removeSheet?.(el[$impl], sheet);
 }
 
+/** https://dom.spec.whatwg.org/#concept-node-move-ext */
+function moveAssociatedSheet(el: Element): void {
+  const sheet = getSheet(el);
+  if (sheet !== null) styleSheetHooks.moveSheet?.(el[$impl], sheet);
+}
+
 /** https://html.spec.whatwg.org/#update-a-style-block */
 export function updateStyleBlock(el: Element): void {
   const impl = el[$impl];
@@ -152,6 +161,11 @@ export class HTMLStyleElement extends HTMLElement {
   override _disconnectedSteps(): void {
     super._disconnectedSteps();
     updateStyleBlock(this);
+  }
+
+  override _movingSteps(isSubtreeRoot: boolean, oldParent: NodeImpl): void {
+    super._movingSteps(isSubtreeRoot, oldParent);
+    moveAssociatedSheet(this);
   }
 
   override _childrenChangedSteps(): void {
@@ -250,6 +264,11 @@ export class HTMLLinkElement extends HTMLElement {
   override _disconnectedSteps(): void {
     super._disconnectedSteps();
     removeAssociatedSheet(this);
+  }
+
+  override _movingSteps(isSubtreeRoot: boolean, oldParent: NodeImpl): void {
+    super._movingSteps(isSubtreeRoot, oldParent);
+    moveAssociatedSheet(this);
   }
 
   override _attributeChangedSteps(

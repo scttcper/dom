@@ -24,6 +24,7 @@
 import { describe, expect, onTestFinished, test } from "vitest";
 import { JSDOM } from "jsdom";
 import { createWindow } from "@ctrl/dom";
+import { computeAccessibleName } from "@ctrl/dom/aria";
 import {
   $impl,
   computedDisplay,
@@ -607,6 +608,182 @@ describe("answers without a style record equal the full cascade's — https://dr
     upper.style.setProperty("--d", "block");
     expect(isDisplayNone(upper[$impl])).toBe(false);
     expect(doc.getElementById("ub").checkVisibility()).toBe(true);
+  });
+
+  test.each([
+    ["display on neither child", "b { color: red } p { display: none }", "onetwo"],
+    ["one display rule for a child", "b { display: block }", "one two"],
+    ["a display rule for each child", "b { display: inline } i { display: flex }", "one two"],
+  ])("a name computed under a sheet with %s builds no style record for them", (_name, css, name) => {
+    const { document }: any = createWindow();
+    document.head.innerHTML = `<style>${css}</style>`;
+    document.body.innerHTML = "<button><b>one</b><i>two</i></button>";
+    const button = document.querySelector("button");
+    expect(computeAccessibleName(button)).toBe(name);
+    expect([...button.children].map((el) => el[$impl].cache?.style ?? null)).toEqual([null, null]);
+  });
+
+  test.each([
+    ["a rule on an ancestor", ".shell { visibility: visible; pointer-events: auto }", "", "visible", "auto"],
+    ["a rule that hides it", ".shell { visibility: hidden; pointer-events: none }", "", "hidden", "none"],
+    ["an inline style on an ancestor", "", "visibility: collapse; pointer-events: none", "collapse", "none"],
+    [
+      "an ancestor that inherits its own",
+      ".shell { visibility: inherit; pointer-events: unset }",
+      "",
+      "visible",
+      "auto",
+    ],
+  ])(
+    "%s gives a descendant its visibility and pointer-events, and only the ancestor a style record",
+    (_name, css, style, visibility, events) => {
+      const { document }: any = createWindow();
+      document.head.innerHTML = `<style>button { color: red } ${css}</style>`;
+      document.body.innerHTML = `<div class="shell" style="${style}"><p style="display: contents"><button>b</button></p></div>`;
+      const button = document.querySelector("button")[$impl];
+      expect([computedVisibility(button), pointerEvents(button)]).toEqual([visibility, events]);
+      expect(button.cache?.style ?? null).toBeNull();
+      expect(document.querySelector("p")[$impl].cache?.style ?? null).toBeNull();
+      expect(document.querySelector(".shell")[$impl].cache.style).not.toBeNull();
+    },
+  );
+
+  // Focus changes no document version, so an answer remembered for the descendants would be stale.
+  test.each([
+    [
+      "a custom property set on :focus",
+      ".shell",
+      ".shell { visibility: var(--v, visible); pointer-events: var(--p, auto) } .shell:focus { --v: hidden; --p: none }",
+    ],
+    [
+      "a custom property set through :has(:focus)",
+      "input",
+      ".shell { visibility: var(--v, visible); pointer-events: var(--p, auto) } .shell:has(:focus) { --v: hidden; --p: none }",
+    ],
+    [
+      "a custom property inherited from further up",
+      "body",
+      "body:focus { --v: hidden; --p: none } .shell { visibility: var(--v, visible); pointer-events: var(--p, auto) }",
+    ],
+    [
+      "the declaration itself on :focus",
+      ".shell",
+      ".shell { visibility: visible; pointer-events: auto } .shell:focus { visibility: hidden; pointer-events: none }",
+    ],
+    [
+      "an all: unset that wins until :focus",
+      ".shell",
+      ".shell { visibility: hidden; pointer-events: none } .shell:not(:focus) { all: unset !important }",
+    ],
+  ])("a descendant follows its ancestor's state: %s", (_name, focused, css) => {
+    const { document }: any = createWindow();
+    document.head.innerHTML = `<style>${css}</style>`;
+    document.body.tabIndex = 0;
+    document.body.innerHTML = '<div class="shell" tabindex="0"><p><button>b</button></p><input></div>';
+    const target = document.querySelector(focused);
+    const elements = ["button", "p"].map((selector) => document.querySelector(selector)[$impl]);
+    const read = () => elements.flatMap((el) => [computedVisibility(el), pointerEvents(el)]);
+    const shown = ["visible", "auto", "visible", "auto"];
+    const hidden = ["hidden", "none", "hidden", "none"];
+    expect(read()).toEqual(shown);
+    target.focus();
+    expect(read()).toEqual(hidden);
+    target.blur();
+    expect(read()).toEqual(shown);
+    target.focus();
+    expect(read()).toEqual(hidden);
+  });
+
+  // https://drafts.csswg.org/css-cascade-5/#cascade-sort: an inline declaration loses only to !important ones.
+  test.each([
+    ["no rule", "", '<p id="t" style="display: flex">', "flex"],
+    ["an inline none", "", '<p id="t" style="display: none">', "none"],
+    ["a rule it overrides", "p { display: none }", '<p id="t" style="display: flex">', "flex"],
+    ["a rule an inline none overrides", "#t { display: block }", '<p id="t" style="display: none">', "none"],
+    ["an !important rule", "p { display: none !important }", '<p id="t" style="display: flex">', "none"],
+    [
+      "an !important rule over an inline none",
+      "p { display: grid !important }",
+      '<p id="t" style="display: none">',
+      "grid",
+    ],
+    [
+      "an !important rule in a layer",
+      "@layer x { p { display: none !important } }",
+      '<p id="t" style="display: flex">',
+      "none",
+    ],
+    [
+      "an !important revert to the UA's none",
+      "p { display: revert !important }",
+      '<p id="t" hidden style="display: flex">',
+      "none",
+    ],
+    [
+      "an !important inherit of none",
+      "div { display: none } p { display: inherit !important }",
+      '<div><p id="t" style="display: flex">',
+      "none",
+    ],
+    [
+      "an !important inline declaration",
+      "p { display: none !important }",
+      '<p id="t" style="display: flex !important">',
+      "flex",
+    ],
+    ["[hidden]", "", '<p id="t" hidden style="display: block">', "block"],
+    ["hidden=until-found", "", '<p id="t" hidden="until-found" style="display: none">', "none"],
+    ["a closed dialog", "", '<dialog id="t" style="display: flex">', "flex"],
+    ["a closed popover", "", '<p id="t" popover style="display: block">', "block"],
+    ["details content", "", '<details><p id="t" style="display: grid">', "grid"],
+    [
+      "a hidden input, none !important in the UA sheet",
+      "",
+      '<input id="t" type="hidden" style="display: block !important">',
+      "none",
+    ],
+    ["noscript, none !important in the UA sheet", "", '<noscript id="t" style="display: block">', "none"],
+    ["SVG defs, none !important in the UA sheet", "", '<svg><defs id="t" style="display: block">', "none"],
+    ["a custom property", "", '<p id="t" style="--d: none; display: var(--d)">', "none"],
+    ["an unset custom property", "", '<p id="t" style="display: var(--d)">', "inline"],
+    ["revert", "", '<p id="t" hidden style="display: revert">', "none"],
+    ["revert-layer to a rule", "p { display: grid }", '<p id="t" style="display: revert-layer">', "grid"],
+    ["inherit", "", '<div style="display: none"><p id="t" style="display: inherit">', "none"],
+    ["a later all", "", '<p id="t" style="display: none; all: unset">', "inline"],
+    ["an earlier all", "", '<p id="t" style="all: unset; display: none">', "none"],
+    ["a table row", "", '<table><tr id="t" style="display: none">', "none"],
+  ])("inline display and %s", (_name, css, html, display) => {
+    const { document }: any = createWindow();
+    document.head.innerHTML = `<style>i { display: none } ${css}</style>`;
+    document.body.innerHTML = html;
+    const el = document.getElementById("t")[$impl];
+    expect([computedDisplay(el), isDisplayNone(el)]).toEqual([display, display === "none"]);
+  });
+
+  test.each([
+    ["no display rule", ""],
+    ["rules that cannot hide it", "button { display: inline-flex }"],
+    ["a rule that hides another element", "button { display: inline-flex } p, .gone { display: none }"],
+  ])("an element with an inline display under %s is not hidden, without a style record", (_name, css) => {
+    const { document }: any = createWindow();
+    document.head.innerHTML = `<style>button { color: red } ${css}</style>`;
+    document.body.innerHTML = '<button style="display: flex">b</button>';
+    const button = document.querySelector("button")[$impl];
+    expect(isDisplayNone(button)).toBe(false);
+    expect(button.cache?.style ?? null).toBeNull();
+  });
+
+  test("an inline display follows an !important rule for a state", () => {
+    const { document }: any = createWindow();
+    document.head.innerHTML = "<style>button:focus { display: none !important }</style>";
+    document.body.innerHTML = '<button style="display: flex">b</button>';
+    const button = document.querySelector("button");
+    const read = () => [computedDisplay(button[$impl]), isDisplayNone(button[$impl])];
+    expect(read()).toEqual(["flex", false]);
+    button.focus();
+    expect(read()).toEqual(["none", true]);
+    button.blur();
+    expect(read()).toEqual(["flex", false]);
   });
 
   test.each(["flex", "none"])("a nested style read preserves the outer ancestor filter for display: %s", (display) => {
