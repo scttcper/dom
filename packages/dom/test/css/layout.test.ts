@@ -116,6 +116,8 @@ function randomTrees(seed: number, count: number): string[] {
       "<br>",
       "<input>",
       "<img width=30 height=20>",
+      `<span style="position:relative;top:4px">a <u style="display:inline-block;height:${next(60)}px">b <s style="position:absolute">c</s></u></span>`,
+      `<table><tbody><tr><td>one</td><td style="height:${size()}">two</td></tr></tbody></table>`,
     ]);
   const node = (depth: number): string => {
     if (depth === 0) return leaf();
@@ -377,6 +379,24 @@ describe("flex containers — https://drafts.csswg.org/css-flexbox-1/#layout-alg
     expect($("#t").offsetWidth).toBe(1024);
   });
 
+  test("nested fixed boxes in stretched items sit at their final position, without doubling per level", () => {
+    const depth = 22;
+    const { $ } = lite(
+      `<div id=row style="display:flex"><p style="height:30px;width:9px"></p>${`<div style="position:relative"><div style="position:fixed;display:flex"><p style="height:30px;width:9px"></p>`.repeat(depth)}<i id=t>x</i>${"</div></div>".repeat(depth)}</div>`,
+    );
+    expect($("#row").offsetHeight).toBe(30);
+    expect(rect($("#t"))).toEqual([9 * (depth + 1), 0, 8, 30]);
+  });
+
+  test("an item measured in one layout is measured again after its content changes", () => {
+    const { document, $ } = lite(
+      `<div style="display:flex;width:500px"><div id=a>12345</div><div id=b style="flex:1"></div></div>`,
+    );
+    expect([$("#a").offsetWidth, $("#b").offsetWidth]).toEqual([40, 460]);
+    document.querySelector("#a")!.append("67890");
+    expect([$("#a").offsetWidth, $("#b").offsetWidth]).toEqual([80, 420]);
+  });
+
   test("nested rows and columns: a percentage height resolves once its item is stretched, not while it is measured", () => {
     const { $ } = lite(
       `<div id=row style="display:flex"><div style="width:50px;height:120px"></div><div id=col style="flex:1;display:flex;flex-direction:column"><div id=half style="height:50%"></div><div id=rest style="flex:1"><p style="height:10px"></p></div></div></div>`,
@@ -398,15 +418,14 @@ describe("flex containers — https://drafts.csswg.org/css-flexbox-1/#layout-alg
     expect([$("#s").scrollWidth, $("#s").scrollHeight]).toEqual([400, 150]);
   });
 
-  // Digests of the boxes of 40 generated trees each, before and after a change that lays them out
-  // again. A change to how the layout is computed must keep them; one to the model regenerates them.
+  // Digests of the boxes of 40 generated trees each, through changes that lay them out again. A change to how the layout is computed must keep them; one to the model regenerates them.
   test.each([
-    [1, "ded29fb4cd1458ce"],
-    [2, "9673a6f58d4a2322"],
-    [3, "d144fcee15e70090"],
-    [4, "499e6006ebc63952"],
-    [5, "45e8a51250926275"],
-    [6, "91353e5f724d05c6"],
+    [1, "f25c357bc9377f5a"],
+    [2, "5c9edbf6bebd1a86"],
+    [3, "5cd1a003815d9f9c"],
+    [4, "c0585d31d987697d"],
+    [5, "f0c4da1fbdc405a7"],
+    [6, "6e21c5100104f304"],
   ])("generated trees keep their geometry (seed %i)", (seed, digest) => {
     const { document } = lite("");
     const body = document.body!;
@@ -415,6 +434,9 @@ describe("flex containers — https://drafts.csswg.org/css-flexbox-1/#layout-alg
       body.innerHTML = html;
       hash.update(geometry(document));
       body.append("a sibling line", body.firstChild!);
+      for (const el of body.querySelectorAll('[style*="overflow"]')) (el as unknown as El).scrollTo(5, 30);
+      hash.update(geometry(document));
+      for (const el of body.querySelectorAll("b, u")) el.append(" and more text");
       hash.update(geometry(document));
     }
     expect(hash.digest("hex").slice(0, 16)).toBe(digest);
