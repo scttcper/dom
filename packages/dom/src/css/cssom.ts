@@ -872,7 +872,13 @@ const HOT_PROPERTIES = new Map<string, number>([
   ["-webkit-perspective", HOT_CONTAINING_BLOCK],
   ["-webkit-filter", HOT_CONTAINING_BLOCK],
 ]);
-const HOT_PROP_RE = new RegExp(String.raw`(?:^|[;\s{])(all|${[...HOT_PROPERTIES.keys()].join("|")})\s*:`, "gi");
+// Every place in a block where one of them could be declared. Names in comments, strings and URLs count too: that only
+// widens the mask, while skipping such text wrongly would lose a declaration. The colon is a lookahead so the search
+// goes on right after the name: a "/*" there may end a string, with declarations before the next "*/".
+const HOT_PROP_RE = new RegExp(
+  String.raw`(?:^|[;\s{/])(all|${[...HOT_PROPERTIES.keys()].join("|")})(?=((?:\s|\/\*[^*]*\*+(?:[^/*][^*]*\*+)*\/)*:))`,
+  "gi",
+);
 
 function displayValueMayBeNone(raw: string): boolean {
   const v = raw.trim().toLowerCase();
@@ -920,7 +926,7 @@ export function blockHotPropMask(block: DeclBlock): number {
 }
 
 function rawHotPropMask(text: string): number {
-  if (text.indexOf("\\") !== -1 || text.indexOf("/*") !== -1) return HOT_ALL;
+  if (text.indexOf("\\") !== -1) return HOT_ALL;
   let mask = 0;
   HOT_PROP_RE.lastIndex = 0;
   let m: RegExpExecArray | null;
@@ -930,7 +936,7 @@ function rawHotPropMask(text: string): number {
     if (prop === "display") {
       mask |= HOT_DISPLAY;
       if ((mask & HOT_DISPLAY_NONE) === 0) {
-        const start = m.index + m[0].length;
+        const start = m.index + m[0].length + m[2].length;
         const semi = text.indexOf(";", start);
         const end = semi === -1 ? text.length : semi;
         let val = text.slice(start, end);
