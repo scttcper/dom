@@ -10,11 +10,11 @@ import type { Element } from "../nodes/Element.ts";
 import { styleSheetHooks } from "../html/resources.ts";
 import { windowHooks } from "../window/hooks.ts";
 import {
-  appendOwnerSheetText,
   createLinkSheet,
   createOwnerSheet,
   moveOwnerSheet,
   removeOwnerSheet,
+  updateOwnerSheet,
   styleSheetsOf,
   adoptedStyleSheetsOf,
   setAdoptedStyleSheets,
@@ -74,7 +74,7 @@ styleSheetHooks.createSheet = createOwnerSheet;
 styleSheetHooks.removeSheet = removeOwnerSheet;
 styleSheetHooks.moveSheet = moveOwnerSheet;
 styleSheetHooks.createLinkSheet = createLinkSheet;
-styleSheetHooks.appendSheetText = appendOwnerSheetText;
+styleSheetHooks.updateSheet = updateOwnerSheet;
 windowHooks.getComputedStyle = (element, pseudo) => getComputedStyle(element as Element, pseudo);
 windowHooks.setComputedColorMode = setComputedColorMode;
 

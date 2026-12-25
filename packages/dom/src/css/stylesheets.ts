@@ -14,16 +14,7 @@ import { compareTreeOrder, nextElementSibling, treeRoot } from "../nodes/travers
 import { CSSStyleSheet, StyleSheetList } from "./cssom.ts";
 import { ShadowAttributeNames, type ShadowAttributeUses } from "./style-deps.ts";
 import type { RuleIndex } from "./cascade.ts";
-import {
-  $constructed,
-  $css,
-  $doc,
-  $exposed,
-  $impl,
-  $ownerNode,
-  $styleVersion,
-  $templateContentsOwner,
-} from "../keys.ts";
+import { $constructed, $css, $doc, $impl, $ownerNode, $styleVersion, $templateContentsOwner } from "../keys.ts";
 
 /** Style sheets of one tree (a document or a shadow root). */
 export class RootStyles {
@@ -281,7 +272,7 @@ export function registerOwnerSheet(owner: NodeImpl, sheet: CSSStyleSheet): void 
   }
   nodes.splice(i, 0, owner);
   rs.owners.splice(i, 0, sheet);
-  if (rs.list !== null) sheet[$exposed] = true;
+  if (rs.list !== null) sheet._expose();
   sheetRoots.set(sheet, rs);
   syncShadowRegistration(rs);
   syncList(rs);
@@ -337,15 +328,15 @@ export function moveOwnerSheet(owner: NodeImpl, sheet: object): void {
 }
 
 /** `styleSheetHooks.createSheet` — https://html.spec.whatwg.org/#update-a-style-block step 6 */
-export function createOwnerSheet(owner: NodeImpl, text: string, media: string): CSSStyleSheet {
-  const sheet = CSSStyleSheet._forOwner(owner.node as Element, text, media, null);
+export function createOwnerSheet(owner: NodeImpl, media: string): CSSStyleSheet {
+  const sheet = CSSStyleSheet._forOwner(owner.node as Element, media, null);
   registerOwnerSheet(owner, sheet);
   return sheet;
 }
 
 /** `styleSheetHooks.createLinkSheet` — an empty sheet (nothing is fetched). */
 export function createLinkSheet(owner: NodeImpl, href: string, media: string): CSSStyleSheet {
-  const sheet = CSSStyleSheet._forOwner(owner.node as Element, "", media, href);
+  const sheet = CSSStyleSheet._forOwner(owner.node as Element, media, href);
   registerOwnerSheet(owner, sheet);
   return sheet;
 }
@@ -355,12 +346,9 @@ export function removeOwnerSheet(owner: NodeImpl, sheet: object): void {
   if (sheet instanceof CSSStyleSheet) unregisterOwnerSheet(owner, sheet);
 }
 
-/** `styleSheetHooks.appendSheetText`: incremental append for an unobserved <style> sheet. */
-export function appendOwnerSheetText(_owner: NodeImpl, sheet: object, chunk: string): boolean {
-  if (!(sheet instanceof CSSStyleSheet)) return false;
-  const rs = sheetRoots.get(sheet);
-  if (rs === undefined || rs.list !== null) return false;
-  return sheet._appendChunk(chunk);
+/** `styleSheetHooks.updateSheet` */
+export function updateOwnerSheet(sheet: object, changed: NodeImpl | null): boolean {
+  return sheet instanceof CSSStyleSheet && sheet._ownerChanged(changed);
 }
 
 // --- public collections ------------------------------------------------------------------------
@@ -369,7 +357,7 @@ export function appendOwnerSheetText(_owner: NodeImpl, sheet: object, chunk: str
 export function styleSheetsOf(root: NodeImpl): StyleSheetList {
   const rs = rootStylesFor(root, true)!;
   if (rs.list === null) {
-    for (let i = 0; i < rs.owners.length; i++) rs.owners[i][$exposed] = true;
+    for (let i = 0; i < rs.owners.length; i++) rs.owners[i]._expose();
     rs.list = new StyleSheetList();
     syncList(rs);
   }

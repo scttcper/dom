@@ -236,7 +236,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [check-popover-validity](https://html.spec.whatwg.org/#check-popover-validity) | `dom/html/top-layer.ts` | `dom/html/dialog-popover-details.test.ts`; WPT: `html/semantics/popovers/popover-removal-hides.html` |
 | [check-validity-steps](https://html.spec.whatwg.org/#check-validity-steps) | `dom/html/forms/validation.ts` | `compat/forms/form-algorithms.test.ts` |
 | [checkbox-state-(type=checkbox](https://html.spec.whatwg.org/#checkbox-state-(type=checkbox) | `dom/html/forms/HTMLInputElement.ts` | `dom/events/event-path.test.ts`, `compat/forms/submission-activation.test.ts`; WPT: `html/semantics/forms/the-input-element/checkbox-click-events.html`, `html/semantics/forms/the-input-element/checkbox.html` +1 |
-| [child-text-content](https://html.spec.whatwg.org/#child-text-content) | `dom/html/resources.ts` | `dom/css/style-element-appends.test.ts`, `compat/html/elements.test.ts` |
+| [child-text-content](https://html.spec.whatwg.org/#child-text-content) | `dom/nodes/traverse.ts` | `dom/css/style-element-appends.test.ts`, `compat/html/elements.test.ts` |
 | [clear-the-list-of-active-formatting-elements-up-to-the-last-marker](https://html.spec.whatwg.org/#clear-the-list-of-active-formatting-elements-up-to-the-last-marker) | `dom/parser/treebuilder.ts` | **untested** |
 | [clear-the-stack-back-to-a-table-context](https://html.spec.whatwg.org/#clear-the-stack-back-to-a-table-context) | `dom/parser/treebuilder.ts` | **untested** |
 | [click-in-progress-flag](https://html.spec.whatwg.org/#click-in-progress-flag) | `dom/html/HTMLElement.ts` | `compat/html/activation.test.ts` |

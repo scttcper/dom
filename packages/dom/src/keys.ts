@@ -39,7 +39,6 @@ export const $childWindows: unique symbol = key("childWindows");
 export const $children: unique symbol = key("children");
 export const $classList: unique symbol = key("classList");
 export const $clipboard: unique symbol = key("clipboard");
-export const $cleanEnd: unique symbol = key("cleanEnd");
 export const $clonable: unique symbol = key("clonable");
 export const $closed: unique symbol = key("closed");
 export const $compiled: unique symbol = key("compiled");

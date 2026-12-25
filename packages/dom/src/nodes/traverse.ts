@@ -1,4 +1,5 @@
 import {
+  CDATA_SECTION_NODE,
   DOCUMENT_NODE,
   DOCUMENT_POSITION_CONTAINED_BY,
   DOCUMENT_POSITION_CONTAINS,
@@ -8,6 +9,7 @@ import {
   ELEMENT_NODE,
   F_HAS_SHADOW,
   F_SHADOW_ROOT,
+  TEXT_NODE,
 } from "./constants.ts";
 import { $impl, $shadowRoot } from "../keys.ts";
 import type { Element } from "./Element.ts";
@@ -24,6 +26,14 @@ export function nextInTree(n: NodeImpl, root: NodeImpl | null): NodeImpl | null 
   const first = n.first;
   if (first !== null) return first;
   return nextSkippingChildren(n, root);
+}
+
+/** https://html.spec.whatwg.org/#child-text-content */
+export function childTextContent(impl: NodeImpl): string {
+  let s = "";
+  for (let c = impl.first; c !== null; c = c.next)
+    if (c.type === TEXT_NODE || c.type === CDATA_SECTION_NODE) s += c.data;
+  return s;
 }
 
 /** Next node in tree order after the subtree of `n`, optionally bounded by `root`. */

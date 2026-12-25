@@ -3,10 +3,12 @@
  *
  * Emotion's development mode appends one text node per rule to a `<style>`. HTMLStyleElement
  * (src/html/resources.ts) then hands the new node's text to the existing sheet instead of
- * rebuilding it (CSSStyleSheet._appendChunk), as long as nothing has seen the sheet and the node is
- * appended last. However the text got there, the style block's sheet is defined by the element's
- * child text content alone, so each delivery here is compared with a second document whose style
- * element is given the same text in one assignment: the same rules, and the same computed styles.
+ * rebuilding it (CSSStyleSheet.#appendChunk), as long as nothing has seen the sheet and the node is
+ * appended last. After any other change the sheet is parsed from the element's children when
+ * something first reads its rules (the `[$rules]` getter of CSSStyleSheet). However the text got
+ * there, the style block's sheet is defined by the element's child text content alone, so each
+ * delivery here is compared with a second document whose style element is given the same text in
+ * one assignment: the same rules, and the same computed styles.
  *
  * Specs:
  *   HTML §4.2.6 The style element, update a style block — https://html.spec.whatwg.org/#update-a-style-block
@@ -67,6 +69,31 @@ function observe(window: any, style: any): { rules: string[]; computed: string[]
   };
 }
 
+type Page = { window: any; document: any; style: any };
+type Pick = (n: number) => number;
+
+/** What script can do to a style element between two inserts, reads of its sheet and styles included. */
+const EDITS: ReadonlyArray<(p: Page, rule: string, pick: Pick) => void> = [
+  (p, rule, pick) => p.style.insertBefore(text(p, rule), p.style.childNodes[pick(p.style.childNodes.length + 1)]),
+  (p, rule, pick) => p.style.insertBefore(text(p, rule), p.style.childNodes[pick(p.style.childNodes.length + 1)]),
+  (p, rule) => p.style.append(text(p, rule)),
+  (p, rule) => p.style.prepend(text(p, rule)),
+  (p, rule) => p.style.append(p.document.createComment(rule)),
+  (p, rule) => p.style.replaceChildren(...p.style.childNodes, text(p, rule), text(p, rule)),
+  (p) => p.style.firstChild?.remove(),
+  (p, _rule, pick) => p.style.childNodes[pick(p.style.childNodes.length)]?.remove(),
+  (p, rule) => p.style.firstChild?.appendData(rule),
+  (p, rule, pick) => p.style.childNodes[pick(p.style.childNodes.length)]?.replaceData(0, 3, rule),
+  (p, _rule, pick) => p.style.append(p.style.childNodes[pick(p.style.childNodes.length)] ?? ""),
+  (p) => p.style.normalize(),
+  (p) => p.document.documentElement.append(p.style),
+  (p) => p.document.head.append(p.style),
+  (p) => (p.style.disabled = true),
+  (p) => p.window.getComputedStyle(p.document.body.firstChild).color,
+  (p) => p.window.getComputedStyle(p.document.body.lastChild).display,
+  (p) => p.document.body.firstChild.checkVisibility({ visibilityProperty: true }),
+];
+
 type Delivery = (
   page: { window: any; document: any; style: any },
   rules: string[],
@@ -125,6 +152,34 @@ const DELIVERIES: Record<string, Delivery> = {
     for (const rule of list) p.style.append(text(p, rule));
     p.style.prepend(text(p, ".a{color:purple}"));
     p.style.append(text(p, ".b{color:orange}"));
+  },
+  "every text node inserted before the ones already there": (p, list) => {
+    for (const rule of list) p.style.prepend(text(p, rule));
+  },
+  "text nodes inserted in the middle, with a computed style read between some": (p, list, pick) => {
+    for (const rule of list) {
+      p.style.insertBefore(text(p, rule), p.style.childNodes[pick(p.style.childNodes.length + 1)]);
+      p.style.insertBefore(text(p, ".c{color:teal}"), p.style.childNodes[1]);
+      void p.window.getComputedStyle(p.document.body.firstChild).display;
+    }
+  },
+  "one text node whose data grows": (p, list) => {
+    p.style.append(text(p, ""));
+    for (const rule of list) p.style.firstChild.data += rule;
+  },
+  "a text node split in two": (p, list, pick) => {
+    p.style.append(text(p, list.join("")));
+    void p.window.getComputedStyle(p.document.body.firstChild).display;
+    p.style.firstChild.splitText(pick(list[0].length));
+  },
+  "seeded edits, moves and style reads": (p, list, pick) => {
+    for (const rule of [...list, ...list, ...list]) EDITS[pick(EDITS.length)](p, rule, pick);
+    p.style.prepend(text(p, list[0]));
+  },
+  "seeded edits, moves and style reads after document.styleSheets was read": (p, list, pick) => {
+    void p.document.styleSheets.length;
+    for (const rule of [...list, ...list, ...list]) EDITS[pick(EDITS.length)](p, rule, pick);
+    p.style.prepend(text(p, list[0]));
   },
   "comment nodes between the text nodes": (p, list) => {
     for (const rule of list) {
