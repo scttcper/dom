@@ -88,6 +88,15 @@ export class Box {
   declare end: number;
   declare gen: number;
   declare flags: number;
+  /** The layout run `maxW`, `innerW` and `innerH` belong to; stale ones are never read (see measureBox). */
+  declare measured: number;
+  /** maxContent() of the element, once a shrink-to-fit width needed it. */
+  declare maxW: number;
+  /** Last measured content width, and the content height it gave. */
+  declare innerW: number;
+  declare innerH: number;
+  /** The last layout run that laid out this flex container's items (see layoutFlex). */
+  declare tried: number;
   constructor() {
     this.x = 0;
     this.y = 0;
@@ -111,6 +120,11 @@ export class Box {
     this.end = 0;
     this.gen = 0;
     this.flags = 0;
+    this.measured = 0;
+    this.maxW = NaN;
+    this.innerW = NaN;
+    this.innerH = NaN;
+    this.tried = 0;
   }
 }
 
@@ -192,6 +206,11 @@ let viewW = 1024;
 let viewH = 768;
 /** Outer (margin-box) width of the last box laid out by layoutBox. */
 let outW = 0;
+/**
+ * layoutBox() and everything below it only compute sizes: no boxes are listed or positioned, and
+ * absolutely positioned descendants (which never affect these sizes) are left out.
+ */
+let measuring = false;
 
 class PendingAbs {
   declare el: NodeImpl;
@@ -241,6 +260,7 @@ function run(st: LayoutState, doc: Document, vw: number, vh: number): void {
   } finally {
     REC = null as unknown as StyleRecord;
     currentBoxes = emptyBoxList;
+    measuring = false;
     P_SRC = "";
     while (poolDepth > 0) childPool[--poolDepth].length = 0;
     pendingAbs.length = 0;
@@ -832,6 +852,7 @@ function releaseChildren(out: NodeImpl[]): void {
 // --- box allocation and shifting ------------------------------------------------------------------
 
 function newBox(el: NodeImpl, flags: number): Box {
+  if (measuring) return measureBox(el);
   let b = boxes.get(el);
   if (b === undefined) boxes.set(el, (b = new Box()));
   b.gen = generation;
@@ -840,6 +861,19 @@ function newBox(el: NodeImpl, flags: number): Box {
   b.flags = flags;
   currentBoxes.push(b);
   return b;
+}
+
+/** The element's box for measuring: it only counts as laid out once newBox() lists it. */
+function measureBox(el: NodeImpl): Box {
+  let b = boxes.get(el);
+  if (b === undefined) boxes.set(el, (b = new Box()));
+  if (b.measured !== generation) forgetMeasures(b);
+  return b;
+}
+
+function forgetMeasures(b: Box): void {
+  b.measured = generation;
+  b.maxW = b.innerW = NaN;
 }
 
 /** Moves a laid-out subtree (its box range); `visualOnly` moves only the transformed position. */
@@ -922,7 +956,9 @@ function layoutBox(
   else if (!Number.isNaN(specW)) cw = toContent(specW, el, hpb);
   else if (replaced) cw = replacedWidth(el, fs, lh, cbH);
   else if (shrink) {
-    cw = Math.min(maxContent(el, pfs) - hpb, availW - b.ml - b.mr - hpb);
+    if (b.measured !== generation) forgetMeasures(b);
+    if (Number.isNaN(b.maxW)) b.maxW = maxContent(el, pfs);
+    cw = Math.min(b.maxW - hpb, availW - b.ml - b.mr - hpb);
     autoW = true;
   } else {
     cw = availW - b.ml - b.mr - hpb;
@@ -953,14 +989,19 @@ function layoutBox(
   const cx = b.x + b.bl + b.pl;
   const cy = b.y + b.bt + b.pt;
   let inner = 0;
-  if (!replaced) {
-    if (isFlex(d)) inner = layoutFlex(el, cx, cy, cw, defH, fs, lhStr, lh, false);
-    else if (d === "table-row") inner = layoutFlex(el, cx, cy, cw, defH, fs, lhStr, lh, true);
-    else inner = flow(el, cx, cy, cw, defH, fs, lhStr, lh);
+  if (!replaced && !measuring) inner = layoutContent(el, d, cx, cy, cw, defH, fs, lhStr, lh);
+  else if (!replaced && Number.isNaN(defH)) {
+    // Measuring: an indefinite height depends only on the content width, a definite one on nothing.
+    if (b.innerW !== cw) {
+      b.innerH = layoutContent(el, d, cx, cy, cw, NaN, fs, lhStr, lh);
+      b.innerW = cw;
+    }
+    inner = b.innerH;
   }
   let ch = Number.isNaN(defH) ? clampSize(el, inner, sty(el).minH, sty(el).maxH, cbH, fs, vpb) : defH;
   if (Number.isNaN(ch)) ch = 0;
   b.h = ch + vpb;
+  if (measuring) return b.h + b.mt + b.mb;
 
   if (sty(el).scroller) b.flags |= BOX_SCROLLER;
   if ((flags & BOX_ROOT) !== 0) b.flags |= BOX_SCROLLER;
@@ -983,6 +1024,23 @@ function layoutBox(
   }
   outW = b.w + b.ml + b.mr;
   return b.h + b.mt + b.mb;
+}
+
+/** Lays out an element's children inside its content box at (cx, cy); returns the content height. */
+function layoutContent(
+  el: NodeImpl,
+  d: string,
+  cx: number,
+  cy: number,
+  cw: number,
+  defH: number,
+  fs: number,
+  lhStr: string,
+  lh: number,
+): number {
+  if (isFlex(d)) return layoutFlex(el, cx, cy, cw, defH, fs, lhStr, lh, false);
+  if (d === "table-row") return layoutFlex(el, cx, cy, cw, defH, fs, lhStr, lh, true);
+  return flow(el, cx, cy, cw, defH, fs, lhStr, lh);
 }
 
 function replacedWidth(el: NodeImpl, fs: number, lh: number, cbH: number): number {
@@ -1012,6 +1070,7 @@ function replacedHeight(el: NodeImpl, fs: number, lh: number, cw: number): numbe
 
 /** Queues an absolutely positioned child at its static position. */
 function deferAbs(el: NodeImpl, position: string, sx: number, sy: number, fs: number, lh: string): void {
+  if (measuring) return;
   pendingAbs.push(new PendingAbs(el, sx, sy, fs, lh, position === "fixed"));
 }
 
@@ -1186,7 +1245,7 @@ function layoutInline(el: NodeImpl, x: number, y: number, cw: number, pfs: numbe
   b.h = lineH + b.pt + b.pb + b.bt + b.bb;
   b.end = currentBoxes.length;
   const position = plain(el) ? "static" : sty(el).position;
-  if (position === "relative") {
+  if (position === "relative" && !measuring) {
     const left = length(sty(el).left, cw, fs);
     const top = length(sty(el).top, NaN, fs);
     shift(b, Number.isNaN(left) ? 0 : left, Number.isNaN(top) ? 0 : top, false);
@@ -1202,13 +1261,15 @@ class FlexItem {
   declare text: string;
   declare grow: number;
   declare shrink: number;
+  /** Base main size (border box) from flex-basis or width/height; NaN when the content decides. */
+  declare base: number;
   /** Hypothetical then final main size (border box). */
   declare main: number;
   /** Main-axis margins. */
   declare m0: number;
   declare m1: number;
-  /** Measured outer cross size. */
-  declare cross: number;
+  /** Margin-box height at the base size. */
+  declare outerH: number;
   declare autoCross: boolean;
   declare align: string;
   constructor() {
@@ -1216,10 +1277,11 @@ class FlexItem {
     this.text = "";
     this.grow = 0;
     this.shrink = 1;
+    this.base = 0;
     this.main = 0;
     this.m0 = 0;
     this.m1 = 0;
-    this.cross = 0;
+    this.outerH = 0;
     this.autoCross = true;
     this.align = "stretch";
   }
@@ -1228,8 +1290,13 @@ class FlexItem {
 /**
  * One flex line (https://drafts.csswg.org/css-flexbox-1/#layout-algorithm, simplified): flex base
  * sizes from flex-basis / width|height / content, grow or shrink to the container's definite main
- * size, then stretch or align on the cross axis. Items that change size are laid out a second
- * time with the final size. `equal` lays out a table row: cells share the width equally.
+ * size, then stretch or align on the cross axis.
+ *
+ * Items that change size need a second layout. In nested containers that would cost 2^depth, so a
+ * container lays out its items at their base sizes only once per run. After that, or when items
+ * can grow, it measures them first (`measuring`) and then lays them out once.
+ *
+ * `equal` lays out a table row: cells share the width equally.
  */
 function layoutFlex(
   el: NodeImpl,
@@ -1258,7 +1325,7 @@ function layoutFlex(
       const it = new FlexItem();
       it.text = c.data;
       it.main = column ? lh : textWidth(c.data, fs);
-      it.cross = column ? textWidth(c.data, fs) : lh;
+      it.outerH = lh;
       it.shrink = 0;
       items.push(it);
       continue;
@@ -1295,7 +1362,7 @@ function layoutFlex(
         const spec = p ? NaN : length(column ? sty(c).height : sty(c).width, mainBase, cfs);
         if (!Number.isNaN(spec)) size = toContent(spec, c, pb) + pb;
       }
-      it.main = size; // NaN: content-sized, measured below
+      it.base = it.main = size;
     }
     const align = p ? "auto" : sty(c).alignSelf;
     it.align = align === "auto" || align === "normal" ? (alignItems === "normal" ? "stretch" : alignItems) : align;
@@ -1305,45 +1372,38 @@ function layoutFlex(
   }
   releaseChildren(kids);
 
-  const listMark = currentBoxes.length;
-  const absMark = pendingAbs.length;
-  const crossAvail = column ? cw : defH;
-
-  // Pass 1: lay out content-sized items to measure them (and everything else at its base size).
-  let pos = column ? cy : cx;
-  for (let i = 0; i < items.length; i++) {
-    const it = items[i];
-    if (it.el === null) {
-      pos += it.main + gap;
-      continue;
-    }
-    const stretchW = column && it.autoCross && it.align === "stretch" ? cw - crossMargins(it.el, cw, fs, true) : NaN;
-    if (column) {
-      const h = layoutBox(it.el, cx, pos, cw, defH, fs, lhStr, stretchW, it.main, Number.isNaN(stretchW), 0);
-      const b = boxes.get(it.el)!;
-      if (Number.isNaN(it.main)) it.main = b.h;
-      it.cross = outW;
-      pos += h + gap;
-    } else {
-      const forcedH =
-        it.autoCross && it.align === "stretch" && !Number.isNaN(defH) ? defH - crossMargins(it.el, cw, fs, false) : NaN;
-      layoutBox(it.el, pos, cy, cw, defH, fs, lhStr, it.main, forcedH, Number.isNaN(it.main), 0);
-      const b = boxes.get(it.el)!;
-      if (Number.isNaN(it.main)) it.main = b.w;
-      it.cross = b.h + b.mt + b.mb;
-      pos += outW + gap;
-    }
+  if (measuring) {
+    // Without a definite height, only the items' heights at their base sizes matter: a column has
+    // no free space to share, and growing, shrinking or stretching a row does not change its line.
+    layoutItemsAtBase(items, cx, cy, cw, defH, fs, lhStr, gap, column);
+    if (!column) return lineCrossSize(items);
+    let sum = 0;
+    // In visual order, like the final positions below: float sums depend on it.
+    for (let i = 0; i < items.length; i++) sum += items[reverse ? items.length - 1 - i : i].outerH + gap;
+    return Math.max(0, sum - gap);
   }
 
-  // Resolve flexible lengths against a definite main size.
   const mainSize = column ? defH : cw;
-  let used = gap * Math.max(0, items.length - 1);
+  const contentLine = !column && Number.isNaN(defH);
+  const listMark = currentBoxes.length;
+  const absMark = pendingAbs.length;
+  const fixedMark = pendingFixed.length;
   let grow = 0;
+  for (let i = 0; i < items.length; i++) grow += items[i].grow;
+  const box = boxes.get(el)!;
+  // Whether to lay out right away: a column without a definite height never changes its items.
+  const placed = Number.isNaN(mainSize) || (grow === 0 && box.tried !== generation);
+  measuring = !placed;
+  box.tried = generation;
+  layoutItemsAtBase(items, cx, cy, cw, defH, fs, lhStr, gap, column);
+  measuring = false;
+
+  // Resolve flexible lengths against a definite main size.
+  let used = gap * Math.max(0, items.length - 1);
   let shrinkWeight = 0;
   for (let i = 0; i < items.length; i++) {
     const it = items[i];
     used += it.main + it.m0 + it.m1;
-    grow += it.grow;
     shrinkWeight += it.shrink * it.main;
   }
   let changed = false;
@@ -1367,19 +1427,22 @@ function layoutFlex(
     }
     free = 0;
   }
-  // Cross size of the line: the container's definite cross size, else the largest item.
-  let lineCross = crossAvail;
-  if (Number.isNaN(lineCross)) {
-    lineCross = 0;
-    for (let i = 0; i < items.length; i++) if (items[i].cross > lineCross) lineCross = items[i].cross;
-  }
-  // Row items stretched to an indefinite line need their final height too.
-  if (!column && Number.isNaN(defH)) {
+
+  // Cross size of the line: the container's definite cross size, else the largest item at its base
+  // size. Auto-height row items stretch to an indefinite line, which changes their layout too.
+  let lineCross = column ? cw : defH;
+  if (contentLine) {
+    lineCross = lineCrossSize(items);
     for (let i = 0; i < items.length; i++) {
       const it = items[i];
-      if (it.el !== null && it.autoCross && it.align === "stretch" && it.cross < lineCross) changed = true;
+      if (stretches(it) && it.outerH < lineCross) changed = true;
     }
   }
+  if (changed && placed) {
+    currentBoxes.length = listMark;
+    pendingAbs.length = absMark;
+    pendingFixed.length = fixedMark;
+  } else if (!changed && !placed) layoutItemsAtBase(items, cx, cy, cw, defH, fs, lhStr, gap, column);
 
   // justify-content distributes leftover space (https://drafts.csswg.org/css-align-3/#distribution-values).
   let lead = 0;
@@ -1408,12 +1471,8 @@ function layoutFlex(
     if (reverse && (justify === "normal" || justify === "flex-start" || justify === "start")) lead = free;
   }
 
-  // Pass 2: final sizes and positions.
-  if (changed) {
-    currentBoxes.length = listMark;
-    pendingAbs.length = absMark;
-  }
-  pos = (column ? cy : cx) + lead;
+  // Final positions, and the layout of the items when any of them changed size.
+  let pos = (column ? cy : cx) + lead;
   let total = 0;
   const order = reverse ? items.slice().reverse() : items;
   for (let i = 0; i < order.length; i++) {
@@ -1423,19 +1482,20 @@ function layoutFlex(
       total += it.main + between;
       continue;
     }
-    const b = boxes.get(it.el)!;
     if (column) {
-      const stretchW = it.autoCross && it.align === "stretch" ? cw - crossMargins(it.el, cw, fs, true) : NaN;
+      const stretchW = stretches(it) ? cw - crossMargins(it.el, cw, fs, true) : NaN;
       if (changed) layoutBox(it.el, cx, pos, cw, defH, fs, lhStr, stretchW, it.main, Number.isNaN(stretchW), 0);
-      else shift(b, 0, pos + b.mt - b.y, false);
+      const b = boxes.get(it.el)!;
+      if (!changed) shift(b, 0, pos + b.mt - b.y, false);
       const off = crossOffset(it.align, cw, b.w + b.ml + b.mr);
       shift(b, off, 0, false);
       pos += b.h + b.mt + b.mb + between;
       total += b.h + b.mt + b.mb + between;
     } else {
-      const forcedH = it.autoCross && it.align === "stretch" ? lineCross - crossMargins(it.el, cw, fs, false) : NaN;
+      const forcedH = stretches(it) ? lineCross - crossMargins(it.el, cw, fs, false) : NaN;
       if (changed) layoutBox(it.el, pos, cy, it.main, defH, fs, lhStr, it.main, forcedH, false, 0);
-      else shift(b, pos + b.ml - b.x, 0, false);
+      const b = boxes.get(it.el)!;
+      if (!changed) shift(b, pos + b.ml - b.x, 0, false);
       const off = crossOffset(it.align, lineCross, b.h + b.mt + b.mb);
       shift(b, 0, off, false);
       pos += b.w + b.ml + b.mr + between;
@@ -1443,6 +1503,55 @@ function layoutFlex(
   }
   if (column) return Number.isNaN(defH) ? Math.max(0, total - between) : defH;
   return lineCross;
+}
+
+function stretches(it: FlexItem): boolean {
+  return it.el !== null && it.autoCross && it.align === "stretch";
+}
+
+/** Cross size of a row whose height comes from its items. */
+function lineCrossSize(items: FlexItem[]): number {
+  let max = 0;
+  for (let i = 0; i < items.length; i++) if (items[i].outerH > max) max = items[i].outerH;
+  return max;
+}
+
+/**
+ * Lays out (or measures) the items one after the other from (cx, cy) at their base sizes, and
+ * resolves the main size of content-sized ones.
+ */
+function layoutItemsAtBase(
+  items: FlexItem[],
+  cx: number,
+  cy: number,
+  cw: number,
+  defH: number,
+  fs: number,
+  lhStr: string,
+  gap: number,
+  column: boolean,
+): void {
+  let pos = column ? cy : cx;
+  for (let i = 0; i < items.length; i++) {
+    const it = items[i];
+    const el = it.el;
+    if (el === null) {
+      pos += it.main + gap;
+      continue;
+    }
+    const auto = Number.isNaN(it.base);
+    if (column) {
+      const forcedW = stretches(it) ? cw - crossMargins(el, cw, fs, true) : NaN;
+      it.outerH = layoutBox(el, cx, pos, cw, defH, fs, lhStr, forcedW, it.base, Number.isNaN(forcedW), 0);
+      if (auto) it.main = boxes.get(el)!.h;
+      pos += it.outerH + gap;
+    } else {
+      const forcedH = stretches(it) && !Number.isNaN(defH) ? defH - crossMargins(el, cw, fs, false) : NaN;
+      it.outerH = layoutBox(el, pos, cy, cw, defH, fs, lhStr, it.base, forcedH, auto, 0);
+      if (auto) it.main = boxes.get(el)!.w;
+      pos += outW + gap;
+    }
+  }
 }
 
 function crossMargins(c: NodeImpl, cw: number, fs: number, column: boolean): number {

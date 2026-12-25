@@ -17,6 +17,7 @@
  * block stacking, 0.5em per character, line-height 1.2 — not browser pixels. The first block
  * pins that without the option every geometry API returns exactly what it always did.
  */
+import { createHash } from "node:crypto";
 import { describe, expect, test } from "vitest";
 import { createWindow, ResizeObserver, type Document, type Window } from "@ctrl/dom";
 
@@ -72,6 +73,68 @@ const rect = (el: El) => {
   const r = el.getBoundingClientRect();
   return [r.x, r.y, r.width, r.height];
 };
+
+/** Flex-heavy markup from a seed: every sizing, alignment, positioning and content kind the model has. */
+function randomTrees(seed: number, count: number): string[] {
+  let state = seed;
+  const next = (n: number) => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    return (state >>> 9) % n;
+  };
+  const pick = (values: string[]) => values[next(values.length)];
+  const size = () => pick(["40px", "130px", "33%", "75%", "110%", "6em", "calc(50% - 7px)"]);
+  const edge = () => pick(["3px", "4%", "1em", "0"]);
+  // [one in n boxes, declaration]
+  const declarations: [number, () => string][] = [
+    [2, () => "display:flex"],
+    [12, () => `display:${pick(["inline-flex", "inline-block", "table-row", "contents", "none"])}`],
+    [3, () => `flex-direction:${pick(["column", "column-reverse", "row-reverse"])}`],
+    [8, () => "flex-wrap:wrap"],
+    [4, () => `flex:${pick(["1", "2 0 auto", "0 0 auto", "0 1 50%", "1 1 40px"])}`],
+    [5, () => `align-items:${pick(["center", "flex-end", "flex-start"])}`],
+    [8, () => `align-self:${pick(["center", "stretch"])}`],
+    [5, () => `justify-content:${pick(["center", "space-between", "space-around", "flex-end"])}`],
+    [6, () => `gap:${edge()}`],
+    [6, () => `width:${size()}`],
+    [5, () => `height:${size()}`],
+    [9, () => `${pick(["min", "max"])}-${pick(["width", "height"])}:${size()}`],
+    [5, () => `padding:${edge()}`],
+    [5, () => `margin:${edge()} ${pick(["auto", "2px", "5%"])}`],
+    [9, () => "overflow:auto"],
+    [9, () => `font-size:${pick(["10px", "1.5em"])}`],
+    [
+      6,
+      () => `position:${pick(["relative", "absolute", "fixed"])};${pick(["top", "right", "bottom", "left"])}:${edge()}`,
+    ],
+    [14, () => "transform:translate(5px,50%)"],
+  ];
+  const leaf = () =>
+    pick([
+      "x",
+      "lorem ipsum ".repeat(next(16)),
+      "<b>bold <i>text</i></b>",
+      "<br>",
+      "<input>",
+      "<img width=30 height=20>",
+    ]);
+  const node = (depth: number): string => {
+    if (depth === 0) return leaf();
+    let style = "";
+    for (const [n, declaration] of declarations) if (next(n) === 0) style += `${declaration()};`;
+    let content = "";
+    for (let i = next(3); i >= 0; i--) content += node(next(4) === 0 ? 0 : depth - 1);
+    return `<div style="${style}">${content}</div>`;
+  };
+  return Array.from({ length: count }, () => node(2 + next(4)));
+}
+
+/** Rounded to 1/1000 px: border box, layout position and scrolling area of every element. */
+const geometry = (document: Document) =>
+  Array.from(document.querySelectorAll("*"), (node) => {
+    const el = node as unknown as El;
+    const box = rect(el).map((n) => Math.round(n * 1000));
+    return [...box, el.offsetTop, el.offsetLeft, el.scrollWidth, el.scrollHeight].join();
+  }).join("\n");
 
 const ZERO_RECT = { x: 0, y: 0, width: 0, height: 0, top: 0, right: 0, bottom: 0, left: 0 };
 
@@ -294,6 +357,67 @@ describe("flex containers — https://drafts.csswg.org/css-flexbox-1/#layout-alg
     );
     expect(rect($("#col"))).toEqual([100, 0, 500, 300]);
     expect(rect($("#list"))).toEqual([100, 50, 500, 250]);
+  });
+
+  test("nested rows that overflow: every item is laid out once, not twice per ancestor container", () => {
+    const depth = 22;
+    const { $ } = lite(
+      `${`<div style="display:flex"><b>icon</b>`.repeat(depth)}<i id=t>${"lorem ipsum ".repeat(30)}</i>${"</div>".repeat(depth)}`,
+    );
+    expect($("b").offsetWidth).toBe(31);
+    expect($("#t").offsetHeight).toBe(19);
+  });
+
+  test("nested columns with a definite height: every item is laid out once", () => {
+    const depth = 22;
+    const { $ } = lite(
+      `<div style="height:600px">${`<div style="display:flex;flex-direction:column;flex:1;height:100%"><b>icon</b>`.repeat(depth)}<i id=t>x</i>${"</div>".repeat(depth)}</div>`,
+    );
+    expect($("div > div").offsetHeight).toBe(600);
+    expect($("#t").offsetWidth).toBe(1024);
+  });
+
+  test("nested rows and columns: a percentage height resolves once its item is stretched, not while it is measured", () => {
+    const { $ } = lite(
+      `<div id=row style="display:flex"><div style="width:50px;height:120px"></div><div id=col style="flex:1;display:flex;flex-direction:column"><div id=half style="height:50%"></div><div id=rest style="flex:1"><p style="height:10px"></p></div></div></div>`,
+      { width: 450 },
+    );
+    expect(rect($("#row"))).toEqual([0, 0, 450, 120]);
+    expect(rect($("#col"))).toEqual([50, 0, 400, 120]);
+    expect(rect($("#half"))).toEqual([50, 0, 400, 60]);
+    expect(rect($("#rest"))).toEqual([50, 60, 400, 60]);
+  });
+
+  test("absolute and fixed descendants of a resized item use its final position and count once in scroll extents", () => {
+    const { $ } = lite(
+      `<div id=s style="display:flex;width:400px;height:100px;overflow:auto;position:relative"><div style="width:100px"></div><div id=item style="flex:1;display:flex"><div id=rel style="position:relative;flex:1"><u id=abs style="position:absolute;right:0;top:0;width:20px;height:150px"></u><u id=fix style="position:fixed;width:5px;height:5px"></u></div></div></div>`,
+    );
+    expect(rect($("#rel"))).toEqual([100, 0, 300, 100]);
+    expect(rect($("#abs"))).toEqual([380, 0, 20, 150]);
+    expect(rect($("#fix"))).toEqual([100, 0, 5, 5]);
+    expect([$("#s").scrollWidth, $("#s").scrollHeight]).toEqual([400, 150]);
+  });
+
+  // Digests of the boxes of 40 generated trees each, before and after a change that lays them out
+  // again. A change to how the layout is computed must keep them; one to the model regenerates them.
+  test.each([
+    [1, "ded29fb4cd1458ce"],
+    [2, "9673a6f58d4a2322"],
+    [3, "d144fcee15e70090"],
+    [4, "499e6006ebc63952"],
+    [5, "45e8a51250926275"],
+    [6, "91353e5f724d05c6"],
+  ])("generated trees keep their geometry (seed %i)", (seed, digest) => {
+    const { document } = lite("");
+    const body = document.body!;
+    const hash = createHash("sha256");
+    for (const html of randomTrees(seed, 40)) {
+      body.innerHTML = html;
+      hash.update(geometry(document));
+      body.append("a sibling line", body.firstChild!);
+      hash.update(geometry(document));
+    }
+    expect(hash.digest("hex").slice(0, 16)).toBe(digest);
   });
 
   test("table rows share their width equally between cells", () => {
