@@ -1299,7 +1299,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [dom-cssstylesheet-addrule](https://drafts.csswg.org/cssom/#dom-cssstylesheet-addrule) | `dom/css/cssom.ts` | `dom/css/cssom-stylesheet.test.ts` |
 | [dom-cssstylesheet-cssrules](https://drafts.csswg.org/cssom/#dom-cssstylesheet-cssrules) | `dom/css/cssom.ts` | `dom/css/cssom-stylesheet.test.ts` |
 | [dom-cssstylesheet-deleterule](https://drafts.csswg.org/cssom/#dom-cssstylesheet-deleterule) | `dom/css/cssom.ts` | `dom/css/cssom-stylesheet.test.ts` |
-| [dom-cssstylesheet-insertrule](https://drafts.csswg.org/cssom/#dom-cssstylesheet-insertrule) | `dom/css/cssom.ts` | `dom/css/cssom-stylesheet.test.ts`; WPT: `css/cssom/CSSStyleSheet-insertRule-computed.html`, `css/cssom/insertRule-font-face.html` +1 |
+| [dom-cssstylesheet-insertrule](https://drafts.csswg.org/cssom/#dom-cssstylesheet-insertrule) | `dom/css/cssom.ts` | `dom/css/cssom-stylesheet.test.ts`, `dom/css/shared-adopted-index.test.ts`; WPT: `css/cssom/CSSStyleSheet-insertRule-computed.html`, `css/cssom/insertRule-font-face.html` +1 |
 | [dom-cssstylesheet-removerule](https://drafts.csswg.org/cssom/#dom-cssstylesheet-removerule) | `dom/css/cssom.ts` | `dom/css/cssom-stylesheet.test.ts` |
 | [dom-cssstylesheet-replace](https://drafts.csswg.org/cssom/#dom-cssstylesheet-replace) | `dom/css/cssom.ts` | WPT: `css/cssom/CSSStyleSheet-constructable-replace-cssRules.html`, `css/cssom/CSSStyleSheet-replace-detach-old-rules.html` +1 |
 | [dom-cssstylesheet-replacesync](https://drafts.csswg.org/cssom/#dom-cssstylesheet-replacesync) | `dom/css/cssom.ts` | WPT: `css/cssom/CSSStyleSheet-replace-detach-old-rules.html`, `css/cssom/CSSStyleSheet-replace-parse-errors.html` |

@@ -57,24 +57,11 @@ export class RootStyles {
 
   discardIndex(): void {
     const index = this.index;
-    if (index === null) return;
     this.index = null;
-    const shared = index.shared;
-    if (shared !== null) {
-      if (--shared.roots !== 0) return;
-      shared.index = null;
-    }
+    // Other roots may still use a shared index: its names go when it is collected.
+    if (index === null || index.shared) return;
     const names = index.attributeNames;
     if (names instanceof ShadowAttributeNames) names.release();
-  }
-
-  /** This tree's sheet list is about to differ from the other roots': only an index of its own can follow it. */
-  unshareIndex(): void {
-    const shared = this.index?.shared ?? null;
-    if (shared === null) return;
-    if (shared.roots !== 1) return this.discardIndex();
-    shared.index = null;
-    this.index!.shared = null;
   }
 
   hasSheets(): boolean {
@@ -109,30 +96,15 @@ export class RootRefs {
   }
 }
 
-/**
- * The rule index of every shadow root in a document that has the same adopted sheets and no
- * others. Each root's RuleIndex leads here, so it lives as long as one of those roots uses it.
- */
-export class SharedIndex {
-  /** Null once no root uses it: a WeakRef keeps its target until the job ends, which should not keep the rules. */
-  declare index: RuleIndex | null;
-  /** Roots that took the index and have not discarded it. Collected roots stay counted. */
-  declare roots: number;
-
-  constructor(index: RuleIndex) {
-    this.index = index;
-    this.roots = 1;
-  }
-}
-
 /** A list of adopted sheets, reached from the empty one by a step per sheet. Keeps neither sheets nor indexes alive. */
 export class AdoptedList {
   declare longer: WeakMap<CSSStyleSheet, AdoptedList> | null;
-  declare shared: WeakRef<SharedIndex> | null;
+  /** The rule index of the shadow roots with exactly these sheets, which keep it alive. */
+  declare index: WeakRef<RuleIndex> | null;
 
   constructor() {
     this.longer = null;
-    this.shared = null;
+    this.index = null;
   }
 
   followedBy(sheet: CSSStyleSheet): AdoptedList {
@@ -308,7 +280,6 @@ export function registerOwnerSheet(owner: NodeImpl, sheet: CSSStyleSheet): void 
   const top = treeRoot(owner);
   if (!isStyleRoot(top)) return;
   const rs = rootStylesFor(top, true)!;
-  rs.unshareIndex();
   // Find the insertion point; appends at the end are the common case (emotion, styled-components).
   let i = rs.ownerNodes.length;
   while (i > 0 && compareTreeOrder(rs.ownerNodes[i - 1], owner) > 0) i--;
@@ -414,7 +385,6 @@ class AdoptedSheetChanges extends WeakRef<RootStyles> implements ProxyHandler<CS
 
 function adoptedSheetsChanged(rs: RootStyles, removed: boolean): void {
   if (removed) rs.discardIndex();
-  else rs.unshareIndex();
   syncShadowRegistration(rs);
   rs.root.doc[$styleVersion]++;
 }

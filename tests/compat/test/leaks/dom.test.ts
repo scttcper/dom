@@ -1237,6 +1237,24 @@ describe("adoptedStyleSheets — https://drafts.csswg.org/cssom/#dom-documentors
     w.close();
   });
 
+  test("the attribute names of a shared sheet stop counting once no root adopts it", async () => {
+    const w = createWindow();
+    const win = w as unknown as { CSSStyleSheet: typeof CSSStyleSheet };
+    const shared = new win.CSSStyleSheet();
+    shared.replaceSync("span { color: red } span[data-x] { color: blue }");
+    const hosts = [mountStyled(w, [shared], "red"), mountStyled(w, [shared], "red")];
+    const css = (w.document as unknown as Record<symbol, { shadowAttributeUses: { counts: Map<string, number> } }>)[
+      $css
+    ];
+    (hosts[0].shadowRoot as StyleScope).adoptedStyleSheets = [];
+    await collectGarbage();
+    expect([...css.shadowAttributeUses.counts.keys()]).toEqual(["data-x"]);
+    (hosts[1].shadowRoot as StyleScope).adoptedStyleSheets = [];
+    await collectGarbage();
+    expect([...css.shadowAttributeUses.counts.keys()]).toEqual([]);
+    w.close();
+  });
+
   test("a closed window whose shadow roots shared their sheets is collectable", async () => {
     const tracker = new Tracker();
     (() => {

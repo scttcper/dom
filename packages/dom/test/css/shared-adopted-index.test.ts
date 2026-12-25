@@ -12,7 +12,6 @@
 import { describe, expect, test } from "vitest";
 import { createWindow } from "@ctrl/dom";
 import { getRoles } from "../../src/aria/index.ts";
-import { styleRecord } from "../../src/css/cascade.ts";
 import { isDisplayNone, isVisibilityHidden } from "../../src/css/internal.ts";
 import { rootStylesFor } from "../../src/css/stylesheets.ts";
 import { $impl } from "../../src/keys.ts";
@@ -117,6 +116,7 @@ describe("a root that changes its list leaves the others alone: https://drafts.c
     ["replaces the list", (root, extra) => (root.adoptedStyleSheets = [extra]), "blue"],
     ["pushes a sheet", (root, extra) => root.adoptedStyleSheets.push(extra), "blue"],
     ["writes past the end", (root, extra) => (root.adoptedStyleSheets[1] = extra), "blue"],
+    ["skips an index", (root, extra) => (root.adoptedStyleSheets[2] = extra), "blue"],
     ["puts a sheet first", (root, extra) => root.adoptedStyleSheets.unshift(extra), "red"],
     [
       "gains a <style>",
@@ -142,6 +142,35 @@ describe("a root that changes its list leaves the others alone: https://drafts.c
     expect(indexOf(hosts[2])).toBe(indexOf(hosts[0]));
   });
 
+  // Every setter and trap also discards the index, to release its rules. The styles must not depend on that.
+  test.each<[string, (adopted: Any[]) => void, string]>([
+    ["reordered", (adopted) => adopted.reverse(), "red"],
+    ["shortened", (adopted) => (adopted.length = 1), "red"],
+    ["lengthened", (adopted) => adopted.push(adopted[0]), "red"],
+  ])("a list %s behind the setters' back is still noticed", (_what, change, expected) => {
+    const window: Any = createWindow();
+    const sheets = [sheetOf(window, ".b { color: red }"), sheetOf(window, ".b { color: blue }")];
+    const hosts = [mount(window, sheets), mount(window, sheets)];
+    const colors = () => hosts.map((h) => window.getComputedStyle(button(h)).color);
+    expect(colors()).toEqual(["blue", "blue"]);
+    change(rootStylesFor(hosts[1].shadowRoot[$impl], false)!.adopted);
+    // Elsewhere, and without a new style version: only the records are recomputed.
+    window.document.body.className = "changed";
+    expect(colors()).toEqual(["blue", expected]);
+  });
+
+  test("a list with a gap keeps an index of its own", () => {
+    const window: Any = createWindow();
+    const sheet = sheetOf(window, ".b { color: red }");
+    const host = mount(window, [sheet, sheet, sheet]);
+    delete host.shadowRoot.adoptedStyleSheets[1];
+    expect(window.getComputedStyle(button(host)).color).toBe("red");
+    const index = indexOf(host);
+    window.document.body.className = "changed";
+    expect(window.getComputedStyle(button(host)).color).toBe("red");
+    expect(indexOf(host)).toBe(index);
+  });
+
   test("a root that joined after another pushed a sheet does not hide the push", () => {
     const window: Any = createWindow();
     const sheet = sheetOf(window, ".b { color: red }");
@@ -153,29 +182,36 @@ describe("a root that changes its list leaves the others alone: https://drafts.c
     expect(window.getComputedStyle(button(first)).color).toBe("blue");
   });
 
-  test("the only root of a list keeps extending its index as sheets are pushed", () => {
-    const window: Any = createWindow();
-    const host = mount(window, [sheetOf(window, ".b { color: red }")]);
-    expect(window.getComputedStyle(button(host)).color).toBe("red");
-    const index = indexOf(host);
-    host.shadowRoot.adoptedStyleSheets.push(sheetOf(window, ".b { color: blue }"));
-    expect(window.getComputedStyle(button(host)).color).toBe("blue");
-    expect(indexOf(host)).toBe(index);
-  });
-
-  test("attribute dependencies last until the last root drops the index", () => {
+  test("attribute dependencies last while any root uses the index", () => {
     const window: Any = createWindow();
     const sheet = sheetOf(window, ".b[aria-pressed=true] { display: none }");
     const [first, second] = [mount(window, [sheet]), mount(window, [sheet])];
     const display = (host: Any) => window.getComputedStyle(button(host)).display;
     expect([display(first), display(second)]).toEqual(["inline-block", "inline-block"]);
     first.shadowRoot.adoptedStyleSheets = [];
+    expect(display(second)).toBe("inline-block");
     button(second).setAttribute("aria-pressed", "true");
     expect(display(second)).toBe("none");
-    second.shadowRoot.adoptedStyleSheets = [];
-    const record = styleRecord(window.document.body[$impl]);
-    button(second).setAttribute("aria-pressed", "false");
-    expect(styleRecord(window.document.body[$impl])).toBe(record);
+  });
+});
+
+describe("an index that could not be brought up to date is given up by every root: https://drafts.csswg.org/cssom/#dom-cssstylesheet-insertrule", () => {
+  test("a root that still holds it takes the new one, not an extension of the old one", () => {
+    const window: Any = createWindow();
+    const sheet = sheetOf(window, ".b { color: red }");
+    const [first, second] = [mount(window, [sheet]), mount(window, [sheet])];
+    const color = (host: Any) => window.getComputedStyle(button(host)).color;
+    expect([color(first), color(second)]).toEqual(["red", "red"]);
+    const old = indexOf(second) as Any;
+    sheet.insertRule("@layer x { .b { color: green } }", 1);
+    sheet.insertRule(".b { color: blue }", 2);
+    expect(color(first)).toBe("blue");
+    expect(indexOf(second)).toBe(old);
+    expect(old.builder).toBe(null);
+    sheet.insertRule(".b { color: navy }", 3);
+    expect([color(second), color(first)]).toEqual(["navy", "navy"]);
+    expect(indexOf(second)).not.toBe(old);
+    expect(indexOf(second)).toBe(indexOf(first));
   });
 });
 
