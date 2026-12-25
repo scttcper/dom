@@ -1016,6 +1016,25 @@ describe("adoptedStyleSheets — https://drafts.csswg.org/cssom/#dom-documentors
     w.close();
   });
 
+  test("a document whose other sheets stay indexed releases a removed <style> without another style read", async () => {
+    const w = createWindow();
+    const doc = w.document;
+    const tracker = new Tracker();
+    const target = doc.body!.appendChild(doc.createElement("div"));
+    doc.head!.appendChild(doc.createElement("style")).textContent = ".used, div { color: green }".repeat(20);
+    (() => {
+      const style = doc.head!.appendChild(doc.createElement("style")) as HTMLStyleElement;
+      style.textContent = "div { display: grid } div { color: red }";
+      const sheet = tracker.track("sheet", style.sheet as CSSStyleSheet);
+      tracker.track("rule", sheet.cssRules[0]);
+      expect(w.getComputedStyle(target).display).toBe("grid");
+      style.remove();
+    })();
+    expect(await tracker.alive()).toEqual({});
+    expect(w.getComputedStyle(target).display).toBe("block");
+    w.close();
+  });
+
   type StyleScope = ShadowRoot & { adoptedStyleSheets: CSSStyleSheet[] };
   test.each([
     {
@@ -1561,6 +1580,26 @@ describe("heap slope", () => {
       (i) => {
         const selectors = Array.from({ length: 64 }, (_, j) => `[data-option-${i}-${j}]`);
         style.textContent = selectors.join("") + " { color: blue }";
+        void w.getComputedStyle(doc.body!).color;
+      },
+      { warmup: 80, samples: 6, every: 60 },
+    );
+    w.close();
+    expect(bytesPerCycle).toBeLessThan(1024);
+  });
+
+  test("<style> elements added and removed next to a larger sheet leave nothing in its rule index", async () => {
+    const w = createWindow();
+    const doc = w.document;
+    doc.head!.appendChild(doc.createElement("style")).textContent = "p, body .a { color: green }".repeat(200);
+    // The same text each time: compiled selectors are kept by text, up to a limit.
+    const lock = ".lock, body[data-lock] { overflow: hidden }".repeat(16);
+    const { bytesPerCycle } = await heapSlope(
+      () => {
+        const style = doc.head!.appendChild(doc.createElement("style"));
+        style.textContent = lock;
+        void w.getComputedStyle(doc.body!).color;
+        style.remove();
         void w.getComputedStyle(doc.body!).color;
       },
       { warmup: 80, samples: 6, every: 60 },

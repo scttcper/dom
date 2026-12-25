@@ -200,6 +200,13 @@ export class Bucket {
     this.rules.push(r);
     if (r.h0 >= 0) this.hashed++;
   }
+  remove(r: IndexedRule): boolean {
+    const i = this.rules.lastIndexOf(r);
+    if (i === -1) return false;
+    this.rules.splice(i, 1);
+    if (r.h0 >= 0) this.hashed--;
+    return true;
+  }
 }
 
 /** Rules bucketed by subject key. Single-rule keys store the IndexedRule directly (zero Bucket/array alloc). */
@@ -209,8 +216,8 @@ export class RuleBuckets {
   declare tags: Map<string, IndexedRule | Bucket>;
   declare universal: Bucket;
   declare size: number;
-  /** True when any rule in these buckets has a volatile selector (:hover, :focus, :checked, ...). */
-  declare volatile: boolean;
+  /** How many rules in these buckets have a volatile selector (:hover, :focus, :checked, ...). */
+  declare volatile: number;
   /**
    * Quirks-mode document: id and class keys are ASCII-lowercased on both sides
    * (https://html.spec.whatwg.org/#case-sensitivity-of-selectors).
@@ -219,26 +226,24 @@ export class RuleBuckets {
   /** Lazy ancestor-filter survivor cache per parent (at most one WeakMap per RuleBuckets). */
   declare survivors: WeakMap<NodeImpl, Survivors> | null;
 
-  constructor(quirks: boolean) {
+  /** Lists itself in `index.groups`. */
+  constructor(index: RuleIndex, quirks: boolean) {
+    index.groups.push(this);
     this.ids = new Map();
     this.classes = new Map();
     this.tags = new Map();
     this.universal = new Bucket();
     this.size = 0;
-    this.volatile = false;
+    this.volatile = 0;
     this.quirks = quirks;
     this.survivors = null;
   }
 
   add(r: IndexedRule): void {
     this.size++;
-    if (r.sel.volatile) this.volatile = true;
-    const kind = r.sel.keyKind;
-    const key = this.quirks && (kind === KEY_ID || kind === KEY_CLASS) ? asciiLowercase(r.sel.key) : r.sel.key;
-    let map: Map<string, IndexedRule | Bucket> | null = null;
-    if (kind === KEY_ID) map = this.ids;
-    else if (kind === KEY_CLASS) map = this.classes;
-    else if (kind === KEY_TAG) map = this.tags;
+    if (r.sel.volatile) this.volatile++;
+    const map = this.mapOf(r);
+    const key = this.keyOf(r);
     if (map === null) {
       this.universal.push(r);
       return;
@@ -258,6 +263,33 @@ export class RuleBuckets {
     }
     bucket.push(r);
   }
+
+  /** Undoes add(); a rule that is not in these buckets is left alone. */
+  remove(r: IndexedRule): void {
+    const map = this.mapOf(r);
+    const key = this.keyOf(r);
+    const entry = map === null ? this.universal : map.get(key);
+    if (entry instanceof Bucket) {
+      if (!entry.remove(r)) return;
+      if (map !== null && entry.rules.length === 0) map.delete(key);
+    } else if (entry === r) map!.delete(key);
+    else return;
+    this.size--;
+    if (r.sel.volatile) this.volatile--;
+    // Filtered copies of the buckets, brought up to date only for rules added since.
+    this.survivors = null;
+  }
+
+  /** The map a rule is bucketed in, or null for `universal`. */
+  private mapOf(r: IndexedRule): Map<string, IndexedRule | Bucket> | null {
+    const kind = r.sel.keyKind;
+    return kind === KEY_ID ? this.ids : kind === KEY_CLASS ? this.classes : kind === KEY_TAG ? this.tags : null;
+  }
+
+  private keyOf(r: IndexedRule): string {
+    const { key, keyKind } = r.sel;
+    return this.quirks && (keyKind === KEY_ID || keyKind === KEY_CLASS) ? asciiLowercase(key) : key;
+  }
 }
 
 class LayerNode {
@@ -274,6 +306,8 @@ class LayerNode {
 export class RuleIndex {
   hasMediaQueries = false;
   attributeNames: Set<string> | null = null;
+  /** Every RuleBuckets below: a removed rule is taken out of all of them. */
+  declare readonly groups: RuleBuckets[];
   declare main: RuleBuckets;
   declare before: RuleBuckets;
   declare after: RuleBuckets;
@@ -295,9 +329,10 @@ export class RuleIndex {
   /** Matched Properties Cache (Blink MPC): shares immutable cascaded `decls`/`ua` maps across elements matching the same rules. */
   declare mpc: Map<number, MPCEntry> | null;
   constructor(styleVersion: number, quirks = false) {
-    this.main = new RuleBuckets(quirks);
-    this.before = new RuleBuckets(quirks);
-    this.after = new RuleBuckets(quirks);
+    this.groups = [];
+    this.main = new RuleBuckets(this, quirks);
+    this.before = new RuleBuckets(this, quirks);
+    this.after = new RuleBuckets(this, quirks);
     this.volatile = false;
     this.styleVersion = styleVersion;
     this.builder = null;
@@ -309,6 +344,35 @@ export class RuleIndex {
     this.pointerEventsBuckets = null;
     this.opacityBuckets = null;
     this.mpc = null;
+  }
+
+  /**
+   * Takes out the rules of a sheet that left the tree, as if it had never been indexed. Dialogs that
+   * lock scrolling (react-remove-scroll) add a <style> on every open and remove it on close. Returns
+   * false when the index has to be rebuilt instead.
+   */
+  removeSheet(sheet: CSSStyleSheet): boolean {
+    let i = 0;
+    while (i < this.sheets.length && this.sheets[i].sheet !== sheet) i++;
+    if (i === this.sheets.length) return true;
+    const { rules, hotProps, attributeNames, layers } = this.sheets[i].added;
+    // Without the sheet its layers could rank differently. The document counts a shadow tree's names.
+    if (layers || this.attributeNames instanceof ShadowAttributeNames) return false;
+    // Indexing the few rules that stay is cheaper.
+    if (rules.length * 2 > this.main.size + this.before.size + this.after.size) return false;
+    this.sheets.splice(i, 1);
+    // From the end, where the buckets search first. Emptied, because the builder can still hold it.
+    for (let r = rules.pop(); r !== undefined; r = rules.pop())
+      for (let g = 0; g < this.groups.length; g++) this.groups[g].remove(r);
+    if (hotProps !== 0) {
+      this.hotProps = 0;
+      for (const { added } of this.sheets) this.hotProps |= added.hotProps;
+    }
+    if (attributeNames !== null)
+      for (const name of attributeNames)
+        if (!this.sheets.some(({ added }) => added.attributeNames?.has(name))) this.attributeNames!.delete(name);
+    this.mpc = null;
+    return true;
   }
 }
 
@@ -355,6 +419,24 @@ function sameRuleList(a: IndexedRule[] | null, b: IndexedRule[] | null): boolean
   return true;
 }
 
+/** What a sheet added to a rule index (RuleIndex.removeSheet takes it out again). */
+class SheetRules {
+  /** IndexedRule.sheetIndex of its rules. */
+  declare sheetIndex: number;
+  declare rules: IndexedRule[];
+  declare hotProps: number;
+  declare attributeNames: Set<string> | null;
+  /** It was the first to name some layer, which decides the layer's rank. */
+  declare layers: boolean;
+  constructor(sheetIndex: number) {
+    this.sheetIndex = sheetIndex;
+    this.rules = [];
+    this.hotProps = 0;
+    this.attributeNames = null;
+    this.layers = false;
+  }
+}
+
 /** A sheet as a rule index last saw it. */
 class IndexedSheet {
   declare sheet: CSSStyleSheet;
@@ -363,23 +445,25 @@ class IndexedSheet {
   declare rules: number;
   /** Its rules are in the index (not disabled, media matching). */
   declare applied: boolean;
-  constructor(sheet: CSSStyleSheet, applied: boolean) {
+  declare readonly added: SheetRules;
+  constructor(sheet: CSSStyleSheet, applied: boolean, added: SheetRules) {
     this.sheet = sheet;
     this.version = sheet[$version];
     this.rules = sheet[$rules].length;
     this.applied = applied;
+    this.added = added;
   }
 }
 
 class IndexBuilder {
   declare index: RuleIndex;
   declare env: MediaEnvironment;
-  /** The sheet being indexed (IndexedRule.sheetIndex) and the next rule's order. */
-  declare sheetIndex: number;
+  /** Collects what the sheet being indexed adds. */
+  declare added: SheetRules;
+  /** The next rule's order. */
   declare order: number;
   declare root: LayerNode;
   declare anon: number;
-  declare all: IndexedRule[];
 
   declare readonly noteAttribute: (name: string) => void;
 
@@ -391,21 +475,24 @@ class IndexBuilder {
           ? new Set()
           : new ShadowAttributeNames((shadowCSS.shadowAttributeUses ??= new ShadowAttributeUses()), index));
       names.add(name);
+      (this.added.attributeNames ??= new Set()).add(name);
     };
     this.index = index;
     this.env = env;
-    this.sheetIndex = 0;
+    this.added = new SheetRules(0);
     this.order = 0;
     this.root = new LayerNode("");
     this.anon = 0;
-    this.all = [];
   }
 
   layer(parent: LayerNode, name: string): LayerNode {
     let node = parent;
     for (const part of name.split(".")) {
       let child = node.children.get(part);
-      if (child === undefined) node.children.set(part, (child = new LayerNode(part)));
+      if (child === undefined) {
+        node.children.set(part, (child = new LayerNode(part)));
+        this.added.layers = true;
+      }
       node = child;
     }
     return node;
@@ -467,7 +554,7 @@ class IndexBuilder {
     if (compiled === null || (block !== null && block.names.length === 0)) return;
     const order = this.order++;
     for (const sel of compiled.selectors) {
-      const ir = new IndexedRule(sel, this.sheetIndex, order, block, layer, owner);
+      const ir = new IndexedRule(sel, this.added.sheetIndex, order, block, layer, owner);
       // Changes to other aria-* / data-* attributes leave style records valid (./style-deps.ts).
       selectorAttributeNames(sel, this.noteAttribute);
       if (sel.volatile) this.index.volatile = true;
@@ -476,18 +563,23 @@ class IndexBuilder {
         this.index.main.add(ir);
         if (hotMask !== 0) {
           this.index.hotProps |= hotMask;
+          this.added.hotProps |= hotMask;
           const quirks = this.index.main.quirks;
-          if ((hotMask & HOT_DISPLAY) !== 0) (this.index.displayBuckets ??= new RuleBuckets(quirks)).add(ir);
-          if ((hotMask & HOT_DISPLAY_NONE) !== 0) (this.index.displayNoneBuckets ??= new RuleBuckets(quirks)).add(ir);
-          if ((hotMask & HOT_VISIBILITY) !== 0) (this.index.visibilityBuckets ??= new RuleBuckets(quirks)).add(ir);
+          if ((hotMask & HOT_DISPLAY) !== 0)
+            (this.index.displayBuckets ??= new RuleBuckets(this.index, quirks)).add(ir);
+          if ((hotMask & HOT_DISPLAY_NONE) !== 0)
+            (this.index.displayNoneBuckets ??= new RuleBuckets(this.index, quirks)).add(ir);
+          if ((hotMask & HOT_VISIBILITY) !== 0)
+            (this.index.visibilityBuckets ??= new RuleBuckets(this.index, quirks)).add(ir);
           if ((hotMask & HOT_POINTER_EVENTS) !== 0)
-            (this.index.pointerEventsBuckets ??= new RuleBuckets(quirks)).add(ir);
-          if ((hotMask & HOT_OPACITY) !== 0) (this.index.opacityBuckets ??= new RuleBuckets(quirks)).add(ir);
+            (this.index.pointerEventsBuckets ??= new RuleBuckets(this.index, quirks)).add(ir);
+          if ((hotMask & HOT_OPACITY) !== 0)
+            (this.index.opacityBuckets ??= new RuleBuckets(this.index, quirks)).add(ir);
         }
       } else if (pe === "before") this.index.before.add(ir);
       else if (pe === "after") this.index.after.add(ir);
       else continue;
-      this.all.push(ir);
+      this.added.rules.push(ir);
     }
   }
 
@@ -497,11 +589,12 @@ class IndexBuilder {
    * ranks stand. Returns false for a sheet that does not apply.
    */
   extend(sheet: CSSStyleSheet, from: number): boolean {
-    const first = this.all.length;
+    const { rules } = this.added;
+    const first = rules.length;
     let applied = true;
     if (from === 0) applied = this.sheet(sheet);
     else this.rules(sheet[$rules], this.root, null, from);
-    for (let i = first; i < this.all.length; i++) this.all[i].layer = this.all[i].layerNode.rank;
+    for (let i = first; i < rules.length; i++) rules[i].layer = rules[i].layerNode.rank;
     return applied;
   }
 
@@ -513,7 +606,7 @@ class IndexBuilder {
       n.rank = next++;
     };
     visit(this.root);
-    for (const r of this.all) r.layer = r.layerNode.rank;
+    for (const { added } of this.index.sheets) for (const r of added.rules) r.layer = r.layerNode.rank;
   }
 }
 
@@ -567,8 +660,8 @@ export function ruleIndexFor(rs: RootStyles, doc: Document, styleVersion?: numbe
   const b = new IndexBuilder(idx, windowEnv(doc), rs.root.type === DOCUMENT_NODE ? null : docCSS(doc));
   const sheets = treeSheets(rs);
   for (let i = 0; i < sheets.length; i++) {
-    b.sheetIndex = i;
-    idx.sheets.push(new IndexedSheet(sheets[i], b.sheet(sheets[i])));
+    b.added = new SheetRules(i);
+    idx.sheets.push(new IndexedSheet(sheets[i], b.sheet(sheets[i]), b.added));
   }
   b.finish();
   idx.builder = b;
@@ -614,15 +707,16 @@ function extendIndex(idx: RuleIndex, rs: RootStyles, env: MediaEnvironment, styl
     const r = indexed[i];
     const rules = r.sheet[$rules];
     if (r.applied && rules.length > r.rules) {
-      b.sheetIndex = i;
+      b.added = r.added;
       b.extend(r.sheet, r.rules);
     }
     r.version = r.sheet[$version];
     r.rules = rules.length;
   }
   for (let i = indexed.length; i < sheets.length; i++) {
-    b.sheetIndex = i;
-    indexed.push(new IndexedSheet(sheets[i], b.extend(sheets[i], 0)));
+    // Removed sheets leave gaps.
+    b.added = new SheetRules(i === 0 ? 0 : indexed[i - 1].added.sheetIndex + 1);
+    indexed.push(new IndexedSheet(sheets[i], b.extend(sheets[i], 0), b.added));
   }
   idx.styleVersion = styleVersion;
   return true;
