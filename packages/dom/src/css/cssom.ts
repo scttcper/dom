@@ -385,10 +385,10 @@ export class CSSStyleSheet extends StyleSheet {
   /** Null for a <style> element's sheet until something reads its rules. */
   #rules: CSSRule[] | null = [];
   /**
-   * How many child nodes of its <style> the rules come from, or -2 when their text ended inside a
+   * How many child nodes of its <style> the rules come from, or null when their text ended inside a
    * rule or comment, which text appended to it would continue.
    */
-  #parsedChildren = 0;
+  #parsedChildren: number | null = null;
   declare [$list]: CSSRuleList | null;
   /** Document whose style version this sheet bumps (owner node's document, or the constructor document). */
   declare [$doc]: Document | null;
@@ -453,7 +453,7 @@ export class CSSStyleSheet extends StyleSheet {
   #readOwner(): CSSRule[] {
     const owner = this[$ownerNode]![$impl];
     const rules: CSSRule[] = (this.#rules = []);
-    this.#parsedChildren = this._parseInto(childTextContent(owner), rules) ? owner.childCount : -2;
+    this.#parsedChildren = this.#parseInto(childTextContent(owner), rules) ? owner.childCount : null;
     return rules;
   }
 
@@ -480,11 +480,13 @@ export class CSSStyleSheet extends StyleSheet {
     if (
       changed === null ||
       changed !== last ||
+      this.#parsedChildren === null ||
       childCount !== this.#parsedChildren + 1 ||
       (changed.type !== TEXT_NODE && changed.type !== CDATA_SECTION_NODE) ||
-      !this._appendChunk(changed.data)
+      !this.#appendChunk(changed.data)
     )
       return false;
+    this[$title] = owner.getAttribute("title");
     this.#parsedChildren++;
     return true;
   }
@@ -494,7 +496,7 @@ export class CSSStyleSheet extends StyleSheet {
    * sheet (_ownerChanged, e.g. Emotion dev mode): incrementally parses and indexes only the new
    * rules without reparsing earlier text.
    */
-  _appendChunk(chunk: string): boolean {
+  #appendChunk(chunk: string): boolean {
     if (chunk === "") return true;
     const { rules: raws, cleanEnd } = parseStylesheetClean(chunk);
     if (!cleanEnd) return false;
@@ -535,7 +537,7 @@ export class CSSStyleSheet extends StyleSheet {
   }
 
   /** Adds the rules of `text` to `rules`. False when the text ended inside a rule or comment. */
-  _parseInto(text: string, rules: CSSRule[]): boolean {
+  #parseInto(text: string, rules: CSSRule[]): boolean {
     if (text === "") return true;
     const { rules: raws, cleanEnd } = parseStylesheetClean(text);
     const batch = selectorBatch(raws.length);
@@ -566,7 +568,7 @@ export class CSSStyleSheet extends StyleSheet {
     const rules: CSSRule[] = (this.#rules = []);
     this[$namespaces] = null;
     this[$defaultNamespace] = undefined;
-    this._parseInto(text, rules);
+    this.#parseInto(text, rules);
     this[$list]?._setRules(this[$rules]);
     this._changed();
   }

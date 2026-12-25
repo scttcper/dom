@@ -3,7 +3,7 @@
  *
  * Emotion's development mode appends one text node per rule to a `<style>`. HTMLStyleElement
  * (src/html/resources.ts) then hands the new node's text to the existing sheet instead of
- * rebuilding it (CSSStyleSheet._appendChunk), as long as nothing has seen the sheet and the node is
+ * rebuilding it (CSSStyleSheet.#appendChunk), as long as nothing has seen the sheet and the node is
  * appended last. After any other change the sheet is parsed from the element's children when
  * something first reads its rules (the `[$rules]` getter of CSSStyleSheet). However the text got
  * there, the style block's sheet is defined by the element's child text content alone, so each
