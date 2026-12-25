@@ -153,6 +153,8 @@ function childrenSource(node: NodeImpl): NodeImpl {
 let htmlOut = "";
 let optSerializable = false;
 let optRoots: readonly unknown[] | null = null;
+/** Children are left out once htmlOut is longer than this (outerHTMLExceeds). */
+let htmlLimit = Infinity;
 
 /** https://html.spec.whatwg.org/#html-fragment-serialisation-algorithm — appends to htmlOut. */
 function htmlChildren(node: NodeImpl): void {
@@ -161,7 +163,7 @@ function htmlChildren(node: NodeImpl): void {
     if (optSerializable || optRoots !== null) htmlShadowRoot(node);
     node = childrenSource(node);
   }
-  for (let c = node.first; c !== null; c = c.next) {
+  for (let c = node.first; c !== null && htmlOut.length <= htmlLimit; c = c.next) {
     switch (c.type) {
       case ELEMENT_NODE:
         htmlElement(c);
@@ -266,6 +268,16 @@ export function serializeChildren(node: NodeImpl): string {
 export function serializeNode(node: NodeImpl): string {
   if (node.doc[$isHTML]) return runHtml(node, false, null, true);
   return serializeXML(node, true);
+}
+
+/** `serializeNode(node).length > limit`, without serializing much more than `limit` characters of HTML. */
+export function outerHTMLExceeds(node: NodeImpl, limit: number): boolean {
+  htmlLimit = limit;
+  try {
+    return serializeNode(node).length > limit;
+  } finally {
+    htmlLimit = Infinity;
+  }
 }
 
 export interface GetHTMLOptions {
