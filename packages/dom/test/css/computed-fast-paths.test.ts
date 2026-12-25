@@ -32,6 +32,17 @@ import {
   isDisplayNone,
   pointerEvents,
 } from "@ctrl/dom/internal";
+import {
+  HOT_ALL,
+  HOT_DIRECTION,
+  HOT_DISPLAY_NONE,
+  HOT_OVERFLOW,
+  HOT_OPACITY,
+  HOT_POINTER_EVENTS,
+  HOT_VISIBILITY,
+} from "../../src/css/cssom.ts";
+import { flatBlockEnd } from "../../src/css/parser.ts";
+import { $blockText } from "../../src/keys.ts";
 import { allPropertyNames } from "../../src/css/properties.ts";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -632,4 +643,183 @@ describe("answers without a style record equal the full cascade's — https://dr
     if (display === "none") expect(isDisplayNone(video[$impl])).toBe(true);
     else expect(computedDisplay(video[$impl])).toBe("flex");
   });
+});
+
+describe("all: unset reads as no rule for the inherited and undeclared — https://drafts.csswg.org/css-cascade-5/#all-shorthand", () => {
+  const HIDDEN = "visibility: hidden; pointer-events: none; opacity: 0";
+
+  // [visibility, pointer-events, opacity, display] of #t.
+  test.each([
+    ["on its own", "p { all: unset }", '<p id="t">', ["visible", "auto", "1", "inline"]],
+    [
+      "below an ancestor that hides",
+      `div { ${HIDDEN} } p { all: unset }`,
+      '<div><p id="t">',
+      ["hidden", "none", "1", "inline"],
+    ],
+    [
+      "over a rule that hides",
+      `p { ${HIDDEN}; display: none } #t { all: unset }`,
+      '<p id="t">',
+      ["visible", "auto", "1", "inline"],
+    ],
+    [
+      "under a rule that hides",
+      `#t { ${HIDDEN}; display: none } p { all: unset }`,
+      '<p id="t">',
+      ["hidden", "none", "0", "none"],
+    ],
+    [
+      "before a declaration in its block",
+      `p { all: unset; ${HIDDEN}; display: none }`,
+      '<p id="t">',
+      ["hidden", "none", "0", "none"],
+    ],
+    [
+      "after a declaration in its block",
+      `p { ${HIDDEN}; display: none; all: unset }`,
+      '<p id="t">',
+      ["visible", "auto", "1", "inline"],
+    ],
+    [
+      "after an !important declaration in its block",
+      "p { visibility: hidden !important; all: unset }",
+      '<p id="t">',
+      ["hidden", "auto", "1", "inline"],
+    ],
+    [
+      "followed by all: initial",
+      `div { ${HIDDEN} } p { all: unset; all: initial }`,
+      '<div><p id="t">',
+      ["visible", "auto", "1", "inline"],
+    ],
+    [
+      "!important over an inline style",
+      "p { all: unset !important }",
+      `<p id="t" style="${HIDDEN}; display: none">`,
+      ["visible", "auto", "1", "inline"],
+    ],
+    [
+      "under an inline style",
+      "p { all: unset }",
+      `<p id="t" style="${HIDDEN}; display: none">`,
+      ["hidden", "none", "0", "none"],
+    ],
+    [
+      "in a lower layer",
+      `@layer x { p { ${HIDDEN} } } p { all: unset }`,
+      '<p id="t">',
+      ["visible", "auto", "1", "inline"],
+    ],
+    [
+      "!important in a layer",
+      `@layer x { p { all: unset !important } } p { ${HIDDEN} !important }`,
+      '<p id="t">',
+      ["visible", "auto", "1", "inline"],
+    ],
+    ["over the UA's [hidden]", "p { all: unset }", '<p id="t" hidden>', ["visible", "auto", "1", "inline"]],
+    ["over a closed dialog", "dialog { all: unset }", '<dialog id="t">', ["visible", "auto", "1", "inline"]],
+    ["over a collapsed row", "tr { all: unset }", '<table><tr id="t" hidden>', ["visible", "auto", "1", "inline"]],
+    [
+      "on a hidden input",
+      "input { all: unset !important }",
+      '<input id="t" type="hidden">',
+      ["visible", "auto", "1", "none"],
+    ],
+    [
+      "next to all: initial",
+      `div { ${HIDDEN} } p { all: initial }`,
+      '<div><p id="t">',
+      ["visible", "auto", "1", "inline"],
+    ],
+    [
+      "next to all: inherit",
+      `div { ${HIDDEN}; display: none } p { all: inherit }`,
+      '<div><p id="t">',
+      ["hidden", "none", "0", "none"],
+    ],
+    [
+      "next to all: revert",
+      `div { ${HIDDEN} } p { all: revert }`,
+      '<div><p id="t" hidden>',
+      ["hidden", "none", "1", "none"],
+    ],
+  ])("%s", (_name, css, html, expected) => {
+    const { document }: any = createWindow();
+    document.head.innerHTML = `<style>${css}</style>`;
+    document.body.innerHTML = html;
+    const el = document.getElementById("t")[$impl];
+    const values = [computedVisibility(el), pointerEvents(el), computedValue(el, "opacity"), computedDisplay(el)];
+    expect(values).toEqual(expected);
+    expect(isDisplayNone(el)).toBe(expected[3] === "none");
+  });
+
+  test("no style record is built to see that nothing hides the element", () => {
+    const { document }: any = createWindow();
+    document.head.innerHTML = "<style>button { all: unset; color: red }</style>";
+    document.body.innerHTML = "<button>b</button>";
+    const button = document.querySelector("button")[$impl];
+    expect([computedVisibility(button), pointerEvents(button), isDisplayNone(button)]).toEqual([
+      "visible",
+      "auto",
+      false,
+    ]);
+    expect(computedValue(button, "opacity")).toBe("1");
+    expect(button.cache?.style ?? null).toBeNull();
+  });
+
+  /** What a block may declare as read from its text, and from its declarations once parsed. */
+  const sheet: any = new (createWindow() as any).CSSStyleSheet();
+  const masks = (block: string): { text: number; parsed: number } => {
+    sheet.replaceSync(`.t{${block}}`);
+    const [rule] = sheet.cssRules;
+    expect(rule[$blockText]).toBe(block);
+    const text = rule._hotPropMask();
+    void rule.style;
+    return { text, parsed: rule._hotPropMask() };
+  };
+  const HIDING = HOT_VISIBILITY | HOT_POINTER_EVENTS | HOT_OPACITY | HOT_DISPLAY_NONE;
+
+  test.each([
+    ["all:unset", 0],
+    [" ALL : Unset ; color:red", 0],
+    ["color:red;all:unset!important", 0],
+    ["all:unset;display:flex", 0],
+    ["all:unset;visibility:hidden", HOT_VISIBILITY],
+    ["opacity:0;all:unset;display:none", HOT_OPACITY | HOT_DISPLAY_NONE],
+    ["all:unset;all:initial", HIDING],
+    ["all:revert", HIDING],
+    ["all:revert-layer;all:unset", HIDING],
+    ["all:var(--x)", HIDING],
+    ["all:unset x", HIDING],
+    ["all:unset-x", HIDING],
+    ["all:unset!var(--x)", HIDING],
+    ["content:';all:unset;';all:inherit", HIDING],
+  ])("the text `%s` may hide an element: %i", (block, expected) => {
+    expect(masks(block).text & HIDING).toBe(expected);
+  });
+
+  test("unset counts for every other property: it overrides [dir] or an inline overflow", () => {
+    expect(masks("all:unset").text).toBe(HOT_ALL & ~HIDING);
+    expect(masks("direction:unset;overflow-x:unset!important").parsed).toBe(HOT_DIRECTION | HOT_OVERFLOW);
+  });
+
+  test.each([1, 2, 3])(
+    "the text never misses what the parsed block declares, in 20,000 random blocks, seed %i",
+    (seed) => {
+      const PIECES =
+        ";|;|;|;|:|:| |\n|!|!important|\"|'|(|)|x|--x|all|ALL|unset|UNSET|initial|revert|var(--x)|all:unset|all:unset;|;all:unset;|all:initial;|;all: unset !important;|visibility:hidden;|visibility:unset;|display:none;|display:unset;|opacity:0;|color:red;|content:".split(
+          "|",
+        );
+      let state = seed;
+      const pick = (n: number) => ((state = (Math.imul(state, 1103515245) + 12345) >>> 0) >>> 16) % n;
+      const blocks = Array.from({ length: 20000 }, () =>
+        Array.from({ length: 2 + pick(10) }, () => PIECES[pick(PIECES.length)]).join(""),
+      ).filter((block) => flatBlockEnd(`${block}}`, 0) === block.length);
+      const read = blocks.map((block) => ({ block, ...masks(block) }));
+      expect(read.filter(({ text, parsed }) => (text & parsed) !== parsed)).toEqual([]);
+      // Many of them are blocks the text alone clears of hiding anything although `all` is in them.
+      expect(read.filter(({ text, parsed }) => parsed !== 0 && (text & HIDING) === 0).length).toBeGreaterThan(300);
+    },
+  );
 });

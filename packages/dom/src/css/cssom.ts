@@ -898,11 +898,21 @@ function displayValueMayBeNone(raw: string): boolean {
     case "list-item":
     case "flow-root":
     case "initial":
+    case "unset":
       return false;
     default:
       return true;
   }
 }
+
+/**
+ * `unset` leaves these as they are with no rule: inherited, or opacity's 1. The hidden table parts the UA sheet
+ * collapses take the full cascade anyway.
+ */
+const HOT_UNSET = HOT_VISIBILITY | HOT_POINTER_EVENTS | HOT_OPACITY;
+
+/** `all: unset` where HOT_PROP_RE found `all`. */
+const ALL_UNSET_RE = /[;\s{/]?all\s*:\s*unset\s*(?:!\s*important\s*)?(?:;|$)/iy;
 
 export function blockHotPropMask(block: DeclBlock): number {
   let mask = 0;
@@ -914,7 +924,10 @@ export function blockHotPropMask(block: DeclBlock): number {
     if (name === "display") {
       mask |= HOT_DISPLAY;
       if (displayValueMayBeNone(values[i])) mask |= HOT_DISPLAY_NONE;
-    } else mask |= HOT_PROPERTIES.get(name) ?? 0;
+    } else {
+      const bit = HOT_PROPERTIES.get(name) ?? 0;
+      mask |= values[i] === "unset" ? bit & ~HOT_UNSET : bit;
+    }
   }
   return mask;
 }
@@ -926,7 +939,12 @@ function rawHotPropMask(text: string): number {
   let m: RegExpExecArray | null;
   while ((m = HOT_PROP_RE.exec(text)) !== null) {
     const prop = m[1].toLowerCase();
-    if (prop === "all") return HOT_ALL;
+    if (prop === "all") {
+      ALL_UNSET_RE.lastIndex = m.index;
+      if (!ALL_UNSET_RE.test(text)) return HOT_ALL;
+      mask |= HOT_ALL & ~(HOT_UNSET | HOT_DISPLAY_NONE);
+      continue;
+    }
     if (prop === "display") {
       mask |= HOT_DISPLAY;
       if ((mask & HOT_DISPLAY_NONE) === 0) {
