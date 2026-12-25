@@ -70,7 +70,7 @@ spec, `wai-aria-1.2` is `aria`), and links without a fragment are ignored. Secti
 | [CSS: css-anchor-position](#css-css-anchor-position) | 3 | 1 | 0 | 2 |
 | [CSS: css-flexbox](#css-css-flexbox) | 3 | 3 | 0 | 0 |
 | [CSS: css-images](#css-css-images) | 3 | 2 | 0 | 1 |
-| [CSS: css-scoping](#css-css-scoping) | 3 | 0 | 1 | 2 |
+| [CSS: css-scoping](#css-css-scoping) | 3 | 1 | 0 | 2 |
 | [CSS: css-transforms](#css-css-transforms) | 3 | 1 | 0 | 2 |
 | [URL Standard](#url-standard) | 3 | 0 | 0 | 3 |
 | [Compatibility Standard](#compatibility-standard) | 2 | 2 | 0 | 0 |
@@ -104,7 +104,7 @@ spec, `wai-aria-1.2` is `aria`), and links without a fragment are ignored. Secti
 | [W3C: webappsec-secure-contexts](#w3c-webappsec-secure-contexts) | 1 | 1 | 0 | 0 |
 | [W3C: webdriver](#w3c-webdriver) | 1 | 0 | 0 | 1 |
 | [WebSockets Standard](#websockets-standard) | 1 | 0 | 0 | 1 |
-| **All** | 1822 | 1270 | 113 | 439 |
+| **All** | 1822 | 1271 | 112 | 439 |
 
 ## Web-platform-tests fixtures
 
@@ -1030,7 +1030,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [concept-live-range](https://dom.spec.whatwg.org/#concept-live-range) | `dom/traversal/live.ts` | `dom/nodes/mutation-shortcuts.test.ts`, `dom/traversal/live-per-document.test.ts`, `dom/traversal/range-mutations-fuzz.test.ts`, `dom/traversal/range.test.ts` +3 |
 | [concept-mo-callback](https://dom.spec.whatwg.org/#concept-mo-callback) | `dom/observers/MutationObserver.ts` | `dom/observers/mutation-records.test.ts` |
 | [concept-mo-queue](https://dom.spec.whatwg.org/#concept-mo-queue) | `dom/observers/MutationObserver.ts` | `dom/observers/mutation-records.test.ts` |
-| [concept-node-adopt](https://dom.spec.whatwg.org/#concept-node-adopt) | `dom/html/HTMLElement.ts`, `dom/html/custom-elements.ts`, `dom/nodes/tree.ts` | `dom/aria/internal.test.ts`, `dom/css/stylesheet-updates.test.ts`, `dom/nodes/element-node-misc.test.ts`, `dom/nodes/per-document-gates.test.ts` +2; WPT: `dom/nodes/node-realm-adoption-after-frame-removal.html`, `dom/nodes/node-realm-mixed-across-adoption.html` +2 |
+| [concept-node-adopt](https://dom.spec.whatwg.org/#concept-node-adopt) | `dom/html/HTMLElement.ts`, `dom/html/custom-elements.ts`, `dom/nodes/tree.ts` | `dom/aria/internal.test.ts`, `dom/css/shared-adopted-index.test.ts`, `dom/css/stylesheet-updates.test.ts`, `dom/nodes/element-node-misc.test.ts` +3; WPT: `dom/nodes/node-realm-adoption-after-frame-removal.html`, `dom/nodes/node-realm-mixed-across-adoption.html` +2 |
 | [concept-node-adopt-ext](https://dom.spec.whatwg.org/#concept-node-adopt-ext) | `dom/nodes/Element.ts`, `dom/nodes/constants.ts` | `dom/nodes/interfaces-and-hooks.test.ts` |
 | [concept-node-append](https://dom.spec.whatwg.org/#concept-node-append) | `dom/nodes/tree.ts` | `dom/nodes/mutation-methods.test.ts` |
 | [concept-node-children-changed-ext](https://dom.spec.whatwg.org/#concept-node-children-changed-ext) | `dom/nodes/Element.ts` | `dom/nodes/interfaces-and-hooks.test.ts` |
@@ -1303,7 +1303,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [dom-cssstylesheet-removerule](https://drafts.csswg.org/cssom/#dom-cssstylesheet-removerule) | `dom/css/cssom.ts` | `dom/css/cssom-stylesheet.test.ts` |
 | [dom-cssstylesheet-replace](https://drafts.csswg.org/cssom/#dom-cssstylesheet-replace) | `dom/css/cssom.ts` | WPT: `css/cssom/CSSStyleSheet-constructable-replace-cssRules.html`, `css/cssom/CSSStyleSheet-replace-detach-old-rules.html` +1 |
 | [dom-cssstylesheet-replacesync](https://drafts.csswg.org/cssom/#dom-cssstylesheet-replacesync) | `dom/css/cssom.ts` | WPT: `css/cssom/CSSStyleSheet-replace-detach-old-rules.html`, `css/cssom/CSSStyleSheet-replace-parse-errors.html` |
-| [dom-documentorshadowroot-adoptedstylesheets](https://drafts.csswg.org/cssom/#dom-documentorshadowroot-adoptedstylesheets) | `dom/css/stylesheets.ts` | `dom/css/cascade.test.ts`, `dom/css/cssom-stylesheet.test.ts`, `compat/leaks/dom.test.ts` |
+| [dom-documentorshadowroot-adoptedstylesheets](https://drafts.csswg.org/cssom/#dom-documentorshadowroot-adoptedstylesheets) | `dom/css/stylesheets.ts` | `dom/css/cascade.test.ts`, `dom/css/cssom-stylesheet.test.ts`, `dom/css/shared-adopted-index.test.ts`, `compat/leaks/dom.test.ts` |
 | [dom-documentorshadowroot-stylesheets](https://drafts.csswg.org/cssom/#dom-documentorshadowroot-stylesheets) | `dom/css/stylesheets.ts` | `dom/css/cascade.test.ts`, `dom/css/cssom-stylesheet.test.ts` |
 | [dom-medialist-appendmedium](https://drafts.csswg.org/cssom/#dom-medialist-appendmedium) | `dom/css/cssom.ts` | WPT: `css/cssom/medialist-appendmedium-parse-single-and-dedup.html` |
 | [dom-medialist-deletemedium](https://drafts.csswg.org/cssom/#dom-medialist-deletemedium) | `dom/css/cssom.ts` | WPT: `css/cssom/medialist-deletemedium-parse-and-remove-all.html` |
@@ -1346,7 +1346,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [the-cssrulelist-interface](https://drafts.csswg.org/cssom/#the-cssrulelist-interface) | `dom/css/cssom.ts` | **untested** |
 | [the-cssstyledeclaration-interface](https://drafts.csswg.org/cssom/#the-cssstyledeclaration-interface) | `dom/css/CSSStyleDeclaration.ts` | `dom/css/cssom-declaration.test.ts`, `dom/css/declaration.test.ts`, `dom/css/wpt-cssom.test.ts`, `dom/css/wpt.test.ts`; WPT: `css/cssom/CSSStyleDeclaration-indexed-properties.html`, `css/cssom/computed-style-001.html` +3 |
 | [the-cssstylerule-interface](https://drafts.csswg.org/cssom/#the-cssstylerule-interface) | `dom/css/cssom.ts` | `dom/css/declaration.test.ts`; WPT: `css/cssom/CSSStyleRule.html`, `css/cssom/style-set-property.html` |
-| [the-cssstylesheet-interface](https://drafts.csswg.org/cssom/#the-cssstylesheet-interface) | `dom/css/cssom.ts` | `dom/css/cascade.test.ts`, `dom/css/cssom-stylesheet.test.ts`, `dom/css/wpt-cssom.test.ts`, `dom/css/wpt.test.ts`; WPT: `css/cssom/StyleSheet-properties.html`, `css/cssom/shadow-dom-style-sheet.html` +1 |
+| [the-cssstylesheet-interface](https://drafts.csswg.org/cssom/#the-cssstylesheet-interface) | `dom/css/cssom.ts` | `dom/css/cascade.test.ts`, `dom/css/cssom-stylesheet.test.ts`, `dom/css/shared-adopted-index.test.ts`, `dom/css/wpt-cssom.test.ts` +1; WPT: `css/cssom/StyleSheet-properties.html`, `css/cssom/shadow-dom-style-sheet.html` +1 |
 | [the-elementcssinlinestyle-mixin](https://drafts.csswg.org/cssom/#the-elementcssinlinestyle-mixin) | `dom/css/CSSStyleDeclaration.ts` | `dom/css/declaration.test.ts`, `dom/css/lazy-style-attribute.test.ts`; WPT: `css/cssom/style-backgroundcolor-table-row.html`, `css/cssom/style-backgroundimage-lineargradient.html` +6 |
 | [the-medialist-interface](https://drafts.csswg.org/cssom/#the-medialist-interface) | `dom/css/cssom.ts` | WPT: `css/cssom/MediaList-parsing.html`, `css/cssom/MediaList.html` +2 |
 | [the-stylesheet-interface](https://drafts.csswg.org/cssom/#the-stylesheet-interface) | `dom/css/cssom.ts` | `dom/css/cssom-stylesheet.test.ts`; WPT: `css/cssom/StyleSheet-properties.html` |
@@ -2285,13 +2285,13 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 
 ## CSS: css-scoping
 
-<https://drafts.csswg.org/css-scoping/> — 3 sections implemented, 0 tested, 1 by WPT only, 2 untested.
+<https://drafts.csswg.org/css-scoping/> — 3 sections implemented, 1 tested, 0 by WPT only, 2 untested.
 
 | Section | Implemented in | Tests |
 | --- | --- | --- |
 | [featureless](https://drafts.csswg.org/css-scoping/#featureless) | `dom/selectors/compile.ts` | **untested** |
 | [flat-tree](https://drafts.csswg.org/css-scoping/#flat-tree) | `dom/html/top-layer.ts` | **untested** |
-| [host-selector](https://drafts.csswg.org/css-scoping/#host-selector) | `dom/selectors/compile.ts` | WPT: `css/cssom/getComputedStyle-shadow-host.html` |
+| [host-selector](https://drafts.csswg.org/css-scoping/#host-selector) | `dom/selectors/compile.ts` | `dom/css/shared-adopted-index.test.ts`; WPT: `css/cssom/getComputedStyle-shadow-host.html` |
 
 ## CSS: css-transforms
 

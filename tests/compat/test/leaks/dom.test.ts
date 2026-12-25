@@ -1183,6 +1183,76 @@ describe("adoptedStyleSheets — https://drafts.csswg.org/cssom/#dom-documentors
     },
   );
 
+  /** Mounts a host adopting `sheets`, whose span they color, and reads its style. */
+  function mountStyled(w: Window, sheets: CSSStyleSheet[], expected: string): Element {
+    const host = w.document.body!.appendChild(w.document.createElement("div"));
+    const root = host.attachShadow({ mode: "open" }) as StyleScope;
+    root.adoptedStyleSheets = sheets;
+    const span = root.appendChild(w.document.createElement("span"));
+    expect(w.getComputedStyle(span).color).toBe(expected);
+    return host;
+  }
+
+  test("a component's sheet is collectable after its last root, though a sheet it was adopted with lives on", async () => {
+    const w = createWindow();
+    const win = w as unknown as { CSSStyleSheet: typeof CSSStyleSheet };
+    const tracker = new Tracker();
+    const reset = new win.CSSStyleSheet();
+    reset.replaceSync("span { color: red }");
+    (() => {
+      const component = tracker.track("component sheet", new win.CSSStyleSheet());
+      component.replaceSync("span[data-x] { color: blue }");
+      tracker.track("component rule", component.cssRules[0]);
+      for (const sheets of [
+        [reset, component],
+        [component, reset],
+      ]) {
+        const hosts = [mountStyled(w, sheets, "red"), mountStyled(w, sheets, "red")];
+        for (const host of hosts) tracker.track("host", host).remove();
+      }
+    })();
+    expect(await tracker.alive()).toEqual({});
+    mountStyled(w, [reset], "red");
+    w.close();
+  });
+
+  test("a rule deleted from a shared sheet is collectable before another style read, also after a root was collected", async () => {
+    const w = createWindow();
+    const win = w as unknown as { CSSStyleSheet: typeof CSSStyleSheet };
+    const shared = new win.CSSStyleSheet();
+    shared.replaceSync("span { color: red }");
+    const hosts = [mountStyled(w, [shared], "red"), mountStyled(w, [shared], "red")];
+    const removed = new Tracker();
+    (() => mountStyled(w, [shared], "red"))().remove();
+    (() => removed.track("host", mountStyled(w, [shared], "red")).remove())();
+    expect(await removed.alive()).toEqual({});
+    const tracker = new Tracker();
+    tracker.track("deleted rule", shared.cssRules[0]);
+    shared.deleteRule(0);
+    expect(await tracker.alive()).toEqual({});
+    expect(hosts.map((host) => w.getComputedStyle(host.shadowRoot!.firstChild as Element).color)).toEqual([
+      "rgb(0, 0, 0)",
+      "rgb(0, 0, 0)",
+    ]);
+    w.close();
+  });
+
+  test("a closed window whose shadow roots shared their sheets is collectable", async () => {
+    const tracker = new Tracker();
+    (() => {
+      const w = tracker.track("window", createWindow());
+      tracker.track("document", w.document);
+      const shared = tracker.track(
+        "sheet",
+        new (w as unknown as { CSSStyleSheet: typeof CSSStyleSheet }).CSSStyleSheet(),
+      );
+      shared.replaceSync("span { color: red } span[data-x] { color: blue }");
+      for (let i = 0; i < 3; i++) tracker.track("host", mountStyled(w, [shared], "red"));
+      w.close();
+    })();
+    expect(await tracker.alive()).toEqual({});
+  });
+
   test("the document's index of styled shadow roots stays bounded as they come and go", async () => {
     const w = createWindow({ html: HTML });
     const d = w.document;
