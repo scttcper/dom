@@ -1207,6 +1207,7 @@ function complexFn(cx: CComplex, k: number): Matcher {
     return (el) => comp(el) && relatesToAnchor(rel, el);
   }
   const leftIdx = k + 1;
+  if (cx.combs[k] === C_DESCENDANT && cx.combs[leftIdx] === C_DESCENDANT) return descendantRunFn(cx, k, comp);
   const left = complexFn(cx, leftIdx);
   switch (cx.combs[k]) {
     case C_DESCENDANT:
@@ -1240,6 +1241,30 @@ function complexFn(cx: CComplex, k: number): Matcher {
       };
   }
   return NEVER;
+}
+
+/**
+ * `a b c d` in one walk up from `d`: `c` and `b` take the nearest ancestor that matches. A higher one
+ * has fewer ancestors left to search, so retrying it cannot help. Only the last compound of the run
+ * tries every ancestor, because `>`, `+` or `~` may follow it.
+ */
+function descendantRunFn(cx: CComplex, k: number, comp: Matcher): Matcher {
+  const nearest: Matcher[] = [];
+  let end = k + 1;
+  while (end < cx.last && cx.combs[end] === C_DESCENDANT) nearest.push(compoundFn(cx.comps[end++]));
+  const left = complexFn(cx, end);
+  const count = nearest.length;
+  return (el) => {
+    if (!comp(el)) return false;
+    let found = 0;
+    for (let p = el.parent; p !== null; p = p.parent) {
+      if (p.type !== ELEMENT_NODE) return found === count && hostStep(cx, end, p);
+      if (found < count) {
+        if (nearest[found](p)) found++;
+      } else if (left(p)) return true;
+    }
+    return false;
+  };
 }
 
 /** Crossing from a shadow tree's top level to its featureless host (`:host > div`). */
