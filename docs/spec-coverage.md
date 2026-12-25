@@ -22,7 +22,7 @@ spec, `wai-aria-1.2` is `aria`), and links without a fragment are ignored. Secti
 
 | Spec | Implemented | Tested | WPT only | Untested |
 | --- | --: | --: | --: | --: |
-| [HTML Standard](#html-standard) | 806 | 627 | 52 | 127 |
+| [HTML Standard](#html-standard) | 807 | 628 | 52 | 127 |
 | [DOM Standard](#dom-standard) | 274 | 248 | 20 | 6 |
 | [CSS: cssom](#css-cssom) | 81 | 51 | 18 | 12 |
 | [CSS: geometry](#css-geometry) | 61 | 54 | 3 | 4 |
@@ -104,7 +104,7 @@ spec, `wai-aria-1.2` is `aria`), and links without a fragment are ignored. Secti
 | [W3C: webappsec-secure-contexts](#w3c-webappsec-secure-contexts) | 1 | 1 | 0 | 0 |
 | [W3C: webdriver](#w3c-webdriver) | 1 | 0 | 0 | 1 |
 | [WebSockets Standard](#websockets-standard) | 1 | 0 | 0 | 1 |
-| **All** | 1822 | 1270 | 113 | 439 |
+| **All** | 1823 | 1271 | 113 | 439 |
 
 ## Web-platform-tests fixtures
 
@@ -173,7 +173,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 
 ## HTML Standard
 
-<https://html.spec.whatwg.org/> — 806 sections implemented, 627 tested, 52 by WPT only, 127 untested.
+<https://html.spec.whatwg.org/> — 807 sections implemented, 628 tested, 52 by WPT only, 127 untested.
 
 | Section | Implemented in | Tests |
 | --- | --- | --- |
@@ -700,6 +700,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [markup-declaration-open-state](https://html.spec.whatwg.org/#markup-declaration-open-state) | `dom/parser/tokenizer.ts`, `dom/parser/treebuilder.ts` | **untested** |
 | [matches-about:blank](https://html.spec.whatwg.org/#matches-about:blank) | `dom/window/origin.ts` | `compat/html/elements.test.ts` |
 | [merge-with-the-next-text-node](https://html.spec.whatwg.org/#merge-with-the-next-text-node) | `dom/html/HTMLElement.ts` | `dom/html/global-attributes-focus.test.ts` |
+| [message-channels](https://html.spec.whatwg.org/#message-channels) | `dom/window/clock.ts` | `dom/register/register.test.ts`, `dom/window/clock.test.ts`, `dom/window/window-apis.test.ts` |
 | [multipart-form-data](https://html.spec.whatwg.org/#multipart-form-data) | `dom/window/xhr.ts` | **untested** |
 | [named-character-reference-state](https://html.spec.whatwg.org/#named-character-reference-state) | `dom/parser/entities.ts`, `dom/parser/tokenizer.ts` | **untested** |
 | [named-character-references](https://html.spec.whatwg.org/#named-character-references) | `dom/parser/entities-data.ts`, `dom/parser/generate-entities.ts` | `dom/parser/html5lib-tokenizer.test.ts` |

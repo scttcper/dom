@@ -161,6 +161,30 @@ describe("node:test — https://nodejs.org/api/test.html", () => {
 
 const bun = spawnSync("bun", ["--version"], { encoding: "utf8" });
 
+describe("React's scheduler on MessageChannel (no setImmediate) — https://html.spec.whatwg.org/#message-channels", () => {
+  test.each([
+    ["0", 0, 5],
+    ["1", 300, 900],
+  ])(
+    "CTRL_DOM_TIME_SKIP=%s: a time-sliced transition and its effects end before a timer set with it, and only idle time is skipped",
+    (skip, least, most) => {
+      const { status, output } = run(
+        process.execPath,
+        ["--import", "@ctrl/dom/register", "node/react-message-channel.ts"],
+        fixtures,
+        { CTRL_DOM_TIME_SKIP: skip },
+      );
+      expect(status, output).toBe(0);
+      const { log, posts, skipped } = JSON.parse(output) as { log: string[]; posts: number; skipped: number };
+      expect(log).toEqual(["effect: 0 rows", "clicked", "effect: 20 rows", "timer", "found saved"]);
+      // One per slice of the transition at least.
+      expect(posts).toBeGreaterThan(10);
+      expect(Math.round(skipped)).toBeGreaterThanOrEqual(least);
+      expect(skipped).toBeLessThan(most);
+    },
+  );
+});
+
 describe.skipIf(bun.status !== 0)("bun test — https://bun.com/docs/cli/test", () => {
   test("bunfig.toml preload: render, user-event and jest-dom matchers via bun's expect.extend; auto cleanup", () => {
     const { status, output } = run("bun", ["test", "./signup.test.tsx", "./second.test.ts"], `${fixtures}bun`);

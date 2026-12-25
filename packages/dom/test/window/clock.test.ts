@@ -25,11 +25,12 @@
  */
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import { inspect } from "node:util";
 import {
-  MessageChannel as NodeMessageChannel,
+  MessageChannel as WorkerThreadsMessageChannel,
   receiveMessageOnPort,
   Worker,
-  type MessagePort,
+  MessagePort,
 } from "node:worker_threads";
 import { afterEach, describe, expect, onTestFinished, test, vi } from "vitest";
 import { VirtualClock, installClock, virtualDate, type InstalledClock } from "@ctrl/dom/internal";
@@ -45,6 +46,7 @@ import {
   YIELD_TIMER,
   type YieldEnd,
 } from "../../src/window/clock.ts";
+import { makeProgram, runProgram } from "./message-program.ts";
 
 type G = {
   setTimeout: (
@@ -1708,23 +1710,9 @@ describe("loopTurn: a macrotask boundary without an event-loop turn when the loo
 });
 
 describe("message channels while skipping — https://html.spec.whatwg.org/#message-channels", () => {
-  type ChannelGlobal = G & { MessageChannel: typeof NodeMessageChannel };
   const opened: MessagePort[] = [];
 
-  function setupChannels(skip = true): ChannelGlobal {
-    const global = { Date, performance } as unknown as ChannelGlobal & Record<PropertyKey, unknown>;
-    // As on Node's global: writable, configurable, not enumerable.
-    Object.defineProperty(global, "MessageChannel", {
-      value: NodeMessageChannel,
-      writable: true,
-      enumerable: false,
-      configurable: true,
-    });
-    installed = installClock(new VirtualClock({ skip }), global);
-    return global;
-  }
-
-  function open(Channel: typeof NodeMessageChannel) {
+  function open(Channel = WorkerThreadsMessageChannel) {
     const channel = new Channel();
     opened.push(channel.port1, channel.port2);
     return channel;
@@ -1768,8 +1756,8 @@ describe("message channels while skipping — https://html.spec.whatwg.org/#mess
         ),
     ],
   ])("an open port with an idle %s listener does not stop skipping, before and after a message", async (_, listen) => {
-    const g = setupChannels();
-    const { port1, port2 } = open(g.MessageChannel);
+    const g = setup(true);
+    const { port1, port2 } = open();
     const heard = vi.fn();
     listen(port1, heard);
     expect(port1.hasRef()).toBe(true);
@@ -1783,10 +1771,10 @@ describe("message channels while skipping — https://html.spec.whatwg.org/#mess
   });
 
   test("many forgotten channels do not stop skipping either", async () => {
-    const g = setupChannels();
+    const g = setup(true);
     const heard = vi.fn();
     for (let i = 0; i < 200; i++) {
-      const { port1, port2 } = open(g.MessageChannel);
+      const { port1, port2 } = open();
       port1.on("message", heard);
       port2.postMessage(i);
     }
@@ -1796,7 +1784,7 @@ describe("message channels while skipping — https://html.spec.whatwg.org/#mess
     expect(performance.now() - start).toBeLessThan(5_000);
   });
 
-  describe.each<[string, (g: ChannelGlobal, f: () => void) => void]>([
+  describe.each<[string, (g: G, f: () => void) => void]>([
     ["synchronously", (_, f) => f()],
     ["from an immediate", (_, f) => void setImmediate(f)],
     ["from a timer of the clock", (g, f) => void g.setTimeout(f, 5)],
@@ -1804,15 +1792,15 @@ describe("message channels while skipping — https://html.spec.whatwg.org/#mess
     [
       "from a message handler (poll phase)",
       (g, f) => {
-        const { port1, port2 } = open(g.MessageChannel);
+        const { port1, port2 } = open();
         port1.once("message", f);
         port2.postMessage(null);
       },
     ],
   ])("a message posted %s", (_, run) => {
     test("arrives before a timer set with it fires", async () => {
-      const g = setupChannels();
-      const { port1, port2 } = open(g.MessageChannel);
+      const g = setup(true);
+      const { port1, port2 } = open();
       const order: unknown[] = [];
       port1.on("message", (value) => order.push(value));
       await new Promise<void>((resolve) => {
@@ -1828,8 +1816,8 @@ describe("message channels while skipping — https://html.spec.whatwg.org/#mess
     });
 
     test("starts a ping-pong that ends before a timer set with it fires", async () => {
-      const g = setupChannels();
-      const { port1, port2 } = open(g.MessageChannel);
+      const g = setup(true);
+      const { port1, port2 } = open();
       const order: unknown[] = [];
       const serves = Array.from({ length: 30 }, (__, i) => i);
       const serve = () => {
@@ -1854,8 +1842,8 @@ describe("message channels while skipping — https://html.spec.whatwg.org/#mess
   });
 
   test("loopTurn and yieldZeroDelay (user-event's waits) let a message in flight arrive first", async () => {
-    const g = setupChannels();
-    const { port1, port2 } = open(g.MessageChannel);
+    const g = setup(true);
+    const { port1, port2 } = open();
     const order: unknown[] = [];
     port1.on("message", (value) => order.push(value));
     await sleep(g, 10);
@@ -1869,9 +1857,38 @@ describe("message channels while skipping — https://html.spec.whatwg.org/#mess
     expect(order).toEqual(["first", "loopTurn", "second", "yieldZeroDelay"]);
   });
 
+  test.each(Array.from({ length: 10 }, (_, i) => i + 1))(
+    "yieldZeroDelay after a post from a message handler, %i messages into a ping-pong: that message arrives first",
+    // A machine that stalls for the wait's millisecond ends it before the message, as a 0 ms timer.
+    { retry: 5 },
+    async (hops) => {
+      const g = setup(true);
+      const { port1, port2 } = open();
+      const order: string[] = [];
+      const { promise, resolve } = Promise.withResolvers<void>();
+      const handlers: Array<(port: MessagePort) => void> = [
+        ...Array.from({ length: hops }, () => (port: MessagePort) => port.postMessage(null)),
+        (port) => {
+          port.postMessage(null);
+          yieldZeroDelay(() => {
+            order.push("yield");
+            resolve();
+          });
+        },
+        () => order.push("last message"),
+      ];
+      port1.on("message", () => handlers.shift()!(port1));
+      port2.on("message", () => handlers.shift()!(port2));
+      await sleep(g, 10); // the clock has seen both listen
+      port2.postMessage(null);
+      await promise;
+      expect(order).toEqual(["last message", "yield"]);
+    },
+  );
+
   test("a message posted long before its port has a listener arrives within the first wait after it gets one", async () => {
-    const g = setupChannels();
-    const { port1, port2 } = open(g.MessageChannel);
+    const g = setup(true);
+    const { port1, port2 } = open();
     port2.postMessage("early");
     await settle();
     await sleep(g, 10);
@@ -1881,12 +1898,12 @@ describe("message channels while skipping — https://html.spec.whatwg.org/#mess
     expect(heard).toHaveBeenCalledWith("early");
   });
 
-  test("busy(): null for an idle channel of the global's; I/O for ports made through node:worker_threads or before the clock, with one of the global's open too", async () => {
+  test("busy(): null for an idle channel; I/O for one made before the clock was installed, with an idle one open too", async () => {
     await settle();
-    const before = open(NodeMessageChannel);
-    const g = setupChannels();
+    const before = open();
+    setup(true);
     const { clock } = installed!;
-    const local = open(g.MessageChannel);
+    const local = open();
     local.port1.on("message", () => {});
     expect(clock.busy()).toBe("immediate"); // it may have had messages waiting
     await settle();
@@ -1895,22 +1912,17 @@ describe("message channels while skipping — https://html.spec.whatwg.org/#mess
     expect(clock.busy()).toBe("io");
     before.port1.unref();
     expect(clock.busy()).toBe(null);
-    const foreign = open(NodeMessageChannel);
-    foreign.port1.on("message", () => {});
-    expect(clock.busy()).toBe("io");
-    foreign.port1.unref();
-    expect(clock.busy()).toBe(null);
   });
 
   test.each([
     ["as its channel is made", async () => {}],
     ["after its channel was idle", settle],
   ])("a port transferred to a worker %s: the answer comes before a later timer", async (_, wait) => {
-    const g = setupChannels();
+    const g = setup(true);
     const worker = await answeringWorker();
-    const idle = open(g.MessageChannel);
+    const idle = open();
     idle.port1.on("message", () => {});
-    const { port1, port2 } = open(g.MessageChannel);
+    const { port1, port2 } = open();
     const order: unknown[] = [];
     port1.on("message", (value) => order.push(value));
     await wait();
@@ -1932,9 +1944,9 @@ describe("message channels while skipping — https://html.spec.whatwg.org/#mess
   }
 
   test("a port transferred to a worker by a timer of the clock that comes due between the driver's two idle turns: the answer comes before a timer set earlier", async () => {
-    const g = setupChannels();
+    const g = setup(true);
     const worker = await answeringWorker();
-    const { port1, port2 } = open(g.MessageChannel);
+    const { port1, port2 } = open();
     const order: unknown[] = [];
     port1.on("message", (value) => order.push(value));
     await settle();
@@ -1947,9 +1959,9 @@ describe("message channels while skipping — https://html.spec.whatwg.org/#mess
   });
 
   test("a port transferred to a worker by a timer of Node's between the driver's two idle turns: the answer comes before a timer set with it", async () => {
-    const g = setupChannels();
+    const g = setup(true);
     const worker = await answeringWorker();
-    const { port1, port2 } = open(g.MessageChannel);
+    const { port1, port2 } = open();
     const order: unknown[] = [];
     port1.on("message", (value) => order.push(value));
     await settle();
@@ -1967,9 +1979,9 @@ describe("message channels while skipping — https://html.spec.whatwg.org/#mess
   });
 
   test("a port transferred within the thread is a new port: both ends count as I/O while they listen", async () => {
-    const g = setupChannels();
+    setup(true);
     const { clock } = installed!;
-    const { port1, port2 } = open(g.MessageChannel);
+    const { port1, port2 } = open();
     port1.on("message", () => {});
     const moved = structuredClone(port2, { transfer: [port2 as never] });
     opened.push(moved);
@@ -1978,8 +1990,8 @@ describe("message channels while skipping — https://html.spec.whatwg.org/#mess
   });
 
   test("messages with a transfer list, receiveMessageOnPort and DataCloneError work as on Node's ports", () => {
-    const g = setupChannels();
-    const { port1, port2 } = open(g.MessageChannel);
+    setup(true);
+    const { port1, port2 } = open();
     const buffer = new ArrayBuffer(8);
     port2.postMessage({ buffer }, [buffer]);
     expect(buffer.byteLength).toBe(0);
@@ -1988,10 +2000,10 @@ describe("message channels while skipping — https://html.spec.whatwg.org/#mess
   });
 
   test("closed channels are let go", async () => {
-    const g = setupChannels();
+    setup(true);
     const { clock } = installed!;
     for (let i = 0; i < 300; i++) {
-      new g.MessageChannel().port1.close();
+      new MessageChannel().port1.close();
       await realTurn();
     }
     expect((clock as unknown as { channels: unknown[] }).channels.length).toBeLessThanOrEqual(64);
@@ -2001,36 +2013,159 @@ describe("message channels while skipping — https://html.spec.whatwg.org/#mess
     expect((clock as unknown as { channels: unknown[] }).channels).toEqual([]);
   });
 
-  test("the constructor and its ports look like Node's", () => {
-    const g = setupChannels();
-    const Channel = g.MessageChannel;
-    const channel = open(Channel);
-    const native = open(NodeMessageChannel);
-    expect(channel).toBeInstanceOf(Channel);
-    expect(channel).toBeInstanceOf(NodeMessageChannel);
-    expect(native).toBeInstanceOf(Channel);
-    expect(Object.getPrototypeOf(channel.port1)).toBe(Object.getPrototypeOf(native.port1));
-    expect(Object.keys(channel)).toEqual(Object.keys(native));
-    expect(Object.keys(channel.port1)).toEqual(Object.keys(native.port1));
-    expect([Channel.name, Channel.length]).toEqual(["MessageChannel", 0]);
-    expect(String(Channel)).toContain("[native code]");
-    expect([channel.port1.postMessage.name, channel.port1.postMessage.length]).toEqual([
-      native.port1.postMessage.name,
-      native.port1.postMessage.length,
-    ]);
-    expect(() => (Channel as unknown as () => void)()).toThrow(TypeError);
-    class Sub extends Channel {}
-    expect(open(Sub)).toBeInstanceOf(Sub);
-    expect(Object.keys(g)).not.toContain("MessageChannel");
+  test("a port closed by a timer that comes due between the driver's two idle turns: the other end's close event comes before a timer set earlier", async () => {
+    const g = setup(true);
+    const { port1, port2 } = open();
+    const order: unknown[] = [];
+    port1.on("message", () => {});
+    port1.on("close", () => order.push("close"));
+    await settle();
+    await sleep(g, 10);
+    stallAfterIdleLook(installed!.clock, 8, () => {});
+    g.setTimeout(() => port2.close(), 4);
+    await sleep(g, 1_500);
+    order.push("timer");
+    expect(order).toEqual(["close", "timer"]);
   });
 
-  test("uninstall restores the global's MessageChannel; a clock in real time leaves it alone, and a global without one stays without", () => {
-    const g = setupChannels();
-    expect(g.MessageChannel).not.toBe(NodeMessageChannel);
-    installed!.uninstall();
-    expect(g.MessageChannel).toBe(NodeMessageChannel);
-    expect(setupChannels(false).MessageChannel).toBe(NodeMessageChannel);
-    installed!.uninstall();
-    expect("MessageChannel" in setup(true)).toBe(false);
+  test("a port transferred to a worker and user-event's waits right after it: no time passes that the worker did not have", async () => {
+    const g = setup(true);
+    const worker = await answeringWorker();
+    const { port1, port2 } = open();
+    const order: unknown[] = [];
+    port1.on("message", (value) => order.push(value));
+    await settle();
+    await sleep(g, 10);
+    const { skipped } = installed!.clock;
+    worker.postMessage({ port: port2 }, [port2]);
+    for (let i = 0; i < 20; i++) await new Promise<YieldEnd>((resolve) => yieldZeroDelay(resolve));
+    // Skipping lets all 20 ms pass; waiting for real, only the fraction a host timer fires early.
+    expect(installed!.clock.skipped - skipped).toBeLessThan(15);
+    await sleep(g, 1_500);
+    order.push("timer");
+    expect(order).toEqual(["answer", "timer"]);
+  });
+
+  test("a port handed to a new worker (transferList) counts as I/O: the answer comes before a later timer", async () => {
+    const g = setup(true);
+    const { port1, port2 } = open();
+    const order: unknown[] = [];
+    port1.on("message", (value) => order.push(value));
+    await settle();
+    const worker = new Worker(`require("node:worker_threads").workerData.postMessage("answer")`, {
+      eval: true,
+      workerData: port2,
+      transferList: [port2],
+    });
+    onTestFinished(async () => void (await worker.terminate()));
+    worker.unref();
+    await sleep(g, 3_000);
+    order.push("timer");
+    expect(order).toEqual(["answer", "timer"]);
+  });
+
+  test("a transferred stream's chunks, which Node passes over a channel, arrive before a later timer", async () => {
+    const g = setup(true);
+    const source = new ReadableStream({
+      start(controller) {
+        for (let i = 0; i < 10; i++) controller.enqueue(i);
+        controller.close();
+      },
+    });
+    const { port1, port2 } = open();
+    const order: unknown[] = [];
+    port1.on("message", async (stream: ReadableStream) => {
+      for await (const chunk of stream) order.push(chunk);
+    });
+    port2.postMessage(source, [source as never]);
+    await sleep(g, 1_500);
+    order.push("timer");
+    expect(order).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, "timer"]);
+  });
+
+  // The outcome comes from a model of the event loop (message-program.ts), which Node's own timers
+  // in real time agree with.
+  test.each(Array.from({ length: 12 }, (_, i) => i * 50))(
+    "random programs of posts, late listeners, nested channels and timers run what Node runs between two timers, 50 seeds from %i",
+    async (first) => {
+      const g = setup(true);
+      for (let seed = first; seed < first + 50; seed++) {
+        const program = makeProgram(seed, 60);
+        const ran = await runProgram(program, { setTimeout: g.setTimeout, unit: 1_000, loopTurn, yieldZeroDelay });
+        expect(ran, `seed ${seed}`).toEqual(program.expected);
+      }
+    },
+  );
+
+  describe("what the hooks leave of Node's MessageChannel and MessagePort", () => {
+    /** Everything a page or a library can tell about the constructors and an instance. */
+    function look() {
+      const channel = open();
+      return {
+        constructors: [globalThis.MessageChannel, globalThis.MessagePort],
+        descriptors: ["MessageChannel", "MessagePort"].map((name) => Object.getOwnPropertyDescriptor(globalThis, name)),
+        functions: [MessageChannel, channel.port1.postMessage, channel.port1.close].map((f) => [f.name, f.length]),
+        prototypes: [channel, channel.port1].map((o) => Object.getPrototypeOf(o)),
+        portMembers: Object.entries(Object.getOwnPropertyDescriptors(MessagePort.prototype)).map(
+          ([name, { writable, enumerable, configurable }]) => ({ name, writable, enumerable, configurable }),
+        ),
+        ownKeys: [channel, channel.port1].map((o) => Reflect.ownKeys(o)),
+        port1: { ...Object.getOwnPropertyDescriptor(channel, "port1"), value: null },
+        forIn: Object.keys(channel),
+        inspected: inspect(channel, { showHidden: true }),
+      };
+    }
+
+    test("the same constructors, descriptors, keys and inspect() output as before; the prototypes are put back", () => {
+      const members = () => [MessageChannel, MessagePort].map((c) => Object.getOwnPropertyDescriptors(c.prototype));
+      const before = look();
+      const membersBefore = members();
+      setup(true);
+      expect(MessageChannel).toBe(WorkerThreadsMessageChannel);
+      expect(look()).toEqual(before);
+      expect(MessagePort.prototype.postMessage).not.toBe(membersBefore[1]!.postMessage!.value);
+      installed!.uninstall();
+      expect(members()).toEqual(membersBefore);
+      expect(MessagePort.prototype.postMessage).toBe(membersBefore[1]!.postMessage!.value);
+    });
+
+    test("subclasses, structuredClone transfers and calls without new behave as Node's", () => {
+      setup(true);
+      class Sub extends WorkerThreadsMessageChannel {
+        extra = 1;
+      }
+      const sub = open(Sub);
+      expect(sub).toBeInstanceOf(Sub);
+      expect(sub).toBeInstanceOf(MessageChannel);
+      expect(Object.keys(sub)).toEqual(["port1", "port2", "extra"]);
+      const moved = structuredClone(sub.port2, { transfer: [sub.port2 as never] });
+      opened.push(moved);
+      expect(moved).toBeInstanceOf(MessagePort);
+      moved.postMessage("through");
+      expect(receiveMessageOnPort(sub.port1)).toEqual({ message: "through" });
+      expect(() => (MessageChannel as unknown as () => void)()).toThrow(TypeError);
+    });
+
+    test("a clock in real time leaves them alone; dispose() without uninstall (VM pools) puts them back; a second clock takes over from the first", async () => {
+      const { postMessage } = MessagePort.prototype;
+      setup(false);
+      expect(MessagePort.prototype.postMessage).toBe(postMessage);
+      setup(true);
+      installed!.clock.dispose();
+      expect(MessagePort.prototype.postMessage).toBe(postMessage);
+      setup(true);
+      const first = installed!;
+      setup(true);
+      first.uninstall();
+      expect(MessagePort.prototype.postMessage).not.toBe(postMessage);
+      const { port1 } = open();
+      port1.on("message", () => {});
+      await settle();
+      installed!.clock.busy();
+      await settle();
+      expect(installed!.clock.busy()).toBe(null);
+      installed!.uninstall();
+      expect(MessagePort.prototype.postMessage).toBe(postMessage);
+    });
   });
 });
