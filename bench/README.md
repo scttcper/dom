@@ -186,7 +186,7 @@ Three things React does in development shape our code:
 Still worse than linear, or linear where an index could help:
 
 - Removing the first child repeatedly after `childNodes` has been read. `children` is fine.
-- Checking every radio in one very large group.
+- Checking every radio in one very large group, or reading the validity of each while none is checked.
 - Adding thousands of listeners of one type to one target, because each add scans for duplicates.
 - Unmatched `.a ~ .b` and descendant selectors, which rescan siblings or ancestors per candidate, as
   browsers do.
