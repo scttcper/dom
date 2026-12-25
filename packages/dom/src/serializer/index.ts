@@ -155,16 +155,16 @@ let optSerializable = false;
 let optRoots: readonly unknown[] | null = null;
 
 /** https://html.spec.whatwg.org/#html-fragment-serialisation-algorithm — appends to htmlOut. */
-function htmlChildren(node: NodeImpl): void {
+function htmlChildren(node: NodeImpl, limit = Infinity): void {
   if (node.type === ELEMENT_NODE) {
     if (isVoidTag(node.tag)) return;
     if (optSerializable || optRoots !== null) htmlShadowRoot(node);
     node = childrenSource(node);
   }
-  for (let c = node.first; c !== null; c = c.next) {
+  for (let c = node.first; c !== null && htmlOut.length <= limit; c = c.next) {
     switch (c.type) {
       case ELEMENT_NODE:
-        htmlElement(c);
+        htmlElement(c, limit);
         break;
       case TEXT_NODE:
       case CDATA_SECTION_NODE:
@@ -183,7 +183,7 @@ function htmlChildren(node: NodeImpl): void {
   }
 }
 
-function htmlElement(el: NodeImpl): void {
+function htmlElement(el: NodeImpl, limit: number): void {
   const ns = el.ns;
   const tagName =
     ns === HTML_NS || ns === SVG_NS || ns === MATHML_NS || el.prefix === null ? el.name : el.prefix + ":" + el.name;
@@ -209,7 +209,7 @@ function htmlElement(el: NodeImpl): void {
   }
   htmlOut += s + ">";
   if (isVoidTag(el.tag)) return;
-  htmlChildren(el);
+  htmlChildren(el, limit);
   htmlOut += "</" + tagName + ">";
 }
 
@@ -229,7 +229,13 @@ function htmlShadowRoot(host: NodeImpl): void {
   htmlOut += "</template>";
 }
 
-function runHtml(node: NodeImpl, serializable: boolean, roots: readonly unknown[] | null, outer: boolean): string {
+function runHtml(
+  node: NodeImpl,
+  serializable: boolean,
+  roots: readonly unknown[] | null,
+  outer: boolean,
+  limit = Infinity,
+): string {
   const prevOut = htmlOut;
   const prevSer = optSerializable;
   const prevRoots = optRoots;
@@ -238,7 +244,7 @@ function runHtml(node: NodeImpl, serializable: boolean, roots: readonly unknown[
   optRoots = roots;
   try {
     // outerHTML: a fictional parent with the element `node` as its only child.
-    if (outer) htmlElement(node);
+    if (outer) htmlElement(node, limit);
     else htmlChildren(node);
     return htmlOut;
   } finally {
@@ -266,6 +272,12 @@ export function serializeChildren(node: NodeImpl): string {
 export function serializeNode(node: NodeImpl): string {
   if (node.doc[$isHTML]) return runHtml(node, false, null, true);
   return serializeXML(node, true);
+}
+
+/** `serializeNode(node).length > limit`, without serializing much more than `limit` characters of HTML. */
+export function outerHTMLExceeds(node: NodeImpl, limit: number): boolean {
+  const markup = node.doc[$isHTML] ? runHtml(node, false, null, true, limit) : serializeXML(node, true);
+  return markup.length > limit;
 }
 
 export interface GetHTMLOptions {
