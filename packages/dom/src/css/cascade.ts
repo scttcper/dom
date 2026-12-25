@@ -701,11 +701,13 @@ function extendIndex(idx: RuleIndex, rs: RootStyles, env: MediaEnvironment, styl
   if (b === null || !sameEnvironment(b.env, env)) return false;
   const sheets = treeSheets(rs);
   const indexed = idx.sheets;
+  if (sheets.length < indexed.length) return false;
   for (let i = 0; i < indexed.length; i++) {
-    if (sheets[i] !== indexed[i].sheet && !insertSheets(indexed, b, sheets, i)) return false;
     const r = indexed[i];
+    const sheet = r.sheet;
+    if (sheets[i] !== sheet) return insertSheets(indexed, b, sheets, i) && extendIndex(idx, rs, env, styleVersion);
     // Any change but an appended rule (disabled, media, edits) bumps $rebuildVersion (_changed).
-    if (r.sheet[$rebuildVersion] > r.version) return false;
+    if (sheet[$rebuildVersion] > r.version) return false;
   }
   for (let i = indexed.length; i < sheets.length; i++) {
     const rules = sheets[i][$rules];
