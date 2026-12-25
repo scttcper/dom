@@ -387,11 +387,6 @@ function getMultiElementValue(elements: DOMNode[]): unknown {
   }
 }
 
-function getFormValue(elements: DOMNode[] | undefined): unknown {
-  if (elements === undefined) return undefined; // a control without a name attribute
-  return elements.length === 1 ? getSingleElementValue(elements[0]) : getMultiElementValue(elements);
-}
-
 // Strips the `[]` suffix off a form value name
 function getPureName(name: string): string {
   return name.endsWith("[]") ? name.slice(0, -2) : name;
@@ -409,10 +404,21 @@ function getAllFormValues(container: DOMNode): Record<string, unknown> {
     if (group === undefined) named.set(name, [element]);
     else group.push(element);
   }
+  // Each group is reduced to its value once, not once per member. Still assign per element: of
+  // `a` and `a[]`, which share a key, the last element in the form wins.
+  let groupValues: Map<string, unknown> | undefined;
   const values: Record<string, unknown> = {};
   for (const element of Array.from(container.elements as ArrayLike<DOMNode>)) {
     const name = element.name;
-    values[getPureName(name)] = getFormValue(named.get(name));
+    const group = named.get(name);
+    const key = getPureName(name);
+    if (group === undefined || group.length === 1) {
+      values[key] = group === undefined ? undefined : getSingleElementValue(group[0]);
+      continue;
+    }
+    groupValues ??= new Map();
+    if (!groupValues.has(name)) groupValues.set(name, getMultiElementValue(group));
+    values[key] = groupValues.get(name);
   }
   return values;
 }

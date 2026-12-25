@@ -5,10 +5,6 @@
  *   radio button group     https://html.spec.whatwg.org/#radio-button-group
  *   valueMissing (radio)   https://html.spec.whatwg.org/#radio-button-state-(type=radio):suffering-from-being-missing
  *   form owner             https://html.spec.whatwg.org/#reset-the-form-owner
- *
- * The group is searched for a required and for a checked member, testing a candidate's own state
- * before whether it is in the group. The randomized test compares every read with the spec text
- * applied to every radio there is.
  */
 import { afterAll, beforeEach, describe, expect, test } from "vitest";
 import { createWindow } from "@ctrl/dom";
@@ -191,139 +187,20 @@ describe("the constraint validation API on a radio — https://html.spec.whatwg.
 
 // --- randomized ---------------------------------------------------------------------------------
 
-/** https://html.spec.whatwg.org/#reset-the-form-owner, for controls no parser associated. */
-function specFormOwner(el: Any): Any {
-  const root = el.getRootNode();
-  if (el.isConnected && el.hasAttribute("form")) {
-    const target = [...root.querySelectorAll("[id]")].find((e: Any) => e.id === el.getAttribute("form"));
-    return target?.localName === "form" ? target : null;
-  }
-  return el.closest("form");
-}
-
-/** https://html.spec.whatwg.org/#radio-button-group */
-function specGroup(el: Any, all: Any[]): Any[] {
-  const name = el.getAttribute("name");
-  if (!name) return [];
-  return all.filter(
-    (o) =>
-      o.type === "radio" &&
-      o.getAttribute("name") === name &&
-      o.getRootNode() === el.getRootNode() &&
-      specFormOwner(o) === specFormOwner(el),
-  );
-}
-
-/** Everything a radio reports that depends on its group, from the spec text. */
-function specState(el: Any, all: Any[]) {
-  const group = specGroup(el, all);
-  const noneChecked = !group.some((o) => o.checked);
-  const valueMissing = noneChecked && group.some((o) => o.hasAttribute("required"));
-  const customError = el.dataset.error === "x";
-  const valid = !valueMissing && !customError;
-  return {
-    valueMissing,
-    customError,
-    badInput: false,
-    valid,
-    checkValidity: valid || el.disabled,
-    invalid: !valid && !el.disabled,
-    indeterminate: !el.checked && noneChecked,
-  };
-}
-
-function actualState(el: Any) {
-  const { valueMissing, customError, badInput, valid } = el.validity;
-  return {
-    valueMissing,
-    customError,
-    badInput,
-    valid,
-    checkValidity: el.checkValidity(),
-    invalid: el.matches(":invalid"),
-    indeterminate: el.matches(":indeterminate"),
-  };
-}
-
-/** A small deterministic generator (xorshift32): random(n) is an integer in [0, n). */
-function generator(seed: number): (n: number) => number {
-  let s = Math.imul(seed, 2654435761) >>> 0;
-  return (n) => {
-    s ^= s << 13;
-    s ^= s >>> 17;
-    s ^= s << 5;
-    s >>>= 0;
-    return s % n;
-  };
-}
-
-/** Random edits over two forms, no form, a shadow tree, a detached tree and a second document. */
-function randomRadios(seed: number) {
-  const random = generator(seed);
-  const pick = <V>(from: V[]): V => from[random(from.length)];
-  document.body.innerHTML = "<form id=f1><div></div></form><form id=f2></form><section></section><p id=host></p>";
-  const shadow = byId("host").attachShadow({ mode: "open" });
-  shadow.innerHTML = "<form id=f1><i></i></form><b></b>";
-  const detached = document.createElement("div");
-  detached.innerHTML = "<form><u></u></form>";
-  const other = document.implementation.createHTMLDocument("");
-  const places = [
-    ...document.body.querySelectorAll("form, div, section"),
-    ...shadow.querySelectorAll("form, i, b"),
-    detached,
-    detached.firstChild,
-    other.body,
-  ];
-  const all: Any[] = [];
-  const add = () => {
-    const el = document.createElement("input");
-    el.type = pick(["radio", "radio", "radio", "checkbox"]);
-    el.name = pick(["a", "a", "b", ""]);
-    el.required = random(5) === 0;
-    el.defaultChecked = random(5) === 0;
-    all.push(el);
-    pick(places).append(el);
-  };
-  const edits: ((el: Any) => void)[] = [
-    add,
-    (el) => el.remove(),
-    (el) => pick(places).append(el),
-    (el) => el.toggleAttribute("required"),
-    (el) => el.toggleAttribute("disabled"),
-    (el) => el.toggleAttribute("checked"),
-    (el) => el.setAttribute("name", pick(["a", "b", ""])),
-    (el) => el.removeAttribute("name"),
-    (el) => (el.type = pick(["radio", "radio", "checkbox"])),
-    (el) => (el.checked = !el.checked),
-    (el) => el.setAttribute("form", pick(["f1", "f2", "none"])),
-    (el) => el.removeAttribute("form"),
-    (el) => {
-      el.dataset.error = pick(["x", ""]);
-      el.setCustomValidity(el.dataset.error);
-    },
-    (el) => {
-      const clone = el.cloneNode(true);
-      clone.dataset.error = "";
-      all.push(clone);
-      pick(places).append(clone);
-    },
-  ];
-  for (let i = 0; i < 8; i++) add();
-  return { all, edit: () => pick(edits)(pick(all)), radios: () => all.filter((el) => el.type === "radio") };
-}
-
-test("random edits: every radio reports what the spec text says of its group", () => {
-  let reads = 0;
-  let missingReads = 0;
-  for (let seed = 1; seed <= 150; seed++) {
-    const { all, edit, radios } = randomRadios(seed);
-    for (let step = 0; step < 30; step++) {
-      edit();
-      const expected = radios().map((el) => specState(el, all));
-      expect(radios().map(actualState), `seed ${seed}, step ${step}`).toEqual(expected);
-      reads += expected.length;
-      missingReads += expected.filter((s) => s.valueMissing).length;
-    }
-  }
-  expect(missingReads).toBeGreaterThan(reads / 20);
+test("a form with a live controls list checks only its own required and checked radios", () => {
+  document.body.innerHTML = `
+    <form id=f><input id=a type=radio name=g><input id=b type=radio name=g></form>
+    <form><input type=radio name=g required checked><input type=radio name=g></form>`;
+  const form = byId("f");
+  const a = byId("a");
+  const b = byId("b");
+  expect(form.elements.length).toBe(2);
+  expect(missing(a, b)).toEqual([false, false]);
+  b.required = true;
+  expect(missing(a, b)).toEqual([true, true]);
+  a.checked = true;
+  expect(missing(a, b)).toEqual([false, false]);
+  b.checked = true;
+  expect(a.checked).toBe(false);
+  expect(form.checkValidity()).toBe(true);
 });

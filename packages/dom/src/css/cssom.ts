@@ -2858,11 +2858,16 @@ function isLeadingRule(rule: CSSRule): boolean {
  * Whether a rule appended at the end of a sheet can be added to a rule index already built over
  * the sheet by indexing just the rule (cascade.ts extendIndex): anything but layers, @import and
  * @namespace, which change the order or meaning of the rules already indexed, also nested in
- * style rules, @media and @supports.
+ * style rules, @media, @supports and @container.
  */
 export function appendableRule(rule: CSSRule): boolean {
   if (rule instanceof CSSLayerBlockRule || isLeadingRule(rule)) return false;
-  if (rule instanceof CSSStyleRule || rule instanceof CSSMediaRule || rule instanceof CSSSupportsRule) {
+  if (
+    rule instanceof CSSStyleRule ||
+    rule instanceof CSSMediaRule ||
+    rule instanceof CSSSupportsRule ||
+    rule instanceof CSSContainerRule
+  ) {
     const children = rule[$rules];
     for (let i = 0; i < children.length; i++) if (!appendableRule(children[i])) return false;
   }

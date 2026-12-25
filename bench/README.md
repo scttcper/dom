@@ -189,7 +189,8 @@ Still worse than linear, or linear where an index could help:
 - Checking every radio in one very large group, or reading the validity of each while none is checked.
 - Adding thousands of listeners of one type to one target, because each add scans for duplicates.
 - Unmatched `.a ~ .b` and descendant selectors, which rescan siblings or ancestors per candidate, as
-  browsers do.
+  browsers do. `.a ~ .b ~ .c` and descendant combinators split by `>`, `+` or `~` (`.a .b > .c .d`)
+  multiply those scans, which browsers avoid.
 
 ## Already ruled out
 

@@ -20,7 +20,7 @@ import {
   ELEMENT_NODE,
   SVG_NS,
   TEXT_NODE,
-  serializeNode,
+  outerHTMLExceeds,
   syncStyleAttribute,
   type NodeImpl,
 } from "@ctrl/dom/internal";
@@ -322,13 +322,18 @@ function isNoiseAttribute(impl: NodeImpl, name: string): boolean {
 
 const COMPACT_MAX_TEXT = 200;
 
-function printChildren(impl: NodeImpl, config: PrintConfig, indentation: string, depth: number): string {
+/**
+ * `room` is how many more characters the caller keeps: children starting past it are left out.
+ * Everything before them is printed as in the whole tree, so the text is right up to the cut.
+ */
+function printChildren(impl: NodeImpl, config: PrintConfig, indentation: string, depth: number, room: number): string {
   if (config.compact && impl.ns === SVG_NS && impl.name === "svg") return "";
   let out = "";
-  for (let c = impl.first; c !== null; c = c.next) {
+  for (let c = impl.first; c !== null && out.length <= room; c = c.next) {
     if (!keepChild(c, config)) continue;
     if (config.compact && c.type === TEXT_NODE && c.data.trim() === "") continue;
-    out += config.spacingOuter + indentation + printNode(c, config, indentation, depth);
+    out += config.spacingOuter + indentation;
+    out += printNode(c, config, indentation, depth, room - out.length);
   }
   return out;
 }
@@ -355,7 +360,7 @@ function printElement(
   );
 }
 
-function printNode(impl: NodeImpl, config: PrintConfig, indentation: string, depth: number): string {
+function printNode(impl: NodeImpl, config: PrintConfig, indentation: string, depth: number, room: number): string {
   if (!pluginHandles(impl)) throw DELEGATE;
   if (impl.type === TEXT_NODE) {
     const data =
@@ -370,7 +375,9 @@ function printNode(impl: NodeImpl, config: PrintConfig, indentation: string, dep
 
   const childIndentation = indentation + config.indent;
   const printedProps = impl.type === DOCUMENT_FRAGMENT_NODE ? "" : printProps(impl, config, childIndentation);
-  return printElement(type, printedProps, printChildren(impl, config, childIndentation, depth), config, indentation);
+  const childRoom = room - type.length - printedProps.length;
+  const printedChildren = printChildren(impl, config, childIndentation, depth, childRoom);
+  return printElement(type, printedProps, printedChildren, config, indentation);
 }
 
 /**
@@ -474,10 +481,15 @@ function makePrintConfig(
   };
 }
 
+/**
+ * With a positive `maxLength` the caller keeps only that many characters, and printing may stop
+ * there. A filterNode is the caller's code, which may act on the nodes: it sees every one of them.
+ */
 function formatDOM(
   dom: any,
   filterNode: ((node: any) => boolean) | undefined,
   prettyFormatOptions: Record<string, any>,
+  maxLength: number,
   compact = false,
 ): string {
   const allOptions = { printFunctionName: false, highlight: false, ...prettyFormatOptions };
@@ -488,8 +500,9 @@ function formatDOM(
     return formatWithPrettyFormat(dom, effectiveFilter, allOptions, 'The "plugins" option of prettyDOM');
   }
   config.compact = compact;
+  const room = !filterNode && maxLength > 0 ? maxLength : Infinity;
   return (
-    printOrDelegate(dom, config, effectiveFilter) ??
+    printOrDelegate(dom, config, effectiveFilter, room) ??
     formatWithPrettyFormat(
       dom,
       effectiveFilter,
@@ -500,10 +513,15 @@ function formatDOM(
 }
 
 /** Print one of our nodes or another DOM's; null when only pretty-format itself can. */
-function printOrDelegate(dom: any, config: PrintConfig, filterNode: (node: any) => boolean): string | null {
+function printOrDelegate(
+  dom: any,
+  config: PrintConfig,
+  filterNode: (node: any) => boolean,
+  room: number,
+): string | null {
   const impl: NodeImpl | undefined = dom[$impl];
   try {
-    return impl !== undefined ? printNode(impl, config, "", 0) : printForeignNode(dom, config, filterNode, "", 0);
+    return impl !== undefined ? printNode(impl, config, "", 0, room) : printForeignNode(dom, config, filterNode, "", 0);
   } catch (e) {
     if (e === DELEGATE) return null;
     throw e;
@@ -531,7 +549,7 @@ export function formatWithFastPrinter(
   options: Record<string, any>,
 ): string | null {
   const config = makePrintConfig(options, filterNode ?? null);
-  return config && printOrDelegate(dom, config, filterNode ?? filterCommentsAndDefaultIgnoreTagsTags);
+  return config && printOrDelegate(dom, config, filterNode ?? filterCommentsAndDefaultIgnoreTagsTags, Infinity);
 }
 
 export { filterCommentsAndDefaultIgnoreTagsTags };
@@ -564,6 +582,9 @@ export function prettyDOM(dom?: any, maxLength?: any, options: Record<string, an
     throw new TypeError(`Expected an element or document but got ${domTypeName}`);
   }
 
+  // DEBUG_PRINT_LIMIT is a string.
+  const limit = Number(maxLength);
+
   // Ours: `format` ("pretty" | "aria" | "compact"), defaulting to CTRL_DOM_DEBUG (./agent-debug.ts).
   // Without either, `options` reaches the upstream path untouched.
   const format: DebugFormat | null = options.format ?? envDebugFormat();
@@ -586,23 +607,28 @@ export function prettyDOM(dom?: any, maxLength?: any, options: Record<string, an
       // No ANSI colors unless asked for: they cost an agent more tokens than the markup.
       const withoutColors: Record<string, any> = { highlight: false, ...options };
       const { filterNode, ...prettyFormatOptions } = withoutColors;
-      const debugContent = formatDOM(dom, filterNode, prettyFormatOptions, true);
-      return debugContent.length > maxLength ? `${debugContent.slice(0, maxLength)}...` : debugContent;
+      const debugContent = formatDOM(dom, filterNode, prettyFormatOptions, limit, true);
+      return debugContent.length > limit ? `${debugContent.slice(0, limit)}...` : debugContent;
     }
   }
 
   const { filterNode, ...prettyFormatOptions } = options;
 
-  const debugContent = formatDOM(dom, filterNode, prettyFormatOptions);
-  return maxLength !== undefined && outerHTMLLength(dom) > maxLength
-    ? `${debugContent.slice(0, maxLength)}...`
-    : debugContent;
+  if (filterNode) {
+    // It may change the nodes, and upstream measures them after printing.
+    const debugContent = formatDOM(dom, filterNode, prettyFormatOptions, Infinity);
+    return isLongerThan(dom, limit) ? `${debugContent.slice(0, limit)}...` : debugContent;
+  }
+  const isCut = isLongerThan(dom, limit);
+  const debugContent = formatDOM(dom, filterNode, prettyFormatOptions, isCut ? limit : Infinity);
+  return isCut ? `${debugContent.slice(0, limit)}...` : debugContent;
 }
 
-function outerHTMLLength(dom: any): number {
+/** Upstream cuts by the length of the markup, not of the printed text. */
+function isLongerThan(dom: any, limit: number): boolean {
   const impl: NodeImpl | undefined = dom[$impl];
-  if (impl !== undefined && impl.type === ELEMENT_NODE) return serializeNode(impl).length;
-  return dom.outerHTML.length;
+  if (impl !== undefined && impl.type === ELEMENT_NODE) return outerHTMLExceeds(impl, limit);
+  return dom.outerHTML.length > limit;
 }
 
 export const logDOM = (...args: [any?, any?, any?]): void => {

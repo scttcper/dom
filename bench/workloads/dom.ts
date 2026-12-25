@@ -1035,6 +1035,49 @@ export const domWorkloads: Workload[] = [
     },
   },
   {
+    // Lit, Stencil and FAST adopt one component's sheets in every instance.
+    id: "dom/shared-shadow-styles",
+    title: "First computed styles in 250 new shadow roots that adopt the same 160 rules",
+    kind: "dom",
+    iterations: 30,
+    warmup: 5,
+    setup({ document, window }) {
+      const sheet = new window.CSSStyleSheet();
+      sheet.replaceSync(
+        Array.from({ length: 160 }, (_, i) => `.part-${i} { color: rgb(${i}, 10, 20); padding: ${i % 8}px; }`).join(
+          "\n",
+        ),
+      );
+      const container = document.body.appendChild(document.createElement("main"));
+      let parts: any[] = [];
+      return {
+        beforeEach() {
+          container.replaceChildren();
+          parts = [];
+          for (let i = 0; i < 250; i++) {
+            const root = container.appendChild(document.createElement("div")).attachShadow({ mode: "open" });
+            root.adoptedStyleSheets = [sheet];
+            root.innerHTML = `<span class="part-${i % 160}"></span>`;
+            parts.push(root.firstChild);
+          }
+        },
+        run() {
+          let correct = 0;
+          for (let i = 0; i < parts.length; i++) {
+            if (window.getComputedStyle(parts[i]).color === `rgb(${i % 160}, 10, 20)`) correct++;
+          }
+          return correct;
+        },
+        verify(n) {
+          eq(n, 250, "styled parts");
+        },
+        close() {
+          container.remove();
+        },
+      };
+    },
+  },
+  {
     // getComputedStyle (and the accessibility tree's display/visibility checks) after a mutation:
     // every element's style is recomputed under rules scoped by ancestor classes.
     id: "dom/computed-style-mutation",

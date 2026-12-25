@@ -24,6 +24,7 @@ import { F_ATTR_HOOK, F_CONNECT_HOOK, F_CONNECTED, ELEMENT_NODE } from "../../no
 import { T } from "../../nodes/tags.ts";
 import { attr, setAttribute } from "../../nodes/attributes.ts";
 import { isInclusiveAncestor, nextElementInTree, treeRoot } from "../../nodes/traverse.ts";
+import { cachedSnapshot, controlsVersion } from "../../nodes/derived.ts";
 import { connectingRoot } from "../../nodes/tree.ts";
 import { fireEvent, installDefaults, reflectActionURL, stripNewlines } from "./common.ts";
 import {
@@ -1282,28 +1283,41 @@ function uncheck(radio: NodeImpl): boolean {
 }
 
 /**
- * Calls `visit` for each other member of el's radio button group that passes `test`, until it returns
- * true. `test` runs first, also on radios outside the group: most callers want the one member that is
- * checked, and whether a radio is in the group takes finding its form owner, a climb to the root.
+ * Stops at the first other group member passing `test` and, if supplied, `visit`.
+ * Test checkedness or requiredness before climbing the tree to find each candidate’s form owner.
  */
-function forEachInRadioGroup(
+function someInRadioGroup(
   el: NodeImpl,
   test: (radio: NodeImpl) => boolean,
-  visit: (member: NodeImpl) => boolean,
-): void {
+  visit?: (member: NodeImpl) => boolean,
+): boolean {
   const name = attr(el, "name");
-  if (name === null || name === "") return;
+  if (name === null || name === "") return false;
   const owner = formOwner(el);
   if ((el.flags & F_CONNECTED) !== 0) {
     const members = el.doc[$radios]?.get(name);
-    if (members === undefined) return;
+    if (members === undefined) return false;
+    // Many forms can reuse one name (a list of rating forms). When this form's list of controls
+    // is current and shorter than the name's, walk that instead. Never build it for this: every
+    // tree edit drops it. During an insertion it can predate the inserted nodes.
+    if (owner !== null && connectingRoot() === null) {
+      const controls = cachedSnapshot<NodeImpl>(el.doc, owner, controlsVersion(el.doc));
+      if (controls !== undefined && controls.length < members.size) {
+        for (let i = 0; i < controls.length; i++) {
+          const n = controls[i];
+          if (n === el || n.tag !== T.input || inputType(n) !== I_RADIO || attr(n, "name") !== name) continue;
+          if (test(n) && (visit === undefined || visit(n))) return true;
+        }
+        return false;
+      }
+    }
     // A form owner implies the same tree; without one, members must share el's tree.
     const root = owner === null ? treeRoot(el) : null;
     for (const n of members) {
       if (n === el || !test(n) || formOwner(n) !== owner || (root !== null && treeRoot(n) !== root)) continue;
-      if (visit(n)) return;
+      if (visit === undefined || visit(n)) return true;
     }
-    return;
+    return false;
   }
   // Members whose form owner is a form are where that form's owned elements can be.
   const root = owner === null ? treeRoot(el) : formOwnerScope(owner, true);
@@ -1315,21 +1329,15 @@ function forEachInRadioGroup(
     if (n === el || n.tag !== T.input) continue;
     if (attr(n, "name") !== name || inputType(n) !== I_RADIO) continue;
     if (!test(n) || formOwner(n) !== owner) continue;
-    if (visit(n)) return;
+    if (visit === undefined || visit(n)) return true;
   }
-}
-
-/** Whether another member of el's radio button group passes `test`. */
-function someInRadioGroup(el: NodeImpl, test: (radio: NodeImpl) => boolean): boolean {
-  let found = false;
-  forEachInRadioGroup(el, test, () => (found = true));
-  return found;
+  return false;
 }
 
 /** Set checkedness false on every other member of el's radio button group. */
 export function uncheckOtherRadios(el: NodeImpl): NodeImpl | null {
   let previous: NodeImpl | null = null;
-  forEachInRadioGroup(el, canUncheck, (other) => {
+  someInRadioGroup(el, canUncheck, (other) => {
     if (uncheck(other) && previous === null) previous = other;
     return false;
   });

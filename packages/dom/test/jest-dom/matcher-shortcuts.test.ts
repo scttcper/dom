@@ -12,6 +12,7 @@
  *   toHaveTextContent — https://github.com/testing-library/jest-dom/blob/v7.0.1/src/to-have-text-content.js
  *   toHaveAttribute — https://github.com/testing-library/jest-dom/blob/v7.0.1/src/to-have-attribute.js
  *   toBeChecked — https://github.com/testing-library/jest-dom/blob/v7.0.1/src/to-be-checked.js
+ *   toHaveFormValues — https://github.com/testing-library/jest-dom/blob/v7.0.1/src/to-have-form-values.js
  *   toBeVisible — https://github.com/testing-library/jest-dom/blob/v7.0.1/src/to-be-visible.js
  *   checkHtmlElement / checkNode — https://github.com/testing-library/jest-dom/blob/v7.0.1/src/utils.js
  * What the shortcuts stand in for:
@@ -24,7 +25,7 @@
  *
  * @vitest-environment ctrl-dom
  */
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import * as stock from "@testing-library/jest-dom/matchers";
 import * as ours from "../../src/jest-dom/matchers.ts";
 
@@ -259,5 +260,12 @@ describeCtrlDom("matcher shortcuts — https://github.com/testing-library/jest-d
     const { pass, message } = (lib.toBeChecked as any).call(context(false), el);
     el.checked = true;
     expect([pass, message()]).toEqual([false, expect.stringContaining("Received element is checked:")]);
+  });
+
+  test("toHaveFormValues reads a group of controls once, not once per member", () => {
+    const form = element(`<form>${'<input type="checkbox" name="ids" value="1" checked>'.repeat(4)}</form>`);
+    const checked = vi.spyOn(form.firstChild, "checked", "get");
+    expect(outcome(ours, "toHaveFormValues", false, [form, { ids: ["1", "1", "1", "1"] }]).result).toBe("pass");
+    expect(checked).toHaveBeenCalledTimes(1);
   });
 });
