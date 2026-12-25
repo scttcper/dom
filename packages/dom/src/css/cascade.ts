@@ -111,7 +111,7 @@ import {
   TK_RBRACKET,
 } from "./tokenizer.ts";
 import { inlineStyleCount } from "./inline-count.ts";
-import { type AdoptedList, DocCSS, docCSS, existingDocCSS, type RootStyles, rootStylesFor } from "./stylesheets.ts";
+import { DocCSS, docCSS, existingDocCSS, type RootStyles, rootStylesFor } from "./stylesheets.ts";
 import {
   $benign,
   $block,
@@ -294,7 +294,7 @@ export class RuleIndex {
   declare opacityBuckets: RuleBuckets | null;
   /** Matched Properties Cache (Blink MPC): shares immutable cascaded `decls`/`ua` maps across elements matching the same rules. */
   declare mpc: Map<number, MPCEntry> | null;
-  /** Used by every shadow root of the document with exactly these adopted sheets (indexIsCurrent). */
+  /** Reusable by shadow roots with exactly these adopted sheets (indexIsCurrent). */
   declare shared: boolean;
   constructor(styleVersion: number, quirks = false) {
     this.main = new RuleBuckets(quirks);
@@ -568,14 +568,11 @@ function indexTree(rs: RootStyles, doc: Document, styleVersion: number): RuleInd
   const css = docCSS(doc);
   const shadow = rs.root.type !== DOCUMENT_NODE;
   const sheets = treeSheets(rs);
-  let list: AdoptedList | null = null;
-  // An entry deleted from the adopted array is not in `sheets`.
-  if (shadow && rs.owners.length === 0 && rs.adopted.length === sheets.length) {
-    // Every instance of a web component adopts the same sheets. An index has nothing of the root
-    // it was built for: :host and the ancestors are matched against the element's own tree.
-    list = css.adoptedLists;
-    for (let i = 0; i < sheets.length; i++) list = list.followedBy(sheets[i]);
-    const idx = list.index?.deref();
+  // A component often adopts a common theme followed by its own sheet. Use the last sheet
+  // to find a candidate, then check every sheet in order. A sparse list needs its own index.
+  const last = shadow && rs.owners.length === 0 && rs.adopted.length === sheets.length ? sheets.at(-1) : undefined;
+  if (last !== undefined) {
+    const idx = css.adoptedIndexes?.get(last)?.deref();
     if (idx !== undefined && indexIsCurrent(idx, rs, doc, styleVersion)) return (rs.index = idx);
   }
   const idx = new RuleIndex(styleVersion, doc[$mode] === "quirks");
@@ -587,9 +584,9 @@ function indexTree(rs: RootStyles, doc: Document, styleVersion: number): RuleInd
   b.finish();
   idx.builder = b;
   rs.index = idx;
-  if (list !== null) {
+  if (last !== undefined) {
     idx.shared = true;
-    list.index = new WeakRef(idx);
+    (css.adoptedIndexes ??= new WeakMap()).set(last, new WeakRef(idx));
   }
   return idx;
 }

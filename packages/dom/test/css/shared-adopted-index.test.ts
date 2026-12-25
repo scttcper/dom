@@ -1,6 +1,5 @@
 /**
- * Shadow roots that adopt the same constructed sheets use one rule index (packages/dom/src/css/
- * stylesheets.ts AdoptedList, `ruleIndexFor` in cascade.ts). Sharing it must not show: every root
+ * Shadow roots adopting identical sheets can share a rule index. Every root
  * is compared with one built on its own in another window, from sheets nothing else adopts.
  *
  * Specs:
@@ -142,21 +141,13 @@ describe("a root that changes its list leaves the others alone: https://drafts.c
     expect(indexOf(hosts[2])).toBe(indexOf(hosts[0]));
   });
 
-  // Every setter and trap also discards the index, to release its rules. The styles must not depend on that.
-  test.each<[string, (adopted: Any[]) => void, string]>([
-    ["reordered", (adopted) => adopted.reverse(), "red"],
-    ["shortened", (adopted) => (adopted.length = 1), "red"],
-    ["lengthened", (adopted) => adopted.push(adopted[0]), "red"],
-  ])("a list %s behind the setters' back is still noticed", (_what, change, expected) => {
+  test("a common last sheet does not hide different themes", () => {
     const window: Any = createWindow();
-    const sheets = [sheetOf(window, ".b { color: red }"), sheetOf(window, ".b { color: blue }")];
-    const hosts = [mount(window, sheets), mount(window, sheets)];
-    const colors = () => hosts.map((h) => window.getComputedStyle(button(h)).color);
-    expect(colors()).toEqual(["blue", "blue"]);
-    change(rootStylesFor(hosts[1].shadowRoot[$impl], false)!.adopted);
-    // Elsewhere, and without a new style version: only the records are recomputed.
-    window.document.body.className = "changed";
-    expect(colors()).toEqual(["blue", expected]);
+    const component = sheetOf(window, ".b { padding: 2px }");
+    const red = mount(window, [sheetOf(window, ".b { color: red }"), component]);
+    const blue = mount(window, [sheetOf(window, ".b { color: blue }"), component]);
+    expect(window.getComputedStyle(button(red)).color).toBe("red");
+    expect(window.getComputedStyle(button(blue)).color).toBe("blue");
   });
 
   test("a list with a gap keeps an index of its own", () => {

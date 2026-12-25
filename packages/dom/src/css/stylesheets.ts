@@ -96,25 +96,6 @@ export class RootRefs {
   }
 }
 
-/** A list of adopted sheets, reached from the empty one by a step per sheet. Keeps neither sheets nor indexes alive. */
-export class AdoptedList {
-  declare longer: WeakMap<CSSStyleSheet, AdoptedList> | null;
-  /** The rule index of the shadow roots with exactly these sheets, which keep it alive. */
-  declare index: WeakRef<RuleIndex> | null;
-
-  constructor() {
-    this.longer = null;
-    this.index = null;
-  }
-
-  followedBy(sheet: CSSStyleSheet): AdoptedList {
-    const longer = (this.longer ??= new WeakMap());
-    let list = longer.get(sheet);
-    if (list === undefined) longer.set(sheet, (list = new AdoptedList()));
-    return list;
-  }
-}
-
 /** Document-wide CSS state, hung on `Document._css`. */
 export class DocCSS {
   declare doc: Document;
@@ -125,8 +106,8 @@ export class DocCSS {
    */
   declare shadows: RootRefs | null;
   shadowAttributeUses: ShadowAttributeUses | null = null;
-  /** The empty list, from which the shadow roots' adopted lists are found. */
-  readonly adoptedLists: AdoptedList = new AdoptedList();
+  /** One candidate per final sheet. The full list is checked before reuse. */
+  adoptedIndexes: WeakMap<CSSStyleSheet, WeakRef<RuleIndex>> | null = null;
   /** Custom property names registered via CSS.registerProperty() on this document. */
   registeredProperties: Set<string> | null = null;
   /** Viewport the rule index was last validated against. */
