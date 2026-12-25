@@ -1028,6 +1028,7 @@ describe("adoptedStyleSheets — https://drafts.csswg.org/cssom/#dom-documentors
       const sheet = tracker.track("sheet", style.sheet as CSSStyleSheet);
       tracker.track("rule", sheet.cssRules[0]);
       expect(w.getComputedStyle(target).display).toBe("grid");
+      expect(w.getComputedStyle(target).color).toBe("red");
       style.remove();
     })();
     expect(await tracker.alive()).toEqual({});

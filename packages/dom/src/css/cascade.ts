@@ -318,6 +318,8 @@ export class RuleIndex {
   declare builder: IndexBuilder | null;
   /** The tree's sheets in cascade order, as indexed. */
   declare sheets: IndexedSheet[];
+  /** How many sheets removeSheet took out since the last extendIndex. */
+  declare removals: number;
   /** Bitmask of hot properties (HOT_*) declared by any rule in `main`. */
   declare hotProps: number;
   /** Lazy bucketed subsets of `main` for hot visibility/layout properties (allocated only when declared). */
@@ -337,6 +339,7 @@ export class RuleIndex {
     this.styleVersion = styleVersion;
     this.builder = null;
     this.sheets = [];
+    this.removals = 0;
     this.hotProps = 0;
     this.displayBuckets = null;
     this.displayNoneBuckets = null;
@@ -358,8 +361,8 @@ export class RuleIndex {
     const { rules, hotProps, attributeNames, layers } = this.sheets[i].added;
     // Without the sheet its layers could rank differently. The document counts a shadow tree's names.
     if (layers || this.attributeNames instanceof ShadowAttributeNames) return false;
-    // Indexing the few rules that stay is cheaper.
-    if (rules.length * 2 > this.main.size + this.before.size + this.after.size) return false;
+    // Indexing the few rules that stay is cheaper, if any stay: many removals in a row are a test's cleanup.
+    if (rules.length * 2 > this.main.size + this.before.size + this.after.size || ++this.removals > 4) return false;
     this.sheets.splice(i, 1);
     // From the end, where the buckets search first. Emptied, because the builder can still hold it.
     for (let r = rules.pop(); r !== undefined; r = rules.pop())
@@ -718,6 +721,7 @@ function extendIndex(idx: RuleIndex, rs: RootStyles, env: MediaEnvironment, styl
     b.added = new SheetRules(i === 0 ? 0 : indexed[i - 1].added.sheetIndex + 1);
     indexed.push(new IndexedSheet(sheets[i], b.extend(sheets[i], 0), b.added));
   }
+  idx.removals = 0;
   idx.styleVersion = styleVersion;
   return true;
 }

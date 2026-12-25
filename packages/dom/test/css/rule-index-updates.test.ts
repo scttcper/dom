@@ -13,7 +13,7 @@
 import { describe, expect, onTestFinished, test } from "vitest";
 import { createWindow } from "@ctrl/dom";
 import { Bucket, RuleBuckets, ruleIndexFor, type IndexedRule, type RuleIndex } from "../../src/css/cascade.ts";
-import { rootStylesFor, type RootStyles } from "../../src/css/stylesheets.ts";
+import { existingDocCSS, rootStylesFor, type RootStyles } from "../../src/css/stylesheets.ts";
 import { $impl, $styleVersion } from "../../src/keys.ts";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -250,7 +250,7 @@ describe("removing a sheet — https://drafts.csswg.org/cssom/#remove-a-css-styl
   test("keeps the index, without the sheet's rules, properties and attribute names", () => {
     const scope = indexed();
     const index = indexOf(scope);
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 8; i++) {
       const lock = style(scope, "p[data-d]{color:rgb(1,1,1)!important;overflow:hidden}");
       place(scope).append(lock);
       expect(color(scope)).toBe("rgb(1, 1, 1)");
@@ -278,6 +278,23 @@ describe("removing a sheet — https://drafts.csswg.org/cssom/#remove-a-css-styl
     expect(document.styleSheets).toHaveLength(2);
   });
 
+  test("the document forgets an attribute name that only a shadow tree's removed sheet used", () => {
+    const { shadow } = page();
+    const [used, removed] = ["[data-used]{opacity:.5}p{color:rgb(1,1,1)}", "[data-gone]{opacity:.1}"].map((text) =>
+      style(shadow, text),
+    );
+    shadow.root.append(used, removed);
+    const names = () => [...existingDocCSS(shadow.document)!.shadowAttributeUses!.counts];
+    expect(color(shadow)).toBe("rgb(1, 1, 1)");
+    expect(names()).toEqual([
+      ["data-used", 1],
+      ["data-gone", 1],
+    ]);
+    removed.remove();
+    expect(color(shadow)).toBe("rgb(1, 1, 1)");
+    expect(names()).toEqual([["data-used", 1]]);
+  });
+
   test("a sheet that named a layer first takes its place in the layer order along", () => {
     const scope = indexed();
     const order = style(scope, "@layer y, x;");
@@ -299,6 +316,28 @@ describe("removing a sheet — https://drafts.csswg.org/cssom/#remove-a-css-styl
     expect(color(scope)).toBe("rgb(9, 9, 9)");
     const { updated, rebuilt } = compare(scope);
     expect(updated).toEqual(rebuilt);
+  });
+
+  // https://drafts.csswg.org/selectors-4/#class-html
+  test("in quirks mode a class selector in another case is found and removed", () => {
+    const { document: scope } = page("");
+    const removed = style(scope, ".B{color:rgb(1,1,1)}");
+    place(scope).append(style(scope, ".C{color:rgb(9,9,9)}".repeat(3)), removed);
+    expect(color(scope)).toBe("rgb(1, 1, 1)");
+    const index = indexOf(scope);
+    removed.remove();
+    expect(color(scope)).toBe("rgb(9, 9, 9)");
+    expect(indexOf(scope)).toBe(index);
+  });
+
+  test("many sheets removed between two reads drop the index instead", () => {
+    const scope = indexed();
+    const all = Array.from({ length: 12 }, (_, i) => style(scope, `p{color:rgb(1,1,${i})}`));
+    place(scope).append(...all);
+    expect(color(scope)).toBe("rgb(1, 1, 11)");
+    for (const element of all.slice(3)) element.remove();
+    expect(indexOf(scope)).toBeNull();
+    expect(color(scope)).toBe("rgb(1, 1, 2)");
   });
 
   test("removed and put back before a read", () => {
