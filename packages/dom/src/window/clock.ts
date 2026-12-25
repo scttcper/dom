@@ -14,11 +14,11 @@
 // `Date`, `performance.now()`, `event.timeStamp` and rAF timestamps all advance by it and app
 // code sees time pass consistently (lodash's Date.now-based debounce, React's scheduler).
 //
-// Ordering is preserved: timers fire in (due, creation) order, one per macrotask (microtasks and
-// ticks drain between them, as in Node), those due together ahead of any immediate they queue, and
-// only the earliest pending timer is ever skipped to, so a test awaiting a 50 ms timer resumes
-// before a 300 ms debounce fires. Real I/O (sockets, fs, child processes, worker ports) blocks
-// skipping, so real latency is never "skipped through".
+// Ordering is preserved: timers fire in (due, creation) order, one per macrotask unless no other
+// macrotask is waiting (microtasks drain between them, as in Node), and only the earliest pending
+// timer is ever skipped to, so a test awaiting a 50 ms timer resumes before a 300 ms debounce
+// fires. Real I/O (sockets, fs, child processes, worker ports) blocks skipping, so real latency is
+// never "skipped through".
 //
 // Unref'd timers stay on real time. `timeout.unref()` says "background: don't keep the process
 // alive for me" — RPC and request timeouts (Vitest's birpc arms one per module fetch),
@@ -38,6 +38,14 @@ type Callback = (...args: unknown[]) => unknown;
 const hostSetTimeout = globalThis.setTimeout;
 const hostClearTimeout = globalThis.clearTimeout;
 const hostSetImmediate = globalThis.setImmediate;
+const hostClearImmediate = globalThis.clearImmediate;
+/**
+ * What Node calls between two timers of a turn: runs every queued tick and microtask. Bun has the
+ * function, but it runs nothing. Without it, every timer takes a turn.
+ * https://nodejs.org/api/deprecations.html#dep0134-process_tickcallback
+ */
+const drainTicks =
+  process.versions.bun === undefined ? (process as unknown as { _tickCallback?: () => void })._tickCallback : undefined;
 const hostQueueMicrotask = globalThis.queueMicrotask;
 const hostNextTick = process.nextTick;
 const hostPerformance = globalThis.performance;
@@ -226,14 +234,7 @@ export class VirtualClock {
   private hostOffset = 0;
   /** Whether hostTimer is ref'd (a new host timer starts ref'd), so updateHostRef calls Node only on a change. */
   declare hostRefd: boolean;
-  /** fireNext's immediates queued and not yet run: one for each due timer still to run, or the turn's last. */
-  declare continuations: number;
-  /**
-   * The timers fireNext runs in one turn: those set before `batchSeq` and due before `batchDue`,
-   * which is 0 once the last has been taken.
-   */
-  declare batchSeq: number;
-  declare batchDue: number;
+  declare continuation: NodeJS.Immediate | null;
   declare driverScheduled: boolean;
   /** The driver's next turn is a queued immediate (not the 1 ms timer it waits on during I/O). */
   declare driverImmediate: boolean;
@@ -267,9 +268,7 @@ export class VirtualClock {
     this.hostTimer = null;
     this.hostDue = Infinity;
     this.hostRefd = true;
-    this.continuations = 0;
-    this.batchSeq = 0;
-    this.batchDue = 0;
+    this.continuation = null;
     this.driverScheduled = false;
     this.driverImmediate = false;
     this.yieldImmediates = 0;
@@ -557,7 +556,7 @@ export class VirtualClock {
 
   /** Keep one real host timer armed for the earliest due timer (ref'd while any timer is). */
   armHost(): void {
-    if (this.disposed || this.continuations !== 0) return;
+    if (this.disposed || this.continuation !== null) return;
     const first = this.heap[0];
     if (first === undefined) {
       this.disarmHost();
@@ -603,6 +602,10 @@ export class VirtualClock {
     else timer.unref();
   }
 
+  fireContinuation = (): void => {
+    this.fireNext();
+  };
+
   onHostTimer = (id?: number): void => {
     // A timer handed to an unref'd handle no longer drives the heap.
     if (id !== undefined && id !== this.hostId) {
@@ -617,62 +620,43 @@ export class VirtualClock {
   };
 
   /**
-   * Run the timers that are due, as one turn of Node's timers phase does (processTimers in
-   * lib/internal/timers.js): only those set before it began, so a chain of 0 ms timers cannot
-   * starve the loop. The first runs now, each other one in an immediate queued here, ahead of every
-   * immediate the callbacks queue. Node runs those immediates in a single loop turn, draining
-   * microtasks and ticks after each, and goes on to the next when one throws.
+   * Run the earliest timer if it is due, then continue with the next due one on the following
+   * macrotask (setImmediate: microtasks drain in between, as between Node timers). A skipping
+   * clock, which knows what else the loop waits for, goes on right away when that is nothing.
    */
   fireNext(): void {
+    this.continuation = null;
     if (this.disposed) return;
-    const first = this.heap[0];
-    const now = this.now();
+    let first = this.heap[0];
+    const limit = this.now() + 1;
     // Host timers can fire a fraction of a ms early relative to performance.now().
-    if (first === undefined || first.due > now + 1) {
+    if (first === undefined || first.due > limit) {
       this.armHost();
       return;
     }
-    this.batchSeq = this.seq;
-    // Node counts whole milliseconds: timers set a fraction of one apart are due together.
-    this.batchDue = Math.max(now, first.due + 1);
-    for (let left = this.countBatch(0) - 1; left > 0; left--) this.queueContinuation();
-    this.fireInBatch(first);
+    do {
+      this.dequeueTop(first);
+      const next = this.heap[0];
+      // Only a skipping clock runs the next timer up to 1 ms early: in real time that would
+      // shorten every hop of a chain of 1 ms timers.
+      if (next !== undefined && next.due <= this.now() + (this.skip ? 1 : 0)) {
+        this.continuation ??= hostSetImmediate(this.fireContinuation);
+      } else {
+        if (this.continuation !== null) hostClearImmediate(this.continuation);
+        this.continuation = null;
+        this.armHost();
+      }
+      // The clock is consistent by now: a throwing callback (reported by Node as an uncaught
+      // exception, as before) leaves the rest to the continuation.
+      first.invoke();
+      if (this.continuation === null || !this.skip || drainTicks === undefined) return;
+      drainTicks();
+      // An immediate or I/O takes its turn before the next timer or right after it.
+      if (this.busy(this.ownImmediates) !== null) return;
+      first = this.heap[0];
+      // A timer set meanwhile is due at `limit` or later, and waits: a chain would starve the loop.
+    } while (first !== undefined && first.due < limit);
   }
-
-  private queueContinuation(): void {
-    this.continuations++;
-    hostSetImmediate(this.fireContinuation);
-  }
-
-  /** How many timers at and below heap index `i` are due in the turn that begins now. */
-  private countBatch(i: number): number {
-    if (i >= this.heap.length || this.heap[i]!.due >= this.batchDue) return 0;
-    return 1 + this.countBatch(2 * i + 1) + this.countBatch(2 * i + 2);
-  }
-
-  private fireInBatch(first: TimerRecord): void {
-    this.dequeueTop(first);
-    this.armHost();
-    // Last, so a throwing callback (reported by Node as an uncaught exception, as before)
-    // leaves the clock consistent.
-    first.invoke();
-  }
-
-  fireContinuation = (): void => {
-    this.continuations--;
-    const first = this.heap[0];
-    if (first === undefined || first.seq >= this.batchSeq || first.due >= this.batchDue) {
-      this.armHost();
-      return;
-    }
-    // Queued here, the last callback's immediates run a loop turn after the first one's. One more
-    // continuation keeps the host timer unarmed until then, so a later timer cannot come between them.
-    if (this.continuations === 0) {
-      this.batchDue = 0;
-      this.queueContinuation();
-    }
-    this.fireInBatch(first);
-  };
 
   // --- skipping -----------------------------------------------------------------------------
 
@@ -683,9 +667,9 @@ export class VirtualClock {
     hostSetImmediate(this.driverTurn);
   }
 
-  /** Immediates this clock has queued itself: the driver's next turn, the due-timer continuations, and yield turns. */
+  /** Immediates this clock has queued itself: the driver's next turn, a due-timer continuation, and yield turns. */
   get ownImmediates(): number {
-    return (this.driverImmediate ? 1 : 0) + this.continuations + this.yieldImmediates;
+    return (this.driverImmediate ? 1 : 0) + (this.continuation !== null ? 1 : 0) + this.yieldImmediates;
   }
 
   /**
@@ -700,8 +684,7 @@ export class VirtualClock {
       this.idleTurns = 0;
       return;
     }
-    // The continuation that ends a batch has nothing to run: the loop is idle with it queued.
-    const busy = this.busy(this.batchDue === 0 ? this.continuations : 0);
+    const busy = this.busy();
     if (busy !== null) {
       this.idleTurns = 0;
       if (busy === "immediate") this.kickDriver();

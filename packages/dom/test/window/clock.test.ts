@@ -461,7 +461,7 @@ describe("idle time skipping (timeSkip: true) — https://html.spec.whatwg.org/#
   });
 });
 
-describe("timers due together run in one event-loop turn, in the order of Node's timers phase — https://html.spec.whatwg.org/#run-steps-after-a-timeout, https://nodejs.org/en/learn/asynchronous-work/event-loop-timers-and-nexttick", () => {
+describe("timers due together: one a turn, less the turns in which nothing else would run — https://html.spec.whatwg.org/#run-steps-after-a-timeout", () => {
   type Log = (entry: string) => void;
   type Program = (g: G, log: Log) => void;
 
@@ -469,28 +469,40 @@ describe("timers due together run in one event-loop turn, in the order of Node's
 
   /** A clock on which no time passes but what it skips: a loaded machine cannot make its timers late. */
   class IdleClock extends VirtualClock {
+    constructor() {
+      super({ skip: true });
+    }
     override now(): number {
       return this.skipped;
     }
     override armHost(): void {}
   }
 
-  function setupIdle(): G {
+  /** The order to keep: every timer takes a turn, whether or not anything else runs in it. */
+  class TurnPerTimerClock extends IdleClock {
+    override fireNext(): void {
+      const first = this.heap[0];
+      if (first === undefined || first.due > this.now() + 1) return;
+      this["dequeueTop"](first);
+      const next = this.heap[0];
+      if (next !== undefined && next.due <= this.now() + 1) setImmediate(() => this.fireNext());
+      first.invoke();
+    }
+  }
+
+  function setupClock(clock: VirtualClock): G {
+    installed?.uninstall();
     const global = { Date, performance } as unknown as G & Record<PropertyKey, unknown>;
-    installed = installClock(new IdleClock({ skip: true }), global);
+    installed = installClock(clock, global);
     return global;
   }
 
-  /**
-   * Runs `program` until it has logged as much as `expected` lists. `late` is real time spent before
-   * the event loop turns: more than the program's timers wait, and all are due by then.
-   */
-  async function expectOrder(g: G, program: Program, expected: string, late = 0): Promise<void> {
+  /** Runs `program` on `g` until it has logged `count` entries. */
+  async function logOf(g: G, program: Program, count: number): Promise<string> {
     const order: string[] = [];
     program(g, (entry) => order.push(entry));
-    stall(late);
-    await vi.waitUntil(() => order.length >= expected.split(", ").length, { interval: 5, timeout: 4_000 });
-    expect(order.join(", ")).toBe(expected);
+    await vi.waitUntil(() => order.length >= count, { interval: 5, timeout: 4_000 });
+    return order.join(", ");
   }
 
   /** Logs `name`, then queues an immediate, a microtask and a tick that each log. */
@@ -503,13 +515,13 @@ describe("timers due together run in one event-loop turn, in the order of Node's
 
   const programs: [name: string, program: Program, order: string][] = [
     [
-      "microtasks and ticks drain between two timers; immediates run after the last",
+      "immediates of a callback run after the next timer",
       (g, log) => {
         g.setTimeout(busyCallback(log, "a"), 5);
         g.setTimeout(busyCallback(log, "b"), 5);
         g.setTimeout(busyCallback(log, "c"), 5);
       },
-      "a, a tick, a microtask, b, b tick, b microtask, c, c tick, c microtask, a immediate, b immediate, c immediate",
+      "a, a tick, a microtask, b, b tick, b microtask, a immediate, c, c tick, c microtask, b immediate, c immediate",
     ],
     [
       "microtasks and ticks that queue each other all drain before the next timer",
@@ -538,171 +550,113 @@ describe("timers due together run in one event-loop turn, in the order of Node's
       "a, a goes on, b, b goes on",
     ],
     [
-      "immediates queued by a microtask and by a tick run after the last timer",
+      "an immediate queued by a microtask runs after the next timer, and one queued later still after the one after it",
       (g, log) => {
-        g.setTimeout(() => {
-          queueMicrotask(() => setImmediate(() => log("from microtask")));
-          process.nextTick(() => setImmediate(() => log("from tick")));
-        }, 5);
+        g.setTimeout(() => queueMicrotask(() => setImmediate(() => log("from microtask"))), 5);
         g.setTimeout(() => log("b"), 5);
+        g.setTimeout(() => log("c"), 5);
+        g.setTimeout(() => process.nextTick(() => setImmediate(() => log("from tick"))), 5);
+        g.setTimeout(() => log("e"), 5);
       },
-      "b, from tick, from microtask",
+      "b, from microtask, c, e, from tick",
     ],
     [
-      "clearing a later timer of the turn, by itself or with the one after it, prevents it",
-      (g, log) => {
-        const handles: unknown[] = [];
-        g.setTimeout(() => {
-          log("a");
-          g.clearTimeout(handles[0]);
-          setImmediate(() => log("immediate"));
-        }, 5);
-        handles.push(g.setTimeout(() => log("b"), 5));
-        g.setTimeout(() => {
-          log("c");
-          g.clearTimeout(handles[1]);
-          g.clearTimeout(handles[2]);
-        }, 5);
-        handles.push(g.setTimeout(() => log("d"), 5));
-        handles.push(g.setTimeout(() => log("e"), 5));
-      },
-      "a, c, immediate",
-    ],
-    [
-      "a 0 ms timer set by a callback runs after the immediates of the whole turn",
-      (g, log) => {
-        g.setTimeout(() => {
-          log("a");
-          g.setTimeout(busyCallback(log, "nested"), 0);
-          setImmediate(() => log("a immediate"));
-        }, 5);
-        g.setTimeout(busyCallback(log, "b"), 5);
-      },
-      "a, b, b tick, b microtask, a immediate, b immediate, nested, nested tick, nested microtask, nested immediate",
-    ],
-    [
-      "an interval runs once in the turn, in its place",
-      (g, log) => {
-        const interval = g.setInterval(busyCallback(log, "interval"), 5);
-        g.setTimeout(() => {
-          log("b");
-          g.clearInterval(interval);
-          g.setTimeout(() => log("end"), 5);
-        }, 5);
-      },
-      "interval, interval tick, interval microtask, b, interval immediate, end",
-    ],
-    [
-      "refresh() of a later timer takes it out of the turn",
+      "a cleared timer does not run, and refresh() moves one",
       (g, log) => {
         const handles: { refresh(): unknown }[] = [];
         g.setTimeout(() => {
           log("a");
-          handles[0]!.refresh();
-          setImmediate(() => log("immediate"));
-        }, 1);
-        handles.push(g.setTimeout(() => log("b"), 1));
-        g.setTimeout(() => log("c"), 1);
+          g.clearTimeout(handles[0]);
+          handles[1]!.refresh();
+        }, 5);
+        handles.push(g.setTimeout(() => log("b"), 5));
+        handles.push(g.setTimeout(() => log("c"), 5));
+        g.setTimeout(() => log("d"), 5);
       },
-      "a, c, immediate, b",
+      "a, d, c",
     ],
   ];
 
   test.each(programs)("%s", async (_name, program, order) => {
-    await expectOrder(node, program, order, 8);
-    await expectOrder(setup(false), program, order, 8);
-    installed!.uninstall();
-    await expectOrder(setup(true), program, order, 8);
-    installed!.uninstall();
-    await expectOrder(setupIdle(), program, order);
+    const count = order.split(", ").length;
+    expect(await logOf(setupClock(new TurnPerTimerClock()), program, count)).toBe(order);
+    expect(await logOf(setupClock(new IdleClock()), program, count)).toBe(order);
   });
 
-  test("overdue timers run by deadline, then creation", async () => {
+  test("an immediate queued before overdue timers runs after the first of them", async () => {
+    // React's act() ends in an immediate: a focus timer that ran before it, in the turn of an
+    // earlier timer, would update state in an act environment that immediate is about to leave.
     const program: Program = (g, log) => {
-      g.setTimeout(busyCallback(log, "5"), 5);
-      g.setTimeout(busyCallback(log, "1"), 1);
-      g.setTimeout(() => log("3"), 3);
-      g.setTimeout(() => log("1 again"), 1);
-      installed!.clock.skipped += 10;
+      g.setTimeout(() => log("a"), 1);
+      g.setTimeout(() => log("b"), 1);
+      setImmediate(() => {
+        log("act ends");
+        setImmediate(() => log("next act"));
+      });
+      installed!.clock.skipped += 2;
+      installed!.clock.fireNext();
     };
-    await expectOrder(
-      setupIdle(),
-      program,
-      "1, 1 tick, 1 microtask, 1 again, 3, 5, 5 tick, 5 microtask, 1 immediate, 5 immediate",
-    );
+    const expected = await logOf(setupClock(new TurnPerTimerClock()), program, 4);
+    expect(expected).toBe("a, act ends, b, next act");
+    expect(await logOf(setupClock(new IdleClock()), program, 4)).toBe(expected);
   });
 
-  test.each<[name: string, timers: () => G]>([
-    ["Node", () => node],
-    ["the clock in real time", () => setup(false)],
-    ["the skipping clock", () => setup(true)],
-  ])("%s: a timer set during the turn that falls due in it (slow callbacks) runs after it", async (_name, timers) => {
+  test.each<[name: string, also: () => void]>([
+    ["", () => {}],
+    [" and an immediate", () => setImmediate(() => {})],
+  ])("a message posted by a callback%s arrives before the next timer", async (_name, also) => {
     const program: Program = (g, log) => {
+      const { port1, port2 } = new MessageChannel();
+      onTestFinished(() => port1.close());
+      port1.onmessage = () => log("message");
+      g.setTimeout(() => {}, 1);
       g.setTimeout(() => {
-        g.setTimeout(() => log("nested"), 0);
-        setImmediate(() => log("immediate"));
+        port2.postMessage(null);
+        also();
       }, 1);
-      g.setTimeout(() => stall(4), 1);
-      g.setTimeout(() => setImmediate(() => log("late immediate")), 1);
+      g.setTimeout(() => log("next"), 1);
+      installed!.clock.skipped += 2;
+      installed!.clock.fireNext();
     };
-    await expectOrder(timers(), program, "immediate, late immediate, nested", 4);
+    expect(await logOf(setupClock(new TurnPerTimerClock()), program, 2)).toBe("message, next");
+    expect(await logOf(setupClock(new IdleClock()), program, 2)).toBe("message, next");
   });
 
-  test("idle: timers a millisecond or more apart take a turn each, their immediates between them", async () => {
-    const program: Program = (g, log) => {
-      g.setTimeout(busyCallback(log, "5"), 5);
-      g.setTimeout(busyCallback(log, "6"), 6);
-    };
-    await expectOrder(setupIdle(), program, "5, 5 tick, 5 microtask, 5 immediate, 6, 6 tick, 6 microtask, 6 immediate");
-  });
-
-  test.each<[name: string, timers: () => G]>([
-    ["Node", () => node],
-    ["the clock in real time", () => setup(false)],
-    ["the skipping clock", () => setup(true)],
-  ])("%s: a callback that throws is reported, and the rest of the turn runs", async (_name, timers) => {
+  test("a callback that throws is reported, and the rest run", async () => {
     const program: Program = (g, log) => {
       const onError = (error: unknown) => log((error as Error).message);
       process.on("uncaughtException", onError);
       onTestFinished(() => void process.off("uncaughtException", onError));
+      g.setTimeout(() => log("a"), 5);
       g.setTimeout(() => {
-        setImmediate(() => log("immediate"));
         throw new Error("boom");
       }, 5);
-      g.setTimeout(() => log("b"), 5);
       g.setTimeout(() => log("c"), 5);
+      g.setTimeout(() => log("d"), 5);
     };
-    await expectOrder(timers(), program, "boom, b, c, immediate", 8);
+    expect(await logOf(setupClock(new IdleClock()), program, 4)).toBe("a, boom, c, d");
   });
 
-  test("idle: 0 ms timers set by different callbacks of a turn share the next one", async () => {
-    const program: Program = (g, log) => {
-      g.setTimeout(() => g.setTimeout(busyCallback(log, "a"), 0), 5);
-      g.setTimeout(() => g.setTimeout(busyCallback(log, "b"), 0), 5);
-    };
-    await expectOrder(setupIdle(), program, "a, a tick, a microtask, b, b tick, b microtask, a immediate, b immediate");
-  });
-
-  test("timers with one deadline take the same number of loop turns however many they are", async () => {
-    const g = setupIdle();
-    let turns = 0;
-    let turn = setImmediate(function next() {
-      turns++;
-      turn = setImmediate(next);
-    });
-    onTestFinished(() => clearImmediate(turn));
-    const clock = installed!.clock;
-    // The counting immediates above would keep the driver from skipping.
-    vi.spyOn(clock, "busy").mockReturnValue(null);
-    let first = 0;
-    g.setTimeout(() => (first = turns), 5);
+  test("timers with one deadline and nothing else to run share a turn", async () => {
+    const g = setupClock(new IdleClock());
     for (let i = 0; i < 1000; i++) g.setTimeout(() => {}, 5);
+    const turns = vi.spyOn(installed!.clock, "fireNext");
     await sleep(g, 5);
-    expect(turns - first).toBeLessThanOrEqual(1);
+    expect(turns).toHaveBeenCalledTimes(1);
   });
 
-  test("timers set before a clearAll() (the next file's reset) in the middle of the turn never run, and later ones do", async () => {
-    const g = setupIdle();
+  test("0 ms timers that set each other take a turn a link, so that they do not starve the loop", async () => {
+    const g = setupClock(new IdleClock());
+    const turns = vi.spyOn(installed!.clock, "fireNext");
+    const chain = async () => {
+      for (let link = 0; link < 20; link++) await sleep(g, 0);
+    };
+    await Promise.all([chain(), chain()]);
+    expect(turns.mock.calls.length).toBeGreaterThanOrEqual(20);
+  });
+
+  test("timers set before a clearAll() (the next file's reset) among them never run, and later ones do", async () => {
+    const g = setupClock(new IdleClock());
     const order: string[] = [];
     await new Promise<void>((resolve) => {
       g.setTimeout(() => {
@@ -717,6 +671,104 @@ describe("timers due together run in one event-loop turn, in the order of Node's
     });
     expect(order).toEqual(["later"]);
   });
+
+  /** Repeatable numbers in [0, 1) (mulberry32). */
+  function random(seed: number): () => number {
+    let a = seed;
+    return () => {
+      a = (a + 0x6d2b79f5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32;
+    };
+  }
+
+  /**
+   * Sets 2 to 9 timers and intervals of 1 ms, passes time until all are overdue, and resolves to what
+   * they log. A callback queues microtasks, ticks, promise reactions, 0 ms timers and, for one in
+   * `immediates` of the steps, immediates, and clears other timers.
+   */
+  async function runRandomProgram(g: G, seed: number, immediates: number, passTime: () => void): Promise<string> {
+    const next = random(seed);
+    const pick = (n: number) => Math.floor(next() * n);
+    const log: string[] = [];
+    const timers = new Map<number, unknown>();
+    const { promise, resolve } = Promise.withResolvers<void>();
+    let pending = 1;
+    let names = 0;
+    const settle = () => {
+      if (--pending === 0) resolve();
+    };
+    const task = (kind: string, steps: (() => void)[]) => {
+      const name = `${kind}${names++}`;
+      pending++;
+      return () => {
+        log.push(name);
+        for (const step of steps) step();
+        settle();
+      };
+    };
+    const micro = () => queueMicrotask(task("micro", []));
+    const tick = () => process.nextTick(task("tick", [micro]));
+    const reaction = () => void Promise.resolve().then(task("reaction", [tick]));
+    const clear = (id: number) => () => {
+      if (!timers.has(id)) return;
+      g.clearTimeout(timers.get(id));
+      timers.delete(id);
+      settle();
+    };
+    const count = 2 + pick(8);
+    const steps = [
+      micro,
+      tick,
+      reaction,
+      () => g.setTimeout(task("nested", []), 0),
+      clear(pick(count)),
+      clear(pick(count)),
+      ...Array.from(
+        { length: immediates },
+        () => () => void setImmediate(task("immediate", [reaction, () => setImmediate(task("immediate", [micro]))])),
+      ),
+    ];
+    const set = [g.setTimeout, g.setTimeout, g.setInterval];
+    for (let id = 0; id < count; id++) {
+      const run = task(
+        "timer",
+        Array.from({ length: pick(4) }, () => steps[pick(steps.length)]!),
+      );
+      const handle: unknown = set[pick(3)]!(() => {
+        g.clearTimeout(handle);
+        timers.delete(id);
+        run();
+      }, 1);
+      timers.set(id, handle);
+    }
+    passTime();
+    settle();
+    await promise;
+    return log.join(" ");
+  }
+
+  const seeds = Array.from({ length: 80 }, (_, i) => i);
+  const skipTime = () => void (installed!.clock.skipped += 2);
+
+  test("random programs without immediates log what they log on Node's timers", async () => {
+    for (const seed of seeds) {
+      const expected = await runRandomProgram(node, seed, 0, () => stall(2));
+      expect(await runRandomProgram(setupClock(new IdleClock()), seed, 0, skipTime), `seed ${seed}`).toBe(expected);
+    }
+  });
+
+  test.each([1, 3])(
+    "random programs with immediates (%i) log what they log at a turn per timer",
+    async (immediates) => {
+      for (const seed of seeds) {
+        const expected = await runRandomProgram(setupClock(new TurnPerTimerClock()), seed, immediates, skipTime);
+        const actual = await runRandomProgram(setupClock(new IdleClock()), seed, immediates, skipTime);
+        expect(actual, `seed ${seed}`).toBe(expected);
+      }
+    },
+  );
 });
 
 describe("yieldZeroDelay: a 0 ms timer's wait without the timer — https://html.spec.whatwg.org/multipage/timers-and-user-prompts.html#timers, https://html.spec.whatwg.org/multipage/webappapis.html#event-loop-processing-model", () => {
