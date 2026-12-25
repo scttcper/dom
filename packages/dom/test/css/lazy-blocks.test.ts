@@ -16,6 +16,15 @@
  */
 import { beforeEach, describe, expect, test } from "vitest";
 import { createWindow, type Document } from "@ctrl/dom";
+import { queryAllByRole } from "@ctrl/dom/testing-library";
+import {
+  HOT_ALL,
+  HOT_DIRECTION,
+  HOT_DISPLAY,
+  HOT_DISPLAY_NONE,
+  HOT_MARGIN,
+  HOT_VISIBILITY,
+} from "../../src/css/cssom.ts";
 import { CSSParser, flatBlockEnd, rawDecls, type RawRule } from "../../src/css/parser.ts";
 import { $blockText } from "../../src/keys.ts";
 
@@ -251,5 +260,89 @@ describe("CSSStyleRule — declarations parsed when first asked for, https://dra
     expect(b.style.content).toBe('"}"');
     expect(b.style.border).toBe("1px solid");
     expect(c.style.padding).toBe("1px");
+  });
+});
+
+/**
+ * Which display, visibility, ... rules a lookup has to look at is read from the text of a block nobody has parsed
+ * (cssom.ts `rawHotPropMask`). The parsed block is the reference: a property only the text claims costs a look, one
+ * the text misses is a wrong computed style.
+ */
+describe("the properties a block may declare, read from its text — https://drafts.csswg.org/css-syntax-3/#consume-comment", () => {
+  const sheet: Any = new (createWindow() as Any).CSSStyleSheet();
+  /** The mask read from the text of a block, and the one its declarations give. */
+  const masks = (block: string): { text: number; parsed: number } => {
+    sheet.replaceSync(`.t{${block}}`);
+    const [rule] = sheet.cssRules;
+    expect(rule[$blockText]).toBe(block);
+    const text = rule._hotPropMask();
+    void rule.style;
+    return { text, parsed: rule._hotPropMask() };
+  };
+
+  test.each([
+    ["/* brand */--brand:#06c", 0],
+    ["/* don't */color:red;/* it's \"quoted */padding:0", 0],
+    ["/* Note: the display of this: none */color:red", 0],
+    ["color:red/* { @media } */", 0],
+    ["/***/color:red/**/", 0],
+    ["/* a */visibility:hidden", HOT_VISIBILITY],
+    ["/* a */ /* b */visibility/* c */ /* d **/\n:hidden", HOT_VISIBILITY],
+    ["margin/**/:0;/**/MARGIN-LEFT/**/:0", HOT_MARGIN],
+    ["/* a */display:block;/* b */color:red", HOT_DISPLAY],
+    ["display/* none */:block", HOT_DISPLAY],
+    ["display:/* block */none/* block */!important", HOT_DISPLAY | HOT_DISPLAY_NONE],
+    ["dis/**/play:none", 0],
+    ["display/**/-x:none", 0],
+    ['content:"/*";color:red', 0],
+    ["background:url(a/*b);color:red", 0],
+  ])("`%s`: what the block declares and nothing else", (block, expected) => {
+    expect(masks(block)).toEqual({ text: expected, parsed: expected });
+  });
+
+  test.each([
+    'content:"/*";display:none;content:"*/"',
+    "content:'/*';display/**/:none;content:'*/'",
+    'content:"\'/*";display:none;content:"*/\'"',
+    'content:" margin/*";display:none;content:"*/ : "',
+    "background:url(a/*b);display:none;color:red/* */",
+    'background:url("/*");display:none;background:url("*/")',
+    'content:"/* visibility:";display:none;content:"*/ :"',
+    "/* ' */display:none;/* ' */",
+    "/* url( */display:none;/* ) */",
+    // `curl(` starts a function, so its "/*" starts a comment and the quote in it no string.
+    'x:curl(/*)"*/);y:"/*";display:none;z:"*/',
+    "display:/* ; */none",
+    "display:block/* ; */;display:none",
+  ])("`%s`: display: none is not missed", (block) => {
+    const { text, parsed } = masks(block);
+    expect(parsed).toBe(HOT_DISPLAY | HOT_DISPLAY_NONE);
+    expect(text & parsed).toBe(parsed);
+  });
+
+  test("all, which sets every property but direction, is read with a comment before its colon", () => {
+    expect(masks("/**/all/**/:inherit")).toEqual({ text: HOT_ALL, parsed: HOT_ALL & ~HOT_DIRECTION });
+  });
+
+  test("a run of comments after a property name that is a value is read once", () => {
+    const block = `transition:all ${"/* a */\n".repeat(5000)}.2s`;
+    expect(masks(block)).toEqual({ text: 0, parsed: 0 });
+  });
+
+  test.each([
+    ["/* off */display:none", false],
+    ["display/* off */:none", false],
+    ["display:/* off */none", false],
+    ['content:"/*";display:none;content:"*/"', false],
+    ["/* off */visibility:hidden", false],
+    ["/* display:none */color:red", true],
+    ["/* on */display:block", true],
+  ])("a button whose rule is `%s` is visible: %s", (block, visible) => {
+    const { document }: Any = createWindow();
+    // The first rule matches the button too, so its own comment must not get in the way.
+    document.head.innerHTML = `<style>*{/* reset */margin:0}.t{${block}}</style>`;
+    document.body.innerHTML = '<button class="t">Save</button>';
+    const button = document.querySelector("button");
+    expect(queryAllByRole(document.body, "button")).toEqual(visible ? [button] : []);
   });
 });
