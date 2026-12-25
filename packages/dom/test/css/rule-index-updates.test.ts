@@ -87,6 +87,7 @@ function css(pick: Random): string {
     () => `@media (min-width:1px){${rule(pick)}}`,
     () => `@media (max-width:1px){${rule(pick)}}`,
     () => `@layer l${pick(3)}{${rule(pick)}}`,
+    () => `@container (min-width:1px){@layer l${pick(3)}{${rule(pick)}}}`,
     () => `@layer l${pick(3)},l${pick(3)};`,
     () => `.a{color:rgb(1,1,${pick(255)});& .c{opacity:.${pick(9)}}}`,
   ];
@@ -347,5 +348,63 @@ describe("removing a sheet — https://drafts.csswg.org/cssom/#remove-a-css-styl
     expect(color(scope)).toBe("rgb(2, 2, 2)");
     second.after(first);
     expect(color(scope)).toBe("rgb(1, 1, 1)");
+  });
+});
+
+describe("inserting a sheet before others — https://drafts.csswg.org/cssom/#add-a-css-style-sheet", () => {
+  test("keeps the index and puts the sheet's rules between its neighbours'", () => {
+    const scope = indexed();
+    const index = indexOf(scope);
+    const last = style(scope, ".b{color:rgb(1,1,1)}");
+    place(scope).append(last);
+    expect(color(scope)).toBe("rgb(1, 1, 1)");
+    for (let i = 0; i < 3; i++) {
+      last.before(style(scope, `.b{color:rgb(2,2,${i});opacity:.${i + 1}}`));
+      expect(color(scope)).toBe("rgb(1, 1, 1)");
+      expect(scope.window.getComputedStyle(scope.root.querySelector("p")).opacity).toBe(`0.${i + 1}`);
+    }
+    last.remove();
+    expect(color(scope)).toBe("rgb(2, 2, 2)");
+    expect(indexOf(scope)).toBe(index);
+  });
+
+  test("before, between and after indexed sheets, with rules appended to one, before a read", () => {
+    const scope = indexed();
+    const [first, second] = [".b{color:rgb(1,1,1)}", ".b{opacity:.1}"].map((text) => style(scope, text));
+    place(scope).append(first, second);
+    expect(color(scope)).toBe("rgb(1, 1, 1)");
+    const index = indexOf(scope);
+    place(scope).prepend(style(scope, ".b{color:rgb(2,2,2);visibility:hidden}"));
+    second.before(style(scope, ".b{color:rgb(3,3,3);opacity:.3}"));
+    second.append(".b{color:rgb(4,4,4)}");
+    place(scope).append(style(scope, ".b{visibility:visible}"));
+    const { color: c, opacity, visibility } = scope.window.getComputedStyle(scope.root.querySelector("p"));
+    expect([c, opacity, visibility]).toEqual(["rgb(4, 4, 4)", "0.1", "visible"]);
+    expect(indexOf(scope)).toBe(index);
+  });
+
+  // Layers rank by first appearance: https://drafts.csswg.org/css-cascade-5/#layer-ordering
+  test.each([
+    ["@layer y;", "0.1"],
+    ["@media (min-width:1px){@layer y;}", "0.1"],
+    ["@container (min-width:1px){@layer y{i{opacity:1}}}", "0.1"],
+    ["@container (min-width:1px){i{opacity:1}}", "0.2"],
+  ])("%s before a sheet with layers x and y", (text, expected) => {
+    const scope = indexed();
+    const layered = style(scope, "@layer x{p.b{opacity:.1}} @layer y{p.b{opacity:.2}}");
+    place(scope).append(layered);
+    const opacity = () => scope.window.getComputedStyle(scope.root.querySelector("p")).opacity;
+    expect(opacity()).toBe("0.2");
+    layered.before(style(scope, text));
+    expect(opacity()).toBe(expected);
+  });
+
+  test("a layer named inside an appended @container ranks above the earlier ones", () => {
+    const scope = indexed();
+    place(scope).append(style(scope, "@layer x{p.b{opacity:.1}} @layer y{p.b{opacity:.2}}"));
+    const opacity = () => scope.window.getComputedStyle(scope.root.querySelector("p")).opacity;
+    expect(opacity()).toBe("0.2");
+    place(scope).append(style(scope, "@container (min-width:1px){@layer z{p.b{opacity:.3}}}"));
+    expect(opacity()).toBe("0.3");
   });
 });

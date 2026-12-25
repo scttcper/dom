@@ -438,6 +438,12 @@ class SheetRules {
     this.attributeNames = null;
     this.layers = false;
   }
+
+  moveTo(sheetIndex: number): void {
+    if (this.sheetIndex === sheetIndex) return;
+    this.sheetIndex = sheetIndex;
+    for (let i = 0; i < this.rules.length; i++) this.rules[i].sheetIndex = sheetIndex;
+  }
 }
 
 /** A sheet as a rule index last saw it. */
@@ -682,7 +688,7 @@ function treeSheets(rs: RootStyles): readonly CSSStyleSheet[] {
 
 /**
  * Brings `idx` up to `styleVersion` when, since it was built, its sheets only had rules appended
- * and new sheets only came after them, by indexing just the new rules. Emotion inserts every rule
+ * and new sheets were added, by indexing just the new rules. Emotion inserts every rule
  * that way: in production (speedy) mode with `insertRule(rule, sheet.cssRules.length)` into one
  * sheet per cache, in development mode as a new <style> element each. A cascade query between two
  * inserts rebuilt the whole index: ~100 ms in Sentry's `perf` preset, most of it under focus()
@@ -695,12 +701,11 @@ function extendIndex(idx: RuleIndex, rs: RootStyles, env: MediaEnvironment, styl
   if (b === null || !sameEnvironment(b.env, env)) return false;
   const sheets = treeSheets(rs);
   const indexed = idx.sheets;
-  if (sheets.length < indexed.length) return false;
   for (let i = 0; i < indexed.length; i++) {
+    if (sheets[i] !== indexed[i].sheet && !insertSheets(indexed, b, sheets, i)) return false;
     const r = indexed[i];
-    const sheet = r.sheet;
     // Any change but an appended rule (disabled, media, edits) bumps $rebuildVersion (_changed).
-    if (sheets[i] !== sheet || sheet[$rebuildVersion] > r.version) return false;
+    if (r.sheet[$rebuildVersion] > r.version) return false;
   }
   for (let i = indexed.length; i < sheets.length; i++) {
     const rules = sheets[i][$rules];
@@ -723,6 +728,32 @@ function extendIndex(idx: RuleIndex, rs: RootStyles, env: MediaEnvironment, styl
   }
   idx.removals = 0;
   idx.styleVersion = styleVersion;
+  return true;
+}
+
+/**
+ * Indexes the sheets added before others, from `from` on, and renumbers the ones after them. Emotion's
+ * development build adds each <style> right after its last one, so before any <style> another library
+ * added since. False when the index has to be rebuilt instead; it can hold some of them by then.
+ */
+function insertSheets(
+  indexed: IndexedSheet[],
+  b: IndexBuilder,
+  sheets: readonly CSSStyleSheet[],
+  from: number,
+): boolean {
+  let sheetIndex = from === 0 ? 0 : indexed[from - 1].added.sheetIndex + 1;
+  for (let i = from; i < indexed.length; i++, sheetIndex++) {
+    if (i === sheets.length) return false;
+    const sheet = sheets[i];
+    if (sheet === indexed[i].sheet) {
+      indexed[i].added.moveTo(sheetIndex);
+      continue;
+    }
+    if (!sheet[$rules].every(appendableRule)) return false;
+    b.added = new SheetRules(sheetIndex);
+    indexed.splice(i, 0, new IndexedSheet(sheet, b.extend(sheet, 0), b.added));
+  }
   return true;
 }
 
