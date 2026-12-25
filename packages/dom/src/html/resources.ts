@@ -7,10 +7,11 @@
 //
 // Style sheets: this module decides WHEN a <style>/<link> element's sheet must be (re)created
 // ("update a style block", https://html.spec.whatwg.org/#update-a-style-block) and delegates
-// the sheet itself to the css area through `styleSheetHooks`, which src/css installs:
+// the sheet itself to the css area through `styleSheetHooks`, which src/css installs. A <style>
+// sheet reads its owner's child text when something first asks for its rules:
 //
 //   import { styleSheetHooks } from "../html/resources.ts";
-//   styleSheetHooks.createSheet = (ownerImpl, text, media) => new CSSStyleSheet(...);
+//   styleSheetHooks.createSheet = (ownerImpl, media) => new CSSStyleSheet(...);
 //   styleSheetHooks.removeSheet = (ownerImpl, sheet) => { ...; doc._styleVersion++ };
 //
 // <link rel=stylesheet> never fetches (no network); its sheet stays null unless the css area
@@ -33,7 +34,6 @@ import { Document } from "../nodes/Document.ts";
 import type { NodeImpl } from "../nodes/NodeImpl.ts";
 import type { Element } from "../nodes/Element.ts";
 import {
-  CDATA_SECTION_NODE,
   ELEMENT_NODE,
   F_ATTR_HOOK,
   F_CHILDREN_HOOK,
@@ -41,38 +41,34 @@ import {
   F_CONNECTED,
   HTML_NS,
   SVG_NS,
-  TEXT_NODE,
 } from "../nodes/constants.ts";
 import { T } from "../nodes/tags.ts";
-import { firstElementChild, nextElementInTree } from "../nodes/traverse.ts";
+import { childTextContent, firstElementChild, nextElementInTree } from "../nodes/traverse.ts";
+import type { CSSStyleSheet } from "../css/cssom.ts";
 import { $exposed, $impl, $styleVersion } from "../keys.ts";
 
 export interface StyleSheetHooks {
-  /** Create the CSS style sheet for a <style> element (or SVG <style>) from its child text. */
-  createSheet: ((owner: NodeImpl, text: string, media: string) => object) | null;
+  /** Create the CSS style sheet for a <style> element (or SVG <style>), whose child text it reads. */
+  createSheet: ((owner: NodeImpl, media: string) => object) | null;
   /** The element's sheet is going away (disconnected, emptied, type changed). */
   removeSheet: ((owner: NodeImpl, sheet: object) => void) | null;
   /** Optional: a sheet for <link rel=stylesheet> (no fetching happens here). */
   createLinkSheet: ((owner: NodeImpl, href: string, media: string) => object | null) | null;
-  /** Optional: incrementally append a text chunk to an unobserved <style> sheet (returns false to rebuild). */
-  appendSheetText: ((owner: NodeImpl, sheet: object, chunk: string) => boolean) | null;
+  /**
+   * Optional: bring an unobserved <style> sheet up to date with its owner's children (`changed` as
+   * in _childrenChangedSteps). Returns false when the element needs a new sheet.
+   */
+  updateSheet: ((owner: NodeImpl, sheet: object, changed: NodeImpl | null) => boolean) | null;
 }
 
 export const styleSheetHooks: StyleSheetHooks = {
   createSheet: null,
   removeSheet: null,
   createLinkSheet: null,
-  appendSheetText: null,
+  updateSheet: null,
 };
 
 const SHEET = Symbol("sheet");
-const STYLE_STATE = Symbol("styleState");
-
-interface StyleAppendState {
-  count: number;
-  tail: NodeImpl | null;
-  exposed: boolean;
-}
 
 function getSheet(el: Element): object | null {
   return (el as unknown as Record<symbol, object | null | undefined>)[SHEET] ?? null;
@@ -82,30 +78,8 @@ function setSheet(el: Element, sheet: object | null): void {
   Object.defineProperty(el, SHEET, { value: sheet, writable: true, configurable: true });
 }
 
-function getStyleState(el: Element): StyleAppendState | undefined {
-  return (el as unknown as Record<symbol, StyleAppendState | undefined>)[STYLE_STATE];
-}
-
-function setStyleState(el: Element, state: StyleAppendState): void {
-  Object.defineProperty(el, STYLE_STATE, { value: state, writable: true, configurable: true });
-}
-
-/** https://html.spec.whatwg.org/#child-text-content */
-export function childTextContent(impl: NodeImpl): string {
-  let s = "";
-  for (let c = impl.first; c !== null; c = c.next)
-    if (c.type === TEXT_NODE || c.type === CDATA_SECTION_NODE) s += c.data;
-  return s;
-}
-
 function removeAssociatedSheet(el: Element): void {
   const sheet = getSheet(el);
-  const st = getStyleState(el);
-  if (st !== undefined) {
-    st.tail = null;
-    st.count = 0;
-    st.exposed = false;
-  }
   if (sheet === null) return;
   setSheet(el, null);
   styleSheetHooks.removeSheet?.(el[$impl], sheet);
@@ -124,16 +98,7 @@ export function updateStyleBlock(el: Element): void {
     impl.doc[$styleVersion]++;
     return;
   }
-  const sheet = create(impl, childTextContent(impl), contentAttr(impl, "media") ?? "");
-  setSheet(el, sheet);
-  const st = getStyleState(el);
-  if (st !== undefined) {
-    st.count = impl.childCount;
-    st.tail = impl.last;
-    st.exposed = false;
-  } else {
-    setStyleState(el, { count: impl.childCount, tail: impl.last, exposed: false });
-  }
+  setSheet(el, create(impl, contentAttr(impl, "media") ?? ""));
 }
 
 // --- <style> ----------------------------------------------------------------------------------
@@ -154,29 +119,9 @@ export class HTMLStyleElement extends HTMLElement {
     updateStyleBlock(this);
   }
 
-  override _childrenChangedSteps(): void {
-    const impl = this[$impl];
-    const append = styleSheetHooks.appendSheetText;
-    if (append !== null && (impl.flags & F_CONNECTED) !== 0) {
-      const sheet = getSheet(this);
-      const st = getStyleState(this);
-      const last = impl.last;
-      if (
-        sheet !== null &&
-        st !== undefined &&
-        !st.exposed &&
-        impl.childCount === st.count + 1 &&
-        last !== null &&
-        (last.type === TEXT_NODE || last.type === CDATA_SECTION_NODE) &&
-        last.prev === st.tail &&
-        append(impl, sheet, last.data)
-      ) {
-        st.count = impl.childCount;
-        st.tail = last;
-        return;
-      }
-    }
-    updateStyleBlock(this);
+  override _childrenChangedSteps(changed: NodeImpl | null): void {
+    const sheet = getSheet(this);
+    if (sheet === null || styleSheetHooks.updateSheet?.(this[$impl], sheet, changed) !== true) updateStyleBlock(this);
   }
 
   override _attributeChangedSteps(
@@ -191,11 +136,7 @@ export class HTMLStyleElement extends HTMLElement {
 
   get sheet(): object | null {
     const sheet = getSheet(this);
-    if (sheet !== null) {
-      const st = getStyleState(this);
-      if (st !== undefined) st.exposed = true;
-      if ($exposed in sheet) (sheet as Record<symbol, unknown>)[$exposed] = true;
-    }
+    if (sheet !== null && $exposed in sheet) (sheet as CSSStyleSheet)._expose();
     return sheet;
   }
 

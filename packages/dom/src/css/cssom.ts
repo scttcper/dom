@@ -27,6 +27,7 @@ import { DeclBlock } from "./declarations.ts";
 import { cssPropertyToIDLAttribute, isCustomPropertyName } from "./properties.ts";
 import { longhandsOf } from "./shorthands.ts";
 import { asciiLowercase } from "../nodes/attributes.ts";
+import { childTextContent } from "../nodes/traverse.ts";
 import { isAbsoluteColorKeyword, normalizeColor } from "./colors.ts";
 import { CSSStyleDeclaration, type DeclarationOwnerRule } from "./CSSStyleDeclaration.ts";
 import { evaluateMediaQueryList, type MediaQuery, parseMediaQueryList, serializeMediaQueryList } from "./media.ts";
@@ -68,7 +69,6 @@ import {
   $block,
   $blockParsed,
   $blockText,
-  $cleanEnd,
   $compiled,
   $compiledFor,
   $condition,
@@ -93,6 +93,7 @@ import {
   $ownerNode,
   $ownerRule,
   $parent,
+  $parsedChildren,
   $prefix,
   $prelude,
   $queries,
@@ -400,10 +401,13 @@ export class CSSStyleSheet extends StyleSheet {
    * after any other change.
    */
   declare [$rebuildVersion]: number;
-  /** True when this sheet's last parse ended cleanly at top-level (safe for incremental text appends). */
-  declare [$cleanEnd]: boolean;
   /** True once script has observed this sheet via `el.sheet` or `document.styleSheets`. */
   declare [$exposed]: boolean;
+  /**
+   * A <style> sheet: how many child nodes its rules come from, or -1 until something reads them.
+   * -2 when their text ended inside a rule or comment, which text appended to it would continue.
+   */
+  declare [$parsedChildren]: number;
 
   constructor(options?: CSSStyleSheetInit) {
     const media = options?.media;
@@ -418,13 +422,13 @@ export class CSSStyleSheet extends StyleSheet {
     this[$defaultNamespace] = undefined;
     this[$version] = 0;
     this[$rebuildVersion] = 0;
-    this[$cleanEnd] = true;
     this[$exposed] = false;
+    this[$parsedChildren] = 0;
     if (options?.disabled) this[$disabled] = true;
   }
 
   /** @internal Create a non-constructed sheet for a <style>/<link> owner. */
-  static _forOwner(owner: Element, text: string, media: string, href: string | null): CSSStyleSheet {
+  static _forOwner(owner: Element, media: string, href: string | null): CSSStyleSheet {
     const sheet = new CSSStyleSheet();
     sheet[$constructed] = false;
     sheet[$ownerNode] = owner;
@@ -432,17 +436,34 @@ export class CSSStyleSheet extends StyleSheet {
     sheet[$href] = href;
     sheet[$title] = owner.getAttribute("title");
     if (media !== "") sheet[$media].mediaText = media;
-    if (text !== "") sheet._parseInto(text);
     return sheet;
   }
 
   /**
+   * @internal The rules, for readers that reach a sheet other than through script. Parsing a
+   * <style> element's text waits for one: styled-components' development mode inserts a text node
+   * per rule in the middle of the element, and each insertion replaces the whole sheet.
+   */
+  _currentRules(): CSSRule[] {
+    if (this[$parsedChildren] === -1) {
+      const owner = this[$ownerNode]![$impl];
+      this[$parsedChildren] = this._parseInto(childTextContent(owner)) ? owner.childCount : -2;
+    }
+    return this[$rules];
+  }
+
+  /** @internal Script is about to get this sheet: from here on it keeps these rules. */
+  _expose(): void {
+    this._currentRules();
+    this[$exposed] = true;
+  }
+
+  /**
    * @internal Fast path for `<style>.appendChild(TextNode)` when script has never observed this
-   * sheet (`![$exposed]`, e.g. Emotion dev mode): incrementally parses and indexes only the new
+   * sheet (updateOwnerSheet, e.g. Emotion dev mode): incrementally parses and indexes only the new
    * rules without reparsing earlier text.
    */
   _appendChunk(chunk: string): boolean {
-    if (this[$exposed] || this[$disabled] || !this[$cleanEnd]) return false;
     if (chunk === "") return true;
     const { rules: raws, cleanEnd } = parseStylesheetClean(chunk);
     if (!cleanEnd) return false;
@@ -482,14 +503,10 @@ export class CSSStyleSheet extends StyleSheet {
     sheetChanged(this);
   }
 
-  /** Populates `this[$rules]` from `text` without bumping versions. */
-  _parseInto(text: string): void {
-    if (text === "") {
-      this[$cleanEnd] = true;
-      return;
-    }
+  /** Populates `this[$rules]` from `text` without bumping versions. False when the text ended inside a rule or comment. */
+  _parseInto(text: string): boolean {
+    if (text === "") return true;
     const { rules: raws, cleanEnd } = parseStylesheetClean(text);
-    this[$cleanEnd] = cleanEnd;
     const batch = selectorBatch(raws.length);
     let seenOther = false;
     for (const raw of raws) {
@@ -506,6 +523,7 @@ export class CSSStyleSheet extends StyleSheet {
       this[$rules].push(rule);
       if (rule instanceof CSSNamespaceRule) this._registerNamespace(rule);
     }
+    return cleanEnd;
   }
 
   /** Replaces all rules from stylesheet text (no @import fetching). */

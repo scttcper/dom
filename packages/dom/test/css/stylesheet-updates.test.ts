@@ -8,8 +8,10 @@
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test, vi } from "vitest";
+import { createWindow } from "@ctrl/dom";
 import { $impl, classTokens } from "@ctrl/dom/internal";
 import { Bucket } from "../../src/css/cascade.ts";
+import { CSSStyleSheet } from "../../src/css/cssom.ts";
 import { inlineStyleCount } from "../../src/css/inline-count.ts";
 import { $disabledFieldsetSeen } from "../../src/keys.ts";
 import { makeCtrlDomWindow, makeJsdomWindow, type AnyWindow } from "../../../../tests/compat/src/harness.ts";
@@ -92,6 +94,139 @@ describe("update a style block — https://html.spec.whatwg.org/#update-a-style-
       return result;
     }
     expect(read(makeCtrlDomWindow)).toEqual(read(makeJsdomWindow));
+  });
+
+  test("disabling a sheet whose text just changed lasts until the text changes again", () => {
+    function read(make: typeof makeCtrlDomWindow) {
+      const w = make("<style>#x{opacity:.1}</style><div id=x></div>");
+      const style = w.document.querySelector("style");
+      const opacity = () => w.getComputedStyle(w.document.getElementById("x")).opacity;
+      const seen = [opacity()];
+      style.prepend("#x{opacity:.8!important}");
+      seen.push(style.disabled);
+      style.disabled = true;
+      seen.push(style.disabled, opacity(), style.sheet.cssRules.length);
+      style.prepend("#x{opacity:.4}");
+      seen.push(style.disabled, opacity());
+      style.disabled = true;
+      style.prepend("#x{opacity:.5}");
+      style.prepend("#x{opacity:.6}");
+      seen.push(style.disabled, opacity(), style.sheet.cssRules.length);
+      w.close();
+      return seen;
+    }
+    expect(read(makeCtrlDomWindow)).toEqual(read(makeJsdomWindow));
+  });
+
+  test.each([
+    ["style.sheet", (w: AnyWindow) => w.document.querySelector("style").sheet],
+    ["document.styleSheets", (w: AnyWindow) => w.document.styleSheets[0]],
+  ])("a sheet read through %s keeps its rules, detached, when an insert replaces it", (_name, sheetOf) => {
+    function read(make: typeof makeCtrlDomWindow) {
+      const w = make("<style>.a{}</style>");
+      const style = w.document.querySelector("style");
+      style.prepend(".b{}");
+      const first = sheetOf(w);
+      style.prepend(".c{}");
+      const second = sheetOf(w);
+      const result = [
+        second === first,
+        [first.ownerNode, Array.from(first.cssRules, (r: AnyWindow) => r.selectorText)],
+        [second.ownerNode === style, Array.from(second.cssRules, (r: AnyWindow) => r.selectorText)],
+        w.document.styleSheets.length,
+        sheetOf(w) === second,
+      ];
+      w.close();
+      return result;
+    }
+    const result = read(makeCtrlDomWindow);
+    expect(result).toEqual(read(makeJsdomWindow));
+    expect(result).toEqual([false, [null, [".b", ".a"]], [true, [".c", ".b", ".a"]], 1, true]);
+  });
+
+  test("a held document.styleSheets lists the new sheet with its rules after every insert", () => {
+    const w = makeCtrlDomWindow("<style>.a{}</style>");
+    const style = w.document.querySelector("style");
+    const list = w.document.styleSheets;
+    style.prepend(".b{}");
+    style.prepend(".c{}");
+    expect(list[0]).toBe(style.sheet);
+    expect(Array.from(list[0].cssRules, (r: AnyWindow) => r.selectorText)).toEqual([".c", ".b", ".a"]);
+    w.close();
+  });
+
+  test("an insert keeps @import, @namespace and @layer order as the whole text gives it", () => {
+    const w = makeCtrlDomWindow("<style>@layer a{#x{opacity:.1}}</style><div id=x></div>");
+    const style = w.document.querySelector("style");
+    const opacity = () => w.getComputedStyle(w.document.getElementById("x")).opacity;
+    style.append("@layer b{#x{opacity:.2}}");
+    expect(opacity()).toBe("0.2");
+    style.prepend("@layer b,a;");
+    expect(opacity()).toBe("0.1");
+    style.prepend("@import 'x.css';@namespace svg url(http://www.w3.org/2000/svg);");
+    expect(Array.from(style.sheet.cssRules, (r: AnyWindow) => r.constructor.name)).toEqual([
+      "CSSImportRule",
+      "CSSNamespaceRule",
+      "CSSLayerStatementRule",
+      "CSSLayerBlockRule",
+      "CSSLayerBlockRule",
+    ]);
+    w.close();
+  });
+
+  test("a style element moved, removed or retyped before anything read its new text applies where it is", () => {
+    const w = makeCtrlDomWindow("<style>#x{opacity:.1}</style><div id=x></div><div id=host></div>");
+    const { document } = w;
+    const style = document.querySelector("style");
+    const x = document.getElementById("x");
+    const root = document.getElementById("host").attachShadow({ mode: "open" });
+    root.innerHTML = "<p></p>";
+    const read = () => [w.getComputedStyle(x).opacity, w.getComputedStyle(root.firstChild).opacity];
+    expect(read()).toEqual(["0.1", "1"]);
+    style.prepend("p{opacity:.3}");
+    root.append(style);
+    expect(read()).toEqual(["1", "0.3"]);
+    style.prepend("p{opacity:.4!important}");
+    expect(read()).toEqual(["1", "0.4"]);
+    style.prepend("p{opacity:.5!important}");
+    style.remove();
+    expect(read()).toEqual(["1", "1"]);
+    document.head.append(style);
+    style.prepend("#x{opacity:.6!important}");
+    style.media = "print";
+    expect(read()).toEqual(["1", "1"]);
+    style.prepend("#x{opacity:.7!important}");
+    style.media = "";
+    expect(read()).toEqual(["0.6", "1"]);
+    style.prepend("#x{opacity:.8}");
+    style.type = "text/plain";
+    expect(read()).toEqual(["1", "1"]);
+    w.close();
+  });
+
+  test("a layout with no style read before it uses rules inserted just before", () => {
+    const w: AnyWindow = createWindow({ html: "<style></style><div></div>", layout: "lite" });
+    const div = w.document.querySelector("div");
+    const style = w.document.querySelector("style");
+    style.prepend("div{width:50px}");
+    expect(div.offsetWidth).toBe(50);
+    style.prepend("div{width:70px!important}");
+    expect(div.offsetWidth).toBe(70);
+    w.close();
+  });
+
+  test("text inserted between style reads is parsed once per read, not once per insert", () => {
+    const w = makeCtrlDomWindow("<style></style><p class=r0></p>");
+    const style = w.document.querySelector("style");
+    const color = () => w.getComputedStyle(w.document.querySelector("p")).color;
+    using parse = vi.spyOn(CSSStyleSheet.prototype, "_parseInto");
+    for (let i = 0; i < 50; i++) style.prepend(`.r${i}{color:rgb(1, 2, ${i})}`);
+    expect(color()).toBe("rgb(1, 2, 0)");
+    style.lastChild.data = ".r0{color:rgb(3, 2, 1)}";
+    style.firstChild.remove();
+    expect(color()).toBe("rgb(3, 2, 1)");
+    expect(parse).toHaveBeenCalledTimes(2);
+    w.close();
   });
 
   test("extending a sheet with repeated keys copies each existing bucket at most once", () => {

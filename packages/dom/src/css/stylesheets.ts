@@ -9,7 +9,7 @@
 import type { Document } from "../nodes/Document.ts";
 import type { Element } from "../nodes/Element.ts";
 import type { NodeImpl } from "../nodes/NodeImpl.ts";
-import { DOCUMENT_NODE, F_SHADOW_ROOT } from "../nodes/constants.ts";
+import { CDATA_SECTION_NODE, DOCUMENT_NODE, F_SHADOW_ROOT, TEXT_NODE } from "../nodes/constants.ts";
 import { compareTreeOrder, treeRoot } from "../nodes/traverse.ts";
 import { CSSStyleSheet, StyleSheetList } from "./cssom.ts";
 import { ShadowAttributeNames, type ShadowAttributeUses } from "./style-deps.ts";
@@ -17,10 +17,12 @@ import type { RuleIndex } from "./cascade.ts";
 import {
   $constructed,
   $css,
+  $disabled,
   $doc,
   $exposed,
   $impl,
   $ownerNode,
+  $parsedChildren,
   $styleVersion,
   $templateContentsOwner,
 } from "../keys.ts";
@@ -261,7 +263,7 @@ export function registerOwnerSheet(owner: NodeImpl, sheet: CSSStyleSheet): void 
   while (i > 0 && compareTreeOrder(rs.ownerNodes[i - 1], owner) > 0) i--;
   rs.ownerNodes.splice(i, 0, owner);
   rs.owners.splice(i, 0, sheet);
-  if (rs.list !== null) sheet[$exposed] = true;
+  if (rs.list !== null) sheet._expose();
   sheetRoots.set(sheet, rs);
   syncShadowRegistration(rs);
   syncList(rs);
@@ -288,15 +290,16 @@ export function unregisterOwnerSheet(owner: NodeImpl, sheet: CSSStyleSheet): voi
 }
 
 /** `styleSheetHooks.createSheet` — https://html.spec.whatwg.org/#update-a-style-block step 6 */
-export function createOwnerSheet(owner: NodeImpl, text: string, media: string): CSSStyleSheet {
-  const sheet = CSSStyleSheet._forOwner(owner.node as Element, text, media, null);
+export function createOwnerSheet(owner: NodeImpl, media: string): CSSStyleSheet {
+  const sheet = CSSStyleSheet._forOwner(owner.node as Element, media, null);
+  sheet[$parsedChildren] = -1;
   registerOwnerSheet(owner, sheet);
   return sheet;
 }
 
 /** `styleSheetHooks.createLinkSheet` — an empty sheet (nothing is fetched). */
 export function createLinkSheet(owner: NodeImpl, href: string, media: string): CSSStyleSheet {
-  const sheet = CSSStyleSheet._forOwner(owner.node as Element, "", media, href);
+  const sheet = CSSStyleSheet._forOwner(owner.node as Element, media, href);
   registerOwnerSheet(owner, sheet);
   return sheet;
 }
@@ -306,12 +309,28 @@ export function removeOwnerSheet(owner: NodeImpl, sheet: object): void {
   if (sheet instanceof CSSStyleSheet) unregisterOwnerSheet(owner, sheet);
 }
 
-/** `styleSheetHooks.appendSheetText`: incremental append for an unobserved <style> sheet. */
-export function appendOwnerSheetText(_owner: NodeImpl, sheet: object, chunk: string): boolean {
-  if (!(sheet instanceof CSSStyleSheet)) return false;
-  const rs = sheetRoots.get(sheet);
-  if (rs === undefined || rs.list !== null) return false;
-  return sheet._appendChunk(chunk);
+/**
+ * `styleSheetHooks.updateSheet`: a sheet nobody has looked into parses the children it has when
+ * somebody does, and one that only gained a last text node appends that node's rules. Any other
+ * change needs a new sheet, as does script having seen this one: it can tell the two apart.
+ */
+export function updateOwnerSheet(owner: NodeImpl, sheet: object, changed: NodeImpl | null): boolean {
+  // A new sheet is enabled, so a disabled one cannot stand in for it.
+  if (!(sheet instanceof CSSStyleSheet) || sheet[$exposed] || sheet[$disabled]) return false;
+  if (sheet[$parsedChildren] === -1) {
+    sheetChanged(sheet);
+    return true;
+  }
+  if (
+    changed === null ||
+    changed !== owner.last ||
+    owner.childCount !== sheet[$parsedChildren] + 1 ||
+    (changed.type !== TEXT_NODE && changed.type !== CDATA_SECTION_NODE) ||
+    !sheet._appendChunk(changed.data)
+  )
+    return false;
+  sheet[$parsedChildren]++;
+  return true;
 }
 
 // --- public collections ------------------------------------------------------------------------
@@ -320,7 +339,7 @@ export function appendOwnerSheetText(_owner: NodeImpl, sheet: object, chunk: str
 export function styleSheetsOf(root: NodeImpl): StyleSheetList {
   const rs = rootStylesFor(root, true)!;
   if (rs.list === null) {
-    for (let i = 0; i < rs.owners.length; i++) rs.owners[i][$exposed] = true;
+    for (let i = 0; i < rs.owners.length; i++) rs.owners[i]._expose();
     rs.list = new StyleSheetList();
     syncList(rs);
   }

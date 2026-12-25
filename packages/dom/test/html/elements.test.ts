@@ -27,6 +27,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { createWindow } from "@ctrl/dom";
 import { styleSheetHooks } from "../../src/html/resources.ts";
+import { childTextContent } from "../../src/nodes/traverse.ts";
 
 let window: any;
 let document: any;
@@ -534,7 +535,8 @@ describe("document metadata — https://html.spec.whatwg.org/#document-metadata"
   test("style elements ask the css area for a sheet when connected / changed / removed", () => {
     const calls: string[] = [];
     const saved = { ...styleSheetHooks };
-    styleSheetHooks.createSheet = (_o, text) => {
+    styleSheetHooks.createSheet = (owner) => {
+      const text = childTextContent(owner);
       calls.push("create " + text);
       return { text };
     };

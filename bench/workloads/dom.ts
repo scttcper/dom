@@ -1005,6 +1005,45 @@ export const domWorkloads: Workload[] = [
     },
   },
   {
+    // styled-components' development mode: a text node per rule, placed by where the component was
+    // defined. A parent renders before the children it imports, so its rules go in front of theirs.
+    id: "dom/styled-components-text-tag",
+    title: "Insert the rules of 100 components, parents first, into one style element and read a style",
+    kind: "dom",
+    iterations: 25,
+    warmup: 8,
+    setup({ document, window }) {
+      const target = document.createElement("p");
+      target.className = "sc-0";
+      document.body.append(target);
+      let style: any;
+      return {
+        beforeEach() {
+          style = document.createElement("style");
+          document.head.append(style);
+        },
+        run() {
+          for (let i = 99; i >= 0; i--) {
+            const first = style.childNodes[0] ?? null;
+            style.insertBefore(document.createTextNode(`.sc-${i}{display:flex;padding:${i}px;}`), first);
+            style.insertBefore(document.createTextNode(`.sc-${i}:hover{color:blue;}`), first);
+          }
+          return window.getComputedStyle(target).display;
+        },
+        verify(display) {
+          eq(display, "flex", "display");
+          eq(style.sheet.cssRules.length, 200, "rule count");
+        },
+        afterEach() {
+          style.remove();
+        },
+        close() {
+          target.remove();
+        },
+      };
+    },
+  },
+  {
     id: "dom/first-style-reads",
     title: "Find 250 freshly mounted rows by class and check their visibility",
     kind: "dom",
