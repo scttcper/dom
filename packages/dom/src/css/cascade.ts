@@ -2217,7 +2217,10 @@ function bucketsMayMatch(buckets: RuleBuckets, el: NodeImpl): boolean {
 /** Computed `display` of the element (own value, not ancestors). */
 export function computedDisplay(el: NodeImpl): string {
   if (plain(el)) return uaDisplay(el);
-  if (!inlineDeclares(el, "display")) {
+  if (inlineDeclares(el, "display")) {
+    const value = inlineDisplay(el, false);
+    if (value !== null) return value;
+  } else {
     const idx = mainRuleIndex(el);
     if (idx !== undefined) {
       if (idx === null || idx.displayBuckets === null) return uaDisplay(el);
@@ -2266,9 +2269,30 @@ function inlineDeclares(el: NodeImpl, prop: string): boolean {
   return b.indexOf(prop) !== -1 || b.indexOf("all") !== -1;
 }
 
+/**
+ * The `display` an element's inline style gives it, or null to use the full cascade. Only an !important declaration
+ * overrides an inline keyword, so it stands when the UA has none and no rule for display matches. With `noneOnly` the
+ * caller asks only whether it is none: a rule that cannot say none may then override any other keyword.
+ */
+function inlineDisplay(el: NodeImpl, noneOnly: boolean): string | null {
+  const block = inlineBlock(el)!;
+  const i = block.indexOf("display");
+  if (i === -1 || block.indexOf("all") !== -1) return null;
+  const value = block.values[i];
+  if (!SIMPLE_DISPLAY.has(value) || uaDisplayImportant(el)) return null;
+  const idx = mainRuleIndex(el);
+  if (idx === undefined) return null;
+  if (idx === null) return value;
+  const rules = noneOnly && value !== "none" ? idx.displayNoneBuckets : idx.displayBuckets;
+  return rules === null || !bucketsMayMatch(rules, el) ? value : null;
+}
+
 /** https://drafts.csswg.org/css-display-3/#valdef-display-none — own computed display is none. */
 export function isDisplayNone(el: NodeImpl): boolean {
-  if (!inlineDeclares(el, "display")) {
+  if (inlineDeclares(el, "display")) {
+    const value = inlineDisplay(el, true);
+    if (value !== null) return value === "none";
+  } else {
     const idx = mainRuleIndex(el);
     if (idx !== undefined) {
       if (idx === null) return uaDisplay(el) === "none";

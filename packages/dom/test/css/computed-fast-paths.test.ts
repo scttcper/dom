@@ -694,6 +694,98 @@ describe("answers without a style record equal the full cascade's — https://dr
     expect(read()).toEqual(hidden);
   });
 
+  // https://drafts.csswg.org/css-cascade-5/#cascade-sort: an inline declaration loses only to !important ones.
+  test.each([
+    ["no rule", "", '<p id="t" style="display: flex">', "flex"],
+    ["an inline none", "", '<p id="t" style="display: none">', "none"],
+    ["a rule it overrides", "p { display: none }", '<p id="t" style="display: flex">', "flex"],
+    ["a rule an inline none overrides", "#t { display: block }", '<p id="t" style="display: none">', "none"],
+    ["an !important rule", "p { display: none !important }", '<p id="t" style="display: flex">', "none"],
+    [
+      "an !important rule over an inline none",
+      "p { display: grid !important }",
+      '<p id="t" style="display: none">',
+      "grid",
+    ],
+    [
+      "an !important rule in a layer",
+      "@layer x { p { display: none !important } }",
+      '<p id="t" style="display: flex">',
+      "none",
+    ],
+    [
+      "an !important revert to the UA's none",
+      "p { display: revert !important }",
+      '<p id="t" hidden style="display: flex">',
+      "none",
+    ],
+    [
+      "an !important inherit of none",
+      "div { display: none } p { display: inherit !important }",
+      '<div><p id="t" style="display: flex">',
+      "none",
+    ],
+    [
+      "an !important inline declaration",
+      "p { display: none !important }",
+      '<p id="t" style="display: flex !important">',
+      "flex",
+    ],
+    ["[hidden]", "", '<p id="t" hidden style="display: block">', "block"],
+    ["hidden=until-found", "", '<p id="t" hidden="until-found" style="display: none">', "none"],
+    ["a closed dialog", "", '<dialog id="t" style="display: flex">', "flex"],
+    ["a closed popover", "", '<p id="t" popover style="display: block">', "block"],
+    ["details content", "", '<details><p id="t" style="display: grid">', "grid"],
+    [
+      "a hidden input, none !important in the UA sheet",
+      "",
+      '<input id="t" type="hidden" style="display: block !important">',
+      "none",
+    ],
+    ["noscript, none !important in the UA sheet", "", '<noscript id="t" style="display: block">', "none"],
+    ["SVG defs, none !important in the UA sheet", "", '<svg><defs id="t" style="display: block">', "none"],
+    ["a custom property", "", '<p id="t" style="--d: none; display: var(--d)">', "none"],
+    ["an unset custom property", "", '<p id="t" style="display: var(--d)">', "inline"],
+    ["revert", "", '<p id="t" hidden style="display: revert">', "none"],
+    ["revert-layer to a rule", "p { display: grid }", '<p id="t" style="display: revert-layer">', "grid"],
+    ["inherit", "", '<div style="display: none"><p id="t" style="display: inherit">', "none"],
+    ["a later all", "", '<p id="t" style="display: none; all: unset">', "inline"],
+    ["an earlier all", "", '<p id="t" style="all: unset; display: none">', "none"],
+    ["a table row", "", '<table><tr id="t" style="display: none">', "none"],
+  ])("inline display and %s", (_name, css, html, display) => {
+    const { document }: any = createWindow();
+    document.head.innerHTML = `<style>i { display: none } ${css}</style>`;
+    document.body.innerHTML = html;
+    const el = document.getElementById("t")[$impl];
+    expect([computedDisplay(el), isDisplayNone(el)]).toEqual([display, display === "none"]);
+  });
+
+  test.each([
+    ["no display rule", ""],
+    ["rules that cannot hide it", "button { display: inline-flex }"],
+    ["a rule that hides another element", "button { display: inline-flex } p, .gone { display: none }"],
+  ])("an element with an inline display under %s is not hidden, without a style record", (_name, css) => {
+    const { document }: any = createWindow();
+    document.head.innerHTML = `<style>button { color: red } ${css}</style>`;
+    document.body.innerHTML = '<button style="display: flex">b</button>';
+    const button = document.querySelector("button")[$impl];
+    expect(isDisplayNone(button)).toBe(false);
+    expect(button.cache?.style ?? null).toBeNull();
+  });
+
+  test("an inline display follows an !important rule for a state", () => {
+    const { document }: any = createWindow();
+    document.head.innerHTML = "<style>button:focus { display: none !important }</style>";
+    document.body.innerHTML = '<button style="display: flex">b</button>';
+    const button = document.querySelector("button");
+    const read = () => [computedDisplay(button[$impl]), isDisplayNone(button[$impl])];
+    expect(read()).toEqual(["flex", false]);
+    button.focus();
+    expect(read()).toEqual(["none", true]);
+    button.blur();
+    expect(read()).toEqual(["flex", false]);
+  });
+
   test.each(["flex", "none"])("a nested style read preserves the outer ancestor filter for display: %s", (display) => {
     const win = createWindow();
     onTestFinished(() => win.close());
