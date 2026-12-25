@@ -1041,7 +1041,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [concept-node-filter](https://dom.spec.whatwg.org/#concept-node-filter) | `dom/traversal/TreeWalker.ts` | `dom/traversal/tree-walker.test.ts` |
 | [concept-node-insert](https://dom.spec.whatwg.org/#concept-node-insert) | `dom/nodes/slots.ts`, `dom/nodes/tree.ts`, `dom/traversal/live.ts` | `dom/nodes/mutation-methods.test.ts`, `dom/nodes/mutation-shortcuts.test.ts`, `dom/nodes/tree.test.ts`, `dom/traversal/range-mutations-fuzz.test.ts`; WPT: `custom-elements/connected-callback-before-insertion-steps.html`, `dom/nodes/post-connection-steps-shadow-tree.html` |
 | [concept-node-length](https://dom.spec.whatwg.org/#concept-node-length) | `dom/traversal/Range.ts` | `dom/nodes/node-methods.test.ts` |
-| [concept-node-move-ext](https://dom.spec.whatwg.org/#concept-node-move-ext) | `dom/nodes/Element.ts` | `dom/nodes/interfaces-and-hooks.test.ts` |
+| [concept-node-move-ext](https://dom.spec.whatwg.org/#concept-node-move-ext) | `dom/html/resources.ts`, `dom/nodes/Element.ts` | `dom/css/stylesheet-order.test.ts`, `dom/nodes/interfaces-and-hooks.test.ts` |
 | [concept-node-pre-insert](https://dom.spec.whatwg.org/#concept-node-pre-insert) | `dom/nodes/tree.ts` | `dom/nodes/mutation-methods.test.ts` |
 | [concept-node-pre-remove](https://dom.spec.whatwg.org/#concept-node-pre-remove) | `dom/nodes/tree.ts` | `dom/nodes/tree.test.ts` |
 | [concept-node-remove](https://dom.spec.whatwg.org/#concept-node-remove) | `dom/nodes/slots.ts`, `dom/nodes/tree.ts`, `dom/observers/queue.ts` +1 | `dom/nodes/mutation-shortcuts.test.ts`, `dom/nodes/tree.test.ts`, `dom/observers/mutation-observer.test.ts`, `dom/traversal/live-per-document.test.ts` +5 |

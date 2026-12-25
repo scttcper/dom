@@ -302,6 +302,22 @@ export function unregisterOwnerSheet(owner: NodeImpl, sheet: CSSStyleSheet): voi
   owner.doc[$styleVersion]++;
 }
 
+/**
+ * `styleSheetHooks.moveSheet`: moveBefore() keeps the sheet, but the collection is in tree order.
+ * https://drafts.csswg.org/cssom/#css-style-sheet-collections
+ */
+export function moveOwnerSheet(owner: NodeImpl, sheet: object): void {
+  if (!(sheet instanceof CSSStyleSheet)) return;
+  unregisterOwnerSheet(owner, sheet);
+  sheet[$ownerNode] = owner.node as Element;
+  registerOwnerSheet(owner, sheet);
+  // Moving an ancestor moves several owners, one call each. The search above needs the ones whose
+  // turn is still to come in order too, so that the last call leaves everything (and `list`) right.
+  const rs = sheetRoots.get(sheet)!;
+  rs.owners.sort((a, b) => compareTreeOrder(a[$ownerNode]![$impl], b[$ownerNode]![$impl]));
+  rs.ownerNodes.sort(compareTreeOrder);
+}
+
 /** `styleSheetHooks.createSheet` — https://html.spec.whatwg.org/#update-a-style-block step 6 */
 export function createOwnerSheet(owner: NodeImpl, text: string, media: string): CSSStyleSheet {
   const sheet = CSSStyleSheet._forOwner(owner.node as Element, text, media, null);

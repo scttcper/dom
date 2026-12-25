@@ -13,6 +13,7 @@ import {
   appendOwnerSheetText,
   createLinkSheet,
   createOwnerSheet,
+  moveOwnerSheet,
   removeOwnerSheet,
   styleSheetsOf,
   adoptedStyleSheetsOf,
@@ -71,6 +72,7 @@ export { getComputedStyle } from "./computed.ts";
 
 styleSheetHooks.createSheet = createOwnerSheet;
 styleSheetHooks.removeSheet = removeOwnerSheet;
+styleSheetHooks.moveSheet = moveOwnerSheet;
 styleSheetHooks.createLinkSheet = createLinkSheet;
 styleSheetHooks.appendSheetText = appendOwnerSheetText;
 windowHooks.getComputedStyle = (element, pseudo) => getComputedStyle(element as Element, pseudo);

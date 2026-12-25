@@ -138,7 +138,7 @@ import {
 export class IndexedRule {
   declare sel: CompiledSelector;
   declare specificity: number;
-  /** Its sheet's IndexedSheet.index. */
+  /** Its sheet's position in cascade order (owner sheets in tree order, then adopted ones). */
   declare sheetIndex: number;
   /** When it was indexed: within a sheet, later rules have higher orders (rules appended later too). */
   declare order: number;
@@ -355,22 +355,16 @@ function sameRuleList(a: IndexedRule[] | null, b: IndexedRule[] | null): boolean
   return true;
 }
 
-/** The room left between two sheets' indexes, for sheets inserted between them later. */
-const SHEET_GAP = 1024;
-
 /** A sheet as a rule index last saw it. */
 class IndexedSheet {
   declare sheet: CSSStyleSheet;
-  /** Rises in cascade order (owner sheets in tree order, then adopted ones), with gaps. */
-  declare index: number;
   /** `$version` and rule count when last indexed. */
   declare version: number;
   declare rules: number;
   /** Its rules are in the index (not disabled, media matching). */
   declare applied: boolean;
-  constructor(sheet: CSSStyleSheet, index: number, applied: boolean) {
+  constructor(sheet: CSSStyleSheet, applied: boolean) {
     this.sheet = sheet;
-    this.index = index;
     this.version = sheet[$version];
     this.rules = sheet[$rules].length;
     this.applied = applied;
@@ -385,8 +379,6 @@ class IndexBuilder {
   declare order: number;
   declare root: LayerNode;
   declare anon: number;
-  /** Whether a layer was declared since this was last reset. */
-  declare layered: boolean;
   declare all: IndexedRule[];
 
   declare readonly noteAttribute: (name: string) => void;
@@ -406,12 +398,10 @@ class IndexBuilder {
     this.order = 0;
     this.root = new LayerNode("");
     this.anon = 0;
-    this.layered = false;
     this.all = [];
   }
 
   layer(parent: LayerNode, name: string): LayerNode {
-    this.layered = true;
     let node = parent;
     for (const part of name.split(".")) {
       let child = node.children.get(part);
@@ -503,8 +493,8 @@ class IndexBuilder {
 
   /**
    * Indexes a sheet's top-level rules from `from` on (from 0: a new sheet, checked like sheet())
-   * into an index finish() already ranked. Unless they declare a layer (`layered`), the
-   * layer ranks stand. Returns false for a sheet that does not apply.
+   * into an index finish() already ranked. They hold no layers (appendableRule), so the layer
+   * ranks stand. Returns false for a sheet that does not apply.
    */
   extend(sheet: CSSStyleSheet, from: number): boolean {
     const first = this.all.length;
@@ -577,8 +567,8 @@ export function ruleIndexFor(rs: RootStyles, doc: Document, styleVersion?: numbe
   const b = new IndexBuilder(idx, windowEnv(doc), rs.root.type === DOCUMENT_NODE ? null : docCSS(doc));
   const sheets = treeSheets(rs);
   for (let i = 0; i < sheets.length; i++) {
-    b.sheetIndex = (i + 1) * SHEET_GAP;
-    idx.sheets.push(new IndexedSheet(sheets[i], b.sheetIndex, b.sheet(sheets[i])));
+    b.sheetIndex = i;
+    idx.sheets.push(new IndexedSheet(sheets[i], b.sheet(sheets[i])));
   }
   b.finish();
   idx.builder = b;
@@ -596,56 +586,44 @@ function treeSheets(rs: RootStyles): readonly CSSStyleSheet[] {
 
 /**
  * Brings `idx` up to `styleVersion` when, since it was built, its sheets only had rules appended
- * and new sheets only came between or after them, by indexing just the new rules. Emotion inserts
- * every rule that way: in production (speedy) mode with `insertRule(rule, sheet.cssRules.length)`
- * into one sheet per cache, in development mode as a new <style> element each, which goes before
- * the elements of any cache that comes later in the document. A cascade query between two
+ * and new sheets only came after them, by indexing just the new rules. Emotion inserts every rule
+ * that way: in production (speedy) mode with `insertRule(rule, sheet.cssRules.length)` into one
+ * sheet per cache, in development mode as a new <style> element each. A cascade query between two
  * inserts rebuilt the whole index: ~100 ms in Sentry's `perf` preset, most of it under focus()
  * asking whether the element is rendered. Checked against what the index depends on (the sheet
  * list, each sheet's changes, the media environment), not against the document's style version,
- * which other trees and replaced <style> sheets also bump. On false `idx` may be half updated:
- * the caller discards it.
+ * which other trees and replaced <style> sheets also bump.
  */
 function extendIndex(idx: RuleIndex, rs: RootStyles, env: MediaEnvironment, styleVersion: number): boolean {
   const b = idx.builder;
   if (b === null || !sameEnvironment(b.env, env)) return false;
   const sheets = treeSheets(rs);
   const indexed = idx.sheets;
-  let index = 0;
-  b.layered = false;
-  for (let i = 0; i < sheets.length; i++) {
-    const sheet = sheets[i];
-    const rules = sheet[$rules];
-    const known = i < indexed.length;
-    if (known && indexed[i].sheet === sheet) {
-      const r = indexed[i];
-      // Any change but an appended rule (disabled, media, edits) bumps $rebuildVersion (_changed).
-      // The sheets inserted before this one can also have used up the gap.
-      if (sheet[$rebuildVersion] > r.version || r.index <= index) return false;
-      index = r.index;
-      if (r.applied && rules.length > r.rules) {
-        b.sheetIndex = index;
-        b.extend(sheet, r.rules);
-      }
-      r.version = sheet[$version];
-      r.rules = rules.length;
-      continue;
-    }
-    for (let k = 0; k < rules.length; k++) if (!appendableRule(rules[k])) return false;
-    // Close behind the sheet before it: the next insertion usually follows this one.
-    index += known ? 1 : SHEET_GAP;
-    b.sheetIndex = index;
-    const added = new IndexedSheet(sheet, index, b.extend(sheet, 0));
-    if (known) indexed.splice(i, 0, added);
-    else indexed.push(added);
-  }
-  // appendableRule() does not look inside @container, where a new layer still changes the ranks.
-  // The sheet now counts as indexed, so drop the builder: a second call would find nothing wrong.
-  if (b.layered) {
-    idx.builder = null;
-    return false;
-  }
   if (sheets.length < indexed.length) return false;
+  for (let i = 0; i < indexed.length; i++) {
+    const r = indexed[i];
+    const sheet = r.sheet;
+    // Any change but an appended rule (disabled, media, edits) bumps $rebuildVersion (_changed).
+    if (sheets[i] !== sheet || sheet[$rebuildVersion] > r.version) return false;
+  }
+  for (let i = indexed.length; i < sheets.length; i++) {
+    const rules = sheets[i][$rules];
+    for (let k = 0; k < rules.length; k++) if (!appendableRule(rules[k])) return false;
+  }
+  for (let i = 0; i < indexed.length; i++) {
+    const r = indexed[i];
+    const rules = r.sheet[$rules];
+    if (r.applied && rules.length > r.rules) {
+      b.sheetIndex = i;
+      b.extend(r.sheet, r.rules);
+    }
+    r.version = r.sheet[$version];
+    r.rules = rules.length;
+  }
+  for (let i = indexed.length; i < sheets.length; i++) {
+    b.sheetIndex = i;
+    indexed.push(new IndexedSheet(sheets[i], b.extend(sheets[i], 0)));
+  }
   idx.styleVersion = styleVersion;
   return true;
 }
