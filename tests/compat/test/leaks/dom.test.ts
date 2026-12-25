@@ -1583,7 +1583,8 @@ describe("heap slope", () => {
         style.textContent = selectors.join("") + " { color: blue }";
         void w.getComputedStyle(doc.body!).color;
       },
-      { warmup: 80, samples: 6, every: 60 },
+      // The compiled selectors kept by text reach their limit first.
+      { warmup: 480, samples: 6, every: 60 },
     );
     w.close();
     expect(bytesPerCycle).toBeLessThan(1024);
