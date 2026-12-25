@@ -4,8 +4,8 @@
 //   HTMLOptionsCollection       https://html.spec.whatwg.org/#htmloptionscollection
 //   the `labels` NodeList        https://html.spec.whatwg.org/#dom-lfe-labels
 //
-// All are snapshots recomputed when `Document._version` changes (version-stamped caches,
-// never invalidated by walking). The HTMLCollection subclasses override `_collect()`; the
+// All are snapshots recomputed when the document version they depend on changes (version-stamped
+// caches, never invalidated by walking). The HTMLCollection subclasses override `_collect()`; the
 // NodeLists use their own snapshot plus prototype index getters.
 
 import { cachedSnapshot, storeSnapshot } from "../../nodes/derived.ts";
@@ -297,7 +297,7 @@ setToStringTag(RadioNodeList);
 export class HTMLFormControlsCollection extends HTMLCollection {
   /** @internal Use `createFormControlsCollection(form)` (adds named property access). */
   constructor(form: NodeImpl) {
-    super(form, false, null);
+    super(form, false, null, "controls");
   }
 
   override _collect(out: Element[]): void {
