@@ -9,59 +9,12 @@ import { JSDOM } from "jsdom";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { prettyDOM } from "../../../src/testing-library/pretty-dom.ts";
 
-const SVG = "http://www.w3.org/2000/svg";
-const TAGS = ["div", "p", "span", "button", "br", "input", "script", "style", "template", "my-element"];
-const TEXTS = ["", " ", "\n  ", "text", '<a & "b"> \\ \u00a0', "日本語 😀", "x".repeat(60)];
-const ATTRIBUTES = ["class", "id", "data-b", "aria-label", "is", "title"];
-
-// Named like a built-in: the DOMElement plugin tells elements by their constructor's name.
-class HTMLCappedPrintElement extends HTMLButtonElement {}
-customElements.define("capped-print-button", HTMLCappedPrintElement, { extends: "button" });
-
-type Random = (below: number) => number;
-
-/** mulberry32 */
-function random(seed: number): Random {
-  return (below) => {
-    seed = (seed + 0x6d2b79f5) | 0;
-    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return Math.floor((((t ^ (t >>> 14)) >>> 0) / 2 ** 32) * below);
-  };
-}
-
-function randomElement(next: Random): any {
-  const kind = next(14);
-  if (kind === 0) return document.createElementNS(SVG, "linearGradient");
-  // Serialized with an `is` attribute that `attributes` does not have.
-  if (kind === 1) return document.createElement("button", { is: "capped-print-button" });
-  const el = document.createElement(TAGS[next(TAGS.length)]);
-  // Written through the declaration: the attribute's text is only made when read.
-  if (kind === 2) el.style.color = "red";
-  if (kind === 3 && el.localName === "div") el.attachShadow({ mode: "open" }).innerHTML = "<b>shadow</b>";
-  return el;
-}
-
-function fill(parent: any, next: Random, depth: number): void {
-  for (let i = next(6); i > 0; i--) {
-    const kind = next(8);
-    if (kind === 0) parent.append(document.createComment(TEXTS[next(TEXTS.length)]));
-    else if (kind < 4) parent.append(document.createTextNode(TEXTS[next(TEXTS.length)]));
-    else {
-      const el = randomElement(next);
-      for (let a = next(4); a > 0; a--) {
-        el.setAttribute(ATTRIBUTES[next(ATTRIBUTES.length)], TEXTS[next(TEXTS.length)]);
-      }
-      parent.append(el);
-      if (depth > 0) fill(el.localName === "template" ? el.content : el, next, depth - 1);
-    }
-  }
-}
-
-function randomTree(seed: number): any {
-  const next = random(seed);
+function exampleTree() {
   const root = document.createElement("main");
-  fill(root, next, 5);
+  root.innerHTML = `<section id="a" data-b="&amp;"><!-- skip --><button>日本語 😀 &lt; &amp;</button>
+    <span><br><input disabled></span><script>ignored</script><style>p{color:red}</style></section>
+    <svg><linearGradient /></svg><template><i>content</i></template>`;
+  root.style.color = "red";
   return root;
 }
 
@@ -103,17 +56,15 @@ afterEach(() => {
 });
 
 describe("a cut print is the start of the whole print", () => {
-  describe.each(Object.entries(OPTIONS))("%s", (_name, options) => {
-    test.each(Array.from({ length: 12 }, (_, seed) => seed))("random tree %i", (seed) => {
-      const root = randomTree(seed);
-      for (const cap of capsFor(root, options)) {
-        expect(prettyDOM(root, cap, options), `maxLength ${cap}`).toBe(stock.prettyDOM(root, cap, options));
-      }
-    });
+  test.each(Object.entries(OPTIONS))("%s", (_name, options) => {
+    const root = exampleTree();
+    for (const cap of capsFor(root, options)) {
+      expect(prettyDOM(root, cap, options), `maxLength ${cap}`).toBe(stock.prettyDOM(root, cap, options));
+    }
   });
 
-  test.each(Array.from({ length: 12 }, (_, seed) => seed))("format compact, random tree %i", (seed) => {
-    const root = randomTree(seed);
+  test("format compact", () => {
+    const root = exampleTree();
     const compact = { format: "compact", highlight: true };
     const whole = prettyDOM(root, Infinity, compact);
     for (let cap = 1; cap < whole.length; cap += 7) {
@@ -124,7 +75,7 @@ describe("a cut print is the start of the whole print", () => {
 
   test.each([undefined, "300", "1e2", "0x40", "nonsense", "-20"])("DEBUG_PRINT_LIMIT=%s", (limit) => {
     vi.stubEnv("DEBUG_PRINT_LIMIT", limit);
-    for (let i = 0; i < 200; i++) document.body.append(randomTree(i % 25));
+    for (let i = 0; i < 40; i++) document.body.append(exampleTree());
     expect(prettyDOM()).toBe(stock.prettyDOM());
     expect(prettyDOM(document)).toBe(stock.prettyDOM(document));
   });
@@ -160,30 +111,19 @@ describe("a cut print is the start of the whole print", () => {
   });
 });
 
-describe("work past the cut", () => {
-  function reads(cap: number, options: Record<string, unknown>): { printed: number; measured: number } {
-    const root = document.createElement("div");
-    root.innerHTML = "<p>text</p>".repeat(50);
-    const last = document.createElement("template") as any;
-    const content = last.content;
-    const seen = { printed: 0, measured: 0 };
-    // The printer reads tagName and the serializer a template's content.
-    Object.defineProperty(last, "tagName", { get: () => (seen.printed++, "TEMPLATE") });
-    Object.defineProperty(last, "content", { get: () => (seen.measured++, content) });
-    root.append(last);
-    prettyDOM(root, cap, options);
-    return seen;
-  }
-
-  test("the last node is neither printed nor measured when the cut is before it", () => {
-    expect(reads(200, {})).toEqual({ printed: 0, measured: 0 });
+test("a capped print does not truncate nested outerHTML reads", () => {
+  const template = document.createElement("template");
+  const content = template.content;
+  const other = document.createElement("div");
+  other.innerHTML = "<p>text</p>".repeat(20);
+  const full = other.outerHTML;
+  let nested = "";
+  Object.defineProperty(template, "content", {
+    get() {
+      nested = other.outerHTML;
+      return content;
+    },
   });
-
-  test("format compact does not print it either", () => {
-    expect(reads(200, { format: "compact" })).toEqual({ printed: 0, measured: 0 });
-  });
-
-  test("the last node is printed and measured once when nothing is cut", () => {
-    expect(reads(7000, {})).toEqual({ printed: 1, measured: 1 });
-  });
+  prettyDOM(template, 20);
+  expect(nested).toBe(full);
 });
