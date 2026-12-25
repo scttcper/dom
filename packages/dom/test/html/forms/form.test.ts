@@ -806,6 +806,61 @@ describe("labels — https://html.spec.whatwg.org/#dom-lfe-labels", () => {
     expect([...shadow.getElementById("x").labels]).toEqual([shadow.querySelector("label")]);
   });
 
+  test("labels sharing a for= apply only to the first element with that ID, and only if it is labelable", () => {
+    document.body!.innerHTML =
+      "<label id=a for=x>A</label><label id=w>W <input id=x></label><label id=b for=x>B</label><input id=x>";
+    const [first, second] = document.querySelectorAll("input") as any;
+    const labels = first.labels;
+    expect([...labels]).toEqual([$("a"), $("w"), $("b")]);
+    expect([...second.labels]).toEqual([]);
+    first.type = "hidden";
+    expect([...labels]).toEqual([]);
+    expect([...second.labels]).toEqual([]);
+    first.id = "y";
+    expect([...second.labels]).toEqual([$("a"), $("b")]);
+    const div = document.createElement("div");
+    div.id = "x";
+    document.body!.prepend(div);
+    expect([...second.labels]).toEqual([]);
+  });
+
+  test("labels sharing a for= across shadow trees each name the control of their own tree", () => {
+    document.body!.innerHTML =
+      "<div id=h1></div><label id=a for=x>A</label><input id=x><label id=b for=x>B</label><div id=h2></div>";
+    const [one, two] = ["h1", "h2"].map((host) => {
+      const root = $(host).attachShadow({ mode: "open" });
+      root.innerHTML = "<label for=x>S</label><p><input id=x></p><input id=x><label for=x>T</label>";
+      return root;
+    });
+    expect([...$("x").labels]).toEqual([$("a"), $("b")]);
+    for (const root of [one, two]) {
+      const [first, second] = root.querySelectorAll("input");
+      expect([...first.labels]).toEqual([...root.querySelectorAll("label")]);
+      expect([...second.labels]).toEqual([]);
+    }
+  });
+
+  test("labels sharing a for= name a form-associated custom element once it is upgraded", () => {
+    document.body!.innerHTML = "<label id=a for=x>A</label><label id=b for=x>B</label><x-field id=x></x-field>";
+    let internals: any;
+    const define = () =>
+      window.customElements.define(
+        "x-field",
+        class extends window.HTMLElement {
+          static formAssociated = true;
+          constructor() {
+            super();
+            internals = (this as any).attachInternals();
+          }
+        },
+      );
+    expect($("a").control).toBeNull();
+    define();
+    expect([...internals.labels]).toEqual([$("a"), $("b")]);
+    $("x").before(Object.assign(document.createElement("input"), { id: "x" }));
+    expect([...internals.labels]).toEqual([]);
+  });
+
   test("detached label associations follow the first ID, including the root, across edits and attachment", () => {
     const box = document.createElement("div");
     box.id = "x";

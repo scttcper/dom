@@ -2,9 +2,20 @@
 // https://github.com/testing-library/dom-testing-library/blob/main/src/queries/label-text.ts
 //
 // Same matching semantics as upstream; LabelContext resolves labels from aria's labelMapForTree
-// (one walk of the tree, reused until the document changes).
+// (one walk of the tree, reused until the document changes), or per control for a part of the
+// document.
 
-import { $impl, ariaAttr, F_ARIA_ATTRS, firstElementChild, nextElementInTree, type NodeImpl } from "@ctrl/dom/internal";
+import {
+  $impl,
+  ariaAttr,
+  DOCUMENT_NODE,
+  F_ARIA_ATTRS,
+  firstElementChild,
+  nextElementInTree,
+  T,
+  treeRoot,
+  type NodeImpl,
+} from "@ctrl/dom/internal";
 import { isLabelable } from "@ctrl/dom/aria/internal";
 import { checkContainerType, implOf, NO_OPTIONS } from "../helpers.ts";
 import {
@@ -37,7 +48,7 @@ function queryAllByLabelText(
   if (values?.ready) {
     values.collect(match, labelledElements, exact ? text : null, matchNormalizer);
   } else {
-    const ctx = new LabelContext(root, true);
+    const ctx = new LabelContext(root, !isPartOfDocument(root));
     const matchOnce = selector === "*" && !normalizer && (typeof text === "string" || typeof text === "number");
     // `queryAllByAttribute('aria-label', container, …)` in the same walk: its elements are found
     // here and matched after the labelled ones, in upstream's order (a matcher function sees the
@@ -68,6 +79,15 @@ function queryAllByLabelText(
   }
   const unique = labelledElements.length > 1 ? Array.from(new Set(labelledElements)) : labelledElements;
   return selector === "*" ? unique : unique.filter((element) => matchesSelector(element[$impl], selector));
+}
+
+/**
+ * As in `within(row)`. The label map covers the whole document and every tree edit drops it, so
+ * these queries look up only their own controls. That needs the document's index of `for` labels
+ * and ids: a control in a detached or shadow tree resolves them by walking that tree.
+ */
+function isPartOfDocument(root: NodeImpl): boolean {
+  return root.parent !== null && root.tag !== T.body && treeRoot(root).type === DOCUMENT_NODE;
 }
 
 function collectLabelled(
