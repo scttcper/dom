@@ -275,7 +275,7 @@ export function unregisterOwnerSheet(owner: NodeImpl, sheet: CSSStyleSheet): voi
   if (css !== null && rs !== undefined) {
     const i = rs.owners.indexOf(sheet);
     if (i !== -1) {
-      if (rs.index?.removeSheet(sheet) === false) rs.discardIndex();
+      rs.discardIndex();
       rs.owners.splice(i, 1);
       rs.ownerNodes.splice(i, 1);
       syncList(rs);

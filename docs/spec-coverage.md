@@ -24,7 +24,7 @@ spec, `wai-aria-1.2` is `aria`), and links without a fragment are ignored. Secti
 | --- | --: | --: | --: | --: |
 | [HTML Standard](#html-standard) | 806 | 627 | 52 | 127 |
 | [DOM Standard](#dom-standard) | 274 | 248 | 20 | 6 |
-| [CSS: cssom](#css-cssom) | 81 | 52 | 17 | 12 |
+| [CSS: cssom](#css-cssom) | 81 | 51 | 18 | 12 |
 | [CSS: geometry](#css-geometry) | 61 | 54 | 3 | 4 |
 | [Web IDL](#web-idl) | 40 | 31 | 1 | 8 |
 | [CSS: cssom-view](#css-cssom-view) | 36 | 23 | 3 | 10 |
@@ -104,7 +104,7 @@ spec, `wai-aria-1.2` is `aria`), and links without a fragment are ignored. Secti
 | [W3C: webappsec-secure-contexts](#w3c-webappsec-secure-contexts) | 1 | 1 | 0 | 0 |
 | [W3C: webdriver](#w3c-webdriver) | 1 | 0 | 0 | 1 |
 | [WebSockets Standard](#websockets-standard) | 1 | 0 | 0 | 1 |
-| **All** | 1822 | 1271 | 112 | 439 |
+| **All** | 1822 | 1270 | 113 | 439 |
 
 ## Web-platform-tests fixtures
 
@@ -1267,7 +1267,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 
 ## CSS: cssom
 
-<https://drafts.csswg.org/cssom/> — 81 sections implemented, 52 tested, 17 by WPT only, 12 untested.
+<https://drafts.csswg.org/cssom/> — 81 sections implemented, 51 tested, 18 by WPT only, 12 untested.
 
 | Section | Implemented in | Tests |
 | --- | --- | --- |
@@ -1278,7 +1278,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [css-declaration-blocks](https://drafts.csswg.org/cssom/#css-declaration-blocks) | `dom/css/declarations.ts` | `dom/css/cssom-declaration.test.ts`; WPT: `css/cssom/css-style-attr-decl-block.html` |
 | [css-object-model](https://drafts.csswg.org/cssom/#css-object-model) | `dom/css/cssom.ts` | **untested** |
 | [css-property-to-idl-attribute](https://drafts.csswg.org/cssom/#css-property-to-idl-attribute) | `dom/css/properties.ts` | `dom/css/cssom-declaration.test.ts`, `dom/css/properties.test.ts` |
-| [css-style-sheet-collections](https://drafts.csswg.org/cssom/#css-style-sheet-collections) | `dom/css/stylesheets.ts` | `dom/css/rule-index-updates.test.ts`; WPT: `css/cssom/StyleSheetList-constructable-shadow-with-style-recalc.html`, `css/cssom/StyleSheetList-constructable-shadow.html` +2 |
+| [css-style-sheet-collections](https://drafts.csswg.org/cssom/#css-style-sheet-collections) | `dom/css/stylesheets.ts` | WPT: `css/cssom/StyleSheetList-constructable-shadow-with-style-recalc.html`, `css/cssom/StyleSheetList-constructable-shadow.html` +2 |
 | [cssmargindescriptors](https://drafts.csswg.org/cssom/#cssmargindescriptors) | `dom/css/cssom.ts` | **untested** |
 | [csspagedescriptors](https://drafts.csswg.org/cssom/#csspagedescriptors) | `dom/css/cssom.ts` | `compat/css/rules.test.ts` |
 | [dom-cssgroupingrule-deleterule](https://drafts.csswg.org/cssom/#dom-cssgroupingrule-deleterule) | `dom/css/cssom.ts` | `dom/css/cssom-stylesheet.test.ts` |
@@ -1861,7 +1861,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | Section | Implemented in | Tests |
 | --- | --- | --- |
 | [all-shorthand](https://drafts.csswg.org/css-cascade/#all-shorthand) | `dom/css/declarations.ts` | `compat/css/declarations.test.ts`; WPT: `css/cssom/cssstyledeclaration-all-shorthand.html` |
-| [cascade-sort](https://drafts.csswg.org/css-cascade/#cascade-sort) | `dom/css/cascade.ts` | `dom/css/cascade.test.ts`, `dom/css/computed-values.test.ts`, `dom/css/lazy-blocks.test.ts`, `dom/css/rule-index-updates.test.ts` +1 |
+| [cascade-sort](https://drafts.csswg.org/css-cascade/#cascade-sort) | `dom/css/cascade.ts` | `dom/css/cascade.test.ts`, `dom/css/computed-values.test.ts`, `dom/css/lazy-blocks.test.ts`, `dom/css/style-invalidation.test.ts` |
 | [cascading](https://drafts.csswg.org/css-cascade/#cascading) | `dom/css/cascade.ts` | `dom/css/cascade-matching-caches.test.ts`, `dom/css/cascade.test.ts`, `dom/css/computed-fast-paths.test.ts` |
 | [computed](https://drafts.csswg.org/css-cascade/#computed) | `dom/css/cascade.ts` | `dom/css/computed-values.test.ts` |
 | [defaulting-keywords](https://drafts.csswg.org/css-cascade/#defaulting-keywords) | `dom/css/cascade.ts` | `dom/css/computed-values.test.ts` |
