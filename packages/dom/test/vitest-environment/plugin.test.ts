@@ -1,6 +1,6 @@
 /**
- * The ctrlDom() Vitest plugin (src/plugin.ts, published as `@ctrl/dom/vitest`): `sharedWorkers`
- * and the JSX runtime copies.
+ * The ctrlDom() Vitest plugin (src/plugin.ts, published as `@ctrl/dom/vitest`): `sharedWorkers`,
+ * jest-dom in `setupFiles` and the JSX runtime copies.
  *
  * Spec: Vitest plugin API — `configureVitest({ project })`, https://vitest.dev/api/advanced/plugin.
  */
@@ -73,6 +73,60 @@ describe("ctrlDom({ sharedWorkers }) — Vitest `isolate: false` with the plugin
 
   test("needs @ctrl/dom's Testing Library: stock @testing-library/react registers its cleanup for a worker's first file only", () => {
     expect(() => ctrlDom({ sharedWorkers: true, testingLibrary: false })).toThrow(/sharedWorkers.*testingLibrary/);
+  });
+});
+
+describe("ctrlDom({ testingLibrary }) — stock jest-dom named in `setupFiles`, https://vitest.dev/config/#setupfiles", () => {
+  type Hook = (context: { project: { config: object }; defineCacheKeyGenerator: () => void }) => void;
+  const require = createRequire(import.meta.url);
+  const own = (entry: string) => fileURLToPath(new URL(`../../src/jest-dom/${entry}.ts`, import.meta.url));
+  /** The project's config after the plugin, from the setup file paths Vitest resolved (`/` on every OS). */
+  const configured = (options: Parameters<typeof ctrlDom>[0], files: string[], extra = {}) => {
+    const config = { pool: "forks", setupFiles: files, sequence: { hooks: "stack" }, ...extra };
+    (ctrlDom(options).configureVitest as unknown as Hook)({ project: { config }, defineCacheKeyGenerator() {} });
+    return config;
+  };
+  const setupFiles = (...args: Parameters<typeof configured>) => configured(...args).setupFiles;
+  const stock = (specifier: string) => require.resolve(specifier).replaceAll(sep, "/");
+
+  test.each([
+    ["@testing-library/jest-dom", "index"],
+    ["@testing-library/jest-dom/vitest", "vitest"],
+  ])("%s, as an ES module or CommonJS, becomes @ctrl/dom's", (specifier, entry) => {
+    const cjs = stock(specifier);
+    expect(setupFiles({}, [cjs, cjs.replace(/\.js$/, ".mjs")])).toEqual([own(entry), own(entry)]);
+  });
+
+  test("keeps the order, after the `sharedWorkers` setup file", () => {
+    const files = ["/project/before.ts", stock("@testing-library/jest-dom/vitest"), "/project/after.ts"];
+    const replaced = ["/project/before.ts", own("vitest"), "/project/after.ts"];
+    expect(setupFiles({}, files)).toEqual(replaced);
+    expect(setupFiles({ sharedWorkers: true }, files)).toEqual([
+      expect.stringMatching(/[\\/]shared-workers\.ts$/),
+      ...replaced,
+    ]);
+  });
+
+  test.each([
+    "/project/@testing-library/jest-dom/vitest.ts",
+    "/project/test/@testing-library/jest-dom/dist/vitest.js",
+    "/project/node_modules/my-setup/jest-dom/dist/vitest.js",
+    "/project/node_modules/@testing-library/jest-dom-extra/dist/vitest.js",
+    "/project/node_modules/@testing-library/jest-dom/dist/vitest.js/setup.ts",
+    "/project/vitest.setup.ts",
+  ])("leaves the project's own %s", (file) => {
+    expect(setupFiles({}, [file])).toEqual([file]);
+  });
+
+  test("leaves `globalSetup`, which runs in Vitest's main process", () => {
+    const globalSetup = [stock("@testing-library/jest-dom/vitest")];
+    expect(configured({}, [], { globalSetup })).toMatchObject({ globalSetup: [...globalSetup], setupFiles: [] });
+  });
+
+  test("`testingLibrary: false` and browser mode keep stock jest-dom", () => {
+    const files = [stock("@testing-library/jest-dom/vitest")];
+    expect(setupFiles({ testingLibrary: false }, files)).toEqual(files);
+    expect(setupFiles({}, files, { browser: { enabled: true } })).toEqual(files);
   });
 });
 

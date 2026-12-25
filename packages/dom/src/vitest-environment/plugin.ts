@@ -95,6 +95,17 @@ const TESTING_LIBRARY = [
   { find: /^@testing-library\/jest-dom(\/.*)?$/, replacement: "@ctrl/dom/jest-dom$1" },
 ];
 
+/**
+ * Stock jest-dom's entries that extend `expect`, as Vitest resolves them. `setupFiles` entries are
+ * resolved without Vite, so the aliases above never see a package named there.
+ */
+const STOCK_JEST_DOM = /\/node_modules\/@testing-library\/jest-dom\/dist\/(index|vitest)\.m?js$/;
+
+function ownSetupFile(file: string): string {
+  const entry = STOCK_JEST_DOM.exec(file)?.[1];
+  return entry === undefined ? file : sibling(`../jest-dom/${entry}`);
+}
+
 const ownRequire = createRequire(import.meta.url);
 
 function stripFsPrefix(id: string): string {
@@ -226,6 +237,9 @@ export function ctrlDom(options: CtrlDomPluginOptions = {}): Plugin {
       defineCacheKeyGenerator(
         () => `@ctrl/dom testingLibrary=${testingLibrary} jsxRuntime=${jsxRuntime} reactCjs=2${extension}`,
       );
+      // Here rather than in `config`: inline projects that share the root's Vite server skip that
+      // hook, and plugins after this one may still add setup files there.
+      if (testingLibrary) config.setupFiles = config.setupFiles.map(ownSetupFile);
       // First, so each file starts from the reset: before the project's setup files import anything.
       if (sharedWorkers && config.pool !== "vmThreads" && config.pool !== "vmForks") {
         config.setupFiles = [sharedWorkersSetup, ...config.setupFiles];
