@@ -1,5 +1,31 @@
 # Changelog
 
+## [0.5.10](https://github.com/scttcper/dom/compare/@ctrl/dom@0.5.9...@ctrl/dom@0.5.10) (2026-12-25)
+
+
+### Bug Fixes
+
+* **css:** Respect cascade layers inside appended containers ([#105](https://github.com/scttcper/dom/issues/105)) ([94c6e4a](https://github.com/scttcper/dom/commit/94c6e4a3bce8dbcd61665bb75b1069a17099e799))
+* **vitest:** Use our jest-dom when setupFiles names the stock one ([#104](https://github.com/scttcper/dom/issues/104)) ([9da592a](https://github.com/scttcper/dom/commit/9da592a155cab8c8f92e59546ac937e9c17b4005))
+
+
+### Performance
+
+* **css:** Answer more visibility checks without a full cascade ([#107](https://github.com/scttcper/dom/issues/107)) ([4ff5927](https://github.com/scttcper/dom/commit/4ff5927727b8adb995ad8817228be90f7313b883))
+* **css:** Don't let all: unset turn off the visibility shortcuts ([#108](https://github.com/scttcper/dom/issues/108)) ([41d146d](https://github.com/scttcper/dom/commit/41d146db6649dd4f91c8b363426d2b8501259cc2))
+* **css:** Keep the visibility fast path for rules with comments ([#103](https://github.com/scttcper/dom/issues/103)) ([323cdc9](https://github.com/scttcper/dom/commit/323cdc9fe0a62e411a5e0ab52573ab7862834b0d))
+* **css:** Parse style element text when something reads it ([#91](https://github.com/scttcper/dom/issues/91)) ([b400a51](https://github.com/scttcper/dom/commit/b400a51727a979a70fcf375822ef3ca7ec25c394))
+* **css:** Place style tags inserted before others cheaply ([#102](https://github.com/scttcper/dom/issues/102)) ([2ee4663](https://github.com/scttcper/dom/commit/2ee466353a89f7acbd72158344f6c76a29727706))
+* **css:** Share one rule index between roots with the same sheets ([#94](https://github.com/scttcper/dom/issues/94)) ([70b0259](https://github.com/scttcper/dom/commit/70b0259e19eeda5194d500d060863e67dee2cc01))
+* **css:** Stop nested flex layout from doubling at every level ([#96](https://github.com/scttcper/dom/issues/96)) ([d5775f0](https://github.com/scttcper/dom/commit/d5775f07240b6f1b38db957f47ef3f541d51c3d5))
+* **css:** Stop retrying ancestors a selector already ruled out ([#100](https://github.com/scttcper/dom/issues/100)) ([6a98180](https://github.com/scttcper/dom/commit/6a9818030f9c31405ef8fd371ba3e25d3f487d69))
+* **dom:** Resolve duplicate-id labels once ([#92](https://github.com/scttcper/dom/issues/92)) ([c6770fd](https://github.com/scttcper/dom/commit/c6770fd7cf3c8441791a398a158ec8fb189eb12b))
+* **dom:** Stop rebuilding form control lists ([#101](https://github.com/scttcper/dom/issues/101)) ([34dc867](https://github.com/scttcper/dom/commit/34dc867f82c18be8c9cee6de1af87e2931dcdb9b))
+* **dom:** Stop rescanning shadow hosts on every insert ([#95](https://github.com/scttcper/dom/issues/95)) ([3b548e6](https://github.com/scttcper/dom/commit/3b548e6c1adea75d2f2fefe8960f879ddc1a76b2))
+* **forms:** Make validity reads on radio groups cheaper ([#106](https://github.com/scttcper/dom/issues/106)) ([4cebbd2](https://github.com/scttcper/dom/commit/4cebbd25f3a8910c812048b1c593adc216728802))
+* **testing-library:** Stop prettyDOM at the print limit ([#97](https://github.com/scttcper/dom/issues/97)) ([eb89b09](https://github.com/scttcper/dom/commit/eb89b094432b75cdcef182078354a22a77c4bce7))
+* **user-event:** Stop leaking a live range per delete ([#98](https://github.com/scttcper/dom/issues/98)) ([6041d33](https://github.com/scttcper/dom/commit/6041d336014e21f8b71357ccd42d731f2235dd1f))
+
 ## [0.5.9](https://github.com/scttcper/dom/compare/@ctrl/dom@0.5.8...@ctrl/dom@0.5.9) (2026-12-22)
 
 
