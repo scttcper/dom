@@ -33,6 +33,15 @@ describe("@container — https://drafts.csswg.org/css-conditional-5/#container-r
     expect(window.getComputedStyle(p).display).toBe("none");
   });
 
+  test("a layer inside an appended container ranks after existing layers", () => {
+    const { window, p } = page("@layer base { p { opacity: .1 } } @layer theme { p { opacity: .2 } }");
+    expect(window.getComputedStyle(p).opacity).toBe("0.2");
+    const style = window.document.createElement("style");
+    style.textContent = "@container (min-width: 1px) { @layer overrides { p { opacity: .3 } } }";
+    window.document.head.append(style);
+    expect(window.getComputedStyle(p).opacity).toBe("0.3");
+  });
+
   test("an element shown by a matching rule can be focused", () => {
     const { window, p } = page("p { display: none } @container (min-width: 512px) { p { display: flex } }");
     p.tabIndex = 0;
