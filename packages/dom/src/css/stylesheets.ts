@@ -308,14 +308,27 @@ export function unregisterOwnerSheet(owner: NodeImpl, sheet: CSSStyleSheet): voi
  */
 export function moveOwnerSheet(owner: NodeImpl, sheet: object): void {
   if (!(sheet instanceof CSSStyleSheet)) return;
-  unregisterOwnerSheet(owner, sheet);
-  sheet[$ownerNode] = owner.node as Element;
-  registerOwnerSheet(owner, sheet);
-  // Moving an ancestor moves several owners, one call each. The search above needs the ones whose
-  // turn is still to come in order too, so that the last call leaves everything (and `list`) right.
-  const rs = sheetRoots.get(sheet)!;
+  const rs = sheetRoots.get(sheet);
+  if (rs === undefined || rs.root !== treeRoot(owner)) {
+    unregisterOwnerSheet(owner, sheet);
+    sheet[$ownerNode] = owner.node as Element;
+    registerOwnerSheet(owner, sheet);
+    return;
+  }
+  // Moving a subtree can move several sheets at once. Restore tree order before
+  // another insertion can search the list, and update a held StyleSheetList too.
+  const nodes = rs.ownerNodes;
+  const i = nodes.indexOf(owner);
+  if (
+    (i === 0 || compareTreeOrder(nodes[i - 1], owner) < 0) &&
+    (i === nodes.length - 1 || compareTreeOrder(owner, nodes[i + 1]) < 0)
+  )
+    return;
   rs.owners.sort((a, b) => compareTreeOrder(a[$ownerNode]![$impl], b[$ownerNode]![$impl]));
-  rs.ownerNodes.sort(compareTreeOrder);
+  for (let j = 0; j < nodes.length; j++) nodes[j] = rs.owners[j][$ownerNode]![$impl];
+  rs.discardIndex();
+  syncList(rs);
+  owner.doc[$styleVersion]++;
 }
 
 /** `styleSheetHooks.createSheet` — https://html.spec.whatwg.org/#update-a-style-block step 6 */

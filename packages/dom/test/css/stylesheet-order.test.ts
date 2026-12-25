@@ -178,6 +178,23 @@ describe("a moved element's sheet — https://dom.spec.whatwg.org/#concept-node-
     expect(color(p)).toBe("rgb(2, 2, 2)");
   });
 
+  test("a held list follows a group of sheets moved within the same tree", () => {
+    const p = page();
+    const { body, styleSheets } = p.document;
+    const group = section(p);
+    const last = style(p, "p{color:blue}");
+    group.append(link(p), style(p, "p{color:red}"));
+    body.append(last);
+    const [a, b, c] = Array.from(styleSheets);
+    expect(color(p)).toBe("blue");
+    body.moveBefore(group, null);
+    expect(Array.from(styleSheets)).toEqual([c, a, b]);
+    expect(color(p)).toBe("red");
+    body.moveBefore(group, last);
+    expect(Array.from(styleSheets)).toEqual([a, b, c]);
+    expect(color(p)).toBe("blue");
+  });
+
   test("moveBefore() of an ancestor into a shadow tree takes its sheets along, in order", () => {
     const p = page();
     p.shadow.prepend(style(p, "p{color:rgb(1,1,1)}"));
