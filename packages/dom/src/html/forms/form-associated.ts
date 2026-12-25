@@ -354,11 +354,15 @@ export function labelsFor(el: NodeImpl): readonly NodeImpl[] {
   }
   const named = el.id === "" ? undefined : forLabelsIndex(el.doc).get(el.id);
   if (named === undefined) return out ?? NO_LABELS;
-  // labeledControl resolves `for` in the label's own tree, so a match shares el's tree.
   if (Array.isArray(named)) {
+    // https://html.spec.whatwg.org/#labeled-control: every one of these labels in el's tree names the
+    // same element, the first there with the ID. Resolve it once, not once per label.
+    const root = treeRoot(el);
+    if (!isLabelable(el) || elementByIdInRoot(root, el.id) !== el) return out ?? NO_LABELS;
     out ??= [];
-    for (const label of named) if (labeledControl(label) === el) out.push(label);
+    for (const label of named) if (treeRoot(label) === root) out.push(label);
   } else if (labeledControl(named) === el) {
+    // labeledControl resolves `for` in the label's own tree, so a match shares el's tree.
     if (out === undefined) return [named];
     out.push(named);
   } else return out ?? NO_LABELS;

@@ -70,7 +70,7 @@ spec, `wai-aria-1.2` is `aria`), and links without a fragment are ignored. Secti
 | [CSS: css-anchor-position](#css-css-anchor-position) | 3 | 1 | 0 | 2 |
 | [CSS: css-flexbox](#css-css-flexbox) | 3 | 3 | 0 | 0 |
 | [CSS: css-images](#css-css-images) | 3 | 2 | 0 | 1 |
-| [CSS: css-scoping](#css-css-scoping) | 3 | 0 | 1 | 2 |
+| [CSS: css-scoping](#css-css-scoping) | 3 | 1 | 0 | 2 |
 | [CSS: css-transforms](#css-css-transforms) | 3 | 1 | 0 | 2 |
 | [URL Standard](#url-standard) | 3 | 0 | 0 | 3 |
 | [Compatibility Standard](#compatibility-standard) | 2 | 2 | 0 | 0 |
@@ -104,7 +104,7 @@ spec, `wai-aria-1.2` is `aria`), and links without a fragment are ignored. Secti
 | [W3C: webappsec-secure-contexts](#w3c-webappsec-secure-contexts) | 1 | 1 | 0 | 0 |
 | [W3C: webdriver](#w3c-webdriver) | 1 | 0 | 0 | 1 |
 | [WebSockets Standard](#websockets-standard) | 1 | 0 | 0 | 1 |
-| **All** | 1822 | 1271 | 112 | 439 |
+| **All** | 1822 | 1272 | 111 | 439 |
 
 ## Web-platform-tests fixtures
 
@@ -484,7 +484,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [dom-label-control](https://html.spec.whatwg.org/#dom-label-control) | `dom/html/forms/HTMLLabelElement.ts` | `compat/forms/form-algorithms.test.ts` |
 | [dom-label-form](https://html.spec.whatwg.org/#dom-label-form) | `dom/html/forms/HTMLLabelElement.ts` | `compat/forms/form-algorithms.test.ts` |
 | [dom-legend-form](https://html.spec.whatwg.org/#dom-legend-form) | `dom/html/forms/HTMLFieldSetElement.ts` | `compat/forms/form-algorithms.test.ts` |
-| [dom-lfe-labels](https://html.spec.whatwg.org/#dom-lfe-labels) | `dom/html/forms/HTMLInputElement.ts`, `dom/html/forms/collections.ts`, `dom/html/forms/form-associated.ts` | `dom/aria/internal.test.ts`, `dom/html/forms/form.test.ts`, `dom/nodes/mutation-shortcuts-custom-elements.test.ts`; WPT: `html/semantics/forms/the-label-element/labels-live-attribute-changes.html`, `html/semantics/forms/the-label-element/labels-live-label-removal.html` |
+| [dom-lfe-labels](https://html.spec.whatwg.org/#dom-lfe-labels) | `dom/html/forms/HTMLInputElement.ts`, `dom/html/forms/collections.ts`, `dom/html/forms/form-associated.ts` | `dom/aria/internal.test.ts`, `dom/html/forms/form.test.ts`, `dom/nodes/mutation-shortcuts-custom-elements.test.ts`, `dom/testing-library/differential/duplicate-id-labels.test.ts`; WPT: `html/semantics/forms/the-label-element/labels-live-attribute-changes.html`, `html/semantics/forms/the-label-element/labels-live-label-removal.html` |
 | [dom-localstorage](https://html.spec.whatwg.org/#dom-localstorage) | `dom/window/Window.ts` | `dom/vitest-environment/storage-history.test.ts`, `dom/window/window-apis.test.ts` |
 | [dom-location](https://html.spec.whatwg.org/#dom-location) | `dom/window/Window.ts` | `dom/window/window-apis.test.ts` |
 | [dom-location-ancestororigins](https://html.spec.whatwg.org/#dom-location-ancestororigins) | `dom/window/Location.ts` | `dom/window/window-apis.test.ts` |
@@ -685,7 +685,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [interactively-validate-the-constraints](https://html.spec.whatwg.org/#interactively-validate-the-constraints) | `dom/html/forms/form-submission.ts` | `compat/forms/form-algorithms.test.ts` |
 | [invoke-custom-element-reactions](https://html.spec.whatwg.org/#invoke-custom-element-reactions) | `dom/html/custom-elements.ts` | `dom/html/custom-elements.test.ts`; WPT: `custom-elements/reaction-timing.html` |
 | [is-modal](https://html.spec.whatwg.org/#is-modal) | `dom/html/top-layer.ts` | `dom/html/invokers-toggle.test.ts` |
-| [labeled-control](https://html.spec.whatwg.org/#labeled-control) | `dom/aria/forms.ts`, `dom/html/forms/form-associated.ts`, `dom/testing-library/label-helpers.ts` | `dom/aria/internal.test.ts`, `dom/testing-library/unit/label-map-cache.test.ts`, `compat/forms/form-algorithms.test.ts` |
+| [labeled-control](https://html.spec.whatwg.org/#labeled-control) | `dom/aria/forms.ts`, `dom/html/forms/form-associated.ts`, `dom/testing-library/label-helpers.ts` | `dom/aria/internal.test.ts`, `dom/testing-library/differential/duplicate-id-labels.test.ts`, `dom/testing-library/unit/label-map-cache.test.ts`, `compat/forms/form-algorithms.test.ts` |
 | [language](https://html.spec.whatwg.org/#language) | `dom/html/innerText.ts`, `dom/selectors/state.ts` | `dom/selectors/html-state.test.ts` |
 | [legacy-pre-activation-behavior](https://html.spec.whatwg.org/#legacy-pre-activation-behavior) | `dom/events/activation.ts` | `compat/html/activation.test.ts` |
 | [light-dismiss-open-dialogs](https://html.spec.whatwg.org/#light-dismiss-open-dialogs) | `dom/html/interactive.ts` | `dom/html/top-layer.test.ts` |
@@ -905,7 +905,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [the-input-element:legacy-canceled-activation-behavior](https://html.spec.whatwg.org/#the-input-element:legacy-canceled-activation-behavior) | `dom/html/forms/HTMLInputElement.ts` | `dom/html/forms/activation.test.ts` |
 | [the-input-element:legacy-pre-activation-behavior](https://html.spec.whatwg.org/#the-input-element:legacy-pre-activation-behavior) | `dom/html/forms/HTMLInputElement.ts` | `dom/html/forms/activation.test.ts` |
 | [the-insertion-mode](https://html.spec.whatwg.org/#the-insertion-mode) | `dom/parser/treebuilder.ts` | **untested** |
-| [the-label-element](https://html.spec.whatwg.org/#the-label-element) | `dom/html/forms/HTMLLabelElement.ts` | `dom/html/forms/form.test.ts`, `dom/user-event/event/default-prevented.test.ts`, `dom/user-event/event/interaction-regressions.test.ts`, `compat/forms/form-owner.test.ts`; WPT: `html/semantics/forms/the-label-element/label-inside-anchor.html` |
+| [the-label-element](https://html.spec.whatwg.org/#the-label-element) | `dom/html/forms/HTMLLabelElement.ts` | `dom/html/forms/form.test.ts`, `dom/testing-library/differential/duplicate-id-labels.test.ts`, `dom/user-event/event/default-prevented.test.ts`, `dom/user-event/event/interaction-regressions.test.ts` +1; WPT: `html/semantics/forms/the-label-element/label-inside-anchor.html` |
 | [the-label-element:activation-behaviour](https://html.spec.whatwg.org/#the-label-element:activation-behaviour) | `dom/html/forms/HTMLLabelElement.ts` | `dom/html/forms/activation.test.ts`, `dom/html/forms/face-autofill.test.ts`, `compat/forms/submission-activation.test.ts` |
 | [the-legend-element](https://html.spec.whatwg.org/#the-legend-element) | `dom/html/forms/HTMLFieldSetElement.ts` | `compat/forms/form-algorithms.test.ts` |
 | [the-link-element](https://html.spec.whatwg.org/#the-link-element) | `dom/html/resources.ts` | `compat/html/elements.test.ts` |
@@ -1027,7 +1027,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [concept-getelementsbyclassname](https://dom.spec.whatwg.org/#concept-getelementsbyclassname) | `dom/nodes/Element.ts` | WPT: `dom/nodes/getElementsByClassName-14.htm` |
 | [concept-getelementsbytagname](https://dom.spec.whatwg.org/#concept-getelementsbytagname) | `dom/nodes/Element.ts` | `dom/collections/collections.test.ts` |
 | [concept-getelementsbytagnamens](https://dom.spec.whatwg.org/#concept-getelementsbytagnamens) | `dom/nodes/Element.ts` | `dom/collections/token-lists.test.ts` |
-| [concept-live-range](https://dom.spec.whatwg.org/#concept-live-range) | `dom/traversal/live.ts` | `dom/nodes/mutation-shortcuts.test.ts`, `dom/traversal/live-per-document.test.ts`, `dom/traversal/range-mutations-fuzz.test.ts`, `dom/traversal/range.test.ts` +3 |
+| [concept-live-range](https://dom.spec.whatwg.org/#concept-live-range) | `dom/traversal/live.ts` | `dom/nodes/mutation-shortcuts.test.ts`, `dom/traversal/live-per-document.test.ts`, `dom/traversal/range-mutations-fuzz.test.ts`, `dom/traversal/range.test.ts` +4 |
 | [concept-mo-callback](https://dom.spec.whatwg.org/#concept-mo-callback) | `dom/observers/MutationObserver.ts` | `dom/observers/mutation-records.test.ts` |
 | [concept-mo-queue](https://dom.spec.whatwg.org/#concept-mo-queue) | `dom/observers/MutationObserver.ts` | `dom/observers/mutation-records.test.ts` |
 | [concept-node-adopt](https://dom.spec.whatwg.org/#concept-node-adopt) | `dom/html/HTMLElement.ts`, `dom/html/custom-elements.ts`, `dom/nodes/tree.ts` | `dom/aria/internal.test.ts`, `dom/css/stylesheet-updates.test.ts`, `dom/nodes/element-node-misc.test.ts`, `dom/nodes/per-document-gates.test.ts` +2; WPT: `dom/nodes/node-realm-adoption-after-frame-removal.html`, `dom/nodes/node-realm-mixed-across-adoption.html` +2 |
@@ -1610,11 +1610,11 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [headings](https://drafts.csswg.org/selectors/#headings) | `dom/selectors/compile.ts`, `dom/selectors/parser.ts` | `dom/selectors/matching.test.ts`; WPT: `css/selectors/heading-prefixed.html`, `css/selectors/invalidation/heading-pseudo-class-in-has-with-headingoffset.html` +2 |
 | [input-pseudos](https://drafts.csswg.org/selectors/#input-pseudos) | `dom/selectors/state.ts` | `dom/selectors/pseudo-classes.test.ts`, `compat/forms/pseudo-classes.test.ts` |
 | [match-a-selector-against-a-pseudo-element](https://drafts.csswg.org/selectors/#match-a-selector-against-a-pseudo-element) | `dom/selectors/internal.ts` | **untested** |
-| [match-a-selector-against-an-element](https://drafts.csswg.org/selectors/#match-a-selector-against-an-element) | `dom/selectors/compile.ts`, `dom/selectors/filter.ts` | `dom/selectors/engine-shortcuts.test.ts` |
+| [match-a-selector-against-an-element](https://drafts.csswg.org/selectors/#match-a-selector-against-an-element) | `dom/selectors/compile.ts`, `dom/selectors/filter.ts` | `dom/selectors/combinators.test.ts`, `dom/selectors/engine-shortcuts.test.ts` |
 | [modal-state](https://drafts.csswg.org/selectors/#modal-state) | `dom/html/top-layer.ts` | WPT: `css/selectors/modal-pseudo-class.html` |
 | [parse-selector](https://drafts.csswg.org/selectors/#parse-selector) | `dom/selectors/parser.ts` | **untested** |
 | [pseudo-element-states](https://drafts.csswg.org/selectors/#pseudo-element-states) | `dom/selectors/parser.ts` | **untested** |
-| [relational](https://drafts.csswg.org/selectors/#relational) | `dom/selectors/compile.ts` | `dom/css/style-invalidation.test.ts`, `dom/selectors/matching.test.ts`, `dom/selectors/pseudo-classes.test.ts`, `dom/selectors/wpt-selectors.test.ts`; WPT: `css/selectors/invalidation/child-indexed-pseudo-classes-in-has.html`, `css/selectors/invalidation/defined-in-has.html` +38 |
+| [relational](https://drafts.csswg.org/selectors/#relational) | `dom/selectors/compile.ts` | `dom/css/style-invalidation.test.ts`, `dom/selectors/combinators.test.ts`, `dom/selectors/matching.test.ts`, `dom/selectors/pseudo-classes.test.ts` +1; WPT: `css/selectors/invalidation/child-indexed-pseudo-classes-in-has.html`, `css/selectors/invalidation/defined-in-has.html` +38 |
 | [scope-element](https://drafts.csswg.org/selectors/#scope-element) | `dom/selectors/compile.ts` | **untested** |
 | [scoping-root](https://drafts.csswg.org/selectors/#scoping-root) | `dom/selectors/index.ts` | **untested** |
 | [specificity-rules](https://drafts.csswg.org/selectors/#specificity-rules) | `dom/selectors/compile.ts`, `dom/selectors/internal.ts` | `dom/selectors/matching.test.ts`, `dom/selectors/parser.test.ts`; WPT: `css/selectors/has-specificity.html`, `css/selectors/selector-specificity.html` |
@@ -2285,13 +2285,13 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 
 ## CSS: css-scoping
 
-<https://drafts.csswg.org/css-scoping/> — 3 sections implemented, 0 tested, 1 by WPT only, 2 untested.
+<https://drafts.csswg.org/css-scoping/> — 3 sections implemented, 1 tested, 0 by WPT only, 2 untested.
 
 | Section | Implemented in | Tests |
 | --- | --- | --- |
 | [featureless](https://drafts.csswg.org/css-scoping/#featureless) | `dom/selectors/compile.ts` | **untested** |
 | [flat-tree](https://drafts.csswg.org/css-scoping/#flat-tree) | `dom/html/top-layer.ts` | **untested** |
-| [host-selector](https://drafts.csswg.org/css-scoping/#host-selector) | `dom/selectors/compile.ts` | WPT: `css/cssom/getComputedStyle-shadow-host.html` |
+| [host-selector](https://drafts.csswg.org/css-scoping/#host-selector) | `dom/selectors/compile.ts` | `dom/selectors/combinators.test.ts`; WPT: `css/cssom/getComputedStyle-shadow-host.html` |
 
 ## CSS: css-transforms
 

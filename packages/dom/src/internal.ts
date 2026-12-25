@@ -70,7 +70,7 @@ export function classTokens(el: NodeImplType): string[] {
 }
 export { matches, closest, querySelector, querySelectorAll, indexedDescendantById } from "./selectors/index.ts";
 export { serializeIdentifier } from "./selectors/serialize.ts";
-export { serializeNode } from "./serializer/index.ts";
+export { outerHTMLExceeds } from "./serializer/index.ts";
 export { suppressActivation } from "./events/Event.ts";
 
 // --- window area ---
