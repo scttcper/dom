@@ -2349,6 +2349,7 @@ export function computedVisibility(el: NodeImpl): string {
     }
     const hasInline = inlineStyleCount(doc) > 0;
     let stop: NodeImpl | null = null;
+    // The first element that may declare it has the value `el` inherits: nothing in between does.
     for (let n: NodeImpl | null = el; n !== null; n = inheritanceParent(n)) {
       if (canMemo && n !== el && n.cache !== null) {
         const nc = n.cache as NodeCache;
@@ -2358,13 +2359,13 @@ export function computedVisibility(el: NodeImpl): string {
         }
       }
       if (hasInline && (n.flags & F_HAS_STYLE_ATTR) !== 0 && inlineDeclares(n, "visibility")) {
-        return computedValueOf(styleRecord(el), "visibility");
+        return computedValueOf(styleRecord(n), "visibility");
       }
       if (n.ns === HTML_NS && isTableCollapseTag(n.tag) && attr(n, "hidden") !== null) {
-        return computedValueOf(styleRecord(el), "visibility");
+        return computedValueOf(styleRecord(n), "visibility");
       }
       if (visBuckets !== null && bucketsMayMatch(visBuckets, n)) {
-        return computedValueOf(styleRecord(el), "visibility");
+        return computedValueOf(styleRecord(n), "visibility");
       }
     }
     if (canMemo) {
@@ -2398,6 +2399,7 @@ export function pointerEvents(el: NodeImpl): string {
       if ((ec.forQuery(ver, sv).queryFlags & Q_POINTER_AUTO) !== 0) return "auto";
     }
     let stop: NodeImpl | null = null;
+    // The first element that may declare it has the value `el` inherits: nothing in between does.
     for (let n: NodeImpl | null = el; n !== null; n = inheritanceParent(n)) {
       if (canMemo && n !== el && n.cache !== null) {
         const nc = n.cache as NodeCache;
@@ -2407,10 +2409,10 @@ export function pointerEvents(el: NodeImpl): string {
         }
       }
       if (hasInline && (n.flags & F_HAS_STYLE_ATTR) !== 0 && inlineDeclares(n, "pointer-events")) {
-        return computedValueOf(styleRecord(el), "pointer-events");
+        return computedValueOf(styleRecord(n), "pointer-events");
       }
       if (peBuckets !== null && bucketsMayMatch(peBuckets, n)) {
-        return computedValueOf(styleRecord(el), "pointer-events");
+        return computedValueOf(styleRecord(n), "pointer-events");
       }
     }
     if (canMemo) {

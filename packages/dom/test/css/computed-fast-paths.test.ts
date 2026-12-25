@@ -623,6 +623,77 @@ describe("answers without a style record equal the full cascade's — https://dr
     expect([...button.children].map((el) => el[$impl].cache?.style ?? null)).toEqual([null, null]);
   });
 
+  test.each([
+    ["a rule on an ancestor", ".shell { visibility: visible; pointer-events: auto }", "", "visible", "auto"],
+    ["a rule that hides it", ".shell { visibility: hidden; pointer-events: none }", "", "hidden", "none"],
+    ["an inline style on an ancestor", "", "visibility: collapse; pointer-events: none", "collapse", "none"],
+    [
+      "an ancestor that inherits its own",
+      ".shell { visibility: inherit; pointer-events: unset }",
+      "",
+      "visible",
+      "auto",
+    ],
+  ])(
+    "%s gives a descendant its visibility and pointer-events, and only the ancestor a style record",
+    (_name, css, style, visibility, events) => {
+      const { document }: any = createWindow();
+      document.head.innerHTML = `<style>button { color: red } ${css}</style>`;
+      document.body.innerHTML = `<div class="shell" style="${style}"><p style="display: contents"><button>b</button></p></div>`;
+      const button = document.querySelector("button")[$impl];
+      expect([computedVisibility(button), pointerEvents(button)]).toEqual([visibility, events]);
+      expect(button.cache?.style ?? null).toBeNull();
+      expect(document.querySelector("p")[$impl].cache?.style ?? null).toBeNull();
+      expect(document.querySelector(".shell")[$impl].cache.style).not.toBeNull();
+    },
+  );
+
+  // Focus changes no document version, so an answer remembered for the descendants would be stale.
+  test.each([
+    [
+      "a custom property set on :focus",
+      ".shell",
+      ".shell { visibility: var(--v, visible); pointer-events: var(--p, auto) } .shell:focus { --v: hidden; --p: none }",
+    ],
+    [
+      "a custom property set through :has(:focus)",
+      "input",
+      ".shell { visibility: var(--v, visible); pointer-events: var(--p, auto) } .shell:has(:focus) { --v: hidden; --p: none }",
+    ],
+    [
+      "a custom property inherited from further up",
+      "body",
+      "body:focus { --v: hidden; --p: none } .shell { visibility: var(--v, visible); pointer-events: var(--p, auto) }",
+    ],
+    [
+      "the declaration itself on :focus",
+      ".shell",
+      ".shell { visibility: visible; pointer-events: auto } .shell:focus { visibility: hidden; pointer-events: none }",
+    ],
+    [
+      "an all: unset that wins until :focus",
+      ".shell",
+      ".shell { visibility: hidden; pointer-events: none } .shell:not(:focus) { all: unset !important }",
+    ],
+  ])("a descendant follows its ancestor's state: %s", (_name, focused, css) => {
+    const { document }: any = createWindow();
+    document.head.innerHTML = `<style>${css}</style>`;
+    document.body.tabIndex = 0;
+    document.body.innerHTML = '<div class="shell" tabindex="0"><p><button>b</button></p><input></div>';
+    const target = document.querySelector(focused);
+    const elements = ["button", "p"].map((selector) => document.querySelector(selector)[$impl]);
+    const read = () => elements.flatMap((el) => [computedVisibility(el), pointerEvents(el)]);
+    const shown = ["visible", "auto", "visible", "auto"];
+    const hidden = ["hidden", "none", "hidden", "none"];
+    expect(read()).toEqual(shown);
+    target.focus();
+    expect(read()).toEqual(hidden);
+    target.blur();
+    expect(read()).toEqual(shown);
+    target.focus();
+    expect(read()).toEqual(hidden);
+  });
+
   test.each(["flex", "none"])("a nested style read preserves the outer ancestor filter for display: %s", (display) => {
     const win = createWindow();
     onTestFinished(() => win.close());
@@ -660,7 +731,7 @@ describe("random pages answer as the full cascade does — https://drafts.csswg.
   // oxfmt-ignore
   const SELECTORS = [
     ".a", ".b", ".c", "div", "span", "button", "tr", "input", "dialog", "*", ".a .b", ".b > *", ".a.b", "[hidden]",
-    ".a:focus", ".b:focus", ":not(.a):focus", ".a:has(:checked)", ":checked", ":popover-open", ":where(.c)", "#n3",
+    ".a:focus", ".b:focus", ":not(.a):focus", ".b:not(:focus)", ".a:has(:focus)", ".a:has(:checked)", ":checked", ":popover-open", ":where(.c)", "#n3",
   ];
   const VALUES: Record<string, string[]> = {
     visibility:
@@ -704,6 +775,7 @@ describe("random pages answer as the full cascade does — https://drafts.csswg.
   const STEPS: Array<(el: any, step: Step) => void> = [
     (el) => el.focus(),
     (el) => el.focus(),
+    (el) => el.parentNode.focus(),
     (el) => el.blur(),
     (el) => ((el.ownerDocument.querySelector("input") ?? {}).checked = true),
     (el) => ((el.ownerDocument.querySelector("input") ?? {}).checked = false),
