@@ -140,6 +140,7 @@ import {
   msgTooLong,
   msgTooShort,
   msgUnderflow,
+  V_ALL,
   V_BAD_INPUT,
   V_CUSTOM_ERROR,
   V_PATTERN_MISMATCH,
@@ -827,25 +828,25 @@ export class HTMLInputElement extends HTMLElement {
     return isActuallyDisabled(impl) || hasDatalistAncestor(impl);
   }
 
-  _validityFlags(): number {
+  _validityFlags(asked = V_ALL): number {
     const impl = this[$impl];
     const type = inputType(impl);
     let flags = this[$customValidity] ? V_CUSTOM_ERROR : 0;
+    if (type === I_RADIO) {
+      // The only built-in constraint of a radio, and the only one that reads other elements.
+      if ((asked & V_VALUE_MISSING) !== 0 && radioGroupMissing(impl)) flags |= V_VALUE_MISSING;
+      return flags;
+    }
     const mode = valueMode(type);
     // valueMissing
     if (requiredApplies(type) && attr(impl, "required") !== null) {
       if (type === I_CHECKBOX) {
         if (!this._checkedness()) flags |= V_VALUE_MISSING;
-      } else if (type === I_RADIO) {
-        if (radioGroupMissing(impl)) flags |= V_VALUE_MISSING;
       } else if (type === I_FILE) {
         if (this[$control].files === null || this[$control].files.length === 0) flags |= V_VALUE_MISSING;
       } else if (mode === MODE_VALUE && this._isMutable() && this._currentValue(type) === "") {
         flags |= V_VALUE_MISSING;
       }
-    } else if (type === I_RADIO && radioGroupMissing(impl)) {
-      // Any required member of the group makes the whole group suffer from being missing.
-      flags |= V_VALUE_MISSING;
     }
     if (mode !== MODE_VALUE) return flags;
     const value = this._currentValue(type);
@@ -1249,20 +1250,31 @@ function reindexRadio(el: NodeImpl, from: string | null, to: string | null): voi
  */
 function radioInserted(el: NodeImpl): void {
   const root = connectingRoot();
-  let checkedEarlier = false;
-  if (root !== null && root !== el) {
-    forEachInRadioGroup(el, (other) => {
-      checkedEarlier = isInclusiveAncestor(root, other) && (other.node as HTMLInputElement)._checkedness();
-      return checkedEarlier;
-    });
-  }
+  const checkedEarlier =
+    root !== null &&
+    root !== el &&
+    someInRadioGroup(el, (other) => isChecked(other) && isInclusiveAncestor(root, other));
   if (checkedEarlier) uncheck(el);
   else uncheckOtherRadios(el);
 }
 
+function isChecked(radio: NodeImpl): boolean {
+  return (radio.node as HTMLInputElement)._checkedness();
+}
+
+function isRequired(radio: NodeImpl): boolean {
+  return attr(radio, "required") !== null;
+}
+
+/** Whether `uncheck` has anything to do: until checkedness is set, a later `checked` attribute changes it. */
+function canUncheck(radio: NodeImpl): boolean {
+  const control = (radio.node as HTMLInputElement)[$control];
+  return !control.checkedSet || control.checked;
+}
+
 function uncheck(radio: NodeImpl): boolean {
+  if (!canUncheck(radio)) return false;
   const w = radio.node as HTMLInputElement;
-  if (w[$control].checkedSet && !w[$control].checked) return false;
   const checked = w._checkedness();
   radio.doc[$version]++;
   w[$control].checked = false;
@@ -1270,13 +1282,21 @@ function uncheck(radio: NodeImpl): boolean {
   return checked;
 }
 
-function forEachInRadioGroup(el: NodeImpl, fn: (other: NodeImpl) => boolean): void {
+/**
+ * Stops at the first other group member passing `test` and, if supplied, `visit`.
+ * Test checkedness or requiredness before climbing the tree to find each candidate’s form owner.
+ */
+function someInRadioGroup(
+  el: NodeImpl,
+  test: (radio: NodeImpl) => boolean,
+  visit?: (member: NodeImpl) => boolean,
+): boolean {
   const name = attr(el, "name");
-  if (name === null || name === "") return;
+  if (name === null || name === "") return false;
   const owner = formOwner(el);
   if ((el.flags & F_CONNECTED) !== 0) {
     const members = el.doc[$radios]?.get(name);
-    if (members === undefined) return;
+    if (members === undefined) return false;
     // Many forms can reuse one name (a list of rating forms). When this form's list of controls
     // is current and shorter than the name's, walk that instead. Never build it for this: every
     // tree edit drops it. During an insertion it can predate the inserted nodes.
@@ -1286,18 +1306,18 @@ function forEachInRadioGroup(el: NodeImpl, fn: (other: NodeImpl) => boolean): vo
         for (let i = 0; i < controls.length; i++) {
           const n = controls[i];
           if (n === el || n.tag !== T.input || inputType(n) !== I_RADIO || attr(n, "name") !== name) continue;
-          if (fn(n)) return;
+          if (test(n) && (visit === undefined || visit(n))) return true;
         }
-        return;
+        return false;
       }
     }
     // A form owner implies the same tree; without one, members must share el's tree.
     const root = owner === null ? treeRoot(el) : null;
     for (const n of members) {
-      if (n === el || formOwner(n) !== owner || (root !== null && treeRoot(n) !== root)) continue;
-      if (fn(n)) return;
+      if (n === el || !test(n) || formOwner(n) !== owner || (root !== null && treeRoot(n) !== root)) continue;
+      if (visit === undefined || visit(n)) return true;
     }
-    return;
+    return false;
   }
   // Members whose form owner is a form are where that form's owned elements can be.
   const root = owner === null ? treeRoot(el) : formOwnerScope(owner, true);
@@ -1308,15 +1328,16 @@ function forEachInRadioGroup(el: NodeImpl, fn: (other: NodeImpl) => boolean): vo
   ) {
     if (n === el || n.tag !== T.input) continue;
     if (attr(n, "name") !== name || inputType(n) !== I_RADIO) continue;
-    if (formOwner(n) !== owner) continue;
-    if (fn(n)) return;
+    if (!test(n) || formOwner(n) !== owner) continue;
+    if (visit === undefined || visit(n)) return true;
   }
+  return false;
 }
 
 /** Set checkedness false on every other member of el's radio button group. */
 export function uncheckOtherRadios(el: NodeImpl): NodeImpl | null {
   let previous: NodeImpl | null = null;
-  forEachInRadioGroup(el, (other) => {
+  someInRadioGroup(el, canUncheck, (other) => {
     if (uncheck(other) && previous === null) previous = other;
     return false;
   });
@@ -1325,31 +1346,16 @@ export function uncheckOtherRadios(el: NodeImpl): NodeImpl | null {
 
 /** Radio valueMissing: some member is required and no member is checked. */
 function radioGroupMissing(el: NodeImpl): boolean {
-  const self = el.node as HTMLInputElement;
-  if (self._checkedness()) return false;
+  if (isChecked(el)) return false;
   // A radio without a (non-empty) name is in no radio button group
   // (https://html.spec.whatwg.org/#radio-button-group), so nothing makes it missing (as in
   // browsers; WPT form-validation-validity-valueMissing.html).
-  const name = attr(el, "name");
-  if (name === null || name === "") return false;
-  let required = attr(el, "required") !== null;
-  let checked = false;
-  forEachInRadioGroup(el, (other) => {
-    if ((other.node as HTMLInputElement)._checkedness()) {
-      checked = true;
-      return true;
-    }
-    if (attr(other, "required") !== null) required = true;
-    return false;
-  });
-  return required && !checked;
+  if (!attr(el, "name")) return false;
+  return !someInRadioGroup(el, isChecked) && (isRequired(el) || someInRadioGroup(el, isRequired));
 }
 
 /** Whether `el` (a radio) has no checked member in its group — `:indeterminate` for radios. */
 export function radioGroupHasNoChecked(el: NodeImpl): boolean {
-  if ((el.node as HTMLInputElement)._checkedness()) return false;
-  let checked = false;
-  forEachInRadioGroup(el, (other) => (checked = (other.node as HTMLInputElement)._checkedness()));
-  return !checked;
+  return !isChecked(el) && !someInRadioGroup(el, isChecked);
 }
 installAutocomplete(HTMLInputElement);

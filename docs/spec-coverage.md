@@ -772,7 +772,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [queue-a-popover-toggle-event-task](https://html.spec.whatwg.org/#queue-a-popover-toggle-event-task) | `dom/html/top-layer.ts` | `dom/html/dialog-popover-details.test.ts`, `dom/html/element-tasks.test.ts` |
 | [queue-a-task](https://html.spec.whatwg.org/#queue-a-task) | `dom/window/clock.ts` | `dom/window/clock.test.ts` |
 | [queue-an-element-task](https://html.spec.whatwg.org/#queue-an-element-task) | `dom/html/events.ts` | `dom/html/element-tasks.test.ts` |
-| [radio-button-group](https://html.spec.whatwg.org/#radio-button-group) | `dom/html/forms/HTMLInputElement.ts` | `dom/html/forms/input.test.ts`, `dom/html/forms/radio-groups.test.ts`, `compat/forms/checkedness.test.ts`; WPT: `html/semantics/forms/the-input-element/radio-groupname-case.html` |
+| [radio-button-group](https://html.spec.whatwg.org/#radio-button-group) | `dom/html/forms/HTMLInputElement.ts` | `dom/html/forms/input.test.ts`, `dom/html/forms/radio-groups.test.ts`, `dom/html/forms/radio-validity.test.ts`, `compat/forms/checkedness.test.ts`; WPT: `html/semantics/forms/the-input-element/radio-groupname-case.html` |
 | [radionodelist](https://html.spec.whatwg.org/#radionodelist) | `dom/html/forms/collections.ts` | `compat/forms/form-owner.test.ts` |
 | [range-state-(type=range](https://html.spec.whatwg.org/#range-state-(type=range) | `dom/html/forms/HTMLInputElement.ts` | `compat/forms/input-value.test.ts`, `compat/forms/pseudo-classes.test.ts`; WPT: `html/semantics/forms/the-input-element/range.html` |
 | [rawtext-state](https://html.spec.whatwg.org/#rawtext-state) | `dom/parser/tokenizer.ts` | **untested** |
@@ -788,7 +788,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [report-the-error](https://html.spec.whatwg.org/#report-the-error) | `dom/events/report.ts` | **untested** |
 | [request-close-return-value](https://html.spec.whatwg.org/#request-close-return-value) | `dom/html/interactive.ts` | `dom/html/invokers-toggle.test.ts` |
 | [request-close-source-element](https://html.spec.whatwg.org/#request-close-source-element) | `dom/html/interactive.ts` | `dom/html/invokers-toggle.test.ts` |
-| [reset-the-form-owner](https://html.spec.whatwg.org/#reset-the-form-owner) | `dom/html/forms/form-associated.ts` | `dom/html/forms/form.test.ts` |
+| [reset-the-form-owner](https://html.spec.whatwg.org/#reset-the-form-owner) | `dom/html/forms/form-associated.ts` | `dom/html/forms/form.test.ts`, `dom/html/forms/radio-validity.test.ts` |
 | [reset-the-insertion-mode-appropriately](https://html.spec.whatwg.org/#reset-the-insertion-mode-appropriately) | `dom/parser/treebuilder.ts` | **untested** |
 | [rules-for-parsing-floating-point-number-values](https://html.spec.whatwg.org/#rules-for-parsing-floating-point-number-values) | `dom/html/forms/microsyntaxes.ts`, `dom/html/reflect.ts` | `compat/html/output-progress-meter.test.ts`; WPT: `html/semantics/forms/the-meter-element/meter-leading-plus-sign.html` |
 | [rules-for-parsing-integers](https://html.spec.whatwg.org/#rules-for-parsing-integers) | `dom/html/reflect.ts` | `dom/html/forms/controls-details.test.ts` |
@@ -863,7 +863,7 @@ harness by path or by directory; known-failing subtests are listed with reasons 
 | [the-button-element:activation-behaviour](https://html.spec.whatwg.org/#the-button-element:activation-behaviour) | `dom/html/forms/HTMLButtonElement.ts`, `dom/html/invokers.ts` | `dom/html/forms/activation.test.ts`, `compat/forms/submission-activation.test.ts`, `compat/html/activation.test.ts` |
 | [the-button-element:attr-button-commandfor](https://html.spec.whatwg.org/#the-button-element:attr-button-commandfor) | `dom/html/invokers.ts` | `dom/html/wpt-popover.test.ts` |
 | [the-commandevent-interface](https://html.spec.whatwg.org/#the-commandevent-interface) | `dom/html/invokers.ts` | `dom/html/invokers-toggle.test.ts` |
-| [the-constraint-validation-api](https://html.spec.whatwg.org/#the-constraint-validation-api) | `dom/html/forms/validation.ts` | `compat/forms/validation.test.ts`; WPT: `html/semantics/forms/constraints/form-validation-checkValidity.html`, `html/semantics/forms/constraints/form-validation-reportValidity.html` +18 |
+| [the-constraint-validation-api](https://html.spec.whatwg.org/#the-constraint-validation-api) | `dom/html/forms/validation.ts` | `dom/html/forms/radio-validity.test.ts`, `compat/forms/validation.test.ts`; WPT: `html/semantics/forms/constraints/form-validation-checkValidity.html`, `html/semantics/forms/constraints/form-validation-reportValidity.html` +18 |
 | [the-datalist-element](https://html.spec.whatwg.org/#the-datalist-element) | `dom/html/forms/HTMLOutputElement.ts` | WPT: `html/semantics/forms/the-datalist-element/datalistoptions.html` |
 | [the-datatransfer-interface](https://html.spec.whatwg.org/#the-datatransfer-interface) | `dom/events/DataTransfer.ts` | `dom/events/DataTransfer.test.ts` |
 | [the-datatransferitem-interface](https://html.spec.whatwg.org/#the-datatransferitem-interface) | `dom/events/DataTransfer.ts` | `dom/events/DataTransfer.test.ts` |

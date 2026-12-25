@@ -23,13 +23,17 @@ export const V_RANGE_OVERFLOW = 1 << 6;
 export const V_STEP_MISMATCH = 1 << 7;
 export const V_BAD_INPUT = 1 << 8;
 export const V_CUSTOM_ERROR = 1 << 9;
+export const V_ALL = (1 << 10) - 1;
 
 /** Internal contract every element with the constraint validation API implements. */
 export interface Validatable extends Element {
   [$customValidity]?: string;
   [$validity]?: ValidityState | null;
-  /** Bit set of V_* flags describing the current validity state. */
-  _validityFlags(): number;
+  /**
+   * Bit set of V_* flags describing the current validity state. An element may leave out the flags
+   * that are not `asked` for (all are by default).
+   */
+  _validityFlags(asked?: number): number;
   /** https://html.spec.whatwg.org/#barred-from-constraint-validation */
   _barredFromValidation(): boolean;
   /**
@@ -37,6 +41,10 @@ export interface Validatable extends Element {
    * Only elements with built-in constraints have one: the others' flags are 0 or customError.
    */
   _validationMessage?(flags: number): string;
+}
+
+function hasFlag(el: Validatable, flag: number): boolean {
+  return (el._validityFlags(flag) & flag) !== 0;
 }
 
 /** https://html.spec.whatwg.org/#validitystate */
@@ -50,34 +58,34 @@ export class ValidityState {
   }
 
   get valueMissing(): boolean {
-    return (this[$el]._validityFlags() & V_VALUE_MISSING) !== 0;
+    return hasFlag(this[$el], V_VALUE_MISSING);
   }
   get typeMismatch(): boolean {
-    return (this[$el]._validityFlags() & V_TYPE_MISMATCH) !== 0;
+    return hasFlag(this[$el], V_TYPE_MISMATCH);
   }
   get patternMismatch(): boolean {
-    return (this[$el]._validityFlags() & V_PATTERN_MISMATCH) !== 0;
+    return hasFlag(this[$el], V_PATTERN_MISMATCH);
   }
   get tooLong(): boolean {
-    return (this[$el]._validityFlags() & V_TOO_LONG) !== 0;
+    return hasFlag(this[$el], V_TOO_LONG);
   }
   get tooShort(): boolean {
-    return (this[$el]._validityFlags() & V_TOO_SHORT) !== 0;
+    return hasFlag(this[$el], V_TOO_SHORT);
   }
   get rangeUnderflow(): boolean {
-    return (this[$el]._validityFlags() & V_RANGE_UNDERFLOW) !== 0;
+    return hasFlag(this[$el], V_RANGE_UNDERFLOW);
   }
   get rangeOverflow(): boolean {
-    return (this[$el]._validityFlags() & V_RANGE_OVERFLOW) !== 0;
+    return hasFlag(this[$el], V_RANGE_OVERFLOW);
   }
   get stepMismatch(): boolean {
-    return (this[$el]._validityFlags() & V_STEP_MISMATCH) !== 0;
+    return hasFlag(this[$el], V_STEP_MISMATCH);
   }
   get badInput(): boolean {
-    return (this[$el]._validityFlags() & V_BAD_INPUT) !== 0;
+    return hasFlag(this[$el], V_BAD_INPUT);
   }
   get customError(): boolean {
-    return (this[$el]._validityFlags() & V_CUSTOM_ERROR) !== 0;
+    return hasFlag(this[$el], V_CUSTOM_ERROR);
   }
   get valid(): boolean {
     return this[$el]._validityFlags() === 0;
