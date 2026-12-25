@@ -24,6 +24,7 @@
 import { describe, expect, onTestFinished, test } from "vitest";
 import { JSDOM } from "jsdom";
 import { createWindow } from "@ctrl/dom";
+import { computeAccessibleName } from "@ctrl/dom/aria";
 import {
   $impl,
   computedDisplay,
@@ -609,6 +610,19 @@ describe("answers without a style record equal the full cascade's — https://dr
     expect(doc.getElementById("ub").checkVisibility()).toBe(true);
   });
 
+  test.each([
+    ["display on neither child", "b { color: red } p { display: none }", "onetwo"],
+    ["one display rule for a child", "b { display: block }", "one two"],
+    ["a display rule for each child", "b { display: inline } i { display: flex }", "one two"],
+  ])("a name computed under a sheet with %s builds no style record for them", (_name, css, name) => {
+    const { document }: any = createWindow();
+    document.head.innerHTML = `<style>${css}</style>`;
+    document.body.innerHTML = "<button><b>one</b><i>two</i></button>";
+    const button = document.querySelector("button");
+    expect(computeAccessibleName(button)).toBe(name);
+    expect([...button.children].map((el) => el[$impl].cache?.style ?? null)).toEqual([null, null]);
+  });
+
   test.each(["flex", "none"])("a nested style read preserves the outer ancestor filter for display: %s", (display) => {
     const win = createWindow();
     onTestFinished(() => win.close());
@@ -631,5 +645,153 @@ describe("answers without a style record equal the full cascade's — https://dr
     });
     if (display === "none") expect(isDisplayNone(video[$impl])).toBe(true);
     else expect(computedDisplay(video[$impl])).toBe("flex");
+  });
+});
+
+/**
+ * Random pages, read as they are and, in a second window, with a shadow sheet that turns the shortcuts off for the whole
+ * document. Steps between the reads change state with and without a DOM mutation: a remembered answer must not outlive
+ * either.
+ */
+describe("random pages answer as the full cascade does — https://drafts.csswg.org/css-cascade-5/#cascading", () => {
+  const TAGS = "div div div span span button b table tbody tr tr td input input dialog details noscript svg defs".split(
+    " ",
+  );
+  // oxfmt-ignore
+  const SELECTORS = [
+    ".a", ".b", ".c", "div", "span", "button", "tr", "input", "dialog", "*", ".a .b", ".b > *", ".a.b", "[hidden]",
+    ".a:focus", ".b:focus", ":not(.a):focus", ".a:has(:checked)", ":checked", ":popover-open", ":where(.c)", "#n3",
+  ];
+  const VALUES: Record<string, string[]> = {
+    visibility:
+      "visible visible hidden collapse inherit initial unset revert revert-layer var(--v) var(--v,visible)".split(" "),
+    display:
+      "none none block flex inline-flex contents table-row NONE inherit initial unset revert revert-layer var(--d)".split(
+        " ",
+      ),
+    "pointer-events": "none auto auto inherit initial unset revert var(--p) var(--p,auto)".split(" "),
+    opacity: "0 1 .5 unset inherit var(--o)".split(" "),
+    all: "unset unset UNSET revert initial inherit revert-layer var(--all)".split(" "),
+    "--v": ["hidden", "visible"],
+    "--d": ["none", "block"],
+    "--p": ["none", "auto"],
+    "--all": ["unset", "initial"],
+  };
+  const PROPERTIES = Object.keys(VALUES);
+  const ATTRIBUTES = [
+    ["hidden", ""],
+    ["hidden", "until-found"],
+    ["popover", ""],
+    ["open", ""],
+    ["type", "hidden"],
+    ["type", "checkbox"],
+  ];
+  const WRAPPERS = [
+    (r: string) => r,
+    (r: string) => r,
+    (r: string) => `@layer x{${r}}`,
+    (r: string) => `@layer y{${r}}`,
+  ];
+
+  interface Step {
+    kind: number;
+    target: number;
+    className: string;
+    style: string;
+    rule: string;
+  }
+
+  const STEPS: Array<(el: any, step: Step) => void> = [
+    (el) => el.focus(),
+    (el) => el.focus(),
+    (el) => el.blur(),
+    (el) => ((el.ownerDocument.querySelector("input") ?? {}).checked = true),
+    (el) => ((el.ownerDocument.querySelector("input") ?? {}).checked = false),
+    (el, { className }) => (el.className = className),
+    (el, { style }) => el.setAttribute("style", style),
+    (el) => el.toggleAttribute("hidden"),
+    (el) => el.ownerDocument.body.append(el),
+    (el, { rule }) => el.ownerDocument.styleSheets[0].insertRule(rule, 0),
+  ];
+
+  function randomPage(seed: number) {
+    let state = seed;
+    const pick = (n: number) => ((state = (Math.imul(state, 1103515245) + 12345) >>> 0) >>> 16) % n;
+    const from = <T>(list: readonly T[]): T => list[pick(list.length)];
+    const many = <T>(n: number, make: () => T): T[] => Array.from({ length: n }, make);
+    const block = () =>
+      many(1 + pick(3), () => from(PROPERTIES))
+        .map((name) => `${name}:${from(VALUES[name])}${from(["", "", "", "!important"])}`)
+        .join(";");
+    const rule = () => from(WRAPPERS)(`${from(SELECTORS)}{${block()}}`);
+    const className = () => from(["", "a", "b", "c", "a b", "b c"]);
+    return {
+      css: many(1 + pick(5), rule).join("\n"),
+      nodes: many(14, () => ({
+        tag: from(TAGS),
+        // Mostly a chain: what is inherited has some way to go.
+        up: from([1, 1, 1, 2, 3]),
+        className: className(),
+        attributes: many(from([0, 0, 1]), () => from(ATTRIBUTES)),
+        styles: many(from([0, 0, 1]), block),
+      })),
+      steps: many(6, (): Step => ({
+        kind: pick(STEPS.length),
+        target: pick(14),
+        className: className(),
+        style: block(),
+        rule: `${from(SELECTORS)}{${block()}}`,
+      })),
+    };
+  }
+
+  /** The answers for every element before and after each step, bottom-up, so that a parent is asked after its children. */
+  function read(page: ReturnType<typeof randomPage>, fullCascade: boolean): string[] {
+    const { document }: any = createWindow();
+    document.head.appendChild(document.createElement("style")).textContent = page.css;
+    const gate = document.body.appendChild(document.createElement("div")).attachShadow({ mode: "open" });
+    gate.innerHTML = "<style>.ctrl-dom-never-matches { color: red }</style>".repeat(Number(fullCascade));
+    const elements: any[] = [document.body];
+    for (const { tag, up, className, attributes, styles } of page.nodes) {
+      const el = /^(?:svg|defs)$/.test(tag)
+        ? document.createElementNS("http://www.w3.org/2000/svg", tag)
+        : document.createElement(tag);
+      el.setAttribute("class", className);
+      el.setAttribute("tabindex", "0");
+      for (const [name, value] of attributes) el.setAttribute(name, value);
+      for (const style of styles) el.setAttribute("style", style);
+      el.append(`t${elements.length}`);
+      elements[Math.max(0, elements.length - up)].append(el);
+      elements.push(el);
+    }
+    const answers = (when: string) =>
+      elements.toReversed().map((el, i) => {
+        const impl = el[$impl];
+        return [
+          `${when} #${elements.length - 1 - i} <${el.localName}>`,
+          computedVisibility(impl),
+          pointerEvents(impl),
+          `none: ${isDisplayNone(impl)}`,
+          computedDisplay(impl),
+          computedValue(impl, "opacity"),
+          computeAccessibleName(el),
+        ].join(" | ");
+      });
+    return page.steps.reduce((out, step, i) => {
+      STEPS[step.kind](elements[1 + step.target], step);
+      return out.concat(answers(`after step ${i}`));
+    }, answers("at first"));
+  }
+
+  test.each([1, 2, 3, 4])("300 pages, seed %i", (seed) => {
+    const pages = Array.from({ length: 300 }, (_, i) => randomPage(seed * 1000 + i));
+    const seen = new Set<string>();
+    for (const page of pages) {
+      const full = read(page, true);
+      expect(read(page, false), JSON.stringify(page, null, 1)).toEqual(full);
+      for (const answer of full) seen.add(answer.split(" | ").slice(1, 5).join(" "));
+    }
+    // The pages reach most combinations of answers.
+    expect(seen.size).toBeGreaterThan(50);
   });
 });

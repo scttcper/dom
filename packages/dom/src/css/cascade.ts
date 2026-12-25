@@ -657,7 +657,7 @@ const UA_DISPLAY = valuesByTag("inline", {
  * normal-importance UA rules (author styles override them); `input[type=hidden]` is
  * `!important` (see uaDisplayImportant).
  */
-export function uaDisplay(el: NodeImpl): string {
+function uaDisplay(el: NodeImpl): string {
   if (el.ns !== HTML_NS) {
     if (el.ns === SVG_NS && svgNeverRendered(el)) return "none";
     return el.parent !== null && el.parent.type === DOCUMENT_NODE ? "block" : "inline";
@@ -2233,11 +2233,6 @@ export function computedDisplay(el: NodeImpl): string {
     }
   }
   return computeDisplay(styleRecord(el));
-}
-
-/** Computed `display` when author or inline styles could set it, else null (it is `uaDisplay(el)`). */
-export function styledDisplay(el: NodeImpl): string | null {
-  return plain(el) ? null : computeDisplay(styleRecord(el));
 }
 
 /** Single-tree main RuleIndex when no shadow sheets exist; undefined if shadow sheets exist; null if no sheets. */
