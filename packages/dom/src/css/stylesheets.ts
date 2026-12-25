@@ -10,7 +10,7 @@ import type { Document } from "../nodes/Document.ts";
 import type { Element } from "../nodes/Element.ts";
 import type { NodeImpl } from "../nodes/NodeImpl.ts";
 import { DOCUMENT_NODE, F_SHADOW_ROOT } from "../nodes/constants.ts";
-import { compareTreeOrder, treeRoot } from "../nodes/traverse.ts";
+import { compareTreeOrder, nextElementSibling, treeRoot } from "../nodes/traverse.ts";
 import { CSSStyleSheet, StyleSheetList } from "./cssom.ts";
 import { ShadowAttributeNames, type ShadowAttributeUses } from "./style-deps.ts";
 import type { RuleIndex } from "./cascade.ts";
@@ -262,9 +262,24 @@ export function registerOwnerSheet(owner: NodeImpl, sheet: CSSStyleSheet): void 
   if (!isStyleRoot(top)) return;
   const rs = rootStylesFor(top, true)!;
   // Find the insertion point; appends at the end are the common case (emotion, styled-components).
-  let i = rs.ownerNodes.length;
-  while (i > 0 && compareTreeOrder(rs.ownerNodes[i - 1], owner) > 0) i--;
-  rs.ownerNodes.splice(i, 0, owner);
+  // Otherwise the element right after `owner` is often an owner too, and bounds it (a second
+  // emotion cache, new text for one of many <style>). Step back from there in doubling strides and
+  // bisect the last one: a comparison walks the siblings between two owners, so distant ones cost.
+  const nodes = rs.ownerNodes;
+  const next = nextElementSibling(owner);
+  let i = next === null ? -1 : nodes.indexOf(next);
+  if (i === -1) i = nodes.length;
+  let low = i;
+  for (let stride = 1; low > 0 && compareTreeOrder(nodes[low - 1], owner) > 0; stride *= 2) {
+    i = low - 1;
+    low = Math.max(0, low - stride);
+  }
+  while (low < i) {
+    const middle = (low + i) >> 1;
+    if (compareTreeOrder(nodes[middle], owner) > 0) i = middle;
+    else low = middle + 1;
+  }
+  nodes.splice(i, 0, owner);
   rs.owners.splice(i, 0, sheet);
   if (rs.list !== null) sheet[$exposed] = true;
   sheetRoots.set(sheet, rs);
@@ -289,6 +304,35 @@ export function unregisterOwnerSheet(owner: NodeImpl, sheet: CSSStyleSheet): voi
     syncShadowRegistration(rs);
   }
   sheet[$ownerNode] = null;
+  owner.doc[$styleVersion]++;
+}
+
+/**
+ * `styleSheetHooks.moveSheet`: moveBefore() keeps the sheet, but the collection is in tree order.
+ * https://drafts.csswg.org/cssom/#css-style-sheet-collections
+ */
+export function moveOwnerSheet(owner: NodeImpl, sheet: object): void {
+  if (!(sheet instanceof CSSStyleSheet)) return;
+  const rs = sheetRoots.get(sheet);
+  if (rs === undefined || rs.root !== treeRoot(owner)) {
+    unregisterOwnerSheet(owner, sheet);
+    sheet[$ownerNode] = owner.node as Element;
+    registerOwnerSheet(owner, sheet);
+    return;
+  }
+  // Moving a subtree can move several sheets at once. Restore tree order before
+  // another insertion can search the list, and update a held StyleSheetList too.
+  const nodes = rs.ownerNodes;
+  const i = nodes.indexOf(owner);
+  if (
+    (i === 0 || compareTreeOrder(nodes[i - 1], owner) < 0) &&
+    (i === nodes.length - 1 || compareTreeOrder(owner, nodes[i + 1]) < 0)
+  )
+    return;
+  rs.owners.sort((a, b) => compareTreeOrder(a[$ownerNode]![$impl], b[$ownerNode]![$impl]));
+  for (let j = 0; j < nodes.length; j++) nodes[j] = rs.owners[j][$ownerNode]![$impl];
+  rs.discardIndex();
+  syncList(rs);
   owner.doc[$styleVersion]++;
 }
 
