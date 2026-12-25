@@ -409,10 +409,14 @@ function getAllFormValues(container: DOMNode): Record<string, unknown> {
     if (group === undefined) named.set(name, [element]);
     else group.push(element);
   }
+  // Each group is reduced to its value once, not once per member. Still assign per element: of
+  // `a` and `a[]`, which share a key, the last element in the form wins.
+  const groupValues = new Map<string, unknown>();
   const values: Record<string, unknown> = {};
   for (const element of Array.from(container.elements as ArrayLike<DOMNode>)) {
     const name = element.name;
-    values[getPureName(name)] = getFormValue(named.get(name));
+    if (!groupValues.has(name)) groupValues.set(name, getFormValue(named.get(name)));
+    values[getPureName(name)] = groupValues.get(name);
   }
   return values;
 }
