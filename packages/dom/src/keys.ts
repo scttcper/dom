@@ -173,7 +173,6 @@ export const $ownerRule: unique symbol = key("ownerRule");
 export const $parent: unique symbol = key("parent");
 export const $parentRule: unique symbol = key("parentRule");
 export const $parentWindow: unique symbol = key("parentWindow");
-export const $parsedChildren: unique symbol = key("parsedChildren");
 export const $pastNames: unique symbol = key("pastNames");
 export const $pointerBeforeReference: unique symbol = key("pointerBeforeReference");
 export const $prefix: unique symbol = key("prefix");

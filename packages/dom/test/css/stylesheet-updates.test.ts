@@ -13,7 +13,7 @@ import { $impl, classTokens } from "@ctrl/dom/internal";
 import { Bucket } from "../../src/css/cascade.ts";
 import { CSSStyleSheet } from "../../src/css/cssom.ts";
 import { inlineStyleCount } from "../../src/css/inline-count.ts";
-import { $disabledFieldsetSeen } from "../../src/keys.ts";
+import { $benign, $css, $disabledFieldsetSeen, $styleVersion, $treeVersion, $version } from "../../src/keys.ts";
 import { makeCtrlDomWindow, makeJsdomWindow, type AnyWindow } from "../../../../tests/compat/src/harness.ts";
 
 const hidden = "visibility:hidden;pointer-events:none";
@@ -174,6 +174,109 @@ describe("update a style block — https://html.spec.whatwg.org/#update-a-style-
     w.close();
   });
 
+  test("a detached sheet has the title its element had when the text last changed", () => {
+    function read(make: typeof makeCtrlDomWindow) {
+      const w = make("<style title=a>.a{}</style>");
+      const style = w.document.querySelector("style");
+      style.title = "b";
+      style.prepend(".b{}");
+      style.title = "c";
+      style.prepend(".c{}");
+      style.title = "d";
+      const { sheet } = style;
+      style.remove();
+      const result = [sheet.title, sheet.ownerNode, sheet.cssRules.length];
+      w.close();
+      return result;
+    }
+    const result = read(makeCtrlDomWindow);
+    expect(result).toEqual(read(makeJsdomWindow));
+    expect(result).toEqual(["c", null, 3]);
+  });
+
+  test("seeded edits, title and disabled changes and reads of the sheet match jsdom step by step", () => {
+    type Step = (w: AnyWindow, style: AnyWindow, rule: string, pick: (n: number) => number) => unknown;
+    const names = (sheet: AnyWindow) => Array.from(sheet.cssRules, (r: AnyWindow) => r.selectorText);
+    const insert: Step = (w, style, rule, pick) =>
+      void style.insertBefore(w.document.createTextNode(rule), style.childNodes[pick(style.childNodes.length + 1)]);
+    const steps: readonly Step[] = [
+      insert,
+      insert,
+      insert,
+      (_w, style, rule) => void style.append(rule),
+      (_w, style, _rule, pick) => void style.childNodes[pick(style.childNodes.length)]?.remove(),
+      (_w, style, rule) => void style.firstChild?.appendData(rule),
+      (_w, style, rule) => void style.setAttribute("title", rule.slice(0, 4)),
+      (_w, style) => void (style.disabled = true),
+      (_w, style) => style.disabled,
+      (w, style) => void w.document.body.append(style),
+      (w) => w.getComputedStyle(w.document.querySelector("p")).color,
+      (_w, style) => [style.sheet.disabled, names(style.sheet)],
+    ];
+    function run(make: typeof makeCtrlDomWindow, seed: number) {
+      let state = seed;
+      const pick = (n: number) => (state = (Math.imul(state, 48271) >>> 0) % 2147483647) % n;
+      const w = make("<style>p{color:rgb(0, 0, 1)}</style><p class='c0 c1 c2'></p>");
+      const style = w.document.querySelector("style");
+      const held = new Set<AnyWindow>([style.sheet]);
+      const log: unknown[] = [];
+      for (let i = 0; i < 60; i++) {
+        const rule = `.c${pick(4)}{color:rgb(0, 1, ${i})}`;
+        log.push(steps[pick(steps.length)](w, style, rule, pick));
+      }
+      held.add(style.sheet);
+      style.remove();
+      for (const sheet of held) log.push([sheet.title, sheet.ownerNode, names(sheet)]);
+      w.close();
+      return log;
+    }
+    const seeds = Array.from({ length: 30 }, (_, i) => i + 1);
+    expect(seeds.map((seed) => run(makeCtrlDomWindow, seed))).toEqual(seeds.map((seed) => run(makeJsdomWindow, seed)));
+  });
+
+  test("reading rules late gives what reading them at once gives, and changes nothing a document can tell", () => {
+    const css = `@import "x.css"; @namespace svg url(http://www.w3.org/2000/svg); @layer b, a;
+      @property --p { syntax: "<color>"; inherits: false; initial-value: red }
+      @supports (display: grid) { p { width: 1px } } @supports (display: nope) { p { width: 2px } }
+      @media (min-width: 900px) { p { height: 3px } } @container (min-width: 900px) { p { margin-left: 4px } }
+      @layer a { p { color: rgb(1, 2, 3) } } @layer b { p { color: rgb(3, 2, 1) } }
+      @font-face { font-family: f; src: url(f.woff) } @keyframes k { from { top: 0 } }
+      svg|p, p::nope { left: 1px } p:is(.x, :nope) { top: 1px } } p { --p: 1px; right: 5px } p { bottom: 1px`;
+    using error = vi.spyOn(console, "error");
+    using warn = vi.spyOn(console, "warn");
+    function read(touch: (style: AnyWindow) => unknown) {
+      const w = makeCtrlDomWindow("<style></style><p class=x></p>");
+      const { document } = w;
+      const style = document.querySelector("style");
+      const records: unknown[] = [];
+      new w.MutationObserver((list: unknown[]) => records.push(...list)).observe(document, {
+        subtree: true,
+        childList: true,
+        attributes: true,
+        characterData: true,
+      });
+      style.prepend(css);
+      touch(style);
+      w.CSS.registerProperty({ name: "--q", syntax: "*", inherits: false });
+      const versions = () => [document[$version], document[$treeVersion], document[$styleVersion], document[$benign]];
+      const before = versions();
+      const computed = w.getComputedStyle(document.querySelector("p"));
+      const values = ["width", "height", "margin-left", "color", "left", "top", "right", "bottom", "--p"].map((p) =>
+        computed.getPropertyValue(p),
+      );
+      const rules = Array.from(style.sheet.cssRules, (r: AnyWindow) => [r.constructor.name, r.cssText]);
+      expect(versions()).toEqual(before);
+      expect(document[$css].registeredProperties).toEqual(new Set(["--q"]));
+      w.close();
+      return { values, rules, records: records.length };
+    }
+    const late = read(() => {});
+    expect(late).toEqual(read((style) => style.sheet.cssRules));
+    expect(late.rules.length).toBeGreaterThan(12);
+    expect(late.values.slice(0, 4)).toEqual(["1px", "3px", "4px", "rgb(1, 2, 3)"]);
+    expect([error.mock.calls, warn.mock.calls]).toEqual([[], []]);
+  });
+
   test("a style element moved, removed or retyped before anything read its new text applies where it is", () => {
     const w = makeCtrlDomWindow("<style>#x{opacity:.1}</style><div id=x></div><div id=host></div>");
     const { document } = w;
@@ -204,6 +307,118 @@ describe("update a style block — https://html.spec.whatwg.org/#update-a-style-
     w.close();
   });
 
+  test.each([
+    ["read before", (style: AnyWindow) => style.sheet],
+    ["still unread", () => {}],
+  ])("moveBefore() gives a style element's sheet, %s, its new place in tree order", (_name, touch) => {
+    const w = makeCtrlDomWindow();
+    const { document } = w;
+    document.head.innerHTML = "<style id=a></style><style id=b></style><style id=c></style>";
+    document.body.innerHTML = "<p id=x></p><div id=host></div>";
+    const [a, b, c] = document.head.children;
+    const root = document.getElementById("host").attachShadow({ mode: "open" });
+    root.innerHTML = "<p></p>";
+    const read = () => [
+      w.getComputedStyle(document.getElementById("x")).opacity,
+      w.getComputedStyle(root.firstChild).opacity,
+    ];
+    for (const [style, opacity] of [
+      [a, 0.1],
+      [b, 0.2],
+      [c, 0.3],
+    ])
+      style.prepend(`p{opacity:${opacity}}`);
+    touch(a);
+    document.head.moveBefore(a, null);
+    expect(read()).toEqual(["0.1", "1"]);
+    b.prepend("i{}");
+    touch(b);
+    document.head.moveBefore(b, null);
+    b.prepend("i{}");
+    expect(read()).toEqual(["0.2", "1"]);
+    b.prepend("i{}");
+    touch(b);
+    root.moveBefore(b, null);
+    expect(read()).toEqual(["0.1", "0.2"]);
+    document.body.moveBefore(document.head, null);
+    expect(Array.from(document.styleSheets, (sheet: AnyWindow) => sheet.ownerNode.id)).toEqual(["c", "a"]);
+    w.close();
+  });
+
+  test("moveBefore() keeps the sheet object with its inserted rules and disabled state", () => {
+    const w = makeCtrlDomWindow(
+      "<style>p{opacity:.1}</style><style>p{opacity:.2}</style><link rel=stylesheet href=x.css><p></p>",
+    );
+    const { document } = w;
+    const [first, second] = document.querySelectorAll("style");
+    const opacity = () => w.getComputedStyle(document.querySelector("p")).opacity;
+    const { sheet } = first;
+    const list = document.styleSheets;
+    sheet.insertRule("p{opacity:.3}", 1);
+    second.disabled = true;
+    document.body.moveBefore(second, first);
+    expect(opacity()).toBe("0.3");
+    second.disabled = false;
+    expect(opacity()).toBe("0.3");
+    document.body.moveBefore(document.querySelector("link"), first);
+    document.body.moveBefore(first, null);
+    expect([first.sheet === sheet, sheet.ownerNode === first, second.disabled]).toEqual([true, true, false]);
+    expect(Array.from(list, (s: AnyWindow) => s.ownerNode.localName)).toEqual(["style", "link", "style"]);
+    expect(list[2]).toBe(sheet);
+    w.close();
+  });
+
+  test("seeded edits and moves of several style elements match a document parsed from the result", () => {
+    type Edit = (w: AnyWindow, style: AnyWindow, rule: string, pick: (n: number) => number) => unknown;
+    const anywhere = (parent: AnyWindow, pick: (n: number) => number) =>
+      parent.childNodes[pick(parent.childNodes.length + 1)] ?? null;
+    const insert: Edit = (w, style, rule, pick) =>
+      style.insertBefore(w.document.createTextNode(rule), anywhere(style, pick));
+    const edits: readonly Edit[] = [
+      insert,
+      insert,
+      insert,
+      (_w, style, _rule, pick) => style.childNodes[pick(style.childNodes.length)]?.remove(),
+      (_w, style, rule) => style.firstChild?.appendData(rule),
+      (w, style, _rule, pick) => w.document.head.moveBefore(style, anywhere(w.document.head, pick)),
+      (w, style, _rule, pick) => w.document.body.moveBefore(style, anywhere(w.document.body, pick)),
+      (w, _style, _rule, pick) =>
+        w.document.body.moveBefore(w.document.querySelector("section"), anywhere(w.document.body, pick)),
+      (w, style, _rule, pick) => w.document.body.insertBefore(style, anywhere(w.document.body, pick)),
+      (w, style) => w.document.querySelector("section").prepend(style),
+      (_w, style, _rule, pick) => (style.media = ["", "print", "all"][pick(3)]),
+      (_w, style) => style.sheet,
+      (w) => w.getComputedStyle(w.document.querySelector("p")).color,
+      (w) => w.document.querySelector("p").innerText,
+    ];
+    const read = (w: AnyWindow) =>
+      Array.from(w.document.querySelectorAll("p"), (p) => w.getComputedStyle(p).color).concat(
+        Array.from(
+          w.document.styleSheets,
+          (s: AnyWindow) => Array.from(s.cssRules, (r: AnyWindow) => r.cssText).join("") + s.media.mediaText,
+        ),
+      );
+    const pairs = Array.from({ length: 60 }, (_, seed) => {
+      let state = seed + 1;
+      const pick = (n: number) => (state = (Math.imul(state, 48271) >>> 0) % 2147483647) % n;
+      const w = makeCtrlDomWindow(
+        "<section><style></style><style></style></section><style></style><style></style><p class='c0 c1'></p><p class=c2></p>",
+      );
+      const styles = Array.from(w.document.querySelectorAll("style"));
+      for (let i = 0; i < 50; i++) {
+        const rule = `.c${pick(3)}{color:rgb(0, 1, ${i})}`;
+        edits[pick(edits.length)](w, styles[pick(styles.length)], rule, pick);
+      }
+      const parsed: AnyWindow = createWindow({ html: `<!doctype html>${w.document.documentElement.outerHTML}` });
+      const result = [read(w), read(parsed)];
+      w.close();
+      parsed.close();
+      return result;
+    });
+    expect(pairs.map(([edited]) => edited)).toEqual(pairs.map(([, parsed]) => parsed));
+    expect(new Set(pairs.map(([edited]) => edited[0])).size).toBeGreaterThan(10);
+  });
+
   test("a layout with no style read before it uses rules inserted just before", () => {
     const w: AnyWindow = createWindow({ html: "<style></style><div></div>", layout: "lite" });
     const div = w.document.querySelector("div");
@@ -226,6 +441,24 @@ describe("update a style block — https://html.spec.whatwg.org/#update-a-style-
     style.firstChild.remove();
     expect(color()).toBe("rgb(3, 2, 1)");
     expect(parse).toHaveBeenCalledTimes(2);
+    w.close();
+  });
+
+  test("text nodes appended to a sheet already read are parsed alone, and other nodes add no rules", () => {
+    const w = makeCtrlDomWindow("<style>p{color:rgb(1, 1, 1)}</style><p></p>");
+    const { document } = w;
+    const style = document.querySelector("style");
+    const color = () => w.getComputedStyle(document.querySelector("p")).color;
+    expect(color()).toBe("rgb(1, 1, 1)");
+    using parse = vi.spyOn(CSSStyleSheet.prototype, "_parseInto");
+    style.append("p{color:rgb(2, 2, 2)}");
+    style.append("p{color:rgb(3, 3, 3)}");
+    expect(color()).toBe("rgb(3, 3, 3)");
+    style.append("p{color:rgb(4, 4, 4)}");
+    expect(color()).toBe("rgb(4, 4, 4)");
+    expect(parse).not.toHaveBeenCalled();
+    style.append(document.createComment("p{color:rgb(5, 5, 5)}"));
+    expect(color()).toBe("rgb(4, 4, 4)");
     w.close();
   });
 

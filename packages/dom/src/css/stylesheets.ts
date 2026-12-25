@@ -9,23 +9,12 @@
 import type { Document } from "../nodes/Document.ts";
 import type { Element } from "../nodes/Element.ts";
 import type { NodeImpl } from "../nodes/NodeImpl.ts";
-import { CDATA_SECTION_NODE, DOCUMENT_NODE, F_SHADOW_ROOT, TEXT_NODE } from "../nodes/constants.ts";
+import { DOCUMENT_NODE, F_SHADOW_ROOT } from "../nodes/constants.ts";
 import { compareTreeOrder, treeRoot } from "../nodes/traverse.ts";
 import { CSSStyleSheet, StyleSheetList } from "./cssom.ts";
 import { ShadowAttributeNames, type ShadowAttributeUses } from "./style-deps.ts";
 import type { RuleIndex } from "./cascade.ts";
-import {
-  $constructed,
-  $css,
-  $disabled,
-  $doc,
-  $exposed,
-  $impl,
-  $ownerNode,
-  $parsedChildren,
-  $styleVersion,
-  $templateContentsOwner,
-} from "../keys.ts";
+import { $constructed, $css, $doc, $impl, $ownerNode, $styleVersion, $templateContentsOwner } from "../keys.ts";
 
 /** Style sheets of one tree (a document or a shadow root). */
 export class RootStyles {
@@ -292,7 +281,6 @@ export function unregisterOwnerSheet(owner: NodeImpl, sheet: CSSStyleSheet): voi
 /** `styleSheetHooks.createSheet` — https://html.spec.whatwg.org/#update-a-style-block step 6 */
 export function createOwnerSheet(owner: NodeImpl, media: string): CSSStyleSheet {
   const sheet = CSSStyleSheet._forOwner(owner.node as Element, media, null);
-  sheet[$parsedChildren] = -1;
   registerOwnerSheet(owner, sheet);
   return sheet;
 }
@@ -309,28 +297,17 @@ export function removeOwnerSheet(owner: NodeImpl, sheet: object): void {
   if (sheet instanceof CSSStyleSheet) unregisterOwnerSheet(owner, sheet);
 }
 
-/**
- * `styleSheetHooks.updateSheet`: a sheet nobody has looked into parses the children it has when
- * somebody does, and one that only gained a last text node appends that node's rules. Any other
- * change needs a new sheet, as does script having seen this one: it can tell the two apart.
- */
-export function updateOwnerSheet(owner: NodeImpl, sheet: object, changed: NodeImpl | null): boolean {
-  // A new sheet is enabled, so a disabled one cannot stand in for it.
-  if (!(sheet instanceof CSSStyleSheet) || sheet[$exposed] || sheet[$disabled]) return false;
-  if (sheet[$parsedChildren] === -1) {
-    sheetChanged(sheet);
-    return true;
-  }
-  if (
-    changed === null ||
-    changed !== owner.last ||
-    owner.childCount !== sheet[$parsedChildren] + 1 ||
-    (changed.type !== TEXT_NODE && changed.type !== CDATA_SECTION_NODE) ||
-    !sheet._appendChunk(changed.data)
-  )
-    return false;
-  sheet[$parsedChildren]++;
-  return true;
+/** `styleSheetHooks.updateSheet` */
+export function updateOwnerSheet(sheet: object, changed: NodeImpl | null): boolean {
+  return sheet instanceof CSSStyleSheet && sheet._ownerChanged(changed);
+}
+
+/** `styleSheetHooks.moveSheet`: the sheets of a tree are in tree order (treeSheets in cascade.ts). */
+export function moveOwnerSheet(owner: NodeImpl, sheet: object): void {
+  if (!(sheet instanceof CSSStyleSheet)) return;
+  unregisterOwnerSheet(owner, sheet);
+  sheet[$ownerNode] = owner.node as Element;
+  registerOwnerSheet(owner, sheet);
 }
 
 // --- public collections ------------------------------------------------------------------------

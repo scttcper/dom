@@ -418,7 +418,7 @@ class IndexBuilder {
       this.index.hasMediaQueries = true;
       if (!evaluateMediaQueryList(sheet[$media][$queries], this.env)) return false;
     }
-    this.rules(sheet._currentRules(), this.root, null);
+    this.rules(sheet[$rules], this.root, null);
     return true;
   }
 
@@ -545,7 +545,7 @@ export function currentStyleVersion(doc: Document): number {
 }
 
 function sheetsHaveRules(rs: RootStyles): boolean {
-  for (const s of rs.owners) if (s._currentRules().length !== 0) return true;
+  for (const s of rs.owners) if (s[$rules].length !== 0) return true;
   for (const s of rs.adopted) if (s instanceof CSSStyleSheet && s[$rules].length !== 0) return true;
   return false;
 }
@@ -607,7 +607,7 @@ function extendIndex(idx: RuleIndex, rs: RootStyles, env: MediaEnvironment, styl
     if (sheets[i] !== sheet || sheet[$rebuildVersion] > r.version) return false;
   }
   for (let i = indexed.length; i < sheets.length; i++) {
-    const rules = sheets[i]._currentRules();
+    const rules = sheets[i][$rules];
     for (let k = 0; k < rules.length; k++) if (!appendableRule(rules[k])) return false;
   }
   for (let i = 0; i < indexed.length; i++) {

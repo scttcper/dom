@@ -58,7 +58,9 @@ export interface StyleSheetHooks {
    * Optional: bring an unobserved <style> sheet up to date with its owner's children (`changed` as
    * in _childrenChangedSteps). Returns false when the element needs a new sheet.
    */
-  updateSheet: ((owner: NodeImpl, sheet: object, changed: NodeImpl | null) => boolean) | null;
+  updateSheet: ((sheet: object, changed: NodeImpl | null) => boolean) | null;
+  /** The element moved with its sheet (moveBefore), which now has another place among the others. */
+  moveSheet: ((owner: NodeImpl, sheet: object) => void) | null;
 }
 
 export const styleSheetHooks: StyleSheetHooks = {
@@ -66,6 +68,7 @@ export const styleSheetHooks: StyleSheetHooks = {
   removeSheet: null,
   createLinkSheet: null,
   updateSheet: null,
+  moveSheet: null,
 };
 
 const SHEET = Symbol("sheet");
@@ -83,6 +86,12 @@ function removeAssociatedSheet(el: Element): void {
   if (sheet === null) return;
   setSheet(el, null);
   styleSheetHooks.removeSheet?.(el[$impl], sheet);
+}
+
+/** https://drafts.csswg.org/cssom/#documentorshadowroot-document-or-shadow-root-css-style-sheets are in tree order. */
+function moveAssociatedSheet(el: Element): void {
+  const sheet = getSheet(el);
+  if (sheet !== null) styleSheetHooks.moveSheet?.(el[$impl], sheet);
 }
 
 /** https://html.spec.whatwg.org/#update-a-style-block */
@@ -119,9 +128,14 @@ export class HTMLStyleElement extends HTMLElement {
     updateStyleBlock(this);
   }
 
+  override _movingSteps(isSubtreeRoot: boolean, oldParent: NodeImpl): void {
+    super._movingSteps(isSubtreeRoot, oldParent);
+    moveAssociatedSheet(this);
+  }
+
   override _childrenChangedSteps(changed: NodeImpl | null): void {
     const sheet = getSheet(this);
-    if (sheet === null || styleSheetHooks.updateSheet?.(this[$impl], sheet, changed) !== true) updateStyleBlock(this);
+    if (sheet === null || styleSheetHooks.updateSheet?.(sheet, changed) !== true) updateStyleBlock(this);
   }
 
   override _attributeChangedSteps(
@@ -191,6 +205,11 @@ export class HTMLLinkElement extends HTMLElement {
   override _disconnectedSteps(): void {
     super._disconnectedSteps();
     removeAssociatedSheet(this);
+  }
+
+  override _movingSteps(isSubtreeRoot: boolean, oldParent: NodeImpl): void {
+    super._movingSteps(isSubtreeRoot, oldParent);
+    moveAssociatedSheet(this);
   }
 
   override _attributeChangedSteps(

@@ -12,6 +12,7 @@ import { windowHooks } from "../window/hooks.ts";
 import {
   createLinkSheet,
   createOwnerSheet,
+  moveOwnerSheet,
   removeOwnerSheet,
   updateOwnerSheet,
   styleSheetsOf,
@@ -73,6 +74,7 @@ styleSheetHooks.createSheet = createOwnerSheet;
 styleSheetHooks.removeSheet = removeOwnerSheet;
 styleSheetHooks.createLinkSheet = createLinkSheet;
 styleSheetHooks.updateSheet = updateOwnerSheet;
+styleSheetHooks.moveSheet = moveOwnerSheet;
 windowHooks.getComputedStyle = (element, pseudo) => getComputedStyle(element as Element, pseudo);
 windowHooks.setComputedColorMode = setComputedColorMode;
 
