@@ -72,7 +72,6 @@ const rect = (el: El) => {
   const r = el.getBoundingClientRect();
   return [r.x, r.y, r.width, r.height];
 };
-
 const ZERO_RECT = { x: 0, y: 0, width: 0, height: 0, top: 0, right: 0, bottom: 0, left: 0 };
 
 describe("layout: none (the default) — geometry is unchanged", () => {
@@ -296,6 +295,63 @@ describe("flex containers — https://drafts.csswg.org/css-flexbox-1/#layout-alg
     expect(rect($("#list"))).toEqual([100, 50, 500, 250]);
   });
 
+  test("overflowing nested rows shrink the icon and preserve the text height", () => {
+    const depth = 22;
+    const { $ } = lite(
+      `${`<div style="display:flex"><b>icon</b>`.repeat(depth)}<i id=t>${"lorem ipsum ".repeat(30)}</i>${"</div>".repeat(depth)}`,
+    );
+    expect($("b").offsetWidth).toBe(31);
+    expect($("#t").offsetHeight).toBe(19);
+  });
+
+  test("nested columns with a definite height stretch to the viewport width", () => {
+    const depth = 22;
+    const { $ } = lite(
+      `<div style="height:600px">${`<div style="display:flex;flex-direction:column;flex:1;height:100%"><b>icon</b>`.repeat(depth)}<i id=t>x</i>${"</div>".repeat(depth)}</div>`,
+    );
+    expect($("div > div").offsetHeight).toBe(600);
+    expect($("#t").offsetWidth).toBe(1024);
+  });
+
+  test("nested fixed boxes in stretched items sit at their final position, without doubling per level", () => {
+    const depth = 22;
+    const { $ } = lite(
+      `<div id=row style="display:flex"><p style="height:30px;width:9px"></p>${`<div style="position:relative"><div style="position:fixed;display:flex"><p style="height:30px;width:9px"></p>`.repeat(depth)}<i id=t>x</i>${"</div></div>".repeat(depth)}</div>`,
+    );
+    expect($("#row").offsetHeight).toBe(30);
+    expect(rect($("#t"))).toEqual([9 * (depth + 1), 0, 8, 30]);
+  });
+
+  test("an item measured in one layout is measured again after its content changes", () => {
+    const { document, $ } = lite(
+      `<div style="display:flex;width:500px"><div id=a>12345</div><div id=b style="flex:1"></div></div>`,
+    );
+    expect([$("#a").offsetWidth, $("#b").offsetWidth]).toEqual([40, 460]);
+    document.querySelector("#a")!.append("67890");
+    expect([$("#a").offsetWidth, $("#b").offsetWidth]).toEqual([80, 420]);
+  });
+
+  test("nested rows and columns: a percentage height resolves once its item is stretched, not while it is measured", () => {
+    const { $ } = lite(
+      `<div id=row style="display:flex"><div style="width:50px;height:120px"></div><div id=col style="flex:1;display:flex;flex-direction:column"><div id=half style="height:50%"></div><div id=rest style="flex:1"><p style="height:10px"></p></div></div></div>`,
+      { width: 450 },
+    );
+    expect(rect($("#row"))).toEqual([0, 0, 450, 120]);
+    expect(rect($("#col"))).toEqual([50, 0, 400, 120]);
+    expect(rect($("#half"))).toEqual([50, 0, 400, 60]);
+    expect(rect($("#rest"))).toEqual([50, 60, 400, 60]);
+  });
+
+  test("absolute and fixed descendants of a resized item use its final position and count once in scroll extents", () => {
+    const { $ } = lite(
+      `<div id=s style="display:flex;width:400px;height:100px;overflow:auto;position:relative"><div style="width:100px"></div><div id=item style="flex:1;display:flex"><div id=rel style="position:relative;flex:1"><u id=abs style="position:absolute;right:0;top:0;width:20px;height:150px"></u><u id=fix style="position:fixed;width:5px;height:5px"></u></div></div></div>`,
+    );
+    expect(rect($("#rel"))).toEqual([100, 0, 300, 100]);
+    expect(rect($("#abs"))).toEqual([380, 0, 20, 150]);
+    expect(rect($("#fix"))).toEqual([100, 0, 5, 5]);
+    expect([$("#s").scrollWidth, $("#s").scrollHeight]).toEqual([400, 150]);
+  });
+
   test("table rows share their width equally between cells", () => {
     const { $ } = lite(
       `<table style="width:300px"><tbody><tr><td id=a>1</td><td>2</td><td id=c>3</td></tr></tbody></table>`,
@@ -424,6 +480,33 @@ describe("client and scroll metrics — https://drafts.csswg.org/cssom-view/#dom
     $("#s").scrollTop = 300;
     $("#c").style.height = "150px";
     expect($("#s").scrollTop).toBe(50);
+  });
+
+  test("rects below a scrolled container follow its scrolling area on both axes after each layout", () => {
+    const { $ } = lite(
+      `<div id=s style="width:100px;height:100px;overflow:auto"><div id=c style="width:300px;height:400px"></div></div>`,
+    );
+    $("#s").scrollTo(150, 250);
+    expect(rect($("#c")).slice(0, 2)).toEqual([-150, -250]);
+    expect([$("#s").scrollWidth, $("#s").scrollHeight]).toEqual([300, 400]);
+    $("#c").style.width = "120px";
+    expect(rect($("#c")).slice(0, 2)).toEqual([-20, -250]);
+    $("#c").style.height = "130px";
+    expect(rect($("#c")).slice(0, 2)).toEqual([-20, -30]);
+    expect([$("#s").scrollWidth, $("#s").scrollHeight]).toEqual([120, 130]);
+    $("#c").style.height = "600px";
+    expect(rect($("#c")).slice(0, 2)).toEqual([-20, -250]);
+  });
+
+  test("an inner scroller's content is clamped by the inner scrolling area only, before and after it shrinks", () => {
+    const { $ } = lite(
+      `<div id=o style="height:100px;overflow:auto"><div id=i style="height:300px;overflow:auto"><p id=p style="height:900px"></p></div></div>`,
+    );
+    $("#o").scrollTop = 1000;
+    $("#i").scrollTop = 1000;
+    expect([$("#o").scrollTop, $("#i").scrollTop, rect($("#p"))[1]]).toEqual([200, 600, -800]);
+    $("#p").style.height = "350px";
+    expect([$("#o").scrollTop, $("#i").scrollTop, rect($("#p"))[1]]).toEqual([200, 50, -250]);
   });
 
   test("scrollIntoView() scrolls scroll-container ancestors: block start by default, end for false, nearest", () => {

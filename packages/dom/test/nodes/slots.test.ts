@@ -15,6 +15,7 @@ import { describe, expect, test } from "vitest";
 import { createWindow } from "@ctrl/dom";
 import { describeNode, differential, differentialAsync, type AnyWindow } from "../../../../tests/compat/src/harness.ts";
 
+const sameNodes = (a: unknown[], b: unknown[]) => a.length === b.length && a.every((n, i) => n === b[i]);
 const names = (list: AnyWindow) => [...list].map((n: AnyWindow) => describeNode(n));
 
 /** <div id=host> light children from `light`, shadow tree from `shadow`. */
@@ -328,8 +329,8 @@ describe("assign slottables for a tree — https://dom.spec.whatwg.org/#assign-s
   );
 });
 
-// Appending a host's last child and removing an assigned one update the slot's assigned nodes in
-// place (nodes/slots.ts assignAppended / unassignRemoved) instead of rerunning assign slottables;
+// Inserting a child, removing one and changing its slot attribute update the slot's assigned nodes
+// in place (nodes/slots.ts insertInTreeOrder / unassign) instead of rerunning assign slottables;
 // each step must leave the same assignment the full algorithm gives.
 describe("assigned nodes kept in place — https://dom.spec.whatwg.org/#assign-slotables", () => {
   differential("appends, inserts, removals and slot changes keep every slot's assigned nodes in tree order", (w) => {
@@ -367,6 +368,175 @@ describe("assigned nodes kept in place — https://dom.spec.whatwg.org/#assign-s
     add("mark", null);
     steps.push([names(root.firstChild.assignedNodes()), snap()]);
     return steps;
+  });
+
+  const insertions: [string, (el: AnyWindow, nodes: AnyWindow[], fragment: AnyWindow) => void][] = [
+    ["one by one before the first child", (el, nodes) => nodes.forEach((n) => el.insertBefore(n, el.firstChild))],
+    ["one by one after the first child", (el, nodes) => nodes.forEach((n) => el.insertBefore(n, el.childNodes[1]))],
+    ["one by one before the end marker", (el, nodes) => nodes.forEach((n) => el.insertBefore(n, el.lastChild))],
+    ["prepend(...nodes)", (el, nodes) => el.prepend(...nodes)],
+    ["append(...nodes)", (el, nodes) => el.append(...nodes)],
+    ["replaceChildren(...nodes)", (el, nodes) => el.replaceChildren(...nodes)],
+    ["replaceWith(...nodes) on a middle child", (el, nodes) => el.childNodes[3].replaceWith(...nodes)],
+    [
+      "a fragment in the middle",
+      (el, nodes, fragment) => {
+        fragment.append(...nodes);
+        el.insertBefore(fragment, el.childNodes[3]);
+      },
+    ],
+    [
+      "insertAdjacentHTML",
+      (el) =>
+        el.children[1].insertAdjacentHTML(
+          "afterend",
+          '<s id="n0"></s><!--n--><s id="n1" slot="a"></s><s id="n2" slot="none"></s><s id="n3" slot="a"></s>new',
+        ),
+    ],
+  ];
+  // Children alternate between slots, with comments, processing instructions and unmatched names between them.
+  for (const [name, insert] of insertions) {
+    differentialAsync(`${name}: tree order, and one slotchange for each changed slot`, async (w) => {
+      const { d, el, root } = host(
+        w,
+        '<b id="0" slot="a"></b><!--c--><i id="1"></i><b id="2" slot="a"></b>text<u id="3" slot="none"></u><i id="4"></i><!--end-->',
+        '<slot id="b" name="b"></slot><p><slot id="a" name="a"></slot></p><slot id="default"></slot><slot id="dup" name="a"></slot>',
+      );
+      const slots = [...root.querySelectorAll("slot")];
+      await Promise.resolve();
+      const changes: string[] = [];
+      root.addEventListener("slotchange", (e: AnyWindow) => changes.push(e.target.id));
+      const element = (id: string, slot: string) => Object.assign(d.createElement("s"), { id, slot });
+      const nodes = [
+        d.createComment("n"),
+        element("n0", ""),
+        element("n1", "a"),
+        d.createProcessingInstruction("x", "y"),
+        element("n2", "none"),
+        element("n3", "a"),
+        d.createTextNode("new"),
+        element("n4", "b"),
+      ];
+      insert(el, nodes, d.createDocumentFragment());
+      const lists = slots.map((s: AnyWindow) => names(s.assignedNodes()));
+      const backReferences = [...el.childNodes].map((n: AnyWindow) => n.assignedSlot?.id ?? null);
+      await Promise.resolve();
+      return { lists, backReferences, changes };
+    });
+  }
+
+  differentialAsync("slot attribute changes place the child in tree order and signal the old slot first", async (w) => {
+    const { el, root } = host(
+      w,
+      "<b id=0></b><b id=1></b>text<b id=2></b><b id=3></b><b id=4></b>",
+      '<slot id="a" name="a"></slot><slot id="default"></slot><slot id="dup" name="a"></slot>',
+    );
+    const slots = [...root.querySelectorAll("slot")];
+    await Promise.resolve();
+    const changes: string[] = [];
+    root.addEventListener("slotchange", (e: AnyWindow) => changes.push(e.target.id));
+    const steps = [];
+    for (const [index, name] of [
+      [4, "a"],
+      [0, "a"],
+      [2, "a"],
+      [3, "none"],
+      [1, "a"],
+      [2, ""],
+      [3, "a"],
+      [0, ""],
+    ] as const) {
+      el.children[index].slot = name;
+      await Promise.resolve();
+      steps.push([slots.map((s: AnyWindow) => names(s.assignedNodes())), changes.splice(0)]);
+    }
+    return steps;
+  });
+
+  differentialAsync("a child that is itself a slot of an outer shadow tree keeps both assignments", async (w) => {
+    const d = w.document;
+    const { el: outer, root: outerRoot } = host(w, "<b id=x></b>text<i id=y slot=n></i>", "<p></p>");
+    const inner = outerRoot.firstChild;
+    inner.attachShadow({ mode: "open" }).innerHTML = '<slot id="inner"></slot>';
+    const innerSlot = inner.shadowRoot.firstChild;
+    await Promise.resolve();
+    const changes: string[] = [];
+    const passThrough = ["n", "", "n"].map((name, i) => Object.assign(d.createElement("slot"), { id: `s${i}`, name }));
+    for (const slot of [innerSlot, ...passThrough])
+      slot.addEventListener("slotchange", (e: AnyWindow) => e.target === slot && changes.push(slot.id));
+    const read = () => [
+      names(innerSlot.assignedNodes()),
+      names(innerSlot.assignedNodes({ flatten: true })),
+      passThrough.map((s) => names(s.assignedNodes())),
+    ];
+    inner.append(d.createElement("em"), ...passThrough, d.createElement("u"));
+    const appended = [read(), await Promise.resolve(), changes.splice(0)];
+    inner.prepend(passThrough[2], passThrough[1]);
+    const moved = [read(), await Promise.resolve(), changes.splice(0)];
+    outer.prepend("new", Object.assign(d.createElement("s"), { slot: "n" }));
+    return { appended, moved, outer: [read(), await Promise.resolve(), changes] };
+  });
+
+  test("random edits leave what find slottables gives from scratch, across adoption and moveBefore", () => {
+    const w = createWindow() as AnyWindow;
+    const documents = [w.document, w.document.implementation.createHTMLDocument("")];
+    const slotNames = ["", "a", "b", "none"];
+    const hosts = documents.map((d: AnyWindow) => {
+      const el = d.body.appendChild(d.createElement("div"));
+      el.attachShadow({ mode: "open" }).innerHTML =
+        '<slot name="a"></slot><p><slot></slot></p><slot name="b"></slot><slot name="a"></slot><slot></slot>';
+      return el;
+    });
+    let seed = 7;
+    const pick = <T>(items: ArrayLike<T>): T => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return items[(seed >>> 8) % items.length];
+    };
+    const element = (d: AnyWindow) => Object.assign(d.createElement("i"), { slot: pick(slotNames) });
+    const create: ((d: AnyWindow) => AnyWindow)[] = [
+      element,
+      element,
+      element,
+      (d) => d.createTextNode("t"),
+      (d) => d.createComment("c"),
+    ];
+    const createSome = (d: AnyWindow) => Array.from({ length: 5 }, () => pick(create)(d));
+    const edits: ((el: AnyWindow, child: AnyWindow, other: AnyWindow) => void)[] = [
+      (el, child) => el.insertBefore(pick(create)(el.ownerDocument), child),
+      (el, child) => child.before(...createSome(el.ownerDocument)),
+      (el) => el.append(...createSome(el.ownerDocument)),
+      (el, child) => el.insertBefore(pick(el.childNodes), child),
+      (el, child) => el.moveBefore(pick(el.childNodes), child),
+      (el, child, other) => el.insertBefore(pick(other.childNodes), child),
+      (_, child) => child.remove(),
+      (_, child) => child.remove(),
+      (el) => (pick<AnyWindow>(el.children).slot = pick(slotNames)),
+      (el) => (pick<AnyWindow>(el.children).slot = pick(slotNames)),
+      (el) => pick<AnyWindow>(el.children).removeAttribute("slot"),
+      (el) => el.replaceChildren(...createSome(el.ownerDocument)),
+    ];
+    for (const el of hosts) el.append(...Array.from({ length: 20 }, () => element(el.ownerDocument)));
+    const slottable = (n: AnyWindow) => n.nodeType === 1 || n.nodeType === 3;
+    try {
+      for (let i = 0; i < 300; i++) {
+        const [el, other] = pick([hosts, hosts.toReversed()]);
+        for (const h of hosts) h.append(element(h.ownerDocument));
+        pick(edits)(el, pick(el.childNodes), other);
+        for (const h of hosts) {
+          const slots = [...h.shadowRoot.querySelectorAll("slot")];
+          const children = [...h.childNodes];
+          const expected = children.map((n) => slots.find((s) => slottable(n) && s.name === (n.slot ?? "")) ?? null);
+          const assigned = children.map((n) => n.assignedSlot ?? null);
+          expect(sameNodes(assigned, expected), `assigned slots after edit ${i}`).toBe(true);
+          for (const slot of slots) {
+            const nodes = children.filter((_, c) => expected[c] === slot);
+            expect(sameNodes(slot.assignedNodes(), nodes), `assigned nodes after edit ${i}`).toBe(true);
+          }
+        }
+      }
+    } finally {
+      w.close();
+    }
   });
 });
 
@@ -416,6 +586,19 @@ describe("manual slot assignment — https://dom.spec.whatwg.org/#slot-manually-
     i.remove();
     expect(named.assignedNodes()).toEqual([b]);
     expect(i.assignedSlot).toBeNull();
+  });
+
+  test("inserting an assigned node restores its place in assign() order; changing its slot attribute does nothing", () => {
+    const { el, named, other, b, i } = manual();
+    named.assign(i, b);
+    b.remove();
+    (el as AnyWindow).prepend(b);
+    expect(named.assignedNodes()).toEqual([i, b]);
+    i.slot = "a";
+    b.slot = "";
+    expect(named.assignedNodes()).toEqual([i, b]);
+    expect(other.assignedNodes()).toEqual([]);
+    expect(b.assignedSlot).toBe(named);
   });
 
   test("assign() step 1–2: a node assigned to another slot moves; reassigning replaces the whole list (https://dom.spec.whatwg.org/#slottable-manual-slot-assignment)", () => {

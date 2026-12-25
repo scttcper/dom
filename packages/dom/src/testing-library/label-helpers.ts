@@ -11,6 +11,7 @@ import {
   ELEMENT_NODE,
   indexedDescendantById,
   indexIds,
+  labelsFor,
   nextInTree,
   T,
   TEXT_NODE,
@@ -32,22 +33,22 @@ export class LabelContext {
   container: NodeImpl;
   containerIds: Map<string, NodeImpl> | null;
   /**
-   * Every element asked about is in the container's tree (a query walking the container): label
-   * lookups then use aria's index for that tree, resolved once (`labelMap`).
+   * The query walks the container and asks about most controls of its tree: label lookups then use
+   * aria's index for that tree, resolved once (`labelMap`).
    */
-  sameTree: boolean;
+  wholeTree: boolean;
   labelMap: Map<NodeImpl, NodeImpl[]> | null;
 
-  constructor(container: NodeImpl, sameTree = false) {
+  constructor(container: NodeImpl, wholeTree = false) {
     this.container = container;
     this.containerIds = null;
-    this.sameTree = sameTree;
+    this.wholeTree = wholeTree;
     this.labelMap = null;
   }
 
   /** `element.labels` (empty for non-labelable elements) — label elements in tree order. */
   labelsOf(el: NodeImpl): readonly NodeImpl[] {
-    if (!this.sameTree) return ariaLabelsOf(el) ?? EMPTY;
+    if (!this.wholeTree) return labelsFor(el);
     // The map's keys are labeled controls, which are labelable: no check per element asked about.
     const map = (this.labelMap ??= labelMapForTree(this.container));
     return map.get(el) ?? EMPTY;
