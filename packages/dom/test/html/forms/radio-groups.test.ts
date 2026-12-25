@@ -78,6 +78,18 @@ const scenarios: Record<string, Scenario> = {
     d.getElementById("r").type = "radio";
     d.getElementById("r").checked = true;
   },
+  "insert two checked radios while the form's control list is current": (d, recordCheckedness) => {
+    d.body.innerHTML =
+      "<form id=f><input type=radio name=a checked id=p></form>" + "<form><input type=radio name=a></form>".repeat(4);
+    const div = d.createElement("div");
+    div.innerHTML = "<input type=radio name=a checked id=x1><span><input type=radio name=a checked id=x2></span>";
+    const form = d.getElementById("f");
+    form.checkValidity();
+    form.append(div);
+    recordCheckedness();
+    form.checkValidity();
+    d.getElementById("p").checked = true;
+  },
   "remove and reinsert": (d) => {
     d.body.innerHTML = "<input type=radio name=a checked id=r1><div id=box><input type=radio name=a id=r2></div>";
     const r1 = d.getElementById("r1");
@@ -116,6 +128,66 @@ const scenarios: Record<string, Scenario> = {
     d.getElementById("q1").setAttribute("data-valid", String(d.getElementById("q1").validity.valid));
   },
 };
+// Many forms reusing a few names, edited at random: a group is found through its form's control
+// list or through the name index, whichever is shorter, and the list may be stale or missing.
+function mulberry32(seed: number): (n: number) => number {
+  let a = seed;
+  return (n) => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), a | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((((t ^ (t >>> 14)) >>> 0) / 4294967296) * n) | 0;
+  };
+}
+
+const randomEdits =
+  (seed: number): Scenario =>
+  (d, recordCheckedness) => {
+    const random = mulberry32(seed);
+    const pick = <T>(from: T[]): T => from[random(from.length)];
+    const forms = Array.from({ length: 6 }, (_, i) => Object.assign(d.createElement("form"), { id: `f${i}` }));
+    const radios = Array.from({ length: 24 }, (_, i) =>
+      Object.assign(d.createElement("input"), { type: "radio", name: pick(["a", "a", "b"]), id: `r${i}` }),
+    );
+    d.body.append(...forms);
+    for (const radio of radios) pick([d.body, ...forms, ...forms]).append(radio);
+    const edits: (() => void)[] = [
+      () => (pick(radios).checked = true),
+      () => (pick(radios).checked = true),
+      () => pick(radios).click(),
+      () => (pick(radios).checked = false),
+      () => pick(radios).toggleAttribute("checked"),
+      () => pick(radios).toggleAttribute("required"),
+      () => (pick(radios).name = pick(["a", "b"])),
+      () => (pick(radios).type = pick(["radio", "radio", "checkbox"])),
+      () => pick(radios).setAttribute("form", pick(forms).id),
+      () => pick(radios).removeAttribute("form"),
+      () => (pick(forms).id = `f${random(6)}`),
+      () => pick(forms).append(pick(radios)),
+      () => pick(radios).remove(),
+      () => {
+        // Several checked radios of one name arrive together.
+        const box = d.createElement("div");
+        for (let i = 0; i < 3; i++) box.append(Object.assign(pick(radios), { checked: true }));
+        pick(forms).prepend(box);
+      },
+      () => {
+        const form = pick(forms);
+        form.remove();
+        d.body.append(form);
+      },
+      // Leaves the control lists current for the edits that follow, until a tree edit.
+      () => forms.forEach((form) => form.checkValidity()),
+      () => forms.forEach((form) => form.elements.length),
+    ];
+    for (let step = 0; step < 150; step++) {
+      pick(edits)();
+      recordCheckedness();
+      for (const radio of random(4) === 0 ? radios : []) radio.dataset.valid = String(!radio.validity.valueMissing);
+    }
+  };
+for (let seed = 1; seed <= 20; seed++) scenarios[`150 random edits, seed ${seed}`] = randomEdits(seed);
+
 const state = (d: Doc) => {
   const out: string[] = [];
   const walk = (r: Doc) => {
