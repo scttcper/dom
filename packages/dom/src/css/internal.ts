@@ -7,13 +7,11 @@ export {
   hasAuthorStyles,
   isDisplayNone,
   computedDisplay,
-  styledDisplay,
   computedVisibility,
   isVisibilityHidden,
   pointerEvents,
   computedValue,
   pseudoContent,
-  uaDisplay,
   setComputedColorMode,
 } from "./cascade.ts";
 export { matchMediaText } from "./media.ts";

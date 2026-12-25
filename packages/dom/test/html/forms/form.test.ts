@@ -179,6 +179,39 @@ describe("form owner scope — https://html.spec.whatwg.org/#form-owner", () => 
     expect(f.elements.namedItem("custom")).toBe($("custom"));
   });
 
+  test("fieldset.elements lists image buttons, and a form-associated custom element once it is upgraded", () => {
+    document.body!.innerHTML = "<fieldset id=fs><input id=i><x-fieldset-entry id=custom></x-fieldset-entry></fieldset>";
+    const elements = $("fs").elements;
+    expect([...elements]).toEqual([$("i")]);
+    $("i").type = "image";
+    expect([...elements]).toEqual([$("i")]);
+    window.customElements.define(
+      "x-fieldset-entry",
+      class extends window.HTMLElement {
+        static formAssociated = true;
+      },
+    );
+    expect([...elements]).toEqual([$("i"), $("custom")]);
+  });
+
+  test.each(["form", "fieldset"])("writes that cannot change %s.elements do not rebuild it", (tag) => {
+    document.body!.innerHTML = `<${tag} id=owner><input id=i><input id=c type=checkbox></${tag}>`;
+    const elements = $("owner").elements;
+    const collect = vi.spyOn(elements, "_collect");
+    expect(elements).toHaveLength(2);
+    $("i").value = "x";
+    $("i").name = "city";
+    $("i").disabled = true;
+    $("i").className = "wide";
+    $("c").checked = true;
+    expect([...elements]).toEqual([$("i"), $("c")]);
+    expect(elements.namedItem("city")).toBe($("i"));
+    expect(collect).toHaveBeenCalledTimes(1);
+    $("c").remove();
+    expect([...elements]).toEqual([$("i")]);
+    expect(collect).toHaveBeenCalledTimes(2);
+  });
+
   test("a control the parser associated from outside the form is listed", () => {
     // Document parsing only: fragment parsing never uses the form element pointer.
     window = createWindow({ html: "<div><form id=p></div><input id=after><input type=radio name=r id=r1>" });
@@ -804,6 +837,61 @@ describe("labels — https://html.spec.whatwg.org/#dom-lfe-labels", () => {
     shadow.innerHTML = "<label for=x>S</label><input id=x>";
     expect([...$("x").labels]).toEqual([]);
     expect([...shadow.getElementById("x").labels]).toEqual([shadow.querySelector("label")]);
+  });
+
+  test("labels sharing a for= apply only to the first element with that ID, and only if it is labelable", () => {
+    document.body!.innerHTML =
+      "<label id=a for=x>A</label><label id=w>W <input id=x></label><label id=b for=x>B</label><input id=x>";
+    const [first, second] = document.querySelectorAll("input") as any;
+    const labels = first.labels;
+    expect([...labels]).toEqual([$("a"), $("w"), $("b")]);
+    expect([...second.labels]).toEqual([]);
+    first.type = "hidden";
+    expect([...labels]).toEqual([]);
+    expect([...second.labels]).toEqual([]);
+    first.id = "y";
+    expect([...second.labels]).toEqual([$("a"), $("b")]);
+    const div = document.createElement("div");
+    div.id = "x";
+    document.body!.prepend(div);
+    expect([...second.labels]).toEqual([]);
+  });
+
+  test("labels sharing a for= across shadow trees each name the control of their own tree", () => {
+    document.body!.innerHTML =
+      "<div id=h1></div><label id=a for=x>A</label><input id=x><label id=b for=x>B</label><div id=h2></div>";
+    const [one, two] = ["h1", "h2"].map((host) => {
+      const root = $(host).attachShadow({ mode: "open" });
+      root.innerHTML = "<label for=x>S</label><p><input id=x></p><input id=x><label for=x>T</label>";
+      return root;
+    });
+    expect([...$("x").labels]).toEqual([$("a"), $("b")]);
+    for (const root of [one, two]) {
+      const [first, second] = root.querySelectorAll("input");
+      expect([...first.labels]).toEqual([...root.querySelectorAll("label")]);
+      expect([...second.labels]).toEqual([]);
+    }
+  });
+
+  test("labels sharing a for= name a form-associated custom element once it is upgraded", () => {
+    document.body!.innerHTML = "<label id=a for=x>A</label><label id=b for=x>B</label><x-field id=x></x-field>";
+    let internals: any;
+    const define = () =>
+      window.customElements.define(
+        "x-field",
+        class extends window.HTMLElement {
+          static formAssociated = true;
+          constructor() {
+            super();
+            internals = (this as any).attachInternals();
+          }
+        },
+      );
+    expect($("a").control).toBeNull();
+    define();
+    expect([...internals.labels]).toEqual([$("a"), $("b")]);
+    $("x").before(Object.assign(document.createElement("input"), { id: "x" }));
+    expect([...internals.labels]).toEqual([]);
   });
 
   test("detached label associations follow the first ID, including the root, across edits and attachment", () => {

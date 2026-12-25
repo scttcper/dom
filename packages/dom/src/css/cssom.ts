@@ -923,7 +923,22 @@ const HOT_PROPERTIES = new Map<string, number>([
   ["-webkit-perspective", HOT_CONTAINING_BLOCK],
   ["-webkit-filter", HOT_CONTAINING_BLOCK],
 ]);
-const HOT_PROP_RE = new RegExp(String.raw`(?:^|[;\s{])(all|${[...HOT_PROPERTIES.keys()].join("|")})\s*:`, "gi");
+// Names in comments, strings and URLs can only widen the mask. Never consume a possible
+// comment here: it might start in a string and span a real declaration.
+const HOT_PROP_RE = new RegExp(
+  String.raw`(?:^|[;\s{/])(all|${[...HOT_PROPERTIES.keys()].join("|")})\s*(?=:|\/\*)`,
+  "gi",
+);
+
+function afterComments(text: string, pos: number): number {
+  while (text.startsWith("/*", pos)) {
+    const end = text.indexOf("*/", pos + 2);
+    if (end === -1) return text.length;
+    pos = end + 2;
+    while (pos < text.length && /\s/.test(text[pos])) pos++;
+  }
+  return pos;
+}
 
 function displayValueMayBeNone(raw: string): boolean {
   const v = raw.trim().toLowerCase();
@@ -971,17 +986,22 @@ export function blockHotPropMask(block: DeclBlock): number {
 }
 
 function rawHotPropMask(text: string): number {
-  if (text.indexOf("\\") !== -1 || text.indexOf("/*") !== -1) return HOT_ALL;
+  if (text.indexOf("\\") !== -1) return HOT_ALL;
   let mask = 0;
   HOT_PROP_RE.lastIndex = 0;
   let m: RegExpExecArray | null;
   while ((m = HOT_PROP_RE.exec(text)) !== null) {
+    let colon = HOT_PROP_RE.lastIndex;
+    if (text[colon] !== ":") {
+      colon = afterComments(text, colon);
+      if (text[colon] !== ":") continue;
+    }
     const prop = m[1].toLowerCase();
     if (prop === "all") return HOT_ALL;
     if (prop === "display") {
       mask |= HOT_DISPLAY;
       if ((mask & HOT_DISPLAY_NONE) === 0) {
-        const start = m.index + m[0].length;
+        const start = colon + 1;
         const semi = text.indexOf(";", start);
         const end = semi === -1 ? text.length : semi;
         let val = text.slice(start, end);
@@ -2909,11 +2929,16 @@ function isLeadingRule(rule: CSSRule): boolean {
  * Whether a rule appended at the end of a sheet can be added to a rule index already built over
  * the sheet by indexing just the rule (cascade.ts extendIndex): anything but layers, @import and
  * @namespace, which change the order or meaning of the rules already indexed, also nested in
- * style rules, @media and @supports.
+ * style rules, @media, @supports and @container.
  */
 export function appendableRule(rule: CSSRule): boolean {
   if (rule instanceof CSSLayerBlockRule || isLeadingRule(rule)) return false;
-  if (rule instanceof CSSStyleRule || rule instanceof CSSMediaRule || rule instanceof CSSSupportsRule) {
+  if (
+    rule instanceof CSSStyleRule ||
+    rule instanceof CSSMediaRule ||
+    rule instanceof CSSSupportsRule ||
+    rule instanceof CSSContainerRule
+  ) {
     const children = rule[$rules];
     for (let i = 0; i < children.length; i++) if (!appendableRule(children[i])) return false;
   }

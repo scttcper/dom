@@ -88,7 +88,7 @@ function removeAssociatedSheet(el: Element): void {
   styleSheetHooks.removeSheet?.(el[$impl], sheet);
 }
 
-/** https://drafts.csswg.org/cssom/#documentorshadowroot-document-or-shadow-root-css-style-sheets are in tree order. */
+/** https://dom.spec.whatwg.org/#concept-node-move-ext */
 function moveAssociatedSheet(el: Element): void {
   const sheet = getSheet(el);
   if (sheet !== null) styleSheetHooks.moveSheet?.(el[$impl], sheet);

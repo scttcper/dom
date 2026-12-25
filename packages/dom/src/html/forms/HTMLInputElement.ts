@@ -24,6 +24,7 @@ import { F_ATTR_HOOK, F_CONNECT_HOOK, F_CONNECTED, ELEMENT_NODE } from "../../no
 import { T } from "../../nodes/tags.ts";
 import { attr, setAttribute } from "../../nodes/attributes.ts";
 import { isInclusiveAncestor, nextElementInTree, treeRoot } from "../../nodes/traverse.ts";
+import { cachedSnapshot, controlsVersion } from "../../nodes/derived.ts";
 import { connectingRoot } from "../../nodes/tree.ts";
 import { fireEvent, installDefaults, reflectActionURL, stripNewlines } from "./common.ts";
 import {
@@ -1276,6 +1277,20 @@ function forEachInRadioGroup(el: NodeImpl, fn: (other: NodeImpl) => boolean): vo
   if ((el.flags & F_CONNECTED) !== 0) {
     const members = el.doc[$radios]?.get(name);
     if (members === undefined) return;
+    // Many forms can reuse one name (a list of rating forms). When this form's list of controls
+    // is current and shorter than the name's, walk that instead. Never build it for this: every
+    // tree edit drops it. During an insertion it can predate the inserted nodes.
+    if (owner !== null && connectingRoot() === null) {
+      const controls = cachedSnapshot<NodeImpl>(el.doc, owner, controlsVersion(el.doc));
+      if (controls !== undefined && controls.length < members.size) {
+        for (let i = 0; i < controls.length; i++) {
+          const n = controls[i];
+          if (n === el || n.tag !== T.input || inputType(n) !== I_RADIO || attr(n, "name") !== name) continue;
+          if (fn(n)) return;
+        }
+        return;
+      }
+    }
     // A form owner implies the same tree; without one, members must share el's tree.
     const root = owner === null ? treeRoot(el) : null;
     for (const n of members) {

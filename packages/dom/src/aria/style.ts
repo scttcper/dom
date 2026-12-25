@@ -18,21 +18,14 @@
 // stylesheet differed on all of these, and jsdom 31 still renders an SVG title and leaves
 // textarea/meter/progress inline (docs/deviations.md "Accessibility").
 
-import {
-  computedValue,
-  computedVisibility,
-  pseudoContent,
-  styledDisplay,
-  uaDisplay,
-  type NodeImpl,
-} from "@ctrl/dom/internal";
+import { computedDisplay, computedValue, computedVisibility, pseudoContent, type NodeImpl } from "@ctrl/dom/internal";
 
 /** Computed `display` is `none` (the element itself; `display` is not inherited). */
 export { isDisplayNone } from "@ctrl/dom/internal";
 
 /** Computed `display` is exactly `inline` (accname: inline children are not space-separated). */
 export function isDisplayInline(impl: NodeImpl): boolean {
-  return (styledDisplay(impl) ?? uaDisplay(impl)) === "inline";
+  return computedDisplay(impl) === "inline";
 }
 
 /**

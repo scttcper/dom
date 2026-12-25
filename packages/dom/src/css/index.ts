@@ -72,9 +72,9 @@ export { getComputedStyle } from "./computed.ts";
 
 styleSheetHooks.createSheet = createOwnerSheet;
 styleSheetHooks.removeSheet = removeOwnerSheet;
+styleSheetHooks.moveSheet = moveOwnerSheet;
 styleSheetHooks.createLinkSheet = createLinkSheet;
 styleSheetHooks.updateSheet = updateOwnerSheet;
-styleSheetHooks.moveSheet = moveOwnerSheet;
 windowHooks.getComputedStyle = (element, pseudo) => getComputedStyle(element as Element, pseudo);
 windowHooks.setComputedColorMode = setComputedColorMode;
 
