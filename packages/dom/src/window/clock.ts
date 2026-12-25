@@ -19,6 +19,14 @@
 // a test awaiting a 50 ms timer resumes before a 300 ms debounce fires. Real I/O (sockets, fs,
 // child processes, worker ports) blocks skipping, so real latency is never "skipped through".
 //
+// An open MessagePort holds back time only while a message can be on its way. A scheduler built on
+// MessageChannel, and often never closed (react-dom/server.browser opens one on import), only
+// ever hears from its own thread. So the global's MessageChannel tells the clock which channels it
+// made and when they are posted to (virtualMessageChannel), and a message holds back skipping
+// until the poll phase that delivers it has passed. Every other port is I/O while it is open: one
+// made before the clock, by Node or through node:worker_threads, one received in a message, and a
+// port whose other end was transferred away (to a worker, which may answer at any time).
+//
 // Unref'd timers stay on real time. `timeout.unref()` says "background: don't keep the process
 // alive for me" — RPC and request timeouts (Vitest's birpc arms one per module fetch),
 // watchdogs — never something a test waits for (browser code cannot even call it). While
@@ -31,6 +39,7 @@
 
 import { AsyncResource } from "node:async_hooks";
 import { clearTimeout as nodeClearTimeout, setTimeout as nodeSetTimeout } from "node:timers";
+import type { MessagePort } from "node:worker_threads";
 
 type Callback = (...args: unknown[]) => unknown;
 
@@ -196,6 +205,29 @@ function before(a: TimerRecord, b: TimerRecord): boolean {
   return firesBefore(a, b.due, b.seq);
 }
 
+/** A channel made by virtualMessageChannel, both ends in this thread as of the last look. */
+interface LocalChannel {
+  port1: MessagePort;
+  port2: MessagePort;
+  /** How many of the two were ref'd (listening) when sweepChannels() last looked. */
+  listening: number;
+}
+
+/** VirtualClock.channels is first swept of closed channels at this length. */
+const CHANNEL_SWEEP = 64;
+
+/**
+ * Whether `port`, which is not ref'd, is still open here, neither closed nor transferred: ref()
+ * does nothing to a port whose handle is gone. (Node closes the handle at the end of the
+ * event-loop iteration.)
+ */
+function isAttached(port: MessagePort): boolean {
+  port.ref();
+  const attached = port.hasRef();
+  port.unref();
+  return attached;
+}
+
 export interface VirtualClockOptions {
   /** Jump to the next timer whenever the event loop is idle (default false: real time only). */
   skip?: boolean;
@@ -237,6 +269,10 @@ export class VirtualClock {
   declare yieldTicket: number;
   /** Bumped by clearAll(): a yieldZeroDelay wait begun before it never ends, like a timer it dropped. */
   declare generation: number;
+  /**
+   * Idle driver turns in a row since a timer was last set or run. Code ran then, and what it
+   * started may show only a turn later (a transferred port's handle closes at the end of one).
+   */
   declare idleTurns: number;
   declare disposed: boolean;
   /**
@@ -247,6 +283,11 @@ export class VirtualClock {
   declare ioBaseline: number[];
   /** busy()'s per-probe counts by ioTypes index, reused. */
   declare ioCounts: number[];
+  /** Open channels of the global's MessageChannel (closed ones until the next look). */
+  private channels: LocalChannel[] = [];
+  private channelSweep = CHANNEL_SWEEP;
+  /** Event-loop turns until every message posted on `channels` has been delivered. */
+  private messageTurns = 0;
 
   constructor(options: VirtualClockOptions = {}) {
     this.skipped = 0;
@@ -534,11 +575,13 @@ export class VirtualClock {
     this.refCount = 0;
     this.yieldWaiters.length = 0;
     this.generation++;
+    this.sweepChannels();
   }
 
   dispose(): void {
     this.disposed = true;
     this.clearAll();
+    this.channels.length = 0;
     // VM pools dispose without uninstalling: the next file must not see this clock as active.
     if (activeClock === this) activeClock = null;
   }
@@ -616,6 +659,7 @@ export class VirtualClock {
    */
   fireNext(): void {
     this.continuation = false;
+    this.idleTurns = 0;
     if (this.disposed) return;
     const first = this.heap[0];
     // Host timers can fire a fraction of a ms early relative to performance.now().
@@ -682,7 +726,6 @@ export class VirtualClock {
       this.kickDriver();
       return;
     }
-    this.idleTurns = 0;
     const first = this.heap[0]!;
     const gap = first.due - this.now();
     if (gap > 0) this.skipped += gap;
@@ -711,6 +754,7 @@ export class VirtualClock {
     for (let k = 0; k < counts.length; k++) counts[k] = 0;
     let io = false;
     let immediates = 0;
+    let ports = 0;
     for (let i = 0; i < resources.length; i++) {
       const type = resources[i];
       if (type === "Immediate") {
@@ -722,14 +766,77 @@ export class VirtualClock {
       let k = 0;
       while (k < types.length && types[k] !== type) k++;
       // A type the baseline lacks, or one more of a type than the baseline had.
-      if (k === types.length || ++counts[k] > baseline[k]) io = true;
+      if (k === types.length || ++counts[k] > baseline[k]) {
+        if (type === "MessagePort") ports++;
+        else io = true;
+      }
     }
-    return io ? "io" : null;
+    if (io) return "io";
+    return ports === 0 ? null : this.portsBusy(ports);
+  }
+
+  // --- message channels -----------------------------------------------------------------------
+
+  /** Follow a channel the global's MessageChannel made: its ports are not I/O while both ends stay here. */
+  addChannel(port1: MessagePort, port2: MessagePort): void {
+    if (this.disposed) return;
+    if (this.channels.length >= this.channelSweep) {
+      this.sweepChannels();
+      this.channelSweep = Math.max(CHANNEL_SWEEP, this.channels.length * 2);
+    }
+    this.channels.push({ port1, port2, listening: 0 });
+  }
+
+  /**
+   * A message was posted on one of `channels`: keep an immediate queued, which is work to run
+   * before time is skipped (busy()), for two turns. One is not enough: Node delivers messages in the
+   * poll phase, and the check phase right after a message handler comes before the next one.
+   */
+  messagePosted(): void {
+    if (this.messageTurns === 0) hostSetImmediate(this.messageTurn);
+    this.messageTurns = 2;
+  }
+
+  private messageTurn = (): void => {
+    if (--this.messageTurns > 0) hostSetImmediate(this.messageTurn);
+  };
+
+  /** busy() with `ports` listening ports beyond the baseline and no other I/O. */
+  private portsBusy(ports: number): "immediate" | "io" | null {
+    if (ports > this.sweepChannels()) return "io";
+    // A message was in flight before only if its immediate was queued: busy() has answered then.
+    return this.messageTurns === 0 ? null : "immediate";
+  }
+
+  /**
+   * Drop the channels with a closed or transferred end and count the listening ports of the
+   * others. A port that has started to listen since the last look may have messages waiting,
+   * posted any time before, or its other end on the way to a worker: that counts as a message.
+   */
+  private sweepChannels(): number {
+    const channels = this.channels;
+    let kept = 0;
+    let total = 0;
+    for (let i = 0; i < channels.length; i++) {
+      const channel = channels[i]!;
+      const { port1, port2 } = channel;
+      const ref1 = port1.hasRef();
+      const ref2 = port2.hasRef();
+      if ((!ref1 && !isAttached(port1)) || (!ref2 && !isAttached(port2))) continue;
+      channels[kept++] = channel;
+      const listening = (ref1 ? 1 : 0) + (ref2 ? 1 : 0);
+      if (listening > channel.listening) this.messagePosted();
+      channel.listening = listening;
+      total += listening;
+    }
+    channels.length = kept;
+    return total;
   }
 
   // --- heap -----------------------------------------------------------------------------------
 
   push(record: TimerRecord): void {
+    this.idleTurns = 0;
     const heap = this.heap;
     record.index = heap.length;
     heap.push(record);
@@ -1283,6 +1390,34 @@ export function virtualPerformance(clock: VirtualClock, native: Performance): Pe
   return perf as unknown as Performance;
 }
 
+type MessageChannelConstructor = new () => { port1: MessagePort; port2: MessagePort };
+
+/**
+ * The global's MessageChannel, telling `clock` about each channel it makes and each message posted
+ * on it. A Proxy, and an own postMessage no enumeration shows, so channels and ports are Node's
+ * own objects: transferable, `instanceof` either constructor, with Node's prototypes.
+ */
+function virtualMessageChannel(clock: VirtualClock, Native: MessageChannelConstructor): MessageChannelConstructor {
+  const { postMessage } = {
+    postMessage(this: MessagePort, ...args: unknown[]): unknown {
+      clock.messagePosted();
+      return Reflect.apply((Object.getPrototypeOf(this) as MessagePort).postMessage, this, args);
+    },
+  };
+  const descriptor = { value: postMessage, writable: true, enumerable: false, configurable: true };
+  const MessageChannel: MessageChannelConstructor = new Proxy(Native, {
+    construct(target, args, newTarget) {
+      const channel = Reflect.construct(target, args, newTarget === MessageChannel ? target : newTarget);
+      const { port1, port2 } = channel;
+      Object.defineProperty(port1, "postMessage", descriptor);
+      Object.defineProperty(port2, "postMessage", descriptor);
+      clock.addChannel(port1, port2);
+      return channel;
+    },
+  });
+  return MessageChannel;
+}
+
 const PROMISIFY_CUSTOM = Symbol.for("nodejs.util.promisify.custom");
 
 export interface InstalledClock {
@@ -1293,18 +1428,19 @@ export interface InstalledClock {
 
 /**
  * Put `clock`'s timers on `global` (setTimeout, setInterval, clearTimeout, clearInterval), plus a
- * virtual `Date` and `performance` when the clock skips. The functions are plain writable data
- * properties without a `clock`/`_isMockFunction` property, so Testing Library and user-event
- * keep treating them as real timers, and fake timers can install over and restore them.
+ * virtual `Date` and `performance` and a MessageChannel the clock follows when the clock skips. The
+ * functions are plain writable data properties without a `clock`/`_isMockFunction` property, so
+ * Testing Library and user-event keep treating them as real timers, and fake timers can install
+ * over and restore them.
  * Clearing a handle the clock does not own falls through to the host's clear.
  */
 export function installClock(clock: VirtualClock, global: Global): InstalledClock {
   const savedKeys: string[] = [];
   const savedDescs: (PropertyDescriptor | undefined)[] = [];
-  const define = (name: string, value: unknown) => {
+  const define = (name: string, value: unknown, enumerable = true) => {
     savedKeys.push(name);
     savedDescs.push(Object.getOwnPropertyDescriptor(global, name));
-    Object.defineProperty(global, name, { value, writable: true, enumerable: true, configurable: true });
+    Object.defineProperty(global, name, { value, writable: true, enumerable, configurable: true });
   };
   const hostClearInterval = globalThis.clearInterval;
   const timers = {
@@ -1348,6 +1484,9 @@ export function installClock(clock: VirtualClock, global: Global): InstalledCloc
       "performance",
       virtualPerformance(clock, (global.performance as Performance | undefined) ?? hostPerformance),
     );
+    // Absent under Jest, as in jest-environment-jsdom.
+    const NativeChannel = global.MessageChannel as MessageChannelConstructor | undefined;
+    if (NativeChannel !== undefined) define("MessageChannel", virtualMessageChannel(clock, NativeChannel), false);
     activeClock = clock;
   }
   return {

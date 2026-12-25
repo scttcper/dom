@@ -13,6 +13,7 @@
  *   User Timing — performance.mark() and measure():
  *     https://w3c.github.io/user-timing/#dom-performance-mark,
  *     https://w3c.github.io/user-timing/#dom-performance-measure
+ *   HTML Standard — message channels: https://html.spec.whatwg.org/#message-channels
  *   ECMAScript — the Date constructor (new Date(...), and Date() called as a function, which
  *     returns ToDateString(now)): https://tc39.es/ecma262/#sec-date-constructor,
  *     https://tc39.es/ecma262/#sec-todatestring
@@ -24,6 +25,12 @@
  */
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import {
+  MessageChannel as NodeMessageChannel,
+  receiveMessageOnPort,
+  Worker,
+  type MessagePort,
+} from "node:worker_threads";
 import { afterEach, describe, expect, onTestFinished, test, vi } from "vitest";
 import { VirtualClock, installClock, virtualDate, type InstalledClock } from "@ctrl/dom/internal";
 import {
@@ -1697,5 +1704,333 @@ describe("loopTurn: a macrotask boundary without an event-loop turn when the loo
     onNextTurn(() => (turned = true));
     await turn();
     expect(turned).toBe(true);
+  });
+});
+
+describe("message channels while skipping — https://html.spec.whatwg.org/#message-channels", () => {
+  type ChannelGlobal = G & { MessageChannel: typeof NodeMessageChannel };
+  const opened: MessagePort[] = [];
+
+  function setupChannels(skip = true): ChannelGlobal {
+    const global = { Date, performance } as unknown as ChannelGlobal & Record<PropertyKey, unknown>;
+    // As on Node's global: writable, configurable, not enumerable.
+    Object.defineProperty(global, "MessageChannel", {
+      value: NodeMessageChannel,
+      writable: true,
+      enumerable: false,
+      configurable: true,
+    });
+    installed = installClock(new VirtualClock({ skip }), global);
+    return global;
+  }
+
+  function open(Channel: typeof NodeMessageChannel) {
+    const channel = new Channel();
+    opened.push(channel.port1, channel.port2);
+    return channel;
+  }
+
+  const realTurn = () => new Promise<void>((resolve) => setImmediate(resolve));
+  /** Turns enough for messages in flight to be delivered and closed handles to go. */
+  const settle = async () => {
+    for (let i = 0; i < 6; i++) await realTurn();
+  };
+
+  /** A worker that answers on the port it is sent, 60 ms after getting it, and has no other handle here. */
+  async function answeringWorker(): Promise<Worker> {
+    const worker = new Worker(
+      `require("node:worker_threads").parentPort.once("message", ({ port }) => {
+        setTimeout(() => port.postMessage("answer"), 60);
+      })`,
+      { eval: true },
+    );
+    onTestFinished(async () => void (await worker.terminate()));
+    await new Promise((resolve) => worker.once("online", resolve as () => void));
+    worker.unref();
+    return worker;
+  }
+
+  afterEach(async () => {
+    for (const port of opened) port.close();
+    opened.length = 0;
+    await settle();
+  });
+
+  test.each<[string, (port: MessagePort, listener: () => void) => void]>([
+    ["onmessage", (port, listener) => ((port as unknown as { onmessage: () => void }).onmessage = listener)],
+    ["on", (port, listener) => port.on("message", listener)],
+    [
+      "addEventListener",
+      (port, listener) =>
+        (port as unknown as { addEventListener(type: string, f: () => void): void }).addEventListener(
+          "message",
+          listener,
+        ),
+    ],
+  ])("an open port with an idle %s listener does not stop skipping, before and after a message", async (_, listen) => {
+    const g = setupChannels();
+    const { port1, port2 } = open(g.MessageChannel);
+    const heard = vi.fn();
+    listen(port1, heard);
+    expect(port1.hasRef()).toBe(true);
+    const start = performance.now();
+    await sleep(g, 10_000);
+    port2.postMessage(null);
+    await sleep(g, 10_000);
+    expect(heard).toHaveBeenCalledTimes(1);
+    await sleep(g, 10_000);
+    expect(performance.now() - start).toBeLessThan(5_000);
+  });
+
+  test("many forgotten channels do not stop skipping either", async () => {
+    const g = setupChannels();
+    const heard = vi.fn();
+    for (let i = 0; i < 200; i++) {
+      const { port1, port2 } = open(g.MessageChannel);
+      port1.on("message", heard);
+      port2.postMessage(i);
+    }
+    const start = performance.now();
+    await sleep(g, 10_000);
+    expect(heard).toHaveBeenCalledTimes(200);
+    expect(performance.now() - start).toBeLessThan(5_000);
+  });
+
+  describe.each<[string, (g: ChannelGlobal, f: () => void) => void]>([
+    ["synchronously", (_, f) => f()],
+    ["from an immediate", (_, f) => void setImmediate(f)],
+    ["from a timer of the clock", (g, f) => void g.setTimeout(f, 5)],
+    ["from a timer of Node's", (_, f) => void setTimeout(f, 1)],
+    [
+      "from a message handler (poll phase)",
+      (g, f) => {
+        const { port1, port2 } = open(g.MessageChannel);
+        port1.once("message", f);
+        port2.postMessage(null);
+      },
+    ],
+  ])("a message posted %s", (_, run) => {
+    test("arrives before a timer set with it fires", async () => {
+      const g = setupChannels();
+      const { port1, port2 } = open(g.MessageChannel);
+      const order: unknown[] = [];
+      port1.on("message", (value) => order.push(value));
+      await new Promise<void>((resolve) => {
+        run(g, () => {
+          port2.postMessage("message");
+          g.setTimeout(() => {
+            order.push("timer");
+            resolve();
+          }, 50);
+        });
+      });
+      expect(order).toEqual(["message", "timer"]);
+    });
+
+    test("starts a ping-pong that ends before a timer set with it fires", async () => {
+      const g = setupChannels();
+      const { port1, port2 } = open(g.MessageChannel);
+      const order: unknown[] = [];
+      const serves = Array.from({ length: 30 }, (__, i) => i);
+      const serve = () => {
+        for (const n of serves.splice(0, 1)) port1.postMessage(n);
+      };
+      port2.on("message", (n: number) => port2.postMessage(n));
+      port1.on("message", (n: number) => {
+        order.push(n);
+        serve();
+      });
+      await new Promise<void>((resolve) => {
+        run(g, () => {
+          serve();
+          g.setTimeout(() => {
+            order.push("timer");
+            resolve();
+          }, 5_000);
+        });
+      });
+      expect(order).toEqual([...Array.from({ length: 30 }, (__, i) => i), "timer"]);
+    });
+  });
+
+  test("loopTurn and yieldZeroDelay (user-event's waits) let a message in flight arrive first", async () => {
+    const g = setupChannels();
+    const { port1, port2 } = open(g.MessageChannel);
+    const order: unknown[] = [];
+    port1.on("message", (value) => order.push(value));
+    await sleep(g, 10);
+    port2.postMessage("first");
+    await new Promise<void>((resolve) => loopTurn(resolve));
+    order.push("loopTurn");
+    await sleep(g, 10);
+    port2.postMessage("second");
+    await new Promise<YieldEnd>((resolve) => yieldZeroDelay(resolve));
+    order.push("yieldZeroDelay");
+    expect(order).toEqual(["first", "loopTurn", "second", "yieldZeroDelay"]);
+  });
+
+  test("a message posted long before its port has a listener arrives within the first wait after it gets one", async () => {
+    const g = setupChannels();
+    const { port1, port2 } = open(g.MessageChannel);
+    port2.postMessage("early");
+    await settle();
+    await sleep(g, 10);
+    const heard = vi.fn();
+    port1.on("message", heard);
+    await new Promise<void>((resolve) => loopTurn(resolve));
+    expect(heard).toHaveBeenCalledWith("early");
+  });
+
+  test("busy(): null for an idle channel of the global's; I/O for ports made through node:worker_threads or before the clock, with one of the global's open too", async () => {
+    await settle();
+    const before = open(NodeMessageChannel);
+    const g = setupChannels();
+    const { clock } = installed!;
+    const local = open(g.MessageChannel);
+    local.port1.on("message", () => {});
+    expect(clock.busy()).toBe("immediate"); // it may have had messages waiting
+    await settle();
+    expect(clock.busy()).toBe(null);
+    before.port1.on("message", () => {});
+    expect(clock.busy()).toBe("io");
+    before.port1.unref();
+    expect(clock.busy()).toBe(null);
+    const foreign = open(NodeMessageChannel);
+    foreign.port1.on("message", () => {});
+    expect(clock.busy()).toBe("io");
+    foreign.port1.unref();
+    expect(clock.busy()).toBe(null);
+  });
+
+  test.each([
+    ["as its channel is made", async () => {}],
+    ["after its channel was idle", settle],
+  ])("a port transferred to a worker %s: the answer comes before a later timer", async (_, wait) => {
+    const g = setupChannels();
+    const worker = await answeringWorker();
+    const idle = open(g.MessageChannel);
+    idle.port1.on("message", () => {});
+    const { port1, port2 } = open(g.MessageChannel);
+    const order: unknown[] = [];
+    port1.on("message", (value) => order.push(value));
+    await wait();
+    await sleep(g, 10);
+    worker.postMessage({ port: port2 }, [port2]);
+    await sleep(g, 1_500);
+    order.push("timer");
+    expect(order).toEqual(["answer", "timer"]);
+  });
+
+  /** The next look finds the loop idle, and `ms` pass before the one after it: a timer comes due between the two. */
+  function stallAfterIdleLook(clock: VirtualClock, ms: number, before: () => void): void {
+    vi.spyOn(clock, "busy").mockImplementationOnce(() => {
+      before();
+      const start = performance.now();
+      while (performance.now() - start < ms);
+      return null;
+    });
+  }
+
+  test("a port transferred to a worker by a timer of the clock that comes due between the driver's two idle turns: the answer comes before a timer set earlier", async () => {
+    const g = setupChannels();
+    const worker = await answeringWorker();
+    const { port1, port2 } = open(g.MessageChannel);
+    const order: unknown[] = [];
+    port1.on("message", (value) => order.push(value));
+    await settle();
+    await sleep(g, 10);
+    stallAfterIdleLook(installed!.clock, 8, () => {});
+    g.setTimeout(() => worker.postMessage({ port: port2 }, [port2]), 4);
+    await sleep(g, 1_500);
+    order.push("timer");
+    expect(order).toEqual(["answer", "timer"]);
+  });
+
+  test("a port transferred to a worker by a timer of Node's between the driver's two idle turns: the answer comes before a timer set with it", async () => {
+    const g = setupChannels();
+    const worker = await answeringWorker();
+    const { port1, port2 } = open(g.MessageChannel);
+    const order: unknown[] = [];
+    port1.on("message", (value) => order.push(value));
+    await settle();
+    await sleep(g, 10);
+    const { promise, resolve } = Promise.withResolvers<void>();
+    const transfer = () => {
+      worker.postMessage({ port: port2 }, [port2]);
+      g.setTimeout(() => resolve(), 1_500);
+    };
+    stallAfterIdleLook(installed!.clock, 8, () => void setTimeout(transfer, 1));
+    g.setTimeout(() => {}, 5_000);
+    await promise;
+    order.push("timer");
+    expect(order).toEqual(["answer", "timer"]);
+  });
+
+  test("a port transferred within the thread is a new port: both ends count as I/O while they listen", async () => {
+    const g = setupChannels();
+    const { clock } = installed!;
+    const { port1, port2 } = open(g.MessageChannel);
+    port1.on("message", () => {});
+    const moved = structuredClone(port2, { transfer: [port2 as never] });
+    opened.push(moved);
+    await settle();
+    expect(clock.busy()).toBe("io");
+  });
+
+  test("messages with a transfer list, receiveMessageOnPort and DataCloneError work as on Node's ports", () => {
+    const g = setupChannels();
+    const { port1, port2 } = open(g.MessageChannel);
+    const buffer = new ArrayBuffer(8);
+    port2.postMessage({ buffer }, [buffer]);
+    expect(buffer.byteLength).toBe(0);
+    expect(receiveMessageOnPort(port1)!.message.buffer.byteLength).toBe(8);
+    expect(() => port2.postMessage(() => {})).toThrow(expect.objectContaining({ name: "DataCloneError" }));
+  });
+
+  test("closed channels are let go", async () => {
+    const g = setupChannels();
+    const { clock } = installed!;
+    for (let i = 0; i < 300; i++) {
+      new g.MessageChannel().port1.close();
+      await realTurn();
+    }
+    expect((clock as unknown as { channels: unknown[] }).channels.length).toBeLessThanOrEqual(64);
+    clock.clearAll();
+    await settle();
+    clock.clearAll();
+    expect((clock as unknown as { channels: unknown[] }).channels).toEqual([]);
+  });
+
+  test("the constructor and its ports look like Node's", () => {
+    const g = setupChannels();
+    const Channel = g.MessageChannel;
+    const channel = open(Channel);
+    const native = open(NodeMessageChannel);
+    expect(channel).toBeInstanceOf(Channel);
+    expect(channel).toBeInstanceOf(NodeMessageChannel);
+    expect(native).toBeInstanceOf(Channel);
+    expect(Object.getPrototypeOf(channel.port1)).toBe(Object.getPrototypeOf(native.port1));
+    expect(Object.keys(channel)).toEqual(Object.keys(native));
+    expect(Object.keys(channel.port1)).toEqual(Object.keys(native.port1));
+    expect([Channel.name, Channel.length]).toEqual(["MessageChannel", 0]);
+    expect(String(Channel)).toContain("[native code]");
+    expect([channel.port1.postMessage.name, channel.port1.postMessage.length]).toEqual([
+      native.port1.postMessage.name,
+      native.port1.postMessage.length,
+    ]);
+    expect(() => (Channel as unknown as () => void)()).toThrow(TypeError);
+    class Sub extends Channel {}
+    expect(open(Sub)).toBeInstanceOf(Sub);
+    expect(Object.keys(g)).not.toContain("MessageChannel");
+  });
+
+  test("uninstall restores the global's MessageChannel; a clock in real time leaves it alone, and a global without one stays without", () => {
+    const g = setupChannels();
+    expect(g.MessageChannel).not.toBe(NodeMessageChannel);
+    installed!.uninstall();
+    expect(g.MessageChannel).toBe(NodeMessageChannel);
+    expect(setupChannels(false).MessageChannel).toBe(NodeMessageChannel);
+    installed!.uninstall();
+    expect("MessageChannel" in setup(true)).toBe(false);
   });
 });

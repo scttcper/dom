@@ -136,8 +136,10 @@ still work; navigation is still a no-op). `modern` and standalone `createWindow(
   time by default: when no microtasks, immediates, or real I/O are pending, the clock jumps to the
   next timer and advances `Date`, `performance.now()`, `event.timeStamp`, and rAF timestamps with
   it. Timeouts coerce like jsdom (WebIDL `long`, clamped to >= 1 ms), and handles are `Timeout`-like
-  objects (`ref`/`unref`/`refresh`, numeric via `Number(handle)`). Disable with `timeSkip: false` or
-  `CTRL_DOM_TIME_SKIP=0`.
+  objects (`ref`/`unref`/`refresh`, numeric via `Number(handle)`). An open `MessagePort` of the
+  global's `MessageChannel` holds back skipping only while a message is in flight; ports from
+  `node:worker_threads`, and ports whose other end was transferred, do while they are open. Disable
+  with `timeSkip: false` or `CTRL_DOM_TIME_SKIP=0`.
 - **Real-time / standalone timers:** Outside the virtual clock (`timeSkip: false` or `createWindow()`),
   `setTimeout`/`setInterval`/`clearTimeout`/`clearInterval` delegate to the host (Node or fake
   timers): handles are Node `Timeout` objects, string callbacks are not compiled, nesting clamping
