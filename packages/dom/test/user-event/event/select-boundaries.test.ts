@@ -10,7 +10,7 @@
  *   and modifySelectionPerMouse.ts
  */
 import {describe, expect, onTestFinished, test} from 'vitest'
-import {liveRangeCount} from '@ctrl/dom/internal'
+import {$ranges} from '@ctrl/dom/internal'
 import userEvent from '../../../src/user-event/index.ts'
 import {selectBoundaries} from '../../../src/user-event/event/selection/selectBoundaries.ts'
 
@@ -92,13 +92,13 @@ describe('selectBoundaries — https://w3c.github.io/selection-api/#dom-selectio
     // The selection keeps one range of its own once a click has put it somewhere.
     await user.click(first)
     await user.click(p)
-    const afterFirstClicks = liveRangeCount
+    const afterFirstClicks = document[$ranges].refs.length
     await user.click(second)
     await user.click(p)
     await user.click(first)
     await user.click(p)
     await user.click(second)
-    expect(liveRangeCount).toBe(afterFirstClicks)
+    expect(document[$ranges].refs.length).toBe(afterFirstClicks)
   })
 
   // The anchor of a press is a live range (https://dom.spec.whatwg.org/#concept-live-range), as
