@@ -23,6 +23,10 @@
  * Time zone changes happen in a child process: `process.env.TZ` does not reach a worker thread.
  */
 import { execFile } from "node:child_process";
+import { pbkdf2 } from "node:crypto";
+import fs from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { promisify } from "node:util";
 import { afterEach, describe, expect, onTestFinished, test, vi } from "vitest";
 import { VirtualClock, installClock, virtualDate, type InstalledClock } from "@ctrl/dom/internal";
@@ -256,6 +260,35 @@ describe("idle time skipping (timeSkip: true) — https://html.spec.whatwg.org/#
     start = performance.now();
     await sleep(g, 10_000);
     expect(performance.now() - start).toBeLessThan(1_000);
+  });
+
+  // Node runs each of these as one thread pool job that getActiveResourcesInfo() leaves out
+  // (reads since 26.8, writes since 26.9).
+  test.each<[string, (dir: string) => Promise<unknown>]>([
+    ["fs.readFile", (dir) => promisify(fs.readFile)(join(dir, "a/file"))],
+    ["fs.readFile (missing file)", (dir) => promisify(fs.readFile)(join(dir, "missing")).catch(() => {})],
+    ["fs.writeFile", (dir) => promisify(fs.writeFile)(join(dir, "new"), "x")],
+    ["fs.appendFile", (dir) => promisify(fs.appendFile)(join(dir, "a/file"), "x")],
+    ["fs.promises.readFile", (dir) => fs.promises.readFile(join(dir, "a/file"))],
+    ["fs.promises.writeFile", (dir) => fs.promises.writeFile(join(dir, "new"), "x")],
+    ["fs.promises.appendFile", (dir) => fs.promises.appendFile(join(dir, "a/file"), "x")],
+  ])("a pending %s blocks skipping: it finishes before a 10 s timer, and skipping resumes after it", async (_, run) => {
+    const dir = fs.mkdtempSync(join(tmpdir(), "ctrl-dom-clock-"));
+    onTestFinished(() => fs.rmSync(dir, { recursive: true }));
+    fs.mkdirSync(join(dir, "a"));
+    fs.writeFileSync(join(dir, "a/file"), "x");
+    const g = setup(true);
+    const start = performance.now();
+    // Keep the pool's threads busy, so the file work is still waiting when the loop goes idle.
+    const hashes = Array.from({ length: 8 }, () => promisify(pbkdf2)("a", "b", 20_000, 32, "sha256"));
+    const order: string[] = [];
+    const work = run(dir).then(() => order.push("file"));
+    await sleep(g, 10_000);
+    order.push("timer");
+    await Promise.all([work, ...hashes]);
+    expect(order).toEqual(["file", "timer"]);
+    await sleep(g, 10_000);
+    expect(performance.now() - start).toBeLessThan(5_000);
   });
 
   test("busy(): a queued Immediate first; else I/O when a resource type outnumbers its count at creation (a new type, or one more of a type); Timeouts and unref'd handles never count", async () => {

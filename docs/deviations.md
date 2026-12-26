@@ -135,9 +135,10 @@ still work; navigation is still a no-op). `modern` and standalone `createWindow(
 - **Virtual clock & time skipping:** Test environments run timers on a virtual clock that skips idle
   time by default: when no microtasks, immediates, or real I/O are pending, the clock jumps to the
   next timer and advances `Date`, `performance.now()`, `event.timeStamp`, and rAF timestamps with
-  it. Timeouts coerce like jsdom (WebIDL `long`, clamped to >= 1 ms), and handles are `Timeout`-like
-  objects (`ref`/`unref`/`refresh`, numeric via `Number(handle)`). Disable with `timeSkip: false` or
-  `CTRL_DOM_TIME_SKIP=0`.
+  it. Async `node:crypto`, `node:zlib`, and WebCrypto work doesn't hold it back, since Node doesn't
+  report that as pending. Timeouts coerce like jsdom (WebIDL `long`, clamped to >= 1 ms), and handles
+  are `Timeout`-like objects (`ref`/`unref`/`refresh`, numeric via `Number(handle)`). Disable with
+  `timeSkip: false` or `CTRL_DOM_TIME_SKIP=0`.
 - **Real-time / standalone timers:** Outside the virtual clock (`timeSkip: false` or `createWindow()`),
   `setTimeout`/`setInterval`/`clearTimeout`/`clearInterval` delegate to the host (Node or fake
   timers): handles are Node `Timeout` objects, string callbacks are not compiled, nesting clamping
