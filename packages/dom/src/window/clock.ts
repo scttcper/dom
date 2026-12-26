@@ -29,7 +29,7 @@
 // steps after a timeout). Node's Timeout object API (ref/unref/hasRef/refresh/close,
 // Symbol.toPrimitive): https://nodejs.org/api/timers.html#class-timeout.
 
-import { AsyncResource } from "node:async_hooks";
+import { AsyncResource, createHook, type AsyncHook } from "node:async_hooks";
 import { clearTimeout as nodeClearTimeout, setTimeout as nodeSetTimeout } from "node:timers";
 
 type Callback = (...args: unknown[]) => unknown;
@@ -247,6 +247,9 @@ export class VirtualClock {
   declare ioBaseline: number[];
   /** busy()'s per-probe counts by ioTypes index, reused. */
   declare ioCounts: number[];
+  /** Async ids of the file jobs in flight (watchFileJobs). */
+  declare fileJobs: Set<number>;
+  private fileJobHook: AsyncHook | null = null;
 
   constructor(options: VirtualClockOptions = {}) {
     this.skipped = 0;
@@ -282,6 +285,27 @@ export class VirtualClock {
       countIO(this.ioTypes, this.ioBaseline);
     }
     this.ioCounts = new Array(this.ioTypes.length).fill(0);
+    this.fileJobs = new Set();
+  }
+
+  /**
+   * Follow the file work getActiveResourcesInfo() leaves out, until dispose(). Node 26.8+ reads a
+   * small file, 26.9+ writes one, and fs.cp copies a directory as a single thread pool job, and
+   * Node only lists requests and handles. Async hooks do see the jobs: they share
+   * FSReqCallback's type (which Node lists) and are the ones with a run() method.
+   */
+  watchFileJobs(): void {
+    const jobs = this.fileJobs;
+    this.fileJobHook = createHook({
+      init(id, type, _trigger, resource) {
+        if (type === "FSREQCALLBACK" && "run" in resource) jobs.add(id);
+      },
+      // Its callback is about to run (also when that throws).
+      before(id) {
+        if (jobs.size !== 0) jobs.delete(id);
+      },
+      trackPromises: false,
+    }).enable();
   }
 
   /**
@@ -539,6 +563,7 @@ export class VirtualClock {
   dispose(): void {
     this.disposed = true;
     this.clearAll();
+    this.fileJobHook?.disable();
     // VM pools dispose without uninstalling: the next file must not see this clock as active.
     if (activeClock === this) activeClock = null;
   }
@@ -709,7 +734,7 @@ export class VirtualClock {
     const baseline = this.ioBaseline;
     const counts = this.ioCounts;
     for (let k = 0; k < counts.length; k++) counts[k] = 0;
-    let io = false;
+    let io = this.fileJobs.size !== 0;
     let immediates = 0;
     for (let i = 0; i < resources.length; i++) {
       const type = resources[i];
@@ -1349,6 +1374,7 @@ export function installClock(clock: VirtualClock, global: Global): InstalledCloc
       virtualPerformance(clock, (global.performance as Performance | undefined) ?? hostPerformance),
     );
     activeClock = clock;
+    clock.watchFileJobs();
   }
   return {
     clock,
